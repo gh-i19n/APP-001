@@ -6,9 +6,12 @@ import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.organization.interfaces.dto.LoginRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.i19n.eventorch.shared.infrastructure.JsonWebTokenService;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -20,27 +23,12 @@ public class OrganizationAuthenticationService {
 
     public RegistrationResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.email().toLowerCase().trim())
-            .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+                                  .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new BadCredentialsException("Invalid email or password");
         }
 
-        String accessToken = jsonWebTokenService.generateAccessToken(
-            user.getId(), user.getOrganizationId(), user.getEmail(), user.getRole()
-        );
-        String refreshToken = jsonWebTokenService.generateRefreshToken(user.getId());
-
-        return new RegistrationResponse(
-            accessToken,
-            refreshToken,
-            900,
-            new RegistrationResponse.UserSummary(
-                user.getId().toString(),
-                user.getEmail(),
-                user.getFirstName(),
-                user.getLastName()
-            )
-        );
+        return RegistrationResponse.from(user, jsonWebTokenService, user.getOrganizationId());
     }
 }

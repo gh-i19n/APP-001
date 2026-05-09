@@ -8,12 +8,14 @@ import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegisterOrganizationRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.i19n.eventorch.shared.infrastructure.JsonWebTokenService;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -44,30 +46,12 @@ public class OrganizationRegistrationService {
         user.setRole("ORG_ADMIN");
         user = userRepository.save(user);
 
-        String accessToken = jsonWebTokenService.generateAccessToken(
-            user.getId(), organization.getId(), user.getEmail(), user.getRole()
-        );
-        String refreshToken = jsonWebTokenService.generateRefreshToken(user.getId());
-
-        return new RegistrationResponse(
-            accessToken,
-            refreshToken,
-            900,
-            new RegistrationResponse.UserSummary(
-                user.getId().toString(),
-                user.getEmail(),
-                user.getFirstName(),
-                user.getLastName()
-            )
-        );
+        return RegistrationResponse.from(user, jsonWebTokenService, organization.getId());
     }
 
     private String generateSlug(String name) {
-        String slug = Normalizer.normalize(name, Normalizer.Form.NFD)
-            .replaceAll("[^\\p{ASCII}]", "")
-            .toLowerCase(Locale.ENGLISH)
-            .replaceAll("[^a-z0-9]+", "-")
-            .replaceAll("^-|-$", "");
+        String slug =
+            Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\p{ASCII}]", "").toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
 
         if (slug.isEmpty()) {
             slug = "organization";
