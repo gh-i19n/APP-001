@@ -1,0 +1,84 @@
+<mxGraphModel adaptiveColors="auto">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <mxCell id="topbar" value="&lt;b&gt;Task Detail — Arrange Catering&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1a1a2e;fontColor=#ffffff;strokeColor=none;fontSize=16;" vertex="1" parent="1">
+      <mxGeometry x="40" y="40" width="840" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="left-nav" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#16213e;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="40" y="90" width="200" height="440" as="geometry"/>
+    </mxCell>
+    <mxCell id="status" value="⚠️ BLOCKED" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dc3545;fontColor=#ffffff;strokeColor=none;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="260" y="105" width="110" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="card-details" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e0e0e0;" vertex="1" parent="1">
+      <mxGeometry x="260" y="150" width="350" height="220" as="geometry"/>
+    </mxCell>
+    <mxCell id="detail-lbl" value="&lt;b&gt;Task Details&lt;/b&gt;" style="text;html=1;fontSize=14;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="275" y="155" width="120" height="25" as="geometry"/>
+    </mxCell>
+    <mxCell id="field-1" value="&lt;b&gt;Name&lt;/b&gt;&lt;br&gt;Arrange catering" style="text;html=1;fontSize=11;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="185" width="200" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="field-2" value="&lt;b&gt;Assignee&lt;/b&gt;&lt;br&gt;Sarah Chen" style="text;html=1;fontSize=11;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="220" width="200" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="field-3" value="&lt;b&gt;Priority&lt;/b&gt;&lt;br&gt;HIGH" style="text;html=1;fontSize=11;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="255" width="200" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="field-4" value="&lt;b&gt;Schedule&lt;/b&gt;&lt;br&gt;May 12 9am — May 13 5pm" style="text;html=1;fontSize=11;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="290" width="200" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="field-5" value="&lt;b&gt;Block Reason&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#dc3545&quot;&gt;Vendor unresponsive — waiting for quote&lt;/font&gt;" style="text;html=1;fontSize=11;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="325" width="200" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="card-dep" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e0e0e0;" vertex="1" parent="1">
+      <mxGeometry x="260" y="385" width="350" height="145" as="geometry"/>
+    </mxCell>
+    <mxCell id="dep-lbl" value="&lt;b&gt;Dependencies&lt;/b&gt;" style="text;html=1;fontSize=14;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="275" y="390" width="120" height="25" as="geometry"/>
+    </mxCell>
+    <mxCell id="dep-1" value="Depends on: ✅ Book venue (COMPLETED)" style="text;html=1;fontSize=10;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="420" width="320" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="dep-2" value="Blocks: ⚠️ Send invitations (AT RISK)" style="text;html=1;fontSize=10;fillColor=none;align=left;fontColor=#dc3545;" vertex="1" parent="1">
+      <mxGeometry x="275" y="445" width="320" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="dep-3" value="Blocks: ⏳ Confirm guest count (PENDING)" style="text;html=1;fontSize=10;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="470" width="320" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="dep-4" value="Blocks: ⏳ Order supplies (PENDING)" style="text;html=1;fontSize=10;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="275" y="495" width="320" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="card-res" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e0e0e0;" vertex="1" parent="1">
+      <mxGeometry x="630" y="150" width="240" height="220" as="geometry"/>
+    </mxCell>
+    <mxCell id="res-lbl" value="&lt;b&gt;Resources&lt;/b&gt;" style="text;html=1;fontSize=14;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="645" y="155" width="120" height="25" as="geometry"/>
+    </mxCell>
+    <mxCell id="res-1" value="🏢 Main Hall&lt;br&gt;May 12 9:00–17:00" style="text;html=1;fontSize=10;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="645" y="185" width="210" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="res-2" value="🍽️ CaterCorp Inc.&lt;br&gt;May 12 11:00–14:00" style="text;html=1;fontSize=10;fillColor=none;align=left;" vertex="1" parent="1">
+      <mxGeometry x="645" y="225" width="210" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="res-3" value="⚠️ CaterCorp assigned to&lt;br&gt;Event: Offsite 'Staff Lunch'&lt;br&gt;May 12 12:00–13:00" style="text;html=1;fontSize=9;fillColor=#fff3cd;strokeColor=#f0ad4e;strokeWidth=1;rounded=1;align=left;fontColor=#856404;" vertex="1" parent="1">
+      <mxGeometry x="645" y="270" width="210" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="actions" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e0e0e0;" vertex="1" parent="1">
+      <mxGeometry x="630" y="385" width="240" height="145" as="geometry"/>
+    </mxCell>
+    <mxCell id="act-lbl" value="&lt;b&gt;Actions&lt;/b&gt;" style="text;html=1;fontSize=14;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="645" y="390" width="80" height="25" as="geometry"/>
+    </mxCell>
+    <mxCell id="btn-1" value="Resolve → IN PROGRESS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#28a745;fontColor=#ffffff;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="645" y="425" width="210" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="btn-2" value="Reassign" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0e0e0;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="645" y="460" width="100" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="btn-3" value="Cancel Task" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#dc3545;fontColor=#dc3545;fontSize=10;strokeWidth=1;" vertex="1" parent="1">
+      <mxGeometry x="755" y="460" width="100" height="28" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

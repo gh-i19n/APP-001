@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+.turbo/
+
+# Next.js
+.next/
+
+# Build output
+build/
+.gradle/
+bin/
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Docker
+docker-compose.override.yml
+
+# Secrets
+*.pem
+*.key
+*.p12
+*.jks
+
+# Java
+*.class
+*.jar
+*.war
+!gradle/wrapper/gradle-wrapper.jar
+
+# Test
+coverage/
+.husky/_
+
+# Misc
+*.swp
+*.swo

@@ -1,0 +1,51 @@
+<mxGraphModel adaptiveColors="auto">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <mxCell id="topbar" value="&lt;b&gt;DAG Editor — Q3 Leadership Offsite&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot;&gt;DAG Editor — Q3 Leadership Offsite&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1a1a2e;fontColor=#ffffff;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="40" y="40" width="840" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="left-nav" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#16213e;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="40" y="90" width="200" height="440" as="geometry"/>
+    </mxCell>
+    <mxCell id="canvas" value="&lt;b&gt;DAG Canvas&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#d0d0d0;fontSize=20;fontColor=#c0c0c0;" vertex="1" parent="1">
+      <mxGeometry x="250" y="100" width="620" height="420" as="geometry"/>
+    </mxCell>
+    <mxCell id="node-1" value="&lt;b&gt;Book venue&lt;/b&gt;&lt;br&gt;COMPLETED" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d4edda;strokeColor=#28a745;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="280" y="140" width="100" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="node-2" value="&lt;b&gt;Send invitations&lt;/b&gt;&lt;br&gt;IN PROGRESS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff3cd;strokeColor=#f0ad4e;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="280" y="260" width="100" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="node-3" value="&lt;b&gt;Catering&lt;/b&gt;&lt;br&gt;BLOCKED" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8d7da;strokeColor=#dc3545;fontSize=10;fontColor=#721c24;" vertex="1" parent="1">
+      <mxGeometry x="280" y="370" width="100" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="node-4" value="&lt;b&gt;Setup AV&lt;/b&gt;&lt;br&gt;PENDING" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d6d8db;strokeColor=#6c757d;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="500" y="140" width="100" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="node-5" value="&lt;b&gt;Security briefing&lt;/b&gt;&lt;br&gt;PENDING" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d6d8db;strokeColor=#6c757d;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="500" y="260" width="100" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="node-6" value="&lt;b&gt;Speaker confirm&lt;/b&gt;&lt;br&gt;COMPLETED" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d4edda;strokeColor=#28a745;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="680" y="260" width="100" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="toolbar" value="&lt;b&gt;Tools&lt;/b&gt;&lt;br&gt;➕ Add Task&lt;br&gt;🔗 Add Edge&lt;br&gt;🔍 Find Path&lt;br&gt;📍 Recalculate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d0d0;fontSize=11;align=left;" vertex="1" parent="1">
+      <mxGeometry x="250" y="100" width="620" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="edge-1" value="FS" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=9;strokeColor=#666666;" edge="1" parent="1" source="node-1" target="node-2">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="edge-2" value="FS" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=9;strokeColor=#666666;" edge="1" parent="1" source="node-1" target="node-3">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="edge-3" value="FS" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=9;strokeColor=#666666;" edge="1" parent="1" source="node-1" target="node-4">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="edge-4" value="SS" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=9;strokeColor=#666666;dashed=1;" edge="1" parent="1" source="node-4" target="node-5">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="edge-5" value="FS" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=9;strokeColor=#dc3545;strokeWidth=2;" edge="1" parent="1" source="node-5" target="node-6">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

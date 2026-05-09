@@ -1,0 +1,26 @@
+package org.i19n.eventorch.shared.config;
+
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.annotation.RequestScope;
+
+import java.util.UUID;
+
+@Component
+@RequestScope
+@Getter
+@Setter
+public class TenantContext {
+
+    private UUID organizationId;
+    private UUID userId;
+    private String userEmail;
+
+    public UUID getOrganizationId() {
+        if (organizationId == null) {
+            throw new IllegalStateException("Tenant context not resolved — no organization ID in request");
+        }
+        return organizationId;
+    }
+}

@@ -1,0 +1,112 @@
+<mxfile host="drawio-plugin" modified="2026-05-08T22:15:15.122Z" agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36" version="22.1.22" etag="WoytciI_p2YogNcFGT2z" type="embed">
+  <diagram id="7oxgPKhVpNU-m7EvnAZo" name="Page-1">
+    <mxGraphModel dx="1092" dy="786" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="org" value="&lt;b&gt;Organization&lt;/b&gt;&lt;br&gt;id, name, slug, plan" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
+          <mxGeometry x="40" y="40" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="user" value="&lt;b&gt;User&lt;/b&gt;&lt;br&gt;id, email, name, role" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
+          <mxGeometry x="360" y="40" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="event" value="&lt;b&gt;Event&lt;/b&gt;&lt;br&gt;id, name, status, type" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
+          <mxGeometry x="680" y="40" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="task" value="&lt;b&gt;Task&lt;/b&gt;&lt;br&gt;id, name, status, priority" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1" vertex="1">
+          <mxGeometry x="680" y="180" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="schedule" value="&lt;b&gt;Schedule&lt;/b&gt;&lt;br&gt;id, start, end, deadline" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1" vertex="1">
+          <mxGeometry x="920" y="180" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="dep" value="&lt;b&gt;Dependency&lt;/b&gt;&lt;br&gt;id, type, lag" style="rhombus;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" parent="1" vertex="1">
+          <mxGeometry x="680" y="320" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="resource" value="&lt;b&gt;Resource&lt;/b&gt;&lt;br&gt;id, name, status" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="40" y="180" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="restype" value="&lt;b&gt;ResourceType&lt;/b&gt;&lt;br&gt;id, name, schema" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="40" y="320" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="actor" value="&lt;b&gt;Actor&lt;/b&gt;&lt;br&gt;id, role, availability" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" parent="1" vertex="1">
+          <mxGeometry x="360" y="180" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="taskassign" value="&lt;b&gt;TaskAssignment&lt;/b&gt;&lt;br&gt;assigned_at, assigned_by" style="rhombus;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" parent="1" vertex="1">
+          <mxGeometry x="320" y="580" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="resassign" value="&lt;b&gt;ResourceAssignment&lt;/b&gt;&lt;br&gt;start, end, quantity" style="rhombus;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" parent="1" vertex="1">
+          <mxGeometry x="40" y="460" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="eventres" value="&lt;b&gt;EventResource&lt;/b&gt;&lt;br&gt;added_at" style="rhombus;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" parent="1" vertex="1">
+          <mxGeometry x="240" y="460" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;b&gt;AuditRecord&lt;/b&gt;&lt;br&gt;id, action, changes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1" vertex="1">
+          <mxGeometry x="680" y="460" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="notif" value="&lt;b&gt;Notification&lt;/b&gt;&lt;br&gt;id, type, channel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1" vertex="1">
+          <mxGeometry x="920" y="460" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="notifpref" value="&lt;b&gt;NotifPreference&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1" vertex="1">
+          <mxGeometry x="920" y="560" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="org" target="user" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=entityRelationEdgeStyle;html=1;dashed=1;" parent="1" source="org" target="event" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="org" target="resource" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="event" target="task" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="event" target="actor" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="user" target="actor" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="task" target="schedule" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="task" target="dep" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="dep" target="task" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="task" target="taskassign" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="actor" target="taskassign" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="resource" target="resassign" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=entityRelationEdgeStyle;html=1;dashed=1;" parent="1" source="task" target="resassign" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="resource" target="eventres" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="event" target="eventres" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="restype" target="resource" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" style="edgeStyle=entityRelationEdgeStyle;html=1;dashed=1;" parent="1" source="event" target="audit" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="user" target="notif" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19" style="edgeStyle=entityRelationEdgeStyle;html=1;" parent="1" source="user" target="notifpref" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
