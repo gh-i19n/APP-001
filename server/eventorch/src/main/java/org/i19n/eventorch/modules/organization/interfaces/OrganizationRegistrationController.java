@@ -2,7 +2,9 @@ package org.i19n.eventorch.modules.organization.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.organization.application.OrganizationAuthenticationService;
 import org.i19n.eventorch.modules.organization.application.OrganizationRegistrationService;
+import org.i19n.eventorch.modules.organization.interfaces.dto.LoginRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegisterOrganizationRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.i19n.eventorch.shared.config.ApiResponse;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrganizationRegistrationController {
 
     private final OrganizationRegistrationService registrationService;
+    private final OrganizationAuthenticationService authenticationService;
 
     @PostMapping("/authentication/register")
     public ResponseEntity<ApiResponse<RegistrationResponse>> registerOrganization(
@@ -27,5 +30,13 @@ public class OrganizationRegistrationController {
         RegistrationResponse response = registrationService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.success(response));
+    }
+
+    @PostMapping("/authentication/login")
+    public ResponseEntity<ApiResponse<RegistrationResponse>> login(
+        @Valid @RequestBody LoginRequest request
+    ) {
+        RegistrationResponse response = authenticationService.login(request);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }
