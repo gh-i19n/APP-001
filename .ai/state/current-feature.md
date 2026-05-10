@@ -122,3 +122,10 @@ Primary artifact:
 - [x] AC-005: Required dependencies are installed in the correct workspace package and lockfile is updated.
 - [x] AC-006: Styling remains token-backed with no raw style values in new auth UI.
 - [x] AC-007: Lint, typecheck, tests, and feasible build verification pass or blockers are recorded.
+
+## Active Work Chunk: Utility Component Cleanup
+**Started**: 2026-05-10T16:45:00+01:00
+**Scope**: Identify and remove unused/dead utility components from `packages/ui/src/lib/`, enforce token-backed styling patterns, ensure barrel exports. Formfield files in `lib/inputs/` excluded per explicit user instruction.
+**Status**: Complete
+**Completed**: 2026-05-10T17:00:00+01:00
+**Outcome**: Deleted 19 dead utility files (17 unused components + 1 duplicate hook + 1 empty file). Zero broken imports resulted. Lint passes clean. Typecheck errors are all pre-existing in `lib/inputs/` (formfield files, out of scope).
