@@ -7,15 +7,12 @@ import org.i19n.eventorch.modules.organization.infrastructure.OrganizationReposi
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegisterOrganizationRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
-import org.i19n.eventorch.shared.infrastructure.JsonWebTokenService;
-import org.jspecify.annotations.NonNull;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.Locale;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -24,7 +21,7 @@ public class OrganizationRegistrationService {
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JsonWebTokenService jsonWebTokenService;
+    private final AuthenticationTokenService authenticationTokenService;
 
     @Transactional
     public RegistrationResponse register(RegisterOrganizationRequest request) {
@@ -34,7 +31,7 @@ public class OrganizationRegistrationService {
 
         Organization organization = new Organization();
         organization.setName(request.organizationName());
-        organization.setSlug(generateSlug(request.organizationName()));
+        organization.setSlug(generateUniqueSlug(request.organizationName()));
         organization = organizationRepository.save(organization);
 
         User user = new User();
@@ -46,10 +43,10 @@ public class OrganizationRegistrationService {
         user.setRole("ORG_ADMIN");
         user = userRepository.save(user);
 
-        return RegistrationResponse.from(user, jsonWebTokenService, organization.getId());
+        return authenticationTokenService.issueTokens(user, organization.getId());
     }
 
-    private String generateSlug(String name) {
+    private String generateUniqueSlug(String name) {
         String slug =
             Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\p{ASCII}]", "").toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
 
@@ -57,6 +54,13 @@ public class OrganizationRegistrationService {
             slug = "organization";
         }
 
-        return slug;
+        String candidate = slug;
+        int suffix = 2;
+        while (organizationRepository.existsBySlug(candidate)) {
+            candidate = "%s-%d".formatted(slug, suffix);
+            suffix++;
+        }
+
+        return candidate;
     }
 }

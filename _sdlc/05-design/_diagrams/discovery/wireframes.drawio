@@ -1,0 +1,254 @@
+<mxfile host="drawio-plugin" modified="2026-05-10T10:01:41.943Z" agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36" version="22.1.22" etag="WbWXrS415D0n_l9j6Vqf" type="embed" pages="6">
+  <diagram id="01-event-list-create-event" name="01 Event List + Create Event">
+    <mxGraphModel dx="1138" dy="818" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="events-title" value="Events" style="text;html=1;strokeColor=none;fillColor=none;fontColor=#161616;fontSize=26;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="28" width="620" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="events-meta" value="Sidebar shell, persistent page header, high-density content area, realtime status dot." style="text;html=1;strokeColor=none;fillColor=none;fontColor=#686868;fontSize=12;align=left;verticalAlign=top;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="64" width="760" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="events-frame" value="" style="rounded=1;arcSize=4;fillColor=#f1f0ee;strokeColor=#d8d5d1;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="1120" height="700" as="geometry" />
+        </mxCell>
+        <mxCell id="events-side" value="&lt;b&gt;Eventorch&lt;/b&gt;&lt;br&gt;&lt;br&gt;Events&lt;br&gt;Resources&lt;br&gt;Actors&lt;br&gt;Settings&lt;br&gt;&lt;br&gt;&lt;br&gt;User profile" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#161616;strokeColor=#161616;fontColor=#ffffff;fontSize=13;spacing=12;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="220" height="700" as="geometry" />
+        </mxCell>
+        <mxCell id="events-head" value="&lt;b&gt;Events&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#686868&quot;&gt;Search, filter, create, and open event dashboards&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="260" y="90" width="900" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="events-dot" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#2baa6d;strokeColor=none;" parent="1" vertex="1">
+          <mxGeometry x="1110" y="114" width="12" height="12" as="geometry" />
+        </mxCell>
+        <mxCell id="events-create" value="Create event" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#6248ff;strokeColor=#6248ff;fontColor=#ffffff;fontSize=13;fontStyle=1;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="980" y="118" width="130" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="events-search" value="Search events" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="190" width="360" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="events-filter" value="All   Draft   Confirmed   In progress   Done" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f0ee;strokeColor=#d8d5d1;fontColor=#161616;fontSize=12;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="680" y="190" width="380" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="events-table" value="&lt;b&gt;Name&lt;/b&gt;              &lt;b&gt;Status&lt;/b&gt;       &lt;b&gt;Dates&lt;/b&gt;          &lt;b&gt;Progress&lt;/b&gt;&lt;br&gt;&lt;br&gt;Q3 Leadership Offsite     In progress   Sep 12-14       65%&lt;br&gt;Customer Summit           Confirmed     Oct 03-05       28%&lt;br&gt;Partner Dinner            Draft         Nov 08          10%&lt;br&gt;Product Launch            Blocked       Dec 01          44%" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="250" width="810" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="create-card" value="&lt;b&gt;Create Event&lt;/b&gt;&lt;br&gt;&lt;br&gt;Name *&lt;br&gt;Description&lt;br&gt;Type&lt;br&gt;Dates&lt;br&gt;Venue&lt;br&gt;&lt;br&gt;Create event" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="560" width="360" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="empty-note" value="Empty state: keep the same header and filters; center a concise CTA below the table area." style="text;html=1;strokeColor=none;fillColor=none;fontColor=#686868;fontSize=12;align=center;verticalAlign=top;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="700" y="625" width="360" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="02-event-dashboard" name="02 Event Dashboard">
+    <mxGraphModel dx="1138" dy="818" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="919" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="dash-title" value="Q3 Leadership Offsite" style="text;html=1;strokeColor=none;fillColor=none;fontColor=#161616;fontSize=26;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="28" width="620" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-meta" value="Sidebar shell, persistent page header, high-density content area, realtime status dot." style="text;html=1;strokeColor=none;fillColor=none;fontColor=#686868;fontSize=12;align=left;verticalAlign=top;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="64" width="760" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-frame" value="" style="rounded=1;arcSize=4;fillColor=#f1f0ee;strokeColor=#d8d5d1;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="1160" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-side" value="&lt;b&gt;Eventorch&lt;/b&gt;&lt;br&gt;&lt;br&gt;Events&lt;br&gt;Resources&lt;br&gt;Actors&lt;br&gt;Settings&lt;br&gt;&lt;br&gt;&lt;br&gt;User profile" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#161616;strokeColor=#161616;fontColor=#ffffff;fontSize=13;spacing=12;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="220" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-head" value="&lt;b&gt;Q3 Leadership Offsite&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#686868&quot;&gt;Dashboard | Tasks | Graph | Timeline | Resources | Actors | Audit&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="260" y="90" width="940" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-dot" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#2baa6d;strokeColor=none;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="114" width="12" height="12" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-status" value="IN PROGRESS" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#fff8df;strokeColor=#f1d47a;fontColor=#161616;fontSize=12;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="1000" y="118" width="120" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-progress" value="&lt;b&gt;Overall readiness&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:28px&quot;&gt;65%&lt;/font&gt;&lt;br&gt;24 tasks, 15 complete" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="190" width="250" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-blocked" value="&lt;b&gt;Blocked work&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:28px&quot;&gt;3&lt;/font&gt;&lt;br&gt;Catering, transport, AV" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#fff0f0;strokeColor=#f0a6a6;fontColor=#161616;fontSize=12;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="575" y="190" width="250" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-critical" value="&lt;b&gt;Critical path&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:28px&quot;&gt;2d 4h&lt;/font&gt;&lt;br&gt;Venue to run-of-show" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="850" y="190" width="250" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-details" value="&lt;b&gt;Event details&lt;/b&gt;&lt;br&gt;Date: Sep 12-14&lt;br&gt;Venue: Lagos Conference Centre&lt;br&gt;Owner: Sarah Okafor&lt;br&gt;Realtime: connected" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="370" width="360" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-feed" value="&lt;b&gt;Activity feed&lt;/b&gt;&lt;br&gt;&lt;br&gt;10:32 Marcus completed venue booking&lt;br&gt;10:18 Sarah flagged catering delay&lt;br&gt;09:51 AV setup task added&lt;br&gt;09:20 Status moved to in progress" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="690" y="370" width="410" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="dash-next" value="&lt;b&gt;Next decisions&lt;/b&gt;&lt;br&gt;&lt;br&gt;Resolve catering vendor&lt;br&gt;Approve speaker travel&lt;br&gt;Confirm breakout room capacity" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f0ee;strokeColor=#d8d5d1;fontColor=#161616;fontSize=12;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="300" y="590" width="800" height="160" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="03-task-list-detail-panel" name="03 Task List + Detail Panel">
+    <mxGraphModel dx="1138" dy="818" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="919" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="tasks-title" value="Tasks" style="text;html=1;strokeColor=none;fillColor=none;fontColor=#161616;fontSize=26;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="28" width="620" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="tasks-meta" value="Sidebar shell, persistent page header, high-density content area, realtime status dot." style="text;html=1;strokeColor=none;fillColor=none;fontColor=#686868;fontSize=12;align=left;verticalAlign=top;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="64" width="760" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="tasks-frame" value="" style="rounded=1;arcSize=4;fillColor=#f1f0ee;strokeColor=#d8d5d1;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="1160" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="tasks-side" value="&lt;b&gt;Eventorch&lt;/b&gt;&lt;br&gt;&lt;br&gt;Events&lt;br&gt;Resources&lt;br&gt;Actors&lt;br&gt;Settings&lt;br&gt;&lt;br&gt;&lt;br&gt;User profile" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#161616;strokeColor=#161616;fontColor=#ffffff;fontSize=13;spacing=12;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="220" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="tasks-head" value="&lt;b&gt;Tasks&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#686868&quot;&gt;Compact table optimized for 50-200 rows&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="260" y="90" width="940" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="tasks-dot" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#2baa6d;strokeColor=none;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="114" width="12" height="12" as="geometry" />
+        </mxCell>
+        <mxCell id="task-add" value="Add task" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#6248ff;strokeColor=#6248ff;fontColor=#ffffff;fontSize=13;fontStyle=1;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="118" width="110" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="task-filter" value="Status: Any     Assignee: Any     Priority: Any" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f0ee;strokeColor=#d8d5d1;fontColor=#161616;fontSize=12;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="300" y="190" width="800" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="task-table" value="&lt;b&gt;Status&lt;/b&gt;   &lt;b&gt;Task&lt;/b&gt;                      &lt;b&gt;Owner&lt;/b&gt;        &lt;b&gt;Priority&lt;/b&gt;  &lt;b&gt;Dates&lt;/b&gt;&lt;br&gt;&lt;br&gt;Done     Book venue                 Marcus       High      Sep 01-02&lt;br&gt;Open     Send invitations           Sarah        Normal    Sep 03-05&lt;br&gt;Blocked  Arrange catering           Amina        High      Sep 03-06&lt;br&gt;Open     Setup AV equipment          David        Normal    Sep 08&lt;br&gt;Done     Confirm speakers            Sarah        High      Sep 04" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="250" width="560" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="task-panel" value="&lt;b&gt;Task detail&lt;/b&gt;&lt;br&gt;&lt;br&gt;Arrange catering&lt;br&gt;Status: Blocked&lt;br&gt;Assignee: Amina&lt;br&gt;Dependency: Venue booking&lt;br&gt;Resource: Catering vendor&lt;br&gt;&lt;br&gt;Inline status update&lt;br&gt;Comment thread&lt;br&gt;Audit trail" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="890" y="250" width="240" height="410" as="geometry" />
+        </mxCell>
+        <mxCell id="task-error" value="Specific error example: This dependency creates a cycle: Catering -&gt; Venue -&gt; Catering." style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#fff0f0;strokeColor=#f0a6a6;fontColor=#161616;fontSize=12;spacing=10;" parent="1" vertex="1">
+          <mxGeometry x="300" y="590" width="560" height="70" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="04-dag-graph-editor" name="04 DAG Graph Editor">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="graph-title" value="Graph" style="text;html=1;strokeColor=none;fillColor=none;fontColor=#161616;fontSize=26;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="28" width="620" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-meta" value="Sidebar shell, persistent page header, high-density content area, realtime status dot." style="text;html=1;strokeColor=none;fillColor=none;fontColor=#686868;fontSize=12;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="64" width="760" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-frame" value="" style="rounded=1;arcSize=4;fillColor=#f1f0ee;strokeColor=#d8d5d1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="1160" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-side" value="&lt;b&gt;Eventorch&lt;/b&gt;&lt;br&gt;&lt;br&gt;Events&lt;br&gt;Resources&lt;br&gt;Actors&lt;br&gt;Settings&lt;br&gt;&lt;br&gt;&lt;br&gt;User profile" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#161616;strokeColor=#161616;fontColor=#ffffff;fontSize=13;spacing=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="220" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-head" value="&lt;b&gt;Graph&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#686868&quot;&gt;Full canvas, dependency arrows, critical path controls&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="260" y="90" width="940" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-dot" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#2baa6d;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="114" width="12" height="12" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-toolbar" value="Zoom - 100% +      Calculate critical path      Fit canvas      Status legend" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="300" y="190" width="800" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-canvas" value="" style="rounded=1;arcSize=4;fillColor=#faf9f7;strokeColor=#d8d5d1;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="250" width="800" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="node-venue" value="Book venue&lt;br&gt;Done" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#eefaf3;strokeColor=#a6dfbf;fontColor=#161616;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="350" y="310" width="130" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="node-invite" value="Send invites&lt;br&gt;Open" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#eef5ff;strokeColor=#a8c8f8;fontColor=#161616;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="570" y="310" width="130" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="node-catering" value="Catering&lt;br&gt;Blocked" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#fff0f0;strokeColor=#f0a6a6;fontColor=#161616;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="570" y="440" width="130" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="node-av" value="AV setup&lt;br&gt;Open" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#fff8df;strokeColor=#f1d47a;fontColor=#161616;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="790" y="440" width="130" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="node-run" value="Run of show&lt;br&gt;Critical" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#6248ff;strokeColor=#6248ff;fontColor=#ffffff;fontSize=13;fontStyle=1;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="790" y="580" width="130" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="g1" value="FS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#686868;fontColor=#686868;fontSize=11;endArrow=block;endFill=1;" edge="1" parent="1" source="node-venue" target="node-invite">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g2" value="FS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#686868;fontColor=#686868;fontSize=11;endArrow=block;endFill=1;" edge="1" parent="1" source="node-venue" target="node-catering">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g3" value="SS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#686868;fontColor=#686868;fontSize=11;endArrow=block;endFill=1;" edge="1" parent="1" source="node-catering" target="node-av">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g4" value="FS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6248ff;fontColor=#6248ff;fontSize=11;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="node-av" target="node-run">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="graph-side" value="&lt;b&gt;Selected task&lt;/b&gt;&lt;br&gt;Show compact detail panel when a node is selected. Keep labels readable at low zoom for 500-node events." style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f0ee;strokeColor=#d8d5d1;fontColor=#161616;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="930" y="300" width="140" height="120" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="05-timeline-resources-actors" name="05 Timeline + Resources + Actors">
+    <mxGraphModel dx="1138" dy="818" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ops-title" value="Operations" style="text;html=1;strokeColor=none;fillColor=none;fontColor=#161616;fontSize=26;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="28" width="620" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ops-meta" value="Sidebar shell, persistent page header, high-density content area, realtime status dot." style="text;html=1;strokeColor=none;fillColor=none;fontColor=#686868;fontSize=12;align=left;verticalAlign=top;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="64" width="760" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="ops-frame" value="" style="rounded=1;arcSize=4;fillColor=#f1f0ee;strokeColor=#d8d5d1;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="1160" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="ops-side" value="&lt;b&gt;Eventorch&lt;/b&gt;&lt;br&gt;&lt;br&gt;Events&lt;br&gt;Resources&lt;br&gt;Actors&lt;br&gt;Settings&lt;br&gt;&lt;br&gt;&lt;br&gt;User profile" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#161616;strokeColor=#161616;fontColor=#ffffff;fontSize=13;spacing=12;" parent="1" vertex="1">
+          <mxGeometry x="40" y="90" width="220" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="ops-head" value="&lt;b&gt;Operations&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#686868&quot;&gt;Timeline, resource utilization, and actor management&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="260" y="90" width="940" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="ops-dot" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#2baa6d;strokeColor=none;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="114" width="12" height="12" as="geometry" />
+        </mxCell>
+        <mxCell id="timeline" value="&lt;b&gt;Timeline&lt;/b&gt;&lt;br&gt;&lt;br&gt;Week zoom: Day | Week | Month&lt;br&gt;&lt;br&gt;Venue booking      █████&lt;br&gt;Invitations             ███████&lt;br&gt;Catering                  █████████&lt;br&gt;AV setup                         ███&lt;br&gt;Run of show                         █████" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="190" width="520" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="resources" value="&lt;b&gt;Resources&lt;/b&gt;&lt;br&gt;&lt;br&gt;Catering vendor   92% utilized&lt;br&gt;Main hall         70% utilized&lt;br&gt;AV crew           55% utilized&lt;br&gt;&lt;br&gt;Conflict warnings appear inline." style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="850" y="190" width="250" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="actors" value="&lt;b&gt;Team&lt;/b&gt;&lt;br&gt;&lt;br&gt;Sarah Okafor       Planner       8 tasks&lt;br&gt;Marcus Lee         Ops Lead      6 tasks&lt;br&gt;Amina Bello        Vendor Lead   5 tasks&lt;br&gt;David Chen         AV Lead       3 tasks" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="300" y="480" width="800" height="180" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="06-audit-notifications-auth-settings" name="06 Audit + Notifications + Auth + Settings">
+    <mxGraphModel dx="1138" dy="818" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="980" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="misc-title" value="Support Screens" style="text;html=1;strokeColor=none;fillColor=none;fontColor=#161616;fontSize=26;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="40" y="28" width="620" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;b&gt;Audit Log&lt;/b&gt;&lt;br&gt;&lt;br&gt;Filters: action, date, user&lt;br&gt;&lt;br&gt;10:32 Marcus completed Task #124&lt;br&gt;10:18 Sarah changed Event status&lt;br&gt;09:51 David created AV task" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="60" y="100" width="520" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="notify" value="&lt;b&gt;Notifications&lt;/b&gt;&lt;br&gt;&lt;br&gt;3 unread&lt;br&gt;Dependency blocked&lt;br&gt;Task assigned&lt;br&gt;Status changed&lt;br&gt;&lt;br&gt;Mark all read" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="620" y="100" width="260" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" value="&lt;b&gt;Login / Register&lt;/b&gt;&lt;br&gt;&lt;br&gt;Centered form, no sidebar&lt;br&gt;Email&lt;br&gt;Password&lt;br&gt;Sign in&lt;br&gt;&lt;br&gt;Register: org name, user details, password" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="60" y="400" width="380" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="settings" value="&lt;b&gt;Settings&lt;/b&gt;&lt;br&gt;&lt;br&gt;Org profile&lt;br&gt;Members&lt;br&gt;Notification preferences&lt;br&gt;Security&lt;br&gt;&lt;br&gt;Standard card sections with explicit save actions." style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d8d5d1;fontColor=#161616;fontSize=13;spacing=14;" parent="1" vertex="1">
+          <mxGeometry x="480" y="400" width="400" height="260" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

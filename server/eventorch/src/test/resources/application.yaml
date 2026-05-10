@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:eventorch_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    url: jdbc:h2:mem:eventorch_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -15,6 +15,8 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
       - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetailsAutoConfiguration
+      - org.springframework.modulith.events.config.EventPublicationAutoConfiguration
+      - org.springframework.modulith.events.jpa.JpaEventPublicationAutoConfiguration
 
 jwt:
   secret: integration-test-secret-that-is-at-least-32-chars-long
@@ -26,6 +28,12 @@ logging:
     root: WARN
     org.springframework.test: WARN
     org.hibernate.SQL: WARN
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
 
 springdoc:
   api-docs:

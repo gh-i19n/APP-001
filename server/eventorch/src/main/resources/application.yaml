@@ -48,9 +48,9 @@ management:
     web:
       exposure:
         include: health,info
-  metrics:
-    export:
-      otlp:
+  otlp:
+    metrics:
+      export:
         enabled: false
 
 springdoc:

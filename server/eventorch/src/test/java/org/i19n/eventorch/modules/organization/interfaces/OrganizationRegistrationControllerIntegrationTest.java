@@ -81,6 +81,39 @@ class OrganizationRegistrationControllerIntegrationTest {
         }
 
         @Test
+        @DisplayName("allows duplicate organization names by generating unique slugs")
+        void shouldAllowDuplicateOrganizationNames() throws Exception {
+            String firstRequestBody = """
+                {
+                    "email": "first-org@example.com",
+                    "password": "password123",
+                    "firstName": "First",
+                    "lastName": "Admin",
+                    "organizationName": "Shared Org"
+                }
+                """;
+            String secondRequestBody = """
+                {
+                    "email": "second-org@example.com",
+                    "password": "password123",
+                    "firstName": "Second",
+                    "lastName": "Admin",
+                    "organizationName": "Shared Org"
+                }
+                """;
+
+            mockMvc.perform(post("/api/v1/authentication/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(firstRequestBody))
+                .andExpect(status().isCreated());
+
+            mockMvc.perform(post("/api/v1/authentication/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(secondRequestBody))
+                .andExpect(status().isCreated());
+        }
+
+        @Test
         @DisplayName("rejects short password")
         void shouldRejectShortPassword() throws Exception {
             String requestBody = """
@@ -135,6 +168,52 @@ class OrganizationRegistrationControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.accessToken", notNullValue()))
                 .andExpect(jsonPath("$.data.refreshToken", notNullValue()))
                 .andExpect(jsonPath("$.data.user.email").value("login-test@example.com"));
+        }
+
+        @Test
+        @DisplayName("rotates refresh token")
+        void shouldRotateRefreshToken() throws Exception {
+            String registerBody = """
+                {
+                    "email": "refresh-test@example.com",
+                    "password": "password123",
+                    "firstName": "Renee",
+                    "lastName": "Token",
+                    "organizationName": "Refresh Ltd"
+                }
+                """;
+            String registerResponse = mockMvc.perform(post("/api/v1/authentication/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(registerBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+            String refreshToken = registerResponse.replaceAll(
+                ".*\"refreshToken\":\"([^\"]+)\".*",
+                "$1"
+            );
+
+            mockMvc.perform(post("/api/v1/authentication/refresh")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                            "refreshToken": "%s"
+                        }
+                        """.formatted(refreshToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.data.refreshToken", notNullValue()));
+
+            mockMvc.perform(post("/api/v1/authentication/refresh")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                            "refreshToken": "%s"
+                        }
+                        """.formatted(refreshToken)))
+                .andExpect(status().isUnauthorized());
         }
 
         @Test

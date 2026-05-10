@@ -33,6 +33,7 @@ public class JsonWebTokenService {
     public String generateAccessToken(UUID userId, UUID organizationId, String email, String role) {
         return Jwts.builder()
             .subject(userId.toString())
+            .id(UUID.randomUUID().toString())
             .claim("organization_id", organizationId.toString())
             .claim("email", email)
             .claim("role", role)
@@ -45,6 +46,7 @@ public class JsonWebTokenService {
     public String generateRefreshToken(UUID userId) {
         return Jwts.builder()
             .subject(userId.toString())
+            .id(UUID.randomUUID().toString())
             .issuedAt(Date.from(Instant.now()))
             .expiration(Date.from(Instant.now().plus(refreshTokenDuration)))
             .signWith(secretKey)
@@ -57,6 +59,14 @@ public class JsonWebTokenService {
             .build()
             .parseSignedClaims(token)
             .getPayload();
+    }
+
+    public long getAccessTokenExpiresInSeconds() {
+        return accessTokenDuration.toSeconds();
+    }
+
+    public Instant getRefreshTokenExpiresAt() {
+        return Instant.now().plus(refreshTokenDuration);
     }
 
     public String extractUserId(String token) {

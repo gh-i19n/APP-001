@@ -2,9 +2,11 @@ package org.i19n.eventorch.modules.organization.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.organization.application.AuthenticationTokenService;
 import org.i19n.eventorch.modules.organization.application.OrganizationAuthenticationService;
 import org.i19n.eventorch.modules.organization.application.OrganizationRegistrationService;
 import org.i19n.eventorch.modules.organization.interfaces.dto.LoginRequest;
+import org.i19n.eventorch.modules.organization.interfaces.dto.RefreshTokenRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegisterOrganizationRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.i19n.eventorch.shared.config.ApiResponse;
@@ -22,6 +24,7 @@ public class OrganizationRegistrationController {
 
     private final OrganizationRegistrationService registrationService;
     private final OrganizationAuthenticationService authenticationService;
+    private final AuthenticationTokenService authenticationTokenService;
 
     @PostMapping("/authentication/register")
     public ResponseEntity<ApiResponse<RegistrationResponse>> registerOrganization(
@@ -38,5 +41,21 @@ public class OrganizationRegistrationController {
     ) {
         RegistrationResponse response = authenticationService.login(request);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/authentication/refresh")
+    public ResponseEntity<ApiResponse<RegistrationResponse>> refresh(
+        @Valid @RequestBody RefreshTokenRequest request
+    ) {
+        RegistrationResponse response = authenticationTokenService.refresh(request.refreshToken());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/authentication/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(
+        @Valid @RequestBody RefreshTokenRequest request
+    ) {
+        authenticationTokenService.revoke(request.refreshToken());
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 }

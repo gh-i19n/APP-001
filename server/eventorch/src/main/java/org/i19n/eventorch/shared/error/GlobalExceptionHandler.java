@@ -1,6 +1,7 @@
 package org.i19n.eventorch.shared.error;
 
 import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
+import io.jsonwebtoken.JwtException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -73,6 +74,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleBadCredentials(
         BadCredentialsException exception
     ) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+            "status", "error",
+            "message", "Invalid credentials",
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidToken(JwtException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
             "status", "error",
             "message", "Invalid credentials",
