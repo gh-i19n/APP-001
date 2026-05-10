@@ -1,0 +1,89 @@
+import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
+import {
+  COOKIE_ACCESS_TOKEN,
+  COOKIE_REFRESH_TOKEN,
+  COOKIE_SESSION_META,
+} from '@/lib/session/cookie-names';
+import { signMeta, verifyMeta } from '@/lib/session/session-manager';
+import type { SetSessionBody } from '@/lib/session/types';
+import { runGET } from '../token/route';
+
+function getSecret(): string {
+  return process.env.SESSION_SECRET ?? 'dev-secret-change-in-production';
+}
+
+function cookieOptions(): {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'lax';
+  path: string;
+} {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+  };
+}
+
+export async function GET(): Promise<NextResponse> {
+  return await runGET();
+}
+
+export async function POST(request: Request): Promise<NextResponse> {
+  const body = (await request.json()) as SetSessionBody;
+
+  if (
+    !body?.tokens?.accessToken ||
+    !body?.tokens?.refreshToken ||
+    !body?.employee
+  ) {
+    return NextResponse.json(
+      { error: 'invalid session body' },
+      { status: 400 }
+    );
+  }
+
+  const accessExpiresIn = 3600; // 1 hour
+  const refreshMaxAge = 60 * 60 * 24 * 30; // 30 days
+
+  const metaExp = Math.floor(Date.now() / 1000) + accessExpiresIn;
+  const metaPayload = {
+    id: body.employee.id,
+    fullName: body.employee.fullName,
+    email: body.employee.email,
+    role: body.employee.role,
+    permissions: body.permissions,
+    exp: metaExp,
+  };
+  const signedMeta = await signMeta(metaPayload, getSecret());
+
+  const response = NextResponse.json({ status: 'ok' });
+
+  const atOpts = { ...cookieOptions(), maxAge: accessExpiresIn };
+  const rtOpts = { ...cookieOptions(), maxAge: refreshMaxAge };
+  const metaOpts = {
+    ...cookieOptions(),
+    httpOnly: false,
+    maxAge: accessExpiresIn,
+  };
+
+  response.cookies.set(COOKIE_ACCESS_TOKEN, body.tokens.accessToken, atOpts);
+  response.cookies.set(COOKIE_REFRESH_TOKEN, body.tokens.refreshToken, rtOpts);
+  response.cookies.set(COOKIE_SESSION_META, signedMeta, metaOpts);
+
+  return response;
+}
+
+export async function DELETE(): Promise<NextResponse> {
+  const opts = { ...cookieOptions(), maxAge: 0 };
+
+  const response = NextResponse.json({ status: 'ok' });
+
+  response.cookies.set(COOKIE_ACCESS_TOKEN, '', opts);
+  response.cookies.set(COOKIE_REFRESH_TOKEN, '', opts);
+  response.cookies.set(COOKIE_SESSION_META, '', { ...opts, httpOnly: false });
+
+  return response;
+}

@@ -1,0 +1,272 @@
+'use client';
+
+import { cn } from '../utils';
+import { Input } from '@eventorch/ui/components/input';
+import { Label } from '@eventorch/ui/components/label';
+import { Textarea } from '@eventorch/ui/components/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@eventorch/ui/components/select';
+import { Icon } from '../utils/icons/icon';
+import { useState, type ReactNode } from 'react';
+import { Controller, useFormContext } from 'react-hook-form';
+import Link from 'next/link';
+
+type FieldType =
+  | 'text'
+  | 'textarea'
+  | 'select'
+  | 'number'
+  | 'password'
+  | 'email'
+  | 'date'
+  | 'tel';
+
+interface Option {
+  value: string;
+  label: string;
+}
+
+interface FormFieldProps {
+  name: string;
+  label?: string;
+  type?: FieldType;
+  placeholder?: string;
+  required?: boolean;
+  hideRequiredIndicator?: boolean;
+  disabled?: boolean;
+  showForgotPasswordLink?: boolean;
+  readOnly?: boolean;
+  options?: Option[];
+  className?: string;
+  containerClassName?: string;
+  leftAddon?: ReactNode;
+  rightAddon?: ReactNode;
+  labelNode?: ReactNode;
+  onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  /** Additional props forwarded to the wrapper container */
+  [dataAttr: `data-${string}`]: string | undefined;
+}
+
+export function FormField({
+  label,
+  name,
+  type = 'text',
+  placeholder,
+  required = false,
+  hideRequiredIndicator = false,
+  disabled = false,
+  readOnly = false,
+  options = [],
+  className = '',
+  containerClassName,
+  leftAddon,
+  rightAddon,
+  labelNode,
+  showForgotPasswordLink = false,
+  onChange,
+  ...rest
+}: FormFieldProps) {
+  const {
+    control,
+    formState: { errors },
+  } = useFormContext();
+  const error = errors[name];
+  const [showPassword, setShowPassword] = useState(false);
+
+  const inputBase = cn(
+    'flex h-10 w-full rounded-md border-none bg-background px-3 py-2',
+    'text-sm placeholder:text-muted-foreground',
+    'focus:ring-2 focus:ring-ring',
+    'disabled:cursor-not-allowed disabled:opacity-50 transition-colors',
+    error && 'border-destructive',
+    className
+  );
+
+  return (
+    <div className="space-y-2">
+      {label && (
+        <div>
+          <Label htmlFor={name} className="text-sm font-medium">
+            {label}
+            {required && !hideRequiredIndicator && (
+              <span className="text-destructive ml-0.5">*</span>
+            )}
+          </Label>
+          {labelNode && (
+            <div className="text-muted-foreground text-xs">{labelNode}</div>
+          )}
+        </div>
+      )}
+
+      <Controller
+        name={name}
+        control={control}
+        render={({ field }) => {
+          const shared = {
+            id: name,
+            'data-testid': name,
+            placeholder,
+            disabled,
+            readOnly,
+          };
+
+          const fieldContent = (() => {
+            switch (type) {
+              case 'textarea':
+                return (
+                  <Textarea
+                    {...field}
+                    {...shared}
+                    className={cn(inputBase, 'min-h-20 resize-y')}
+                  />
+                );
+
+              case 'select': {
+                const val = field.value == null ? '' : String(field.value);
+                const key = `${options.map((o) => o.value).join('|')}::${val}`;
+                return (
+                  <Select
+                    key={key}
+                    value={val}
+                    onValueChange={readOnly ? undefined : field.onChange}
+                    disabled={disabled}
+                  >
+                    <SelectTrigger
+                      data-testid={name}
+                      className={cn(
+                        inputBase,
+                        'w-full',
+                        readOnly && 'pointer-events-none opacity-100'
+                      )}
+                    >
+                      <SelectValue
+                        placeholder={placeholder ?? 'Select a value'}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {options.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                );
+              }
+
+              case 'number':
+                return (
+                  <Input
+                    {...field}
+                    {...shared}
+                    type="number"
+                    className={inputBase}
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                  />
+                );
+
+              case 'password':
+                return (
+                  <section className="relative w-full">
+                    <div className="relative">
+                      <Input
+                        {...field}
+                        {...shared}
+                        type={showPassword ? 'text' : 'password'}
+                        className={cn(inputBase, 'pr-10')}
+                        onChange={(e) => {
+                          field.onChange(e.target.value);
+                          onChange?.(e);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((p) => !p)}
+                        className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label={
+                          showPassword ? 'Hide password' : 'Show password'
+                        }
+                      >
+                        <Icon
+                          name={showPassword ? 'EyeOff' : 'Eye'}
+                          size={18}
+                        />
+                      </button>
+                    </div>
+                    <div
+                      hidden={!showForgotPasswordLink}
+                      className={`text-end`}
+                    >
+                      <Link
+                        href={`/forgot-password`}
+                        className={`hover:underline text-xs text-destructive font-medium`}
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
+                  </section>
+                );
+
+              case 'date':
+                return (
+                  <Input
+                    {...field}
+                    {...shared}
+                    type="date"
+                    className={inputBase}
+                  />
+                );
+
+              case 'tel':
+                return (
+                  <Input
+                    {...field}
+                    {...shared}
+                    type="tel"
+                    className={inputBase}
+                  />
+                );
+
+              default:
+                return (
+                  <Input
+                    {...field}
+                    {...shared}
+                    type={type}
+                    className={inputBase}
+                  />
+                );
+            }
+          })();
+
+          return (
+            <div
+              className={cn('flex items-center gap-2', containerClassName)}
+              {...rest}
+            >
+              {leftAddon && (
+                <div className="flex items-center">{leftAddon}</div>
+              )}
+              {fieldContent}
+              {rightAddon && (
+                <div className="flex items-center">{rightAddon}</div>
+              )}
+            </div>
+          );
+        }}
+      />
+
+      {error && (
+        <p className="text-destructive text-sm">{error.message?.toString()}</p>
+      )}
+    </div>
+  );
+}
+
+export type { FormFieldProps, FieldType, Option };

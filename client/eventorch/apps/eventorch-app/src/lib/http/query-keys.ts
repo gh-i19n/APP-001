@@ -1,0 +1,46 @@
+export const queryKeyRegistry = {
+  events: {
+    all: ['events'] as const,
+    list: (parameters?: Record<string, string>) =>
+      ['events', 'list', parameters] as const,
+    detail: (identifier: string) => ['events', identifier] as const,
+    dashboard: (identifier: string) =>
+      ['events', identifier, 'dashboard'] as const,
+    graph: (identifier: string) => ['events', identifier, 'graph'] as const,
+    criticalPath: (identifier: string) =>
+      ['events', identifier, 'critical-path'] as const,
+    audit: (identifier: string) => ['events', identifier, 'audit'] as const,
+  },
+
+  tasks: {
+    list: (eventIdentifier: string) => ['tasks', eventIdentifier] as const,
+    detail: (eventIdentifier: string, taskIdentifier: string) =>
+      ['tasks', eventIdentifier, taskIdentifier] as const,
+  },
+
+  resources: {
+    all: (organizationIdentifier: string) =>
+      ['resources', organizationIdentifier] as const,
+    eventResources: (eventIdentifier: string) =>
+      ['resources', 'event', eventIdentifier] as const,
+    conflicts: (eventIdentifier: string) =>
+      ['resources', 'conflicts', eventIdentifier] as const,
+  },
+
+  actors: {
+    eventActors: (eventIdentifier: string) =>
+      ['actors', eventIdentifier] as const,
+  },
+
+  notifications: {
+    list: () => ['notifications'] as const,
+    unreadCount: () => ['notifications', 'unread-count'] as const,
+  },
+
+  organizations: {
+    detail: (organizationIdentifier: string) =>
+      ['organizations', organizationIdentifier] as const,
+    users: (organizationIdentifier: string) =>
+      ['organizations', organizationIdentifier, 'users'] as const,
+  },
+} as const;

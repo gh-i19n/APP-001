@@ -1,0 +1,17 @@
+/* Global Styles - Main Entry Point */
+
+/* Core Imports */
+@import 'tailwindcss';
+@import './variables.css';
+@import './base.css';
+@import './utilities.css';
+@import './animations.css';
+@import './theme.css';
+
+@plugin 'tailwindcss-animate';
+
+@source "../../../apps/**/*.{ts,tsx}";
+@source "../../../components/**/*.{ts,tsx}";
+@source "../**/*.{ts,tsx}";
+
+@custom-variant dark (&:is(.dark *));
