@@ -1,5 +1,7 @@
 package org.i19n.eventorch.shared.error;
 
+import org.i19n.eventorch.modules.event.application.EventNotFoundException;
+import org.i19n.eventorch.modules.event.application.InvalidTransitionException;
 import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
 import io.jsonwebtoken.JwtException;
 import org.springframework.http.HttpStatus;
@@ -97,6 +99,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
             "status", "error",
             "message", "Access denied",
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(EventNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleEventNotFound(
+        EventNotFoundException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+            "status", "error",
+            "message", exception.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(InvalidTransitionException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidTransition(
+        InvalidTransitionException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of(
+            "status", "error",
+            "message", exception.getMessage(),
             "timestamp", Instant.now().toString()
         ));
     }

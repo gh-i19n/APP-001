@@ -1,0 +1,56 @@
+package org.i19n.eventorch.modules.event.interfaces.dto;
+
+import org.i19n.eventorch.modules.event.domain.BlockPropagation;
+import org.i19n.eventorch.modules.event.domain.Event;
+import org.i19n.eventorch.modules.event.domain.EventStatus;
+import org.i19n.eventorch.modules.event.domain.EventType;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record EventResponse(
+    UUID id,
+    String name,
+    String description,
+    EventType eventType,
+    EventStatus status,
+    BlockPropagation blockPropagation,
+    String venueName,
+    String venueAddress,
+    String timezone,
+    LocalDate startDate,
+    LocalDate endDate,
+    Long criticalPathDuration,
+    int totalServices,
+    int completedServices,
+    int blockedServices,
+    UUID createdBy,
+    Instant createdAt,
+    Instant updatedAt,
+    UUID organizationId
+) {
+    public static EventResponse from(Event event) {
+        return new EventResponse(
+            event.getId(),
+            event.getName(),
+            event.getDescription(),
+            event.getEventType(),
+            event.getStatus(),
+            event.getBlockPropagation(),
+            event.getVenueName(),
+            event.getVenueAddress(),
+            event.getTimezone(),
+            event.getStartDate(),
+            event.getEndDate(),
+            event.getCriticalPathDuration(),
+            event.getTotalServices(),
+            event.getCompletedServices(),
+            event.getBlockedServices(),
+            event.getCreatedBy(),
+            event.getCreatedAt(),
+            event.getUpdatedAt(),
+            event.getOrganizationId()
+        );
+    }
+}

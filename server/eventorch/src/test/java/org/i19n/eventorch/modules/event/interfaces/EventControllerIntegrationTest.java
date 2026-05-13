@@ -1,0 +1,363 @@
+package org.i19n.eventorch.modules.event.interfaces;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class EventControllerIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private MockMvc mockMvc;
+
+    private static final UUID TEST_ORG_ID = UUID.randomUUID();
+    private static final UUID TEST_USER_ID = UUID.randomUUID();
+    private static final String TEST_EMAIL = "event-tester@example.com";
+
+    @BeforeEach
+    void setup() {
+        mockMvc = MockMvcBuilders
+            .webAppContextSetup(webApplicationContext)
+            .apply(springSecurity())
+            .build();
+    }
+
+    private org.springframework.test.web.servlet.request.RequestPostProcessor validJwt() {
+        return jwt().jwt(j -> j
+            .subject(TEST_USER_ID.toString())
+            .claim("organization_id", TEST_ORG_ID.toString())
+            .claim("email", TEST_EMAIL));
+    }
+
+    @Nested
+    @DisplayName("Create Event")
+    class CreateEvent {
+
+        @Test
+        @DisplayName("creates event and returns 201 with full response")
+        void shouldCreateEvent() throws Exception {
+            String body = """
+                {
+                    "name": "Q3 Leadership Offsite",
+                    "description": "Annual leadership summit",
+                    "eventType": "CORPORATE_EVENT",
+                    "venueName": "Grand Hyatt",
+                    "venueAddress": "123 Main St, NY",
+                    "timezone": "America/New_York",
+                    "startDate": "2026-09-15",
+                    "endDate": "2026-09-17"
+                }
+                """;
+
+            mockMvc.perform(post("/api/v1/events")
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.data.id", notNullValue()))
+                .andExpect(jsonPath("$.data.name").value("Q3 Leadership Offsite"))
+                .andExpect(jsonPath("$.data.eventType").value("CORPORATE_EVENT"))
+                .andExpect(jsonPath("$.data.status").value("PLANNING"))
+                .andExpect(jsonPath("$.data.venueName").value("Grand Hyatt"))
+                .andExpect(jsonPath("$.data.totalServices").value(0))
+                .andExpect(jsonPath("$.data.completedServices").value(0))
+                .andExpect(jsonPath("$.data.blockedServices").value(0))
+                .andExpect(jsonPath("$.data.createdBy", notNullValue()))
+                .andExpect(jsonPath("$.data.createdAt", notNullValue()))
+                .andExpect(jsonPath("$.data.updatedAt", notNullValue()))
+                .andExpect(jsonPath("$.data.organizationId").value(TEST_ORG_ID.toString()));
+        }
+
+        @Test
+        @DisplayName("rejects create with blank name")
+        void shouldRejectBlankName() throws Exception {
+            String body = """
+                {
+                    "name": "",
+                    "eventType": "CORPORATE_EVENT"
+                }
+                """;
+
+            mockMvc.perform(post("/api/v1/events")
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.message", containsString("Validation")));
+        }
+
+        @Test
+        @DisplayName("creates event with minimal fields (defaults apply)")
+        void shouldCreateEventWithDefaults() throws Exception {
+            String body = """
+                {"name": "Minimal Event"}
+                """;
+
+            mockMvc.perform(post("/api/v1/events")
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.name").value("Minimal Event"))
+                .andExpect(jsonPath("$.data.eventType").value("CORPORATE_EVENT"))
+                .andExpect(jsonPath("$.data.status").value("PLANNING"))
+                .andExpect(jsonPath("$.data.blockPropagation").value("SOFT"))
+                .andExpect(jsonPath("$.data.timezone").value("UTC"));
+        }
+    }
+
+    @Nested
+    @DisplayName("List Events")
+    class ListEvents {
+
+        @Test
+        @DisplayName("returns paginated list of events")
+        void shouldListEvents() throws Exception {
+            createEvent("Alpha Event", "CONFERENCE");
+            createEvent("Beta Event", "WEDDING");
+
+            mockMvc.perform(get("/api/v1/events")
+                    .with(validJwt())
+                    .param("page", "0")
+                    .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.data.content", notNullValue()))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(10));
+        }
+
+        @Test
+        @DisplayName("filters events by status")
+        void shouldFilterByStatus() throws Exception {
+            createEvent("Planning Event", "CORPORATE_EVENT");
+
+            mockMvc.perform(get("/api/v1/events")
+                    .with(validJwt())
+                    .param("status", "PLANNING")
+                    .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
+        }
+
+        @Test
+        @DisplayName("searches events by name")
+        void shouldSearchByName() throws Exception {
+            createEvent("Unique Searchable Event Name", "CORPORATE_EVENT");
+
+            mockMvc.perform(get("/api/v1/events")
+                    .with(validJwt())
+                    .param("search", "Searchable")
+                    .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
+        }
+    }
+
+    @Nested
+    @DisplayName("Get Event by ID")
+    class GetEventById {
+
+        @Test
+        @DisplayName("returns event for valid ID")
+        void shouldReturnEvent() throws Exception {
+            String eventId = createEvent("Get Me Event", "CORPORATE_EVENT");
+
+            mockMvc.perform(get("/api/v1/events/" + eventId)
+                    .with(validJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Get Me Event"));
+        }
+
+        @Test
+        @DisplayName("returns 404 for non-existent event")
+        void shouldReturn404() throws Exception {
+            mockMvc.perform(get("/api/v1/events/" + UUID.randomUUID())
+                    .with(validJwt()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value("error"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Update Event")
+    class UpdateEvent {
+
+        @Test
+        @DisplayName("updates event fields")
+        void shouldUpdateEvent() throws Exception {
+            String eventId = createEvent("Original Name", "CORPORATE_EVENT");
+
+            String updateBody = """
+                {
+                    "name": "Updated Name",
+                    "venueName": "New Venue"
+                }
+                """;
+
+            mockMvc.perform(put("/api/v1/events/" + eventId)
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Updated Name"))
+                .andExpect(jsonPath("$.data.venueName").value("New Venue"));
+        }
+
+        @Test
+        @DisplayName("returns 404 when updating non-existent event")
+        void shouldReturn404ForMissingEvent() throws Exception {
+            String updateBody = """
+                {"name": "Ghost Event"}
+                """;
+
+            mockMvc.perform(put("/api/v1/events/" + UUID.randomUUID())
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(updateBody))
+                .andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
+    @DisplayName("Delete Event")
+    class DeleteEvent {
+
+        @Test
+        @DisplayName("deletes event and returns 204")
+        void shouldDeleteEvent() throws Exception {
+            String eventId = createEvent("Delete Me", "CORPORATE_EVENT");
+
+            mockMvc.perform(delete("/api/v1/events/" + eventId)
+                    .with(validJwt()))
+                .andExpect(status().isNoContent());
+
+            mockMvc.perform(get("/api/v1/events/" + eventId)
+                    .with(validJwt()))
+                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("returns 404 when deleting non-existent event")
+        void shouldReturn404ForMissingDelete() throws Exception {
+            mockMvc.perform(delete("/api/v1/events/" + UUID.randomUUID())
+                    .with(validJwt()))
+                .andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
+    @DisplayName("Change Event Status")
+    class ChangeEventStatus {
+
+        @Test
+        @DisplayName("transitions event from PLANNING to COORDINATION")
+        void shouldTransitionStatus() throws Exception {
+            String eventId = createEvent("Status Event", "CORPORATE_EVENT");
+
+            String body = """
+                {
+                    "newStatus": "COORDINATION",
+                    "reason": "Blueprint locked"
+                }
+                """;
+
+            mockMvc.perform(patch("/api/v1/events/" + eventId + "/status")
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COORDINATION"));
+        }
+
+        @Test
+        @DisplayName("rejects invalid transition (returns 422)")
+        void shouldRejectInvalidTransition() throws Exception {
+            String eventId = createEvent("Bad Transition Event", "CORPORATE_EVENT");
+
+            String body = """
+                {
+                    "newStatus": "COMPLETED",
+                    "reason": "Trying to skip stages"
+                }
+                """;
+
+            mockMvc.perform(patch("/api/v1/events/" + eventId + "/status")
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.message", containsString("Cannot transition")));
+        }
+
+        @Test
+        @DisplayName("rejects transition with missing newStatus")
+        void shouldRejectMissingStatus() throws Exception {
+            String eventId = createEvent("Missing Status Event", "CORPORATE_EVENT");
+
+            String body = """
+                {
+                    "reason": "No status field"
+                }
+                """;
+
+            mockMvc.perform(patch("/api/v1/events/" + eventId + "/status")
+                    .with(validJwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    private String createEvent(String name, String eventType) throws Exception {
+        String body = """
+            {
+                "name": "%s",
+                "eventType": "%s"
+            }
+            """.formatted(name, eventType);
+
+        String response = mockMvc.perform(post("/api/v1/events")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        int idIdx = response.indexOf("\"id\":\"");
+        if (idIdx < 0) {
+            throw new IllegalStateException("Could not find 'id' in response: " + response);
+        }
+        int start = idIdx + 6;
+        int end = response.indexOf("\"", start);
+        return response.substring(start, end);
+    }
+}

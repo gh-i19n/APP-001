@@ -1,0 +1,117 @@
+package org.i19n.eventorch.modules.event.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.i19n.eventorch.shared.domain.TenantAwareEntity;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+@Entity
+@Table(name = "events")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Event extends TenantAwareEntity {
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "event_type", nullable = false, length = 30)
+    private EventType eventType = EventType.CORPORATE_EVENT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private EventStatus status = EventStatus.PLANNING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "block_propagation", nullable = false, length = 10)
+    private BlockPropagation blockPropagation = BlockPropagation.SOFT;
+
+    @Column(name = "venue_name")
+    private String venueName;
+
+    @Column(name = "venue_address", columnDefinition = "TEXT")
+    private String venueAddress;
+
+    @Column(nullable = false, length = 50)
+    private String timezone = "UTC";
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    @Column(name = "critical_path_duration")
+    private Long criticalPathDuration;
+
+    @Column(name = "total_services", nullable = false)
+    private int totalServices = 0;
+
+    @Column(name = "completed_services", nullable = false)
+    private int completedServices = 0;
+
+    @Column(name = "blocked_services", nullable = false)
+    private int blockedServices = 0;
+
+    @Column(name = "created_by", nullable = false)
+    private UUID createdBy;
+
+    // ---- domain behaviour ----
+
+    /** Whether the blueprint is locked against structural changes (stage >= COORDINATION). */
+    public boolean isGraphLocked() {
+        return status == EventStatus.COORDINATION
+            || status == EventStatus.EXECUTION;
+    }
+
+    /** Enforce the event lifecycle state machine; throws if invalid. */
+    public void transitionStatus(EventStatus target, EventLifecycleStateMachine machine) {
+        if (machine.isValidTransition(this.status, target)) {
+            throw new IllegalArgumentException(
+                "Cannot transition event from " + this.status + " to " + target);
+        }
+        this.status = target;
+    }
+
+    public void incrementTotalServices() {
+        this.totalServices++;
+    }
+
+    public void decrementTotalServices() {
+        if (this.totalServices > 0) {
+            this.totalServices--;
+        }
+    }
+
+    public void incrementCompletedServices() {
+        this.completedServices++;
+    }
+
+    public void decrementCompletedServices() {
+        if (this.completedServices > 0) {
+            this.completedServices--;
+        }
+    }
+
+    public void incrementBlockedServices() {
+        this.blockedServices++;
+    }
+
+    public void decrementBlockedServices() {
+        if (this.blockedServices > 0) {
+            this.blockedServices--;
+        }
+    }
+}
