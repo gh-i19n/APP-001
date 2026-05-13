@@ -11,7 +11,7 @@ import { timingLabels } from '../orchestration-dashboard/data';
 
 export function ServiceLibraryView() {
   return (
-    <EventWorkspaceShell activePrimary="services" activeStage="PLANNING">
+    <EventWorkspaceShell activeStage="PLANNING">
       {({ blueprint }) => (
         <InsightPanel
           description={`Reusable service definitions for ${blueprint.name}. Until the service API is available, this view uses the current event services as the library surface.`}

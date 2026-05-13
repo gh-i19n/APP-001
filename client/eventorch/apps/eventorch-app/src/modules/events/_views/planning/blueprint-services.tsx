@@ -6,10 +6,8 @@ import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { cn } from '@eventorch/ui/lib/utils';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
 import { StatusBadge } from '../../components/status-badge';
 import { FallbackValue } from '../../components/fallback-value';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
 import { mockBlueprintService } from '../../services/mock-blueprint.service';
 import { timingLabels } from '../orchestration-dashboard/data';
 import { timingTone, formatCurrency } from '../orchestration-dashboard/helpers';
@@ -22,30 +20,14 @@ const timingColumns: readonly ServiceTiming[] = ['PRE_EVENT', 'HYBRID', 'EVENT_D
 export function BlueprintServicesView() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const changeStatus = useChangeEventStatusMutation();
   const mockServices = mockBlueprintService.getServices();
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => {
         const services = blueprint.fallbackFields.includes('services') ? mockServices : blueprint.services as unknown as PlanningService[];
 
         return (
-          <div className="flex min-w-0 flex-1">
-            <EventContextSidebar
-              blueprint={blueprint}
-              eventId={eventId}
-              isLocking={changeStatus.isPending}
-              onLock={() =>
-                changeStatus.mutate({
-                  eventId: blueprint.id,
-                  newStatus: 'COORDINATION',
-                  reason: 'Planner locked the blueprint from services.',
-                })
-              }
-              reviewAllPassed={false}
-            />
-            <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
               <div className="mx-auto max-w-[96rem] space-y-5">
                 {/* Header */}
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -158,8 +140,6 @@ export function BlueprintServicesView() {
                   })}
                 </section>
               </div>
-            </main>
-          </div>
         );
       }}
     </EventWorkspaceShell>

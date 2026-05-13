@@ -3,14 +3,16 @@ import { ThemeSwitcher } from '@eventorch/ui/components/theme-switcher';
 import { DashboardHeader } from '@eventorch/ui/lib/dashboard';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { FallbackValue } from './fallback-value';
-import type { EventBlueprint } from '../types/orchestration';
+import type { EventBlueprint, EventStatus } from '../types/orchestration';
 
 interface OrchestrationDashboardHeaderProperties {
+  readonly activeStage: EventStatus;
   readonly blueprint: EventBlueprint;
   readonly isFetching: boolean;
 }
 
 export function OrchestrationDashboardHeader({
+  activeStage,
   blueprint,
   isFetching,
 }: OrchestrationDashboardHeaderProperties) {
@@ -19,7 +21,13 @@ export function OrchestrationDashboardHeader({
       <DashboardHeader
         actionComponent={<HeaderActions />}
         icon={<Icon name="Diagram" size={22} />}
-        subtitle={<HeaderMeta blueprint={blueprint} isFetching={isFetching} />}
+        subtitle={
+          <HeaderMeta
+            activeStage={activeStage}
+            blueprint={blueprint}
+            isFetching={isFetching}
+          />
+        }
         title="Planner-facing service orchestration"
         titleClassName="text-2xl font-semibold"
       />
@@ -48,13 +56,16 @@ function HeaderActions() {
 }
 
 function HeaderMeta({
+  activeStage,
   blueprint,
   isFetching,
 }: {
+  readonly activeStage: EventStatus;
   readonly blueprint: EventBlueprint;
   readonly isFetching: boolean;
 }) {
   const isFallback = blueprint.fallbackFields.length > 0;
+  const stageLabel = activeStage.charAt(0) + activeStage.slice(1).toLowerCase();
 
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -62,7 +73,7 @@ function HeaderMeta({
       <span>/</span>
       <span className="font-medium text-foreground">{blueprint.name}</span>
       <span>/</span>
-      <span className="font-semibold text-foreground">Planning</span>
+      <span className="font-semibold text-foreground">{stageLabel}</span>
       {isFetching ? (
         <>
           <span>/</span>

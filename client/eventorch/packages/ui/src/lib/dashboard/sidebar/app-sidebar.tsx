@@ -91,6 +91,7 @@ export function AppSidebar({
   secondaryTitle,
   headerContent,
   footerContent,
+  children,
   variant = 'sidebar',
   collapsible = 'offcanvas',
   ...properties
@@ -107,7 +108,6 @@ export function AppSidebar({
   const activeNavItems = useActiveNavigation(resolved.navMain);
   const projectNavItems = useActiveNavigation(resolved.projects);
   const primaryTeam = resolved.teams[0];
-  const hasContent = Boolean(navMainTitle || secondaryTitle);
 
   return (
     <Sidebar collapsible={collapsible} variant={variant} {...properties}>
@@ -121,7 +121,12 @@ export function AppSidebar({
             {primaryTeam?.logo ? (
               <span className="shrink-0">{primaryTeam.logo}</span>
             ) : (
-              <Logo className="shrink-0" height={32} logo="/images/logo.png" width={32} />
+              <Logo
+                className="shrink-0"
+                height={32}
+                logo="/images/logo.png"
+                width={32}
+              />
             )}
             {state !== 'collapsed' && primaryTeam ? (
               <div className="ml-3 min-w-0 truncate">
@@ -139,8 +144,11 @@ export function AppSidebar({
         )}
       </SidebarHeader>
 
-      <SidebarContent className={cn('px-3', hasContent ? 'mt-8' : '')}>
-        {navMainTitle ? <NavMain items={activeNavItems} title={navMainTitle} /> : null}
+      <SidebarContent className={cn('px-3')}>
+        {children}
+        {navMainTitle ? (
+          <NavMain items={activeNavItems} title={navMainTitle} />
+        ) : null}
         {secondaryTitle ? (
           <NavProjects projects={projectNavItems} title={secondaryTitle} />
         ) : null}

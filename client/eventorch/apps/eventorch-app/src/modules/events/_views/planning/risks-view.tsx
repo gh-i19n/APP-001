@@ -4,8 +4,7 @@ import { Badge } from '@eventorch/ui/components/badge';
 import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
+
 import { mockBlueprintService } from '../../services/mock-blueprint.service';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -29,7 +28,6 @@ const categoryLabels: Record<string, string> = {
 export function RisksView() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const changeStatus = useChangeEventStatusMutation();
   const risks = mockBlueprintService.getRisks();
   const services = mockBlueprintService.getServices();
   const criticalHighCount = risks.filter((r) => r.severity === 'critical' || r.severity === 'high').length;
@@ -45,17 +43,8 @@ export function RisksView() {
   );
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
-      {({ blueprint }) => (
-        <div className="flex min-w-0 flex-1">
-          <EventContextSidebar
-            blueprint={blueprint}
-            eventId={eventId}
-            isLocking={changeStatus.isPending}
-            onLock={() => {}}
-            reviewAllPassed={false}
-          />
-          <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
+      {() => (
             <div className="mx-auto max-w-[96rem] space-y-5">
               <div>
                 <h1 className="text-2xl font-semibold text-foreground">Planning risks</h1>
@@ -128,8 +117,6 @@ export function RisksView() {
                 Mock data · Backend risk API not yet available.
               </div>
             </div>
-          </main>
-        </div>
       )}
     </EventWorkspaceShell>
   );

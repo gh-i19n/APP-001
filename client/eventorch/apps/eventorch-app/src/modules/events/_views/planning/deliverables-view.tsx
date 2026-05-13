@@ -4,8 +4,7 @@ import { Badge } from '@eventorch/ui/components/badge';
 import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
+
 import { mockBlueprintService } from '../../services/mock-blueprint.service';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -28,24 +27,14 @@ const statusLabel: Record<DeliverableStatus, string> = {
 export function DeliverablesView() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const changeStatus = useChangeEventStatusMutation();
   const deliverables = mockBlueprintService.getDeliverables();
   const services = mockBlueprintService.getServices();
   const completed = deliverables.filter((d) => d.status === 'COMPLETED').length;
   const missing = deliverables.filter((d) => d.status === 'NOT_STARTED' || d.status === 'BLOCKED').length;
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
-      {({ blueprint }) => (
-        <div className="flex min-w-0 flex-1">
-          <EventContextSidebar
-            blueprint={blueprint}
-            eventId={eventId}
-            isLocking={changeStatus.isPending}
-            onLock={() => {}}
-            reviewAllPassed={false}
-          />
-          <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
+      {() => (
             <div className="mx-auto max-w-[96rem] space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -125,8 +114,6 @@ export function DeliverablesView() {
                 Mock data · Backend deliverables API not yet available.
               </div>
             </div>
-          </main>
-        </div>
       )}
     </EventWorkspaceShell>
   );

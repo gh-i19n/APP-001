@@ -110,7 +110,16 @@ export class EventsService {
     return unwrapApiResponse(response?.data, 'Unable to change event status.');
   }
 
-  async getPlannerBlueprint(): Promise<EventBlueprint> {
+  async getPlannerBlueprint(eventId?: string): Promise<EventBlueprint> {
+    if (eventId) {
+      const detail = await this.getEvent(eventId);
+
+      return buildPlannerBlueprint({
+        detail,
+        listItem: detail,
+      });
+    }
+
     const events = await this.listEvents({
       page: 0,
       size: 1,

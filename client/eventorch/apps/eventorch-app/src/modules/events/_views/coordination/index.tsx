@@ -4,10 +4,13 @@ import { Badge } from '@eventorch/ui/components/badge';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
 import { InsightPanel } from '../../components/insight-panel';
 import { ServiceCard } from '../../components/service-card';
+import { useParams } from 'next/navigation';
 
 export function CoordinationView() {
+  const params = useParams<{ eventId?: string }>();
+
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="COORDINATION">
+    <EventWorkspaceShell activeStage="COORDINATION" eventId={params.eventId}>
       {({ blueprint }) => {
         const blockedServices = blueprint.services.filter(
           (service) => service.status === 'BLOCKED'

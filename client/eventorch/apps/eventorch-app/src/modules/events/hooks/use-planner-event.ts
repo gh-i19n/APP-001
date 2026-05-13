@@ -2,7 +2,10 @@ import { queryKeyRegistry } from '@/lib/http/query-keys';
 import { createServiceHooks } from '@/lib/react-query/use-service-query';
 import { dependencies } from '@/lib/tools/dependencies';
 import { eventBlueprint } from '../_views/orchestration-dashboard/data';
-import { EventsService } from '../services/events.service';
+import {
+  EventsService,
+  type EventListParameters,
+} from '../services/events.service';
 import type {
   ChangeEventStatusPayload,
   CreateEventPayload,
@@ -17,12 +20,24 @@ const eventQueriesToRefresh = () => [
   queryKeyRegistry.events.plannerBlueprint(),
 ];
 
-export function usePlannerEventBlueprint() {
+export function usePlannerEventBlueprint(eventId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.events.plannerBlueprint(),
-    (service) => service.getPlannerBlueprint(),
+    queryKeyRegistry.events.plannerBlueprint(eventId),
+    (service) => service.getPlannerBlueprint(eventId),
     {
       placeholderData: eventBlueprint,
+      staleTime: 30_000,
+    }
+  );
+}
+
+export function useEventList(parameters: EventListParameters = {}) {
+  return useServiceQuery(
+    queryKeyRegistry.events.list(
+      parameters as unknown as Record<string, string>
+    ),
+    (service) => service.listEvents(parameters),
+    {
       staleTime: 30_000,
     }
   );

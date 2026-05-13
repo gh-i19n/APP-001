@@ -9,7 +9,7 @@ import { InsightPanel } from '../../components/insight-panel';
 
 export function DependenciesView() {
   return (
-    <EventWorkspaceShell activePrimary="dependencies" activeStage="PLANNING">
+    <EventWorkspaceShell activeStage="PLANNING">
       {({ blueprint }) => {
         const dependencyRows = blueprint.services.flatMap((service) =>
           service.dependencyIds.map((dependencyId) => {

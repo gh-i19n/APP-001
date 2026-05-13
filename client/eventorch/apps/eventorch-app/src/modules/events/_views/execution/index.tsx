@@ -4,10 +4,13 @@ import { Badge } from '@eventorch/ui/components/badge';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
 import { InsightPanel } from '../../components/insight-panel';
 import { ServiceCard } from '../../components/service-card';
+import { useParams } from 'next/navigation';
 
 export function ExecutionView() {
+  const params = useParams<{ eventId?: string }>();
+
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="EXECUTION">
+    <EventWorkspaceShell activeStage="EXECUTION" eventId={params.eventId}>
       {({ blueprint }) => {
         const liveServices = blueprint.services.filter(
           (service) =>

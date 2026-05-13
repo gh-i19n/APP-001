@@ -15,7 +15,7 @@ interface ProviderRow {
 
 export function ProvidersView() {
   return (
-    <EventWorkspaceShell activePrimary="providers" activeStage="COORDINATION">
+    <EventWorkspaceShell activeStage="COORDINATION">
       {({ blueprint }) => {
         const providerRows = Array.from(
           blueprint.services

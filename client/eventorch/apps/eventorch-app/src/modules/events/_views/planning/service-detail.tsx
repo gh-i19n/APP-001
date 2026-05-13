@@ -5,10 +5,8 @@ import { Button } from '@eventorch/ui/components/button';
 import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
 import { FallbackValue } from '../../components/fallback-value';
 import { StatusBadge } from '../../components/status-badge';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
 import { mockBlueprintService } from '../../services/mock-blueprint.service';
 import { timingLabels } from '../orchestration-dashboard/data';
 import { formatCurrency } from '../orchestration-dashboard/helpers';
@@ -30,7 +28,6 @@ export function ServiceDetailView() {
   const params = useParams<{ eventId: string; serviceId: string }>();
   const eventId = params.eventId;
   const serviceId = params.serviceId;
-  const changeStatus = useChangeEventStatusMutation();
   const service = mockBlueprintService.getService(serviceId);
 
   if (!service) {
@@ -38,21 +35,12 @@ export function ServiceDetailView() {
   }
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
-      {({ blueprint }) => {
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
+      {() => {
         const availableTransitions = statusTransitionMap[service.status] ?? [];
         const dependencies = mockBlueprintService.getDependenciesForService(serviceId);
 
         return (
-          <div className="flex min-w-0 flex-1">
-            <EventContextSidebar
-              blueprint={blueprint}
-              eventId={eventId}
-              isLocking={changeStatus.isPending}
-              onLock={() => {}}
-              reviewAllPassed={false}
-            />
-            <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
               <div className="mx-auto max-w-4xl space-y-5">
                 {/* Breadcrumb */}
                 <nav className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -222,8 +210,6 @@ export function ServiceDetailView() {
                   </Card>
                 ) : null}
               </div>
-            </main>
-          </div>
         );
       }}
     </EventWorkspaceShell>

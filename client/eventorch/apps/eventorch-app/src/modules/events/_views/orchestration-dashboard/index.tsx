@@ -5,7 +5,7 @@ import { PlannerBoard } from '../../components/planner-board';
 
 export function OrchestrationDashboardView() {
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
+    <EventWorkspaceShell activeStage="PLANNING">
       {({ blueprint }) => <PlannerBoard blueprint={blueprint} />}
     </EventWorkspaceShell>
   );

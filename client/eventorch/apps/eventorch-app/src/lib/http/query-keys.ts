@@ -6,7 +6,8 @@ export const queryKeyRegistry = {
     detail: (identifier: string) => ['events', identifier] as const,
     dashboard: (identifier: string) =>
       ['events', identifier, 'dashboard'] as const,
-    plannerBlueprint: () => ['events', 'planner-blueprint'] as const,
+    plannerBlueprint: (identifier?: string) =>
+      ['events', 'planner-blueprint', identifier ?? 'latest'] as const,
     graph: (identifier: string) => ['events', identifier, 'graph'] as const,
     criticalPath: (identifier: string) =>
       ['events', identifier, 'critical-path'] as const,

@@ -4,7 +4,6 @@ import { Button } from '@eventorch/ui/components/button';
 import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
 import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
 import { mockBlueprintService } from '../../services/mock-blueprint.service';
 import { calculateReadiness, countByStatus } from '../orchestration-dashboard/helpers';
@@ -19,7 +18,7 @@ export function LockBlueprintView() {
   const allPassed = reviewItems.every((i) => i.passed);
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => {
         const readiness = calculateReadiness(blueprint);
         const blocked = Math.max(blueprint.blockedServices, countByStatus(blueprint.services, 'BLOCKED'));
@@ -27,25 +26,6 @@ export function LockBlueprintView() {
         const unassigned = countByStatus(blueprint.services, 'NOT_ASSIGNED');
 
         return (
-          <div className="flex min-w-0 flex-1">
-            <EventContextSidebar
-              blueprint={blueprint}
-              eventId={eventId}
-              isLocking={changeStatus.isPending}
-              onLock={() =>
-                allPassed &&
-                changeStatus.mutate(
-                  {
-                    eventId: blueprint.id,
-                    newStatus: 'COORDINATION',
-                    reason: 'Planner locked the blueprint.',
-                  },
-                  { onSuccess: () => router.push(`/events/${eventId}/planning`) }
-                )
-              }
-              reviewAllPassed={allPassed}
-            />
-            <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
               <div className="mx-auto max-w-3xl space-y-5">
                 <div>
                   <h1 className="text-2xl font-semibold text-foreground">Lock Blueprint</h1>
@@ -138,8 +118,6 @@ export function LockBlueprintView() {
                   </Button>
                 </div>
               </div>
-            </main>
-          </div>
         );
       }}
     </EventWorkspaceShell>

@@ -7,8 +7,6 @@ import { Label } from '@eventorch/ui/components/label';
 import { Textarea } from '@eventorch/ui/components/textarea';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
 import { timingLabels } from '../orchestration-dashboard/data';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -41,7 +39,6 @@ export function AddServiceFormView() {
   const params = useParams<{ eventId: string }>();
   const router = useRouter();
   const eventId = params.eventId;
-  const changeStatus = useChangeEventStatusMutation();
   const [form, setForm] = useState<ServiceFormState>(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -60,17 +57,8 @@ export function AddServiceFormView() {
   };
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => (
-        <div className="flex min-w-0 flex-1">
-          <EventContextSidebar
-            blueprint={blueprint}
-            eventId={eventId}
-            isLocking={changeStatus.isPending}
-            onLock={() => {}}
-            reviewAllPassed={false}
-          />
-          <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-3xl space-y-5">
               {/* Breadcrumb */}
               <nav className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -224,8 +212,6 @@ export function AddServiceFormView() {
                 </CardContent>
               </Card>
             </div>
-          </main>
-        </div>
       )}
     </EventWorkspaceShell>
   );

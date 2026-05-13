@@ -19,7 +19,7 @@ export function FallbackValue({
   return (
     <span
       className={cn(
-        'rounded-md bg-default px-1.5 py-0.5 font-medium text-default-foreground',
+        'rounded-md px-1.5 py-0.5 font-medium text-default-foreground',
         className
       )}
     >

@@ -5,8 +5,7 @@ import { Button } from '@eventorch/ui/components/button';
 import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { EventContextSidebar } from '../../components/event-context-sidebar';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
+
 import { mockBlueprintService } from '../../services/mock-blueprint.service';
 import { timingLabels } from '../orchestration-dashboard/data';
 import { timingTone } from '../orchestration-dashboard/helpers';
@@ -22,7 +21,6 @@ const swimlanes: readonly ServiceTiming[] = ['PRE_EVENT', 'EVENT_DAY', 'POST_EVE
 export function GraphView({ mode }: GraphViewProperties) {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const changeStatus = useChangeEventStatusMutation();
   const services = mockBlueprintService.getServices();
   const dependencies = mockBlueprintService.getDependencies();
 
@@ -33,17 +31,8 @@ export function GraphView({ mode }: GraphViewProperties) {
   };
 
   return (
-    <EventWorkspaceShell activePrimary="events" activeStage="PLANNING">
-      {({ blueprint }) => (
-        <div className="flex min-w-0 flex-1">
-          <EventContextSidebar
-            blueprint={blueprint}
-            eventId={eventId}
-            isLocking={changeStatus.isPending}
-            onLock={() => {}}
-            reviewAllPassed={false}
-          />
-          <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
+    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
+      {() => (
             <div className="mx-auto max-w-[96rem] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -171,8 +160,6 @@ export function GraphView({ mode }: GraphViewProperties) {
                 Canvas graph with interactive SVG nodes/edges coming in the next milestone. Currently showing grouped service cards.
               </div>
             </div>
-          </main>
-        </div>
       )}
     </EventWorkspaceShell>
   );
