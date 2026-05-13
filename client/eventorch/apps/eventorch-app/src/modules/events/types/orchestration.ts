@@ -1,0 +1,237 @@
+export type ServiceTiming = 'PRE_EVENT' | 'EVENT_DAY' | 'HYBRID' | 'POST_EVENT';
+
+export type EventStatus =
+  | 'PLANNING'
+  | 'COORDINATION'
+  | 'EXECUTION'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export type EventType =
+  | 'CORPORATE_EVENT'
+  | 'CONFERENCE'
+  | 'FESTIVAL'
+  | 'INTERNAL_OPS'
+  | 'PRODUCT_LAUNCH'
+  | 'TRAINING_BOOTCAMP'
+  | 'WEDDING'
+  | 'WORKSHOP'
+  | 'OTHER';
+
+export type ServiceStatus =
+  | 'NOT_ASSIGNED'
+  | 'ASSIGNED'
+  | 'CONFIRMED'
+  | 'IN_PROGRESS'
+  | 'BLOCKED'
+  | 'COMPLETED';
+
+export interface OrchestratedService {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly timing: ServiceTiming;
+  readonly status: ServiceStatus;
+  readonly provider: string | null;
+  readonly budget: number | null;
+  readonly schedule: string;
+  readonly deliverables: readonly string[];
+  readonly dependencyIds: readonly string[];
+  readonly blocker?: string;
+  readonly isFallback?: boolean;
+}
+
+export type EventBlueprintFallbackField =
+  | 'id'
+  | 'category'
+  | 'dateRange'
+  | 'venue'
+  | 'organizer'
+  | 'expectedAttendance'
+  | 'budget'
+  | 'plannedSpend'
+  | 'targetServices'
+  | 'services';
+
+export interface EventBlueprint {
+  readonly id: string;
+  readonly name: string;
+  readonly status: EventStatus;
+  readonly category: string;
+  readonly dateRange: string;
+  readonly venue: string;
+  readonly organizer: string;
+  readonly expectedAttendance: number;
+  readonly budget: number;
+  readonly plannedSpend: number;
+  readonly targetServices: number;
+  readonly totalServices: number;
+  readonly completedServices: number;
+  readonly blockedServices: number;
+  readonly services: readonly OrchestratedService[];
+  readonly fallbackFields: readonly EventBlueprintFallbackField[];
+}
+
+export interface ApiResponse<TData> {
+  readonly status: 'success' | 'error';
+  readonly message?: string;
+  readonly data?: TData;
+  readonly errors?: readonly unknown[];
+  readonly timestamp: string;
+}
+
+export interface PaginatedResponse<TItem> {
+  readonly content: readonly TItem[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+  readonly first: boolean;
+  readonly last: boolean;
+}
+
+export interface EventApiListItem {
+  readonly id: string;
+  readonly name: string | null;
+  readonly eventType: EventType | null;
+  readonly status: EventStatus | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly totalServices: number;
+  readonly completedServices: number;
+  readonly blockedServices: number;
+  readonly createdAt: string;
+}
+
+export interface EventApiDetail extends EventApiListItem {
+  readonly description: string | null;
+  readonly blockPropagation: string | null;
+  readonly venueName: string | null;
+  readonly venueAddress: string | null;
+  readonly timezone: string | null;
+  readonly criticalPathDuration: number | null;
+  readonly createdBy: string | null;
+  readonly updatedAt: string | null;
+  readonly organizationId: string | null;
+}
+
+export interface EventMutationPayload {
+  readonly name?: string;
+  readonly description?: string;
+  readonly eventType?: EventType;
+  readonly venueName?: string;
+  readonly venueAddress?: string;
+  readonly timezone?: string;
+  readonly startDate?: string;
+  readonly endDate?: string;
+}
+
+export interface CreateEventPayload extends EventMutationPayload {
+  readonly name: string;
+}
+
+export interface UpdateEventPayload {
+  readonly eventId: string;
+  readonly event: EventMutationPayload;
+}
+
+export interface ChangeEventStatusPayload {
+  readonly eventId: string;
+  readonly newStatus: EventStatus;
+  readonly reason?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Planning-specific types                                           */
+/* ------------------------------------------------------------------ */
+
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
+
+export type RiskSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export type DeliverableStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'BLOCKED';
+
+export interface PlanningService {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly timing: ServiceTiming;
+  readonly status: ServiceStatus;
+  readonly provider: string | null;
+  readonly providerId: string | null;
+  readonly budget: number | null;
+  readonly scheduleStart: string | null;
+  readonly scheduleEnd: string | null;
+  readonly deliverables: readonly PlanningDeliverable[];
+  readonly notes: string | null;
+  readonly dependencyIds: readonly string[];
+  readonly isFallback: boolean;
+}
+
+export interface PlanningDeliverable {
+  readonly id: string;
+  readonly description: string;
+  readonly status: DeliverableStatus;
+  readonly dueDate: string | null;
+}
+
+export interface PlanningDependency {
+  readonly id: string;
+  readonly upstreamServiceId: string;
+  readonly downstreamServiceId: string;
+  readonly dependencyType: DependencyType;
+  readonly isBlocking: boolean;
+  readonly lagDays: number;
+}
+
+export interface BudgetLine {
+  readonly serviceId: string;
+  readonly serviceName: string;
+  readonly planned: number;
+  readonly actual: number;
+  readonly variance: number;
+}
+
+export interface PlanningRisk {
+  readonly id: string;
+  readonly category: 'unassigned' | 'dependency_gap' | 'budget_gap' | 'blocked_service' | 'missing_provider';
+  readonly description: string;
+  readonly severity: RiskSeverity;
+  readonly relatedServiceIds: readonly string[];
+  readonly suggestedAction: string;
+}
+
+export interface BlueprintReviewItem {
+  readonly id: string;
+  readonly label: string;
+  readonly passed: boolean;
+  readonly detail: string;
+}
+
+export type PlanningGraphMode = 'timing' | 'freeform' | 'provider';
+
+export interface EventListFilters {
+  readonly search: string;
+  readonly stage: EventStatus | null;
+}
+
+export type EventTypeLabel = 'Corporate event' | 'Conference' | 'Festival' | 'Internal operations' | 'Other event' | 'Product launch' | 'Training bootcamp' | 'Wedding' | 'Workshop';
+
+export const eventTypeOptions: ReadonlyArray<{
+  readonly value: EventType;
+  readonly label: EventTypeLabel;
+}> = [
+  { value: 'CORPORATE_EVENT', label: 'Corporate event' },
+  { value: 'CONFERENCE', label: 'Conference' },
+  { value: 'WEDDING', label: 'Wedding' },
+  { value: 'TRAINING_BOOTCAMP', label: 'Training bootcamp' },
+  { value: 'PRODUCT_LAUNCH', label: 'Product launch' },
+  { value: 'WORKSHOP', label: 'Workshop' },
+  { value: 'FESTIVAL', label: 'Festival' },
+  { value: 'INTERNAL_OPS', label: 'Internal operations' },
+  { value: 'OTHER', label: 'Other event' },
+];

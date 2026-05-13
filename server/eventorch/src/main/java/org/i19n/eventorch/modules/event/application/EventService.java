@@ -68,8 +68,8 @@ public class EventService {
         UUID orgId = tenantContext.getOrganizationId();
 
         if (status != null && search != null && !search.isBlank()) {
-            events = eventRepository.findByOrganizationIdAndNameContainingIgnoreCase(orgId, search, pageable);
-            events = events.map(e -> e.getStatus() == status ? e : null);
+            events = eventRepository.findByOrganizationIdAndStatusAndNameContainingIgnoreCase(
+                orgId, status, search, pageable);
         } else if (status != null) {
             events = eventRepository.findByOrganizationIdAndStatus(orgId, status, pageable);
         } else if (search != null && !search.isBlank()) {
@@ -145,7 +145,7 @@ public class EventService {
 
         EventStatus target = request.newStatus();
 
-        if (eventLifecycleStateMachine.isValidTransition(event.getStatus(), target)) {
+        if (!eventLifecycleStateMachine.isValidTransition(event.getStatus(), target)) {
             throw new InvalidTransitionException(
                 "Cannot transition event from " + event.getStatus() + " to " + target
                     + ". Allowed: " + eventLifecycleStateMachine.allowedList(event.getStatus()));

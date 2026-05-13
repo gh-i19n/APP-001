@@ -177,6 +177,22 @@ class EventControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").isArray());
         }
+
+        @Test
+        @DisplayName("filters events by status and search")
+        void shouldFilterByStatusAndSearch() throws Exception {
+            createEvent("Planner Search Match", "CORPORATE_EVENT");
+            createEvent("Planner Other Event", "CORPORATE_EVENT");
+
+            mockMvc.perform(get("/api/v1/events")
+                    .with(validJwt())
+                    .param("status", "PLANNING")
+                    .param("search", "Search Match")
+                    .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.content[0].name").value("Planner Search Match"));
+        }
     }
 
     @Nested

@@ -1,21 +1,24 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
 
 export interface NavigationItem {
   name: string;
   url: string;
-  icon?: any;
+  icon?: AnyIconName;
   isActive?: boolean;
-  subItems?: {
-    name: string;
-    url: string;
+  subItems?: readonly {
+    readonly name: string;
+    readonly url: string;
+    readonly isActive?: boolean;
   }[];
 }
 
-export const useActiveNavigation = (items: NavigationItem[]) => {
+export const useActiveNavigation = <TItem extends NavigationItem>(
+  items: readonly TItem[]
+) => {
   const pathname = usePathname();
 
   return useMemo(() => {

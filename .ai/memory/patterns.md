@@ -30,3 +30,21 @@ Flag any deviation to the Architect.
   **Rule**: Do not introduce raw style values for UI styling; route style values through the established CSS variables/design tokens and token-backed Tailwind utilities.
   **Source**: User feedback: "remember, when creating components, views, pages etc, never use raw style values, raw values, every style values must come from the valables setup"
   **Date**: 2026-05-10T12:15:48+01:00
+
+- **Pattern**: Do not add frontend packages without explicit approval.
+  **Applies To**: All package manifests and dependency changes.
+  **Rule**: Never add, install, or declare a new package dependency without the user's green light. Prefer existing project abstractions such as `@eventorch/ui`'s Icon component.
+  **Source**: User correction during dashboard implementation.
+  **Date**: 2026-05-12T00:38:17+01:00
+
+- **Pattern**: `packages/ui` is the reusable frontend component source of truth.
+  **Applies To**: Frontend pages, feature views, feature components, and shared UI.
+  **Rule**: Before creating any component, search `packages/ui/src/components` and `packages/ui/src/lib`. Reuse or extend existing UI there; if a reusable component is missing, create it in `packages/ui` first, then consume it from the app. Feature modules may only own domain-specific composition.
+  **Source**: User directive and blackbox frontend architecture update.
+  **Date**: 2026-05-12T01:19:22+01:00
+
+- **Pattern**: Separate frontend components by default.
+  **Applies To**: Frontend pages, feature views, and component files.
+  **Rule**: Do not define multiple substantial components inside a page or view file. Separate components into their own files unless explicitly instructed otherwise, or unless the local component is less than 20 lines and not reusable.
+  **Source**: User correction: "always separate components unless explicitly stated, or it's less than 20 lines."
+  **Date**: 2026-05-12T01:23:16+01:00

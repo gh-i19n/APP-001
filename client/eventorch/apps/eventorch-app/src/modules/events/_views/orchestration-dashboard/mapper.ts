@@ -1,0 +1,110 @@
+import { eventBlueprint } from './data';
+import type {
+  EventApiDetail,
+  EventApiListItem,
+  EventBlueprint,
+  EventBlueprintFallbackField,
+  EventType,
+} from '../../types/orchestration';
+
+export interface PlannerEventSource {
+  readonly listItem: EventApiListItem;
+  readonly detail?: EventApiDetail;
+}
+
+const eventTypeLabels: Record<EventType, string> = {
+  CONFERENCE: 'Conference',
+  CORPORATE_EVENT: 'Corporate event',
+  FESTIVAL: 'Festival',
+  INTERNAL_OPS: 'Internal operations',
+  OTHER: 'Other event',
+  PRODUCT_LAUNCH: 'Product launch',
+  TRAINING_BOOTCAMP: 'Training bootcamp',
+  WEDDING: 'Wedding',
+  WORKSHOP: 'Workshop',
+};
+
+const formatDisplayDate = (date: string): string =>
+  new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${date}T00:00:00`));
+
+const formatDateRange = (
+  startDate: string | null,
+  endDate: string | null
+): string | null => {
+  if (!startDate && !endDate) return null;
+  if (startDate && endDate && startDate !== endDate) {
+    return `${formatDisplayDate(startDate)} - ${formatDisplayDate(endDate)}`;
+  }
+
+  return formatDisplayDate(startDate ?? endDate ?? '');
+};
+
+const isPresent = (value: string | null | undefined): value is string =>
+  Boolean(value?.trim());
+
+export function buildPlannerBlueprint(
+  source?: PlannerEventSource
+): EventBlueprint {
+  if (!source) {
+    return {
+      ...eventBlueprint,
+      fallbackFields: [
+        'id',
+        'category',
+        'dateRange',
+        'venue',
+        'organizer',
+        'expectedAttendance',
+        'budget',
+        'plannedSpend',
+        'targetServices',
+        'services',
+      ],
+      services: eventBlueprint.services.map((service) => ({
+        ...service,
+        isFallback: true,
+      })),
+    };
+  }
+
+  const event = source.detail ?? source.listItem;
+  const fallbackFields = new Set<EventBlueprintFallbackField>(['services']);
+  const dateRange = formatDateRange(event.startDate, event.endDate);
+  const venue = source.detail?.venueName;
+  const eventType = event.eventType;
+  const totalServices = event.totalServices;
+
+  if (!eventType) fallbackFields.add('category');
+  if (!dateRange) fallbackFields.add('dateRange');
+  if (!isPresent(venue)) fallbackFields.add('venue');
+  fallbackFields.add('organizer');
+  fallbackFields.add('expectedAttendance');
+  fallbackFields.add('budget');
+  fallbackFields.add('plannedSpend');
+  if (totalServices <= 0) fallbackFields.add('targetServices');
+
+  return {
+    ...eventBlueprint,
+    id: event.id,
+    name: isPresent(event.name) ? event.name : eventBlueprint.name,
+    status: event.status ?? eventBlueprint.status,
+    category: eventType ? eventTypeLabels[eventType] : eventBlueprint.category,
+    dateRange: dateRange ?? eventBlueprint.dateRange,
+    venue: isPresent(venue) ? venue : eventBlueprint.venue,
+    targetServices:
+      totalServices > 0 ? totalServices : eventBlueprint.targetServices,
+    totalServices:
+      totalServices > 0 ? totalServices : eventBlueprint.totalServices,
+    completedServices: event.completedServices,
+    blockedServices: event.blockedServices,
+    fallbackFields: Array.from(fallbackFields),
+    services: eventBlueprint.services.map((service) => ({
+      ...service,
+      isFallback: true,
+    })),
+  };
+}

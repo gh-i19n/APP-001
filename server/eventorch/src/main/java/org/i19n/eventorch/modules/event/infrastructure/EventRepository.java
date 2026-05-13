@@ -21,6 +21,10 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
     Page<Event> findByOrganizationIdAndNameContainingIgnoreCase(
         UUID organizationId, String name, Pageable pageable);
 
+    /** Tenant-scoped list filtered by status and event name. */
+    Page<Event> findByOrganizationIdAndStatusAndNameContainingIgnoreCase(
+        UUID organizationId, EventStatus status, String name, Pageable pageable);
+
     /** Tenant-scoped fetch by composite key — used for GET / PUT / DELETE / PATCH. */
     Optional<Event> findByIdAndOrganizationId(UUID id, UUID organizationId);
 }

@@ -6,10 +6,28 @@ export const queryKeyRegistry = {
     detail: (identifier: string) => ['events', identifier] as const,
     dashboard: (identifier: string) =>
       ['events', identifier, 'dashboard'] as const,
+    plannerBlueprint: () => ['events', 'planner-blueprint'] as const,
     graph: (identifier: string) => ['events', identifier, 'graph'] as const,
     criticalPath: (identifier: string) =>
       ['events', identifier, 'critical-path'] as const,
     audit: (identifier: string) => ['events', identifier, 'audit'] as const,
+  },
+
+  planning: {
+    services: (eventId: string) =>
+      ['planning', eventId, 'services'] as const,
+    serviceDetail: (eventId: string, serviceId: string) =>
+      ['planning', eventId, 'services', serviceId] as const,
+    dependencies: (eventId: string) =>
+      ['planning', eventId, 'dependencies'] as const,
+    budget: (eventId: string) =>
+      ['planning', eventId, 'budget'] as const,
+    risks: (eventId: string) =>
+      ['planning', eventId, 'risks'] as const,
+    deliverables: (eventId: string) =>
+      ['planning', eventId, 'deliverables'] as const,
+    reviewItems: (eventId: string) =>
+      ['planning', eventId, 'review'] as const,
   },
 
   tasks: {

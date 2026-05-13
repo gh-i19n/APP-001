@@ -78,7 +78,7 @@ public class Event extends TenantAwareEntity {
 
     /** Enforce the event lifecycle state machine; throws if invalid. */
     public void transitionStatus(EventStatus target, EventLifecycleStateMachine machine) {
-        if (machine.isValidTransition(this.status, target)) {
+        if (!machine.isValidTransition(this.status, target)) {
             throw new IllegalArgumentException(
                 "Cannot transition event from " + this.status + " to " + target);
         }

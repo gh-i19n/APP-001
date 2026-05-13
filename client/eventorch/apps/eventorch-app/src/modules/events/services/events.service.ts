@@ -1,0 +1,134 @@
+import { HttpAdapter } from '@/lib/http/http-adapter';
+import {
+  buildPlannerBlueprint,
+  type PlannerEventSource,
+} from '../_views/orchestration-dashboard/mapper';
+import type {
+  ApiResponse,
+  ChangeEventStatusPayload,
+  CreateEventPayload,
+  EventApiDetail,
+  EventApiListItem,
+  EventBlueprint,
+  EventStatus,
+  PaginatedResponse,
+  UpdateEventPayload,
+} from '../types/orchestration';
+
+export interface EventListParameters {
+  readonly page?: number;
+  readonly size?: number;
+  readonly sort?: string;
+  readonly status?: EventStatus;
+  readonly search?: string;
+}
+
+const unwrapApiResponse = <TData>(
+  response: ApiResponse<TData> | undefined,
+  fallbackMessage: string
+): TData => {
+  if (response?.status === 'success' && response.data) {
+    return response.data;
+  }
+
+  throw new Error(response?.message ?? fallbackMessage);
+};
+
+const toQueryParameters = (
+  parameters: EventListParameters
+): Record<string, string | number | boolean> => {
+  const query: Record<string, string | number | boolean> = {};
+
+  if (parameters.page !== undefined) query.page = parameters.page;
+  if (parameters.size !== undefined) query.size = parameters.size;
+  if (parameters.sort !== undefined) query.sort = parameters.sort;
+  if (parameters.status !== undefined) query.status = parameters.status;
+  if (parameters.search !== undefined) query.search = parameters.search;
+
+  return query;
+};
+
+export class EventsService {
+  constructor(private readonly http: HttpAdapter) {}
+
+  async listEvents(
+    parameters: EventListParameters = {}
+  ): Promise<PaginatedResponse<EventApiListItem>> {
+    const response = await this.http.get<
+      ApiResponse<PaginatedResponse<EventApiListItem>>
+    >('/api/v1/events', toQueryParameters(parameters));
+
+    return unwrapApiResponse(response?.data, 'Unable to load events.');
+  }
+
+  async getEvent(eventId: string): Promise<EventApiDetail> {
+    const response = await this.http.get<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}`
+    );
+
+    return unwrapApiResponse(
+      response?.data,
+      'Unable to load the selected event.'
+    );
+  }
+
+  async createEvent(payload: CreateEventPayload): Promise<EventApiDetail> {
+    const response = await this.http.post<ApiResponse<EventApiDetail>>(
+      '/api/v1/events',
+      payload
+    );
+
+    return unwrapApiResponse(response?.data, 'Unable to create event.');
+  }
+
+  async updateEvent({
+    event,
+    eventId,
+  }: UpdateEventPayload): Promise<EventApiDetail> {
+    const response = await this.http.put<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}`,
+      event
+    );
+
+    return unwrapApiResponse(response?.data, 'Unable to update event.');
+  }
+
+  async deleteEvent(eventId: string): Promise<void> {
+    await this.http.delete<void>(`/api/v1/events/${eventId}`);
+  }
+
+  async changeEventStatus({
+    eventId,
+    newStatus,
+    reason,
+  }: ChangeEventStatusPayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/status`,
+      { newStatus, reason }
+    );
+
+    return unwrapApiResponse(response?.data, 'Unable to change event status.');
+  }
+
+  async getPlannerBlueprint(): Promise<EventBlueprint> {
+    const events = await this.listEvents({
+      page: 0,
+      size: 1,
+      sort: 'createdAt,desc',
+    });
+    const selectedEvent = events.content[0];
+
+    if (!selectedEvent) {
+      return buildPlannerBlueprint();
+    }
+
+    const detail = await this.getEvent(selectedEvent.id);
+
+    const source: PlannerEventSource = {
+      detail,
+      listItem: selectedEvent,
+    };
+
+    return buildPlannerBlueprint(source);
+  }
+}
