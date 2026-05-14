@@ -1,94 +1,55 @@
 # Current Feature Context
 
-**Feature Name**: Service Orchestration Backend (Phase 5)
-**Status**: In Progress — Sprint A refactored, Sprint B pending
-**Started**: 2026-05-10T18:00:00+01:00
+**Feature Name**: Sidebar Icon-Collapse Layout Fix
+**Status**: Complete (loop done, awaiting user manual browser verification)
+**Started**: 2026-05-14T03:05:00+01:00
+**Completed**: 2026-05-14T03:35:00+01:00
 
-## Latest Work Chunk: Domain Model Refactor (v1 → v2)
-**Started**: 2026-05-12
-**Status**: Complete
-**Outcome**: Backend domain aligned with wireframes v2 product vision.
-- Tasks → Services vocabulary
-- EventStatus: PLANNING → COORDINATION → EXECUTION → COMPLETED
-- New: ServiceStatus (NOT_ASSIGNED→ASSIGNED→CONFIRMED→IN_PROGRESS→BLOCKED→COMPLETED)
-- New: ServiceTiming (PRE_EVENT, EVENT_DAY, HYBRID, POST_EVENT)
-- Counters: totalServices, completedServices, blockedServices
-- V2 Flyway migration for DB CHECK constraints and column renames
-- 24/24 tests pass — zero regressions
+## Final Outcome
+Routed the custom planner sidebar through the shared `packages/ui` `Sidebar*` primitives so the existing `group-data-[collapsible=icon]:*` CSS handles label fade-out and button shrink. Two files changed:
+- `client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx` — gates the organizer fallback line on `useSidebar().state` so it no longer overflows the 4rem rail.
+- `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx` — rewritten onto `SidebarGroup` / `SidebarGroupLabel` / `SidebarMenuButton(tooltip=...)`. Footer `BlueprintLockButton` swaps between full-width primary `Button` (expanded) and icon-only `SidebarMenuButton` (collapsed). Stage caption hidden in icon mode.
 
-## Active Work Chunk: Planner Phase Frontend API Wiring
-**Started**: 2026-05-13T09:36:22+01:00
-**Status**: Complete
-**Completed**: 2026-05-13T10:28:17+01:00
-**Prompt Intent**: Analyze the backend event module and wire the planner-facing `/events`
-frontend layout to the event API. Keep the existing `/events` layout, use default values
-when backend response fields are absent, render fallback text in white, and complete the
-planning phase UI consistently with the established design system.
-**Outcome**: `/events` now loads the newest backend event through `EventsService` and
-TanStack Query, hydrates planner header/status/counter metadata, preserves the existing
-service-column layout, and marks API-missing fallback values with token-backed white text.
-Narrow backend event-module defects found during analysis were also fixed: event lifecycle
-validity now matches the method name and combined `status + search` filtering uses a repository
-query instead of null-mapping page rows.
+Verifications: `pnpm --filter eventorch typecheck` ✅, targeted ESLint `--max-warnings=0` ✅. Manual browser verification still owed.
 
-## Active Work Chunk: Complete Event Frontend Endpoint Coverage
-**Started**: 2026-05-13T12:11:45+01:00
-**Status**: Complete
-**Completed**: 2026-05-13T12:26:46+01:00
-**Prompt Intent**: Wire all currently available event module endpoints to frontend service APIs,
-implement missing planner lifecycle/navigation views with the existing design system, and remove
-hardcoded event-view values where dynamic backend-derived data should be used.
-**Outcome**: Added service/hook methods for list, create, detail, update, delete, and status
-transition endpoints. Added missing `/events/providers`, `/events/services`,
-`/events/dependencies`, `/events/coordination`, and `/events/execution` route views using the
-existing dashboard shell and design-system primitives. Replaced hardcoded service metrics/sidebar
-counts with dynamic blueprint-derived values.
+## Prompt Intent
+The application sidebar uses `collapsible="icon"` (variant `floating`, width `4rem` collapsed). When collapsed, the rail breaks: the event name is truncated to "Ac...", the section label shows as "PLANNIN" (mid-word cut), the "Stage: Planning" caption and the full-width "Lock Blueprint" CTA stay visible and overflow the 4rem rail. Goal: make the entire sidebar render cleanly in icon-only mode, matching the same pattern the `NavMain` primitive already follows (icons + tooltips, labels hidden via `group-data-[collapsible=icon]:hidden`).
 
-## Feature Goal
-Corporate event planners can create, list, read, update, and delete events. Within an event they can manage services with status transitions, link services via dependencies (DAG edges) with cycle detection, and view an activity feed (audit trail).
+## Diagnosis (Planner)
+Two custom components ignore the `useSidebar()` collapsed state and render expanded-mode markup unconditionally:
 
-## Previous Feature: Organization Authentication (Register + Login)
-**Status**: Complete
-**Started**: 2026-05-09
+1. **`OrchestrationSidebarHeader`** — renders an organizer `FallbackValue` line beneath the `EventSwitcher`. The EventSwitcher itself already hides its label block, but the trailing organizer paragraph is always shown. That is the "Ac…" you see at the top of the rail.
+   - File: `client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx:14-25`
 
-## Architecture Decisions (updated post-refactor)
-- Single `modules/event/` module for Event aggregate (co-located Service, Dependency, Schedule)
-- Domain services: `DependencyAcyclicValidator` (DFS cycle detection), `TaskReadinessEvaluator` (READY guard — needs rethinking for v2)
-- State machines: `EventLifecycleStateMachine` (PLANNING→COORDINATION→EXECUTION), `ServiceStatusStateMachine` (NOT_ASSIGNED→ASSIGNED→CONFIRMED→IN_PROGRESS→BLOCKED→COMPLETED)
-- Audit records created synchronously in same `@Transactional` boundary as state changes
-- Counter denormalization updated inline (totalServices, completedServices, blockedServices)
-- All entities follow existing patterns: extend `BaseEntity` or `TenantAwareEntity`
-- 14 REST endpoints across 5 controllers: Event, Task→Service, Dependency, Graph, ActivityFeed
-- V1 Flyway migration covers all Phase 5 tables; V2 migration updates CHECK constraints and columns
+2. **`EventSidebarContent`** — bypasses the shadcn `Sidebar*` primitives and renders raw `<nav>` + `<Link>` markup. Consequence:
+   - The "Planning" / "Coordination" / "Execution" section label keeps rendering (truncated to "PLANNIN") — the primitive `SidebarGroupLabel` would auto-hide via `group-data-[collapsible=icon]:opacity-0`.
+   - The `NavLink` rows render with `text-xs` labels and a left border indicator; nothing shrinks for the 4rem rail and the labels overflow.
+   - The footer renders either a "Stage: Planning" caption or a full-width `Button` with the text "Lock Blueprint" — both blow up the rail.
+   - File: `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx`
 
 ## Acceptance Criteria
-- [x] AC-001: Event CRUD (create, read, update, delete, list with pagination + filters)
-- [ ] AC-002: Service CRUD within events (create, read, update, delete with dependency checks)
-- [ ] AC-003: Service status state machine enforced (NOT_ASSIGNED→ASSIGNED→CONFIRMED→IN_PROGRESS→BLOCKED→COMPLETED)
-- [ ] AC-004: Event status state machine enforced (PLANNING→COORDINATION→EXECUTION→COMPLETED)
-- [ ] AC-005: Dependency CRUD with cycle detection, duplicate rejection, self-loop rejection
-- [ ] AC-006: Graph endpoint returns all nodes + edges for DAG visualization
-- [ ] AC-007: Activity feed returns paginated audit records for each event
-- [ ] AC-008: Denormalized event counters stay consistent across all mutations
-- [ ] AC-009: All endpoints return `ApiResponse<T>` envelope
-- [ ] AC-010: Error handling maps to proper HTTP codes (400/404/409/422)
-- [ ] AC-011: Integration test coverage > 80% on service layer
-- [ ] AC-012: Tenant isolation verified (no cross-org data access)
+- AC-1: When sidebar is collapsed, the rail shows only icons (event logo, stage-section links, lifecycle icons, lock icon when applicable). No truncated words ("Ac…", "PLANNIN", "Stage: Planning").
+- AC-2: Every icon in collapsed mode has a right-side tooltip with the full label (matching the existing `SidebarMenuButton tooltip` pattern used in `NavMain`).
+- AC-3: Active route highlighting is preserved in both modes.
+- AC-4: Expanded mode is unchanged visually (regression-free).
+- AC-5: No raw style values added; all colours/spacing/typography come from existing tokens / Tailwind utilities mapped to tokens.
+- AC-6: No new packages installed.
+- AC-7: Components remain in their own files; new sub-components (if any) are extracted per the "Separate frontend components by default" pattern.
+- AC-8: Keyboard a11y: tooltip-enabled buttons are focusable; `aria-current="page"` set on the active link.
 
-## Active Work Chunk: Frontend Planning System Implementation
-**Started**: 2026-05-13T15:00:00+01:00
-**Status**: Complete
-**Completed**: 2026-05-13T19:00:00+01:00
-**Scope**: Full planning-phase frontend for the service orchestration platform. Covers event list, create event, all 15 planning sub-pages, event-context sidebar, mock data services, graph pages, and blueprint lock flow. Follows wireframes 03-04 and sections 1-3 from EOP Wireframes.html.
-**Outcome**: All 15 planning routes implemented with App Router pages, event-context sidebar with stage rail and "Lock Blueprint" CTA, mock blueprint service for pre-backend data, event list with search/filter, create event form with backend POST, planning overview with KPIs and setup checklist, blueprint services grouped by timing class, add service form, service detail/edit, dependency table, budget tracker, deliverables checklist, risks grouped by category, blueprint review checklist, and lock confirmation flow. All token-backed styling, proper TypeScript types, consistent error/loading/fallback states.
+## Files to Modify
+- `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx` — rewrite using `SidebarGroup` / `SidebarGroupLabel` / `SidebarMenu` / `SidebarMenuItem` / `SidebarMenuButton` (with `tooltip`) for the stage-link list; rebuild the footer to swap between expanded (Button with label) and collapsed (icon-only Button + tooltip) forms.
+- `client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx` — read `useSidebar().state`, hide the organizer line and reset wrapper spacing when `state === 'collapsed'`. Keep markup minimal.
 
-## Next Work Chunk: Sprint B — Service CRUD
-**Scope**: Service entity (mapped to `tasks` table), Schedule entity, ServiceRepository, ServiceService, ServiceController, DTOs, integration tests. Timing class, provider assignment stubs.
+## Out of Scope
+- Behaviour of the mobile sheet sidebar (already handled by `Sheet` variant).
+- Restyling the shared `packages/ui/components/sidebar.tsx` primitive — it already supports the collapsed pattern correctly.
+- Changing the choice of `collapsible="icon"` or `variant="floating"`.
 
-## Previous Feature Context
+## Verification Plan
+- `pnpm --filter eventorch typecheck`
+- `pnpm exec eslint client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx --max-warnings=0`
+- Manual: load `/events/:id/planning`, toggle the sidebar with the rail/keyboard shortcut, confirm only icons + tooltips visible when collapsed; same for `/coordination` and `/execution`; confirm "Lock Blueprint" still works expanded and renders as icon+tooltip collapsed.
 
-**Feature Name**: Planner-Facing Service Orchestration Dashboard
-**Status**: Complete
-**Started**: 2026-05-12T00:19:39+01:00
-**Completed**: 2026-05-12T01:04:51+01:00
-**Outcome**: Dashboard implements orchestration view with mock data. Consumes shared `packages/ui` dashboard lib.
+## Previous Feature
+(see previous section in the file's prior version — preserved on next checkpoint)

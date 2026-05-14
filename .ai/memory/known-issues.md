@@ -17,8 +17,202 @@ Format:
 
 ---
 
+- **Issue**: JetBrains-bundled `@tailwindcss/language-server (Default) 0.14` does not auto-detect Tailwind in `client/eventorch/**` or `client/eventorch/packages/ui/**`, so IntelliSense (autocomplete, hover, lint) is missing even though the build works.
+- **Impact**: Editor IntelliSense gone for all Tailwind classes in the frontend monorepo. Build (PostCSS/`@tailwindcss/postcss`) is unaffected.
+- **Root Cause**: Project uses Tailwind v4 (CSS-first config, no `tailwind.config.*`). IDE root is `/APP-001` but Tailwind lives at `client/eventorch/`. The only CSS containing `@import "tailwindcss"` is `client/eventorch/apps/eventorch-app/app/globals.css`. `packages/ui/src/styles/global.css` is a partial without that import, so the LS never registers a Tailwind root for `packages/ui/**`. The LS in this version also doesn't reliably bind out-of-workspace files via the `@source` directive in monorepos opened at a parent of the workspace root.
+- **Fix**: Set `tailwindCSS.experimental.configFile` to map `client/eventorch/apps/eventorch-app/app/globals.css` → `[client/eventorch/apps/eventorch-app/**, client/eventorch/packages/ui/**]`. Committed `.vscode/settings.json` + `.idea/tailwindcss.xml`. In JetBrains, paste the same JSON into Settings → Languages & Frameworks → Style Sheets → Tailwind CSS → Configuration, then File → Invalidate Caches → Restart, then Tools → Tailwind CSS → Restart Service.
+- **Date**: 2026-05-13
+
+---
+
 - **Issue**: `TenantContext.getOrganizationId()` throws `IllegalStateException` (500) on authenticated requests to `/api/v1/events` because `TenantFilter` runs before `BearerTokenAuthenticationFilter` in the security filter chain.
 - **Impact**: All authenticated API endpoints return 500 instead of data.
 - **Root Cause**: `SecurityConfiguration` placed the `TenantFilter` using `.addFilterAfter(tenantFilter, UsernamePasswordAuthenticationFilter.class)`, but in an OAuth2 resource server configuration, `UsernamePasswordAuthenticationFilter` is not in the chain. Spring Security positioned the filter at a default location before `BearerTokenAuthenticationFilter`, so the JWT was authenticated AFTER the tenant context was populated (i.e., never populated).
 - **Fix**: Changed to `.addFilterAfter(tenantFilter, BearerTokenAuthenticationFilter.class)` so the JWT is authenticated first, then the tenant context is populated from its claims.
 - **Date**: 2026-05-13
+
+---
+
+## Production Readiness Review — 2026-05-14
+
+Findings from a full-application industry-standard review (backend + frontend). Severity tags: 🔴 Blocking | 🟠 Major | 🟡 Minor.
+
+---
+
+- **Issue**: 🔴 Race condition on `Event` counters — `totalServices`, `completedServices`, `blockedServices` are mutated via `this.field++` with no JPA optimistic-lock column.
+- **Impact**: Two concurrent service-status mutations can read the same counter, both increment, and overwrite each other — denormalised stats drift from reality under load. Violates AC-008 (counter consistency).
+- **Workaround**: None.
+- **Mitigation Plan**: Add `@Version Long version` to `Event` entity; let JPA throw `OptimisticLockException` on concurrent writes and retry at the service boundary.
+- **File**: `server/src/main/java/org/i19n/eventorch/modules/event/domain/Event.java:59-66`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🔴 No server-side auth enforcement on the Next.js dashboard. No `middleware.ts` exists; protection is purely client-side via `useSession()` + `router.push()` in the dashboard layout.
+- **Impact**: Unauthenticated users render protected HTML before the redirect fires (FOUC of private UI, leaks structure, defeats SSR for protected routes).
+- **Workaround**: None for production.
+- **Mitigation Plan**: Add `client/apps/eventorch-app/middleware.ts` that reads the httpOnly session cookie, validates it, and 302s unauthenticated requests to `/login` before any RSC streams.
+- **File**: `client/apps/eventorch-app/` (middleware missing)
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🔴 CI pipeline references the obsolete `client/eventorch/` path after the directory was moved to `client/`.
+- **Impact**: Every CI run fails on pnpm lockfile resolution; frontend cannot build or test in CI.
+- **Workaround**: Local-only verification.
+- **Mitigation Plan**: Update `working-directory` and `cache-dependency-path` to `client/`.
+- **File**: `.github/workflows/ci.yml:51,61`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🔴 `TenantContext.getOrganizationId()` throws `IllegalStateException` (500) when the principal is null on public endpoints. The filter-order fix from 2026-05-13 addressed authenticated requests, but unauthenticated paths still risk hitting the tenant lookup.
+- **Impact**: Public endpoints (login, register, health) can 500 instead of returning their intended response if any handler chain touches `TenantContext`.
+- **Workaround**: Keep unauthenticated handlers free of any service that reads `TenantContext`.
+- **Mitigation Plan**: Add a permitAll bypass in `TenantFilter` for public endpoints, or make `getOrganizationId()` return `Optional<UUID>` and force callers to handle the absent case.
+- **File**: `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java:51`, `TenantContext`, `TenantFilter`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 No method-level authorisation (`@PreAuthorize` / `@Secured`) anywhere on controllers or services. Tenant isolation rests entirely on `tenantContext.getOrganizationId()` being trusted.
+- **Impact**: Any authenticated user in an org can perform any action within that org regardless of role (ORG_ADMIN vs ORG_MEMBER). Role escalation paths are not validated.
+- **Workaround**: None.
+- **Mitigation Plan**: Add method-level authorisation guards; validate JWT role claim against DB on sensitive mutations.
+- **File**: All `modules/*/interfaces/*Controller.java`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 CORS allow-list is hardcoded to `http://localhost:3003`.
+- **Impact**: Cannot deploy to any non-local environment without a code change; silently breaks or leaks in staging/prod.
+- **Workaround**: Local-only.
+- **Mitigation Plan**: Drive from `${CORS_ALLOWED_ORIGINS:}` env var, comma-split.
+- **File**: `server/src/main/java/org/i19n/eventorch/shared/infrastructure/CorsConfigurationProvider.java:17`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 No generic `@ExceptionHandler(Exception.class)` fallback in `GlobalExceptionHandler`.
+- **Impact**: `DataIntegrityViolationException`, `JpaSystemException`, and any uncaught error leak Spring's default error JSON (with stack hints / class names) to clients.
+- **Workaround**: None.
+- **Mitigation Plan**: Add a fallback handler returning a sanitised `ErrorResponse` DTO (500, generic message, traceId).
+- **File**: `server/src/main/java/org/i19n/eventorch/shared/error/GlobalExceptionHandler.java`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 Inconsistent error response shape — success uses `ApiResponse<T>` envelope, error handlers return ad-hoc `Map<String,Object>` with different keys per handler.
+- **Impact**: Frontend cannot rely on a single error shape; contract drift; harder to evolve.
+- **Workaround**: Client-side defensive parsing.
+- **Mitigation Plan**: Define one `ErrorResponse` DTO (`status`, `code`, `message`, `errors[]`, `timestamp`, `traceId`); route every exception handler through it.
+- **File**: `server/src/main/java/org/i19n/eventorch/shared/error/GlobalExceptionHandler.java`, `shared/config/ApiResponse.java`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 Refresh tokens are never purged from the database. `RefreshTokenRepository.deleteByExpiresAtBefore` is defined but never called.
+- **Impact**: `refresh_tokens` table grows unbounded → slower validation lookups, DB bloat, cache pressure.
+- **Workaround**: Manual SQL purge.
+- **Mitigation Plan**: Add a `@Scheduled` job (daily) that calls `deleteByExpiresAtBefore(now)`, or use `pg_cron`.
+- **File**: `server/src/main/java/org/i19n/eventorch/modules/organization/infrastructure/RefreshTokenRepository.java:14`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 Observability gap — no MDC for `tenantId` / `userId` / `requestId` / `correlationId` (header is configured but never written); no structured JSON logger; no business metrics (`@Timed` on critical paths, counters for auth failures, refresh rotations).
+- **Impact**: Multi-tenant production debugging is effectively impossible; correlating a customer report to log lines requires guesswork.
+- **Workaround**: None.
+- **Mitigation Plan**: Add a logging filter that populates MDC from the authenticated principal + request header; switch logback to JSON encoder; annotate critical service methods with Micrometer `@Timed`/`@Counted`.
+- **File**: `server/src/main/resources/application.yaml:67` (correlationId configured but unused), all services
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 Test coverage is near zero. Backend has 2 integration test files; frontend has none despite Vitest + Playwright being configured.
+- **Impact**: AC-011 (>80% service-layer coverage) cannot be met; regressions ship undetected; CI's `pnpm test` is a no-op.
+- **Workaround**: Manual QA.
+- **Mitigation Plan**:
+  - Backend: add `@DataJpaTest` repository tests, `@WebMvcTest` controller slices, Testcontainers Postgres for integration, explicit tenant-isolation contract tests, state-machine unit tests, cycle-detection edge-case tests.
+  - Frontend: write Vitest unit tests for hooks/services, RTL component tests for forms, one Playwright happy-path (register → create event → add service → lock blueprint).
+- **File**: `server/src/test/**`, `client/apps/eventorch-app/**`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 Auth flow bypasses `HttpAdapter` — 6 raw `fetch()` calls across the auth module and `token-manager.ts`. Violates the patterns.md rule "Frontend API integration goes through service wrappers built on HttpAdapter".
+- **Impact**: Token refresh has no retry/backoff (transient network blip → forced logout); error mapping inconsistent across auth endpoints; bypasses interceptors.
+- **Workaround**: None.
+- **Mitigation Plan**: Route all `/api/auth/*` calls through axios/HttpAdapter so interceptors, error mapping, and retry are uniform.
+- **File**: `client/apps/eventorch-app/src/modules/auth/**`, `client/apps/eventorch-app/src/lib/http/token-manager.ts`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟠 Full-app frontend lint fails because `apps/eventorch-app/app/api/auth/session/route.ts` has unused `cookies` and `verifyMeta` imports (already tracked above, 2026-05-13). Re-stating here because it blocks using `pnpm --filter eventorch lint` as a CI merge gate.
+- **Impact**: Cannot enable full-app lint in CI.
+- **Mitigation Plan**: Remove dead imports.
+- **File**: `client/apps/eventorch-app/app/api/auth/session/route.ts`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 No idempotency-key support on POST/PATCH endpoints.
+- **Impact**: Network retry storms can duplicate events, services, or refresh-token rotations.
+- **Mitigation Plan**: Accept an `Idempotency-Key` header on mutating endpoints; cache the response for N minutes keyed by (tenant, key, route).
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 Soft-delete policy is undefined — events/services are hard-deleted.
+- **Impact**: No audit trail post-deletion; compliance gap for enterprise customers.
+- **Mitigation Plan**: Add `deleted_at` columns + repository filters, or document hard-delete cutoff (e.g., 30-day archive before purge).
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 Latent N+1 risk — `EventService` uses Spring Data derived queries with no `@EntityGraph`.
+- **Impact**: Fine today (no eager relations on Event), but Sprint B will join Service/Dependency/Schedule; list endpoints will degrade without prefetch hints.
+- **Mitigation Plan**: Pre-emptively annotate list queries with `@EntityGraph(attributePaths = {...})` once relations land.
+- **File**: `server/src/main/java/org/i19n/eventorch/modules/event/application/EventService.java:68-82`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 API versioning convention undocumented — `/api/v1/...` hardcoded with no deprecation/sunset policy.
+- **Mitigation Plan**: Document versioning policy (deprecation timeline, `Sunset` header, parallel-version strategy).
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 Raw `<img>` tags used instead of `next/image` in dashboard views.
+- **Impact**: Larger bundles, worse LCP/CLS, no automatic responsive sizing.
+- **Mitigation Plan**: Replace with `next/image`.
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 Typo in filename — `extablish-connection.ts` should be `establish-connection.ts`.
+- **File**: `client/apps/eventorch-app/src/modules/auth/hooks/extablish-connection.ts`
+- **Mitigation Plan**: Rename + update imports.
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 TanStack Query invalidations are not prefix-scoped; a broad `invalidateQueries` after a single mutation can clear unrelated caches.
+- **Mitigation Plan**: Add scoped-invalidation helpers keyed off the `queryKeyRegistry` hierarchy.
+- **File**: `client/apps/eventorch-app/src/lib/http/use-service-query.ts:~100`
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 CSRF posture undocumented — CSRF is disabled (correct for stateless JWT + SameSite cookies) but the decision and required cookie flags are not recorded.
+- **Mitigation Plan**: Document in `.ai/memory/decisions.md` as an ADR; verify every auth cookie sets `SameSite=Lax` (or `Strict`), `Secure`, `HttpOnly`.
+- **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🟡 `suppressHydrationWarning` at root layout — may be masking real RSC/CSR mismatches.
+- **File**: `client/apps/eventorch-app/app/layout.tsx:~10`
+- **Mitigation Plan**: Remove the suppression, fix any real mismatch (likely theme/locale init), re-add only at the specific element if unavoidable.
+- **Date**: 2026-05-14

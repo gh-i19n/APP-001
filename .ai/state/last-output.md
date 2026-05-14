@@ -1,5 +1,24 @@
 # Last Agent Output
 
+**Agent**: Codex — Support Task
+**Status**: Done
+**Date**: 2026-05-13T18:10:56+01:00
+
+## Prompt Intent
+Investigate why Tailwind CSS IntelliSense is no longer working and determine whether the cause is project configuration, dependency state, or IDE/editor setup.
+
+## Outcome
+- Confirmed the frontend uses Tailwind CSS v4 through `@eventorch/ui`'s CSS-first entrypoint at `client/eventorch/packages/ui/src/styles/global.css`.
+- Confirmed there is no `tailwind.config.*`, which is expected for this v4 setup but can confuse IntelliSense in a monorepo.
+- Added local VS Code workspace settings in `.vscode/settings.json` to map Tailwind IntelliSense to the real CSS entrypoint for app and UI source files.
+- `.vscode/` is gitignored, so this is an IDE-local fix and does not alter application behavior.
+
+## Verification
+- `.vscode/settings.json` parses as valid JSON.
+- Readiness checklist reviewed; only state-file update applies to this IDE support task.
+
+---
+
 **Agent**: Codex — Frontend Implementer
 **Status**: Done
 **Date**: 2026-05-13T19:00:00+01:00

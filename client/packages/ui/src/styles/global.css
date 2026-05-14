@@ -1,0 +1,9 @@
+@import "./variables.css";
+@import "./base.css";
+@import "./utilities.css";
+@import "./animations.css";
+@import "./theme.css";
+
+@plugin "tailwindcss-animate";
+
+@custom-variant dark (&:is(.dark *));

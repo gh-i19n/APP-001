@@ -1,0 +1,51 @@
+{
+  "name": "eventorch",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --turbopack --port 3003",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage",
+    "svg:optimize": "svgo --config=svgo.config.mjs --folder public/images --recursive",
+    "svg:check": "svgo --config=svgo.config.mjs --folder public/images --recursive --output .svgo-check --quiet"
+  },
+  "dependencies": {
+    "@eventorch/ui": "workspace:*",
+    "@hookform/resolvers": "^5.2.2",
+    "@stomp/stompjs": "^7.0.0",
+    "@tanstack/react-query": "^5.62.14",
+    "@tanstack/react-query-devtools": "^5.100.9",
+    "axios": "^1.16.0",
+    "next": "^16.2.0",
+    "next-themes": "^0.4.6",
+    "nuqs": "^2.0.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-hook-form": "^7.75.0",
+    "sonner": "^1.7.4",
+    "zod": "^3.25.76",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@svgr/webpack": "^8.1.0",
+    "@eventorch/eslint-config": "workspace:*",
+    "@eventorch/test-utils": "workspace:*",
+    "@eventorch/typescript-config": "workspace:*",
+    "@tailwindcss/postcss": "^4.1.0",
+    "tailwindcss": "^4.1.0",
+    "@types/node": "^20.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "svgo": "^4.0.1",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}
