@@ -59,13 +59,13 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
 
   return (
     <SidebarMenu>
-      <SidebarMenuItem>
+      <SidebarMenuItem className={`flex justify-center`}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               className={cn(
-                'h-auto gap-3 px-2 py-2 data-[state=open]:bg-sidebar-accent',
-                'data-[state=open]:text-sidebar-accent-foreground'
+                "h-auto gap-3 px-2 py-2 data-[state=open]:bg-sidebar-accent",
+                "data-[state=open]:text-sidebar-accent-foreground",
               )}
               size="lg"
             >
@@ -74,8 +74,8 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               </span>
               <span
                 className={cn(
-                  'min-w-0 flex-1 text-left',
-                  state === 'collapsed' && 'hidden'
+                  "min-w-0 flex-1 text-left",
+                  state === "collapsed" && "hidden",
                 )}
               >
                 <span className="block truncate text-sm font-semibold">
@@ -86,7 +86,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
                 </span>
               </span>
               <Icon
-                className={cn('shrink-0', state === 'collapsed' && 'hidden')}
+                className={cn("shrink-0", state === "collapsed" && "hidden")}
                 name="ChevronsUpDown"
                 size={14}
               />
@@ -95,7 +95,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
           <DropdownMenuContent
             align="start"
             className="w-(--radix-dropdown-menu-trigger-width) min-w-64 rounded-lg"
-            side={isMobile ? 'bottom' : 'right'}
+            side={isMobile ? "bottom" : "right"}
             sideOffset={12}
           >
             <DropdownMenuLabel className="text-xs text-muted-foreground">
@@ -112,16 +112,16 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
                 >
                   <div className="grid size-7 shrink-0 place-items-center rounded-md border bg-sidebar">
                     <Icon
-                      name={isSelected ? 'CheckCircle2' : 'Calendar'}
+                      name={isSelected ? "CheckCircle2" : "Calendar"}
                       size={15}
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
-                      {event.name ?? 'Untitled event'}
+                      {event.name ?? "Untitled event"}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {formatEventDate(event)} · {event.status ?? 'Planning'}
+                      {formatEventDate(event)} · {event.status ?? "Planning"}
                     </p>
                   </div>
                 </DropdownMenuItem>
@@ -130,7 +130,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="gap-2 p-2"
-              onClick={() => router.push('/events')}
+              onClick={() => router.push("/events")}
             >
               <div className="grid size-7 place-items-center rounded-md border bg-transparent">
                 <Icon name="Calendar" size={15} />

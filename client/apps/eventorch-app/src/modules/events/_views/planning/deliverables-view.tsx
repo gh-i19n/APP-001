@@ -35,7 +35,7 @@ export function DeliverablesView() {
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {() => (
-            <div className="mx-auto max-w-[96rem] space-y-5">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-semibold text-foreground">Deliverables</h1>

@@ -1,21 +1,21 @@
-'use client';
+"use client";
 
-import {Input} from '@eventorch/ui/components/input';
+import { Input } from "@eventorch/ui/components/input";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@eventorch/ui/components/popover';
-import {ScrollArea} from '@eventorch/ui/components/scroll-area';
-import {Icon} from '@eventorch/ui/lib/icons/icon';
-import {cn} from '@eventorch/ui/lib/utils';
-import {useEffect, useRef, useState} from 'react';
+} from "@eventorch/ui/components/popover";
+import { ScrollArea } from "@eventorch/ui/components/scroll-area";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import { useEffect, useRef, useState } from "react";
 import type {
   ChangeEvent,
   ComponentPropsWithoutRef,
   KeyboardEvent,
   ReactNode,
-} from 'react';
+} from "react";
 
 export interface SearchResult {
   readonly id: string;
@@ -25,11 +25,10 @@ export interface SearchResult {
   readonly icon?: ReactNode;
 }
 
-export interface SearchInputProperties
-  extends Omit<
-    ComponentPropsWithoutRef<'input'>,
-    'className' | 'disabled' | 'onChange' | 'type' | 'value'
-  > {
+export interface SearchInputProperties extends Omit<
+  ComponentPropsWithoutRef<"input">,
+  "className" | "disabled" | "onChange" | "type" | "value"
+> {
   readonly className?: string;
   readonly delay?: number;
   readonly inputClassName?: string;
@@ -53,15 +52,15 @@ export interface GlobalSearchInputProperties {
 }
 
 export function SearchInput({
-                              className,
-                              delay = 300,
-                              inputClassName,
-                              isDisabled = false,
-                              onSearch,
-                              placeholder = 'Search...',
-                              ...inputProperties
-                            }: SearchInputProperties) {
-  const [query, setQuery] = useState('');
+  className,
+  delay = 300,
+  inputClassName,
+  isDisabled = false,
+  onSearch,
+  placeholder = "Search...",
+  ...inputProperties
+}: SearchInputProperties) {
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -74,9 +73,9 @@ export function SearchInput({
   return (
     <div
       className={cn(
-        'relative h-10 rounded-md border bg-background transition-colors',
-        'focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20',
-        className
+        "relative h-10 rounded-md border bg-background transition-colors",
+        "focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
+        className,
       )}
     >
       <Icon
@@ -88,8 +87,8 @@ export function SearchInput({
       <Input
         {...inputProperties}
         className={cn(
-          'h-full border-0 bg-transparent pl-9 pr-3 shadow-none focus-visible:ring-0',
-          inputClassName
+          "h-full border-0 bg-transparent pl-9 pr-3 shadow-none focus-visible:ring-0",
+          inputClassName,
         )}
         disabled={isDisabled}
         onChange={(event) => setQuery(event.target.value)}
@@ -102,21 +101,21 @@ export function SearchInput({
 }
 
 export function GlobalSearchInput({
-                                    className,
-                                    delay = 300,
-                                    disabled = false,
-                                    emptyMessage = 'Try searching with different keywords.',
-                                    inputClassName,
-                                    isLoading = false,
-                                    onClearRecent,
-                                    onResultSelect,
-                                    onSearch,
-                                    placeholder = 'Search anything...',
-                                    recentSearches = [],
-                                    results = [],
-                                  }: GlobalSearchInputProperties) {
+  className,
+  delay = 300,
+  disabled = false,
+  emptyMessage = "Try searching with different keywords.",
+  inputClassName,
+  isLoading = false,
+  onClearRecent,
+  onResultSelect,
+  onSearch,
+  placeholder = "Search anything...",
+  recentSearches = [],
+  results = [],
+}: GlobalSearchInputProperties) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const inputReference = useRef<HTMLInputElement>(null);
 
@@ -134,12 +133,12 @@ export function GlobalSearchInput({
     const value = event.target.value;
     setQuery(value);
     setSelectedIndex(-1);
-    setOpen(value.trim() !== '' || recentSearches.length > 0);
+    setOpen(value.trim() !== "" || recentSearches.length > 0);
   };
 
   const handleResultSelect = (result: SearchResult) => {
     onResultSelect?.(result);
-    setQuery('');
+    setQuery("");
     setOpen(false);
     inputReference.current?.blur();
   };
@@ -154,28 +153,28 @@ export function GlobalSearchInput({
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!open) return;
 
-    if (event.key === 'ArrowDown') {
+    if (event.key === "ArrowDown") {
       event.preventDefault();
       setSelectedIndex((current) =>
-        current < results.length - 1 ? current + 1 : current
+        current < results.length - 1 ? current + 1 : current,
       );
       return;
     }
 
-    if (event.key === 'ArrowUp') {
+    if (event.key === "ArrowUp") {
       event.preventDefault();
       setSelectedIndex((current) => (current > 0 ? current - 1 : -1));
       return;
     }
 
-    if (event.key === 'Enter') {
+    if (event.key === "Enter") {
       event.preventDefault();
       const selectedResult = results[selectedIndex];
       if (selectedResult) handleResultSelect(selectedResult);
       return;
     }
 
-    if (event.key === 'Escape') {
+    if (event.key === "Escape") {
       event.preventDefault();
       setOpen(false);
       inputReference.current?.blur();
@@ -195,10 +194,10 @@ export function GlobalSearchInput({
       <PopoverTrigger asChild>
         <div
           className={cn(
-            'relative flex h-10 w-full items-center gap-2 rounded-md border bg-background px-3 transition-colors',
-            'focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20',
-            disabled && 'cursor-not-allowed opacity-50',
-            className
+            "relative flex h-10 w-full items-center gap-2 rounded-md border bg-background px-3 transition-colors",
+            "focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
+            disabled && "cursor-not-allowed opacity-50",
+            className,
           )}
         >
           <Icon
@@ -209,12 +208,14 @@ export function GlobalSearchInput({
           />
           <Input
             className={cn(
-              'h-full flex-1 border-0 placeholder:text-sm bg-transparent p-0 text-sm shadow-none focus-visible:ring-0',
-              inputClassName
+              "h-full flex-1 border-0 placeholder:text-sm bg-transparent dark:bg-transparent p-0 text-sm shadow-none focus-visible:ring-0",
+              inputClassName,
             )}
             disabled={disabled}
             onChange={handleInputChange}
-            onFocus={() => setOpen(trimmedQuery !== '' || recentSearches.length > 0)}
+            onFocus={() =>
+              setOpen(trimmedQuery !== "" || recentSearches.length > 0)
+            }
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             ref={inputReference}
@@ -289,15 +290,15 @@ export function GlobalSearchInput({
               {results.map((result, index) => (
                 <button
                   className={cn(
-                    'flex w-full items-start gap-3 rounded-sm px-2 py-2.5 text-left transition-colors hover:bg-accent',
-                    selectedIndex === index && 'bg-accent'
+                    "flex w-full items-start gap-3 rounded-sm px-2 py-2.5 text-left transition-colors hover:bg-accent",
+                    selectedIndex === index && "bg-accent",
                   )}
                   key={result.id}
                   onClick={() => handleResultSelect(result)}
                   type="button"
                 >
                   <span className="mt-0.5 text-muted-foreground">
-                    {result.icon ?? <Icon name="TrendingUp" size={16}/>}
+                    {result.icon ?? <Icon name="TrendingUp" size={16} />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">

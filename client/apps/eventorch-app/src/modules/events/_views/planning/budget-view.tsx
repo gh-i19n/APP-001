@@ -20,7 +20,7 @@ export function BudgetView() {
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => (
-            <div className="mx-auto max-w-[96rem] space-y-5">
+            <div className="space-y-5">
               <div>
                 <h1 className="text-2xl font-semibold text-foreground">Budget</h1>
                 <p className="mt-1 text-sm text-muted-foreground">

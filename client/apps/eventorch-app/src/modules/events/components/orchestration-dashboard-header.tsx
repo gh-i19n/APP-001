@@ -1,8 +1,8 @@
-import { ThemeSwitcher } from '@eventorch/ui/components/theme-switcher';
-import { DashboardHeader } from '@eventorch/ui/lib/dashboard';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { GlobalSearchInput } from '@eventorch/ui/lib/inputs';
-import type { EventBlueprint, EventStatus } from '../types/orchestration';
+import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
+import { DashboardHeader } from "@eventorch/ui/lib/dashboard";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { GlobalSearchInput } from "@eventorch/ui/lib/inputs";
+import type { EventBlueprint, EventStatus } from "../types/orchestration";
 
 interface OrchestrationDashboardHeaderProperties {
   readonly activeStage: EventStatus;
@@ -16,7 +16,7 @@ export function OrchestrationDashboardHeader({
   isFetching,
 }: OrchestrationDashboardHeaderProperties) {
   return (
-    <div className="border-b bg-card/80 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+    <div className="border-b px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
       <DashboardHeader
         actionComponent={<HeaderActions />}
         icon={<Icon name="Diagram" size={22} />}
@@ -39,6 +39,7 @@ function HeaderActions() {
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <div className="relative min-w-0 sm:w-80">
         <GlobalSearchInput
+          className={`border-none bg-gray/20 h-8`}
           emptyMessage="No matching event services found."
           placeholder="Search services, teams, tasks..."
         />

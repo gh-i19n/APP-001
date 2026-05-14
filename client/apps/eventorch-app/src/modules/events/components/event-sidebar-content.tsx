@@ -44,7 +44,7 @@ function StageNavLink({ exact, href, icon, label }: SidebarLink) {
   const isActive = useIsActive(href, exact);
 
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem className={`flex justify-center`}>
       <SidebarMenuButton
         asChild
         className={cn(
@@ -52,7 +52,8 @@ function StageNavLink({ exact, href, icon, label }: SidebarLink) {
           'group-data-[collapsible=icon]:border-l-0',
           'data-[active=true]:border-accent data-[active=true]:bg-transparent',
           'data-[active=true]:font-semibold data-[active=true]:text-accent',
-          'data-[active=true]:hover:bg-sidebar-accent/40'
+          'data-[active=true]:hover:bg-sidebar-accent/40',
+          // 'text-muted-foreground'
         )}
         isActive={isActive}
         tooltip={label}

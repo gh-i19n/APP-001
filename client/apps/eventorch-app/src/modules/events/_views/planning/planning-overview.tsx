@@ -6,6 +6,7 @@ import { EventWorkspaceShell } from '../../components/event-workspace-shell';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import type { EventBlueprint } from '../../types/orchestration';
+import { Card } from "@eventorch/ui/components/card";
 
 function NextActions({ blueprint }: { readonly blueprint: EventBlueprint }) {
   const params = useParams<{ eventId: string }>();
@@ -30,7 +31,7 @@ function NextActions({ blueprint }: { readonly blueprint: EventBlueprint }) {
   };
 
   return (
-    <section className="rounded-lg border bg-card p-4 shadow-sm">
+    <Card className="p-4">
       <h3 className="mb-3 text-sm font-semibold">Recommended next actions</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         {actions.map((action) => {
@@ -49,7 +50,7 @@ function NextActions({ blueprint }: { readonly blueprint: EventBlueprint }) {
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -68,7 +69,7 @@ function SetupChecklist({ blueprint }: { readonly blueprint: EventBlueprint }) {
   const doneCount = items.filter((i) => i.done).length;
 
   return (
-    <section className="rounded-lg border bg-card p-4 shadow-sm">
+    <Card className="p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold">Setup checklist</h3>
         <Badge variant={doneCount >= items.length * 0.75 ? 'success' : 'warning'}>
@@ -88,7 +89,7 @@ function SetupChecklist({ blueprint }: { readonly blueprint: EventBlueprint }) {
           </div>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -100,7 +101,7 @@ export function PlanningOverviewView() {
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => {
         return (
-          <div className="mx-auto max-w-[96rem] space-y-5">
+          <div className="space-y-5">
             <div>
               <h1 className="text-2xl font-semibold text-foreground">
                 {blueprint.name} · Planning overview

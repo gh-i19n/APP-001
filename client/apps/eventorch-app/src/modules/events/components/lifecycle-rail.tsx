@@ -14,7 +14,7 @@ export function LifecycleRail({
   return (
     <section
       aria-label="Event lifecycle"
-      className="grid border-b bg-card/60 sm:grid-cols-3"
+      className="grid border-b sm:grid-cols-3"
     >
       {lifecycleStages.map(([status, label, detail], index) => {
         const active = status === activeStatus;
