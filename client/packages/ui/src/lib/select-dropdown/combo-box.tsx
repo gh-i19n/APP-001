@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
-import { Button } from '@workspace/ui/components/button';
+import { CheckIcon } from "lucide-react";
+import * as React from "react";
+import { cn } from "../utils";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@workspace/ui/components/popover';
-import { CheckIcon } from 'lucide-react';
-import * as React from 'react';
-import { cn } from '../utils';
+} from "../../components/popover";
+import { Button } from "../../components/button";
+import { Icon } from "../icons/icon";
 import {
   Command,
   CommandEmpty,
@@ -16,8 +17,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@workspace/ui/components/command';
-import { Icon } from '@workspace/ui/lib/icons/icon';
+} from "../../components/command";
 
 export interface ComboBoxOption {
   value: string;
@@ -43,11 +43,11 @@ export interface ComboBoxProperties {
 
 export function ComboBox({
   options,
-  value = '',
+  value = "",
   onValueChange,
-  placeholder = 'Select option...',
-  searchPlaceholder = 'Search...',
-  emptyMessage = 'No options found.',
+  placeholder = "Select option...",
+  searchPlaceholder = "Search...",
+  emptyMessage = "No options found.",
   disabled = false,
   readOnly = false,
   triggerClassName,
@@ -66,12 +66,12 @@ export function ComboBox({
   const setCurrentValue = onValueChange || setInternalValue;
 
   const selectedOption = options.find(
-    (option) => option.value === currentValue
+    (option) => option.value === currentValue,
   );
 
   const handleSelect = (selectedValue: string) => {
     const newValue =
-      selectedValue === currentValue && allowClear ? '' : selectedValue;
+      selectedValue === currentValue && allowClear ? "" : selectedValue;
     setCurrentValue(newValue);
     setOpen(false);
   };
@@ -85,17 +85,23 @@ export function ComboBox({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            `bg-background dark:bg-primary-50 text-muted-foreground ring-offset-background 
-            focus-visible:ring-ring h-10 
-            hover:text-primary hover:border-primary focus:text-primary focus:border-primary
-             active:text-primary active:border-primary transition-colors flex w-full rounded-md px-3 py-2 text-sm
-              shadow-none file:border-0 file:bg-transparent file:text-sm file:font-medium 
-               placeholder:text-gray-200 focus:ring-1
-                focus:outline-none disabled:cursor-not-allowed disabled:opacity-50`,
-            'border border-border justify-between hover:border-primary-75 hover:text-primary',
-            readOnly && 'pointer-events-none cursor-default',
-            triggerClassName
+            "flex w-full items-center gap-2 rounded-md border border-input bg-background",
+            "px-3 py-2 text-sm transition-colors hover:bg-accent/50",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+            "min-h-12",
           )}
+          // className={cn(
+          //   `bg-background dark:bg-primary-50 text-muted-foreground ring-offset-background
+          //   focus-visible:ring-ring h-10
+          //   hover:text-primary hover:border-primary focus:text-primary focus:border-primary
+          //    active:text-primary active:border-primary transition-colors flex w-full rounded-md px-3 py-2 text-sm
+          //     shadow-none file:border-0 file:bg-transparent file:text-sm file:font-medium
+          //      placeholder:text-gray-200 focus:ring-1
+          //       focus:outline-none disabled:cursor-not-allowed disabled:opacity-50`,
+          //   "border border-border justify-between hover:border-primary-75 hover:text-primary",
+          //   readOnly && "pointer-events-none cursor-default",
+          //   triggerClassName,
+          // )}
         >
           {/*<span className={cn(!selectedOption && 'text-gray-200')}>*/}
           <span>{selectedOption ? selectedOption.label : placeholder}</span>
@@ -103,8 +109,8 @@ export function ComboBox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className={cn('p-0 shadow-none', contentClassName)}
-        style={{ width: 'var(--radix-popover-trigger-width)' }}
+        className={cn("p-0 shadow-none", contentClassName)}
+        style={{ width: "var(--radix-popover-trigger-width)" }}
         align="start"
       >
         <Command className="w-full">
@@ -112,7 +118,7 @@ export function ComboBox({
             placeholder={searchPlaceholder}
             className={`placeholder:text-primary-75`}
           />
-          <CommandList className="max-h-[200px]">
+          <CommandList className="max-h-50">
             <CommandEmpty className="py-6 text-center text-sm text-primary">
               {emptyMessage}
             </CommandEmpty>
@@ -127,10 +133,10 @@ export function ComboBox({
                 >
                   <CheckIcon
                     className={cn(
-                      'mr-2 h-4 w-4',
+                      "mr-2 h-4 w-4",
                       currentValue === option.value
-                        ? 'opacity-100'
-                        : 'opacity-0'
+                        ? "opacity-100"
+                        : "opacity-0",
                     )}
                   />
                   {option.label}

@@ -79,8 +79,8 @@ export function FormField({
   const [showPassword, setShowPassword] = useState(false);
 
   const inputBase = cn(
-    'flex h-10 w-full rounded-md border-none bg-background px-3 py-2',
-    'text-sm placeholder:text-muted-foreground',
+    'flex h-12! w-full rounded-md border-none bg-background px-3 py-2',
+    'text-sm! placeholder:text-muted-foreground placeholder:text-sm',
     'focus:ring-2 focus:ring-ring',
     'disabled:cursor-not-allowed disabled:opacity-50 transition-colors',
     error && 'border-destructive',
@@ -140,12 +140,12 @@ export function FormField({
                       data-testid={name}
                       className={cn(
                         inputBase,
-                        'w-full',
-                        readOnly && 'pointer-events-none opacity-100'
+                        "w-full transition-colors hover:bg-accent/50",
+                        readOnly && "pointer-events-none opacity-100",
                       )}
                     >
                       <SelectValue
-                        placeholder={placeholder ?? 'Select a value'}
+                        placeholder={placeholder ?? "Select a value"}
                       />
                     </SelectTrigger>
                     <SelectContent>

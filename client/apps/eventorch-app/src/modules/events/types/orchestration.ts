@@ -219,6 +219,82 @@ export interface EventListFilters {
   readonly stage: EventStatus | null;
 }
 
+/* ------------------------------------------------------------------ */
+/*  Provider types                                                     */
+/* ------------------------------------------------------------------ */
+
+export type ProviderCategory =
+  | 'CATERING'
+  | 'AUDIO_VISUAL'
+  | 'SECURITY'
+  | 'DECORATION'
+  | 'PHOTOGRAPHY'
+  | 'VIDEOGRAPHY'
+  | 'TRANSPORTATION'
+  | 'VENUE'
+  | 'ENTERTAINMENT'
+  | 'STAFFING'
+  | 'PRINTING'
+  | 'MARKETING'
+  | 'TECHNOLOGY'
+  | 'LOGISTICS'
+  | 'OTHER';
+
+export const providerCategoryLabels: Readonly<Record<ProviderCategory, string>> = {
+  CATERING: 'Catering',
+  AUDIO_VISUAL: 'Audio & Visual',
+  SECURITY: 'Security',
+  DECORATION: 'Decoration',
+  PHOTOGRAPHY: 'Photography',
+  VIDEOGRAPHY: 'Videography',
+  TRANSPORTATION: 'Transportation',
+  VENUE: 'Venue',
+  ENTERTAINMENT: 'Entertainment',
+  STAFFING: 'Staffing',
+  PRINTING: 'Printing',
+  MARKETING: 'Marketing',
+  TECHNOLOGY: 'Technology',
+  LOGISTICS: 'Logistics',
+  OTHER: 'Other',
+};
+
+export const providerCategoryOptions: ReadonlyArray<{
+  readonly value: ProviderCategory;
+  readonly label: string;
+}> = Object.entries(providerCategoryLabels).map(([value, label]) => ({
+  value: value as ProviderCategory,
+  label,
+}));
+
+export interface ProviderApiItem {
+  readonly id: string;
+  readonly name: string;
+  readonly category: ProviderCategory;
+  readonly eventTypes: string | null;
+  readonly location: string;
+  readonly contactEmail: string | null;
+  readonly contactPhone: string | null;
+  readonly description: string | null;
+  readonly website: string | null;
+  readonly isActive: boolean;
+  readonly rating: number | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly organizationId: string;
+}
+
+export interface CreateProviderPayload {
+  readonly name: string;
+  readonly category: ProviderCategory;
+  readonly eventTypes?: string;
+  readonly location: string;
+  readonly contactEmail?: string;
+  readonly contactPhone?: string;
+  readonly description?: string;
+  readonly website?: string;
+  readonly rating?: number;
+}
+
 export type EventTypeLabel = 'Corporate event' | 'Conference' | 'Festival' | 'Internal operations' | 'Other event' | 'Product launch' | 'Training bootcamp' | 'Wedding' | 'Workshop';
 
 export const eventTypeOptions: ReadonlyArray<{

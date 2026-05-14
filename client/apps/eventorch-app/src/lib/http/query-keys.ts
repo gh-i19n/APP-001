@@ -31,6 +31,14 @@ export const queryKeyRegistry = {
       ['planning', eventId, 'review'] as const,
   },
 
+  providers: {
+    all: ['providers'] as const,
+    search: (parameters?: Record<string, string>) =>
+      ['providers', 'search', parameters] as const,
+    detail: (providerId: string) =>
+      ['providers', providerId] as const,
+  },
+
   tasks: {
     list: (eventIdentifier: string) => ['tasks', eventIdentifier] as const,
     detail: (eventIdentifier: string, taskIdentifier: string) =>

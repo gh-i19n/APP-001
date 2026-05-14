@@ -22,3 +22,4 @@ export { LockBlueprintView } from './_views/planning/lock-blueprint';
 /* Services */
 export { EventsService } from './services/events.service';
 export { MockBlueprintService } from './services/mock-blueprint.service';
+export { ProvidersService } from './services/providers.service';

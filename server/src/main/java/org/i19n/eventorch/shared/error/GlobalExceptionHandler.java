@@ -3,6 +3,7 @@ package org.i19n.eventorch.shared.error;
 import org.i19n.eventorch.modules.event.application.EventNotFoundException;
 import org.i19n.eventorch.modules.event.application.InvalidTransitionException;
 import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
+import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
 import io.jsonwebtoken.JwtException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -119,6 +120,17 @@ public class GlobalExceptionHandler {
         InvalidTransitionException exception
     ) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of(
+            "status", "error",
+            "message", exception.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(ProviderNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleProviderNotFound(
+        ProviderNotFoundException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
             "status", "error",
             "message", exception.getMessage(),
             "timestamp", Instant.now().toString()
