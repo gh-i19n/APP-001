@@ -1,55 +1,64 @@
 # Current Feature Context
 
-**Feature Name**: Sidebar Icon-Collapse Layout Fix
-**Status**: Complete (loop done, awaiting user manual browser verification)
-**Started**: 2026-05-14T03:05:00+01:00
-**Completed**: 2026-05-14T03:35:00+01:00
+**Feature Name**: Backend Bug Fixes — Schema Mismatch + StackOverflowError + Flyway Checksum
+**Status**: Done
+**Started**: 2026-05-15T05:15:00+01:00
+**Completed**: 2026-05-15T05:45:00+01:00
 
-## Final Outcome
-Routed the custom planner sidebar through the shared `packages/ui` `Sidebar*` primitives so the existing `group-data-[collapsible=icon]:*` CSS handles label fade-out and button shrink. Two files changed:
-- `client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx` — gates the organizer fallback line on `useSidebar().state` so it no longer overflows the 4rem rail.
-- `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx` — rewritten onto `SidebarGroup` / `SidebarGroupLabel` / `SidebarMenuButton(tooltip=...)`. Footer `BlueprintLockButton` swaps between full-width primary `Button` (expanded) and icon-only `SidebarMenuButton` (collapsed). Stage caption hidden in icon mode.
+## Bug 1: `dependencies.updated_at` column does not exist
 
-Verifications: `pnpm --filter eventorch typecheck` ✅, targeted ESLint `--max-warnings=0` ✅. Manual browser verification still owed.
+### Root Cause
+V4 migration DROP+CREATEs `dependencies` table without `updated_at` column, but `ServiceDependency` extends `TenantAwareEntity` → `BaseEntity` which declares `@Column(name = "updated_at", nullable = false)`.
 
-## Prompt Intent
-The application sidebar uses `collapsible="icon"` (variant `floating`, width `4rem` collapsed). When collapsed, the rail breaks: the event name is truncated to "Ac...", the section label shows as "PLANNIN" (mid-word cut), the "Stage: Planning" caption and the full-width "Lock Blueprint" CTA stay visible and overflow the 4rem rail. Goal: make the entire sidebar render cleanly in icon-only mode, matching the same pattern the `NavMain` primitive already follows (icons + tooltips, labels hidden via `group-data-[collapsible=icon]:hidden`).
+### Fix
+Created V5 migration adding `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` to `dependencies` table.
 
-## Diagnosis (Planner)
-Two custom components ignore the `useSidebar()` collapsed state and render expanded-mode markup unconditionally:
+### Affected Files
+- `server/src/main/resources/db/migration/V5__add_missing_updated_at.sql`
 
-1. **`OrchestrationSidebarHeader`** — renders an organizer `FallbackValue` line beneath the `EventSwitcher`. The EventSwitcher itself already hides its label block, but the trailing organizer paragraph is always shown. That is the "Ac…" you see at the top of the rail.
-   - File: `client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx:14-25`
+---
 
-2. **`EventSidebarContent`** — bypasses the shadcn `Sidebar*` primitives and renders raw `<nav>` + `<Link>` markup. Consequence:
-   - The "Planning" / "Coordination" / "Execution" section label keeps rendering (truncated to "PLANNIN") — the primitive `SidebarGroupLabel` would auto-hide via `group-data-[collapsible=icon]:opacity-0`.
-   - The `NavLink` rows render with `text-xs` labels and a left border indicator; nothing shrinks for the 4rem rail and the labels overflow.
-   - The footer renders either a "Stage: Planning" caption or a full-width `Button` with the text "Lock Blueprint" — both blow up the rail.
-   - File: `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx`
+## Bug 2: StackOverflowError in AuthenticationManager proxy recursion
 
-## Acceptance Criteria
-- AC-1: When sidebar is collapsed, the rail shows only icons (event logo, stage-section links, lifecycle icons, lock icon when applicable). No truncated words ("Ac…", "PLANNIN", "Stage: Planning").
-- AC-2: Every icon in collapsed mode has a right-side tooltip with the full label (matching the existing `SidebarMenuButton tooltip` pattern used in `NavMain`).
-- AC-3: Active route highlighting is preserved in both modes.
-- AC-4: Expanded mode is unchanged visually (regression-free).
-- AC-5: No raw style values added; all colours/spacing/typography come from existing tokens / Tailwind utilities mapped to tokens.
-- AC-6: No new packages installed.
-- AC-7: Components remain in their own files; new sub-components (if any) are extracted per the "Separate frontend components by default" pattern.
-- AC-8: Keyboard a11y: tooltip-enabled buttons are focusable; `aria-current="page"` set on the active link.
+### Root Cause
+`SecurityConfiguration` declared an unused `@Bean public AuthenticationManager authenticationManager(...)` returning `configuration.getAuthenticationManager()`. Spring created a JDK dynamic proxy wrapping Security's internal `AuthenticationManager`, causing infinite recursion when `authenticate()` was called.
 
-## Files to Modify
-- `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx` — rewrite using `SidebarGroup` / `SidebarGroupLabel` / `SidebarMenu` / `SidebarMenuItem` / `SidebarMenuButton` (with `tooltip`) for the stage-link list; rebuild the footer to swap between expanded (Button with label) and collapsed (icon-only Button + tooltip) forms.
-- `client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx` — read `useSidebar().state`, hide the organizer line and reset wrapper spacing when `state === 'collapsed'`. Keep markup minimal.
+### Fix
+Removed the unused `authenticationManager` `@Bean` method and its imports.
 
-## Out of Scope
-- Behaviour of the mobile sheet sidebar (already handled by `Sheet` variant).
-- Restyling the shared `packages/ui/components/sidebar.tsx` primitive — it already supports the collapsed pattern correctly.
-- Changing the choice of `collapsible="icon"` or `variant="floating"`.
+### Affected Files
+- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java:69-73`
 
-## Verification Plan
-- `pnpm --filter eventorch typecheck`
-- `pnpm exec eslint client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx client/apps/eventorch-app/src/modules/events/components/orchestration-sidebar-slots.tsx --max-warnings=0`
-- Manual: load `/events/:id/planning`, toggle the sidebar with the rail/keyboard shortcut, confirm only icons + tooltips visible when collapsed; same for `/coordination` and `/execution`; confirm "Lock Blueprint" still works expanded and renders as icon+tooltip collapsed.
+---
 
-## Previous Feature
-(see previous section in the file's prior version — preserved on next checkpoint)
+## Bug 3 (Catch): `blueprint_review_items.updated_at` same issue
+
+### Root Cause
+Same as Bug 1 — `BlueprintReviewItem extends BaseEntity` which requires `updated_at` column, but table was created without it in V4.
+
+### Fix
+Added `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` to V5 migration.
+
+### Affected Files
+- `server/src/main/resources/db/migration/V5__add_missing_updated_at.sql`
+
+---
+
+## Bug 4 (Follow-up): Flyway checksum mismatch on V4
+
+### Root Cause
+V4 was modified in-place (added `updated_at` columns) after it had already been applied to the database. Flyway validates checksums and rejects modified migrations.
+
+### Fix
+Reverted V4 to its original content. Moved the `updated_at` column additions to a new V5 migration using `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.
+
+### Affected Files
+- `server/src/main/resources/db/migration/V4__planning_services.sql` (reverted)
+- `server/src/main/resources/db/migration/V5__add_missing_updated_at.sql` (new)
+
+---
+
+## Verification
+- `./gradlew test` — BUILD SUCCESSFUL, all existing tests pass
+- Docker rebuild + restart needed to apply V5 migration
+- Manual: curl authenticated endpoints (events, dependencies) will no longer 500

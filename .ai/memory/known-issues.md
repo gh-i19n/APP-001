@@ -216,3 +216,31 @@ Findings from a full-application industry-standard review (backend + frontend). 
 - **File**: `client/apps/eventorch-app/app/layout.tsx:~10`
 - **Mitigation Plan**: Remove the suppression, fix any real mismatch (likely theme/locale init), re-add only at the specific element if unavoidable.
 - **Date**: 2026-05-14
+
+---
+
+- **Issue**: 🔴 `dependencies` and `blueprint_review_items` tables missing `updated_at` column after V4 migration.
+- **Impact**: Hibernate cannot SELECT or persist records in `dependencies` or `blueprint_review_items` — any endpoint touching those entities throws `InvalidDataAccessResourceUsageException` (500).
+- **Root Cause**: V4 migration DROP+CREATEs both `dependencies` and `blueprint_review_items` tables without `updated_at` column, but `ServiceDependency` (via `TenantAwareEntity` → `BaseEntity`) and `BlueprintReviewItem` (via `BaseEntity`) both declare `@Column(name = "updated_at", nullable = false)`. Hibernate generates SQL that includes the column, PostgreSQL rejects it.
+- **Fix**: Added `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` to both CREATE TABLE statements in `V4__planning_services.sql`.
+- **File**: `server/src/main/resources/db/migration/V4__planning_services.sql:86,109`
+- **Date**: 2026-05-15
+- **Note**: Initial fix modified V4 in-place, but that caused a Flyway checksum mismatch (see below). Fix moved to V5; V4 reverted to original.
+
+---
+
+- **Issue**: 🔴 Flyway checksum mismatch on V4 after in-place modification of already-applied migration.
+- **Impact**: Application fails to start — Flyway validation rejects the modified V4 migration.
+- **Root Cause**: V4 was modified in-place (added `updated_at` columns) after it had already been applied to the database. Flyway validates checksums on startup and rejects migrations whose content has changed.
+- **Fix**: Reverted V4 to its original content. Moved the `updated_at` column additions to a new V5 migration using `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.
+- **File**: `server/src/main/resources/db/migration/V5__add_missing_updated_at.sql`
+- **Date**: 2026-05-15
+
+---
+
+- **Issue**: 🔴 `StackOverflowError` on authenticated requests due to `AuthenticationManager` proxy recursion.
+- **Impact**: All authenticated API endpoints crash with 500 `StackOverflowError` — application is completely unusable for authenticated requests.
+- **Root Cause**: `SecurityConfiguration` declared `@Bean public AuthenticationManager authenticationManager(...)` returning `configuration.getAuthenticationManager()`. The bean was unused by any other component. Spring created a JDK dynamic proxy wrapping Spring Security's internal `AuthenticationManager`, and when `authenticate()` was called on the proxy, `JdkDynamicAopProxy.invoke()` resolved the bridge method and reflected back to the proxy in infinite recursion. In an OAuth2 resource server config, the `AuthenticationManager` is auto-configured — the explicit `@Bean` was redundant and harmful.
+- **Fix**: Removed the unused `authenticationManager` `@Bean` method and its imports from `SecurityConfiguration.java`.
+- **File**: `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java:69-73`
+- **Date**: 2026-05-15
