@@ -102,9 +102,6 @@ export function buildPlannerBlueprint(
     completedServices: event.completedServices,
     blockedServices: event.blockedServices,
     fallbackFields: Array.from(fallbackFields),
-    services: eventBlueprint.services.map((service) => ({
-      ...service,
-      isFallback: true,
-    })),
+    services: eventBlueprint.services,
   };
 }

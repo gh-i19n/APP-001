@@ -23,3 +23,8 @@ export { LockBlueprintView } from './_views/planning/lock-blueprint';
 export { EventsService } from './services/events.service';
 export { MockBlueprintService } from './services/mock-blueprint.service';
 export { ProvidersService } from './services/providers.service';
+export { ServicesService } from './services/services.service';
+export { DependenciesService } from './services/dependencies.service';
+export { PlanningBudgetService } from './services/planning-budget.service';
+export { RisksService } from './services/risks.service';
+export { ReviewService } from './services/review.service';

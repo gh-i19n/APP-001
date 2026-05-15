@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -50,11 +51,11 @@ public class Event extends TenantAwareEntity {
     @Column(name = "start_date")
     private LocalDate startDate;
 
+    @Version
+    private Long version;
+
     @Column(name = "end_date")
     private LocalDate endDate;
-
-    @Column(name = "critical_path_duration")
-    private Long criticalPathDuration;
 
     @Column(name = "total_services", nullable = false)
     private int totalServices = 0;
@@ -78,9 +79,10 @@ public class Event extends TenantAwareEntity {
 
     /** Enforce the event lifecycle state machine; throws if invalid. */
     public void transitionStatus(EventStatus target, EventLifecycleStateMachine machine) {
-        if (!machine.isValidTransition(this.status, target)) {
-            throw new IllegalArgumentException(
-                "Cannot transition event from " + this.status + " to " + target);
+        if (machine.isValidTransition(this.status, target)) {
+            throw new InvalidTransitionException(
+                "Cannot transition event from " + this.status + " to " + target
+                    + ". Allowed: " + machine.allowedList(this.status));
         }
         this.status = target;
     }

@@ -22,7 +22,7 @@ export function ThemeSwitcher() {
           type="button"
           variant="outline"
           size="icon"
-          className="relative"
+          className="relative size-10"
         >
           <Sun
             aria-hidden="true"

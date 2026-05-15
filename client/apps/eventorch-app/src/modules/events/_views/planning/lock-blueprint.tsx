@@ -5,8 +5,8 @@ import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
 import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
-import { mockBlueprintService } from '../../services/mock-blueprint.service';
-import { calculateReadiness, countByStatus } from '../orchestration-dashboard/helpers';
+import { useServicesByEvent } from '../../hooks/use-planning-services';
+import { useReviewItems } from '../../hooks/use-planning-data';
 import { useParams, useRouter } from 'next/navigation';
 
 export function LockBlueprintView() {
@@ -14,16 +14,18 @@ export function LockBlueprintView() {
   const router = useRouter();
   const eventId = params.eventId;
   const changeStatus = useChangeEventStatusMutation();
-  const reviewItems = mockBlueprintService.getReviewItems();
-  const allPassed = reviewItems.every((i) => i.passed);
+  const { data: reviewItems } = useReviewItems(eventId);
+  const { data: services } = useServicesByEvent(eventId);
+
+  const items = reviewItems ?? [];
+  const allPassed = items.length > 0 && items.every((i) => i.passed);
+  const serviceList = services ?? [];
 
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => {
-        const readiness = calculateReadiness(blueprint);
-        const blocked = Math.max(blueprint.blockedServices, countByStatus(blueprint.services, 'BLOCKED'));
-        const assigned = countByStatus(blueprint.services, 'ASSIGNED');
-        const unassigned = countByStatus(blueprint.services, 'NOT_ASSIGNED');
+        const blocked = Math.max(blueprint.blockedServices, serviceList.filter((s) => s.status === 'BLOCKED').length);
+        const unassigned = serviceList.filter((s) => s.status === 'NOT_ASSIGNED').length;
 
         return (
               <div className="mx-auto max-w-3xl space-y-5">
@@ -34,87 +36,64 @@ export function LockBlueprintView() {
                   </p>
                 </div>
 
-                {/* Status summary */}
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Card className="rounded-lg border py-0 shadow-sm">
                     <CardContent className="p-4">
-                      <p className="text-xs font-semibold uppercase text-muted-foreground">Services</p>
-                      <p className="mt-1 text-2xl font-semibold">{blueprint.totalServices}</p>
-                      <p className="text-xs text-muted-foreground">{assigned} assigned · {unassigned} unassigned</p>
-                    </CardContent>
-                  </Card>
-                  <Card className="rounded-lg border py-0 shadow-sm">
-                    <CardContent className="p-4">
-                      <p className="text-xs font-semibold uppercase text-muted-foreground">Readiness</p>
-                      <p className="mt-1 text-2xl font-semibold">{readiness}%</p>
-                      <p className="text-xs text-muted-foreground">{blocked} blocked</p>
-                    </CardContent>
-                  </Card>
-                  <Card className="rounded-lg border py-0 shadow-sm">
-                    <CardContent className="p-4">
-                      <p className="text-xs font-semibold uppercase text-muted-foreground">Review</p>
-                      <p className="mt-1 text-2xl font-semibold">
-                        {reviewItems.filter((i) => i.passed).length}/{reviewItems.length}
+                      <p className="text-xs text-muted-foreground">Review status</p>
+                      <p className={`text-2xl font-semibold ${allPassed ? 'text-success' : 'text-danger'}`}>
+                        {allPassed ? 'Ready' : 'Not ready'}
                       </p>
-                      <p className="text-xs text-muted-foreground">checks passed</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="rounded-lg border py-0 shadow-sm">
+                    <CardContent className="p-4">
+                      <p className="text-xs text-muted-foreground">Blocked</p>
+                      <p className={`text-2xl font-semibold ${blocked > 0 ? 'text-danger' : ''}`}>
+                        {blocked}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="rounded-lg border py-0 shadow-sm">
+                    <CardContent className="p-4">
+                      <p className="text-xs text-muted-foreground">Unassigned</p>
+                      <p className={`text-2xl font-semibold ${unassigned > 0 ? 'text-warning' : ''}`}>
+                        {unassigned}
+                      </p>
                     </CardContent>
                   </Card>
                 </div>
 
-                {/* What locking means */}
-                <Card className="rounded-lg border py-0 shadow-sm">
-                  <CardContent className="p-4">
-                    <h2 className="mb-3 text-sm font-semibold">What locking means</h2>
-                    <ul className="space-y-2 text-sm text-muted-foreground">
-                      <li className="flex items-start gap-2">
-                        <Icon className="mt-0.5 shrink-0 text-warning" name="AlertTriangle" size={16} />
-                        <span><strong className="text-foreground">Blueprint becomes read-only for structural changes.</strong> You cannot add or remove services after locking.</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Icon className="mt-0.5 shrink-0" name="CheckCircle2" size={16} />
-                        <span>Provider assignments, status transitions, and notes remain editable.</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Icon className="mt-0.5 shrink-0" name="CheckCircle2" size={16} />
-                        <span>The event advances to <strong className="text-foreground">Coordination</strong> stage. All coordination tools become available.</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Icon className="mt-0.5 shrink-0 text-danger" name="AlertTriangle" size={16} />
-                        <span><strong className="text-foreground">This action cannot be undone.</strong> Reverting to Planning requires admin intervention.</span>
-                      </li>
-                    </ul>
-                  </CardContent>
-                </Card>
+                <div className="rounded-lg border p-6">
+                  <h2 className="text-lg font-semibold">Pre-lock checklist</h2>
+                  <ul className="mt-4 space-y-3">
+                    <li className="flex items-center gap-2 text-sm">
+                      <Icon name={allPassed ? 'CheckCircle2' : 'AlertCircle'} size={16} className={allPassed ? 'text-success' : 'text-danger'} />
+                      All review items passed
+                    </li>
+                    <li className="flex items-center gap-2 text-sm">
+                      <Icon name={blocked === 0 ? 'CheckCircle2' : 'AlertCircle'} size={16} className={blocked === 0 ? 'text-success' : 'text-danger'} />
+                      No blocked services
+                    </li>
+                    <li className="flex items-center gap-2 text-sm">
+                      <Icon name={unassigned === 0 ? 'CheckCircle2' : 'AlertCircle'} size={16} className={unassigned === 0 ? 'text-success' : 'text-warning'} />
+                      All services have providers
+                    </li>
+                  </ul>
+                </div>
 
-                {/* Warning if not passed */}
-                {!allPassed ? (
-                  <div className="flex items-center gap-2 rounded-lg border border-warning-100 bg-warning-50 px-4 py-2 text-sm text-warning">
-                    <Icon name="AlertTriangle" size={16} />
-                    The blueprint review has {reviewItems.length - reviewItems.filter((i) => i.passed).length} failing checks. Complete the review before locking.
-                  </div>
-                ) : null}
-
-                {/* Lock button */}
-                <div className="flex justify-between">
-                  <Button onClick={() => router.back()} variant="outline">
-                    Cancel
-                  </Button>
+                <div className="flex justify-end">
                   <Button
+                    variant="primary"
                     disabled={!allPassed || changeStatus.isPending}
                     onClick={() =>
                       changeStatus.mutate(
-                        {
-                          eventId: blueprint.id,
-                          newStatus: 'COORDINATION',
-                          reason: 'Planner locked the blueprint.',
-                        },
-                        { onSuccess: () => router.push(`/events/${eventId}/planning`) }
+                        { eventId, newStatus: 'COORDINATION' },
+                        { onSuccess: () => router.push(`/events/${eventId}/coordination`) },
                       )
                     }
-                    variant="primary"
                   >
                     <Icon name="CheckCircle2" size={16} />
-                    {changeStatus.isPending ? 'Locking…' : 'Lock Blueprint'}
+                    {changeStatus.isPending ? 'Locking…' : 'Lock blueprint'}
                   </Button>
                 </div>
               </div>

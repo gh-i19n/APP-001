@@ -109,7 +109,6 @@ export interface EventApiDetail extends EventApiListItem {
   readonly venueName: string | null;
   readonly venueAddress: string | null;
   readonly timezone: string | null;
-  readonly criticalPathDuration: number | null;
   readonly createdBy: string | null;
   readonly updatedAt: string | null;
   readonly organizationId: string | null;

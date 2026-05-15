@@ -39,8 +39,8 @@ function HeaderActions() {
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <div className="relative min-w-0 sm:w-80">
         <GlobalSearchInput
-          inputClassName={`placeholder:text-xs`}
-          className={`border-none bg-card h-8`}
+          inputClassName={`placeholder:text-sm`}
+          className={`bg-card`}
           emptyMessage="No matching event services found."
           placeholder="Search services, teams, tasks..."
         />

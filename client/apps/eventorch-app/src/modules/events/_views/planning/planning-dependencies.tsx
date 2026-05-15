@@ -5,20 +5,27 @@ import { Button } from '@eventorch/ui/components/button';
 import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { FallbackValue } from '../../components/fallback-value';
-
-import { mockBlueprintService } from '../../services/mock-blueprint.service';
-import Link from 'next/link';
+import { useDependenciesByEvent } from '../../hooks/use-planning-dependencies';
+import { useServicesByEvent } from '../../hooks/use-planning-services';
 import { useParams } from 'next/navigation';
+
+const dependencyTypeLabel: Record<string, string> = {
+  FS: 'Finish → Start',
+  SS: 'Start → Start',
+  FF: 'Finish → Finish',
+  SF: 'Start → Finish',
+};
 
 export function PlanningDependenciesView() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const dependencies = mockBlueprintService.getDependencies();
-  const services = mockBlueprintService.getServices();
+  const { data: dependencies, isLoading, isError } = useDependenciesByEvent(eventId);
+  const { data: services } = useServicesByEvent(eventId);
 
-  const getServiceName = (id: string) => services.find((s) => s.id === id)?.name ?? id;
-  const blockingCount = dependencies.filter((d) => d.isBlocking).length;
+  const depList = dependencies ?? [];
+  const serviceList = services ?? [];
+  const getServiceName = (id: string) => serviceList.find((s) => s.id === id)?.name ?? id;
+  const blockingCount = depList.filter((d) => d.isBlocking).length;
 
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
@@ -28,7 +35,7 @@ export function PlanningDependenciesView() {
                 <div>
                   <h1 className="text-2xl font-semibold text-foreground">Dependencies</h1>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {dependencies.length} dependencies · {blockingCount} blocking · DAG with cycle detection
+                    {depList.length} dependencies · {blockingCount} blocking
                   </p>
                 </div>
                 <Button disabled variant="outline">
@@ -37,67 +44,48 @@ export function PlanningDependenciesView() {
                 </Button>
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg border border-warning-100 bg-warning-50 px-4 py-2 text-sm text-warning">
-                <Icon name="AlertTriangle" size={16} />
-                Mock data · Backend dependency API not yet available.
-              </div>
+              {isLoading && (
+                <p className="py-8 text-center text-sm text-muted-foreground">Loading dependencies…</p>
+              )}
 
-              <Card className="rounded-lg border py-0 shadow-sm">
-                <CardContent className="p-0">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b bg-muted/50">
-                        <th className="px-4 py-3 text-left font-semibold">Type</th>
-                        <th className="px-4 py-3 text-left font-semibold">Upstream</th>
-                        <th className="px-4 py-3 text-center font-semibold" />
-                        <th className="px-4 py-3 text-left font-semibold">Downstream</th>
-                        <th className="px-4 py-3 text-center font-semibold">Blocking</th>
-                        <th className="px-4 py-3 text-center font-semibold">Lag</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dependencies.map((dep) => (
-                        <tr className="border-b last:border-0 hover:bg-muted/30" key={dep.id}>
-                          <td className="px-4 py-3">
-                            <Badge variant="outline">{dep.dependencyType}</Badge>
-                          </td>
-                          <td className="px-4 py-3">
-                            <Link
-                              className="font-medium text-foreground hover:underline"
-                              href={`/events/${eventId}/planning/services/${dep.upstreamServiceId}`}
-                            >
-                              <FallbackValue isFallback={true}>
-                                {getServiceName(dep.upstreamServiceId)}
-                              </FallbackValue>
-                            </Link>
-                          </td>
-                          <td className="px-4 py-3 text-center text-muted-foreground">→</td>
-                          <td className="px-4 py-3">
-                            <Link
-                              className="font-medium text-foreground hover:underline"
-                              href={`/events/${eventId}/planning/services/${dep.downstreamServiceId}`}
-                            >
-                              <FallbackValue isFallback={true}>
-                                {getServiceName(dep.downstreamServiceId)}
-                              </FallbackValue>
-                            </Link>
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            {dep.isBlocking ? (
-                              <Badge variant="danger">Blocking</Badge>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
+              {isError && (
+                <p className="py-8 text-center text-sm text-danger">Failed to load dependencies.</p>
+              )}
+
+              {!isLoading && !isError && depList.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">No dependencies defined yet.</p>
+              )}
+
+              {!isLoading && !isError && (
+                <div className="grid gap-3">
+                  {depList.map((dep) => (
+                    <Card key={dep.id} className="rounded-lg border py-0 shadow-sm">
+                      <CardContent className="flex items-center justify-between p-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="font-medium">{getServiceName(dep.upstreamServiceId)}</span>
+                            <Icon name="ChevronRight" size={14} className="text-muted-foreground" />
+                            <span className="font-medium">{getServiceName(dep.downstreamServiceId)}</span>
+                          </div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs">
+                              {dependencyTypeLabel[dep.dependencyType] ?? dep.dependencyType}
+                            </Badge>
+                            {dep.lagDays > 0 && (
+                              <span className="text-xs text-muted-foreground">
+                                +{dep.lagDays} day{dep.lagDays > 1 ? 's' : ''} lag
+                              </span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            {dep.lagDays > 0 ? `+${dep.lagDays}d` : '0'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
+                          </div>
+                        </div>
+                        {dep.isBlocking && (
+                          <Badge variant="danger">Blocking</Badge>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </div>
       )}
     </EventWorkspaceShell>

@@ -1,7 +1,10 @@
 package org.i19n.eventorch.shared.error;
 
+import org.i19n.eventorch.modules.event.application.CircularDependencyException;
+import org.i19n.eventorch.modules.event.application.DuplicateDependencyException;
 import org.i19n.eventorch.modules.event.application.EventNotFoundException;
-import org.i19n.eventorch.modules.event.application.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.application.ServiceNotFoundException;
+import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
 import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
 import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
 import io.jsonwebtoken.JwtException;
@@ -133,6 +136,50 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
             "status", "error",
             "message", exception.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(ServiceNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleServiceNotFound(
+        ServiceNotFoundException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+            "status", "error",
+            "message", exception.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(DuplicateDependencyException.class)
+    public ResponseEntity<Map<String, Object>> handleDuplicateDependency(
+        DuplicateDependencyException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+            "status", "error",
+            "message", exception.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(CircularDependencyException.class)
+    public ResponseEntity<Map<String, Object>> handleCircularDependency(
+        CircularDependencyException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of(
+            "status", "error",
+            "message", exception.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, Object>> handleGenericException(
+        RuntimeException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+            "status", "error",
+            "message", "An unexpected error occurred.",
             "timestamp", Instant.now().toString()
         ));
     }

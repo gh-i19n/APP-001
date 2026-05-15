@@ -15,6 +15,7 @@ import { Icon } from '../utils/icons/icon';
 import { useState, type ReactNode } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import Link from 'next/link';
+import { DatePicker } from './date-picker';
 
 type FieldType =
   | 'text'
@@ -215,11 +216,11 @@ export function FormField({
 
               case 'date':
                 return (
-                  <Input
-                    {...field}
-                    {...shared}
-                    type="date"
-                    className={inputBase}
+                  <DatePicker
+                    value={field.value as string | undefined}
+                    onChange={field.onChange}
+                    placeholder={placeholder}
+                    disabled={disabled}
                   />
                 );
 

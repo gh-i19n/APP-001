@@ -1,94 +1,46 @@
 # Last Agent Output
 
-**Agent**: Codex — Support Task
-**Status**: Done
-**Date**: 2026-05-13T18:10:56+01:00
+**Agent**: Backend Implementer (Claude)
+**Status**: Complete — Plan Delivered
+**Date**: 2026-05-15
 
 ## Prompt Intent
-Investigate why Tailwind CSS IntelliSense is no longer working and determine whether the cause is project configuration, dependency state, or IDE/editor setup.
+Build backend services to replace the mock data with real APIs for the planning phase. Produce a comprehensive implementation plan covering domain entities, repositories, services, controllers, DTOs, REST API contracts, state machines, database migrations, race condition fix, validation rules, and implementation order. Do NOT write any code yet.
 
 ## Outcome
-- Confirmed the frontend uses Tailwind CSS v4 through `@eventorch/ui`'s CSS-first entrypoint at `client/eventorch/packages/ui/src/styles/global.css`.
-- Confirmed there is no `tailwind.config.*`, which is expected for this v4 setup but can confuse IntelliSense in a monorepo.
-- Added local VS Code workspace settings in `.vscode/settings.json` to map Tailwind IntelliSense to the real CSS entrypoint for app and UI source files.
-- `.vscode/` is gitignored, so this is an IDE-local fix and does not alter application behavior.
+Produced a comprehensive 15-phase implementation plan:
 
-## Verification
-- `.vscode/settings.json` parses as valid JSON.
-- Readiness checklist reviewed; only state-file update applies to this IDE support task.
+### Phases Summary
+1. **Database Migration (V4)**: New tables — `services`, `service_deliverables`, `service_dependencies`, `blueprint_review_items`. `@Version` column on `events`. Update `dependencies` constraint for FS/SS/FF/SF.
+2. **Domain Layer**: 5 new entities (Service, ServiceDeliverable, ServiceDependency, BlueprintReviewItem, RiskAssessmentEngine). Update DependencyType enum. Add `@Version` to Event.
+3. **Infrastructure Layer**: 4 new repositories (Service, ServiceDeliverable, ServiceDependency, BlueprintReviewItem). Update EventRepository with counter queries.
+4. **Application Layer**: 5 new services (ServiceService, DependencyService, BudgetService, RiskAssessmentService, BlueprintReviewService). Race condition fix via `@Retryable` + `@Version`.
+5. **Exception Classes**: 4 new exceptions (ServiceNotFound, DuplicateDependency, CircularDependency, BlueprintLocked).
+6. **Interface Layer**: 5 new controllers (Service, Dependency, Budget, Risk, BlueprintReview). 5 request DTOs, 8 response DTOs. All follow existing record + validation patterns.
+7. **Event Counter Fix**: Hybrid approach — keep counter columns but recalculate from DB on mutation; `@Version` + `@Retryable` for concurrent safety.
+8. **API Contract Alignment**: All response shapes match frontend TypeScript types exactly.
+9. **Security**: Tenant isolation, event-ownership verification, blueprint lock gates.
+10. **Testing**: Integration tests following existing MockMvc pattern, unit tests for state machines and risk engine.
+11. **Implementation Order**: Strict dependency graph, 10 phases from bottom (DB) to top (controllers).
+12. **File Manifest**: ~29 new files, ~4 modified files.
+13. **Risk Mitigation**: Concurrent mutations, cycle detection at scale, deliverable reconciliation, budget precision.
+14. **Verification Gates**: `./gradlew test`, `./gradlew build`, Docker migration, manual smoke tests, frontend reconnection.
+15. **Out of Scope**: Task management, provider workflow, real-time collab, budget actuals, idempotency, RBAC, graph API, schedule integration, critical path calc.
 
----
+### Key Architectural Decisions
+- Services are a new aggregate (separate from tasks/operational entities)
+- Deliverables are child entities of Service (cascading delete)
+- Dependencies validated for no cycles (BFS check)
+- Risks computed dynamically (no persistence, deterministic UUIDs)
+- Budget aggregated from service planned/actual columns
+- Blueprint review checklist auto-generated on first read
+- Event counters recalculated from DB on every service mutation (not incremented blindly)
 
-**Agent**: Codex — Frontend Implementer
-**Status**: Done
-**Date**: 2026-05-13T19:00:00+01:00
+## Verifications
+- All existing codebase patterns read and analyzed
+- Frontend types fully mapped to backend response shapes
+- No code written (as instructed)
+- Plan is self-contained with all dependency ordering
 
-## Prompt Intent
-Implement the full Planning system frontend for the service orchestration platform. Build all 15 planning routes, event-context sidebar, event list with search/filter, create event form, planning overview with KPIs, blueprint builder with timing-class columns, service detail with dependencies, dependency table, graph pages, budget tracker, deliverables checklist, risks viewer, blueprint review checklist, and lock blueprint confirmation flow. Follow wireframes 03-04 and use the existing design system.
-
-## Outcome
-
-### Types Extended (`types/orchestration.ts`)
-- Added: PlanningService, PlanningDeliverable, PlanningDependency, BudgetLine, PlanningRisk, BlueprintReviewItem, DependencyType, RiskSeverity, DeliverableStatus, PlanningGraphMode, EventListFilters, EventTypeLabel, eventTypeOptions
-
-### Mock Blueprint Service (`services/mock-blueprint.service.ts`)
-- `MockBlueprintService` class providing deterministic fallback data for all planning entities
-- Services (12), Dependencies (12), BudgetLines (9), Risks (7), ReviewItems (8), Deliverables (12)
-- Registered in DI container as `MOCK_BLUEPRINT_SERVICE`
-
-### Query Keys Extended (`lib/http/query-keys.ts`)
-- Added `planning` namespace with keys for services, serviceDetail, dependencies, budget, risks, deliverables, reviewItems
-
-### New Components
-- **EventContextSidebar** (`components/event-context-sidebar.tsx`): Per-event navigation with lifecycle stage rail, 8 planning nav items, "Lock Blueprint" CTA, event metadata header
-
-### New Views (15 planning views + 2 event views)
-- **EventListView** (`_views/event-list.tsx`): Events table with search bar, stage filter chips (Planning/Coordination/Execution/Completed), "Create event" button, empty state, readiness bars, Kanban-style columns
-- **CreateEventFormView** (`_views/create-event-form.tsx`): Full create event form (name*, type dropdown, dates, venue, timezone, description) with validation, submit to `POST /api/v1/events`, redirect on success
-- **PlanningOverviewView** (`_views/planning/planning-overview.tsx`): KPI cards (total/assigned/blocked/readiness), stage banner, readiness strip, setup checklist (8 items), next actions panel, service definition progress, quick links
-- **BlueprintServicesView** (`_views/planning/blueprint-services.tsx`): 4 timing-class columns (PRE_EVENT, HYBRID, EVENT_DAY, POST_EVENT) with service cards, status badges, provider labels, budget, "Add service" buttons
-- **AddServiceFormView** (`_views/planning/add-service-form.tsx`): Service form (name, timing dropdown, provider, budget, schedule dates, deliverables textarea, notes), mock submission
-- **ServiceDetailView** (`_views/planning/service-detail.tsx`): Full service detail with provider/budget/schedule cards, status transitions, deliverables list, dependencies panel, notes
-- **PlanningDependenciesView** (`_views/planning/planning-dependencies.tsx`): Dependency table (type, upstream→downstream, blocking flag, lag), add dependency button
-- **GraphView** (`_views/planning/graph-view.tsx`): Three graph modes (timing swimlanes, freeform canvas, provider lanes) with toolbar placeholders, service nodes, grouped cards
-- **BudgetView** (`_views/planning/budget-view.tsx`): Budget table (planned, actual, variance per service), aggregate totals, unbudgeted services warning
-- **DeliverablesView** (`_views/planning/deliverables-view.tsx`): Cross-service deliverables table (description, status badge, due date, owning service), completion stats
-- **RisksView** (`_views/planning/risks-view.tsx`): Risks grouped by category (unassigned, dependency_gap, budget_gap, blocked_service, missing_provider), severity badges, suggested actions
-- **BlueprintReviewView** (`_views/planning/blueprint-review.tsx`): 8-item audit checklist with pass/fail indicators, progress bar, lock CTA
-- **LockBlueprintView** (`_views/planning/lock-blueprint.tsx`): Pre-lock summary (services/readiness/review), what locking means explainer, irreversible warning, confirm button → PATCH status=COORDINATION
-
-### App Router Pages (15 routes created/updated)
-```
-/events                            → EventListView (event list)
-/events/new                        → CreateEventFormView
-/events/[eventId]/planning         → PlanningOverviewView
-/events/[eventId]/planning/services → BlueprintServicesView
-/events/[eventId]/planning/services/new → AddServiceFormView
-/events/[eventId]/planning/services/[serviceId] → ServiceDetailView
-/events/[eventId]/planning/dependencies → PlanningDependenciesView
-/events/[eventId]/planning/graph → graph mode=timing
-/events/[eventId]/planning/graph/freeform → graph mode=freeform
-/events/[eventId]/planning/graph/providers → graph mode=provider
-/events/[eventId]/planning/budget → BudgetView
-/events/[eventId]/planning/deliverables → DeliverablesView
-/events/[eventId]/planning/risks → RisksView
-/events/[eventId]/planning/review → BlueprintReviewView
-/events/[eventId]/planning/lock → LockBlueprintView
-```
-
-### Design System Adherence
-- All styling uses token-backed Tailwind classes (no raw values)
-- Reuses existing `packages/ui` and `@eventorch/ui` primitives: DashboardShell, DashboardHeader, Card, CardContent, Badge, Button, Input, Textarea, Label, Progress, Icon, FallbackValue, StatusBadge, MetricCard, ReadinessStrip, TimingColumn
-- Every data boundary has loading/empty/error state handling
-- Mock data visibly marked with warning banners ("Backend API not yet available")
-- EventContextSidebar follows wireframe two-rail pattern (global sidebar + event context sidebar)
-
-### Files Changed/Created (30+ files)
-**New**: mock-blueprint.service.ts, event-context-sidebar.tsx, event-list.tsx, create-event-form.tsx, planning-overview.tsx, blueprint-services.tsx, add-service-form.tsx, service-detail.tsx, planning-dependencies.tsx, graph-view.tsx, budget-view.tsx, deliverables-view.tsx, risks-view.tsx, blueprint-review.tsx, lock-blueprint.tsx, 15 page.tsx files
-**Modified**: orchestration.ts (types), query-keys.ts, dependencies.ts (DI), events/index.ts (barrel)
-
-## Verification
-- `pnpm --filter eventorch typecheck` — pass (zero errors)
-- `pnpm exec eslint src/modules/events/**/*.{ts,tsx} app/'('dashboard')'/events/**/*.tsx src/lib/http/query-keys.ts src/lib/tools/dependencies.ts --max-warnings=0` — pass
-- `pnpm --filter eventorch test` — pass (no test files)
-- `./gradlew test` — pass (24/24 tests, BUILD SUCCESSFUL)
+## Next Step
+Await architect/user approval before beginning Phase 1 implementation (database migration).

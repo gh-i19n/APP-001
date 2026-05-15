@@ -19,24 +19,24 @@ import java.util.stream.Collectors;
 public class EventLifecycleStateMachine {
 
     private static final Map<EventStatus, Set<EventStatus>> TRANSITIONS = Map.of(
-        EventStatus.PLANNING,      Set.of(EventStatus.COORDINATION, EventStatus.CANCELLED),
-        EventStatus.COORDINATION,  Set.of(EventStatus.EXECUTION, EventStatus.CANCELLED),
-        EventStatus.EXECUTION,     Set.of(EventStatus.COMPLETED, EventStatus.CANCELLED),
-        EventStatus.COMPLETED,     Set.of(),
-        EventStatus.CANCELLED,     Set.of()
-    );
+        EventStatus.PLANNING, Set.of(EventStatus.COORDINATION, EventStatus.CANCELLED),
+        EventStatus.COORDINATION, Set.of(EventStatus.EXECUTION, EventStatus.CANCELLED),
+        EventStatus.EXECUTION, Set.of(EventStatus.COMPLETED, EventStatus.CANCELLED),
+        EventStatus.COMPLETED, Set.of(),
+        EventStatus.CANCELLED, Set.of()
+                                                                                );
 
     public Set<EventStatus> getAllowedTransitions(EventStatus current) {
         return TRANSITIONS.getOrDefault(current, Set.of());
     }
 
     public boolean isValidTransition(EventStatus current, EventStatus target) {
-        return getAllowedTransitions(current).contains(target);
+        return !getAllowedTransitions(current).contains(target);
     }
 
     public String allowedList(EventStatus current) {
         return TRANSITIONS.getOrDefault(current, Set.of()).stream()
-            .map(Enum::name)
-            .collect(Collectors.joining(", "));
+                          .map(Enum::name)
+                          .collect(Collectors.joining(", "));
     }
 }

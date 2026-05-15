@@ -1,5 +1,9 @@
 export { FormField } from './form-field';
 export type { FormFieldProps, FieldType, Option } from './form-field';
+export { DatePicker } from './date-picker/date-picker';
+export type { DatePickerProps } from './date-picker/date-picker';
+export { DateRangePicker } from './date-picker/date-range-picker';
+export type { DateRangePickerProps } from './date-picker/date-range-picker';
 export { MultiSelect } from './multi-select';
 export type { MultiSelectProps, MultiSelectOption } from './multi-select';
 export { SwitchField } from './switch-field';

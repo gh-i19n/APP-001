@@ -26,10 +26,10 @@ export function LifecycleRail({
           >
             <span
               className={[
-                'grid size-7 place-items-center rounded-full border text-sm font-semibold',
+                'grid size-8 place-items-center rounded-full border text-sm font-semibold',
                 active
                   ? 'border-default bg-default text-default-foreground'
-                  : 'border-border bg-background text-muted-foreground',
+                  : 'border-border bg-card text-muted-foreground',
               ].join(' ')}
             >
               {index + 1}

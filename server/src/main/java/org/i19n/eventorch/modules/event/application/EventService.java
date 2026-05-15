@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.domain.Event;
 import org.i19n.eventorch.modules.event.domain.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.domain.EventStatus;
 import org.i19n.eventorch.modules.event.domain.EventType;
+import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
@@ -144,13 +145,6 @@ public class EventService {
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
         EventStatus target = request.newStatus();
-
-        if (!eventLifecycleStateMachine.isValidTransition(event.getStatus(), target)) {
-            throw new InvalidTransitionException(
-                "Cannot transition event from " + event.getStatus() + " to " + target
-                    + ". Allowed: " + eventLifecycleStateMachine.allowedList(event.getStatus()));
-        }
-
         event.transitionStatus(target, eventLifecycleStateMachine);
         Event saved = eventRepository.save(event);
         return EventResponse.from(saved);

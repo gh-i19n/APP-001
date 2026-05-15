@@ -69,10 +69,6 @@ public class JsonWebTokenService {
         return Instant.now().plus(refreshTokenDuration);
     }
 
-    public String extractUserId(String token) {
-        return validateToken(token).getSubject();
-    }
-
     private Duration parseDuration(String value) {
         if (value.endsWith("milliseconds")) {
             return Duration.ofMillis(Long.parseLong(value.replace("milliseconds", "")));

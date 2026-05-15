@@ -9,9 +9,33 @@ import { EventWorkspaceShell } from "../../components/event-workspace-shell";
 import { StatusBadge } from "../../components/status-badge";
 import { timingLabels } from "../orchestration-dashboard/data";
 import { timingTone, formatCurrency } from "../orchestration-dashboard/helpers";
+import { useServicesByEvent } from "../../hooks/use-planning-services";
+import type { ServiceApiItem } from "../../services/services.service";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { PlanningService, ServiceTiming } from "../../types/orchestration";
+import type { ServiceStatus, ServiceTiming } from "../../types/orchestration";
+
+interface DisplayService {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly timing: ServiceTiming;
+  readonly status: ServiceStatus;
+  readonly provider: string | null;
+  readonly budget: number | null;
+}
+
+function toDisplayService(api: ServiceApiItem): DisplayService {
+  return {
+    id: api.id,
+    code: api.code,
+    name: api.name,
+    timing: api.timing,
+    status: api.status,
+    provider: api.providerName ?? null,
+    budget: api.budgetPlanned ?? null,
+  };
+}
 
 const timingColumns: readonly ServiceTiming[] = [
   "PRE_EVENT",
@@ -23,17 +47,15 @@ const timingColumns: readonly ServiceTiming[] = [
 export function BlueprintServicesView() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
+  const { data: apiServices, isLoading, isError } = useServicesByEvent(eventId);
 
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
       {({ blueprint }) => {
-        const services = (
-          blueprint.services as unknown as PlanningService[]
-        ).filter((service) => !service.isFallback);
+        const services = (apiServices ?? []).map(toDisplayService);
 
         return (
-          <div className=" border border-danger space-y-5">
-            {/* Header */}
+          <div className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -55,136 +77,149 @@ export function BlueprintServicesView() {
               </Link>
             </div>
 
-            {/* Timing columns */}
-            <section
-              aria-label="Service timing groups"
-              className="grid gap-4 xl:grid-cols-4"
-            >
-              {timingColumns.map((timing) => {
-                const tone = timingTone[timing];
-                const columnServices = services.filter(
-                  (s) => s.timing === timing,
-                );
-                const confirmed = columnServices.filter(
-                  (s) => s.status === "CONFIRMED",
-                ).length;
-                const assigned = columnServices.filter(
-                  (s) => s.status === "ASSIGNED",
-                ).length;
-                const unassigned = columnServices.filter(
-                  (s) => s.status === "NOT_ASSIGNED",
-                ).length;
-                const blocked = columnServices.filter(
-                  (s) => s.status === "BLOCKED",
-                ).length;
+            {isLoading && (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Loading services…
+              </p>
+            )}
 
-                return (
-                  <section
-                    className={cn("rounded-lg border p-4", tone.shell)}
-                    key={timing}
-                  >
-                    <header className="border-b border-current/15 pb-4">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p
-                            className={cn(
-                              "font-mono text-xs font-semibold",
-                              tone.accent,
-                            )}
-                          >
-                            {timing.replace("_", " ")}
-                          </p>
-                          <h2 className="mt-1 text-lg font-semibold text-foreground">
-                            {timingLabels[timing]}
-                          </h2>
+            {isError && (
+              <p className="py-8 text-center text-sm text-danger">
+                Failed to load services. Please try again.
+              </p>
+            )}
+
+            {!isLoading && !isError && (
+              <section
+                aria-label="Service timing groups"
+                className="grid gap-4 xl:grid-cols-4"
+              >
+                {timingColumns.map((timing) => {
+                  const tone = timingTone[timing];
+                  const columnServices = services.filter(
+                    (s) => s.timing === timing,
+                  );
+                  const confirmed = columnServices.filter(
+                    (s) => s.status === "CONFIRMED",
+                  ).length;
+                  const assigned = columnServices.filter(
+                    (s) => s.status === "ASSIGNED",
+                  ).length;
+                  const unassigned = columnServices.filter(
+                    (s) => s.status === "NOT_ASSIGNED",
+                  ).length;
+                  const blocked = columnServices.filter(
+                    (s) => s.status === "BLOCKED",
+                  ).length;
+
+                  return (
+                    <Card
+                      className={cn("rounded-lg p-4 h-fit bg-card", tone.shell)}
+                      key={timing}
+                    >
+                      <header className="border-b border-current/15 pb-4">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <p
+                              className={cn(
+                                "font-mono text-xs font-semibold",
+                                tone.accent,
+                              )}
+                            >
+                              {timing.replace("_", " ")}
+                            </p>
+                            <h2 className="mt-1 text-lg font-semibold text-foreground">
+                              {timingLabels[timing]}
+                            </h2>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-serif text-4xl leading-none">
+                              {columnServices.length}
+                            </p>
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                              services
+                            </p>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <p className="font-serif text-4xl leading-none">
-                            {columnServices.length}
-                          </p>
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                            services
-                          </p>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {confirmed ? (
+                            <Badge variant="success">{confirmed} confirmed</Badge>
+                          ) : null}
+                          {assigned ? (
+                            <Badge variant="info">{assigned} assigned</Badge>
+                          ) : null}
+                          {unassigned ? (
+                            <Badge variant="outline">
+                              {unassigned} unassigned
+                            </Badge>
+                          ) : null}
+                          {blocked ? (
+                            <Badge variant="danger">{blocked} blocked</Badge>
+                          ) : null}
                         </div>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {confirmed ? (
-                          <Badge variant="success">{confirmed} confirmed</Badge>
-                        ) : null}
-                        {assigned ? (
-                          <Badge variant="info">{assigned} assigned</Badge>
-                        ) : null}
-                        {unassigned ? (
-                          <Badge variant="outline">
-                            {unassigned} unassigned
-                          </Badge>
-                        ) : null}
-                        {blocked ? (
-                          <Badge variant="danger">{blocked} blocked</Badge>
-                        ) : null}
-                      </div>
-                    </header>
-                    <div className="mt-4 grid gap-3">
-                      {columnServices.map((service) => (
-                        <Link
-                          href={`/events/${eventId}/planning/services/${service.id}`}
-                          key={service.id}
-                        >
-                          <Card
-                            className={cn(
-                              "rounded-lg border py-0 shadow-sm transition-colors hover:bg-muted/50",
-                              service.status === "BLOCKED" &&
-                                "border-danger-100 bg-danger-50",
-                              service.status === "NOT_ASSIGNED" &&
-                                "border-dashed",
-                            )}
+                      </header>
+                      <div className="mt-4 grid gap-3">
+                        {columnServices.map((service) => (
+                          <Link
+                            href={`/events/${eventId}/planning/services/${service.id}`}
+                            key={service.id}
                           >
-                            <CardContent className="p-4">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <h3 className="text-sm font-semibold leading-snug text-foreground">
-                                    {service.name}
-                                  </h3>
-                                  <p className="mt-1 font-mono text-[0.68rem] uppercase text-muted-foreground">
-                                    {service.id} / {service.code}
-                                  </p>
+                            <Card
+                              className={cn(
+                                "rounded-lg border py-0 shadow-sm transition-colors hover:bg-muted/50",
+                                service.status === "BLOCKED" &&
+                                  "border-danger-100 bg-danger-50",
+                                service.status === "NOT_ASSIGNED" &&
+                                  "border-dashed",
+                              )}
+                            >
+                              <CardContent className="p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h3 className="text-sm font-semibold leading-snug text-foreground">
+                                      {service.name}
+                                    </h3>
+                                    <p className="mt-1 font-mono text-[0.68rem] uppercase text-muted-foreground">
+                                      {service.id} / {service.code}
+                                    </p>
+                                  </div>
+                                  <StatusBadge status={service.status} />
                                 </div>
-                                <StatusBadge status={service.status} />
-                              </div>
-                              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                                {service.provider ? (
-                                  <span className="flex items-center gap-1.5">
-                                    <Icon name="People" size={14} />
-                                    <span>{service.provider}</span>
+                                <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                                  {service.provider ? (
+                                    <span className="flex items-center gap-1.5">
+                                      <Icon name="People" size={14} />
+                                      <span>{service.provider}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="italic">No provider</span>
+                                  )}
+                                  <span className="font-mono">
+                                    {service.budget === null
+                                      ? "Budget TBD"
+                                      : formatCurrency(service.budget)}
                                   </span>
-                                ) : (
-                                  <span className="italic">No provider</span>
-                                )}
-                                <span className="font-mono">
-                                  {service.budget === null
-                                    ? "Budget TBD"
-                                    : formatCurrency(service.budget)}
-                                </span>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        </Link>
-                      ))}
-                      <Button
-                        className="border-dashed"
-                        variant="outline"
-                        asChild
-                      >
-                        <Link href={`/events/${eventId}/planning/services/new`}>
-                          <Icon name="Plus" size={16} />
-                          Add {timingLabels[timing].toLowerCase()} service
-                        </Link>
-                      </Button>
-                    </div>
-                  </section>
-                );
-              })}
-            </section>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          </Link>
+                        ))}
+                        <Button
+                          className="border-dashed"
+                          variant="outline"
+                          asChild
+                        >
+                          <Link href={`/events/${eventId}/planning/services/new`}>
+                            <Icon name="Plus" size={16} />
+                            Add {timingLabels[timing].toLowerCase()} service
+                          </Link>
+                        </Button>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </section>
+            )}
           </div>
         );
       }}

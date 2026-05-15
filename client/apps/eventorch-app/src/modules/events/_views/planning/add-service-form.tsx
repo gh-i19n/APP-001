@@ -19,6 +19,7 @@ import {
   resolveFieldOptions,
   isRequired,
 } from "../../form-schemas";
+import { useCreateServiceMutation } from "../../hooks/use-planning-services";
 import { eventTypeOptions } from "../../types/orchestration";
 import type { EventType } from "../../types/orchestration";
 
@@ -35,6 +36,7 @@ export function AddServiceFormView() {
   const params = useParams<{ eventId: string }>();
   const router = useRouter();
   const eventId = params.eventId;
+  const createService = useCreateServiceMutation();
 
   const form = useForm<AddServiceFormData>({
     resolver: zodResolver(addServiceSchema),
@@ -51,10 +53,43 @@ export function AddServiceFormView() {
     },
   });
 
-  const submitForm = form.handleSubmit(() => {
-    router.push(`/events/${eventId}/planning/services`);
+  const submitForm = form.handleSubmit((payload) => {
+    createService.mutate(
+      {
+        eventId,
+        data: {
+          name: payload.name.trim(),
+          timing: payload.timing,
+          providerId: payload.providerId,
+          providerName: payload.provider || undefined,
+          budgetPlanned: payload.budget ?? undefined,
+          scheduleStart: payload.scheduleStart || undefined,
+          scheduleEnd: payload.scheduleEnd || undefined,
+          notes: payload.notes || undefined,
+          deliverables: payload.deliverables
+            ? payload.deliverables
+                .split("\n")
+                .filter(Boolean)
+                .map((line) => ({
+                  description: line.trim(),
+                  status: "NOT_STARTED",
+                }))
+            : undefined,
+        },
+      },
+      {
+        onError: (err) =>
+          form.setError("root", {
+            message: err instanceof Error ? err.message : "Failed to create service.",
+          }),
+        onSuccess: () => {
+          router.push(`/events/${eventId}/planning/services`);
+        },
+      },
+    );
   });
 
+  const rootError = form.formState.errors.root?.message;
   const EXCLUDE_FIELDS = new Set(["providerId", "provider"]);
   const sortedFields = getSortedFields(AddServiceFormSchema, EXCLUDE_FIELDS);
 
@@ -93,11 +128,12 @@ export function AddServiceFormView() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg border border-warning-100 bg-warning-50 px-4 py-2 text-sm text-warning">
-              <Icon name="AlertTriangle" size={16} />
-              Backend service API is under development. This form saves to local
-              state only.
-            </div>
+            {rootError && (
+              <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
+                <Icon name="AlertTriangle" size={16} />
+                {rootError}
+              </div>
+            )}
 
             <Card className="rounded-lg border py-0 shadow-sm">
               <CardContent className="p-6">
@@ -153,13 +189,13 @@ export function AddServiceFormView() {
                         <MainButton
                           disabled={
                             !form.watch("name")?.trim() ||
-                            form.formState.isSubmitting
+                            createService.isPending
                           }
                           type="submit"
                           variant="default"
                         >
                           <Icon name="Plus" size={16} />
-                          Add service
+                          {createService.isPending ? "Adding…" : "Add service"}
                         </MainButton>
                       </div>
                     </Field>

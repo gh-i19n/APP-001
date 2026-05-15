@@ -70,10 +70,3 @@ jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
   access-token-duration: 15minutes
   refresh-token-duration: 7days
-
-app:
-  tenant:
-    rls-enabled: true
-  notification:
-    email:
-      from: ${EMAIL_FROM_ADDRESS:no-reply@eventorch.com}

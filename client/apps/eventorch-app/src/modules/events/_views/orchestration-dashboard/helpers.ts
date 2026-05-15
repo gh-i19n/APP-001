@@ -26,22 +26,22 @@ export const timingTone: Record<
   }
 > = {
   PRE_EVENT: {
-    shell: 'border-info-100 bg-info-50',
+    shell: 'border-info-100',
     accent: 'text-info',
     label: 'Setup before the event',
   },
   EVENT_DAY: {
-    shell: 'border-warning-100 bg-warning-50',
+    shell: 'border-warning-100',
     accent: 'text-warning',
     label: 'Live operational runtime',
   },
   HYBRID: {
-    shell: 'border-primary-75 bg-primary-50',
+    shell: 'border-primary-75 ',
     accent: 'text-primary',
     label: 'Spans setup and event day',
   },
   POST_EVENT: {
-    shell: 'border-danger-100 bg-danger-50',
+    shell: 'border-danger-100 ',
     accent: 'text-danger',
     label: 'Wrap-up and follow-through',
   },

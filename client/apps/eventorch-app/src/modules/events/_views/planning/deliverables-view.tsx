@@ -2,13 +2,12 @@
 
 import { Badge } from '@eventorch/ui/components/badge';
 import { Card, CardContent } from '@eventorch/ui/components/card';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-
-import { mockBlueprintService } from '../../services/mock-blueprint.service';
+import { useServicesByEvent } from '../../hooks/use-planning-services';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { DeliverableStatus } from '../../types/orchestration';
+import type { DeliverableApiItem } from '../../services/services.service';
 
 const statusVariant: Record<DeliverableStatus, 'success' | 'info' | 'outline' | 'danger'> = {
   COMPLETED: 'success',
@@ -24,11 +23,31 @@ const statusLabel: Record<DeliverableStatus, string> = {
   BLOCKED: 'Blocked',
 };
 
+interface DisplayDeliverable {
+  readonly id: string;
+  readonly description: string;
+  readonly status: DeliverableStatus;
+  readonly dueDate: string | null;
+  readonly serviceId: string;
+  readonly serviceName: string;
+}
+
 export function DeliverablesView() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const deliverables = mockBlueprintService.getDeliverables();
-  const services = mockBlueprintService.getServices();
+  const { data: services, isLoading, isError } = useServicesByEvent(eventId);
+
+  const deliverables: DisplayDeliverable[] = (services ?? []).flatMap((s) =>
+    (s.deliverables ?? []).map((d: DeliverableApiItem) => ({
+      id: d.id,
+      description: d.description,
+      status: d.status as DeliverableStatus,
+      dueDate: d.dueDate,
+      serviceId: s.id,
+      serviceName: s.name,
+    })),
+  );
+
   const completed = deliverables.filter((d) => d.status === 'COMPLETED').length;
   const missing = deliverables.filter((d) => d.status === 'NOT_STARTED' || d.status === 'BLOCKED').length;
 
@@ -40,79 +59,45 @@ export function DeliverablesView() {
                 <div>
                   <h1 className="text-2xl font-semibold text-foreground">Deliverables</h1>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {deliverables.length} items · {completed} completed · {missing} pending
+                    {deliverables.length} items · {completed} done · {missing} pending
                   </p>
                 </div>
-                <Badge variant={missing > 0 ? 'warning' : 'success'}>
-                  {completed}/{deliverables.length} done
-                </Badge>
               </div>
 
-              {missing > 0 ? (
-                <div className="flex items-center gap-2 rounded-lg border border-warning-100 bg-warning-50 px-4 py-2 text-sm text-warning">
-                  <Icon name="AlertTriangle" size={16} />
-                  {missing} {missing === 1 ? 'item' : 'items'} still pending. Complete all deliverables before locking the blueprint.
+              {isLoading && (
+                <p className="py-8 text-center text-sm text-muted-foreground">Loading deliverables…</p>
+              )}
+
+              {isError && (
+                <p className="py-8 text-center text-sm text-danger">Failed to load deliverables.</p>
+              )}
+
+              {!isLoading && !isError && deliverables.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">No deliverables defined yet.</p>
+              )}
+
+              {!isLoading && !isError && (
+                <div className="grid gap-3">
+                  {deliverables.map((d) => (
+                    <Card key={d.id} className="rounded-lg border py-0 shadow-sm">
+                      <CardContent className="flex items-center justify-between p-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium">{d.description}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            <Link href={`/events/${eventId}/planning/services/${d.serviceId}`} className="hover:underline">
+                              {d.serviceName}
+                            </Link>
+                            {d.dueDate && ` · Due ${d.dueDate}`}
+                          </p>
+                        </div>
+                        <Badge variant={statusVariant[d.status]}>
+                          {statusLabel[d.status]}
+                        </Badge>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
-              ) : null}
-
-              <Card className="rounded-lg border py-0 shadow-sm">
-                <CardContent className="p-0">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b bg-muted/50">
-                        <th className="px-4 py-3 text-left font-semibold">Deliverable</th>
-                        <th className="px-4 py-3 text-left font-semibold">Status</th>
-                        <th className="px-4 py-3 text-left font-semibold">Due</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {deliverables.map((d) => {
-                        const owningServices = services.filter((s) =>
-                          s.deliverables.some((sd) => sd.id === d.id)
-                        );
-                        return (
-                          <tr className="border-b last:border-0 hover:bg-muted/30" key={d.id}>
-                            <td className="px-4 py-3">
-                              <div className="font-medium">{d.description}</div>
-                              <div className="mt-0.5 text-xs text-muted-foreground">
-                                {owningServices.length > 0
-                                  ? owningServices.map((s) => (
-                                      <Link
-                                        className="hover:underline"
-                                        href={`/events/${eventId}/planning/services/${s.id}`}
-                                        key={s.id}
-                                      >
-                                        {s.name}
-                                      </Link>
-                                    )).reduce((prev, curr) => <>{prev}, {curr}</>)
-                                  : 'No owning service'}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <Badge variant={statusVariant[d.status]}>
-                                {statusLabel[d.status]}
-                              </Badge>
-                            </td>
-                            <td className="px-4 py-3 text-muted-foreground">
-                              {d.dueDate
-                                ? new Date(d.dueDate).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                  })
-                                : '—'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
-
-              <div className="flex items-center gap-2 rounded-lg border border-warning-100 bg-warning-50 px-4 py-2 text-sm text-warning">
-                <Icon name="AlertTriangle" size={16} />
-                Mock data · Backend deliverables API not yet available.
-              </div>
+              )}
             </div>
       )}
     </EventWorkspaceShell>

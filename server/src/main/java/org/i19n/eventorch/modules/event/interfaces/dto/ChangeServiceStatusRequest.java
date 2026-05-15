@@ -1,0 +1,7 @@
+package org.i19n.eventorch.modules.event.interfaces.dto;
+
+import jakarta.validation.constraints.NotNull;
+
+public record ChangeServiceStatusRequest(
+    @NotNull String status
+) {}
