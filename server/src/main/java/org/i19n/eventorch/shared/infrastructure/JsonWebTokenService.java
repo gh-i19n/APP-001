@@ -22,12 +22,12 @@ public class JsonWebTokenService {
 
     public JsonWebTokenService(
         @Value("${jwt.secret}") String secret,
-        @Value("${jwt.access-token-duration:15m}") String accessTokenDuration,
-        @Value("${jwt.refresh-token-duration:7d}") String refreshTokenDuration
+        @Value("${jwt.access-token-duration:PT15M}") Duration accessTokenDuration,
+        @Value("${jwt.refresh-token-duration:P7D}") Duration refreshTokenDuration
     ) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        this.accessTokenDuration = parseDuration(accessTokenDuration);
-        this.refreshTokenDuration = parseDuration(refreshTokenDuration);
+        this.accessTokenDuration = accessTokenDuration;
+        this.refreshTokenDuration = refreshTokenDuration;
     }
 
     public String generateAccessToken(UUID userId, UUID organizationId, String email, String role) {
@@ -67,24 +67,5 @@ public class JsonWebTokenService {
 
     public Instant getRefreshTokenExpiresAt() {
         return Instant.now().plus(refreshTokenDuration);
-    }
-
-    private Duration parseDuration(String value) {
-        if (value.endsWith("milliseconds")) {
-            return Duration.ofMillis(Long.parseLong(value.replace("milliseconds", "")));
-        }
-        if (value.endsWith("seconds")) {
-            return Duration.ofSeconds(Long.parseLong(value.replace("seconds", "")));
-        }
-        if (value.endsWith("minutes")) {
-            return Duration.ofMinutes(Long.parseLong(value.replace("minutes", "")));
-        }
-        if (value.endsWith("hours")) {
-            return Duration.ofHours(Long.parseLong(value.replace("hours", "")));
-        }
-        if (value.endsWith("days")) {
-            return Duration.ofDays(Long.parseLong(value.replace("days", "")));
-        }
-        return Duration.ofMinutes(15);
     }
 }

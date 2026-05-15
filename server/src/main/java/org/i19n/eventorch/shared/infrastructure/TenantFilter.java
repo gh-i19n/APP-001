@@ -33,13 +33,11 @@ public class TenantFilter extends OncePerRequestFilter {
             String userId = jwt.getClaimAsString("sub");
             String email = jwt.getClaimAsString("email");
 
-            if (organizationId != null) {
-                tenantContext.setOrganizationId(UUID.fromString(organizationId));
-            }
-            if (userId != null) {
-                tenantContext.setUserId(UUID.fromString(userId));
-            }
-            tenantContext.setUserEmail(email);
+            tenantContext.populate(
+                organizationId != null ? UUID.fromString(organizationId) : null,
+                userId != null ? UUID.fromString(userId) : null,
+                email
+            );
         }
 
         filterChain.doFilter(request, response);

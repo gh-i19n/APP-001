@@ -68,5 +68,5 @@ logging:
 
 jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
-  access-token-duration: 15minutes
-  refresh-token-duration: 7days
+  access-token-duration: PT15M
+  refresh-token-duration: P7D

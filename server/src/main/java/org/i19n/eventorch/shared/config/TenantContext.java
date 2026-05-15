@@ -1,7 +1,6 @@
 package org.i19n.eventorch.shared.config;
 
 import lombok.Getter;
-import lombok.Setter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.RequestScope;
 
@@ -10,7 +9,6 @@ import java.util.UUID;
 @Component
 @RequestScope
 @Getter
-@Setter
 public class TenantContext {
 
     private UUID organizationId;
@@ -22,5 +20,11 @@ public class TenantContext {
             throw new IllegalStateException("Tenant context not resolved — no organization ID in request");
         }
         return organizationId;
+    }
+
+    public void populate(UUID organizationId, UUID userId, String email) {
+        this.organizationId = organizationId;
+        this.userId = userId;
+        this.userEmail = email;
     }
 }

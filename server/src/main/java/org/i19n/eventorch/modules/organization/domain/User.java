@@ -9,6 +9,7 @@ import lombok.Setter;
 import org.i19n.eventorch.shared.domain.BaseEntity;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "users")
@@ -18,7 +19,7 @@ import java.time.Instant;
 public class User extends BaseEntity {
 
     @Column(name = "organization_id", nullable = false)
-    private java.util.UUID organizationId;
+    private UUID organizationId;
 
     @Column(nullable = false, unique = true)
     private String email;

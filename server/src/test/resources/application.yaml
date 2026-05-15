@@ -20,8 +20,8 @@ spring:
 
 jwt:
   secret: integration-test-secret-that-is-at-least-32-chars-long
-  access-token-duration: 15minutes
-  refresh-token-duration: 7days
+  access-token-duration: PT15M
+  refresh-token-duration: P7D
 
 logging:
   level:

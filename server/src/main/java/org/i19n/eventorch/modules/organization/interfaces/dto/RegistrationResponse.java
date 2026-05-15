@@ -2,6 +2,8 @@ package org.i19n.eventorch.modules.organization.interfaces.dto;
 
 import org.i19n.eventorch.modules.organization.domain.User;
 
+import java.util.UUID;
+
 public record RegistrationResponse(
     String accessToken,
     String refreshToken,
@@ -9,7 +11,7 @@ public record RegistrationResponse(
     UserSummary user
 ) {
     public record UserSummary(
-        String id,
+        UUID id,
         String email,
         String firstName,
         String lastName
@@ -26,7 +28,7 @@ public record RegistrationResponse(
             refreshToken,
             expiresIn,
             new UserSummary(
-                user.getId().toString(),
+                user.getId(),
                 user.getEmail(),
                 user.getFirstName(),
                 user.getLastName()

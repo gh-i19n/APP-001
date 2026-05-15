@@ -2,12 +2,11 @@ package org.i19n.eventorch.modules.organization.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.i19n.eventorch.shared.domain.BaseEntity;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -17,10 +16,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @NoArgsConstructor
-public class RefreshToken {
-
-    @Id
-    private UUID id;
+public class RefreshToken extends BaseEntity {
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -33,15 +29,4 @@ public class RefreshToken {
 
     @Column(nullable = false)
     private boolean revoked = false;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @PrePersist
-    protected void onCreate() {
-        if (id == null) {
-            id = UUID.randomUUID();
-        }
-        createdAt = Instant.now();
-    }
 }
