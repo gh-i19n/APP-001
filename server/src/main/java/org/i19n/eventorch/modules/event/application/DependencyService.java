@@ -13,9 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -62,12 +65,18 @@ public class DependencyService {
     @Transactional
     public void deleteDependency(UUID dependencyId) {
         ServiceDependency dep = dependencyRepository.findById(dependencyId)
-            .orElseThrow(() -> new RuntimeException("Dependency not found: " + dependencyId));
+            .orElseThrow(() -> new DependencyNotFoundException(dependencyId));
         assertBlueprintOpen(dep.getEventId());
         dependencyRepository.delete(dep);
     }
 
     private void assertNoCycle(UUID eventId, UUID upstream, UUID downstream) {
+        Map<UUID, List<UUID>> adjacency = new HashMap<>();
+        for (ServiceDependency dep : dependencyRepository.findByEventId(eventId)) {
+            adjacency.computeIfAbsent(dep.getUpstreamServiceId(), k -> new ArrayList<>())
+                .add(dep.getDownstreamServiceId());
+        }
+
         Set<UUID> visited = new HashSet<>();
         Deque<UUID> stack = new ArrayDeque<>();
         stack.push(downstream);
@@ -80,11 +89,8 @@ public class DependencyService {
             }
             if (!visited.add(current)) continue;
 
-            List<ServiceDependency> deps = dependencyRepository.findByEventId(eventId);
-            for (ServiceDependency dep : deps) {
-                if (dep.getUpstreamServiceId().equals(current)) {
-                    stack.push(dep.getDownstreamServiceId());
-                }
+            for (UUID next : adjacency.getOrDefault(current, List.of())) {
+                stack.push(next);
             }
         }
     }
