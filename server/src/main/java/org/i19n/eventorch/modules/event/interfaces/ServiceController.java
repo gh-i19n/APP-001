@@ -2,10 +2,8 @@ package org.i19n.eventorch.modules.event.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.application.ServiceNotFoundException;
 import org.i19n.eventorch.modules.event.application.ServiceService;
 import org.i19n.eventorch.modules.event.domain.ServiceDeliverable;
-import org.i19n.eventorch.modules.event.domain.ServiceStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeServiceStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ServiceDeliverableResponse;
@@ -93,8 +91,7 @@ public class ServiceController {
         @PathVariable UUID serviceId,
         @Valid @RequestBody ChangeServiceStatusRequest request
     ) {
-        ServiceStatus target = ServiceStatus.valueOf(request.status().toUpperCase());
-        var service = serviceService.changeServiceStatus(serviceId, target);
+        var service = serviceService.changeServiceStatus(serviceId, request.status());
         var deliverables = toDeliverableResponses(serviceService.getDeliverables(service.getId()));
         return ResponseEntity.ok(ApiResponse.success(ServiceResponse.from(service, deliverables)));
     }

@@ -11,8 +11,6 @@ public interface ServiceDependencyRepository extends JpaRepository<ServiceDepend
 
     List<ServiceDependency> findByEventId(UUID eventId);
 
-    List<ServiceDependency> findByUpstreamServiceIdOrDownstreamServiceId(UUID upstreamId, UUID downstreamId);
-
     Optional<ServiceDependency> findByUpstreamServiceIdAndDownstreamServiceId(UUID upstreamId, UUID downstreamId);
 
     void deleteByUpstreamServiceIdOrDownstreamServiceId(UUID upstreamId, UUID downstreamId);

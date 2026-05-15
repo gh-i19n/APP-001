@@ -7,18 +7,16 @@ import org.i19n.eventorch.modules.event.domain.Service;
 import org.i19n.eventorch.modules.event.domain.ServiceDeliverable;
 import org.i19n.eventorch.modules.event.domain.ServiceStatus;
 import org.i19n.eventorch.modules.event.domain.ServiceStatusStateMachine;
-import org.i19n.eventorch.modules.event.domain.ServiceTiming;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceDeliverableRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.DeliverableRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequest;
 import org.i19n.eventorch.shared.config.TenantContext;
-import org.jspecify.annotations.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,23 +38,12 @@ public class ServiceService {
 
         String code = generateNextCode(eventId);
 
-        Service service = getService(eventId, request, code);
+        Service service = newServiceFrom(eventId, request, code);
 
         Service saved = serviceRepository.save(service);
 
         if (request.deliverables() != null && !request.deliverables().isEmpty()) {
-            List<ServiceDeliverable> deliverables = request.deliverables().stream()
-                                                           .map(d -> {
-                                                               ServiceDeliverable sd = new ServiceDeliverable();
-                                                               sd.setServiceId(saved.getId());
-                                                               sd.setDescription(d.description());
-                                                               sd.setStatus(d.status());
-                                                               sd.setDueDate(d.dueDate());
-                                                               return sd;
-                                                           })
-                                                           .toList();
-            deliverableRepository.saveAll(deliverables);
-            saved.setDeliverables(deliverables);
+            deliverableRepository.saveAll(buildDeliverables(saved.getId(), request.deliverables()));
         }
 
         recalculateEventCounters(eventId);
@@ -91,18 +78,7 @@ public class ServiceService {
 
         if (request.deliverables() != null) {
             deliverableRepository.deleteByServiceId(serviceId);
-            List<ServiceDeliverable> deliverables = request.deliverables().stream()
-                                                           .map(d -> {
-                                                               ServiceDeliverable sd = new ServiceDeliverable();
-                                                               sd.setServiceId(serviceId);
-                                                               sd.setDescription(d.description());
-                                                               sd.setStatus(d.status());
-                                                               sd.setDueDate(d.dueDate());
-                                                               return sd;
-                                                           })
-                                                           .toList();
-            deliverableRepository.saveAll(deliverables);
-            service.setDeliverables(deliverables);
+            deliverableRepository.saveAll(buildDeliverables(serviceId, request.deliverables()));
         }
 
         return serviceRepository.save(service);
@@ -114,6 +90,7 @@ public class ServiceService {
         UUID eventId = service.getEventId();
         assertBlueprintOpen(eventId);
 
+        deliverableRepository.deleteByServiceId(serviceId);
         dependencyRepository.deleteByUpstreamServiceIdOrDownstreamServiceId(serviceId, serviceId);
         serviceRepository.delete(service);
         recalculateEventCounters(eventId);
@@ -170,13 +147,15 @@ public class ServiceService {
         assertBlueprintOpen(findEventOrThrow(eventId));
     }
 
-    private @NonNull Service getService(UUID eventId, CreateServiceRequest request, String code) {
+    private Service newServiceFrom(UUID eventId, CreateServiceRequest request, String code) {
         Service service = new Service();
         service.setOrganizationId(tenantContext.getOrganizationId());
         service.setEventId(eventId);
         service.setCode(code);
         service.setName(request.name().trim());
-        service.setTiming(request.timing() != null ? request.timing() : ServiceTiming.EVENT_DAY);
+        if (request.timing() != null) {
+            service.setTiming(request.timing());
+        }
         service.setProviderId(request.providerId());
         service.setProviderName(request.providerName());
         service.setBudgetPlanned(request.budgetPlanned());
@@ -185,6 +164,19 @@ public class ServiceService {
         service.setNotes(request.notes());
         service.setCreatedBy(tenantContext.getUserId());
         return service;
+    }
+
+    private List<ServiceDeliverable> buildDeliverables(UUID serviceId, List<DeliverableRequest> reqs) {
+        return reqs.stream()
+            .map(d -> {
+                ServiceDeliverable sd = new ServiceDeliverable();
+                sd.setServiceId(serviceId);
+                sd.setDescription(d.description());
+                sd.setStatus(d.status());
+                sd.setDueDate(d.dueDate());
+                return sd;
+            })
+            .toList();
     }
 
 }
