@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.application.DependencyNotFoundException;
 import org.i19n.eventorch.modules.event.application.DuplicateDependencyException;
 import org.i19n.eventorch.modules.event.application.EventNotFoundException;
 import org.i19n.eventorch.modules.event.application.ServiceNotFoundException;
+import org.i19n.eventorch.modules.event.domain.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
 import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
 import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
@@ -27,12 +28,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvariantViolation(InvariantViolationException exception) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), List.of(
             ErrorResponse.ErrorDetail.builder()
-                .code("INVARIANT_VIOLATION")
-                .invariant(exception.getInvariant())
-                .detail(exception.getMessage())
-                .path(exception.getPath() != null ? exception.getPath() : "")
-                .build()
-        ));
+                                     .code("INVARIANT_VIOLATION")
+                                     .invariant(exception.getInvariant())
+                                     .detail(exception.getMessage())
+                                     .path(exception.getPath() != null ? exception.getPath() : "")
+                                     .build()
+                                                                                     ));
     }
 
     @ExceptionHandler(DuplicateEmailException.class)
@@ -43,14 +44,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationFailure(MethodArgumentNotValidException exception) {
         List<ErrorResponse.ErrorDetail> details = exception.getBindingResult()
-            .getFieldErrors()
-            .stream()
-            .map(fieldError -> ErrorResponse.ErrorDetail.builder()
-                .code("VALIDATION_ERROR")
-                .detail(fieldError.getDefaultMessage())
-                .path(fieldError.getField())
-                .build())
-            .toList();
+                                                           .getFieldErrors()
+                                                           .stream()
+                                                           .map(fieldError -> ErrorResponse.ErrorDetail.builder()
+                                                                                                       .code(
+                                                                                                           "VALIDATION_ERROR")
+                                                                                                       .detail(fieldError.getDefaultMessage())
+                                                                                                       .path(fieldError.getField())
+                                                                                                       .build())
+                                                           .toList();
         return error(HttpStatus.BAD_REQUEST, "Validation failed", details);
     }
 
@@ -76,6 +78,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidTransitionException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTransition(InvalidTransitionException exception) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(InvalidScheduleException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSchedule(InvalidScheduleException exception) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
     }
 
@@ -114,7 +121,8 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", null);
     }
 
-    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message, List<ErrorResponse.ErrorDetail> details) {
+    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message,
+        List<ErrorResponse.ErrorDetail> details) {
         return ResponseEntity.status(status).body(ErrorResponse.of(message, details));
     }
 }

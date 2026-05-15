@@ -13,7 +13,9 @@ public record PaginatedResponse<T>(
     boolean first,
     boolean last
 ) {
-    /** Factory from a Spring Data {@link Page}. */
+    /**
+     * Factory from a Spring Data {@link Page}.
+     */
     public static <T> PaginatedResponse<T> from(Page<T> page) {
         return new PaginatedResponse<>(
             page.getContent(),

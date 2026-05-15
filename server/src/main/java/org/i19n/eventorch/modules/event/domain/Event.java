@@ -87,4 +87,33 @@ public class Event extends TenantAwareEntity {
         this.status = target;
     }
 
+    /**
+     * A service's schedule (any of its bounds) must lie within the event's date range.
+     * Null bounds on either side mean "not enforced for that bound".
+     */
+    public void assertCanScheduleService(LocalDate scheduleStart, LocalDate scheduleEnd) {
+        if (scheduleStart != null && scheduleEnd != null && scheduleStart.isAfter(scheduleEnd)) {
+            throw new InvalidScheduleException(
+                "Service schedule start (" + scheduleStart + ") cannot be after end (" + scheduleEnd + ").");
+        }
+        if (this.startDate == null) {
+            return;
+        }
+        String range = this.startDate + (this.endDate != null ? " to " + this.endDate : " onwards");
+        if (scheduleStart != null && scheduleStart.isBefore(this.startDate)) {
+            throw new InvalidScheduleException(
+                "Service schedule (" + scheduleStart + ") must be within event dates (" + range + ").");
+        }
+        if (this.endDate != null) {
+            if (scheduleStart != null && scheduleStart.isAfter(this.endDate)) {
+                throw new InvalidScheduleException(
+                    "Service schedule (" + scheduleStart + ") must be within event dates (" + range + ").");
+            }
+            if (scheduleEnd != null && scheduleEnd.isAfter(this.endDate)) {
+                throw new InvalidScheduleException(
+                    "Service schedule end (" + scheduleEnd + ") must be within event dates (" + range + ").");
+            }
+        }
+    }
+
 }

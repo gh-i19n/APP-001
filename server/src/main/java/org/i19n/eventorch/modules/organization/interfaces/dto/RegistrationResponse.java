@@ -15,14 +15,15 @@ public record RegistrationResponse(
         String email,
         String firstName,
         String lastName
-    ) {}
+    ) {
+    }
 
     public static RegistrationResponse from(
         User user,
         String accessToken,
         String refreshToken,
         long expiresIn
-    ) {
+                                           ) {
         return new RegistrationResponse(
             accessToken,
             refreshToken,

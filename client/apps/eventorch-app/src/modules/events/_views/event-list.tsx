@@ -8,6 +8,7 @@ import {Progress} from '@eventorch/ui/components/progress';
 import {Icon} from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
+import {DeleteEventDialog} from '../components/delete-event-dialog';
 import {useEventList} from '../hooks/use-planner-event';
 import {getEventLifecyclePath} from '../lib/event-routing';
 import {
@@ -290,11 +291,18 @@ export function EventListView() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={eventHref}>
-                        <Button size="sm" variant="outline">
-                          Open
-                        </Button>
-                      </Link>
+                      <div className="flex items-center justify-end gap-2">
+                        <Link href={eventHref}>
+                          <Button size="sm" variant="outline">
+                            Open
+                          </Button>
+                        </Link>
+                        <DeleteEventDialog
+                          eventId={event.id}
+                          eventName={event.name}
+                          status={event.status}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

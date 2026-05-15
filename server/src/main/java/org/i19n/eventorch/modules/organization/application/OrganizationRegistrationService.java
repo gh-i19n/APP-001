@@ -48,7 +48,11 @@ public class OrganizationRegistrationService {
 
     private String generateUniqueSlug(String name) {
         String slug =
-            Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\p{ASCII}]", "").toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+            Normalizer.normalize(name, Normalizer.Form.NFD)
+                      .replaceAll("[^\\p{ASCII}]", "")
+                      .toLowerCase(Locale.ENGLISH)
+                      .replaceAll("[^a-z0-9]+", "-").
+                      replaceAll("^-|-$", "");
 
         if (slug.isEmpty()) {
             slug = "organization";

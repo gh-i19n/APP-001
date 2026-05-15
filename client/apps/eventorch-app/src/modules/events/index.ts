@@ -11,6 +11,7 @@ export { CreateEventFormView } from './_views/create-event-form';
 export { PlanningOverviewView } from './_views/planning/planning-overview';
 export { BlueprintServicesView } from './_views/planning/blueprint-services';
 export { AddServiceFormView } from './_views/planning/add-service-form';
+export { EditServiceFormView } from './_views/planning/edit-service-form';
 export { ServiceDetailView } from './_views/planning/service-detail';
 export { PlanningDependenciesView } from './_views/planning/planning-dependencies';
 export { BudgetView } from './_views/planning/budget-view';

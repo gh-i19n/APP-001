@@ -238,6 +238,15 @@ Findings from a full-application industry-standard review (backend + frontend). 
 
 ---
 
+- **Issue**: 🔴 Deleting a `Service` with any deliverables throws `DataIntegrityViolationException` (SQLState 23502 NOT NULL violation on `service_deliverables.service_id`).
+- **Impact**: `DELETE /api/v1/events/{eventId}/services/{serviceId}` returns 500 whenever the service has one or more deliverables. Effectively makes service deletion unusable.
+- **Root Cause**: Classic Hibernate unidirectional `@OneToMany @JoinColumn` + NOT NULL FK pitfall. `Service` declared `@OneToMany(cascade=ALL, orphanRemoval=true) @JoinColumn(name="service_id") List<ServiceDeliverable> deliverables`. On parent delete, Hibernate first issues `UPDATE service_deliverables SET service_id=NULL` to dissociate children before cascading the DELETE — that UPDATE violates the NOT NULL constraint and aborts the transaction.
+- **Fix**: Removed the dead `@OneToMany` collection entirely from `Service` (it was never read — `ServiceController` always fetches deliverables via `serviceService.getDeliverables(id)`/repository). Also removed `replaceDeliverables(...)` (no call sites) and the no-op `saved.setDeliverables(...)` / `service.setDeliverables(...)` calls in `ServiceService.createService` and `updateService`. Kept the explicit `deliverableRepository.deleteByServiceId(serviceId)` in `deleteService` and the DB-level `ON DELETE CASCADE` (defence in depth).
+- **File**: `server/src/main/java/org/i19n/eventorch/modules/event/domain/Service.java`, `server/src/main/java/org/i19n/eventorch/modules/event/application/ServiceService.java`
+- **Date**: 2026-05-15
+
+---
+
 - **Issue**: 🔴 `StackOverflowError` on authenticated requests due to `AuthenticationManager` proxy recursion.
 - **Impact**: All authenticated API endpoints crash with 500 `StackOverflowError` — application is completely unusable for authenticated requests.
 - **Root Cause**: `SecurityConfiguration` declared `@Bean public AuthenticationManager authenticationManager(...)` returning `configuration.getAuthenticationManager()`. The bean was unused by any other component. Spring created a JDK dynamic proxy wrapping Spring Security's internal `AuthenticationManager`, and when `authenticate()` was called on the proxy, `JdkDynamicAopProxy.invoke()` resolved the bridge method and reflected back to the proxy in infinite recursion. In an OAuth2 resource server config, the `AuthenticationManager` is auto-configured — the explicit `@Bean` was redundant and harmful.

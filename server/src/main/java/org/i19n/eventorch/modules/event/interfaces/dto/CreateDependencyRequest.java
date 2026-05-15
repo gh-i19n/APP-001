@@ -11,4 +11,5 @@ public record CreateDependencyRequest(
     DependencyType dependencyType,
     boolean isBlocking,
     int lagDays
-) {}
+) {
+}

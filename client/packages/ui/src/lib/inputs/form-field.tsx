@@ -84,12 +84,11 @@ export function FormField({
     'text-sm! placeholder:text-muted-foreground placeholder:text-sm',
     'focus:ring-2 focus:ring-ring',
     'disabled:cursor-not-allowed disabled:opacity-50 transition-colors',
-    error && 'border-destructive',
-    className
+    error && 'border-destructive'
   );
 
   return (
-    <div className="space-y-2">
+    <div className={cn('space-y-2', className)}>
       {label && (
         <div>
           <Label htmlFor={name} className="text-sm font-medium">

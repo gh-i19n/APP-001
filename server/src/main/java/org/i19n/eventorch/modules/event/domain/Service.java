@@ -1,12 +1,9 @@
 package org.i19n.eventorch.modules.event.domain;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,8 +12,6 @@ import org.i19n.eventorch.shared.domain.TenantAwareEntity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -67,10 +62,6 @@ public class Service extends TenantAwareEntity {
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "service_id")
-    private List<ServiceDeliverable> deliverables = new ArrayList<>();
-
     public void transitionStatus(ServiceStatus target, ServiceStatusStateMachine machine) {
         if (!machine.isValidTransition(this.status, target)) {
             throw new InvalidTransitionException(
@@ -78,13 +69,5 @@ public class Service extends TenantAwareEntity {
                     + ". Allowed: " + machine.allowedList(this.status));
         }
         this.status = target;
-    }
-
-    public void replaceDeliverables(List<ServiceDeliverable> newDeliverables) {
-        this.deliverables.clear();
-        if (newDeliverables != null) {
-            newDeliverables.forEach(d -> d.setServiceId(this.getId()));
-            this.deliverables.addAll(newDeliverables);
-        }
     }
 }

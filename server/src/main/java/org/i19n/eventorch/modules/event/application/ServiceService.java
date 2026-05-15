@@ -35,6 +35,7 @@ public class ServiceService {
     public Service createService(UUID eventId, CreateServiceRequest request) {
         Event event = findEventOrThrow(eventId);
         assertBlueprintOpen(event);
+        event.assertCanScheduleService(request.scheduleStart(), request.scheduleEnd());
 
         String code = generateNextCode(eventId);
 
@@ -65,7 +66,8 @@ public class ServiceService {
     @Transactional
     public Service updateService(UUID serviceId, UpdateServiceRequest request) {
         Service service = getService(serviceId);
-        assertBlueprintOpen(service.getEventId());
+        Event event = findEventOrThrow(service.getEventId());
+        assertBlueprintOpen(event);
 
         if (request.name() != null) service.setName(request.name().trim());
         if (request.timing() != null) service.setTiming(request.timing());
@@ -75,6 +77,8 @@ public class ServiceService {
         if (request.scheduleStart() != null) service.setScheduleStart(request.scheduleStart());
         if (request.scheduleEnd() != null) service.setScheduleEnd(request.scheduleEnd());
         if (request.notes() != null) service.setNotes(request.notes());
+
+        event.assertCanScheduleService(service.getScheduleStart(), service.getScheduleEnd());
 
         if (request.deliverables() != null) {
             deliverableRepository.deleteByServiceId(serviceId);
