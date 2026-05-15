@@ -7,7 +7,9 @@ import org.i19n.eventorch.modules.event.domain.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.domain.EventStatus;
 import org.i19n.eventorch.modules.event.domain.EventType;
 import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.infrastructure.BlueprintReviewItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
+import org.i19n.eventorch.modules.event.infrastructure.EventSpecification;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventListResponse;
@@ -15,6 +17,7 @@ import org.i19n.eventorch.modules.event.interfaces.dto.EventResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateEventRequest;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
+import org.i19n.eventorch.shared.dto.SortParser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,13 +25,17 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class EventService {
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("name", "startDate", "updatedAt", "createdAt");
+
     private final EventRepository eventRepository;
+    private final BlueprintReviewItemRepository blueprintReviewItemRepository;
     private final EventLifecycleStateMachine eventLifecycleStateMachine;
     private final TenantContext tenantContext;
 
@@ -62,22 +69,11 @@ public class EventService {
     @Transactional(readOnly = true)
     public PaginatedResponse<EventListResponse> findAllEvents(int page, int size, String sort, EventStatus status,
                                                         String search) {
-        Sort sortOrder = parseSort(sort);
+        Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
 
-        Page<Event> events;
-        UUID orgId = tenantContext.getOrganizationId();
-
-        if (status != null && search != null && !search.isBlank()) {
-            events = eventRepository.findByOrganizationIdAndStatusAndNameContainingIgnoreCase(
-                orgId, status, search, pageable);
-        } else if (status != null) {
-            events = eventRepository.findByOrganizationIdAndStatus(orgId, status, pageable);
-        } else if (search != null && !search.isBlank()) {
-            events = eventRepository.findByOrganizationIdAndNameContainingIgnoreCase(orgId, search, pageable);
-        } else {
-            events = eventRepository.findByOrganizationId(orgId, pageable);
-        }
+        var spec = EventSpecification.build(tenantContext.getOrganizationId(), status, search);
+        Page<Event> events = eventRepository.findAll(spec, pageable);
 
         Page<EventListResponse> responsePage = events.map(EventListResponse::from);
         return PaginatedResponse.from(responsePage);
@@ -136,6 +132,7 @@ public class EventService {
                     + ". Cancel the event first.");
         }
 
+        blueprintReviewItemRepository.deleteByEventId(eventId);
         eventRepository.delete(event);
     }
 
@@ -150,21 +147,4 @@ public class EventService {
         return EventResponse.from(saved);
     }
 
-    private Sort parseSort(String sort) {
-        if (sort == null || sort.isBlank()) {
-            return Sort.by(Sort.Direction.DESC, "createdAt");
-        }
-        String[] parts = sort.split(",");
-        String property = parts[0].trim();
-        Sort.Direction direction = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim())
-            ? Sort.Direction.ASC
-            : Sort.Direction.DESC;
-
-        return switch (property) {
-            case "name" -> Sort.by(direction, "name");
-            case "startDate" -> Sort.by(direction, "startDate");
-            case "updatedAt" -> Sort.by(direction, "updatedAt");
-            default -> Sort.by(direction, "createdAt");
-        };
-    }
 }

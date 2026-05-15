@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.provider.interfaces.dto.ProviderResponse;
 import org.i19n.eventorch.modules.provider.interfaces.dto.UpdateProviderRequest;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
+import org.i19n.eventorch.shared.dto.SortParser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,11 +18,15 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ProviderService {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS =
+        Set.of("name", "category", "location", "rating", "updatedAt", "createdAt");
 
     private final ProviderRepository providerRepository;
     private final TenantContext tenantContext;
@@ -53,7 +58,7 @@ public class ProviderService {
         int size,
         String sort
     ) {
-        Sort sortOrder = parseSort(sort);
+        Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
 
         var spec = ProviderSpecification.build(
@@ -104,23 +109,4 @@ public class ProviderService {
         providerRepository.save(provider);
     }
 
-    private Sort parseSort(String sort) {
-        if (sort == null || sort.isBlank()) {
-            return Sort.by(Sort.Direction.ASC, "name");
-        }
-        String[] parts = sort.split(",");
-        String property = parts[0].trim();
-        Sort.Direction direction = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim())
-            ? Sort.Direction.ASC
-            : Sort.Direction.DESC;
-
-        return switch (property) {
-            case "name" -> Sort.by(direction, "name");
-            case "category" -> Sort.by(direction, "category");
-            case "location" -> Sort.by(direction, "location");
-            case "rating" -> Sort.by(direction, "rating");
-            case "updatedAt" -> Sort.by(direction, "updatedAt");
-            default -> Sort.by(direction, "createdAt");
-        };
-    }
 }
