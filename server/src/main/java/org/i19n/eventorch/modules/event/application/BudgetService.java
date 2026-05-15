@@ -3,6 +3,8 @@ package org.i19n.eventorch.modules.event.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.domain.Service;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
+import org.i19n.eventorch.modules.event.interfaces.dto.BudgetLineResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.BudgetSummaryResponse;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -17,12 +19,12 @@ public class BudgetService {
     private final ServiceRepository serviceRepository;
 
     @Transactional(readOnly = true)
-    public BudgetSummary calculateBudget(UUID eventId) {
+    public BudgetSummaryResponse calculateBudget(UUID eventId) {
         List<Service> services = serviceRepository.findByEventIdOrderByCreatedAtAsc(eventId);
 
         BigDecimal totalPlanned = BigDecimal.ZERO;
         BigDecimal totalActual = BigDecimal.ZERO;
-        List<BudgetLine> lines = new ArrayList<>();
+        List<BudgetLineResponse> lines = new ArrayList<>();
 
         for (Service s : services) {
             if (s.getBudgetPlanned() == null && s.getBudgetActual().compareTo(BigDecimal.ZERO) == 0) {
@@ -35,25 +37,10 @@ public class BudgetService {
             totalPlanned = totalPlanned.add(planned);
             totalActual = totalActual.add(actual);
 
-            lines.add(new BudgetLine(s.getId(), s.getName(), planned, actual, variance));
+            lines.add(new BudgetLineResponse(s.getId(), s.getName(), planned, actual, variance));
         }
 
         BigDecimal totalVariance = totalActual.subtract(totalPlanned);
-        return new BudgetSummary(totalPlanned, totalActual, totalVariance, lines);
+        return new BudgetSummaryResponse(totalPlanned, totalActual, totalVariance, lines);
     }
-
-    public record BudgetSummary(
-        BigDecimal totalPlanned,
-        BigDecimal totalActual,
-        BigDecimal totalVariance,
-        List<BudgetLine> lines
-    ) {}
-
-    public record BudgetLine(
-        UUID serviceId,
-        String serviceName,
-        BigDecimal planned,
-        BigDecimal actual,
-        BigDecimal variance
-    ) {}
 }

@@ -1,11 +1,12 @@
 package org.i19n.eventorch.modules.event.interfaces;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.CreateDependencyCommand;
 import org.i19n.eventorch.modules.event.application.DependencyService;
 import org.i19n.eventorch.modules.event.domain.DependencyType;
+import org.i19n.eventorch.modules.event.interfaces.dto.CreateDependencyRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.DependencyResponse;
 import org.i19n.eventorch.shared.config.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,40 +28,11 @@ public class DependencyController {
 
     private final DependencyService dependencyService;
 
-    public record CreateDependencyRequest(
-        @NotNull UUID upstreamServiceId,
-        @NotNull UUID downstreamServiceId,
-        DependencyType dependencyType,
-        boolean isBlocking,
-        int lagDays
-    ) {
-    }
-
-    public record DependencyResponse(
-        UUID id,
-        UUID upstreamServiceId,
-        UUID downstreamServiceId,
-        DependencyType dependencyType,
-        boolean isBlocking,
-        int lagDays
-    ) {
-        static DependencyResponse from(org.i19n.eventorch.modules.event.domain.ServiceDependency dep) {
-            return new DependencyResponse(
-                dep.getId(),
-                dep.getUpstreamServiceId(),
-                dep.getDownstreamServiceId(),
-                dep.getDependencyType(),
-                dep.isBlocking(),
-                dep.getLagDays()
-            );
-        }
-    }
-
     @PostMapping
     public ResponseEntity<ApiResponse<DependencyResponse>> create(
         @PathVariable UUID eventId,
         @Valid @RequestBody CreateDependencyRequest request
-                                                                 ) {
+    ) {
         var dep = dependencyService.createDependency(eventId,
             new CreateDependencyCommand(
                 request.upstreamServiceId(),
@@ -84,7 +56,7 @@ public class DependencyController {
     public ResponseEntity<ApiResponse<Void>> delete(
         @PathVariable UUID eventId,
         @PathVariable UUID dependencyId
-                                                   ) {
+    ) {
         dependencyService.deleteDependency(dependencyId);
         return ResponseEntity.noContent().build();
     }
