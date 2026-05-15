@@ -60,7 +60,7 @@ public class BlueprintReviewService {
     @Transactional
     public BlueprintReviewItem updateReviewItem(UUID eventId, UUID itemId, boolean passed, String detail) {
         BlueprintReviewItem item = reviewItemRepository.findByEventIdAndId(eventId, itemId)
-            .orElseThrow(() -> new RuntimeException("Review item not found: " + itemId));
+            .orElseThrow(() -> new BlueprintReviewItemNotFoundException(itemId));
 
         item.setPassed(passed);
         item.setDetail(detail != null ? detail : "");
