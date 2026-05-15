@@ -51,9 +51,6 @@ public class Event extends TenantAwareEntity {
     @Column(name = "start_date")
     private LocalDate startDate;
 
-    @Version
-    private Long version;
-
     @Column(name = "end_date")
     private LocalDate endDate;
 
@@ -69,6 +66,9 @@ public class Event extends TenantAwareEntity {
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
+    @Version
+    private Long version;
+
     // ---- domain behaviour ----
 
     /** Whether the blueprint is locked against structural changes (stage >= COORDINATION). */
@@ -79,7 +79,7 @@ public class Event extends TenantAwareEntity {
 
     /** Enforce the event lifecycle state machine; throws if invalid. */
     public void transitionStatus(EventStatus target, EventLifecycleStateMachine machine) {
-        if (machine.isValidTransition(this.status, target)) {
+        if (!machine.isValidTransition(this.status, target)) {
             throw new InvalidTransitionException(
                 "Cannot transition event from " + this.status + " to " + target
                     + ". Allowed: " + machine.allowedList(this.status));
@@ -87,33 +87,4 @@ public class Event extends TenantAwareEntity {
         this.status = target;
     }
 
-    public void incrementTotalServices() {
-        this.totalServices++;
-    }
-
-    public void decrementTotalServices() {
-        if (this.totalServices > 0) {
-            this.totalServices--;
-        }
-    }
-
-    public void incrementCompletedServices() {
-        this.completedServices++;
-    }
-
-    public void decrementCompletedServices() {
-        if (this.completedServices > 0) {
-            this.completedServices--;
-        }
-    }
-
-    public void incrementBlockedServices() {
-        this.blockedServices++;
-    }
-
-    public void decrementBlockedServices() {
-        if (this.blockedServices > 0) {
-            this.blockedServices--;
-        }
-    }
 }

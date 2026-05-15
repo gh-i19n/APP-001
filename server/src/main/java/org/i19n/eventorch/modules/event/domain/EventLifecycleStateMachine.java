@@ -31,7 +31,7 @@ public class EventLifecycleStateMachine {
     }
 
     public boolean isValidTransition(EventStatus current, EventStatus target) {
-        return !getAllowedTransitions(current).contains(target);
+        return getAllowedTransitions(current).contains(target);
     }
 
     public String allowedList(EventStatus current) {
