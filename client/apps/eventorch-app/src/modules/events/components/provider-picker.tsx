@@ -29,7 +29,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HttpAdapter } from '@/lib/http/http-adapter';
 import { container, dependencies } from '@/lib/tools/dependencies';
 import type { CreateProviderPayload, EventType, ProviderApiItem, ProviderCategory } from '../types/orchestration';
-import { providerCategoryLabels, providerCategoryOptions } from '../types/orchestration';
+import { eventTypeOptions, providerCategoryLabels, providerCategoryOptions } from '../types/orchestration';
 import { ProvidersService } from "@/modules/events";
 import {
   quickAddProviderSchema,
@@ -76,8 +76,13 @@ function QuickAddProviderForm({ eventType, onCreated, onCancel }: QuickAddProvid
     resolver: zodResolver(quickAddProviderSchema),
     defaultValues: {
       name: '',
-      category: '',
       location: '',
+      eventTypes: [eventType],
+      contactEmail: '',
+      contactPhone: '',
+      description: '',
+      website: '',
+      rating: undefined,
     },
   });
 
@@ -88,9 +93,14 @@ function QuickAddProviderForm({ eventType, onCreated, onCancel }: QuickAddProvid
     try {
       const createPayload: CreateProviderPayload = {
         name: payload.name.trim(),
-        category: payload.category as ProviderCategory,
+        category: payload.category,
         location: payload.location.trim(),
-        eventTypes: eventType,
+        eventTypes: payload.eventTypes.join(','),
+        contactEmail: payload.contactEmail?.trim() || undefined,
+        contactPhone: payload.contactPhone?.trim() || undefined,
+        description: payload.description?.trim() || undefined,
+        website: payload.website?.trim() || undefined,
+        rating: payload.rating,
       };
       const created = await providersService.create(createPayload);
       onCreated(created);
@@ -102,16 +112,21 @@ function QuickAddProviderForm({ eventType, onCreated, onCancel }: QuickAddProvid
   });
 
   const sortedFields = getSortedFields(QuickAddProviderFormSchema);
-  const canSubmit =
-    !!form.watch('name')?.trim() &&
-    !!form.watch('category') &&
-    !!form.watch('location')?.trim() &&
-    !isSubmitting;
+  const selectedEventTypes = form.watch('eventTypes') ?? [];
+  const eventTypesError = form.formState.errors.eventTypes?.message;
+
+  const toggleEventType = (value: EventType) => {
+    const current = form.getValues('eventTypes') ?? [];
+    const next = current.includes(value)
+      ? current.filter((v) => v !== value)
+      : [...current, value];
+    form.setValue('eventTypes', next, { shouldValidate: true });
+  };
 
   return (
     <FormProvider {...form}>
       <form onSubmit={handleSubmit}>
-        <div className="space-y-4 py-2">
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto py-2 pr-1">
           {sortedFields.map(([name, fieldSchema]) => (
             <FormField
               key={name}
@@ -124,6 +139,39 @@ function QuickAddProviderForm({ eventType, onCreated, onCancel }: QuickAddProvid
             />
           ))}
 
+          <div className="space-y-2">
+            <div className="text-sm font-medium">
+              Event types <span className="ml-0.5 text-destructive">*</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {eventTypeOptions.map((opt) => {
+                const isActive = selectedEventTypes.includes(opt.value);
+                return (
+                  <button
+                    className={cn(
+                      'inline-flex items-center rounded-full border px-2.5 py-1 text-xs transition-colors',
+                      isActive
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground',
+                    )}
+                    key={opt.value}
+                    onClick={() => toggleEventType(opt.value)}
+                    type="button"
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {eventTypesError ? (
+              <p className="text-sm text-destructive">{eventTypesError}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Which event types does this provider serve?
+              </p>
+            )}
+          </div>
+
           {submitError && (
             <p className="text-sm text-destructive">{submitError}</p>
           )}
@@ -133,7 +181,7 @@ function QuickAddProviderForm({ eventType, onCreated, onCancel }: QuickAddProvid
           <Button onClick={onCancel} type="button" variant="outline">
             Cancel
           </Button>
-          <Button disabled={!canSubmit} type="submit" variant="primary">
+          <Button disabled={isSubmitting} type="submit" variant="primary">
             <Icon name={PLUS} size={14} />
             {isSubmitting ? 'Adding…' : 'Add provider'}
           </Button>

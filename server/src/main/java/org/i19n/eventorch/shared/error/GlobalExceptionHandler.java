@@ -1,14 +1,19 @@
 package org.i19n.eventorch.shared.error;
 
 import io.jsonwebtoken.JwtException;
+import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.application.BlueprintReviewItemNotFoundException;
 import org.i19n.eventorch.modules.event.application.CircularDependencyException;
 import org.i19n.eventorch.modules.event.application.DependencyNotFoundException;
 import org.i19n.eventorch.modules.event.application.DuplicateDependencyException;
 import org.i19n.eventorch.modules.event.application.EventNotFoundException;
 import org.i19n.eventorch.modules.event.application.ServiceNotFoundException;
+import org.i19n.eventorch.modules.event.domain.CannotAcceptWithoutProviderException;
 import org.i19n.eventorch.modules.event.domain.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
+import org.i19n.eventorch.modules.invitation.domain.InvalidInvitationTransitionException;
+import org.i19n.eventorch.modules.invitation.domain.InvitationAlreadyRespondedException;
+import org.i19n.eventorch.modules.invitation.domain.InvitationNotFoundException;
 import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
 import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -22,6 +27,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.List;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvariantViolationException.class)
@@ -116,8 +122,29 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
     }
 
+    @ExceptionHandler(InvitationNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleInvitationNotFound(InvitationNotFoundException exception) {
+        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(InvitationAlreadyRespondedException.class)
+    public ResponseEntity<ErrorResponse> handleInvitationAlreadyResponded(InvitationAlreadyRespondedException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(InvalidInvitationTransitionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidInvitationTransition(InvalidInvitationTransitionException exception) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(CannotAcceptWithoutProviderException.class)
+    public ResponseEntity<ErrorResponse> handleCannotAcceptWithoutProvider(CannotAcceptWithoutProviderException exception) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleGenericException(RuntimeException exception) {
+        log.error("Unhandled exception", exception);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", null);
     }
 

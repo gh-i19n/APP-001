@@ -167,6 +167,41 @@ export const QuickAddProviderFormSchema: FormSchemaGroup = {
       minLength: 1,
       errorMessage: { minLength: 'Location is required.' },
     },
+    contactEmail: {
+      type: 'string',
+      'x-label': 'Contact email',
+      'x-order': 3,
+      'x-source': { type: 'email' },
+      'x-description': 'Optional',
+    },
+    contactPhone: {
+      type: 'string',
+      'x-label': 'Contact phone',
+      'x-order': 4,
+      'x-source': { type: 'tel' },
+      'x-description': 'Optional',
+    },
+    website: {
+      type: 'string',
+      'x-label': 'Website',
+      'x-order': 5,
+      'x-source': { type: 'text' },
+      'x-description': 'https://…',
+    },
+    rating: {
+      type: 'number',
+      'x-label': 'Rating (1–5)',
+      'x-order': 6,
+      'x-source': { type: 'number' },
+      'x-description': 'Optional',
+    },
+    description: {
+      type: 'string',
+      'x-label': 'Description',
+      'x-order': 7,
+      'x-source': { type: 'text' },
+      'x-description': 'Brief notes about this provider',
+    },
   },
 };
 

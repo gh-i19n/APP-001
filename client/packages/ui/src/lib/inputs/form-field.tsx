@@ -167,7 +167,10 @@ export function FormField({
                     type="number"
                     className={inputBase}
                     value={field.value ?? ''}
-                    onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                    onChange={(e) => {
+                      const v = e.target.valueAsNumber;
+                      field.onChange(Number.isNaN(v) ? undefined : v);
+                    }}
                   />
                 );
 

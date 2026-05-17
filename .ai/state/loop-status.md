@@ -1,9 +1,9 @@
 # Current Loop Status
 
-**Current Loop**: frontend-feature
-**Feature**: Delete/Cancel Event — Frontend
-**Current Phase**: Building (Frontend Implementer)
-**Started**: 2026-05-15T16:00:00+01:00
+**Current Loop**: backend-feature
+**Feature**: Provider Invitation — Backend Slice 1
+**Current Phase**: Building (Backend Implementer)
+**Started**: 2026-05-16T00:00:00+01:00
 
 **Blocking Issues**: none
 

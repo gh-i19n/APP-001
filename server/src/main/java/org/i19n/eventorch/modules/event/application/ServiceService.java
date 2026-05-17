@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.domain.Event;
 import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.domain.Service;
@@ -14,6 +15,10 @@ import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.DeliverableRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequest;
+import org.i19n.eventorch.modules.invitation.application.ProviderInvitationService;
+import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
+import org.i19n.eventorch.modules.provider.domain.Provider;
+import org.i19n.eventorch.modules.provider.infrastructure.ProviderRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,14 +27,17 @@ import java.util.UUID;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
+@Slf4j
 public class ServiceService {
 
     private final ServiceRepository serviceRepository;
     private final ServiceDeliverableRepository deliverableRepository;
     private final ServiceDependencyRepository dependencyRepository;
     private final EventRepository eventRepository;
+    private final ProviderRepository providerRepository;
     private final ServiceStatusStateMachine serviceStatusStateMachine;
     private final TenantContext tenantContext;
+    private final ProviderInvitationService invitationService;
 
     @Transactional
     public Service createService(UUID eventId, CreateServiceRequest request) {
@@ -45,6 +53,10 @@ public class ServiceService {
 
         if (request.deliverables() != null && !request.deliverables().isEmpty()) {
             deliverableRepository.saveAll(buildDeliverables(saved.getId(), request.deliverables()));
+        }
+
+        if (saved.getProviderId() != null) {
+            sendInviteForAttachedProvider(saved, event);
         }
 
         recalculateEventCounters(eventId);
@@ -69,6 +81,8 @@ public class ServiceService {
         Event event = findEventOrThrow(service.getEventId());
         assertBlueprintOpen(event);
 
+        UUID oldProviderId = service.getProviderId();
+
         if (request.name() != null) service.setName(request.name().trim());
         if (request.timing() != null) service.setTiming(request.timing());
         if (request.providerId() != null) service.setProviderId(request.providerId());
@@ -85,7 +99,19 @@ public class ServiceService {
             deliverableRepository.saveAll(buildDeliverables(serviceId, request.deliverables()));
         }
 
-        return serviceRepository.save(service);
+        Service saved = serviceRepository.save(service);
+
+        UUID newProviderId = saved.getProviderId();
+        if (!java.util.Objects.equals(oldProviderId, newProviderId)) {
+            if (oldProviderId != null) {
+                invitationService.cancelPendingFor(serviceId, oldProviderId);
+            }
+            if (newProviderId != null) {
+                sendInviteForAttachedProvider(saved, event);
+            }
+        }
+
+        return saved;
     }
 
     @Transactional
@@ -181,6 +207,28 @@ public class ServiceService {
                 return sd;
             })
             .toList();
+    }
+
+    private void sendInviteForAttachedProvider(Service service, Event event) {
+        Provider provider = providerRepository
+            .findByIdAndOrganizationId(service.getProviderId(), tenantContext.getOrganizationId())
+            .orElseThrow(() -> new ProviderNotFoundException(service.getProviderId()));
+
+        if (provider.getContactPhone() == null || provider.getContactPhone().isBlank()) {
+            log.warn("Skipping invitation for service={} provider={}: no contactPhone on provider.",
+                service.getId(), provider.getId());
+            return;
+        }
+
+        invitationService.invite(
+            service.getId(),
+            provider.getId(),
+            provider.getName(),
+            provider.getContactPhone(),
+            service.getName(),
+            event.getName(),
+            event.getStartDate()
+        );
     }
 
 }

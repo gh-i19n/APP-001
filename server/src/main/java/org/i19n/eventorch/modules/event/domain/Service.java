@@ -70,4 +70,24 @@ public class Service extends TenantAwareEntity {
         }
         this.status = target;
     }
+
+    /**
+     * Provider accepted the invitation — move NOT_ASSIGNED → ASSIGNED.
+     * The provider attachment is preserved.
+     */
+    public void acceptProvider(ServiceStatusStateMachine machine) {
+        if (providerId == null) {
+            throw new CannotAcceptWithoutProviderException(getId());
+        }
+        transitionStatus(ServiceStatus.ASSIGNED, machine);
+    }
+
+    /**
+     * Provider declined the invitation — detach the provider entirely.
+     * Status stays where it is (typically NOT_ASSIGNED).
+     */
+    public void declineProvider() {
+        this.providerId = null;
+        this.providerName = null;
+    }
 }

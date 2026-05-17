@@ -43,6 +43,16 @@ Flag any deviation to the Architect.
   **Source**: User directive and blackbox frontend architecture update.
   **Date**: 2026-05-12T01:19:22+01:00
 
+- **Pattern**: `@TransactionalEventListener` methods on Spring 7 must use `@Transactional(propagation = REQUIRES_NEW)` (or `NOT_SUPPORTED`) — plain `@Transactional` is rejected at startup. AFTER_COMMIT runs outside the publisher's tx so a new one is needed if the listener writes.
+  **Applies To**: Any new transactional event listener (e.g. `ServiceInvitationListener`).
+  **Rule**: Annotate listener methods with `@Transactional(propagation = Propagation.REQUIRES_NEW)`.
+  **Date**: 2026-05-16T11:33:00+01:00
+
+- **Pattern**: Spring Boot 4 auto-configures Jackson 3 (`tools.jackson.databind.json.JsonMapper`) as the default `ObjectMapper` bean; `com.fasterxml.jackson.databind.ObjectMapper` is NOT a bean.
+  **Applies To**: Any component that needs Jackson serialization.
+  **Rule**: Either inject `tools.jackson.databind.ObjectMapper`, or for tiny one-off uses build a local `JsonMapper.builder().build()`. Do NOT inject the FasterXML 2 type.
+  **Date**: 2026-05-16T11:33:00+01:00
+
 - **Pattern**: Separate frontend components by default.
   **Applies To**: Frontend pages, feature views, and component files.
   **Rule**: Do not define multiple substantial components inside a page or view file. Separate components into their own files unless explicitly instructed otherwise, or unless the local component is less than 20 lines and not reusable.

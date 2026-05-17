@@ -70,3 +70,9 @@ jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
   access-token-duration: PT15M
   refresh-token-duration: P7D
+
+eventorch:
+  messaging:
+    gateway: ${EVENTORCH_MESSAGING_GATEWAY:logging}
+  invitations:
+    ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
