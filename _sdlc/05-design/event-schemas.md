@@ -1,5 +1,9 @@
 # Event Schemas & Protocol Definitions
 
+> Current implementation note (2026-05-18): these WebSocket/STOMP and RabbitMQ schemas are target
+> contracts. The active runtime currently uses REST + PostgreSQL and does not expose a server
+> WebSocket endpoint or RabbitMQ queues.
+
 ## 1. WebSocket Message Protocol (STOMP)
 
 ### Connection

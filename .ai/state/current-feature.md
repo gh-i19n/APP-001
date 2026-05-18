@@ -1,31 +1,26 @@
 # Current Feature Context
 
-**Feature Name**: Dynamic planning setup checklist
-**Status**: Complete
-**Started**: 2026-05-18T06:38:09+01:00
+**Feature Name**: Planning Graph Core brainstorming
+**Status**: Brainstorming
+**Started**: 2026-05-18T08:05:00+01:00
 
 ## Goal
 
-Make the planning overview setup checklist accurate, dynamic, and clearer to use.
+Define the next Eventorch Planning Phase feature direction: service dependency graph, graph
+validation, vendor-readiness, and execution blueprint output.
 
 ## Scope
 
-- Inspect the current planning overview checklist logic and underlying orchestration data.
-- Replace static/demo checklist conditions with state derived from the real event blueprint,
-  services, dependencies, budget, risks, and review state.
-- Improve the checklist UI/UX using existing token-backed UI primitives and feature components.
-- Verify TypeScript and targeted lint for changed frontend files.
+- Brainstorm the planning graph model against current implementation.
+- Avoid duplicating existing Event/Service/ServiceDependency tables.
+- Identify the next backend-first feature slice.
 
 ## Acceptance Criteria
 
-- [x] Checklist status is derived from real planning state.
-- [x] Checklist explains blockers and next actions clearly.
-- [x] UI is cleaner and more scannable without adding dependencies.
-- [x] Frontend verification passes.
+- [ ] Agree on terminology and model mapping.
+- [ ] Define MVP backend slice.
+- [ ] Identify follow-up frontend graph visualization slice.
 
 ## Outcome
 
-Added a dynamic setup readiness checklist to the planning overview. It now derives status from
-the event blueprint, services, dependencies, budget, risks, and blueprint review query state
-instead of the old planner blueprint fallback/demo fields. The overview also shows a primary
-next action and supporting blockers based on the same checklist state.
+In discussion.

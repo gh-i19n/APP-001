@@ -1,148 +1,116 @@
-# System Architecture — Event Orchestrator Platform
+# System Architecture — Eventorch
 
-_High-level architecture for the Event Orchestrator Platform — a modular monolith with
-real-time capabilities._
+_Current architecture for the implemented application, with future targets called out explicitly._
 
 ---
 
 ## Architectural Style: Modular Monolith
 
-The platform is deployed as a **single deployable artifact** with strong internal module
-boundaries enforced by **Spring Modulith**. This is NOT a microservices architecture.
+The platform is implemented as a Spring Boot modular monolith with strong package boundaries.
+Spring Modulith core/JPA is present for module structure and durable event-publication support,
+but the current dev runtime is still one API process backed by PostgreSQL.
 
-### Why Modular Monolith (not Microservices)
+### Why Modular Monolith
 
-| Concern | Modular Monolith | Microservices |
-|---|---|---|
-| **Deployment complexity** | One JAR, one process | N services, N deployments, service mesh |
-| **Development velocity** | Fast — in-process calls, shared transaction | Slower — network calls, eventual consistency, distributed debugging |
-| **Operational burden** | Low — one process to monitor | High — N processes, distributed tracing required |
-| **Team fit** | 2 developers | 8+ developers with dedicated platform team |
-| **Refactoring safety** | Compiler-enforced module boundaries | Network contracts, versioning coordination |
-| **Extraction path** | Extract module → service when data proves need | Already separated — but expensive upfront |
-| **Transaction integrity** | ACID across the entire domain | Sagas, compensation, eventual consistency |
-| **Latency** | In-process = nanoseconds | Network = milliseconds |
-
-**Decision**: Modular monolith for MVP and Growth phases. Individual modules may be extracted
-into standalone services if data proves the need (e.g., notification service under extreme load).
+| Concern | Current choice |
+|---|---|
+| Deployment | One Spring Boot API process plus one Next.js app |
+| Module boundaries | Java packages under `org.i19n.eventorch.modules/*` |
+| Persistence | Single PostgreSQL database with Flyway-managed schema |
+| Communication | In-process service calls and Spring application events |
+| Extraction path | Extract modules only after real load or team size justifies it |
 
 ---
 
-## C4 Level 1 — System Context
+## Current Container View
 
 ```mermaid
-C4Context
-    title System Context — Event Orchestrator Platform
+flowchart LR
+    Planner["Event planner / operator"]
+    Web["Next.js app\nclient/apps/eventorch-app\nport 3003"]
+    API["Spring Boot API\nserver\nport 8080"]
+    DB[("PostgreSQL 16\nlocalhost:5433")]
 
-    Person(event_planner, "Event Planner", "Plans, orchestrates, and executes events")
-    Person(vendor, "Vendor/Supplier", "Receives assignments, updates status (post-MVP)")
-    Person(event_owner, "Event Owner", "Views dashboards, receives reports")
-
-    System(eop, "Event Orchestrator Platform", "Models events as DAGs, orchestrates execution, provides real-time operational dashboards")
-
-    System_Ext(email, "Email Service", "SendGrid/Mailgun — delivers email notifications")
-    System_Ext(calendar, "Google Calendar", "Calendar sync (post-MVP)")
-    System_Ext(slack, "Slack", "Notification integration (post-MVP)")
-
-    Rel(event_planner, eop, "Plans events, manages tasks/resources", "HTTPS/WebSocket")
-    Rel(vendor, eop, "Views assignments, updates status", "HTTPS (post-MVP)")
-    Rel(event_owner, eop, "Views dashboards and reports", "HTTPS")
-    Rel(eop, email, "Sends notification emails", "SMTP/API")
-    Rel(eop, calendar, "Syncs event timelines", "API (post-MVP)")
-    Rel(eop, slack, "Sends channel notifications", "API (post-MVP)")
+    Planner -->|"HTTPS/HTTP"| Web
+    Web -->|"REST via HttpAdapter"| API
+    API -->|"JDBC/JPA"| DB
 ```
 
-## C4 Level 2 — Container Diagram
+### Active Runtime Components
+
+| Component | Implementation |
+|---|---|
+| Web application | Next.js 16 App Router, React 19, TypeScript, TanStack Query |
+| Shared UI | `client/packages/ui` |
+| API server | Java 21, Spring Boot 4.0.6, Spring Web MVC |
+| Auth/security | Spring Security OAuth2 resource server, JWT, hashed refresh tokens |
+| Persistence | Spring Data JPA, PostgreSQL, Flyway |
+| API docs | springdoc OpenAPI UI dependency is active |
+| Plan Engine | Implemented inside `modules/event/application` and materializes planning services/dependencies |
+| Provider invitations | Implemented as `modules/invitation` with a logging dev messaging gateway |
+
+### Deferred Components
+
+| Component | Current status |
+|---|---|
+| Redis | Not an active runtime dependency |
+| RabbitMQ/AMQP | Not an active runtime dependency |
+| Background worker | Not implemented as a separate process |
+| Server WebSocket/STOMP | Not active in the server dependency graph |
+| Actuator/Prometheus/OpenTelemetry | Removed from minimal dev runtime |
+
+---
+
+## API Server Module View
 
 ```mermaid
-C4Container
-    title Container Diagram — Event Orchestrator Platform
+flowchart TB
+    subgraph API["Spring Boot API"]
+        Shared["shared\nsecurity, tenant context, errors, base entities"]
+        Org["organization\norgs, users, refresh tokens"]
+        Event["event\nevents, planning services, dependencies,\nbudget, risks, review, Plan Engine"]
+        Provider["provider\nprovider catalog/search"]
+        Invitation["invitation\nprovider invitation lifecycle"]
+        Task["task\nplanned/scaffolded context"]
+        Resource["resource\nplanned/scaffolded context"]
+        Actor["actor\nplanned/scaffolded context"]
+        Notification["notification\nplanned/scaffolded context"]
+        Audit["audit\nplanned/scaffolded context"]
+    end
 
-    Person(planner, "Event Planner", "Browser")
-
-    System_Boundary(eop, "Event Orchestrator Platform") {
-        Container(web, "Web Application", "Next.js 14 App Router, React, Tailwind", "Server-rendered UI with client interactivity")
-        Container(api, "API Server", "Java 21, Spring Boot 3.x, Spring Modulith", "REST API + WebSocket endpoint")
-        ContainerDb(db, "Database", "PostgreSQL 16", "Primary data store — events, tasks, resources, audit log")
-        Container(cache, "Cache", "Redis 7", "Session store, rate limiting, query cache, Pub/Sub")
-        Container(queue, "Message Queue", "RabbitMQ 3.x", "Async work dispatch — notifications, email, critical path recalc")
-        Container(worker, "Background Worker", "Java 21, Spring Boot", "Consumes queue messages — email sending, scheduled tasks")
-    }
-
-    System_Ext(email, "Email Service", "SendGrid")
-
-    Rel(planner, web, "Views UI, interacts with DAG editor", "HTTPS")
-    Rel(web, api, "REST API calls + WebSocket connection", "HTTPS/WSS")
-    Rel(api, db, "Reads/writes domain data", "JDBC")
-    Rel(api, cache, "Session lookup, rate limiting, Pub/Sub", "TCP")
-    Rel(api, queue, "Publishes async tasks", "AMQP")
-    Rel(worker, queue, "Consumes async tasks", "AMQP")
-    Rel(worker, email, "Sends email notifications", "HTTPS/API")
-    Rel(worker, db, "Records notification delivery status", "JDBC")
+    Shared --> Org
+    Shared --> Event
+    Shared --> Provider
+    Shared --> Invitation
+    Event --> Invitation
+    Event --> Provider
 ```
 
-## C4 Level 3 — Component Diagram (API Server)
+Current implementation center of gravity is `organization`, `event`, `provider`, and `invitation`.
+The `task`, `resource`, `actor`, `notification`, and `audit` contexts exist as planned module
+boundaries but are not the primary implemented product flow yet.
 
-```mermaid
-C4Component
-    title Component Diagram — Spring Boot API Server
-
-    Container_Boundary(api, "API Server") {
-        Component(security_filter, "Security Filter Chain", "JWT validation, tenant context resolution")
-        Component(auth_module, "Auth Module", "Registration, login, token management")
-        Component(event_module, "Event Module", "Event CRUD, lifecycle state machine")
-        Component(task_module, "Task Orchestration Module", "DAG engine, dependency resolution, critical path")
-        Component(resource_module, "Resource Module", "Resource types, allocation, conflict detection")
-        Component(actor_module, "Actor Module", "Event membership, role management, task assignment")
-        Component(notification_module, "Notification Module", "In-app notification creation and delivery")
-        Component(audit_module, "Audit Module", "Immutable audit record creation and query")
-        Component(websocket_broker, "WebSocket/STOMP Broker", "Real-time state push to connected clients")
-        Component(openapi_docs, "OpenAPI / Swagger UI", "API documentation and contract")
-    }
-
-    Container(web, "Next.js Frontend", "SSR + client components")
-    ContainerDb(db, "PostgreSQL", "")
-    Container(cache, "Redis", "")
-    Container(queue, "RabbitMQ", "")
-
-    Rel(web, security_filter, "JWT in Authorization header", "HTTPS")
-    Rel(security_filter, auth_module, "Validates tokens, resolves tenant")
-    Rel(web, websocket_broker, "STOMP over WebSocket", "WSS")
-    Rel(websocket_broker, cache, "Publishes/subscribes to state change events", "Redis Pub/Sub")
-
-    Rel(event_module, db, "CRUD events", "JDBC")
-    Rel(task_module, db, "CRUD tasks, dependencies, schedules", "JDBC")
-    Rel(resource_module, db, "CRUD resources, assignments", "JDBC")
-    Rel(audit_module, db, "Append-only audit records", "JDBC")
-
-    Rel(task_module, queue, "Publishes TaskCompleted, TaskBlocked events", "AMQP")
-    Rel(notification_module, queue, "Consumes events → creates notifications", "AMQP")
-    Rel(task_module, websocket_broker, "Pushes state changes to event topic", "Spring Application Events")
-    Rel(notification_module, websocket_broker, "Pushes new notifications to user topic", "Spring Application Events")
-```
+---
 
 ## Architecture Principles
 
-1. **In-process by default, async where needed** — Module-to-module communication is
-   synchronous method calls within the monolith. Async messaging (RabbitMQ) used for
-   non-critical side effects: email sending, push notifications, external integrations.
+1. **Keep the runtime minimal until features justify infrastructure** — PostgreSQL is the only
+   required local service. Redis, AMQP, workers, WebSocket fanout, and observability exporters are
+   future additions, not default dev requirements.
 
-2. **Database per module logically, single database physically** — Each module owns its
-   tables. No module queries another module's tables directly — all cross-module data
-   access goes through the module's service interface. Enforced by convention and code review.
+2. **Use the event module for current planning behavior** — Planning services, dependencies,
+   budget, risks, blueprint review, and Plan Engine generation currently live in the event bounded
+   context. Split a planning module only when the model proves it needs separate ownership.
 
-3. **Events as integration points** — Modules publish Spring Application Events for
-   significant state changes (`TaskCompleted`, `TaskBlocked`, `ResourceAssigned`).
-   Other modules subscribe. In monolith, these are in-process. If a module is extracted
-   to a service, the event becomes a RabbitMQ message.
+3. **Preserve module layering** — Domain logic belongs in `domain/`; use cases in
+   `application/`; JPA and adapters in `infrastructure/`; controllers and DTOs in `interfaces/`.
 
-4. **WebSocket for real-time, not polling** — All real-time state changes pushed via
-   STOMP/WebSocket. Frontend subscribes to event-specific topics. No polling for state.
+4. **Use typed contracts** — Controllers and services use explicit request/response DTOs and
+   typed exceptions. Error responses should route through the shared error model.
 
-5. **API-first design** — Every user-facing operation is accessible via REST API.
-   The Next.js frontend is a consumer of the API, not tightly coupled. This enables
-   future mobile apps, integrations, and third-party API access.
+5. **Frontend consumes APIs through service wrappers** — Views/components should use feature hooks
+   and services built on `HttpAdapter`, not direct backend calls.
 
-6. **Transaction boundaries at the service layer** — `@Transactional` on application
-   service methods. Controllers never manage transactions. One service method = one
-   unit of work.
+6. **Document future infra as future infra** — Any SDLC mention of Redis, RabbitMQ, WebSocket,
+   Actuator, OpenTelemetry, Prometheus, workers, or object storage must identify whether it is
+   current, deferred, or target-state.

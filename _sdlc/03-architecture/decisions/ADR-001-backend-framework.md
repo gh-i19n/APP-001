@@ -2,6 +2,11 @@
 
 **Status**: Accepted
 **Date**: 2026-05-08
+**Reviewed**: 2026-05-18
+
+> Current implementation note: the accepted framework choice remains Java 21 + Spring Boot, and
+> the codebase is currently on Spring Boot 4.0.6. Mentions of Spring Boot 3.x below are historical
+> option labels from the original ADR, not the active version pin.
 
 ## Context
 
@@ -18,7 +23,7 @@ Two ecosystems were evaluated: **Java/Spring Boot** and **TypeScript/NestJS**.
 
 ## Options Considered
 
-### Option A — Java 21 + Spring Boot 3.x
+### Option A — Java 21 + Spring Boot
 
 - Mature ecosystem with 20+ years of enterprise deployment
 - Spring ecosystem: Spring Data JPA, Spring Security, Spring WebSocket, Spring Modulith
@@ -38,7 +43,7 @@ Two ecosystems were evaluated: **Java/Spring Boot** and **TypeScript/NestJS**.
 
 ## Decision
 
-**Option A — Java 21 + Spring Boot 3.x**
+**Option A — Java 21 + Spring Boot**
 
 ## Rationale
 

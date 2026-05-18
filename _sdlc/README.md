@@ -22,11 +22,26 @@ Software Development Lifecycle artifacts for the **Event Orchestrator Platform**
 |---|---|---|
 | Phase 1 — Discovery | Complete | 2026-05-08 |
 | Phase 2 — Domain | Complete | 2026-05-08 |
-| Phase 3 — Architecture | Complete | 2026-05-08 |
+| Phase 3 — Architecture | Updated to current runtime baseline | 2026-05-18 |
 | Phase 4 — Requirements | Complete | 2026-05-08 |
 | Phase 5 — Design | Complete | 2026-05-08 |
-| Phase 6 — Planning | Complete | 2026-05-08 |
-| Phase 7 — Implementation | Complete | 2026-05-08 |
+| Phase 6 — Planning | Updated with current implementation snapshot | 2026-05-18 |
+| Phase 7 — Implementation | Updated to current repo/scripts | 2026-05-18 |
+
+## Current Implementation Baseline
+
+As of 2026-05-18, the runnable codebase is:
+
+- `server/`: Java 21, Spring Boot 4.0.6, Spring Web MVC, Security, JPA, Flyway, Spring Modulith,
+  PostgreSQL on local port `5433`.
+- `client/`: pnpm/Turborepo workspace, Next.js 16 app at `apps/eventorch-app`, shared UI package
+  at `packages/ui`.
+- Local dev infrastructure: `server/compose.yaml` starts PostgreSQL only.
+- Deferred infrastructure: Redis, RabbitMQ, broker-backed workers, server WebSocket/STOMP,
+  Actuator, Prometheus, and OpenTelemetry.
+
+When a phase document describes deferred infrastructure, treat it as target architecture unless
+the implementation handbook or architecture docs explicitly mark it current.
 
 ## Conventions
 

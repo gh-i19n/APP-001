@@ -1,162 +1,125 @@
 # Data Flow & Event Flow
 
-## Data Flow Diagram — Read Path
+This document reflects the current implemented runtime. Broker-backed push flows are deferred
+until the server runtime reintroduces WebSocket/STOMP and/or a message broker.
+
+---
+
+## Read Path — Planning Overview
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant Browser as Next.js (Browser)
-    participant NextServer as Next.js (Server)
+    participant Browser as Next.js Client Component
+    participant Query as TanStack Query
     participant API as Spring Boot API
     participant DB as PostgreSQL
-    participant Redis as Redis Cache
 
-    User->>Browser: Navigate to event dashboard
-    Browser->>NextServer: GET /events/:id (SSR)
-    NextServer->>API: GET /api/v1/events/:id
-    API->>Redis: Check cache (event:{id})
-    alt cache hit
-        Redis-->>API: Cached event DTO
-    else cache miss
-        API->>DB: SELECT event + denormalized counters
-        DB-->>API: Event row
-        API->>Redis: SET event:{id} (TTL: 5min)
-    end
-    API-->>NextServer: Event DTO (JSON)
-    NextServer-->>Browser: Server-rendered HTML
-    Browser->>API: GET /api/v1/events/:id/tasks (client-side)
-    API->>DB: SELECT tasks WHERE event_id = ? ORDER BY status
-    DB-->>API: Task list
-    API-->>Browser: Task list (JSON)
-    Browser->>Browser: Render DAG editor + dashboard
+    User->>Browser: Open /events/{eventId}/planning
+    Browser->>Query: Request event blueprint/planning data
+    Query->>API: GET /api/v1/events/{eventId}
+    Query->>API: GET /api/v1/events/{eventId}/services
+    Query->>API: GET /api/v1/events/{eventId}/dependencies
+    Query->>API: GET /api/v1/events/{eventId}/budget
+    Query->>API: GET /api/v1/events/{eventId}/risks
+    Query->>API: GET /api/v1/events/{eventId}/review
+    API->>DB: JPA queries scoped by tenant/event
+    DB-->>API: Rows
+    API-->>Query: Typed API responses
+    Query-->>Browser: Cached server state
+    Browser->>Browser: Render planning overview and dynamic setup checklist
 ```
 
-## Data Flow Diagram — Write Path (Task Status Change)
+Current frontend server-state reads are client-side TanStack Query calls through feature services
+built on `HttpAdapter`. Redis caching is not currently implemented.
+
+---
+
+## Write Path — Plan Engine Generation
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant Browser as Next.js (Browser)
-    participant API as Spring Boot API
+    participant Browser as Planning Overview
+    participant Query as TanStack Query Mutation
+    participant API as PlanEngineController
+    participant Service as PlanEngineService
     participant DB as PostgreSQL
-    participant WS as WebSocket Broker
-    participant MQ as RabbitMQ
-    participant Worker as Background Worker
-    participant Email as SendGrid
 
-    User->>Browser: Click "Mark Complete" on task
-    Browser->>API: PATCH /api/v1/events/:eid/tasks/:tid/status
-    Note over Browser: Optimistic update: set task status=COMPLETED in React Query cache
-
-    API->>API: Validate state transition (IN_PROGRESS → COMPLETED)
-    API->>API: Guard: assignee must confirm
-    Note over API: @Transactional boundary starts
-
-    API->>DB: UPDATE tasks SET status='COMPLETED', actual_end=NOW()
-    API->>DB: UPDATE schedules SET actual_duration = actual_end - actual_start
-    API->>DB: UPDATE events SET completed_tasks = completed_tasks + 1
-    API->>DB: INSERT INTO audit_records (action=TASK_STATUS_CHANGED, ...)
-    API->>DB: SELECT successors FROM dependencies WHERE predecessor_id = :taskId
-    loop For each successor
-        API->>DB: Check if ALL predecessors complete
-        alt All predecessors completed
-            API->>DB: UPDATE tasks SET status='READY'
-            API->>DB: INSERT INTO audit_records (action=TASK_STATUS_CHANGED)
-        end
-    end
-    Note over API: @Transactional boundary ends — COMMIT
-
-    API->>MQ: Publish TaskCompleted(taskId, eventId)
-    API->>WS: Publish to /topic/events/{eventId}/tasks/{taskId}
-    Note over WS: All connected clients receive update
-    Browser->>Browser: WebSocket message confirms status change
-    Note over Browser: If optimistic update was premature, reconcile
-
-    MQ->>Worker: Consume TaskCompleted
-    Worker->>Worker: Create Notification record
-    Worker->>DB: INSERT INTO notifications (type=TASK_READY, ...)
-    Worker->>Email: Send email to successor assignees
-    Worker->>WS: Publish to /topic/notifications/{userId}
+    User->>Browser: Generate plan from event intent
+    Browser->>Query: useGeneratePlan()
+    Query->>API: POST /api/v1/events/{eventId}/plan-engine/generate
+    API->>Service: generate(command)
+    Service->>DB: Load event and existing services/dependencies
+    Service->>Service: Select deterministic templates
+    Service->>DB: Insert missing planning services
+    Service->>DB: Insert missing service dependencies
+    DB-->>Service: Persisted plan state
+    Service-->>API: PlanGenerationResult
+    API-->>Query: Created/skipped summary
+    Query->>Query: Invalidate event planning queries
+    Browser->>Browser: Refresh planning overview state
 ```
 
-## Event Flow — Internal Module Communication
+The current write model is synchronous request/response with transaction boundaries in the
+application layer. There is no RabbitMQ worker in the active path.
+
+---
+
+## Provider Invitation Flow
+
+```mermaid
+sequenceDiagram
+    actor Operator
+    participant API as Service API
+    participant EventService as Event/Service Application Service
+    participant Invitation as ProviderInvitationService
+    participant Gateway as LoggingMessagingGateway
+    participant DB as PostgreSQL
+
+    Operator->>API: Create/update service with provider
+    API->>EventService: Persist service assignment
+    EventService->>Invitation: invite(service, provider)
+    Invitation->>DB: Save PENDING provider invitation
+    Invitation->>Gateway: Log development invitation message
+    Gateway-->>Operator: JSONL/logged curl for manual response
+```
+
+The current messaging gateway is a development adapter. WhatsApp/email/broker-backed delivery is
+deferred.
+
+---
+
+## Internal Event Flow
 
 ```mermaid
 flowchart LR
-    subgraph "Spring Application Events (In-Process)"
-        direction TB
-        TM[Task Module]
-        AM[Actor Module]
-        RM[Resource Module]
-        EM[Event Module]
-        NM[Notification Module]
-        AU[Audit Module]
-    end
+    EventModule["Event module"]
+    InvitationModule["Invitation module"]
+    ProviderModule["Provider module"]
+    ModulithRegistry[("Spring Modulith event publication table")]
+    Database[("PostgreSQL")]
 
-    TM -- "TaskCompleted" --> NM
-    TM -- "TaskBlocked" --> NM
-    TM -- "DeadlineApproaching" --> NM
-    TM -- "TaskStateChanged" --> AU
-    TM -- "TaskStateChanged" --> WS{WebSocket Broker}
-
-    EM -- "EventStatusChanged" --> NM
-    EM -- "EventStatusChanged" --> AU
-    EM -- "EventStatusChanged" --> WS
-
-    RM -- "ResourceAssigned" --> AU
-    RM -- "ResourceConflictDetected" --> NM
-    RM -- "ResourceAssigned" --> WS
-
-    AM -- "ActorAdded" --> NM
-    AM -- "TaskAssigned" --> NM
-    AM -- "TaskAssigned" --> WS
-
-    NM -- "NotificationCreated" --> WS
+    EventModule -->|"application service calls"| ProviderModule
+    EventModule -->|"invitation use case"| InvitationModule
+    InvitationModule -->|"domain/application events where needed"| ModulithRegistry
+    EventModule --> Database
+    ProviderModule --> Database
+    InvitationModule --> Database
 ```
 
-## WebSocket Messaging Protocol
+Spring application events and the Modulith publication registry can support durable internal
+events. External AMQP publication is not part of the current runtime.
 
-### Connection
+---
 
-```
-Client connects: wss://api.eventorch.com/ws
-Authentication: STOMP CONNECT frame with JWT token in header
-```
+## Deferred Real-Time Flow
 
-### Topics
+The SDLC keeps real-time dashboard updates as a product target, but it is not active today.
+Before treating WebSocket/SSE/polling as implemented, the codebase needs:
 
-| Topic | Direction | Payload | Frequency |
-|---|---|---|---|
-| `/topic/events/{eventId}/state` | Server → Client | `EventStateChanged { eventId, status, updatedAt }` | On event status change |
-| `/topic/events/{eventId}/tasks/{taskId}` | Server → Client | `TaskStateChanged { taskId, oldStatus, newStatus, updatedBy, timestamp }` | On task state change |
-| `/topic/events/{eventId}/dashboard` | Server → Client | `DashboardUpdate { totalTasks, completedTasks, blockedTasks, criticalPathDuration }` | On any task count change |
-| `/topic/events/{eventId}/graph` | Server → Client | `GraphChanged { addedEdges, removedEdges, addedNodes, removedNodes }` | On DAG mutation |
-| `/topic/notifications/{userId}` | Server → Client | `NewNotification { id, type, title, body }` | On notification created |
-| `/user/queue/errors` | Server → Client | `Error { code, message }` | On server-side error affecting user |
-
-### Message Format
-
-All WebSocket messages use a standard envelope:
-
-```json
-{
-  "type": "TaskStateChanged",
-  "timestamp": "2026-05-08T12:00:00Z",
-  "eventId": "evt_01HXYZ...",
-  "payload": {
-    "taskId": "tsk_01ABCD...",
-    "oldStatus": "IN_PROGRESS",
-    "newStatus": "COMPLETED",
-    "updatedBy": "usr_01EFGH...",
-    "updatedByName": "Marcus Johnson"
-  }
-}
-```
-
-### Reconnection Strategy
-
-Frontend WebSocket reconnection policy:
-1. Exponential backoff: 1s, 2s, 4s, 8s, 16s, max 30s
-2. On reconnect: re-subscribe to active event topics
-3. On disconnect > 30s: fetch full state via REST API (reconciliation)
-4. Heartbeat: STOMP heart-beat (10s client, 10s server)
+- server-side WebSocket or SSE endpoints,
+- security rules for connection authentication,
+- query invalidation/reconciliation behavior in the frontend,
+- deployment wiring for fanout if more than one API instance is used,
+- tests or smoke checks for connect/reconnect behavior.

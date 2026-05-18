@@ -1,5 +1,11 @@
 # OpenAPI 3.0 Specification — Event Orchestrator Platform API
 
+> Current implementation note (2026-05-18): this file is an SDLC target contract and is not
+> generated from the active Spring Boot controllers. The current code exposes the implemented
+> auth, organization, provider, event, planning service/dependency, budget, risk, review, Plan
+> Engine, and invitation endpoints through Spring MVC. Regenerate or reconcile this OpenAPI file
+> from the running app before treating it as authoritative.
+
 ```yaml
 openapi: 3.0.3
 info:

@@ -1,71 +1,38 @@
 # Infrastructure Blueprint
 
-_Production infrastructure design for the Event Orchestrator Platform._
+_Infrastructure documentation aligned with the current codebase. Future production targets are
+listed separately from the active local/dev runtime._
 
 ---
 
-## Infrastructure Overview
+## Current Local Runtime
+
+The current runnable development stack is intentionally small:
 
 ```
-                              ┌──────────────┐
-                              │   Cloudflare │
-                              │  (DNS + CDN) │
-                              └──────┬───────┘
-                                     │
-                              ┌──────▼───────┐
-                              │  Nginx/Envoy │
-                              │ (Reverse Proxy│
-                              │  + TLS term) │
-                              └──────┬───────┘
-                                     │
-                    ┌────────────────┼────────────────┐
-                    │                │                │
-            ┌───────▼──────┐ ┌──────▼──────┐ ┌───────▼──────┐
-            │ Next.js Web  │ │  Spring API │ │   Worker    │
-            │ (Docker)     │ │  (Docker)   │ │  (Docker)   │
-            └──────────────┘ └──────┬──────┘ └───────┬──────┘
-                                    │                │
-                    ┌───────────────┼────────────────┼───────────────┐
-                    │               │                │               │
-            ┌───────▼──────┐ ┌──────▼──────┐ ┌───────▼──────┐ ┌──────▼──────┐
-            │ PostgreSQL   │ │    Redis    │ │  RabbitMQ   │ │   MinIO     │
-            │    (DB)      │ │  (Cache +   │ │  (Queue)    │ │ (Object     │
-            │              │ │   Pub/Sub)  │ │             │ │  Storage)   │
-            └──────────────┘ └─────────────┘ └─────────────┘ └─────────────┘
+┌──────────────┐       HTTPS/HTTP        ┌──────────────────────┐
+│ Next.js app  │ ──────────────────────▶ │ Spring Boot API       │
+│ :3003        │                         │ :8080                 │
+└──────────────┘                         └──────────┬───────────┘
+                                                     │ JDBC
+                                                     ▼
+                                          ┌──────────────────────┐
+                                          │ PostgreSQL 16         │
+                                          │ localhost:5433        │
+                                          └──────────────────────┘
 ```
 
-## Component Details
+| Component | Current implementation |
+|---|---|
+| Web frontend | `client/apps/eventorch-app`, Next.js 16, React 19, pnpm dev server on port `3003` |
+| API server | `server`, Java 21, Spring Boot 4.0.6, Spring Web MVC on port `8080` |
+| Database | PostgreSQL 16 from `server/compose.yaml`, mapped to host port `5433` |
+| Migrations | Flyway in `server/src/main/resources/db/migration` |
+| Runtime dependencies intentionally absent | Redis, RabbitMQ, Actuator, OpenTelemetry exporter, Prometheus registry, server WebSocket/STOMP |
 
-### Compute
+### Local Compose
 
-| Component | Tech | Sizing (MVP) | Sizing (Growth) | Notes |
-|---|---|---|---|---|
-| **Web Frontend** | Next.js 14, Node.js 20 | 1 container, 512MB RAM | 2+ containers behind LB | SSR with ISR for static pages. CDN for static assets. |
-| **API Server** | Java 21, Spring Boot 3.x | 1 container, 1GB RAM | 2+ containers behind LB | Stateless. Session in Redis. JVM heap: 512MB. |
-| **Background Worker** | Java 21, Spring Boot | 1 container, 512MB RAM | 2+ containers (partitioned queues) | Consumes RabbitMQ. Handles email, scheduled tasks. |
-| **Database** | PostgreSQL 16 | 1 instance, 2 vCPU, 4GB RAM | Read replicas for reporting | 100GB SSD. Daily backups. |
-| **Cache** | Redis 7 | 1 instance, 1GB RAM | Redis Cluster or Sentinel | Maxmemory policy: allkeys-lru. |
-| **Queue** | RabbitMQ 3.x | 1 instance, 512MB RAM | Clustered with mirrored queues | Durable queues. Dead letter exchange for failed messages. |
-| **Object Storage** | MinIO (dev) / S3 (prod) | Local disk for MVP | S3-compatible | Document uploads, event artifacts. |
-
-### Networking
-
-```
-External ── Cloudflare DNS ── Nginx :443 ─┬── Next.js :3000
-                                          ├── API :8080
-                                          └── API :8080/ws (WebSocket)
-
-Internal ── API :8080 ──┬── PostgreSQL :5432
-                         ├── Redis :6379
-                         └── RabbitMQ :5672
-              Worker ──┬── PostgreSQL :5432
-                        ├── RabbitMQ :5672
-                        └── SMTP :587 (SendGrid)
-```
-
-**Firewall**: Only Nginx exposed to internet. All other services on internal Docker network.
-
-### Docker Compose (Local Dev / Single-Server Deploy)
+The active compose file is `server/compose.yaml`:
 
 ```yaml
 services:
@@ -74,95 +41,85 @@ services:
     environment:
       POSTGRES_DB: eventorch
       POSTGRES_USER: eventorch
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      POSTGRES_PASSWORD: eventorch_dev
     ports:
-      - "5432:5432"
-
-  redis:
-    image: redis:7-alpine
-    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
-    ports:
-      - "6379:6379"
-
-  rabbitmq:
-    image: rabbitmq:3-management-alpine
-    environment:
-      RABBITMQ_DEFAULT_USER: eventorch
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-
-  api:
-    build: ./server
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eventorch
-      SPRING_DATASOURCE_USERNAME: eventorch
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
-      SPRING_REDIS_HOST: redis
-      SPRING_RABBITMQ_HOST: rabbitmq
-      JWT_SECRET: ${JWT_SECRET}
-    ports:
-      - "8080:8080"
-    depends_on: [postgres, redis, rabbitmq]
-
-  worker:
-    build: ./server
-    command: java -jar worker.jar
-    environment:
-      # Same as API
-    depends_on: [postgres, redis, rabbitmq]
-
-  web:
-    build: ./client
-    environment:
-      NEXT_PUBLIC_API_URL: http://api:8080
-      NEXT_PUBLIC_WS_URL: ws://api:8080/ws
-    ports:
-      - "3000:3000"
-    depends_on: [api]
-
-  nginx:
-    image: nginx:alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf
-      - ./certs:/etc/nginx/certs
-    depends_on: [web, api]
-
-volumes:
-  pgdata:
+      - "5433:5432"
 ```
 
-### Environment Variables
+Run it with:
 
-| Variable | Scope | Description |
+```bash
+cd server
+docker compose up -d postgres
+```
+
+---
+
+## Current Environment Variables
+
+### Backend
+
+| Variable | Scope | Default |
 |---|---|---|
-| `DB_URL` | API, Worker | PostgreSQL JDBC URL |
-| `DB_USERNAME` | API, Worker | Database user |
-| `DB_PASSWORD` | API, Worker | Database password (from secret manager) |
-| `REDIS_HOST` | API | Redis hostname |
-| `REDIS_PASSWORD` | API | Redis password (if auth enabled) |
-| `RABBITMQ_HOST` | API, Worker | RabbitMQ hostname |
-| `RABBITMQ_USERNAME` | API, Worker | RabbitMQ user |
-| `RABBITMQ_PASSWORD` | API, Worker | RabbitMQ password |
-| `JWT_SECRET` | API | HMAC-SHA256 signing key |
-| `JWT_EXPIRY` | API | Token expiry (default: 15min) |
-| `REFRESH_TOKEN_EXPIRY` | API | Refresh token expiry (default: 7d) |
-| `SENDGRID_API_KEY` | Worker | Email delivery API key |
-| `SENTRY_DSN` | API, Worker, Web | Error tracking DSN |
-| `LOG_LEVEL` | API, Worker | Logging level (INFO, DEBUG, etc.) |
+| `SPRING_DATASOURCE_URL` | API | `jdbc:postgresql://localhost:5433/eventorch` |
+| `SPRING_DATASOURCE_USERNAME` | API | `eventorch` |
+| `SPRING_DATASOURCE_PASSWORD` | API | `eventorch_dev` |
+| `JWT_SECRET` | API | local development secret |
+| `EVENTORCH_INVITATIONS_TTL` | API | `PT72H` |
 
-### Kubernetes Readiness (Post-MVP)
+### Frontend
 
-The infrastructure is designed for Kubernetes migration:
-- All services are Dockerized with health checks
-- Stateless API containers (session in Redis)
-- Readiness/liveness probes on `/actuator/health`
-- Configuration via environment variables (K8s ConfigMap/Secrets)
-- Horizontal Pod Autoscaling readiness (CPU/memory metrics via Micrometer)
-- Helm charts to be created at Growth phase
+| Variable | Scope | Default |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Browser/client services and auth route handlers | `http://localhost:8080` |
+| `SESSION_SECRET` | Next.js auth route handlers | development fallback in code |
+| `NEXT_PUBLIC_WS_URL` | Existing client STOMP helper only | `ws://localhost:8080/ws`, but no active server endpoint currently |
+
+---
+
+## Deferred Infrastructure Targets
+
+The following items are product/scale targets, not current dev requirements:
+
+| Target | Status | Reintroduction trigger |
+|---|---|---|
+| Redis | Deferred | Shared cache, rate limiting, WebSocket fanout, or server-side session storage is implemented |
+| RabbitMQ or another broker | Deferred | Background workers or durable async integration events become active product requirements |
+| Dedicated worker process | Deferred | Email/notification delivery, heavy graph computation, or scheduled jobs outgrow request-time execution |
+| Server WebSocket/STOMP | Deferred | Real-time dashboard updates are implemented end-to-end on the server |
+| Actuator health endpoint | Deferred | Deployment needs platform health/readiness probes |
+| OpenTelemetry/Prometheus | Deferred | Production observability stack is introduced |
+| Object storage | Deferred | Event artifacts/documents become an implemented feature |
+
+---
+
+## Production Direction
+
+When the app moves beyond local/dev mode, keep the first production topology conservative:
+
+```
+Internet ── TLS reverse proxy ──┬── Next.js web container
+                                └── Spring Boot API container ── PostgreSQL
+```
+
+Add Redis, broker, workers, WebSocket fanout, and observability only when the corresponding
+implemented feature requires them. Each addition needs:
+
+- a dependency in `server/build.gradle.kts` or `client/package.json`,
+- config in `application.yaml` or environment-specific deployment config,
+- compose/deployment wiring,
+- health/operational documentation,
+- tests or smoke checks proving startup without the service when it is optional.
+
+---
+
+## Kubernetes Readiness
+
+Kubernetes is a future deployment target, not a current implementation baseline. Before using this
+SDLC document as a Kubernetes checklist, add:
+
+- container build definitions for the current `server/` and `client/` paths,
+- liveness/readiness endpoints or a documented alternative,
+- externalized secrets for database and JWT values,
+- resource requests/limits,
+- a production logging and metrics plan.

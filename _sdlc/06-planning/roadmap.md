@@ -2,6 +2,25 @@
 
 ---
 
+## Current Implementation Snapshot — 2026-05-18
+
+The codebase has moved from the original task-DAG-first plan toward a planning-first service
+blueprint workflow:
+
+| Area | Current state |
+|---|---|
+| Foundation | Spring Boot 4 API, Next.js 16 app, PostgreSQL/Flyway, JWT auth, tenant context |
+| Event planning | Event CRUD, lifecycle state machine, planning services, dependencies, budget, risks, blueprint review |
+| Plan Engine | Deterministic generator that materializes missing planning services/dependencies |
+| Providers | Provider catalog plus provider assignment foundations |
+| Invitations | Provider invitation aggregate and logging dev gateway |
+| Frontend | Prompt-first event creation, planning overview, Plan Engine generator, planning subviews |
+| Local infrastructure | PostgreSQL only; Redis/RabbitMQ/WebSocket/Actuator/OTel are deferred |
+
+The original roadmap below remains useful as product direction, but implementation planning should
+prioritize the current Event → Plan Engine → Planning Services workflow before reintroducing task
+DAG, real-time, or broker infrastructure.
+
 ## MVP: 0–6 Months (Sprint 1–12)
 
 **Goal**: DAG-based event orchestration for corporate event planners. Single event type.
@@ -67,7 +86,10 @@ Real-time dashboard. Two-person team.
 
 **Sprint 7–8 Deliverable**: Resources, actors, RBAC. Cross-event conflict detection.
 
-### Sprint 9–10: Real-Time & Notifications (Weeks 17–20)
+### Sprint 9–10: Real-Time & Notifications (Weeks 17–20, Deferred)
+
+This phase is not active in the current runtime. Reintroduce it only after the planning workflow
+needs execution-mode live updates.
 
 | Task | Owner | Effort |
 |---|---|---|

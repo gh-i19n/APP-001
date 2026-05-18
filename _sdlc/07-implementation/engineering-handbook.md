@@ -1,210 +1,127 @@
-# Engineering Handbook — Event Orchestrator Platform
+# Engineering Handbook — Eventorch
 
 ---
 
-## Repository Structure (Monorepo)
+## Repository Structure
+
+This handbook reflects the current repository shape. Product and architecture SDLC files may still
+describe future targets, but implementation work must use the paths and commands below.
 
 ```
-event-orchestrator/
-├── server/                          # Java 21 + Spring Boot 3.x
-│   ├── src/main/java/com/eventorch/
-│   │   ├── EventOrchestratorApplication.java
-│   │   ├── shared/                  # Cross-cutting: TenantContext, BaseEntity, errors
+APP-001/
+├── server/                                      # Java 21 + Spring Boot 4 API
+│   ├── src/main/java/org/i19n/eventorch/
+│   │   ├── EventorchApplication.java
+│   │   ├── shared/                              # Security, tenant context, errors, base types
 │   │   └── modules/
-│   │       ├── organization/        # domain/ application/ infrastructure/ interfaces/
-│   │       ├── event/
-│   │       ├── task/
-│   │       ├── resource/
-│   │       ├── actor/
-│   │       ├── notification/
-│   │       ├── audit/
-│   │       └── auth/
+│   │       ├── organization/                    # org, user, auth, refresh-token persistence
+│   │       ├── event/                           # events, planning services, dependencies, Plan Engine
+│   │       ├── provider/                        # providers and provider search
+│   │       ├── invitation/                      # provider invitation lifecycle
+│   │       ├── task/                            # planned context, mostly scaffolded
+│   │       ├── resource/                        # planned context, mostly scaffolded
+│   │       ├── actor/                           # planned context, mostly scaffolded
+│   │       ├── notification/                    # planned context, mostly scaffolded
+│   │       └── audit/                           # planned context, mostly scaffolded
 │   ├── src/main/resources/
-│   │   ├── application.yml
-│   │   ├── application-dev.yml
-│   │   └── db/migration/            # Flyway migrations
-│   ├── src/test/java/               # Mirrors main structure
-│   ├── build.gradle                 # Gradle (Kotlin DSL)
-│   ├── Dockerfile
-│   └── docker-compose.yml           # Dev dependencies only (PG, Redis, RMQ)
+│   │   ├── application.yaml                     # dev defaults + env overrides
+│   │   └── db/migration/                        # Flyway migrations
+│   ├── build.gradle.kts                         # Gradle Kotlin DSL
+│   └── compose.yaml                             # local PostgreSQL only
 │
-├── client/                          # TypeScript + Next.js 14
-│   ├── src/
-│   │   ├── app/                     # App Router (routing only)
-│   │   │   ├── (auth)/              # Login, register
-│   │   │   ├── (dashboard)/         # Authenticated routes
-│   │   │   │   ├── page.tsx         # Event list
-│   │   │   │   └── events/[id]/    # Event detail
-│   │   │   └── layout.tsx
-│   │   ├── modules/                 # Feature modules
-│   │   │   └── event/               # _views/ components/ hooks/ services/ types/ index.ts
-│   │   ├── components/
-│   │   │   ├── ui/                  # shadcn/ui primitives
-│   │   │   └── common/             # Shared components
-│   │   └── lib/
-│   │       ├── http/                # HttpAdapter, query-keys.ts
-│   │       ├── websocket/           # StompClient, topic subscriptions
-│   │       └── auth/                # Zustand auth store
-│   ├── public/
-│   ├── next.config.js
-│   ├── tailwind.config.ts
-│   ├── tsconfig.json
-│   ├── Dockerfile
-│   └── package.json
+├── client/                                      # pnpm workspace + Turborepo
+│   ├── apps/eventorch-app/                      # Next.js 16 App Router application
+│   │   ├── app/                                 # route groups, route handlers, providers
+│   │   └── src/
+│   │       ├── lib/                             # HttpAdapter, React Query, session, tools
+│   │       └── modules/                         # auth and events feature modules
+│   ├── packages/ui/                             # shared UI primitives and tokens
+│   ├── packages/eslint-config/
+│   ├── packages/typescript-config/
+│   ├── package.json
+│   ├── pnpm-lock.yaml
+│   └── turbo.json
 │
-├── _sdlc/                           # SDLC artifacts (this folder)
-├── docker-compose.yml               # Production-like full stack
-├── .github/
-│   └── workflows/
-│       ├── ci.yml                   # Lint, test, build
-│       └── deploy.yml               # Deploy to staging/production
-├── .gitignore
-└── README.md
+├── _sdlc/                                       # SDLC artifacts
+├── .ai/                                        # shared agent memory/state
+├── .codex/                                     # local Codex skills/agents
+└── .github/workflows/ci.yml                    # currently stale; see known issues
 ```
+
+---
+
+## Current Runtime
+
+| Area | Current implementation |
+|---|---|
+| Backend | Spring Boot 4.0.6, Java 21, Spring Web MVC, Security, OAuth2 resource server, JPA, Flyway, Spring Modulith core/JPA |
+| Frontend | Next.js 16 App Router, React 19, TypeScript, TanStack Query, Tailwind v4, `@eventorch/ui` |
+| Database | PostgreSQL 16 via `server/compose.yaml`, exposed locally on `localhost:5433` |
+| Auth | JWT access tokens plus hashed, persisted refresh tokens |
+| Planning | Event Plan Engine materializes planning services and dependencies into the event module |
+| Async/real-time | Spring application events and Modulith publication table exist; broker-backed AMQP, Redis, Actuator, OpenTelemetry, Prometheus, and server WebSocket are not active runtime dependencies |
 
 ---
 
 ## Coding Standards
 
-### Java (Backend)
+### Java
 
-- **Style**: Google Java Style Guide
-- **Formatting**: Spotless (Gradle plugin) — enforced in CI
-- **Naming**: classes PascalCase, methods camelCase, constants SCREAMING_SNAKE_CASE
-- **Immutability**: Prefer `record` types. Use `final` on method parameters and local variables
-- **Null safety**: `@NonNull` / `@Nullable` annotations. Avoid returning null — use `Optional`
-- **Lombok**: Allowed for boilerplate reduction (`@RequiredArgsConstructor`, `@Slf4j`, `@Builder`) but NOT for domain entities (use records)
-- **Transactions**: `@Transactional` on application service methods only, never on controllers
-- **Testing**: JUnit 5 + AssertJ + Mockito. Test class naming: `<Class>Test.java`
+- Package root is `org.i19n.eventorch`.
+- Keep module layering: `domain/`, `application/`, `infrastructure/`, `interfaces/`.
+- Controllers own HTTP concerns only; transactions belong at application-service boundaries.
+- DTOs live in `interfaces/dto/`, one public type per file.
+- Use Jakarta Bean Validation on request DTOs.
+- Use typed domain/application exceptions for business failures.
+- Use `GlobalExceptionHandler` and `ErrorResponse`; do not return ad-hoc `Map` error bodies.
+- Lombok is allowed where already used, but avoid using it to hide domain behavior.
 
-### TypeScript (Frontend)
+### TypeScript / React
 
-- **Strict mode**: `strict: true` in tsconfig
-- **No `any`**: Use `unknown` + type guards
-- **Exports**: Barrel exports via `index.ts` — import only from module root
-- **Components**: Functional components + hooks. Server Components by default. `"use client"` only when needed
-- **Styling**: Tailwind CSS. No inline styles. Use design tokens.
-- **Forms**: React Hook Form + Zod (share schemas where backend types overlap)
-- **Testing**: Vitest for unit/integration. Playwright for E2E.
+- App code lives under `client/apps/eventorch-app`; shared UI lives under `client/packages/ui`.
+- All backend calls go through service wrappers built on `HttpAdapter`; no raw API calls from views.
+- Server state uses TanStack Query hooks.
+- Styling must use token-backed Tailwind utilities and `@eventorch/ui` primitives.
+- Separate substantial components into their own files.
+- Do not add packages without explicit approval.
 
 ### General
 
-- **Comments**: Explain WHY, not WHAT. No TODO without ticket reference: `// TODO(PROJ-123): ...`
-- **Line length**: < 120 characters
-- **File length**: < 300 lines. Split when exceeded.
-- **No console.log**: Use structured logging (SLF4J on backend, Pino on frontend SSR)
-- **No commented-out code**: Delete it. Git history preserves it.
+- Comments explain why, not what.
+- No committed secrets or `.env` files.
+- No dead commented-out code.
+- Prefer focused changes over broad refactors.
 
 ---
 
-## Branching Strategy
+## Verification Commands
 
-```
-main          ─────●──────●──────────●────────────●──────
-                    │      │          │            │
-feature/           ├──────┤          │            │
-  epic-1-dag       │      │          │            │
-                    │      └──────────┤            │
-                    │      epic-2-    │            │
-                    │      realtime   │            │
-                    │                 └────────────┤
-                    │                 epic-3-      │
-                    │                 resources    │
-                    │                              │
-release/           │                              │
-  v1.0.0           └──────────────────────────────┘
+### Backend
+
+```bash
+cd server
+./gradlew compileJava
+./gradlew test
 ```
 
-- **`main`**: Production-ready code. Protected branch. Requires PR + review.
-- **`feature/<epic>-<description>`**: Feature branches. Merged via PR to `main`.
-- **`fix/<ticket>-<description>`**: Bug fix branches.
-- **`release/v<version>`**: Release preparation. Version bump, changelog, final testing.
-- **No direct commits to `main`**.
-- **Squash merge** for feature branches (clean history).
+Use `./gradlew bootRun` for local API smoke checks after starting PostgreSQL.
 
----
+### Frontend
 
-## Commit Convention
-
-```
-feat: add task dependency graph editor
-fix: prevent cycle in dependency graph on rapid edge creation
-refactor: extract Schedule entity from Task
-chore: upgrade Spring Boot to 3.3
-docs: add API documentation for event endpoints
-test: add integration tests for workflow engine
+```bash
+cd client
+pnpm --filter eventorch typecheck
+pnpm --filter eventorch test
+pnpm --filter eventorch build
+pnpm --filter eventorch lint
 ```
 
----
+`pnpm --filter eventorch lint` is currently blocked by known pre-existing warnings in
+`apps/eventorch-app/app/api/auth/session/route.ts`. Until that is fixed, run targeted ESLint from
+`client/apps/eventorch-app` for changed files:
 
-## Testing Strategy
-
-### Test Pyramid
-
-```
-       ┌─────┐
-       │ E2E │  Playwright — critical user journeys
-       ├─────┤
-       │ INT │  Spring Boot @SpringBootTest + Testcontainers
-       ├─────┤  Vitest with MSW for frontend
-       │UNIT │  JUnit 5 + Mockito / Vitest
-       └─────┘
-```
-
-| Layer | Coverage Target | Tool |
-|---|---|---|
-| Unit (domain logic) | > 85% | JUnit 5 + AssertJ / Vitest |
-| Integration (API + DB) | > 70% | Spring Boot Test + Testcontainers (PostgreSQL) |
-| E2E (user journeys) | Critical paths | Playwright |
-| Tenant isolation | 100% of query paths | Dedicated test suite |
-
-### Key Test Scenarios
-
-1. **DAG engine**: Create graph, complete tasks, verify dependency propagation
-2. **Cycle detection**: Attempt to create cycle, verify rejection
-3. **Critical path**: Known graph, verify calculated path matches expected
-4. **Resource conflict**: Create overlapping assignments, verify detection
-5. **Multi-tenancy**: Attempt cross-tenant access, verify rejection
-6. **WebSocket**: Connect, subscribe, mutate via REST, verify message received
-7. **State machines**: Attempt invalid transitions, verify rejection
-
----
-
-## CI/CD Pipeline
-
-```yaml
-# .github/workflows/ci.yml
-name: CI
-on: [push, pull_request]
-jobs:
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { java-version: '21' }
-      - run: ./gradlew spotlessCheck    # Formatting
-      - run: ./gradlew check            # Compile + tests
-      - run: ./gradlew bootBuildImage   # Build Docker image
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-
-  e2e:
-    needs: [backend, frontend]
-    runs-on: ubuntu-latest
-    steps:
-      - run: docker compose up -d
-      - run: npx playwright test
+```bash
+pnpm exec eslint src/path/to/changed-file.tsx
 ```
 
 ---
@@ -212,24 +129,68 @@ jobs:
 ## Local Development
 
 ```bash
-# Start infrastructure dependencies
-docker compose up -d postgres redis rabbitmq
-
-# Backend (port 8080)
+# PostgreSQL only
 cd server
+docker compose up -d postgres
+
+# API, port 8080
 ./gradlew bootRun
 
-# Frontend (port 3000)
-cd client
-npm run dev
-
-# Full stack (Docker)
-docker compose up
+# Web app, port 3003
+cd ../client
+pnpm --filter eventorch dev
 ```
 
-### Required Tools
-- Java 21 (Temurin)
-- Node.js 20 LTS
-- Docker + Docker Compose
-- Gradle 8.x (via wrapper)
-- npm 10+
+The active local backend expects:
+
+| Variable | Default |
+|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5433/eventorch` |
+| `SPRING_DATASOURCE_USERNAME` | `eventorch` |
+| `SPRING_DATASOURCE_PASSWORD` | `eventorch_dev` |
+| `JWT_SECRET` | local development secret |
+| `EVENTORCH_INVITATIONS_TTL` | `PT72H` |
+
+The active local frontend expects:
+
+| Variable | Default |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8080` |
+| `SESSION_SECRET` | `dev-secret-change-in-production` fallback in route handlers |
+
+---
+
+## Branching and Commits
+
+- `main`: production-ready code only.
+- `feature/<ticket-or-scope>`: feature work.
+- `fix/<ticket-or-scope>`: bug fixes.
+- Use Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+- Keep commits focused. Do not mix SDLC docs, backend runtime changes, and frontend UI changes in one commit unless the change is intentionally full-stack.
+
+---
+
+## Test Strategy
+
+| Layer | Current tool | Gate |
+|---|---|---|
+| Backend unit/integration | JUnit 5 + Spring Boot Test | `./gradlew test` |
+| Frontend unit/component | Vitest | `pnpm --filter eventorch test` |
+| Frontend type safety | TypeScript strict mode | `pnpm --filter eventorch typecheck` |
+| Frontend lint | ESLint 9 app config | targeted ESLint until the known lint issue is fixed |
+| E2E | Not wired as an app script yet | future Playwright gate |
+
+High-risk backend changes should add focused Spring tests. High-risk frontend changes should add
+Vitest coverage or at minimum pass typecheck plus targeted ESLint.
+
+---
+
+## CI/CD Reality
+
+The checked-in `.github/workflows/ci.yml` is not aligned with the current repository paths:
+
+- Backend working directory should be `server`, not `server/eventorch`.
+- Frontend working directory and lockfile path should be `client`, not `client/eventorch`.
+
+Treat CI workflow repair as a separate implementation task. Until then, local verification commands
+above are the source of truth.

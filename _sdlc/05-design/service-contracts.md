@@ -3,6 +3,11 @@
 _Key interfaces defining the contract between modules in the modular monolith._
 _These interfaces are the extension points for future microservice extraction._
 
+> Current implementation note (2026-05-18): this document still describes several target-state
+> task-DAG contracts. The current implemented planning flow is centered on the event module's
+> Plan Engine, planning services, dependencies, budget, risks, provider catalog, and invitations.
+> Current Java package root is `org.i19n.eventorch`, not `com.eventorch`.
+
 ---
 
 ## 1. WorkflowEngine (Task Orchestration Core)

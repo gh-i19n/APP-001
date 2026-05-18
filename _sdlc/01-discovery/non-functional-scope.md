@@ -1,5 +1,10 @@
 # Non-Functional Scope
 
+> Current implementation note (2026-05-18): the live development/runtime baseline is Next.js +
+> Spring Boot + PostgreSQL. Redis, RabbitMQ, broker-backed workers, server WebSocket/STOMP,
+> Actuator, Prometheus, and OpenTelemetry are target-state capabilities and are not required to
+> run the app in dev mode today.
+
 ## Availability
 
 | Target | Requirement |
@@ -16,7 +21,7 @@
 | Page load (initial) | < 2 seconds | < 3 seconds |
 | API response (read) | < 200ms | < 500ms |
 | API response (write) | < 500ms | < 1 second |
-| Real-time state propagation | < 500ms from write to all connected clients | < 2 seconds |
+| Real-time state propagation | Target-state only; current screens refresh through REST/TanStack Query invalidation | < 2 seconds after real-time infrastructure is implemented |
 | DAG dependency resolution | < 1 second for graphs up to 1,000 nodes | < 5 seconds for graphs up to 10,000 nodes |
 | Critical path calculation | < 2 seconds for graphs up to 1,000 nodes | < 10 seconds for graphs up to 10,000 nodes |
 | Notification delivery (email) | < 30 seconds after trigger | < 5 minutes |
@@ -29,7 +34,7 @@
 | Concurrent events per tenant | 5 (MVP), 50+ (Scale) |
 | Tasks per event graph | 500 (MVP), 10,000+ (Scale) |
 | API requests/second | 100 (MVP), 1,000+ (Scale) |
-| WebSocket connections | 500 concurrent (MVP), 10,000+ (Scale) |
+| WebSocket connections | Deferred until server real-time endpoint is implemented |
 | Event log entries per event | 10,000 (MVP), 100,000+ (Scale) |
 
 ## Scalability
@@ -38,10 +43,10 @@
 |---|---|
 | **Application tier** | Horizontal scaling via container orchestration (Kubernetes). Stateless services behind a load balancer. |
 | **Database** | PostgreSQL with read replicas for read-heavy workloads. Connection pooling. Partitioning for large datasets. |
-| **Real-time** | WebSocket tier separated from API tier. Redis Pub/Sub for cross-instance message fanout. |
-| **Workflow execution** | Dedicated worker pool for DAG resolution tasks. Async processing via message queue (RabbitMQ/Kafka). |
+| **Real-time** | Current: REST + TanStack Query. Target: WebSocket/SSE/polling with fanout only when multi-instance deployment needs it. |
+| **Workflow execution** | Current: synchronous application services and Spring application events. Target: worker/broker only for heavy or durable async work. |
 | **Multi-tenancy** | Logical isolation (tenant_id) at MVP stage. Evaluate physical isolation (separate DBs) at Scale phase. |
-| **Caching** | Redis for session, rate limiting, frequent queries. Cache invalidation via write-through or TTL. |
+| **Caching** | Current: no Redis runtime dependency. Target: Redis or another cache only after a concrete cache/session/rate-limit feature is implemented. |
 
 ## Security
 
@@ -73,10 +78,10 @@
 | Pillar | Implementation |
 |---|---|
 | **Logging** | Structured JSON logging (Logback with Logstash encoder on Java side). Correlation IDs across all services. |
-| **Metrics** | Prometheus-compatible via Micrometer. Request rate, error rate, latency percentiles, DAG execution time, WebSocket connection count. |
-| **Tracing** | OpenTelemetry for distributed tracing. Spans for API requests, DAG resolution, notification dispatch. |
+| **Metrics** | Target-state. Prometheus/Micrometer registry is not active in the minimal dev runtime. |
+| **Tracing** | Target-state. OpenTelemetry exporter is not active in the minimal dev runtime. |
 | **Alerting** | Alertmanager/PagerDuty for: error rate spikes, latency degradation, DB connection pool exhaustion, event execution failures. |
-| **Health checks** | Liveness and readiness endpoints on all services. |
+| **Health checks** | Target-state. Actuator health endpoints are not active in the minimal dev runtime. |
 | **Dashboards** | Grafana dashboards for service health, business metrics (events created, tasks completed), tenant activity. |
 
 ## Browser & Device Support
