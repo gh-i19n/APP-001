@@ -1,42 +1,35 @@
 # Current Feature Context
 
-**Feature Name**: Planning Graph Core brainstorming
+**Feature Name**: Planning Graph Frontend wiring
 **Status**: Complete
-**Started**: 2026-05-18T08:05:00+01:00
+**Started**: 2026-05-18T09:15:00+01:00
 
 ## Goal
 
-Define the next Eventorch Planning Phase feature direction: service dependency graph, graph
-validation, vendor-readiness, and execution blueprint output.
+Wire the frontend planning workspace to the backend-owned Planning Snapshot and render the service
+dependency graph with React Flow while keeping graph and plan views synchronized through one
+canonical backend state.
 
 ## Scope
 
-- Brainstorm the planning graph model against current implementation.
-- Avoid duplicating existing Event/Service/ServiceDependency tables.
-- Identify the next backend-first feature slice.
-- Implement Planning Graph Core backend read model inside `modules/event`.
-- Return one planning snapshot with services, dependencies, readiness, warnings, and graph projection.
+- Add/verify React Flow dependency for the Eventorch app.
+- Add frontend types, service wrapper, query key, and hook for the Planning Snapshot endpoint.
+- Render snapshot graph nodes/edges through React Flow.
+- Route graph mutations through planning command endpoints and update the shared snapshot cache.
+- Keep plan table/checklist/graph views reading from the same snapshot where practical in this slice.
 
 ## Acceptance Criteria
 
-- [x] Agree on terminology and model mapping.
-- [x] Define MVP backend slice.
-- [x] Identify follow-up frontend graph visualization slice.
-- [x] Add dependency reason/critical metadata where needed.
-- [x] Add planning snapshot DTO/application service/controller endpoint.
-- [x] Add validation/readiness warnings for graph response.
-- [x] Add focused backend tests.
-- [x] Keep graph and plan synchronized through the same backend planning state.
-- [x] Clean server folder structure so application packages no longer depend on interface DTOs.
-- [x] Remove records from application packages.
-- [x] Organize domain packages into `model`, `enums`, `exception`, `service`, `event`, and `port` subfolders.
+- [ ] Planning snapshot is consumed through `HttpAdapter` service wrappers and TanStack Query.
+- [ ] React Flow graph renders backend snapshot nodes and edges without owning canonical graph state.
+- [ ] Adding/removing dependencies from graph uses backend planning command endpoints.
+- [ ] Returned snapshot updates both graph and plan-facing UI projections.
+- [ ] Loading, empty, error, and warning states are handled.
+- [ ] Frontend typecheck and targeted lint pass.
 
 ## Outcome
 
-Backend slice complete. `PlanningSnapshot` is now the canonical read model for the planning
-workspace. It reads existing `Event`, `Service`, and `ServiceDependency` state, calculates
-readiness/warnings, and returns both plan and graph projections from the same source of truth.
-Server structure cleanup complete: application services now depend on commands/results/domain
-objects instead of interface DTOs, and application records were converted to classes.
-Domain structure cleanup complete: flat domain packages were split into specific subpackages
-across event, invitation, organization, and provider modules.
+Frontend slice complete. The planning graph page now consumes the canonical backend Planning
+Snapshot, renders service nodes and dependency edges with React Flow, and sends graph connect/delete
+actions through snapshot-returning planning command endpoints. The graph remains a projection of
+backend planning state, with readiness and warnings rendered from the same snapshot.

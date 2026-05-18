@@ -8,6 +8,7 @@ import { ServicesService } from '@/modules/events/services/services.service';
 import { DependenciesService } from '@/modules/events/services/dependencies.service';
 import { PlanEngineService } from '@/modules/events/services/plan-engine.service';
 import { PlanningBudgetService } from '@/modules/events/services/planning-budget.service';
+import { PlanningSnapshotService } from '@/modules/events/services/planning-snapshot.service';
 import { RisksService } from '@/modules/events/services/risks.service';
 import { ReviewService } from '@/modules/events/services/review.service';
 
@@ -21,6 +22,7 @@ const dependencies = {
   DEPENDENCIES_SERVICE: Symbol('DependenciesService'),
   PLAN_ENGINE_SERVICE: Symbol('PlanEngineService'),
   PLANNING_BUDGET_SERVICE: Symbol('PlanningBudgetService'),
+  PLANNING_SNAPSHOT_SERVICE: Symbol('PlanningSnapshotService'),
   RISKS_SERVICE: Symbol('RisksService'),
   REVIEW_SERVICE: Symbol('ReviewService'),
 };
@@ -34,6 +36,7 @@ const servicesService = new ServicesService(httpAdapter);
 const dependenciesService = new DependenciesService(httpAdapter);
 const planEngineService = new PlanEngineService(httpAdapter);
 const planningBudgetService = new PlanningBudgetService(httpAdapter);
+const planningSnapshotService = new PlanningSnapshotService(httpAdapter);
 const risksService = new RisksService(httpAdapter);
 const reviewService = new ReviewService(httpAdapter);
 
@@ -60,6 +63,7 @@ container.add(dependencies.SERVICES_SERVICE, servicesService);
 container.add(dependencies.DEPENDENCIES_SERVICE, dependenciesService);
 container.add(dependencies.PLAN_ENGINE_SERVICE, planEngineService);
 container.add(dependencies.PLANNING_BUDGET_SERVICE, planningBudgetService);
+container.add(dependencies.PLANNING_SNAPSHOT_SERVICE, planningSnapshotService);
 container.add(dependencies.RISKS_SERVICE, risksService);
 container.add(dependencies.REVIEW_SERVICE, reviewService);
 

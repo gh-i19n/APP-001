@@ -2,204 +2,336 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
-import { Card, CardContent } from "@eventorch/ui/components/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { EventWorkspaceShell } from "../../components/event-workspace-shell";
-
-import { mockBlueprintService } from "../../services/mock-blueprint.service";
-import { timingLabels } from "../orchestration-dashboard/data";
-import { timingTone } from "../orchestration-dashboard/helpers";
+import type { Connection } from "@xyflow/react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useCallback } from "react";
+
+import {
+  useAddPlanningDependencyMutation,
+  usePlanningSnapshot,
+  useRemovePlanningDependencyMutation,
+} from "../../hooks/use-planning-snapshot";
+import type { PlanningGraphMode } from "../../types/orchestration";
 import type {
-  PlanningGraphMode,
-  ServiceTiming,
-} from "../../types/orchestration";
+  PlanningSnapshot,
+  PlanningSnapshotWarning,
+} from "../../types/planning-snapshot";
+import { PlanningReactFlowGraph } from "./planning-react-flow-graph";
 
 interface GraphViewProperties {
   readonly mode: PlanningGraphMode;
 }
 
-const swimlanes: readonly ServiceTiming[] = [
-  "PRE_EVENT",
-  "EVENT_DAY",
-  "POST_EVENT",
+const titleMap: Record<PlanningGraphMode, string> = {
+  freeform: "Free canvas",
+  provider: "Vendor readiness",
+  timing: "Timeline lanes",
+};
+
+const modeLinks: ReadonlyArray<{
+  readonly mode: PlanningGraphMode;
+  readonly label: string;
+  readonly href: (eventId: string) => string;
+}> = [
+  {
+    mode: "timing",
+    label: "Timeline",
+    href: (eventId) => `/events/${eventId}/planning/graph`,
+  },
+  {
+    mode: "freeform",
+    label: "Canvas",
+    href: (eventId) => `/events/${eventId}/planning/graph/freeform`,
+  },
+  {
+    mode: "provider",
+    label: "Readiness",
+    href: (eventId) => `/events/${eventId}/planning/graph/providers`,
+  },
 ];
+
+function warningVariant(warning: PlanningSnapshotWarning) {
+  if (warning.severity === "CRITICAL") return "danger";
+  if (warning.severity === "WARNING") return "warning";
+  return "info";
+}
+
+function GraphLoadingState() {
+  return (
+    <div className="flex size-full flex-col gap-4 bg-background p-6">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-10 w-72" />
+        <Skeleton className="h-10 w-64" />
+      </div>
+      <Skeleton className="min-h-0 flex-1 rounded-lg" />
+    </div>
+  );
+}
+
+function GraphEmptyState() {
+  return (
+    <div className="flex size-full items-center justify-center bg-muted/20 p-8">
+      <Empty className="max-w-lg border border-dashed bg-card">
+        <EmptyHeader>
+          <EmptyTitle>No service graph yet</EmptyTitle>
+          <EmptyDescription>
+            Add services to this event plan before connecting dependencies.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </div>
+  );
+}
+
+function ReadinessPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="rounded-lg border bg-card p-3">
+        <p className="text-xs font-medium text-muted-foreground">
+          Vendor-ready
+        </p>
+        <p className="mt-1 text-2xl font-semibold text-foreground">
+          {snapshot.readiness.vendorReadyPercentage}%
+        </p>
+      </div>
+      <div className="rounded-lg border bg-card p-3">
+        <p className="text-xs font-medium text-muted-foreground">Services</p>
+        <p className="mt-1 text-2xl font-semibold text-foreground">
+          {snapshot.readiness.vendorReadyServices}/
+          {snapshot.readiness.totalServices}
+        </p>
+      </div>
+      <div className="rounded-lg border bg-card p-3">
+        <p className="text-xs font-medium text-muted-foreground">Blocked</p>
+        <p className="mt-1 text-2xl font-semibold text-foreground">
+          {snapshot.readiness.blockedServices}
+        </p>
+      </div>
+      <div className="rounded-lg border bg-card p-3">
+        <p className="text-xs font-medium text-muted-foreground">Graph</p>
+        <p className="mt-1 text-2xl font-semibold text-foreground">
+          {snapshot.readiness.graphValid ? "Valid" : "Invalid"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function WarningPanel({
+  warnings,
+}: {
+  readonly warnings: readonly PlanningSnapshotWarning[];
+}) {
+  if (warnings.length === 0) {
+    return (
+      <div className="rounded-lg border bg-success-50 p-3 text-sm text-success">
+        No planning warnings in the current snapshot.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {warnings.map((warning) => (
+        <div
+          className="rounded-lg border bg-card p-3 text-sm"
+          key={`${warning.severity}-${warning.message}`}
+        >
+          <Badge variant={warningVariant(warning)}>{warning.severity}</Badge>
+          <p className="mt-2 text-muted-foreground">{warning.message}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function GraphView({ mode }: GraphViewProperties) {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
-  const services = mockBlueprintService.getServices();
-  const dependencies = mockBlueprintService.getDependencies();
+  const snapshotQuery = usePlanningSnapshot(eventId);
+  const addDependencyMutation = useAddPlanningDependencyMutation();
+  const removeDependencyMutation = useRemovePlanningDependencyMutation();
+  const snapshot = snapshotQuery.data;
 
-  const titleMap: Record<PlanningGraphMode, string> = {
-    freeform: "Free canvas",
-    provider: "Provider lanes",
-    timing: "Timing swimlanes",
-  };
+  const isMutating =
+    addDependencyMutation.isPending || removeDependencyMutation.isPending;
+
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      if (!connection.source || !connection.target) return;
+      if (connection.source === connection.target) return;
+      if (connection.source === "event-plan-root") return;
+
+      addDependencyMutation.mutate({
+        eventId,
+        data: {
+          upstreamServiceId: connection.source,
+          downstreamServiceId: connection.target,
+          dependencyType: "FS",
+          isBlocking: true,
+          lagDays: 0,
+          critical: false,
+          reason: "Dependency added from planning graph.",
+        },
+      });
+    },
+    [addDependencyMutation, eventId],
+  );
+
+  const handleDeleteEdge = useCallback(
+    (dependencyId: string) => {
+      removeDependencyMutation.mutate({ eventId, dependencyId });
+    },
+    [eventId, removeDependencyMutation],
+  );
 
   return (
-    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
-      {() => (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-semibold text-foreground">
-                Service graph · {titleMap[mode]}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {services.length} services · {dependencies.length} dependencies
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button asChild size="sm" variant="outline">
-                <a href={`/events/${eventId}/planning/graph`}>Timing</a>
-              </Button>
-              <Button asChild size="sm" variant="outline">
-                <a href={`/events/${eventId}/planning/graph/freeform`}>Free</a>
-              </Button>
-              <Button asChild size="sm" variant="outline">
-                <a href={`/events/${eventId}/planning/graph/providers`}>
-                  Providers
-                </a>
-              </Button>
-            </div>
-          </div>
-
-          {/* Toolbar placeholders */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">Select</Badge>
-            <Badge variant="outline">Service</Badge>
-            <Badge variant="outline">Edge</Badge>
-            <Badge variant="outline">
-              Group:{" "}
-              {mode === "timing"
-                ? "timing"
-                : mode === "provider"
-                  ? "provider"
-                  : "none"}
-            </Badge>
-          </div>
-
-          {/* Graph canvas placeholder */}
-          <Card className="rounded-lg border py-0 shadow-sm">
-            <CardContent className="p-4">
-              {mode === "timing" ? (
-                <div className="space-y-3">
-                  {swimlanes.map((lane) => {
-                    const tone = timingTone[lane];
-                    const laneServices = services.filter(
-                      (s) => s.timing === lane,
-                    );
-                    return (
-                      <div
-                        className={`rounded-lg border p-4 ${tone.shell}`}
-                        key={lane}
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <h3
-                            className={`text-sm font-semibold ${tone.accent}`}
-                          >
-                            {timingLabels[lane]}
-                          </h3>
-                          <Badge variant="outline">
-                            {laneServices.length} services
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-3">
-                          {laneServices.map((svc) => (
-                            <div
-                              className={`rounded-lg border bg-card px-4 py-2.5 text-sm shadow-sm ${
-                                svc.status === "BLOCKED"
-                                  ? "border-danger-200 bg-danger-50"
-                                  : svc.status === "CONFIRMED"
-                                    ? "border-success-200 bg-success-50"
-                                    : "border-border"
-                              }`}
-                              key={svc.id}
-                            >
-                              <p className="font-semibold">{svc.name}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {svc.code} · {svc.status}
-                              </p>
-                              <span className="mt-1 inline-block rounded bg-default/10 px-1.5 py-0.5 text-[0.65rem] font-mono">
-                                {svc.timing.replace("_", " ")}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : mode === "provider" ? (
-                <div className="space-y-3">
-                  {Array.from(
-                    new Set(
-                      services.filter((s) => s.provider).map((s) => s.provider),
-                    ),
-                  ).map((provider) => {
-                    const providerServices = services.filter(
-                      (s) => s.provider === provider,
-                    );
-                    return (
-                      <div
-                        className="rounded-lg border bg-card p-4"
-                        key={provider ?? "unassigned"}
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <h3 className="text-sm font-semibold">
-                            {provider ?? "Unassigned"}
-                          </h3>
-                          <Badge variant="outline">
-                            {providerServices.length} services
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-3">
-                          {providerServices.map((svc) => (
-                            <div
-                              className="rounded-lg border border-border bg-card px-4 py-2.5 text-sm shadow-sm"
-                              key={svc.id}
-                            >
-                              <p className="font-semibold">{svc.name}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {svc.code} · {svc.timing}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-3">
-                  {services.map((svc) => (
-                    <div
-                      className="rounded-lg border border-border bg-card px-4 py-2.5 text-sm shadow-sm"
-                      key={svc.id}
-                    >
-                      <p className="font-semibold">{svc.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {svc.code} · {svc.timing} · {svc.status}
-                      </p>
-                      <span className="mt-1 inline-block rounded bg-default/10 px-1.5 py-0.5 text-[0.65rem] font-mono">
-                        {svc.timing.replace("_", " ")}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Mini-map placeholder */}
-          <div className="flex items-center gap-2 rounded-lg border border-warning-100 bg-warning-50 px-4 py-2 text-sm text-warning">
-            <Icon name="AlertTriangle" size={16} />
-            Canvas graph with interactive SVG nodes/edges coming in the next
-            milestone. Currently showing grouped service cards.
+    <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/events/${eventId}/planning`}>
+              <Icon name="ArrowLeft" size={16} />
+              Planning
+            </Link>
+          </Button>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold">
+              {snapshot?.eventPlan.name ?? "Service dependency graph"}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              {titleMap[mode]} · Backend planning snapshot
+            </p>
           </div>
         </div>
-      )}
-    </EventWorkspaceShell>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {modeLinks.map((link) => (
+            <Button
+              asChild
+              key={link.mode}
+              size="sm"
+              variant={mode === link.mode ? "default" : "outline"}
+            >
+              <Link href={link.href(eventId)}>{link.label}</Link>
+            </Button>
+          ))}
+        </div>
+      </header>
+
+      {snapshotQuery.isLoading ? <GraphLoadingState /> : null}
+
+      {snapshotQuery.isError ? (
+        <div className="flex flex-1 items-center justify-center bg-muted/20 p-8">
+          <div className="flex items-center gap-2 rounded-lg border border-danger bg-danger-50 px-4 py-3 text-sm text-danger">
+            <Icon name="AlertTriangle" size={16} />
+            Planning snapshot could not be loaded.
+          </div>
+        </div>
+      ) : null}
+
+      {snapshot && snapshot.graph.nodes.length === 0 ? (
+        <GraphEmptyState />
+      ) : null}
+
+      {snapshot && snapshot.graph.nodes.length > 0 ? (
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <section className="relative min-h-0 overflow-hidden bg-muted/20">
+            {isMutating ? (
+              <div
+                className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border
+             bg-card/95 px-3 py-2 shadow-sm backdrop-blur"
+              >
+                <Badge variant="info">...saving graph change</Badge>
+              </div>
+            ) : null}
+            <PlanningReactFlowGraph
+              isMutating={isMutating}
+              mode={mode}
+              onConnect={handleConnect}
+              onDeleteEdge={handleDeleteEdge}
+              snapshot={snapshot}
+            />
+          </section>
+
+          <aside className="min-h-0 overflow-y-auto border-l bg-background p-4">
+            <div className="space-y-5">
+              <section>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Snapshot
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {snapshot.services.length} services ·{" "}
+                  {snapshot.dependencies.length} dependencies
+                </p>
+              </section>
+
+              <ReadinessPanel snapshot={snapshot} />
+
+              <section className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Icon name="AlertTriangle" size={16} />
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Warnings
+                  </h2>
+                </div>
+                <WarningPanel warnings={snapshot.warnings} />
+              </section>
+
+              <section className="space-y-3">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Services
+                </h2>
+                <div className="space-y-2">
+                  {snapshot.services.map((service) => (
+                    <Link
+                      className="block rounded-lg border bg-card p-3 text-sm transition-colors hover:bg-muted"
+                      href={`/events/${eventId}/planning/services/${service.id}`}
+                      key={service.id}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {service.label}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {service.timing.replace("_", " ")} ·{" "}
+                            {service.status.replace("_", " ")}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={
+                            service.blocked
+                              ? "danger"
+                              : service.vendorReady
+                                ? "success"
+                                : "outline"
+                          }
+                        >
+                          {service.blocked
+                            ? "Blocked"
+                            : service.vendorReady
+                              ? "Ready"
+                              : "Open"}
+                        </Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </aside>
+        </div>
+      ) : null}
+    </main>
   );
 }

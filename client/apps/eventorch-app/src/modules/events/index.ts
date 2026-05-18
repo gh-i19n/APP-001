@@ -28,5 +28,6 @@ export { ServicesService } from './services/services.service';
 export { DependenciesService } from './services/dependencies.service';
 export { PlanEngineService } from './services/plan-engine.service';
 export { PlanningBudgetService } from './services/planning-budget.service';
+export { PlanningSnapshotService } from './services/planning-snapshot.service';
 export { RisksService } from './services/risks.service';
 export { ReviewService } from './services/review.service';

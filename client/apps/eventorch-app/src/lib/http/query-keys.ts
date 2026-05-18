@@ -15,6 +15,8 @@ export const queryKeyRegistry = {
   },
 
   planning: {
+    snapshot: (eventId: string) =>
+      ['planning', eventId, 'snapshot'] as const,
     services: (eventId: string) =>
       ['planning', eventId, 'services'] as const,
     serviceDetail: (eventId: string, serviceId: string) =>

@@ -1,6 +1,80 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Planning graph canvas correction
+**Date**: 2026-05-18T10:15:00+01:00
+
+## Summary
+
+Reworked the planning graph from a cramped dashboard-card view into a dedicated full-height canvas
+layout. The graph route no longer uses `EventWorkspaceShell`; it has a canvas-first header, mode
+switching, React Flow pan/zoom/minimap/controls, a right-side snapshot panel, an explicit Event Plan
+root node, clearer service nodes, dependency counts, readiness labels, and visible event-to-service
+requirements before service dependency edges. Removed the accidental graph `console.log`.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for graph files — passed.
+- `git diff --check` — passed.
+
+## Next Step
+
+Use an authenticated local session to visually inspect real graph data and tune node spacing/edge
+density with actual service counts.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning Graph Frontend wiring
+**Date**: 2026-05-18T09:55:00+01:00
+
+## Summary
+
+Wired the frontend planning graph to the backend Planning Snapshot. Added `@xyflow/react`, snapshot
+types, a `PlanningSnapshotService`, TanStack Query hooks, DI registration, and a snapshot query key.
+Replaced the mock graph placeholder with a React Flow graph that renders backend-projected nodes and
+edges. Graph connections create `FS` dependencies through the planning command endpoint, edge delete
+removes dependencies through the planning endpoint, and readiness/warnings come from the same
+snapshot so plan and graph state stay synchronized through the backend.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed TypeScript files — passed.
+- `git diff --check` — passed.
+- `pnpm --filter eventorch build` — passed when rerun outside the sandbox; the first sandboxed run
+  failed because Turbopack could not spawn/bind its worker process.
+- Browser navigation to the graph route redirected to `/login` because the current browser session is
+  unauthenticated; no graph-related console errors were observed.
+
+## Next Step
+
+Use an authenticated local session to smoke-test real event graph data and then migrate the planning
+overview/dependencies pages to read directly from the same snapshot.
+
+---
+
+**Agent**: Codex
+**Status**: Planning — Planning Graph Frontend wiring
+**Date**: 2026-05-18T09:20:00+01:00
+
+## Summary
+
+Started the frontend slice for wiring the Eventorch planning graph to the backend Planning
+Snapshot. Consulted shared memory/state and frontend constraints, confirmed the backend planning
+core is complete, and scanned the frontend planning routes/services/hooks. React Flow is not yet
+declared in the frontend app dependencies, so implementation will add `@xyflow/react` under the
+user-approved React Flow direction unless redirected.
+
+## Next Step
+
+Implement the snapshot client contract, wire React Flow graph rendering, and route graph mutations
+through backend planning command endpoints so plan and graph projections stay synchronized.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Domain folder structure cleanup
 **Date**: 2026-05-18T09:05:00+01:00
 
