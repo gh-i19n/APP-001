@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.invitation.infrastructure;
 
-import org.i19n.eventorch.modules.invitation.domain.InvitationStatus;
-import org.i19n.eventorch.modules.invitation.domain.ProviderInvitation;
+import org.i19n.eventorch.modules.invitation.domain.enums.InvitationStatus;
+import org.i19n.eventorch.modules.invitation.domain.model.ProviderInvitation;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 

@@ -3,7 +3,10 @@ package org.i19n.eventorch.modules.event.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
-import org.i19n.eventorch.modules.event.domain.EventStatus;
+import org.i19n.eventorch.modules.event.application.command.CreateEventCommand;
+import org.i19n.eventorch.modules.event.application.command.UpdateEventCommand;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventListResponse;
@@ -41,22 +44,31 @@ public class EventController {
         @RequestParam(required = false) EventStatus status,
         @RequestParam(required = false) String search
                                                                                  ) {
-        PaginatedResponse<EventListResponse> result = eventService.findAllEvents(page, size, sort, status, search);
-        return ResponseEntity.ok(ApiResponse.success(result));
+        PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search);
+        return ResponseEntity.ok(ApiResponse.success(toEventListResponse(result)));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<EventResponse>> create(
         @Valid @RequestBody CreateEventRequest request
                                                             ) {
-        EventResponse response = eventService.createEvent(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+        Event event = eventService.createEvent(new CreateEventCommand(
+            request.name(),
+            request.description(),
+            request.eventType(),
+            request.venueName(),
+            request.venueAddress(),
+            request.timezone(),
+            request.startDate(),
+            request.endDate()
+        ));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(EventResponse.from(event)));
     }
 
     @GetMapping("/{eventId}")
     public ResponseEntity<ApiResponse<EventResponse>> getById(@PathVariable UUID eventId) {
-        EventResponse response = eventService.findEventById(eventId);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Event event = eventService.findEventById(eventId);
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 
     @PutMapping("/{eventId}")
@@ -64,8 +76,17 @@ public class EventController {
         @PathVariable UUID eventId,
         @Valid @RequestBody UpdateEventRequest request
                                                             ) {
-        EventResponse response = eventService.updateEvent(eventId, request);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Event event = eventService.updateEvent(eventId, new UpdateEventCommand(
+            request.name(),
+            request.description(),
+            request.eventType(),
+            request.venueName(),
+            request.venueAddress(),
+            request.timezone(),
+            request.startDate(),
+            request.endDate()
+        ));
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 
     @DeleteMapping("/{eventId}")
@@ -79,7 +100,19 @@ public class EventController {
         @PathVariable UUID eventId,
         @Valid @RequestBody ChangeEventStatusRequest request
                                                                   ) {
-        EventResponse response = eventService.changeStatusOfAnEvent(eventId, request);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Event event = eventService.changeStatusOfAnEvent(eventId, request.newStatus());
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {
+        return new PaginatedResponse<>(
+            result.content().stream().map(EventListResponse::from).toList(),
+            result.page(),
+            result.size(),
+            result.totalElements(),
+            result.totalPages(),
+            result.first(),
+            result.last()
+        );
     }
 }

@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.organization.infrastructure;
 
-import org.i19n.eventorch.modules.organization.domain.RefreshToken;
+import org.i19n.eventorch.modules.organization.domain.model.RefreshToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;

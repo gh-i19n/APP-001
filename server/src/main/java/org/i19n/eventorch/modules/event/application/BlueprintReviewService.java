@@ -1,9 +1,11 @@
 package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.domain.BlueprintReviewItem;
-import org.i19n.eventorch.modules.event.domain.Event;
-import org.i19n.eventorch.modules.event.domain.EventStatus;
+import org.i19n.eventorch.modules.event.application.exception.BlueprintReviewItemNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.domain.model.BlueprintReviewItem;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.infrastructure.BlueprintReviewItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
@@ -74,5 +76,14 @@ public class BlueprintReviewService {
             .orElseThrow(() -> new EventNotFoundException(eventId));
     }
 
-    record ReviewItemTemplate(String label, int displayOrder) {}
+    private static final class ReviewItemTemplate {
+
+        private final String label;
+        private final int displayOrder;
+
+        private ReviewItemTemplate(String label, int displayOrder) {
+            this.label = label;
+            this.displayOrder = displayOrder;
+        }
+    }
 }

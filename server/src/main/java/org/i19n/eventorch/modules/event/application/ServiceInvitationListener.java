@@ -2,11 +2,11 @@ package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.domain.Service;
-import org.i19n.eventorch.modules.event.domain.ServiceStatusStateMachine;
+import org.i19n.eventorch.modules.event.domain.model.Service;
+import org.i19n.eventorch.modules.event.domain.stateMachine.ServiceStatusStateMachine;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
-import org.i19n.eventorch.modules.invitation.domain.ProviderAcceptedEvent;
-import org.i19n.eventorch.modules.invitation.domain.ProviderDeclinedEvent;
+import org.i19n.eventorch.modules.invitation.domain.event.ProviderAcceptedEvent;
+import org.i19n.eventorch.modules.invitation.domain.event.ProviderDeclinedEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;

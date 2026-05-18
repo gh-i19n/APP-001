@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.provider.interfaces.dto;
 
-import org.i19n.eventorch.modules.provider.domain.Provider;
-import org.i19n.eventorch.modules.provider.domain.ProviderCategory;
+import org.i19n.eventorch.modules.provider.domain.model.Provider;
+import org.i19n.eventorch.modules.provider.domain.enums.ProviderCategory;
 
 import java.time.Instant;
 import java.util.UUID;

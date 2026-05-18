@@ -21,6 +21,6 @@ public class BudgetController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<BudgetSummaryResponse>> getBudget(@PathVariable UUID eventId) {
-        return ResponseEntity.ok(ApiResponse.success(budgetService.calculateBudget(eventId)));
+        return ResponseEntity.ok(ApiResponse.success(BudgetSummaryResponse.from(budgetService.calculateBudget(eventId))));
     }
 }

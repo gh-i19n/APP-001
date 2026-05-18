@@ -12,6 +12,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -104,6 +105,61 @@ class PlanEngineControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("returns a planning snapshot with synchronized plan and graph projections")
+    void shouldReturnPlanningSnapshot() throws Exception {
+        String eventId = createEvent("Planning Snapshot Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 120}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("success"))
+            .andExpect(jsonPath("$.data.eventPlan.id").value(eventId))
+            .andExpect(jsonPath("$.data.services.length()", greaterThan(0)))
+            .andExpect(jsonPath("$.data.dependencies.length()", greaterThan(0)))
+            .andExpect(jsonPath("$.data.graph.nodes.length()", greaterThan(0)))
+            .andExpect(jsonPath("$.data.graph.edges.length()", greaterThan(0)))
+            .andExpect(jsonPath("$.data.readiness.graphValid").value(true))
+            .andExpect(jsonPath("$.data.readiness.totalServices", greaterThan(0)));
+    }
+
+    @Test
+    @DisplayName("planning commands return an updated snapshot")
+    void shouldReturnUpdatedSnapshotAfterPlanningCommand() throws Exception {
+        String eventId = createEvent("Planning Snapshot Command Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 60}"))
+            .andExpect(status().isOk());
+
+        String servicesResponse = mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String serviceId = firstJsonValue(servicesResponse, "id");
+
+        mockMvc.perform(patch("/api/v1/events/" + eventId + "/planning/services/" + serviceId + "/status")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ASSIGNED\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.eventPlan.id").value(eventId))
+            .andExpect(jsonPath("$.data.services[?(@.id == '" + serviceId + "')].status")
+                .value(contains("ASSIGNED")))
+            .andExpect(jsonPath("$.data.graph.nodes[?(@.id == '" + serviceId + "')].status")
+                .value(contains("ASSIGNED")));
+    }
+
+    @Test
     @DisplayName("rejects plan generation once the blueprint is locked")
     void shouldRejectLockedEvent() throws Exception {
         String eventId = createEvent("Plan Engine Locked Event", "CORPORATE_EVENT");
@@ -157,6 +213,17 @@ class PlanEngineControllerIntegrationTest {
             throw new IllegalStateException("Could not find 'id' in response: " + response);
         }
         int start = idIdx + 6;
+        int end = response.indexOf("\"", start);
+        return response.substring(start, end);
+    }
+
+    private String firstJsonValue(String response, String fieldName) {
+        String token = "\"" + fieldName + "\":\"";
+        int fieldIdx = response.indexOf(token);
+        if (fieldIdx < 0) {
+            throw new IllegalStateException("Could not find '" + fieldName + "' in response: " + response);
+        }
+        int start = fieldIdx + token.length();
         int end = response.indexOf("\"", start);
         return response.substring(start, end);
     }

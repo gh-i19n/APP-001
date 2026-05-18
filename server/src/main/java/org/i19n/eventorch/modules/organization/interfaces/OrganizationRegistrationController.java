@@ -30,7 +30,13 @@ public class OrganizationRegistrationController {
     public ResponseEntity<ApiResponse<RegistrationResponse>> registerOrganization(
         @Valid @RequestBody RegisterOrganizationRequest request
     ) {
-        RegistrationResponse response = registrationService.register(request);
+        RegistrationResponse response = RegistrationResponse.from(registrationService.register(
+            request.organizationName(),
+            request.firstName(),
+            request.lastName(),
+            request.email(),
+            request.password()
+        ));
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.success(response));
     }
@@ -39,7 +45,9 @@ public class OrganizationRegistrationController {
     public ResponseEntity<ApiResponse<RegistrationResponse>> login(
         @Valid @RequestBody LoginRequest request
     ) {
-        RegistrationResponse response = authenticationService.login(request);
+        RegistrationResponse response = RegistrationResponse.from(
+            authenticationService.login(request.email(), request.password())
+        );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -47,7 +55,9 @@ public class OrganizationRegistrationController {
     public ResponseEntity<ApiResponse<RegistrationResponse>> refresh(
         @Valid @RequestBody RefreshTokenRequest request
     ) {
-        RegistrationResponse response = authenticationTokenService.refresh(request.refreshToken());
+        RegistrationResponse response = RegistrationResponse.from(
+            authenticationTokenService.refresh(request.refreshToken())
+        );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

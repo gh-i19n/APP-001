@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.interfaces;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.application.PlanEngineService;
+import org.i19n.eventorch.modules.event.application.plan.PlanEngineService;
 import org.i19n.eventorch.modules.event.interfaces.dto.GeneratePlanRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanGenerationResponse;
 import org.i19n.eventorch.shared.config.ApiResponse;

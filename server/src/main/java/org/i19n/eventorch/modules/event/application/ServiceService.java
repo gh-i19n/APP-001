@@ -2,22 +2,24 @@ package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.domain.Event;
-import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
-import org.i19n.eventorch.modules.event.domain.Service;
-import org.i19n.eventorch.modules.event.domain.ServiceDeliverable;
-import org.i19n.eventorch.modules.event.domain.ServiceStatus;
-import org.i19n.eventorch.modules.event.domain.ServiceStatusStateMachine;
+import org.i19n.eventorch.modules.event.application.command.CreateServiceCommand;
+import org.i19n.eventorch.modules.event.application.command.DeliverableCommand;
+import org.i19n.eventorch.modules.event.application.command.UpdateServiceCommand;
+import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.domain.model.Service;
+import org.i19n.eventorch.modules.event.domain.model.ServiceDeliverable;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
+import org.i19n.eventorch.modules.event.domain.stateMachine.ServiceStatusStateMachine;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceDeliverableRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
-import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.DeliverableRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequest;
 import org.i19n.eventorch.modules.invitation.application.ProviderInvitationService;
 import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
-import org.i19n.eventorch.modules.provider.domain.Provider;
+import org.i19n.eventorch.modules.provider.domain.model.Provider;
 import org.i19n.eventorch.modules.provider.infrastructure.ProviderRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,19 +42,19 @@ public class ServiceService {
     private final ProviderInvitationService invitationService;
 
     @Transactional
-    public Service createService(UUID eventId, CreateServiceRequest request) {
+    public Service createService(UUID eventId, CreateServiceCommand command) {
         Event event = findEventOrThrow(eventId);
         assertBlueprintOpen(event);
-        event.assertCanScheduleService(request.scheduleStart(), request.scheduleEnd());
+        event.assertCanScheduleService(command.getScheduleStart(), command.getScheduleEnd());
 
         String code = generateNextCode(eventId);
 
-        Service service = newServiceFrom(eventId, request, code);
+        Service service = newServiceFrom(eventId, command, code);
 
         Service saved = serviceRepository.save(service);
 
-        if (request.deliverables() != null && !request.deliverables().isEmpty()) {
-            deliverableRepository.saveAll(buildDeliverables(saved.getId(), request.deliverables()));
+        if (command.getDeliverables() != null && !command.getDeliverables().isEmpty()) {
+            deliverableRepository.saveAll(buildDeliverables(saved.getId(), command.getDeliverables()));
         }
 
         if (saved.getProviderId() != null) {
@@ -76,27 +78,27 @@ public class ServiceService {
     }
 
     @Transactional
-    public Service updateService(UUID serviceId, UpdateServiceRequest request) {
+    public Service updateService(UUID serviceId, UpdateServiceCommand command) {
         Service service = getService(serviceId);
         Event event = findEventOrThrow(service.getEventId());
         assertBlueprintOpen(event);
 
         UUID oldProviderId = service.getProviderId();
 
-        if (request.name() != null) service.setName(request.name().trim());
-        if (request.timing() != null) service.setTiming(request.timing());
-        if (request.providerId() != null) service.setProviderId(request.providerId());
-        if (request.providerName() != null) service.setProviderName(request.providerName());
-        if (request.budgetPlanned() != null) service.setBudgetPlanned(request.budgetPlanned());
-        if (request.scheduleStart() != null) service.setScheduleStart(request.scheduleStart());
-        if (request.scheduleEnd() != null) service.setScheduleEnd(request.scheduleEnd());
-        if (request.notes() != null) service.setNotes(request.notes());
+        if (command.getName() != null) service.setName(command.getName().trim());
+        if (command.getTiming() != null) service.setTiming(command.getTiming());
+        if (command.getProviderId() != null) service.setProviderId(command.getProviderId());
+        if (command.getProviderName() != null) service.setProviderName(command.getProviderName());
+        if (command.getBudgetPlanned() != null) service.setBudgetPlanned(command.getBudgetPlanned());
+        if (command.getScheduleStart() != null) service.setScheduleStart(command.getScheduleStart());
+        if (command.getScheduleEnd() != null) service.setScheduleEnd(command.getScheduleEnd());
+        if (command.getNotes() != null) service.setNotes(command.getNotes());
 
         event.assertCanScheduleService(service.getScheduleStart(), service.getScheduleEnd());
 
-        if (request.deliverables() != null) {
+        if (command.getDeliverables() != null) {
             deliverableRepository.deleteByServiceId(serviceId);
-            deliverableRepository.saveAll(buildDeliverables(serviceId, request.deliverables()));
+            deliverableRepository.saveAll(buildDeliverables(serviceId, command.getDeliverables()));
         }
 
         Service saved = serviceRepository.save(service);
@@ -177,33 +179,33 @@ public class ServiceService {
         assertBlueprintOpen(findEventOrThrow(eventId));
     }
 
-    private Service newServiceFrom(UUID eventId, CreateServiceRequest request, String code) {
+    private Service newServiceFrom(UUID eventId, CreateServiceCommand command, String code) {
         Service service = new Service();
         service.setOrganizationId(tenantContext.getOrganizationId());
         service.setEventId(eventId);
         service.setCode(code);
-        service.setName(request.name().trim());
-        if (request.timing() != null) {
-            service.setTiming(request.timing());
+        service.setName(command.getName().trim());
+        if (command.getTiming() != null) {
+            service.setTiming(command.getTiming());
         }
-        service.setProviderId(request.providerId());
-        service.setProviderName(request.providerName());
-        service.setBudgetPlanned(request.budgetPlanned());
-        service.setScheduleStart(request.scheduleStart());
-        service.setScheduleEnd(request.scheduleEnd());
-        service.setNotes(request.notes());
+        service.setProviderId(command.getProviderId());
+        service.setProviderName(command.getProviderName());
+        service.setBudgetPlanned(command.getBudgetPlanned());
+        service.setScheduleStart(command.getScheduleStart());
+        service.setScheduleEnd(command.getScheduleEnd());
+        service.setNotes(command.getNotes());
         service.setCreatedBy(tenantContext.getUserId());
         return service;
     }
 
-    private List<ServiceDeliverable> buildDeliverables(UUID serviceId, List<DeliverableRequest> reqs) {
+    private List<ServiceDeliverable> buildDeliverables(UUID serviceId, List<DeliverableCommand> reqs) {
         return reqs.stream()
             .map(d -> {
                 ServiceDeliverable sd = new ServiceDeliverable();
                 sd.setServiceId(serviceId);
-                sd.setDescription(d.description());
-                sd.setStatus(d.status());
-                sd.setDueDate(d.dueDate());
+                sd.setDescription(d.getDescription());
+                sd.setStatus(d.getStatus());
+                sd.setDueDate(d.getDueDate());
                 return sd;
             })
             .toList();

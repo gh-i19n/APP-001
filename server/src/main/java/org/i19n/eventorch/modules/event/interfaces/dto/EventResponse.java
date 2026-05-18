@@ -1,9 +1,9 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.BlockPropagation;
-import org.i19n.eventorch.modules.event.domain.Event;
-import org.i19n.eventorch.modules.event.domain.EventStatus;
-import org.i19n.eventorch.modules.event.domain.EventType;
+import org.i19n.eventorch.modules.event.domain.enums.BlockPropagation;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
 import java.time.Instant;
 import java.time.LocalDate;

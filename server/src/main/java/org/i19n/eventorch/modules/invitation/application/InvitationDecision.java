@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.invitation.application;
 
-import org.i19n.eventorch.modules.invitation.domain.InvitationStatus;
+import org.i19n.eventorch.modules.invitation.domain.enums.InvitationStatus;
 
 /**
  * Public-facing decision an invitee can submit through the respond endpoint.

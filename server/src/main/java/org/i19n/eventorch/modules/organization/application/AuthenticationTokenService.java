@@ -2,11 +2,11 @@ package org.i19n.eventorch.modules.organization.application;
 
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.organization.domain.RefreshToken;
-import org.i19n.eventorch.modules.organization.domain.User;
+import org.i19n.eventorch.modules.organization.application.result.AuthenticationResult;
+import org.i19n.eventorch.modules.organization.domain.model.RefreshToken;
+import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.RefreshTokenRepository;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
-import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.i19n.eventorch.shared.infrastructure.JsonWebTokenService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
@@ -28,7 +28,7 @@ public class AuthenticationTokenService {
     private final UserRepository userRepository;
 
     @Transactional
-    public RegistrationResponse issueTokens(User user, UUID organizationId) {
+    public AuthenticationResult issueTokens(User user, UUID organizationId) {
         String accessToken = jsonWebTokenService.generateAccessToken(
             user.getId(), organizationId, user.getEmail(), user.getRole()
         );
@@ -40,7 +40,7 @@ public class AuthenticationTokenService {
         token.setExpiresAt(jsonWebTokenService.getRefreshTokenExpiresAt());
         refreshTokenRepository.save(token);
 
-        return RegistrationResponse.from(
+        return new AuthenticationResult(
             user,
             accessToken,
             refreshToken,
@@ -49,7 +49,7 @@ public class AuthenticationTokenService {
     }
 
     @Transactional
-    public RegistrationResponse refresh(String refreshToken) {
+    public AuthenticationResult refresh(String refreshToken) {
         Claims claims = jsonWebTokenService.validateToken(refreshToken);
         RefreshToken storedToken = refreshTokenRepository.findByTokenHashAndRevokedFalse(
             hash(refreshToken)

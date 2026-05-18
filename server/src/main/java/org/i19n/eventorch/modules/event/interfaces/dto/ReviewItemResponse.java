@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.BlueprintReviewItem;
+import org.i19n.eventorch.modules.event.domain.model.BlueprintReviewItem;
 
 import java.time.Instant;
 import java.util.UUID;

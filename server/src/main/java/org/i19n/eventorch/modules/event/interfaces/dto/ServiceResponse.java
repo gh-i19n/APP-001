@@ -1,8 +1,8 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.Service;
-import org.i19n.eventorch.modules.event.domain.ServiceStatus;
-import org.i19n.eventorch.modules.event.domain.ServiceTiming;
+import org.i19n.eventorch.modules.event.domain.model.Service;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 
 import java.math.BigDecimal;
 import java.time.Instant;

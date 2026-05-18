@@ -2,9 +2,9 @@ package org.i19n.eventorch.modules.event.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.application.CreateDependencyCommand;
 import org.i19n.eventorch.modules.event.application.DependencyService;
-import org.i19n.eventorch.modules.event.domain.DependencyType;
+import org.i19n.eventorch.modules.event.application.command.CreateDependencyCommand;
+import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.DependencyResponse;
 import org.i19n.eventorch.shared.config.ApiResponse;
@@ -39,7 +39,9 @@ public class DependencyController {
                 request.downstreamServiceId(),
                 request.dependencyType() != null ? request.dependencyType() : DependencyType.FS,
                 request.isBlocking(),
-                request.lagDays()
+                request.lagDays(),
+                request.critical(),
+                request.reason()
             ));
         return ResponseEntity.status(HttpStatus.CREATED)
                              .body(ApiResponse.success(DependencyResponse.from(dep)));

@@ -1,10 +1,9 @@
 package org.i19n.eventorch.modules.organization.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.organization.domain.User;
+import org.i19n.eventorch.modules.organization.application.result.AuthenticationResult;
+import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
-import org.i19n.eventorch.modules.organization.interfaces.dto.LoginRequest;
-import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,11 +18,11 @@ public class OrganizationAuthenticationService {
     private final AuthenticationTokenService authenticationTokenService;
 
     @Transactional
-    public RegistrationResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email().toLowerCase().trim())
+    public AuthenticationResult login(String email, String password) {
+        User user = userRepository.findByEmail(email.toLowerCase().trim())
                                   .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new BadCredentialsException("Invalid email or password");
         }
 

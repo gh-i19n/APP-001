@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.ServiceTiming;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

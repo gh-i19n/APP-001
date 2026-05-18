@@ -1,8 +1,8 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
 import jakarta.persistence.criteria.Predicate;
-import org.i19n.eventorch.modules.event.domain.Event;
-import org.i19n.eventorch.modules.event.domain.EventStatus;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;

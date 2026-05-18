@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
-import org.i19n.eventorch.modules.event.domain.BlueprintReviewItem;
+import org.i19n.eventorch.modules.event.domain.model.BlueprintReviewItem;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

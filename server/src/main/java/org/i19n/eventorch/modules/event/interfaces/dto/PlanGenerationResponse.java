@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.application.PlanGenerationResult;
+import org.i19n.eventorch.modules.event.application.plan.PlanGenerationResult;
 
 import java.util.List;
 
@@ -15,12 +15,12 @@ public record PlanGenerationResponse(
 
     public static PlanGenerationResponse from(PlanGenerationResult result) {
         return new PlanGenerationResponse(
-            result.createdServices(),
-            result.skippedServices(),
-            result.createdDependencies(),
-            result.skippedDependencies(),
-            result.services().stream().map(PlanGeneratedServiceResponse::from).toList(),
-            result.dependencies().stream().map(PlanGeneratedDependencyResponse::from).toList()
+            result.getCreatedServices(),
+            result.getSkippedServices(),
+            result.getCreatedDependencies(),
+            result.getSkippedDependencies(),
+            result.getServices().stream().map(PlanGeneratedServiceResponse::from).toList(),
+            result.getDependencies().stream().map(PlanGeneratedDependencyResponse::from).toList()
         );
     }
 }

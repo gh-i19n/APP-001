@@ -1,24 +1,21 @@
 package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.domain.BlockPropagation;
-import org.i19n.eventorch.modules.event.domain.Event;
-import org.i19n.eventorch.modules.event.domain.EventLifecycleStateMachine;
-import org.i19n.eventorch.modules.event.domain.EventStatus;
-import org.i19n.eventorch.modules.event.domain.EventType;
-import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.application.command.CreateEventCommand;
+import org.i19n.eventorch.modules.event.application.command.UpdateEventCommand;
+import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.domain.enums.BlockPropagation;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
+import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.infrastructure.BlueprintReviewItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventSpecification;
-import org.i19n.eventorch.modules.event.interfaces.dto.ChangeEventStatusRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.EventListResponse;
-import org.i19n.eventorch.modules.event.interfaces.dto.EventResponse;
-import org.i19n.eventorch.modules.event.interfaces.dto.UpdateEventRequest;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.i19n.eventorch.shared.dto.SortParser;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -40,85 +37,79 @@ public class EventService {
     private final TenantContext tenantContext;
 
     @Transactional
-    public EventResponse createEvent(CreateEventRequest request) {
+    public Event createEvent(CreateEventCommand command) {
         Event event = new Event();
         event.setOrganizationId(tenantContext.getOrganizationId());
-        event.setName(request.name());
-        event.setDescription(request.description());
-        event.setEventType(request.eventType() != null ? request.eventType() : EventType.CORPORATE_EVENT);
+        event.setName(command.getName());
+        event.setDescription(command.getDescription());
+        event.setEventType(command.getEventType() != null ? command.getEventType() : EventType.CORPORATE_EVENT);
         event.setStatus(EventStatus.PLANNING);
         event.setBlockPropagation(BlockPropagation.SOFT);
-        event.setVenueName(request.venueName());
-        event.setVenueAddress(request.venueAddress());
-        event.setTimezone(request.timezone() != null ? request.timezone() : "UTC");
-        event.setStartDate(request.startDate());
-        event.setEndDate(request.endDate());
+        event.setVenueName(command.getVenueName());
+        event.setVenueAddress(command.getVenueAddress());
+        event.setTimezone(command.getTimezone() != null ? command.getTimezone() : "UTC");
+        event.setStartDate(command.getStartDate());
+        event.setEndDate(command.getEndDate());
         event.setCreatedBy(tenantContext.getUserId());
 
-        Event saved = eventRepository.save(event);
-        return EventResponse.from(saved);
+        return eventRepository.save(event);
     }
 
     @Transactional(readOnly = true)
-    public EventResponse findEventById(UUID eventId) {
-        Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
+    public Event findEventById(UUID eventId) {
+        return eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
-        return EventResponse.from(event);
     }
 
     @Transactional(readOnly = true)
-    public PaginatedResponse<EventListResponse> findAllEvents(int page, int size, String sort, EventStatus status,
+    public PaginatedResponse<Event> findAllEvents(int page, int size, String sort, EventStatus status,
                                                         String search) {
         Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
 
         var spec = EventSpecification.build(tenantContext.getOrganizationId(), status, search);
-        Page<Event> events = eventRepository.findAll(spec, pageable);
-
-        Page<EventListResponse> responsePage = events.map(EventListResponse::from);
-        return PaginatedResponse.from(responsePage);
+        return PaginatedResponse.from(eventRepository.findAll(spec, pageable));
     }
 
     @Transactional
-    public EventResponse updateEvent(UUID eventId, UpdateEventRequest request) {
+    public Event updateEvent(UUID eventId, UpdateEventCommand command) {
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
         if (event.isGraphLocked()) {
-            if (request.name() != null || request.startDate() != null || request.endDate() != null) {
+            if (command.getName() != null || command.getStartDate() != null || command.getEndDate() != null) {
                 throw new InvalidTransitionException(
                     "Cannot update name or dates while event is " + event.getStatus()
                         + ". Structural changes are locked.");
             }
         }
 
-        if (request.name() != null) {
-            event.setName(request.name());
+        if (command.getName() != null) {
+            event.setName(command.getName());
         }
-        if (request.description() != null) {
-            event.setDescription(request.description());
+        if (command.getDescription() != null) {
+            event.setDescription(command.getDescription());
         }
-        if (request.eventType() != null) {
-            event.setEventType(request.eventType());
+        if (command.getEventType() != null) {
+            event.setEventType(command.getEventType());
         }
-        if (request.venueName() != null) {
-            event.setVenueName(request.venueName());
+        if (command.getVenueName() != null) {
+            event.setVenueName(command.getVenueName());
         }
-        if (request.venueAddress() != null) {
-            event.setVenueAddress(request.venueAddress());
+        if (command.getVenueAddress() != null) {
+            event.setVenueAddress(command.getVenueAddress());
         }
-        if (request.timezone() != null) {
-            event.setTimezone(request.timezone());
+        if (command.getTimezone() != null) {
+            event.setTimezone(command.getTimezone());
         }
-        if (request.startDate() != null) {
-            event.setStartDate(request.startDate());
+        if (command.getStartDate() != null) {
+            event.setStartDate(command.getStartDate());
         }
-        if (request.endDate() != null) {
-            event.setEndDate(request.endDate());
+        if (command.getEndDate() != null) {
+            event.setEndDate(command.getEndDate());
         }
 
-        Event saved = eventRepository.save(event);
-        return EventResponse.from(saved);
+        return eventRepository.save(event);
     }
 
     @Transactional
@@ -137,14 +128,12 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponse changeStatusOfAnEvent(UUID eventId, ChangeEventStatusRequest request) {
+    public Event changeStatusOfAnEvent(UUID eventId, EventStatus target) {
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
-        EventStatus target = request.newStatus();
         event.transitionStatus(target, eventLifecycleStateMachine);
-        Event saved = eventRepository.save(event);
-        return EventResponse.from(saved);
+        return eventRepository.save(event);
     }
 
 }

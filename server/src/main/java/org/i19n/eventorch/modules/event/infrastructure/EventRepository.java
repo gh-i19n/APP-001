@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
-import org.i19n.eventorch.modules.event.domain.Event;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 

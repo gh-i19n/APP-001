@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.provider.infrastructure;
 
-import org.i19n.eventorch.modules.provider.domain.Provider;
+import org.i19n.eventorch.modules.provider.domain.model.Provider;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 

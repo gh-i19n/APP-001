@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.organization.interfaces.dto;
 
-import org.i19n.eventorch.modules.organization.domain.User;
+import org.i19n.eventorch.modules.organization.application.result.AuthenticationResult;
+import org.i19n.eventorch.modules.organization.domain.model.User;
 
 import java.util.UUID;
 
@@ -34,6 +35,15 @@ public record RegistrationResponse(
                 user.getFirstName(),
                 user.getLastName()
             )
+        );
+    }
+
+    public static RegistrationResponse from(AuthenticationResult result) {
+        return from(
+            result.getUser(),
+            result.getAccessToken(),
+            result.getRefreshToken(),
+            result.getExpiresIn()
         );
     }
 }

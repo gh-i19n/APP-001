@@ -1,8 +1,8 @@
 package org.i19n.eventorch.modules.provider.infrastructure;
 
 import jakarta.persistence.criteria.Predicate;
-import org.i19n.eventorch.modules.provider.domain.Provider;
-import org.i19n.eventorch.modules.provider.domain.ProviderCategory;
+import org.i19n.eventorch.modules.provider.domain.model.Provider;
+import org.i19n.eventorch.modules.provider.domain.enums.ProviderCategory;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;

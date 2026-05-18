@@ -3,7 +3,10 @@ package org.i19n.eventorch.modules.provider.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.provider.application.ProviderService;
-import org.i19n.eventorch.modules.provider.domain.ProviderCategory;
+import org.i19n.eventorch.modules.provider.application.command.CreateProviderCommand;
+import org.i19n.eventorch.modules.provider.application.command.UpdateProviderCommand;
+import org.i19n.eventorch.modules.provider.domain.model.Provider;
+import org.i19n.eventorch.modules.provider.domain.enums.ProviderCategory;
 import org.i19n.eventorch.modules.provider.interfaces.dto.CreateProviderRequest;
 import org.i19n.eventorch.modules.provider.interfaces.dto.ProviderResponse;
 import org.i19n.eventorch.modules.provider.interfaces.dto.UpdateProviderRequest;
@@ -39,23 +42,33 @@ public class ProviderController {
         @RequestParam(defaultValue = "20") int size,
         @RequestParam(defaultValue = "name,asc") String sort
     ) {
-        PaginatedResponse<ProviderResponse> result =
+        PaginatedResponse<Provider> result =
             providerService.searchProviders(search, category, eventType, page, size, sort);
-        return ResponseEntity.ok(ApiResponse.success(result));
+        return ResponseEntity.ok(ApiResponse.success(toProviderResponse(result)));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<ProviderResponse>> create(
         @Valid @RequestBody CreateProviderRequest request
     ) {
-        ProviderResponse response = providerService.createProvider(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+        Provider provider = providerService.createProvider(new CreateProviderCommand(
+            request.name(),
+            request.category(),
+            request.eventTypes(),
+            request.location(),
+            request.contactEmail(),
+            request.contactPhone(),
+            request.description(),
+            request.website(),
+            request.rating()
+        ));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(ProviderResponse.from(provider)));
     }
 
     @GetMapping("/{providerId}")
     public ResponseEntity<ApiResponse<ProviderResponse>> getById(@PathVariable UUID providerId) {
-        ProviderResponse response = providerService.findProviderById(providerId);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Provider provider = providerService.findProviderById(providerId);
+        return ResponseEntity.ok(ApiResponse.success(ProviderResponse.from(provider)));
     }
 
     @PutMapping("/{providerId}")
@@ -63,13 +76,36 @@ public class ProviderController {
         @PathVariable UUID providerId,
         @Valid @RequestBody UpdateProviderRequest request
     ) {
-        ProviderResponse response = providerService.updateProvider(providerId, request);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Provider provider = providerService.updateProvider(providerId, new UpdateProviderCommand(
+            request.name(),
+            request.category(),
+            request.eventTypes(),
+            request.location(),
+            request.contactEmail(),
+            request.contactPhone(),
+            request.description(),
+            request.website(),
+            request.isActive(),
+            request.rating()
+        ));
+        return ResponseEntity.ok(ApiResponse.success(ProviderResponse.from(provider)));
     }
 
     @DeleteMapping("/{providerId}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID providerId) {
         providerService.deleteProvider(providerId);
         return ResponseEntity.noContent().build();
+    }
+
+    private PaginatedResponse<ProviderResponse> toProviderResponse(PaginatedResponse<Provider> result) {
+        return new PaginatedResponse<>(
+            result.content().stream().map(ProviderResponse::from).toList(),
+            result.page(),
+            result.size(),
+            result.totalElements(),
+            result.totalPages(),
+            result.first(),
+            result.last()
+        );
     }
 }

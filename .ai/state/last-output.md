@@ -1,6 +1,107 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Domain folder structure cleanup
+**Date**: 2026-05-18T09:05:00+01:00
+
+## Summary
+
+Organized domain packages across the server. Domain files are no longer mixed together in flat
+folders: entities live in `domain/model`, enums in `domain/enums`, exceptions in
+`domain/exception`, state machines in `domain/service`, invitation domain events in
+`domain/event`, and invitation outbound ports in `domain/port`.
+
+## Verification
+
+- `rg -n "package org\\.i19n\\.eventorch\\.modules\\.[^.]+\\.domain;" server/src/main/java/org/i19n/eventorch/modules -S` — no matches.
+- `rg -n "modules\\.(event|invitation|organization|provider)\\.domain\\.[A-Z]" server/src/main/java server/src/test/java -S` — no matches.
+- `./gradlew compileJava` — passed.
+- `./gradlew test` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Server folder structure cleanup
+**Date**: 2026-05-18T08:55:00+01:00
+
+## Summary
+
+Cleaned the server layering after the Planning Snapshot implementation. Application packages no
+longer import `interfaces.dto`, and application packages no longer contain Java records. Commands,
+plan-engine internals, exceptions, budget/risk result models, and planning snapshot projections
+now live in explicit application subpackages.
+
+## Verification
+
+- `rg -n "interfaces\\.dto" server/src/main/java/org/i19n/eventorch/modules/*/application server/src/main/java/org/i19n/eventorch/modules/*/domain -S` — no matches.
+- `rg -n "public record|record " server/src/main/java/org/i19n/eventorch/modules/*/application -S` — no matches.
+- `./gradlew compileJava` — passed.
+- `./gradlew test` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning Snapshot backend core
+**Date**: 2026-05-18T08:35:00+01:00
+
+## Summary
+
+Implemented the backend Planning Snapshot core so the plan UI and graph UI can project from one
+canonical backend planning state. The graph is not separate data; it is returned as a projection
+inside the snapshot alongside services, dependencies, readiness, and warnings.
+
+## Files Modified
+
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningSnapshot.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningSnapshotService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningWarningSeverity.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/PlanningSnapshotController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanningSnapshotResponse.java`
+- `server/src/main/resources/db/migration/V9__planning_graph_dependency_metadata.sql`
+- `server/src/main/java/org/i19n/eventorch/modules/event/domain/ServiceDependency.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/DependencyService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/CreateDependencyCommand.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanDependencyTemplate.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanEngineService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanTemplateCatalog.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/DependencyController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/CreateDependencyRequest.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/DependencyResponse.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/PlanEngineControllerIntegrationTest.java`
+
+## Verification
+
+- `./gradlew compileJava` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
+- `./gradlew test` — passed.
+- `git diff --check` — passed.
+
+## Next Step
+
+Frontend planning workspace should switch both table and graph views to consume
+`GET /api/v1/events/{eventId}/planning/snapshot`, and graph mutations should use the planning
+command endpoints that return the updated snapshot.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Planning Graph Core model recall
+**Date**: 2026-05-18T08:15:00+01:00
+
+## Summary
+
+Recalled the earlier Planning Graph Core direction: keep the first implementation inside the
+existing `event` bounded context rather than creating a separate `planning` persistence module.
+Map `EventPlan` to existing `Event`, `ServiceNode` to existing `Service`, and dependency edges to
+existing `ServiceDependency`. Next slice should enrich the current graph with validation/readiness
+responses, dependency reasons/criticality, and an execution-blueprint DTO for frontend graph
+visualization.
+
+---
+
+**Agent**: Codex
 **Status**: Started — Planning Graph Core brainstorming
 **Date**: 2026-05-18T08:05:00+01:00
 

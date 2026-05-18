@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.DeliverableStatus;
+import org.i19n.eventorch.modules.event.domain.enums.DeliverableStatus;
 
 import java.time.Instant;
 import java.time.LocalDate;

@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.application.PlanGeneratedDependency;
-import org.i19n.eventorch.modules.event.domain.DependencyType;
+import org.i19n.eventorch.modules.event.application.plan.PlanGeneratedDependency;
+import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 
 import java.util.UUID;
 
@@ -17,13 +17,13 @@ public record PlanGeneratedDependencyResponse(
 
     public static PlanGeneratedDependencyResponse from(PlanGeneratedDependency dependency) {
         return new PlanGeneratedDependencyResponse(
-            dependency.id(),
-            dependency.upstreamServiceId(),
-            dependency.downstreamServiceId(),
-            dependency.dependencyType(),
-            dependency.blocking(),
-            dependency.lagDays(),
-            dependency.created()
+            dependency.getId(),
+            dependency.getUpstreamServiceId(),
+            dependency.getDownstreamServiceId(),
+            dependency.getDependencyType(),
+            dependency.isBlocking(),
+            dependency.getLagDays(),
+            dependency.isCreated()
         );
     }
 }

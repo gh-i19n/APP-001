@@ -3,9 +3,13 @@ package org.i19n.eventorch.modules.event.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.ServiceService;
-import org.i19n.eventorch.modules.event.domain.ServiceDeliverable;
+import org.i19n.eventorch.modules.event.application.command.CreateServiceCommand;
+import org.i19n.eventorch.modules.event.application.command.DeliverableCommand;
+import org.i19n.eventorch.modules.event.application.command.UpdateServiceCommand;
+import org.i19n.eventorch.modules.event.domain.model.ServiceDeliverable;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeServiceStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.DeliverableRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ServiceDeliverableResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.ServiceResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequest;
@@ -37,7 +41,7 @@ public class ServiceController {
         @PathVariable UUID eventId,
         @Valid @RequestBody CreateServiceRequest request
                                                               ) {
-        var service = serviceService.createService(eventId, request);
+        var service = serviceService.createService(eventId, toCreateCommand(request));
         var deliverables = toDeliverableResponses(serviceService.getDeliverables(service.getId()));
         return ResponseEntity.status(HttpStatus.CREATED)
                              .body(ApiResponse.success(ServiceResponse.from(service, deliverables)));
@@ -72,7 +76,7 @@ public class ServiceController {
         @PathVariable UUID serviceId,
         @Valid @RequestBody UpdateServiceRequest request
                                                               ) {
-        var service = serviceService.updateService(serviceId, request);
+        var service = serviceService.updateService(serviceId, toUpdateCommand(request));
         var deliverables = toDeliverableResponses(serviceService.getDeliverables(service.getId()));
         return ResponseEntity.ok(ApiResponse.success(ServiceResponse.from(service, deliverables)));
     }
@@ -109,5 +113,41 @@ public class ServiceController {
                                                                   d.getUpdatedAt()
                                                               ))
                                                               .toList();
+    }
+
+    private CreateServiceCommand toCreateCommand(CreateServiceRequest request) {
+        return new CreateServiceCommand(
+            request.name(),
+            request.timing(),
+            request.providerId(),
+            request.providerName(),
+            request.budgetPlanned(),
+            request.scheduleStart(),
+            request.scheduleEnd(),
+            request.notes(),
+            request.deliverables() == null
+                ? List.of()
+                : request.deliverables().stream().map(this::toDeliverableCommand).toList()
+        );
+    }
+
+    private UpdateServiceCommand toUpdateCommand(UpdateServiceRequest request) {
+        return new UpdateServiceCommand(
+            request.name(),
+            request.timing(),
+            request.providerId(),
+            request.providerName(),
+            request.budgetPlanned(),
+            request.scheduleStart(),
+            request.scheduleEnd(),
+            request.notes(),
+            request.deliverables() == null
+                ? null
+                : request.deliverables().stream().map(this::toDeliverableCommand).toList()
+        );
+    }
+
+    private DeliverableCommand toDeliverableCommand(DeliverableRequest request) {
+        return new DeliverableCommand(request.description(), request.status(), request.dueDate());
     }
 }

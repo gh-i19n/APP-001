@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.DependencyType;
-import org.i19n.eventorch.modules.event.domain.ServiceDependency;
+import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
+import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
 
 import java.util.UUID;
 
@@ -11,7 +11,9 @@ public record DependencyResponse(
     UUID downstreamServiceId,
     DependencyType dependencyType,
     boolean isBlocking,
-    int lagDays
+    int lagDays,
+    boolean critical,
+    String reason
 ) {
     public static DependencyResponse from(ServiceDependency dep) {
         return new DependencyResponse(
@@ -20,7 +22,9 @@ public record DependencyResponse(
             dep.getDownstreamServiceId(),
             dep.getDependencyType(),
             dep.isBlocking(),
-            dep.getLagDays()
+            dep.getLagDays(),
+            dep.isCritical(),
+            dep.getReason()
         );
     }
 }

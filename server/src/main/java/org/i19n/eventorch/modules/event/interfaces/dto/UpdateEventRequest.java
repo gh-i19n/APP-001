@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.EventType;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
 import java.time.LocalDate;
 

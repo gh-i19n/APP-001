@@ -1,15 +1,21 @@
 package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.domain.DependencyType;
-import org.i19n.eventorch.modules.event.domain.Event;
-import org.i19n.eventorch.modules.event.domain.InvalidTransitionException;
-import org.i19n.eventorch.modules.event.domain.ServiceDependency;
+import org.i19n.eventorch.modules.event.application.command.CreateDependencyCommand;
+import org.i19n.eventorch.modules.event.application.exception.CircularDependencyException;
+import org.i19n.eventorch.modules.event.application.exception.DependencyNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.DuplicateDependencyException;
+import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
+import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
+import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.domain.model.Service;
+import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayDeque;
@@ -22,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-@Service
+@org.springframework.stereotype.Service
 @RequiredArgsConstructor
 public class DependencyService {
 
@@ -34,24 +40,27 @@ public class DependencyService {
     @Transactional
     public ServiceDependency createDependency(UUID eventId, CreateDependencyCommand command) {
         assertBlueprintOpen(eventId);
-        assertServicesExist(eventId, command.upstreamServiceId(), command.downstreamServiceId());
+        Service upstreamService = findServiceInEvent(eventId, command.getUpstreamServiceId());
+        Service downstreamService = findServiceInEvent(eventId, command.getDownstreamServiceId());
 
         if (dependencyRepository.findByUpstreamServiceIdAndDownstreamServiceId(
-                command.upstreamServiceId(), command.downstreamServiceId()).isPresent()) {
+                command.getUpstreamServiceId(), command.getDownstreamServiceId()).isPresent()) {
             throw new DuplicateDependencyException(
-                command.upstreamServiceId().toString(), command.downstreamServiceId().toString());
+                command.getUpstreamServiceId().toString(), command.getDownstreamServiceId().toString());
         }
 
-        assertNoCycle(eventId, command.upstreamServiceId(), command.downstreamServiceId());
+        assertNoCycle(eventId, command.getUpstreamServiceId(), command.getDownstreamServiceId());
 
         ServiceDependency dep = new ServiceDependency();
         dep.setOrganizationId(tenantContext.getOrganizationId());
         dep.setEventId(eventId);
-        dep.setUpstreamServiceId(command.upstreamServiceId());
-        dep.setDownstreamServiceId(command.downstreamServiceId());
-        dep.setDependencyType(command.dependencyType() != null ? command.dependencyType() : DependencyType.FS);
+        dep.setUpstreamServiceId(command.getUpstreamServiceId());
+        dep.setDownstreamServiceId(command.getDownstreamServiceId());
+        dep.setDependencyType(command.getDependencyType() != null ? command.getDependencyType() : DependencyType.FS);
         dep.setBlocking(command.isBlocking());
-        dep.setLagDays(command.lagDays());
+        dep.setLagDays(command.getLagDays());
+        dep.setCritical(command.getCritical() != null ? command.getCritical() : command.isBlocking());
+        dep.setReason(resolveReason(command.getReason(), upstreamService, downstreamService));
         dep.setCreatedBy(tenantContext.getUserId());
 
         return dependencyRepository.save(dep);
@@ -95,12 +104,21 @@ public class DependencyService {
         }
     }
 
-    private void assertServicesExist(UUID eventId, UUID... serviceIds) {
-        for (UUID id : serviceIds) {
-            serviceRepository.findById(id)
-                .filter(s -> s.getEventId().equals(eventId))
-                .orElseThrow(() -> new ServiceNotFoundException(id));
+    private Service findServiceInEvent(UUID eventId, UUID serviceId) {
+        return serviceRepository.findById(serviceId)
+            .filter(service -> service.getEventId().equals(eventId))
+            .orElseThrow(() -> new ServiceNotFoundException(serviceId));
+    }
+
+    private String resolveReason(
+        String requestedReason,
+        Service upstream,
+        Service downstream
+    ) {
+        if (requestedReason != null && !requestedReason.isBlank()) {
+            return requestedReason.trim();
         }
+        return downstream.getName() + " depends on " + upstream.getName() + " readiness.";
     }
 
     private void assertBlueprintOpen(UUID eventId) {

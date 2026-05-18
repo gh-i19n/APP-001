@@ -1,0 +1,21 @@
+package org.i19n.eventorch.modules.event.application.command;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
+
+import java.time.LocalDate;
+
+@Getter
+@RequiredArgsConstructor
+public class CreateEventCommand {
+
+    private final String name;
+    private final String description;
+    private final EventType eventType;
+    private final String venueName;
+    private final String venueAddress;
+    private final String timezone;
+    private final LocalDate startDate;
+    private final LocalDate endDate;
+}

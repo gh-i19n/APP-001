@@ -1,12 +1,11 @@
 package org.i19n.eventorch.modules.organization.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.organization.domain.Organization;
-import org.i19n.eventorch.modules.organization.domain.User;
+import org.i19n.eventorch.modules.organization.application.result.AuthenticationResult;
+import org.i19n.eventorch.modules.organization.domain.model.Organization;
+import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.OrganizationRepository;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
-import org.i19n.eventorch.modules.organization.interfaces.dto.RegisterOrganizationRequest;
-import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,22 +23,28 @@ public class OrganizationRegistrationService {
     private final AuthenticationTokenService authenticationTokenService;
 
     @Transactional
-    public RegistrationResponse register(RegisterOrganizationRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new DuplicateEmailException(request.email());
+    public AuthenticationResult register(
+        String organizationName,
+        String firstName,
+        String lastName,
+        String email,
+        String password
+    ) {
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateEmailException(email);
         }
 
         Organization organization = new Organization();
-        organization.setName(request.organizationName());
-        organization.setSlug(generateUniqueSlug(request.organizationName()));
+        organization.setName(organizationName);
+        organization.setSlug(generateUniqueSlug(organizationName));
         organization = organizationRepository.save(organization);
 
         User user = new User();
         user.setOrganizationId(organization.getId());
-        user.setEmail(request.email().toLowerCase().trim());
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setFirstName(request.firstName());
-        user.setLastName(request.lastName());
+        user.setEmail(email.toLowerCase().trim());
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
         user.setRole("ORG_ADMIN");
         user = userRepository.save(user);
 

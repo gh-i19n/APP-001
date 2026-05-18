@@ -1,10 +1,10 @@
 package org.i19n.eventorch.modules.event.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.domain.Service;
+import org.i19n.eventorch.modules.event.application.budget.BudgetLine;
+import org.i19n.eventorch.modules.event.application.budget.BudgetSummary;
+import org.i19n.eventorch.modules.event.domain.model.Service;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
-import org.i19n.eventorch.modules.event.interfaces.dto.BudgetLineResponse;
-import org.i19n.eventorch.modules.event.interfaces.dto.BudgetSummaryResponse;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -19,12 +19,12 @@ public class BudgetService {
     private final ServiceRepository serviceRepository;
 
     @Transactional(readOnly = true)
-    public BudgetSummaryResponse calculateBudget(UUID eventId) {
+    public BudgetSummary calculateBudget(UUID eventId) {
         List<Service> services = serviceRepository.findByEventIdOrderByCreatedAtAsc(eventId);
 
         BigDecimal totalPlanned = BigDecimal.ZERO;
         BigDecimal totalActual = BigDecimal.ZERO;
-        List<BudgetLineResponse> lines = new ArrayList<>();
+        List<BudgetLine> lines = new ArrayList<>();
 
         for (Service s : services) {
             if (s.getBudgetPlanned() == null && s.getBudgetActual().compareTo(BigDecimal.ZERO) == 0) {
@@ -37,10 +37,10 @@ public class BudgetService {
             totalPlanned = totalPlanned.add(planned);
             totalActual = totalActual.add(actual);
 
-            lines.add(new BudgetLineResponse(s.getId(), s.getName(), planned, actual, variance));
+            lines.add(new BudgetLine(s.getId(), s.getName(), planned, actual, variance));
         }
 
         BigDecimal totalVariance = totalActual.subtract(totalPlanned);
-        return new BudgetSummaryResponse(totalPlanned, totalActual, totalVariance, lines);
+        return new BudgetSummary(totalPlanned, totalActual, totalVariance, lines);
     }
 }

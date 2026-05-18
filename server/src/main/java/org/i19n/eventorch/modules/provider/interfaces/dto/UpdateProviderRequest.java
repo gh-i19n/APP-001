@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.URL;
-import org.i19n.eventorch.modules.provider.domain.ProviderCategory;
+import org.i19n.eventorch.modules.provider.domain.enums.ProviderCategory;
 
 public record UpdateProviderRequest(
     @Size(max = 255) String name,

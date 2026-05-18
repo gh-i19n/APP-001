@@ -22,6 +22,8 @@ public class RiskController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<RiskResponse>>> getRisks(@PathVariable UUID eventId) {
-        return ResponseEntity.ok(ApiResponse.success(riskAssessmentService.assessRisks(eventId)));
+        return ResponseEntity.ok(ApiResponse.success(
+            riskAssessmentService.assessRisks(eventId).stream().map(RiskResponse::from).toList()
+        ));
     }
 }

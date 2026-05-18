@@ -1,5 +1,10 @@
 package org.i19n.eventorch.modules.invitation.domain;
 
+import org.i19n.eventorch.modules.invitation.domain.enums.InvitationStatus;
+import org.i19n.eventorch.modules.invitation.domain.enums.MessagingChannel;
+import org.i19n.eventorch.modules.invitation.domain.exception.InvalidInvitationTransitionException;
+import org.i19n.eventorch.modules.invitation.domain.model.ProviderInvitation;
+import org.i19n.eventorch.modules.invitation.domain.service.InvitationStatusStateMachine;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

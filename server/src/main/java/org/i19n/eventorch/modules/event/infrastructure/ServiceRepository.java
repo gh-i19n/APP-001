@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
-import org.i19n.eventorch.modules.event.domain.Service;
-import org.i19n.eventorch.modules.event.domain.ServiceStatus;
+import org.i19n.eventorch.modules.event.domain.model.Service;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
