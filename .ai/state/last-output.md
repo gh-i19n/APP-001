@@ -1,6 +1,44 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Mobile planning graph workspace
+**Date**: 2026-05-18T19:18:00+01:00
+
+## Summary
+
+Added a responsive mobile Planning Graph workspace. Mobile now opens into a compact Review tab,
+keeps the graph in a separate tab, and shows selected service/dependency insights below the graph
+after a tap. Desktop keeps the fixed toggleable sidebar behavior.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `graph-view.tsx` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Toggleable fixed planning sidebar
+**Date**: 2026-05-18T18:48:44+01:00
+
+## Summary
+
+Converted the planning graph inspector from a popover/dropdown into a fixed right sidebar that can
+be toggled open or closed. The graph uses full width when the sidebar is closed and a fixed compact
+inspector column when open. Node and edge clicks open the sidebar with focused insight; the sidebar
+header includes a review reset button and close control. Content keeps the compact Plan Engine-style
+font scale and border language.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `graph-view.tsx` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Planning panel visual refinement
 **Date**: 2026-05-18T18:18:35+01:00
 

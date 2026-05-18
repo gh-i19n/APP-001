@@ -8,12 +8,14 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@eventorch/ui/components/empty";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@eventorch/ui/components/popover";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@eventorch/ui/components/tabs";
+import { useIsMobile } from "@eventorch/ui/hooks";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { Connection } from "@xyflow/react";
 import Link from "next/link";
@@ -49,6 +51,7 @@ type ReviewQueueItem = {
   readonly tone: DisplayTone;
   readonly href?: string;
 };
+type MobileView = "review" | "graph";
 
 const titleMap: Record<PlanningGraphMode, string> = {
   freeform: "Free canvas",
@@ -285,7 +288,7 @@ function SnapshotPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
   const verdict = planVerdict(snapshot);
 
   return (
-    <div className="max-h-[min(42rem,calc(100vh-8rem))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto bg-background">
+    <div className="h-full overflow-y-auto">
       <div>
         <section className="border-b border-border bg-transparent p-4">
           <div className="flex items-start justify-between gap-3">
@@ -405,7 +408,7 @@ function ServiceInsightPanel({
     });
 
   return (
-    <div className="max-h-[min(42rem,calc(100vh-8rem))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto bg-background">
+    <div className="h-full overflow-y-auto">
       <div>
         <section className="border-b border-border bg-transparent p-4">
           <div className="flex items-start justify-between gap-3">
@@ -425,7 +428,7 @@ function ServiceInsightPanel({
             </Badge>
           </div>
           {service.display.action ? (
-            <div className="mt-4 border border-border bg-muted/30 p-3 text-xs">
+            <div className="mt-4 border rounded-lg border-border bg-card p-3 text-xs">
               <p className="font-semibold text-foreground">Next action</p>
               <p className="mt-1 text-muted-foreground">
                 {service.display.action}
@@ -433,7 +436,9 @@ function ServiceInsightPanel({
             </div>
           ) : null}
           <Button asChild className="mt-4" size="sm" variant="outline">
-            <Link href={`/events/${snapshot.eventPlan.id}/planning/services/${service.id}`}>
+            <Link
+              href={`/events/${snapshot.eventPlan.id}/planning/services/${service.id}`}
+            >
               Open service
             </Link>
           </Button>
@@ -523,7 +528,7 @@ function DependencyInsightPanel({
   );
 
   return (
-    <div className="max-h-[min(42rem,calc(100vh-8rem))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto bg-background">
+    <div className="h-full overflow-y-auto">
       <div>
         <section className="border-b border-border bg-transparent p-4">
           <p className="font-mono text-[0.68rem] font-semibold uppercase text-muted-foreground">
@@ -608,6 +613,43 @@ function PlanningPanel({
   return <SnapshotPanel snapshot={snapshot} />;
 }
 
+function PlanningGraphCanvas({
+  isMutating,
+  mode,
+  onConnect,
+  onDeleteEdge,
+  onSelectDependency,
+  onSelectService,
+  snapshot,
+}: {
+  readonly isMutating: boolean;
+  readonly mode: PlanningGraphMode;
+  readonly onConnect: (connection: Connection) => void;
+  readonly onDeleteEdge: (dependencyId: string) => void;
+  readonly onSelectDependency: (dependencyId: string) => void;
+  readonly onSelectService: (serviceId: string) => void;
+  readonly snapshot: PlanningSnapshot;
+}) {
+  return (
+    <section className="relative size-full min-h-0 overflow-hidden bg-muted/20">
+      {isMutating ? (
+        <div className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
+          <Badge variant="info">...saving graph change</Badge>
+        </div>
+      ) : null}
+      <PlanningReactFlowGraph
+        isMutating={isMutating}
+        mode={mode}
+        onConnect={onConnect}
+        onDeleteEdge={onDeleteEdge}
+        onSelectDependency={onSelectDependency}
+        onSelectService={onSelectService}
+        snapshot={snapshot}
+      />
+    </section>
+  );
+}
+
 export function GraphView({ mode }: GraphViewProperties) {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
@@ -615,10 +657,12 @@ export function GraphView({ mode }: GraphViewProperties) {
   const addDependencyMutation = useAddPlanningDependencyMutation();
   const removeDependencyMutation = useRemovePlanningDependencyMutation();
   const snapshot = snapshotQuery.data;
-  const [panelOpen, setPanelOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const [panelOpen, setPanelOpen] = useState(true);
   const [panelSelection, setPanelSelection] = useState<PanelSelection>({
     type: "review",
   });
+  const [mobileView, setMobileView] = useState<MobileView>("review");
 
   const isMutating =
     addDependencyMutation.isPending || removeDependencyMutation.isPending;
@@ -651,6 +695,26 @@ export function GraphView({ mode }: GraphViewProperties) {
     },
     [eventId, removeDependencyMutation],
   );
+  const handleSelectDependency = useCallback(
+    (dependencyId: string) => {
+      setPanelSelection({ type: "dependency", id: dependencyId });
+      if (isMobile) {
+        return;
+      }
+      setPanelOpen(true);
+    },
+    [isMobile],
+  );
+  const handleSelectService = useCallback(
+    (serviceId: string) => {
+      setPanelSelection({ type: "service", id: serviceId });
+      if (isMobile) {
+        return;
+      }
+      setPanelOpen(true);
+    },
+    [isMobile],
+  );
   const selectedPanelTitle = useMemo(() => {
     if (!snapshot) return "Open planning review";
     if (panelSelection.type === "service") {
@@ -666,8 +730,8 @@ export function GraphView({ mode }: GraphViewProperties) {
   }, [panelSelection, snapshot]);
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-5 py-3">
+    <main className="flex h-svh flex-col overflow-hidden bg-background text-foreground md:h-screen">
+      <header className="flex shrink-0 flex-col gap-3 border-b bg-card px-4 py-3 md:flex-row md:items-center md:justify-between md:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Button asChild size="sm" variant="outline">
             <Link href={`/events/${eventId}/planning`}>
@@ -685,7 +749,7 @@ export function GraphView({ mode }: GraphViewProperties) {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {modeLinks.map((link) => (
             <Button
               asChild
@@ -714,62 +778,148 @@ export function GraphView({ mode }: GraphViewProperties) {
         <GraphEmptyState />
       ) : null}
 
-      {snapshot && snapshot.graph.nodes.length > 0 ? (
-        <div className="min-h-0 flex-1">
-          <section className="relative size-full min-h-0 overflow-hidden bg-muted/20">
-            {isMutating ? (
-              <div
-                className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border
-             bg-card/95 px-3 py-2 shadow-sm backdrop-blur"
-              >
-                <Badge variant="info">...saving graph change</Badge>
+      {snapshot && snapshot.graph.nodes.length > 0 && isMobile ? (
+        <Tabs
+          className="min-h-0 flex-1 gap-0 overflow-hidden bg-background"
+          onValueChange={(value) => setMobileView(value as MobileView)}
+          value={mobileView}
+        >
+          <div className="shrink-0 border-b border-border bg-card px-3 py-2">
+            <TabsList className="h-9 w-full border-border">
+              <TabsTrigger className="text-xs" value="review">
+                Review
+              </TabsTrigger>
+              <TabsTrigger className="text-xs" value="graph">
+                Graph
+              </TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent
+            className="m-0 min-h-0 overflow-y-auto bg-background"
+            value="review"
+          >
+            <div className="border-b border-border bg-card px-3 py-2">
+              <p className="font-mono text-[0.68rem] font-semibold uppercase text-muted-foreground">
+                Planning panel
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {selectedPanelTitle}
+              </p>
+            </div>
+            <PlanningPanel selection={panelSelection} snapshot={snapshot} />
+          </TabsContent>
+          <TabsContent
+            className="m-0 min-h-0 overflow-y-auto bg-background"
+            value="graph"
+          >
+            <div className="h-96 min-h-0 border-b border-border">
+              <PlanningGraphCanvas
+                isMutating={isMutating}
+                mode={mode}
+                onConnect={handleConnect}
+                onDeleteEdge={handleDeleteEdge}
+                onSelectDependency={handleSelectDependency}
+                onSelectService={handleSelectService}
+                snapshot={snapshot}
+              />
+            </div>
+            {panelSelection.type === "review" ? (
+              <div className="bg-card px-3 py-2 text-xs text-muted-foreground">
+                Tap a service or connection to review what needs attention.
+              </div>
+            ) : (
+              <div>
+                <div className="border-b border-border bg-card px-3 py-2">
+                  <p className="font-mono text-[0.68rem] font-semibold uppercase text-muted-foreground">
+                    Selected insight
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {selectedPanelTitle}
+                  </p>
+                </div>
+                <PlanningPanel selection={panelSelection} snapshot={snapshot} />
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      ) : null}
+
+      {snapshot && snapshot.graph.nodes.length > 0 && !isMobile ? (
+        <div
+          className={[
+            "grid min-h-0 flex-1 transition-[grid-template-columns] duration-200",
+            panelOpen
+              ? "grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]"
+              : "grid-cols-[minmax(0,1fr)_0rem]",
+          ].join(" ")}
+        >
+          <div className="relative min-h-0 overflow-hidden">
+            {!panelOpen ? (
+              <div className="absolute right-4 top-4 z-10">
+                <Button
+                  aria-label={selectedPanelTitle}
+                  className="shadow-sm"
+                  onClick={() => {
+                    setPanelSelection({ type: "review" });
+                    setPanelOpen(true);
+                  }}
+                  size="icon"
+                  variant="outline"
+                >
+                  <Icon name="MoreVertical" size={16} />
+                </Button>
               </div>
             ) : null}
-            <div className="absolute right-4 top-4 z-10">
-              <Popover onOpenChange={setPanelOpen} open={panelOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    aria-label={selectedPanelTitle}
-                    className="shadow-sm"
-                    onClick={() => {
-                      setPanelSelection({ type: "review" });
-                      setPanelOpen(true);
-                    }}
-                    size="icon"
-                    variant="outline"
-                  >
-                    <Icon name="MoreVertical" size={16} />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="overflow-hidden h-fit rounded-md border border-border bg-background p-0 shadow-md"
-                  side="bottom"
-                  sideOffset={6}
-                >
-                  <PlanningPanel
-                    selection={panelSelection}
-                    snapshot={snapshot}
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <PlanningReactFlowGraph
+            <PlanningGraphCanvas
               isMutating={isMutating}
               mode={mode}
               onConnect={handleConnect}
               onDeleteEdge={handleDeleteEdge}
-              onSelectDependency={(dependencyId) => {
-                setPanelSelection({ type: "dependency", id: dependencyId });
-                setPanelOpen(true);
-              }}
-              onSelectService={(serviceId) => {
-                setPanelSelection({ type: "service", id: serviceId });
-                setPanelOpen(true);
-              }}
+              onSelectDependency={handleSelectDependency}
+              onSelectService={handleSelectService}
               snapshot={snapshot}
             />
-          </section>
+          </div>
+          <aside
+            className={[
+              "min-h-0 overflow-hidden border-l border-border bg-background transition-opacity duration-200",
+              panelOpen ? "opacity-100" : "pointer-events-none opacity-0",
+            ].join(" ")}
+          >
+            <div className="flex h-full flex-col">
+              <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-[0.68rem] font-semibold uppercase text-muted-foreground">
+                    Planning panel
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {selectedPanelTitle}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    aria-label="Open planning review"
+                    onClick={() => setPanelSelection({ type: "review" })}
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <Icon name="LayoutDashboard" size={16} />
+                  </Button>
+                  <Button
+                    aria-label="Close planning panel"
+                    onClick={() => setPanelOpen(false)}
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <Icon name="ChevronRight" size={16} />
+                  </Button>
+                </div>
+              </div>
+              <div className="min-h-0 flex-1">
+                <PlanningPanel selection={panelSelection} snapshot={snapshot} />
+              </div>
+            </div>
+          </aside>
         </div>
       ) : null}
     </main>

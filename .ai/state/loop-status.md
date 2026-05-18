@@ -1,16 +1,16 @@
 # Current Loop Status
 
 **Current Loop**: task
-**Feature**: Planner-facing graph display layer
+**Feature**: Mobile planning graph workspace
 **Current Phase**: Complete
-**Started**: 2026-05-18T16:51:34+01:00
+**Started**: 2026-05-18T19:05:00+01:00
 
 **Blocking Issues**: none
 
 **Phase Gates:**
 - [x] Phase 0: Startup memory/state/context consulted
-- [x] Phase 1: Scope graph display-layer refinement
-- [x] Phase 2: Implement backend display projection
-- [x] Phase 3: Simplify frontend node rendering
-- [x] Phase 4: Verify backend and frontend
+- [x] Phase 1: Scope mobile planning workspace behavior
+- [x] Phase 2: Implement responsive graph/review split
+- [x] Phase 3: Preserve desktop sidebar behavior
+- [x] Phase 4: Verify frontend typecheck, targeted lint, and diff checks
 - [x] Phase 5: Review and checkpoint
