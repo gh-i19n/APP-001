@@ -1,0 +1,163 @@
+package org.i19n.eventorch.modules.event.interfaces;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class PlanEngineControllerIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private MockMvc mockMvc;
+
+    private static final UUID TEST_ORG_ID = UUID.randomUUID();
+    private static final UUID TEST_USER_ID = UUID.randomUUID();
+    private static final String TEST_EMAIL = "plan-engine-tester@example.com";
+
+    @BeforeEach
+    void setup() {
+        mockMvc = MockMvcBuilders
+            .webAppContextSetup(webApplicationContext)
+            .apply(springSecurity())
+            .build();
+    }
+
+    @Test
+    @DisplayName("generates a deterministic service plan with dependencies")
+    void shouldGenerateServicePlan() throws Exception {
+        String eventId = createEvent("Plan Engine Corporate Event", "CORPORATE_EVENT");
+
+        String body = """
+            {
+                "attendeeCount": 150,
+                "complexity": "STANDARD",
+                "includeBudgetEstimates": true
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("success"))
+            .andExpect(jsonPath("$.data.createdServices", greaterThan(0)))
+            .andExpect(jsonPath("$.data.createdDependencies", greaterThan(0)))
+            .andExpect(jsonPath("$.data.services[0].name").value("Venue & Site Readiness"))
+            .andExpect(jsonPath("$.data.services[0].budgetPlanned").value(120000));
+
+        mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()", greaterThan(0)));
+    }
+
+    @Test
+    @DisplayName("does not duplicate services or dependencies on repeated generation")
+    void shouldBeIdempotent() throws Exception {
+        String eventId = createEvent("Plan Engine Idempotent Event", "CONFERENCE");
+        String body = """
+            {
+                "attendeeCount": 80,
+                "complexity": "COMPREHENSIVE",
+                "includeBudgetEstimates": false
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.createdServices", greaterThan(0)))
+            .andExpect(jsonPath("$.data.createdDependencies", greaterThan(0)));
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.createdServices").value(0))
+            .andExpect(jsonPath("$.data.createdDependencies").value(0))
+            .andExpect(jsonPath("$.data.skippedServices", greaterThan(0)))
+            .andExpect(jsonPath("$.data.skippedDependencies", greaterThan(0)));
+    }
+
+    @Test
+    @DisplayName("rejects plan generation once the blueprint is locked")
+    void shouldRejectLockedEvent() throws Exception {
+        String eventId = createEvent("Plan Engine Locked Event", "CORPORATE_EVENT");
+        String transitionBody = """
+            {
+                "newStatus": "COORDINATION",
+                "reason": "Blueprint locked"
+            }
+            """;
+
+        mockMvc.perform(patch("/api/v1/events/" + eventId + "/status")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(transitionBody))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 50}"))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.message", containsString("Blueprint is locked")));
+    }
+
+    private org.springframework.test.web.servlet.request.RequestPostProcessor validJwt() {
+        return jwt().jwt(j -> j
+            .subject(TEST_USER_ID.toString())
+            .claim("organization_id", TEST_ORG_ID.toString())
+            .claim("email", TEST_EMAIL));
+    }
+
+    private String createEvent(String name, String eventType) throws Exception {
+        String body = """
+            {
+                "name": "%s",
+                "eventType": "%s"
+            }
+            """.formatted(name, eventType);
+
+        String response = mockMvc.perform(post("/api/v1/events")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        int idIdx = response.indexOf("\"id\":\"");
+        if (idIdx < 0) {
+            throw new IllegalStateException("Could not find 'id' in response: " + response);
+        }
+        int start = idIdx + 6;
+        int end = response.indexOf("\"", start);
+        return response.substring(start, end);
+    }
+}

@@ -1,88 +1,446 @@
 # Last Agent Output
 
-**Agent**: Claude Code (backend-implementer)
-**Status**: Complete — slice 1 in place, both gradle commands green
-**Date**: 2026-05-16T11:33:00+01:00
+**Agent**: Codex
+**Status**: Complete — Dynamic planning setup checklist
+**Date**: 2026-05-18T07:30:00+01:00
 
 ## Summary
 
-Built the first slice of the provider-invitation flow under `modules/invitation/`. Attaching
-a provider to a Service now creates a PENDING `ProviderInvitation`, the dev gateway logs the
-ready-to-paste curl, and `POST /api/v1/invitations/{token}/respond` flips the service via
-the existing state machine through domain events handled by `ServiceInvitationListener`.
+Replaced the planning overview's static setup checklist with a dynamic readiness model based on
+live planning state: blueprint basics, services, dependencies, budget, risks, and blueprint review.
+The checklist now reports loading/error states, blockers, skipped dependency checks when not
+applicable, and a primary next action with supporting blockers.
 
-## Verifications
-- `./gradlew compileJava` — BUILD SUCCESSFUL (only the pre-existing `GlobalExceptionHandler`
-  deprecation note; no new warnings).
-- `./gradlew test` — BUILD SUCCESSFUL, 33 tests, 0 failures (8 new in `invitation/domain/`).
+## Files Modified
 
-## Files created
-- `modules/invitation/domain/`: ProviderInvitation, InvitationStatus, MessagingChannel,
-  InvitationStatusStateMachine, MessagingGateway, OutboundInvitationMessage,
-  ProviderAcceptedEvent, ProviderDeclinedEvent, InvitationNotFoundException,
-  InvitationAlreadyRespondedException, InvalidInvitationTransitionException.
-- `modules/invitation/infrastructure/`: ProviderInvitationRepository, LoggingMessagingGateway.
-- `modules/invitation/application/`: ProviderInvitationService, InvitationDecision.
-- `modules/invitation/interfaces/`: ProviderInvitationController + `dto/RespondToInvitationRequest`.
-- `modules/event/application/ServiceInvitationListener` — AFTER_COMMIT listener bridging back to Service.
-- `modules/event/domain/CannotAcceptWithoutProviderException`.
-- `shared/config/ClockConfiguration` — injectable `Clock`.
-- `db/migration/V7__provider_invitations.sql` — schema + partial unique index for pending pair.
-- 2 test files under `test/.../invitation/domain/`.
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-setup-checklist.tsx`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
 
-## Files modified
-- `event/domain/Service.java`: added `acceptProvider(machine)` and `declineProvider()` domain methods.
-- `event/application/ServiceService.java`: dependencies expanded with `ProviderRepository` and
-  `ProviderInvitationService`; `createService` and `updateService` now send/cancel invites.
-- `shared/error/GlobalExceptionHandler.java`: 4 new handlers (one line each via the helper).
-- `shared/infrastructure/SecurityConfiguration.java`: permit anonymous POST to respond endpoint.
-- `application.yaml`: bound `eventorch.messaging.gateway` (default `logging`) and `eventorch.invitations.ttl` (default `PT72H`).
+## Verification
 
-## Conservative calls
-1. **Spring Boot 4 ships Jackson 3 (tools.jackson) as the default `ObjectMapper`**; the bean
-   resolved by Spring is `tools.jackson.databind.json.JsonMapper`. The spec asked to "use Jackson —
-   ObjectMapper already a bean somewhere". Rather than wiring through that bean, the
-   `LoggingMessagingGateway` builds its own local Jackson 3 mapper. Smaller dependency surface,
-   no risk of fighting whichever Jackson version some other adapter wants later.
-2. **`provider_invitations` partial pending index is UNIQUE**, not plain. Spec said
-   `CREATE INDEX`; I tightened it to `CREATE UNIQUE INDEX ... WHERE status='PENDING'`. The
-   application already treats one-PENDING-per-(service,provider) as an invariant — DB-level
-   enforcement matches intent and prevents drift if a future code path misses the cancel.
-3. **`@TransactionalEventListener` methods carry `@Transactional(propagation=REQUIRES_NEW)`**.
-   Spring 7 rejects vanilla `@Transactional` on AFTER_COMMIT listeners; `REQUIRES_NEW` matches
-   the existing pattern for "this is a fresh write that survives or fails on its own."
-4. **No expiry sweep scheduler in slice 1**. `findByExpiresAtBeforeAndStatus` repository method
-   is in place; `ProviderInvitation.expire(machine)` is in place; just no `@Scheduled` component.
-   Spec called this out explicitly as "future expiry job".
-
-## Happy-path trace
-1. Operator POSTs `/api/v1/events/{id}/services` with `providerId` set.
-2. `ServiceService.createService` saves the `Service`, then looks up the `Provider` by tenant,
-   calls `invitationService.invite(...)`.
-3. `ProviderInvitationService.invite(...)` saves a PENDING row, calls the gateway.
-4. `LoggingMessagingGateway` logs the structured INFO line, appends to `var/dev-messages.jsonl`,
-   and logs two ready-to-paste curls.
-5. Operator copies the ACCEPTED curl and hits `POST /api/v1/invitations/{token}/respond`.
-6. `ProviderInvitationService.respond(...)` checks PENDING, calls `invitation.respond(...)`,
-   publishes `ProviderAcceptedEvent`.
-7. `ServiceInvitationListener.onAccepted` fires AFTER_COMMIT, calls `service.acceptProvider(...)`,
-   service moves NOT_ASSIGNED → ASSIGNED.
-
-## Next step
-Slice 2: expiry sweep (`@Scheduled` + sweep service), WhatsApp adapter, audit log of
-invitation lifecycle events, frontend flow.
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed planning files — passed.
+- Readiness checklist reviewed; this change has no API, auth, persistence, or deployment surface.
 
 ---
 
 **Agent**: Codex
-**Status**: Product/server trajectory analysis only — no code changes
-**Date**: 2026-05-17T12:03:11+01:00
+**Status**: Started — Dynamic planning setup checklist
+**Date**: 2026-05-18T07:15:00+01:00
+
+## Current Prompt Intent
+
+Audit and fix the planning overview setup checklist so it accurately reflects the live
+application state and improve the checklist UI/UX without adding dependencies.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Stale IntelliJ backend process cleared
+**Date**: 2026-05-18T07:10:00+01:00
 
 ## Summary
 
-Reviewed the server implementation against the Eventorch product thesis: planning,
-coordination, execution, with Planning expected to behave as a Service Plan Engine.
-Conclusion: backend nouns and lifecycle are aligned with the direction, but Planning is still
-mostly manual blueprint CRUD. It needs template-driven service-plan generation, richer event
-intent capture, derived dependency/risk/approval/readiness logic, and a vendor-ready plan
-summary before it satisfies the market positioning.
+Confirmed the pasted command was still using an old IntelliJ-built classpath containing removed
+Actuator, AMQP, Redis Session, OpenTelemetry, WebSocket, Prometheus, and Modulith runtime jars.
+Gradle's current `runtimeClasspath` no longer contains AMQP, Redis Session, or Actuator. Stopped
+the stale Eventorch process and verified a fresh `./gradlew bootRun` starts without RabbitMQ or
+Redis health checks.
+
+## Verification
+
+- `./gradlew dependencyInsight --dependency spring-boot-starter-amqp --configuration runtimeClasspath` — no dependency found.
+- `./gradlew dependencyInsight --dependency spring-boot-starter-session-data-redis --configuration runtimeClasspath` — no dependency found.
+- `./gradlew dependencyInsight --dependency spring-boot-starter-actuator --configuration runtimeClasspath` — no dependency found.
+- `./gradlew bootRun` — started without RabbitMQ/Redis health checks.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Minimal dev server configuration cleanup
+**Date**: 2026-05-18T06:57:00+01:00
+
+## Summary
+
+Simplified the backend dev runtime by removing infrastructure and observability dependencies
+that are not needed to run the app locally. Compose now starts only PostgreSQL. The application
+YAML no longer contains Redis, RabbitMQ, actuator/management, OTLP, custom logging, or redundant
+springdoc path configuration. Security no longer permits removed actuator/websocket routes.
+
+## Files Modified
+
+- `server/build.gradle.kts`
+- `server/compose.yaml`
+- `server/src/main/resources/application.yaml`
+- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+
+## Verification
+
+- `./gradlew compileJava` — passed.
+- `./gradlew test` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Minimal dev server configuration cleanup
+**Date**: 2026-05-18T06:55:00+01:00
+
+## Current Prompt Intent
+
+Simplify the Spring Boot server setup for local development by removing unneeded infrastructure
+configuration/dependencies such as Redis and RabbitMQ while preserving the minimum app runtime.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Actuator Rabbit/Redis health trigger lookup
+**Date**: 2026-05-18T06:47:55+01:00
+
+## Summary
+
+The latest log happens after successful startup when Actuator health is evaluated. The repo
+currently exposes `/actuator/health` in `server/src/main/resources/application.yaml` and permits
+it in `SecurityConfiguration`. The live Java process still includes AMQP and Redis Session
+starter jars on its classpath, although the current `server/build.gradle.kts` has those dependency
+lines commented out, so the running process is stale relative to the source tree.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Actuator Rabbit/Redis health trigger lookup
+**Date**: 2026-05-18T06:47:55+01:00
+
+## Current Prompt Intent
+
+Explain why RabbitMQ and Redis health checks fire after successful app startup, using the exact
+repository files involved.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Redis/Rabbit health config lookup
+**Date**: 2026-05-18T06:38:09+01:00
+
+## Summary
+
+Identified the source of the RabbitMQ and Redis health-check failures. The active trigger is
+`server/build.gradle.kts`, where AMQP and Redis Session starters are on the runtime classpath.
+Spring Boot auto-configures their health indicators and defaults to localhost because the
+Redis/Rabbit properties in `server/src/main/resources/application.yaml` are commented out.
+The matching services are also commented out in `server/compose.yaml`.
+
+## Files Inspected
+
+- `server/build.gradle.kts`
+- `server/src/main/resources/application.yaml`
+- `server/compose.yaml`
+
+---
+
+**Agent**: Codex
+**Status**: Started — Redis/Rabbit health config lookup
+**Date**: 2026-05-18T06:38:09+01:00
+
+## Current Prompt Intent
+
+Identify the file responsible for Spring Boot RabbitMQ and Redis health checks failing with
+connection refused on localhost.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Planning overview attendance fix
+**Date**: 2026-05-17T16:50:18+01:00
+
+## Current Prompt Intent
+
+Fix the planning overview so attendee count is not the hardcoded demo fallback. Derive it from
+real event content when possible and hide it when unknown.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning overview attendance fix
+**Date**: 2026-05-17T16:51:58+01:00
+
+## Summary
+
+Removed the hardcoded demo attendance behavior from the planning overview. The planner blueprint
+mapper now extracts attendance from the saved event description/prompt when present; otherwise
+attendance remains a fallback field and is hidden in the overview. The Plan Engine generator also
+starts with a blank attendee field when attendance is unknown instead of pre-filling `420`.
+
+## Files Modified
+
+- `client/apps/eventorch-app/src/modules/events/_views/orchestration-dashboard/mapper.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for the changed planning files — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Events SearchInput cleanup
+**Date**: 2026-05-17T16:32:25+01:00
+
+## Current Prompt Intent
+
+Replace the duplicated raw event search input with the shared `SearchInput` component while
+preserving event search and pagination reset behavior.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Events SearchInput cleanup
+**Date**: 2026-05-17T16:33:59+01:00
+
+## Summary
+
+Replaced the events list's duplicated raw search `Input` with the shared `SearchInput`
+component and preserved pagination reset on search changes.
+
+## Files Modified
+
+- `client/apps/eventorch-app/src/modules/events/_views/event-list.tsx`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `event-list.tsx` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Plan Engine generator visual alignment
+**Date**: 2026-05-17T16:21:30+01:00
+
+## Current Prompt Intent
+
+Redesign `PlanEngineGenerator` so it follows the cleaner `LifecycleRail` visual hierarchy:
+border-led sections, transparent background, and reduced card weight while preserving behavior.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine generator visual alignment
+**Date**: 2026-05-17T16:23:21+01:00
+
+## Summary
+
+Redesigned `PlanEngineGenerator` to use the same cleaner hierarchy as `LifecycleRail`: a
+transparent bordered section, bordered header row, bordered control cells, and a separated
+summary region. Behavior is unchanged.
+
+## Files Modified
+
+- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `plan-engine-generator.tsx` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine backend slice 1
+**Date**: 2026-05-17T14:12:21+01:00
+
+## Summary
+
+Implemented a deterministic Plan Engine backend slice inside `modules/event`. The new endpoint
+`POST /api/v1/events/{eventId}/plan-engine/generate` accepts attendee count, complexity, and
+budget-estimate preference, then materializes missing services and template dependencies using
+the existing `services` and `service_dependencies` tables.
+
+## Files Created
+
+- `event/application/PlanEngineService`
+- `event/application/PlanTemplateCatalog`
+- `event/application/GeneratePlanCommand`
+- `event/application/PlanComplexity`
+- `event/application/PlanGeneratedService`
+- `event/application/PlanGeneratedDependency`
+- `event/application/PlanGenerationResult`
+- `event/application/PlanServiceTemplate`
+- `event/application/PlanDependencyTemplate`
+- `event/interfaces/PlanEngineController`
+- `event/interfaces/dto/GeneratePlanRequest`
+- `event/interfaces/dto/PlanGenerationResponse`
+- `event/interfaces/dto/PlanGeneratedServiceResponse`
+- `event/interfaces/dto/PlanGeneratedDependencyResponse`
+- `test/.../PlanEngineControllerIntegrationTest`
+
+## Files Modified
+
+- `ServiceDependencyRepository`: added event-scoped dependency lookup for idempotency.
+- `DependencyController`: imports `CreateDependencyCommand` from the application layer.
+- `CreateDependencyCommand`: restored to application-layer ownership.
+- `.ai/context/systems.md`: added Plan Engine inventory row.
+- `.ai/memory/decisions.md`: added ADR-002.
+
+## Verification
+
+- `./gradlew compileJava` — BUILD SUCCESSFUL.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — BUILD SUCCESSFUL.
+- `./gradlew test` — BUILD SUCCESSFUL.
+
+## Conservative Calls
+
+1. Kept templates in code for slice 1 to avoid schema churn before the product shape is proven.
+2. Reused the existing event bounded context because the plan engine currently materializes
+   `Service` and `ServiceDependency` records, not a distinct aggregate.
+3. Generation is name-idempotent for service templates and event-scoped-idempotent for dependencies.
+
+## Next Step
+
+Plan Engine slice 2: add a frontend generation/review flow and richer plan-readiness output
+that combines generated services, dependencies, risks, budget summary, and blueprint review.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine frontend wiring
+**Date**: 2026-05-17T14:32:12+01:00
+
+## Current Prompt Intent
+
+Wire the completed backend Plan Engine endpoint into the frontend using existing Eventorch
+frontend patterns: `HttpAdapter`, feature services/hooks, query invalidation, and token-backed UI.
+
+## Summary
+
+Added a Plan Engine generator panel to the planning overview. It lets planners enter attendee
+count, choose complexity, toggle budget estimates, call the backend generator, and see a created
+vs skipped summary. The mutation invalidates event blueprint, services, dependencies, budget,
+and risk queries so the rest of the planning UI refreshes after generation.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/services/plan-engine.service.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-plan-engine.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-summary.tsx`
+
+## Files Modified
+
+- `client/apps/eventorch-app/src/lib/tools/dependencies.ts`
+- `client/apps/eventorch-app/src/lib/http/query-keys.ts`
+- `client/apps/eventorch-app/src/modules/events/types/orchestration.ts`
+- `client/apps/eventorch-app/src/modules/events/index.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+- `.ai/context/systems.md`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed frontend files — passed.
+- Full `pnpm --filter eventorch lint` still fails on the pre-existing
+  `app/api/auth/session/route.ts` unused-import warnings already tracked in known issues.
+
+---
+
+**Agent**: Codex
+**Status**: Bugfix note — Plan Engine request failure diagnosed
+**Date**: 2026-05-17T14:59:05+01:00
+
+## Summary
+
+The Plan Engine UI error was caused by the frontend failing before a Spring controller could
+handle the request. The frontend uses `NEXT_PUBLIC_API_URL` or `http://localhost:8080`; repeated
+health checks showed `localhost:8080` refusing connections intermittently. Starting `./gradlew
+bootRun` failed because port `8080` was already in use, which indicates a conflicting/stale
+backend process rather than a missing frontend endpoint call.
+
+## Change
+
+Updated the Plan Engine UI error mapping so Axios network failures now say the API server is
+unreachable instead of the generic plan-generation message.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `plan-engine-generator.tsx` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Started — prompt-first event creation journey
+**Date**: 2026-05-17T16:03:47+01:00
+
+## Current Prompt Intent
+
+Change the authenticated events landing experience so users describe an event in a Codex-like
+prompt interface. The frontend will heuristically extract event details, create the event,
+call Plan Engine, and route into the generated planning workspace.
+
+---
+
+**Agent**: Codex
+**Status**: Bugfix update — Plan Engine error messages made actionable
+**Date**: 2026-05-17T15:01:52+01:00
+
+## Summary
+
+Updated the Plan Engine UI to distinguish Axios response failures:
+
+- `401/403`: session cannot authorize the request.
+- `404`: backend does not expose the Plan Engine endpoint, usually stale backend process.
+- `422`: display the backend validation/business message, such as locked blueprint.
+- network timeout/refusal: API server unreachable.
+
+This should reveal the actual failure cause in the UI instead of always showing the generic
+plan-generation error.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `plan-engine-generator.tsx` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — prompt-first event creation journey
+**Date**: 2026-05-17T16:08:38+01:00
+
+## Summary
+
+Changed the authenticated events landing page into a prompt-first creation flow. Users can now
+describe the event in a Codex-style prompt composer; the frontend extracts event creation inputs,
+creates the event through `EventsService`, calls Plan Engine through `PlanEngineService`, and
+routes into `/events/{eventId}/planning`.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/_views/event-prompt-composer.tsx`
+- `client/apps/eventorch-app/src/modules/events/lib/prompt-event-parser.ts`
+
+## Files Modified
+
+- `client/apps/eventorch-app/src/modules/events/_views/event-list.tsx`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for the changed event landing files — passed.

@@ -1,40 +1,31 @@
 # Current Feature Context
 
-**Feature Name**: Provider Invitation — Backend Slice 1
-**Status**: Building (Backend Implementer)
-**Started**: 2026-05-16T00:00:00+01:00
+**Feature Name**: Dynamic planning setup checklist
+**Status**: Complete
+**Started**: 2026-05-18T06:38:09+01:00
 
 ## Goal
 
-Attaching a provider to a Service triggers a (simulated) invitation; provider accept/decline
-flips the Service status via the existing state machine. Swappable `MessagingGateway` so the
-WhatsApp adapter can be plugged in later without touching the workflow.
+Make the planning overview setup checklist accurate, dynamic, and clearer to use.
 
 ## Scope
 
-- New module `modules/invitation/` (domain, application, infrastructure, interfaces).
-- Hooks: `ServiceService.createService` / `updateService` send invites.
-- Public token-based endpoint: `POST /api/v1/invitations/{token}/respond`.
-- New aggregate `ProviderInvitation` with its own state machine.
-- New Flyway migration `V7__provider_invitations.sql`.
-- `LoggingMessagingGateway` is the default dev adapter (file + curl logs).
-- `Service.acceptProvider(...)` and `Service.declineProvider()` domain methods.
-- `ProviderAcceptedEvent` / `ProviderDeclinedEvent` published; listener applies to Service.
+- Inspect the current planning overview checklist logic and underlying orchestration data.
+- Replace static/demo checklist conditions with state derived from the real event blueprint,
+  services, dependencies, budget, risks, and review state.
+- Improve the checklist UI/UX using existing token-backed UI primitives and feature components.
+- Verify TypeScript and targeted lint for changed frontend files.
 
 ## Acceptance Criteria
 
-- [ ] Creating a service with provider attached creates a PENDING `ProviderInvitation` row.
-- [ ] LoggingMessagingGateway writes structured INFO log + JSONL line + ready curl.
-- [ ] `POST /api/v1/invitations/{token}/respond` accepts {decision: ACCEPTED|DECLINED}.
-- [ ] On ACCEPTED, Service transitions NOT_ASSIGNED → ASSIGNED via the existing state machine.
-- [ ] On DECLINED, Service clears providerId/providerName, stays NOT_ASSIGNED.
-- [ ] Concurrent responses are protected by `@Version` on the invitation aggregate.
-- [ ] `./gradlew compileJava` passes with no new warnings.
-- [ ] `./gradlew test` passes.
+- [x] Checklist status is derived from real planning state.
+- [x] Checklist explains blockers and next actions clearly.
+- [x] UI is cleaner and more scannable without adding dependencies.
+- [x] Frontend verification passes.
 
-## Held over (intentional)
+## Outcome
 
-- Expiry sweep job — repo method shape is added (`findByExpiresAtBeforeAndStatus`)
-  but no scheduled component yet (out of slice 1 scope).
-- WhatsApp adapter — interface in place, only the LOGGING adapter is implemented.
-- Audit log of invitation events beyond domain events — out of slice 1.
+Added a dynamic setup readiness checklist to the planning overview. It now derives status from
+the event blueprint, services, dependencies, budget, risks, and blueprint review query state
+instead of the old planner blueprint fallback/demo fields. The overview also shows a primary
+next action and supporting blockers based on the same checklist state.

@@ -16,6 +16,7 @@ Last updated: 2026-05-17
 | Authentication & Identity | `organization` | Implemented | `User`, `Organization`, `RefreshToken`, registration controller, JWT-based login |
 | Event Orchestration (core) | `event` | Implemented | `Event`, `EventLifecycleStateMachine`, `EventType`, `EventStatus`, `Priority`, `EventService` |
 | Service Planning | `event` | Implemented | `Service`, `ServiceStatus`, `ServiceStatusStateMachine`, `ServiceTiming`, `ServiceDeliverable`, `DeliverableStatus`, `ServiceService` |
+| Plan Engine | `event` | Implemented (backend slice 1) | `PlanEngineService`, `PlanTemplateCatalog`, `PlanEngineController` — deterministic service/dependency generation from event type and planning intent |
 | Dependency Management | `event` | Implemented | `ServiceDependency`, `DependencyType`, `BlockPropagation`, `CircularDependencyException`, `DependencyService` |
 | Budget Tracking | `event` | Implemented | `BudgetService`, `BudgetController` |
 | Blueprint Review | `event` | Implemented | `BlueprintReviewItem`, `BlueprintReviewService`, `BlueprintReviewController` |
@@ -56,6 +57,7 @@ Last updated: 2026-05-17
 |---|---|
 | Auth | `login`, `register`, `forgot-password`, `reset-password`, `input-otp-card` |
 | Event Planning | `events/_views/planning` |
+| Plan Engine UI | `events/_views/planning/plan-engine-generator.tsx` |
 | Event Coordination | `events/_views/coordination` |
 | Event Execution | `events/_views/execution` |
 | Dependencies | `events/_views/dependencies` |

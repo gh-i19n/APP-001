@@ -46,6 +46,18 @@ const formatDateRange = (
 const isPresent = (value: string | null | undefined): value is string =>
   Boolean(value?.trim());
 
+const extractExpectedAttendance = (
+  description: string | null | undefined
+): number | null => {
+  const match = description?.match(
+    /(\d{1,6})\s*(attendees|guests|people|participants|delegates|pax)\b/i
+  );
+  if (!match?.[1]) return null;
+
+  const count = Number(match[1]);
+  return Number.isFinite(count) && count > 0 ? count : null;
+};
+
 export function buildPlannerBlueprint(
   source?: PlannerEventSource
 ): EventBlueprint {
@@ -77,12 +89,15 @@ export function buildPlannerBlueprint(
   const venue = source.detail?.venueName;
   const eventType = event.eventType;
   const totalServices = event.totalServices;
+  const expectedAttendance = extractExpectedAttendance(
+    source.detail?.description
+  );
 
   if (!eventType) fallbackFields.add('category');
   if (!dateRange) fallbackFields.add('dateRange');
   if (!isPresent(venue)) fallbackFields.add('venue');
   fallbackFields.add('organizer');
-  fallbackFields.add('expectedAttendance');
+  if (expectedAttendance === null) fallbackFields.add('expectedAttendance');
   fallbackFields.add('budget');
   fallbackFields.add('plannedSpend');
   if (totalServices <= 0) fallbackFields.add('targetServices');
@@ -95,6 +110,8 @@ export function buildPlannerBlueprint(
     category: eventType ? eventTypeLabels[eventType] : eventBlueprint.category,
     dateRange: dateRange ?? eventBlueprint.dateRange,
     venue: isPresent(venue) ? venue : eventBlueprint.venue,
+    expectedAttendance:
+      expectedAttendance ?? eventBlueprint.expectedAttendance,
     targetServices:
       totalServices > 0 ? totalServices : eventBlueprint.targetServices,
     totalServices:

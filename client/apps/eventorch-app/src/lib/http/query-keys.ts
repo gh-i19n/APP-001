@@ -29,6 +29,8 @@ export const queryKeyRegistry = {
       ['planning', eventId, 'deliverables'] as const,
     reviewItems: (eventId: string) =>
       ['planning', eventId, 'review'] as const,
+    planEngine: (eventId: string) =>
+      ['planning', eventId, 'plan-engine'] as const,
   },
 
   providers: {

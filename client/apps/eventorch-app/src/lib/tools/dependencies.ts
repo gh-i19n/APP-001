@@ -6,6 +6,7 @@ import { MockBlueprintService } from '@/modules/events/services/mock-blueprint.s
 import { ProvidersService } from '@/modules/events/services/providers.service';
 import { ServicesService } from '@/modules/events/services/services.service';
 import { DependenciesService } from '@/modules/events/services/dependencies.service';
+import { PlanEngineService } from '@/modules/events/services/plan-engine.service';
 import { PlanningBudgetService } from '@/modules/events/services/planning-budget.service';
 import { RisksService } from '@/modules/events/services/risks.service';
 import { ReviewService } from '@/modules/events/services/review.service';
@@ -18,6 +19,7 @@ const dependencies = {
   PROVIDERS_SERVICE: Symbol('ProvidersService'),
   SERVICES_SERVICE: Symbol('ServicesService'),
   DEPENDENCIES_SERVICE: Symbol('DependenciesService'),
+  PLAN_ENGINE_SERVICE: Symbol('PlanEngineService'),
   PLANNING_BUDGET_SERVICE: Symbol('PlanningBudgetService'),
   RISKS_SERVICE: Symbol('RisksService'),
   REVIEW_SERVICE: Symbol('ReviewService'),
@@ -30,6 +32,7 @@ const mockBlueprintService = new MockBlueprintService();
 const providersService = new ProvidersService(httpAdapter);
 const servicesService = new ServicesService(httpAdapter);
 const dependenciesService = new DependenciesService(httpAdapter);
+const planEngineService = new PlanEngineService(httpAdapter);
 const planningBudgetService = new PlanningBudgetService(httpAdapter);
 const risksService = new RisksService(httpAdapter);
 const reviewService = new ReviewService(httpAdapter);
@@ -55,6 +58,7 @@ container.add(dependencies.MOCK_BLUEPRINT_SERVICE, mockBlueprintService);
 container.add(dependencies.PROVIDERS_SERVICE, providersService);
 container.add(dependencies.SERVICES_SERVICE, servicesService);
 container.add(dependencies.DEPENDENCIES_SERVICE, dependenciesService);
+container.add(dependencies.PLAN_ENGINE_SERVICE, planEngineService);
 container.add(dependencies.PLANNING_BUDGET_SERVICE, planningBudgetService);
 container.add(dependencies.RISKS_SERVICE, risksService);
 container.add(dependencies.REVIEW_SERVICE, reviewService);

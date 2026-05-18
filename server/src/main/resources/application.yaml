@@ -21,50 +21,11 @@ spring:
     locations: classpath:db/migration
     schemas: eventorch
     default-schema: eventorch
-  data:
-    redis:
-      host: ${SPRING_DATA_REDIS_HOST:localhost}
-      port: 6379
-  rabbitmq:
-    host: ${SPRING_RABBITMQ_HOST:localhost}
-    port: 5672
-    username: ${SPRING_RABBITMQ_USERNAME:eventorch}
-    password: ${SPRING_RABBITMQ_PASSWORD:eventorch_dev}
-    listener:
-      simple:
-        retry:
-          enabled: true
-          initial-interval: 1000
-          multiplier: 2
-          max-retries: 3
   modulith:
     detection-strategy: explicitly-annotated
 
 server:
   port: 8080
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  otlp:
-    metrics:
-      export:
-        enabled: false
-
-springdoc:
-  api-docs:
-    path: /api-docs
-  swagger-ui:
-    path: /swagger-ui.html
-
-logging:
-  level:
-    root: ${LOG_LEVEL:INFO}
-    org.i19n.eventorch: DEBUG
-  pattern:
-    console: '{"timestamp":"%d{ISO8601}","level":"%level","logger":"%logger","message":"%msg","correlationId":"%X{correlationId}"}%n'
 
 jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
@@ -72,7 +33,5 @@ jwt:
   refresh-token-duration: P7D
 
 eventorch:
-  messaging:
-    gateway: ${EVENTORCH_MESSAGING_GATEWAY:logging}
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}

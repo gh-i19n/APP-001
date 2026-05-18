@@ -13,5 +13,11 @@ public interface ServiceDependencyRepository extends JpaRepository<ServiceDepend
 
     Optional<ServiceDependency> findByUpstreamServiceIdAndDownstreamServiceId(UUID upstreamId, UUID downstreamId);
 
+    Optional<ServiceDependency> findByEventIdAndUpstreamServiceIdAndDownstreamServiceId(
+        UUID eventId,
+        UUID upstreamId,
+        UUID downstreamId
+    );
+
     void deleteByUpstreamServiceIdOrDownstreamServiceId(UUID upstreamId, UUID downstreamId);
 }

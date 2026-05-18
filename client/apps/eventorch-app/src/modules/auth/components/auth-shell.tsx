@@ -29,7 +29,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
 
-          <div className="flex items-start justify-center overflow-y-auto px-6 py-12">
+          <div className="flex items-center justify-center overflow-y-auto px-6 py-12">
             {children}
           </div>
         </section>
