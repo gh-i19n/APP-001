@@ -4,5 +4,5 @@ public enum PlanningWarningSeverity {
 
     INFO,
     WARNING,
-    BLOCKER
+    CRITICAL
 }

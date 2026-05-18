@@ -1,6 +1,115 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Planner dependency copy refinement
+**Date**: 2026-05-18T17:05:37+01:00
+
+## Summary
+
+Changed graph node dependency count copy from graph terminology (`in / out`) to planner-facing
+language: `Waiting for N` and `Needed by N`.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `service-graph-node.tsx` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planner-facing graph display layer
+**Date**: 2026-05-18T16:55:49+01:00
+
+## Summary
+
+Added backend-owned planner-facing `display` fields to service and graph snapshots, with label,
+tone, summary, and action. Simplified graph nodes to show only service name, display status,
+short action/summary, and dependency/blocker counts instead of raw assignment/confirmation/execution
+badges. Sidebar service rows now use display labels and summaries while preserving detailed blocker
+actions.
+
+## Verification
+
+- `./gradlew compileJava` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed graph/type files — passed.
+- `rg` check on graph node/sidebar for raw system-state labels — no matches.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Planner-facing graph display layer
+**Date**: 2026-05-18T16:51:34+01:00
+
+## Summary
+
+Started the next refinement after the service-ready contract change: add backend-owned
+planner-facing display fields and simplify graph nodes so users see one operational status and one
+short action instead of raw internal state labels.
+
+## Next Step
+
+Add display projection fields to the snapshot model/DTO, then update graph node rendering.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning Snapshot service-ready semantics
+**Date**: 2026-05-18T16:38:02+01:00
+
+## Summary
+
+Refactored the Planning Snapshot contract and graph UI from ambiguous `vendorReady` readiness to
+service-ready planning semantics. Backend snapshots now expose `serviceReadyPercentage`,
+`serviceReadyServices`, per-service `serviceReady`, assignment/confirmation/execution labels,
+blocked reason/action records, warning actions, and graph edge labels. Frontend graph/sidebar copy
+and types now render Service-ready language and actionable blocker details.
+
+## Verification
+
+- `./gradlew compileJava` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed graph/type files from `client/apps/eventorch-app` — passed.
+- `rg` check for old `vendorReady` / `Vendor-ready` planning snapshot references — no matches.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Started — Planning Snapshot service-ready semantics
+**Date**: 2026-05-18T16:31:45+01:00
+
+## Summary
+
+Started a scoped fullstack refactor to retire ambiguous `vendorReady` planning semantics in favor
+of `serviceReady`, while adding explicit service-state labels and actionable blocker details to the
+Planning Snapshot contract and graph UI.
+
+## Next Step
+
+Update backend snapshot DTO/view/service first, then align frontend types and graph/sidebar copy.
+
+---
+
+**Agent**: Codex
+**Status**: Analysis — Planning Snapshot Contract gap review
+**Date**: 2026-05-18T10:25:00+01:00
+
+## Summary
+
+Reviewed the current backend and frontend Planning Snapshot implementation against the proposed
+authoritative Planning Snapshot Contract. Confirmed the core snapshot and snapshot-returning
+mutations already exist, but identified gaps around state separation, actionable blocker details,
+frontend-derived graph layout/counts, and a warning severity mismatch (`BLOCKER` backend vs
+`CRITICAL` frontend type).
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Planning graph canvas correction
 **Date**: 2026-05-18T10:15:00+01:00
 

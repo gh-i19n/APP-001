@@ -49,9 +49,14 @@ public record PlanningSnapshotResponse(
         ServiceStatus status,
         boolean vendorRequired,
         boolean vendorAssigned,
-        boolean vendorReady,
+        boolean serviceReady,
         boolean blocked,
-        int priority
+        int priority,
+        String assignmentStatus,
+        String confirmationStatus,
+        String executionStatus,
+        List<BlockedReason> blockedReasons,
+        Display display
     ) {
         private static ServiceNode from(PlanningSnapshotView.ServiceNode node) {
             return new ServiceNode(
@@ -61,9 +66,14 @@ public record PlanningSnapshotResponse(
                 node.getStatus(),
                 node.isVendorRequired(),
                 node.isVendorAssigned(),
-                node.isVendorReady(),
+                node.isServiceReady(),
                 node.isBlocked(),
-                node.getPriority()
+                node.getPriority(),
+                node.getAssignmentStatus(),
+                node.getConfirmationStatus(),
+                node.getExecutionStatus(),
+                node.getBlockedReasons().stream().map(BlockedReason::from).toList(),
+                Display.from(node.getDisplay())
             );
         }
     }
@@ -93,17 +103,17 @@ public record PlanningSnapshotResponse(
     }
 
     public record Readiness(
-        int vendorReadyPercentage,
+        int serviceReadyPercentage,
         int totalServices,
-        int vendorReadyServices,
+        int serviceReadyServices,
         int blockedServices,
         boolean graphValid
     ) {
         private static Readiness from(PlanningSnapshotView.Readiness readiness) {
             return new Readiness(
-                readiness.getVendorReadyPercentage(),
+                readiness.getServiceReadyPercentage(),
                 readiness.getTotalServices(),
-                readiness.getVendorReadyServices(),
+                readiness.getServiceReadyServices(),
                 readiness.getBlockedServices(),
                 readiness.isGraphValid()
             );
@@ -114,14 +124,50 @@ public record PlanningSnapshotResponse(
         PlanningWarningSeverity severity,
         String message,
         UUID serviceId,
-        UUID dependencyId
+        UUID dependencyId,
+        String action
     ) {
         private static PlanningWarning from(PlanningSnapshotView.PlanningWarning warning) {
             return new PlanningWarning(
                 warning.getSeverity(),
                 warning.getMessage(),
                 warning.getServiceId(),
-                warning.getDependencyId()
+                warning.getDependencyId(),
+                warning.getAction()
+            );
+        }
+    }
+
+    public record BlockedReason(
+        UUID dependencyId,
+        UUID sourceServiceId,
+        String sourceServiceName,
+        String reason,
+        String action
+    ) {
+        private static BlockedReason from(PlanningSnapshotView.BlockedReason reason) {
+            return new BlockedReason(
+                reason.getDependencyId(),
+                reason.getSourceServiceId(),
+                reason.getSourceServiceName(),
+                reason.getReason(),
+                reason.getAction()
+            );
+        }
+    }
+
+    public record Display(
+        String label,
+        String tone,
+        String summary,
+        String action
+    ) {
+        private static Display from(PlanningSnapshotView.Display display) {
+            return new Display(
+                display.getLabel(),
+                display.getTone(),
+                display.getSummary(),
+                display.getAction()
             );
         }
     }
@@ -142,18 +188,28 @@ public record PlanningSnapshotResponse(
         UUID id,
         String label,
         ServiceStatus status,
-        boolean vendorReady,
+        boolean serviceReady,
         boolean blocked,
-        int priority
+        int priority,
+        String assignmentStatus,
+        String confirmationStatus,
+        String executionStatus,
+        List<String> badges,
+        Display display
     ) {
         private static GraphNode from(PlanningSnapshotView.GraphNode node) {
             return new GraphNode(
                 node.getId(),
                 node.getLabel(),
                 node.getStatus(),
-                node.isVendorReady(),
+                node.isServiceReady(),
                 node.isBlocked(),
-                node.getPriority()
+                node.getPriority(),
+                node.getAssignmentStatus(),
+                node.getConfirmationStatus(),
+                node.getExecutionStatus(),
+                node.getBadges(),
+                Display.from(node.getDisplay())
             );
         }
     }
@@ -163,6 +219,7 @@ public record PlanningSnapshotResponse(
         UUID source,
         UUID target,
         DependencyType type,
+        String label,
         String reason,
         boolean critical
     ) {
@@ -172,6 +229,7 @@ public record PlanningSnapshotResponse(
                 edge.getSource(),
                 edge.getTarget(),
                 edge.getType(),
+                edge.getLabel(),
                 edge.getReason(),
                 edge.isCritical()
             );

@@ -1,35 +1,32 @@
 # Current Feature Context
 
-**Feature Name**: Planning Graph Frontend wiring
+**Feature Name**: Planner-facing graph display layer
 **Status**: Complete
-**Started**: 2026-05-18T09:15:00+01:00
+**Started**: 2026-05-18T16:51:34+01:00
 
 ## Goal
 
-Wire the frontend planning workspace to the backend-owned Planning Snapshot and render the service
-dependency graph with React Flow while keeping graph and plan views synchronized through one
-canonical backend state.
+Add a planner-facing display layer to the Planning Snapshot so graph nodes show calm operational
+language instead of raw assignment/confirmation/execution state labels.
 
 ## Scope
 
-- Add/verify React Flow dependency for the Eventorch app.
-- Add frontend types, service wrapper, query key, and hook for the Planning Snapshot endpoint.
-- Render snapshot graph nodes/edges through React Flow.
-- Route graph mutations through planning command endpoints and update the shared snapshot cache.
-- Keep plan table/checklist/graph views reading from the same snapshot where practical in this slice.
+- Add display label/tone/summary/action data to service snapshots and graph nodes.
+- Keep precise assignment/confirmation/execution fields available for logic and detail panels.
+- Simplify React Flow service nodes to show service name, one display status, and one short action.
+- Keep detailed blocker information in the sidebar/details area.
+- Verify backend tests, frontend typecheck, and targeted lint.
 
 ## Acceptance Criteria
 
-- [ ] Planning snapshot is consumed through `HttpAdapter` service wrappers and TanStack Query.
-- [ ] React Flow graph renders backend snapshot nodes and edges without owning canonical graph state.
-- [ ] Adding/removing dependencies from graph uses backend planning command endpoints.
-- [ ] Returned snapshot updates both graph and plan-facing UI projections.
-- [ ] Loading, empty, error, and warning states are handled.
-- [ ] Frontend typecheck and targeted lint pass.
+- [x] Backend exposes planner-facing display fields.
+- [x] Graph nodes no longer render raw system-state badges.
+- [x] Sidebar remains actionable without overloading the node cards.
+- [x] Backend tests, frontend typecheck, targeted lint, and diff checks pass.
 
 ## Outcome
 
-Frontend slice complete. The planning graph page now consumes the canonical backend Planning
-Snapshot, renders service nodes and dependency edges with React Flow, and sends graph connect/delete
-actions through snapshot-returning planning command endpoints. The graph remains a projection of
-backend planning state, with readiness and warnings rendered from the same snapshot.
+Planning Snapshot now includes a `display` object for services and graph nodes with planner-facing
+label, tone, summary, and action. Graph nodes render only the service name, one display status, one
+short action/summary, and dependency counts. Raw assignment, confirmation, and execution fields
+remain in the snapshot for logic and future detail panels but are no longer pushed into the node UI.

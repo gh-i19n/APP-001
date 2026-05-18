@@ -3,38 +3,28 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { ReactNode } from "react";
 
-import type { ServiceStatus, ServiceTiming } from "../../types/orchestration";
+import type { ServiceTiming } from "../../types/orchestration";
+import type { PlanningSnapshotDisplay } from "../../types/planning-snapshot";
 
 export interface EventGraphNodeData extends Record<string, unknown> {
   readonly label: string;
   readonly status: string;
   readonly serviceCount: number;
-  readonly readiness: number;
+  readonly serviceReadiness: number;
 }
 
 export interface ServiceGraphNodeData extends Record<string, unknown> {
   readonly label: string;
   readonly timing: ServiceTiming;
-  readonly status: ServiceStatus;
-  readonly blocked: boolean;
-  readonly vendorReady: boolean;
-  readonly vendorAssigned: boolean;
+  readonly display: PlanningSnapshotDisplay;
   readonly priority: number;
   readonly incomingDependencies: number;
   readonly outgoingDependencies: number;
+  readonly blockedReasonCount: number;
 }
 
 export type EventGraphNode = Node<EventGraphNodeData, "eventNode">;
 export type ServiceGraphNode = Node<ServiceGraphNodeData, "serviceNode">;
-
-const statusLabels: Readonly<Record<ServiceStatus, string>> = {
-  NOT_ASSIGNED: "Not assigned",
-  ASSIGNED: "Assigned",
-  CONFIRMED: "Confirmed",
-  IN_PROGRESS: "In progress",
-  BLOCKED: "Blocked",
-  COMPLETED: "Completed",
-};
 
 const timingLabels: Readonly<Record<ServiceTiming, string>> = {
   PRE_EVENT: "Pre-event",
@@ -43,18 +33,11 @@ const timingLabels: Readonly<Record<ServiceTiming, string>> = {
   POST_EVENT: "Post-event",
 };
 
-function readinessText(data: ServiceGraphNodeData) {
-  if (data.blocked) return "Blocked";
-  if (data.vendorReady) return "Vendor-ready";
-  if (data.vendorAssigned) return "Vendor assigned";
-  return "Vendor needed";
-}
-
-function readinessTone(data: ServiceGraphNodeData) {
-  if (data.blocked) return "border-danger bg-danger-50 text-danger";
-  if (data.vendorReady) return "border-success bg-success-50 text-success";
-  if (data.vendorAssigned) return "border-info bg-info-50 text-info";
-  return "border-border bg-muted text-muted-foreground";
+function displayTone(tone: PlanningSnapshotDisplay["tone"]) {
+  if (tone === "danger") return "border-danger bg-danger-50 text-danger";
+  if (tone === "warning") return "border-warning bg-warning-50 text-warning";
+  if (tone === "info") return "border-info bg-info-50 text-info";
+  return "border-success bg-success-50 text-success";
 }
 
 function NodePill({
@@ -96,9 +79,9 @@ export function EventGraphNodeComponent({ data }: NodeProps<EventGraphNode>) {
           </p>
         </div>
         <div>
-          <p className="text-muted-foreground">Vendor-ready</p>
+          <p className="text-muted-foreground">Service-ready</p>
           <p className="mt-1 text-lg font-semibold text-foreground">
-            {data.readiness}%
+            {data.serviceReadiness}%
           </p>
         </div>
       </div>
@@ -137,16 +120,27 @@ export function ServiceGraphNodeComponent({
               {timingLabels[data.timing]} · Priority {data.priority}
             </p>
           </div>
-          <NodePill className={readinessTone(data)}>
-            {readinessText(data)}
+          <NodePill className={displayTone(data.display.tone)}>
+            {data.display.label}
           </NodePill>
         </div>
 
+        <p className="line-clamp-2 text-xs text-muted-foreground">
+          {data.display.action ?? data.display.summary}
+        </p>
+
         <div className="flex flex-wrap gap-1.5">
-          <NodePill>{statusLabels[data.status]}</NodePill>
-          <NodePill>
-            {data.incomingDependencies} in / {data.outgoingDependencies} out
-          </NodePill>
+          {data.incomingDependencies > 0 ? (
+            <NodePill>Waiting for {data.incomingDependencies}</NodePill>
+          ) : null}
+          {data.outgoingDependencies > 0 ? (
+            <NodePill>Needed by {data.outgoingDependencies}</NodePill>
+          ) : null}
+          {data.blockedReasonCount > 0 ? (
+            <NodePill className="border-danger bg-danger-50 text-danger">
+              {data.blockedReasonCount} blocker
+            </NodePill>
+          ) : null}
         </div>
       </div>
       <Handle

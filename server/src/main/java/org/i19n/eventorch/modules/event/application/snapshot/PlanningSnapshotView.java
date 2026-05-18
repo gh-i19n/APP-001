@@ -40,9 +40,14 @@ public class PlanningSnapshotView {
         private final ServiceStatus status;
         private final boolean vendorRequired;
         private final boolean vendorAssigned;
-        private final boolean vendorReady;
+        private final boolean serviceReady;
         private final boolean blocked;
         private final int priority;
+        private final String assignmentStatus;
+        private final String confirmationStatus;
+        private final String executionStatus;
+        private final List<BlockedReason> blockedReasons;
+        private final Display display;
     }
 
     @Getter
@@ -61,9 +66,9 @@ public class PlanningSnapshotView {
     @Getter
     @RequiredArgsConstructor
     public static class Readiness {
-        private final int vendorReadyPercentage;
+        private final int serviceReadyPercentage;
         private final int totalServices;
-        private final int vendorReadyServices;
+        private final int serviceReadyServices;
         private final int blockedServices;
         private final boolean graphValid;
     }
@@ -75,6 +80,26 @@ public class PlanningSnapshotView {
         private final String message;
         private final UUID serviceId;
         private final UUID dependencyId;
+        private final String action;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class BlockedReason {
+        private final UUID dependencyId;
+        private final UUID sourceServiceId;
+        private final String sourceServiceName;
+        private final String reason;
+        private final String action;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class Display {
+        private final String label;
+        private final String tone;
+        private final String summary;
+        private final String action;
     }
 
     @Getter
@@ -90,9 +115,14 @@ public class PlanningSnapshotView {
         private final UUID id;
         private final String label;
         private final ServiceStatus status;
-        private final boolean vendorReady;
+        private final boolean serviceReady;
         private final boolean blocked;
         private final int priority;
+        private final String assignmentStatus;
+        private final String confirmationStatus;
+        private final String executionStatus;
+        private final List<String> badges;
+        private final Display display;
     }
 
     @Getter
@@ -102,6 +132,7 @@ public class PlanningSnapshotView {
         private final UUID source;
         private final UUID target;
         private final DependencyType type;
+        private final String label;
         private final String reason;
         private final boolean critical;
     }

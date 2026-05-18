@@ -33,7 +33,7 @@ interface GraphViewProperties {
 
 const titleMap: Record<PlanningGraphMode, string> = {
   freeform: "Free canvas",
-  provider: "Vendor readiness",
+  provider: "Service readiness",
   timing: "Timeline lanes",
 };
 
@@ -63,6 +63,13 @@ function warningVariant(warning: PlanningSnapshotWarning) {
   if (warning.severity === "CRITICAL") return "danger";
   if (warning.severity === "WARNING") return "warning";
   return "info";
+}
+
+function displayVariant(tone: PlanningSnapshot["services"][number]["display"]["tone"]) {
+  if (tone === "danger") return "danger";
+  if (tone === "warning") return "warning";
+  if (tone === "info") return "info";
+  return "success";
 }
 
 function GraphLoadingState() {
@@ -97,16 +104,16 @@ function ReadinessPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
     <div className="grid grid-cols-2 gap-3">
       <div className="rounded-lg border bg-card p-3">
         <p className="text-xs font-medium text-muted-foreground">
-          Vendor-ready
+          Service-ready
         </p>
         <p className="mt-1 text-2xl font-semibold text-foreground">
-          {snapshot.readiness.vendorReadyPercentage}%
+          {snapshot.readiness.serviceReadyPercentage}%
         </p>
       </div>
       <div className="rounded-lg border bg-card p-3">
         <p className="text-xs font-medium text-muted-foreground">Services</p>
         <p className="mt-1 text-2xl font-semibold text-foreground">
-          {snapshot.readiness.vendorReadyServices}/
+          {snapshot.readiness.serviceReadyServices}/
           {snapshot.readiness.totalServices}
         </p>
       </div>
@@ -148,6 +155,11 @@ function WarningPanel({
         >
           <Badge variant={warningVariant(warning)}>{warning.severity}</Badge>
           <p className="mt-2 text-muted-foreground">{warning.message}</p>
+          {warning.action ? (
+            <p className="mt-2 font-medium text-foreground">
+              Resolve: {warning.action}
+            </p>
+          ) : null}
         </div>
       ))}
     </div>
@@ -305,25 +317,27 @@ export function GraphView({ mode }: GraphViewProperties) {
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {service.timing.replace("_", " ")} ·{" "}
-                            {service.status.replace("_", " ")}
+                            {service.display.summary}
                           </p>
                         </div>
                         <Badge
-                          variant={
-                            service.blocked
-                              ? "danger"
-                              : service.vendorReady
-                                ? "success"
-                                : "outline"
-                          }
+                          variant={displayVariant(service.display.tone)}
                         >
-                          {service.blocked
-                            ? "Blocked"
-                            : service.vendorReady
-                              ? "Ready"
-                              : "Open"}
+                          {service.display.label}
                         </Badge>
                       </div>
+                      {service.blockedReasons.length > 0 ? (
+                        <div className="mt-3 space-y-1 rounded-lg border bg-muted p-2 text-xs">
+                          {service.blockedReasons.map((reason) => (
+                            <p
+                              className="text-muted-foreground"
+                              key={`${service.id}-${reason.dependencyId ?? reason.reason}`}
+                            >
+                              {reason.reason} Resolve: {reason.action}
+                            </p>
+                          ))}
+                        </div>
+                      ) : null}
                     </Link>
                   ))}
                 </div>

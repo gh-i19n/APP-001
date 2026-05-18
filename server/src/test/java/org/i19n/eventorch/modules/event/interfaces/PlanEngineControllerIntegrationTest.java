@@ -125,7 +125,16 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.data.graph.nodes.length()", greaterThan(0)))
             .andExpect(jsonPath("$.data.graph.edges.length()", greaterThan(0)))
             .andExpect(jsonPath("$.data.readiness.graphValid").value(true))
-            .andExpect(jsonPath("$.data.readiness.totalServices", greaterThan(0)));
+            .andExpect(jsonPath("$.data.readiness.totalServices", greaterThan(0)))
+            .andExpect(jsonPath("$.data.readiness.serviceReadyPercentage").exists())
+            .andExpect(jsonPath("$.data.readiness.serviceReadyServices").exists())
+            .andExpect(jsonPath("$.data.services[0].serviceReady").exists())
+            .andExpect(jsonPath("$.data.services[0].assignmentStatus").exists())
+            .andExpect(jsonPath("$.data.services[0].confirmationStatus").exists())
+            .andExpect(jsonPath("$.data.services[0].executionStatus").exists())
+            .andExpect(jsonPath("$.data.services[0].blockedReasons").exists())
+            .andExpect(jsonPath("$.data.graph.nodes[0].serviceReady").exists())
+            .andExpect(jsonPath("$.data.graph.edges[0].label").exists());
     }
 
     @Test

@@ -95,20 +95,20 @@ function calculateServicePosition(
   }
 
   if (mode === "provider") {
-    const vendorLane = service?.vendorReady
+    const readinessLane = service?.serviceReady
       ? 0
       : service?.vendorAssigned
         ? 1
         : 2;
     const laneServices = sortedServices.filter((item) => {
-      if (vendorLane === 0) return item.vendorReady;
-      if (vendorLane === 1) return item.vendorAssigned && !item.vendorReady;
+      if (readinessLane === 0) return item.serviceReady;
+      if (readinessLane === 1) return item.vendorAssigned && !item.serviceReady;
       return !item.vendorAssigned;
     });
     const laneItemIndex = laneServices.findIndex((item) => item.id === nodeId);
     return {
       x: 420 + (laneItemIndex >= 0 ? laneItemIndex : safeIndex) * 360,
-      y: 80 + vendorLane * 240,
+      y: 80 + readinessLane * 240,
     };
   }
 
@@ -131,7 +131,7 @@ function buildNodes(
       label: snapshot.eventPlan.name,
       status: snapshot.eventPlan.status,
       serviceCount: snapshot.readiness.totalServices,
-      readiness: snapshot.readiness.vendorReadyPercentage,
+      serviceReadiness: snapshot.readiness.serviceReadyPercentage,
     },
   };
 
@@ -142,13 +142,11 @@ function buildNodes(
     data: {
       label: service.label,
       timing: service.timing,
-      status: service.status,
-      blocked: service.blocked,
-      vendorReady: service.vendorReady,
-      vendorAssigned: service.vendorAssigned,
+      display: service.display,
       priority: service.priority,
       incomingDependencies: incomingCount(snapshot, service.id),
       outgoingDependencies: outgoingCount(snapshot, service.id),
+      blockedReasonCount: service.blockedReasons.length,
     },
   }));
 
@@ -177,7 +175,7 @@ function buildEdges(snapshot: PlanningSnapshot): Edge[] {
     id: edge.id,
     source: edge.source,
     target: edge.target,
-    label: edge.critical ? `${edge.type} · critical` : edge.type,
+    label: edge.label,
     animated: edge.critical,
     type: "smoothstep",
     markerEnd: {

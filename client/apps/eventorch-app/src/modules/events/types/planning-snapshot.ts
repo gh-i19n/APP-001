@@ -31,9 +31,14 @@ export interface PlanningSnapshotServiceNode {
   readonly status: ServiceStatus;
   readonly vendorRequired: boolean;
   readonly vendorAssigned: boolean;
-  readonly vendorReady: boolean;
+  readonly serviceReady: boolean;
   readonly blocked: boolean;
   readonly priority: number;
+  readonly assignmentStatus: "UNASSIGNED" | "ASSIGNED";
+  readonly confirmationStatus: "NOT_CONFIRMED" | "CONFIRMED";
+  readonly executionStatus: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+  readonly blockedReasons: readonly PlanningSnapshotBlockedReason[];
+  readonly display: PlanningSnapshotDisplay;
 }
 
 export interface PlanningSnapshotServiceEdge {
@@ -48,9 +53,9 @@ export interface PlanningSnapshotServiceEdge {
 }
 
 export interface PlanningSnapshotReadiness {
-  readonly vendorReadyPercentage: number;
+  readonly serviceReadyPercentage: number;
   readonly totalServices: number;
-  readonly vendorReadyServices: number;
+  readonly serviceReadyServices: number;
   readonly blockedServices: number;
   readonly graphValid: boolean;
 }
@@ -60,6 +65,22 @@ export interface PlanningSnapshotWarning {
   readonly message: string;
   readonly serviceId: string | null;
   readonly dependencyId: string | null;
+  readonly action: string | null;
+}
+
+export interface PlanningSnapshotBlockedReason {
+  readonly dependencyId: string | null;
+  readonly sourceServiceId: string | null;
+  readonly sourceServiceName: string | null;
+  readonly reason: string;
+  readonly action: string;
+}
+
+export interface PlanningSnapshotDisplay {
+  readonly label: string;
+  readonly tone: "success" | "warning" | "danger" | "info";
+  readonly summary: string;
+  readonly action: string | null;
 }
 
 export interface PlanningSnapshotGraphProjection {
@@ -71,9 +92,14 @@ export interface PlanningSnapshotGraphNode {
   readonly id: string;
   readonly label: string;
   readonly status: ServiceStatus;
-  readonly vendorReady: boolean;
+  readonly serviceReady: boolean;
   readonly blocked: boolean;
   readonly priority: number;
+  readonly assignmentStatus: "UNASSIGNED" | "ASSIGNED";
+  readonly confirmationStatus: "NOT_CONFIRMED" | "CONFIRMED";
+  readonly executionStatus: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+  readonly badges: readonly string[];
+  readonly display: PlanningSnapshotDisplay;
 }
 
 export interface PlanningSnapshotGraphEdge {
@@ -81,6 +107,7 @@ export interface PlanningSnapshotGraphEdge {
   readonly source: string;
   readonly target: string;
   readonly type: DependencyType;
+  readonly label: string;
   readonly reason: string | null;
   readonly critical: boolean;
 }
