@@ -30,6 +30,8 @@ interface PlanningReactFlowGraphProperties {
   readonly isMutating: boolean;
   readonly onConnect: (connection: Connection) => void;
   readonly onDeleteEdge: (dependencyId: string) => void;
+  readonly onSelectDependency: (dependencyId: string) => void;
+  readonly onSelectService: (serviceId: string) => void;
 }
 
 const eventNodeId = "event-plan-root";
@@ -196,6 +198,8 @@ export function PlanningReactFlowGraph({
   isMutating,
   onConnect,
   onDeleteEdge,
+  onSelectDependency,
+  onSelectService,
 }: PlanningReactFlowGraphProperties) {
   const nodes = useMemo(() => buildNodes(snapshot, mode), [mode, snapshot]);
   const edges = useMemo(() => buildEdges(snapshot), [snapshot]);
@@ -214,10 +218,20 @@ export function PlanningReactFlowGraph({
       nodes={nodes}
       nodeTypes={nodeTypes}
       onConnect={onConnect}
+      onEdgeClick={(_event, edge) => {
+        if (!edge.id.startsWith(eventNodeId)) {
+          onSelectDependency(edge.id);
+        }
+      }}
       onEdgesDelete={(deletedEdges) => {
         deletedEdges
           .filter((edge) => !edge.id.startsWith(eventNodeId))
           .forEach((edge) => onDeleteEdge(edge.id));
+      }}
+      onNodeClick={(_event, node) => {
+        if (node.type === "serviceNode") {
+          onSelectService(node.id);
+        }
       }}
       panOnScroll
       selectionOnDrag

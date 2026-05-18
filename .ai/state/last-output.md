@@ -1,6 +1,64 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Planning panel visual refinement
+**Date**: 2026-05-18T18:18:35+01:00
+
+## Summary
+
+Restyled the floating planning panel to follow the Plan Engine border language: compact typography,
+thin `border-border` dividers, flatter transparent/card sections, no bulky card stack, and no
+extra popover padding. The panel now uses a viewport-height inspector layout so it behaves like a
+full-height review surface while still opening from the floating graph button.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for `graph-view.tsx` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Interactive planning graph insights
+**Date**: 2026-05-18T17:48:49+01:00
+
+## Summary
+
+Added graph interactivity for planners. Clicking a service node opens the floating planning panel
+with focused service insight, next action, blockers, services it is waiting for, and services that
+need it. Clicking a dependency edge opens a dependency insight explaining which service is waiting,
+which service must be ready first, why the dependency exists, and whether it blocks progress.
+The floating review button still opens the overall plan review queue.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed graph files — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Canvas-first planning review popover
+**Date**: 2026-05-18T17:40:33+01:00
+
+## Summary
+
+Removed the fixed graph sidebar and replaced it with a floating review button that opens a
+popover-style planning panel over the canvas. The panel contains a plan verdict, readiness metrics,
+review queue, warnings, and service list. The graph now keeps full real estate while still exposing
+guide/review/insight content on demand. Also refined dependency count badges to hide zero values.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed graph files — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Planner dependency copy refinement
 **Date**: 2026-05-18T17:05:37+01:00
 

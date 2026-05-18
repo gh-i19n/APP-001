@@ -28,5 +28,7 @@ language instead of raw assignment/confirmation/execution state labels.
 
 Planning Snapshot now includes a `display` object for services and graph nodes with planner-facing
 label, tone, summary, and action. Graph nodes render only the service name, one display status, one
-short action/summary, and dependency counts. Raw assignment, confirmation, and execution fields
-remain in the snapshot for logic and future detail panels but are no longer pushed into the node UI.
+short action/summary, and non-zero dependency counts. Raw assignment, confirmation, and execution
+fields remain in the snapshot for logic and future detail panels but are no longer pushed into the
+node UI. The graph view is canvas-first; the former static sidebar content now opens from a floating
+planning review popover with a verdict, metrics, review queue, warnings, and service list.
