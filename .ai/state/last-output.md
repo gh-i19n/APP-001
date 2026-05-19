@@ -1,6 +1,42 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Resolution-aware graph edge labels
+**Date**: 2026-05-19T19:43:28+01:00
+
+## Summary
+
+Updated Planning Graph edge labels so resolved blocking relationships display `Resolved` with
+success styling instead of continuing to display as `Critical`. Active critical blockers still
+retain the critical label and styling. The underlying `critical` flag remains unchanged.
+
+## Verification
+
+- `pnpm exec eslint src/modules/events/_views/planning/planning-react-flow-graph.tsx` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning graph edge labels
+**Date**: 2026-05-19T19:39:23+01:00
+
+## Summary
+
+Restored visible dependency edge relationship labels in the Planning Graph. Dependency edges now
+render the snapshot-provided relationship label again, with `critical` normalized to `Critical` and
+critical labels styled using existing error/design tokens.
+
+## Verification
+
+- `pnpm exec eslint src/modules/events/_views/planning/planning-react-flow-graph.tsx` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Planning snapshot active dependency correctness
 **Date**: 2026-05-19T19:15:31+01:00
 

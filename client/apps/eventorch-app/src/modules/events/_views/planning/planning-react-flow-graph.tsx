@@ -544,11 +544,41 @@ function buildEdges(
     }),
   );
 
+  const relationshipLabelForEdge = (
+    edge: PlanningSnapshot["graph"]["edges"][number],
+  ) => {
+    if (edge.blocking && edge.sourceSatisfied) return "Resolved";
+    return edge.label.replace("critical", "Critical");
+  };
+
+  const edgeLabelTone = (edge: PlanningSnapshot["graph"]["edges"][number]) => {
+    if (edge.blocking && edge.sourceSatisfied) return "var(--success)";
+    if (edge.critical && edge.activeBlocking) return "var(--error)";
+    return "var(--foreground)";
+  };
+
   const dependencyEdges: Edge[] = snapshot.graph.edges.map((edge) => ({
     id: edge.id,
     source: edge.source,
     target: edge.target,
     animated: edge.critical && edge.activeBlocking,
+    label: relationshipLabelForEdge(edge),
+    labelBgBorderRadius: 4,
+    labelBgPadding: [6, 4],
+    labelBgStyle: {
+      fill: "var(--card)",
+      stroke:
+        edge.blocking && edge.sourceSatisfied
+          ? "var(--success)"
+          : edge.critical && edge.activeBlocking
+            ? "var(--error)"
+            : "var(--border)",
+    },
+    labelStyle: {
+      fill: edgeLabelTone(edge),
+      fontSize: 12,
+      fontWeight: edge.critical || (edge.blocking && edge.sourceSatisfied) ? 700 : 600,
+    },
     type: "smoothstep",
     markerEnd: {
       type: MarkerType.ArrowClosed,
