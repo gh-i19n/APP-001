@@ -6,10 +6,12 @@ import org.i19n.eventorch.modules.event.application.command.CreateServiceCommand
 import org.i19n.eventorch.modules.event.application.command.DeliverableCommand;
 import org.i19n.eventorch.modules.event.application.command.UpdateServiceCommand;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.ServiceConfirmationNotReadyException;
 import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.domain.model.Service;
+import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
 import org.i19n.eventorch.modules.event.domain.model.ServiceDeliverable;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
 import org.i19n.eventorch.modules.event.domain.stateMachine.ServiceStatusStateMachine;
@@ -131,6 +133,9 @@ public class ServiceService {
     @Transactional
     public Service changeServiceStatus(UUID serviceId, ServiceStatus target) {
         Service service = getService(serviceId);
+        if (target == ServiceStatus.CONFIRMED) {
+            assertReadyToConfirm(service);
+        }
         service.transitionStatus(target, serviceStatusStateMachine);
 
         Service saved = serviceRepository.save(service);
@@ -138,6 +143,50 @@ public class ServiceService {
             recalculateEventCounters(service.getEventId());
         }
         return saved;
+    }
+
+    private void assertReadyToConfirm(Service service) {
+        List<String> requirements = confirmationRequirements(service);
+        if (!requirements.isEmpty()) {
+            throw new ServiceConfirmationNotReadyException(service.getId(), requirements);
+        }
+    }
+
+    private List<String> confirmationRequirements(Service service) {
+        List<String> requirements = new java.util.ArrayList<>();
+        if (service.getScheduleStart() == null || service.getScheduleEnd() == null) {
+            requirements.add("Set the service schedule.");
+        }
+        if (deliverableRepository.countByServiceId(service.getId()) == 0) {
+            requirements.add("Add at least one deliverable.");
+        }
+        if (hasUnsatisfiedBlockingDependency(service)) {
+            requirements.add("Resolve blocking dependencies before confirming this service.");
+        }
+        return requirements;
+    }
+
+    private boolean hasUnsatisfiedBlockingDependency(Service service) {
+        List<ServiceDependency> dependencies = dependencyRepository.findByEventId(service.getEventId());
+        java.util.Map<UUID, Service> serviceById = serviceRepository.findByEventIdOrderByCreatedAtAsc(service.getEventId())
+            .stream()
+            .collect(java.util.stream.Collectors.toMap(Service::getId, java.util.function.Function.identity()));
+        for (ServiceDependency dependency : dependencies) {
+            if (!dependency.isBlocking() || !dependency.getDownstreamServiceId().equals(service.getId())) {
+                continue;
+            }
+            Service upstream = serviceById.get(dependency.getUpstreamServiceId());
+            if (upstream != null && !satisfiesDependency(upstream)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean satisfiesDependency(Service service) {
+        return service.getStatus() == ServiceStatus.CONFIRMED
+            || service.getStatus() == ServiceStatus.IN_PROGRESS
+            || service.getStatus() == ServiceStatus.COMPLETED;
     }
 
     @Transactional(readOnly = true)

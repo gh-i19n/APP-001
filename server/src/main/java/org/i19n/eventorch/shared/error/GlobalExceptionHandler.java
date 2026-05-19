@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.application.exception.CircularDependency
 import org.i19n.eventorch.modules.event.application.exception.DependencyNotFoundException;
 import org.i19n.eventorch.modules.event.application.exception.DuplicateDependencyException;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.ServiceConfirmationNotReadyException;
 import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
 import org.i19n.eventorch.modules.event.domain.exception.CannotAcceptWithoutProviderException;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidScheduleException;
@@ -100,6 +101,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ServiceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleServiceNotFound(ServiceNotFoundException exception) {
         return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(ServiceConfirmationNotReadyException.class)
+    public ResponseEntity<ErrorResponse> handleServiceConfirmationNotReady(
+        ServiceConfirmationNotReadyException exception
+    ) {
+        List<ErrorResponse.ErrorDetail> details = exception.getRequirements().stream()
+            .map(requirement -> ErrorResponse.ErrorDetail.builder()
+                .code("SERVICE_CONFIRMATION_REQUIREMENT")
+                .detail(requirement)
+                .path("service:" + exception.getServiceId())
+                .build())
+            .toList();
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);
     }
 
     @ExceptionHandler(BlueprintReviewItemNotFoundException.class)

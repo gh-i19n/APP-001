@@ -10,7 +10,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -20,6 +24,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -128,6 +133,9 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.data.readiness.totalServices", greaterThan(0)))
             .andExpect(jsonPath("$.data.readiness.serviceReadyPercentage").exists())
             .andExpect(jsonPath("$.data.readiness.serviceReadyServices").exists())
+            .andExpect(jsonPath("$.data.lockReadiness.status").value("NOT_READY"))
+            .andExpect(jsonPath("$.data.lockReadiness.lockable").value(false))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons.length()", greaterThan(0)))
             .andExpect(jsonPath("$.data.services[0].serviceReady").exists())
             .andExpect(jsonPath("$.data.services[0].assignmentStatus").exists())
             .andExpect(jsonPath("$.data.services[0].confirmationStatus").exists())
@@ -135,6 +143,59 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.data.services[0].blockedReasons").exists())
             .andExpect(jsonPath("$.data.graph.nodes[0].serviceReady").exists())
             .andExpect(jsonPath("$.data.graph.edges[0].label").exists());
+    }
+
+    @Test
+    @DisplayName("refuses to lock plans that are not service-ready")
+    void shouldRejectPlanLockWhenNotReady() throws Exception {
+        String eventId = createEvent("Plan Lock Not Ready Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 100}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
+                .with(validJwt()))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.message", containsString("Plan is not ready to lock")));
+    }
+
+    @Test
+    @DisplayName("locks plans that are service-ready, graph-valid, and unblocked")
+    void shouldLockReadyPlan() throws Exception {
+        String eventId = createEvent("Plan Lock Ready Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 100}"))
+            .andExpect(status().isOk());
+
+        String servicesResponse = mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        for (String serviceId : jsonValues(servicesResponse, "id")) {
+            changePlanningServiceStatus(eventId, serviceId, "ASSIGNED");
+            changePlanningServiceStatus(eventId, serviceId, "CONFIRMED");
+        }
+
+        mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.lockReadiness.status").value("READY_TO_LOCK"))
+            .andExpect(jsonPath("$.data.lockReadiness.lockable").value(true));
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.eventPlan.status").value("COORDINATION"))
+            .andExpect(jsonPath("$.data.lockReadiness.status").value("LOCKED"));
     }
 
     @Test
@@ -166,6 +227,36 @@ class PlanEngineControllerIntegrationTest {
                 .value(contains("ASSIGNED")))
             .andExpect(jsonPath("$.data.graph.nodes[?(@.id == '" + serviceId + "')].status")
                 .value(contains("ASSIGNED")));
+    }
+
+    @Test
+    @DisplayName("rejects confirming accepted services that are missing confirmation requirements")
+    void shouldRejectConfirmingServiceWithoutScheduleAndDeliverables() throws Exception {
+        String eventId = createEvent("Confirmation Gate Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 60}"))
+            .andExpect(status().isOk());
+
+        String servicesResponse = mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String serviceId = firstJsonValue(servicesResponse, "id");
+
+        changePlanningServiceStatus(eventId, serviceId, "ASSIGNED");
+
+        mockMvc.perform(patch("/api/v1/events/" + eventId + "/planning/services/" + serviceId + "/status")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CONFIRMED\"}"))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.message", containsString("not ready to confirm")))
+            .andExpect(jsonPath("$.errors.length()", greaterThan(0)));
     }
 
     @Test
@@ -235,5 +326,56 @@ class PlanEngineControllerIntegrationTest {
         int start = fieldIdx + token.length();
         int end = response.indexOf("\"", start);
         return response.substring(start, end);
+    }
+
+    private void changePlanningServiceStatus(String eventId, String serviceId, String newStatus) throws Exception {
+        if ("CONFIRMED".equals(newStatus)) {
+            prepareServiceForConfirmation(eventId, serviceId);
+        }
+        String body = """
+            {
+                "status": "%s"
+            }
+            """.formatted(newStatus);
+
+        mockMvc.perform(patch("/api/v1/events/" + eventId + "/planning/services/" + serviceId + "/status")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk());
+    }
+
+    private void prepareServiceForConfirmation(String eventId, String serviceId) throws Exception {
+        String body = """
+            {
+                "scheduleStart": "2026-06-01",
+                "scheduleEnd": "2026-06-01",
+                "deliverables": [
+                    {
+                        "description": "Confirmation deliverable",
+                        "status": "NOT_STARTED"
+                    }
+                ]
+            }
+            """;
+
+        mockMvc.perform(put("/api/v1/events/" + eventId + "/services/" + serviceId)
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk());
+    }
+
+    private List<String> jsonValues(String response, String fieldName) {
+        Pattern pattern = Pattern.compile("\"" + fieldName + "\":\"([^\"]+)\"");
+        Matcher matcher = pattern.matcher(response);
+        List<String> values = new ArrayList<>();
+        while (matcher.find()) {
+            values.add(matcher.group(1));
+        }
+        if (values.isEmpty()) {
+            throw new IllegalStateException("Could not find '" + fieldName + "' in response: " + response);
+        }
+        return values;
     }
 }

@@ -5,12 +5,22 @@ import type {
   ServiceTiming,
 } from '../types/orchestration';
 
+export type ServiceDisplayTone = 'success' | 'warning' | 'danger' | 'info';
+
+export interface ServiceDisplay {
+  readonly label: string;
+  readonly tone: ServiceDisplayTone;
+  readonly summary: string;
+  readonly action: string;
+}
+
 export interface ServiceApiItem {
   readonly id: string;
   readonly code: string;
   readonly name: string;
   readonly timing: ServiceTiming;
   readonly status: ServiceStatus;
+  readonly display: ServiceDisplay;
   readonly providerId: string | null;
   readonly providerName: string | null;
   readonly budgetPlanned: number | null;

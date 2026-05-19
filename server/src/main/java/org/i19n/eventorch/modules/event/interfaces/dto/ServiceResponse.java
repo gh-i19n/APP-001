@@ -16,6 +16,7 @@ public record ServiceResponse(
     String name,
     ServiceTiming timing,
     ServiceStatus status,
+    Display display,
     UUID providerId,
     String providerName,
     BigDecimal budgetPlanned,
@@ -35,6 +36,7 @@ public record ServiceResponse(
             service.getName(),
             service.getTiming(),
             service.getStatus(),
+            displayFor(service),
             service.getProviderId(),
             service.getProviderName(),
             service.getBudgetPlanned(),
@@ -48,4 +50,64 @@ public record ServiceResponse(
             service.getUpdatedAt()
         );
     }
+
+    private static Display displayFor(Service service) {
+        return switch (service.getStatus()) {
+            case COMPLETED -> new Display(
+                "Complete",
+                "success",
+                "This service is finished.",
+                "Review closeout notes"
+            );
+            case IN_PROGRESS -> new Display(
+                "In progress",
+                "info",
+                "This service is actively being worked on.",
+                "Track execution"
+            );
+            case BLOCKED -> new Display(
+                "Blocked",
+                "danger",
+                "This service cannot move forward until its blocker is resolved.",
+                "Resolve blocker"
+            );
+            case CONFIRMED -> new Display(
+                "Confirmed",
+                "success",
+                "Provider, scope, timing, and planning details are confirmed.",
+                "Keep ready for lock"
+            );
+            case ASSIGNED -> new Display(
+                "Provider accepted",
+                "info",
+                "The provider accepted the request. Confirm scope and timing before locking the plan.",
+                "Confirm service"
+            );
+            case NOT_ASSIGNED -> hasProvider(service)
+                ? new Display(
+                    "Awaiting provider response",
+                    "warning",
+                    "Invitation sent. Waiting for the provider to accept or decline.",
+                    "Follow up with provider"
+                )
+                : new Display(
+                    "Needs provider",
+                    "warning",
+                    "No provider has been selected for this service.",
+                    "Assign provider"
+                );
+        };
+    }
+
+    private static boolean hasProvider(Service service) {
+        return service.getProviderId() != null
+            || (service.getProviderName() != null && !service.getProviderName().isBlank());
+    }
+
+    public record Display(
+        String label,
+        String tone,
+        String summary,
+        String action
+    ) {}
 }

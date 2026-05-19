@@ -70,4 +70,12 @@ export class PlanningSnapshotService {
     );
     return unwrap(response?.data, "Unable to change service status.");
   }
+
+  async lockPlan(eventId: string): Promise<PlanningSnapshot> {
+    const response = await this.http.post<ApiResponse<PlanningSnapshot>>(
+      `/api/v1/events/${eventId}/planning/lock`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to lock plan.");
+  }
 }

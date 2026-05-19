@@ -99,4 +99,15 @@ public class PlanningSnapshotController {
         var snapshot = planningSnapshotService.getSnapshot(eventId);
         return ResponseEntity.ok(ApiResponse.success(PlanningSnapshotResponse.from(snapshot)));
     }
+
+    @Operation(
+        summary = "Lock a ready planning snapshot",
+        description = "Moves the event from planning into coordination only when the canonical "
+            + "snapshot is 100% service-ready, graph-valid, unblocked, and free of critical warnings."
+    )
+    @PostMapping("/lock")
+    public ResponseEntity<ApiResponse<PlanningSnapshotResponse>> lockPlan(@PathVariable UUID eventId) {
+        var snapshot = planningSnapshotService.lockPlan(eventId);
+        return ResponseEntity.ok(ApiResponse.success(PlanningSnapshotResponse.from(snapshot)));
+    }
 }

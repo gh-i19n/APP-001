@@ -95,3 +95,18 @@ export function useChangePlanningServiceStatusMutation() {
     },
   );
 }
+
+export function useLockPlanningSnapshotMutation() {
+  const queryClient = useQueryClient();
+
+  return useServiceMutation(
+    (service, payload: { eventId: string }) => service.lockPlan(payload.eventId),
+    {
+      onSuccess: (snapshot, variables) => {
+        writeSnapshotToCache(queryClient, variables.eventId, snapshot);
+      },
+      invalidateQueries: (_data, variables) =>
+        planningQueriesToRefresh(variables.eventId),
+    },
+  );
+}

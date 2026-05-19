@@ -6,9 +6,13 @@ import org.i19n.eventorch.modules.event.application.exception.EventNotFoundExcep
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.model.Service;
 import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
+import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
+import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
+import org.i19n.eventorch.modules.event.infrastructure.ServiceDeliverableRepository;
 import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,10 +37,32 @@ public class PlanningSnapshotService {
     private final EventRepository eventRepository;
     private final ServiceRepository serviceRepository;
     private final ServiceDependencyRepository dependencyRepository;
+    private final ServiceDeliverableRepository deliverableRepository;
     private final TenantContext tenantContext;
+    private final EventLifecycleStateMachine eventLifecycleStateMachine;
 
     @Transactional(readOnly = true)
     public PlanningSnapshotView getSnapshot(UUID eventId) {
+        return buildSnapshot(eventId);
+    }
+
+    @Transactional
+    public PlanningSnapshotView lockPlan(UUID eventId) {
+        PlanningSnapshotView snapshot = buildSnapshot(eventId);
+        if (!snapshot.getLockReadiness().isLockable()) {
+            throw new InvalidTransitionException(
+                "Plan is not ready to lock. " + String.join(" ", snapshot.getLockReadiness().getReasons())
+            );
+        }
+
+        Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
+            .orElseThrow(() -> new EventNotFoundException(eventId));
+        event.transitionStatus(EventStatus.COORDINATION, eventLifecycleStateMachine);
+        eventRepository.save(event);
+        return buildSnapshot(eventId);
+    }
+
+    private PlanningSnapshotView buildSnapshot(UUID eventId) {
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
         List<Service> services = serviceRepository.findByEventIdOrderByCreatedAtAsc(eventId);
@@ -53,6 +79,7 @@ public class PlanningSnapshotService {
         List<PlanningSnapshotView.PlanningWarning> warnings = new ArrayList<>();
         Map<UUID, List<PlanningSnapshotView.BlockedReason>> blockedReasons =
             blockedReasonsByService(serviceById, incoming, warnings);
+        Map<UUID, Long> deliverableCounts = deliverableCounts(services);
 
         if (services.isEmpty()) {
             warnings.add(new PlanningSnapshotView.PlanningWarning(
@@ -74,17 +101,21 @@ public class PlanningSnapshotService {
         }
         addDependencyReasonWarnings(dependencies, warnings);
 
-        List<PlanningSnapshotView.ServiceNode> nodes = serviceNodes(services, blockedReasons, priorities);
+        List<PlanningSnapshotView.ServiceNode> nodes =
+            serviceNodes(services, blockedReasons, priorities, deliverableCounts);
         List<PlanningSnapshotView.ServiceEdge> edges = serviceEdges(dependencies);
         PlanningSnapshotView.Readiness readiness = readiness(nodes, graphValid);
+        List<PlanningSnapshotView.PlanningWarning> copiedWarnings = List.copyOf(warnings);
+        PlanningSnapshotView.LockReadiness lockReadiness = lockReadiness(event, readiness, copiedWarnings, nodes);
 
         log.info(
-            "planning_snapshot_generated eventId={} services={} dependencies={} serviceReady={} graphValid={}",
+            "planning_snapshot_generated eventId={} services={} dependencies={} serviceReady={} graphValid={} lockStatus={}",
             eventId,
             nodes.size(),
             edges.size(),
             readiness.getServiceReadyPercentage(),
-            readiness.isGraphValid()
+            readiness.isGraphValid(),
+            lockReadiness.getStatus()
         );
 
         return new PlanningSnapshotView(
@@ -97,7 +128,8 @@ public class PlanningSnapshotService {
             nodes,
             edges,
             readiness,
-            List.copyOf(warnings),
+            copiedWarnings,
+            lockReadiness,
             graphProjection(nodes, edges)
         );
     }
@@ -109,6 +141,21 @@ public class PlanningSnapshotService {
                 .add(dependency);
         }
         return incoming;
+    }
+
+    private Map<UUID, Long> deliverableCounts(List<Service> services) {
+        if (services.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> serviceIds = new HashSet<>();
+        for (Service service : services) {
+            serviceIds.add(service.getId());
+        }
+        Map<UUID, Long> counts = new HashMap<>();
+        deliverableRepository.findByServiceIdIn(serviceIds).forEach(deliverable ->
+            counts.merge(deliverable.getServiceId(), 1L, Long::sum)
+        );
+        return counts;
     }
 
     private Map<UUID, List<PlanningSnapshotView.BlockedReason>> blockedReasonsByService(
@@ -165,13 +212,21 @@ public class PlanningSnapshotService {
     private List<PlanningSnapshotView.ServiceNode> serviceNodes(
         List<Service> services,
         Map<UUID, List<PlanningSnapshotView.BlockedReason>> blockedReasons,
-        Map<UUID, Integer> priorities
+        Map<UUID, Integer> priorities,
+        Map<UUID, Long> deliverableCounts
     ) {
         return services.stream()
             .map(service -> {
                 List<PlanningSnapshotView.BlockedReason> reasons =
                     List.copyOf(blockedReasons.getOrDefault(service.getId(), List.of()));
                 boolean blocked = !reasons.isEmpty();
+                List<String> confirmationRequirements = confirmationRequirements(
+                    service,
+                    blocked,
+                    deliverableCounts.getOrDefault(service.getId(), 0L)
+                );
+                boolean canConfirm = service.getStatus() == ServiceStatus.ASSIGNED
+                    && confirmationRequirements.isEmpty();
                 return new PlanningSnapshotView.ServiceNode(
                     service.getId(),
                     service.getName(),
@@ -185,8 +240,10 @@ public class PlanningSnapshotService {
                     assignmentStatus(service),
                     confirmationStatus(service),
                     executionStatus(service),
+                    canConfirm,
+                    confirmationRequirements,
                     reasons,
-                    displayFor(service, blocked, reasons)
+                    displayFor(service, blocked, reasons, confirmationRequirements, canConfirm)
                 );
             })
             .sorted(Comparator.comparingInt(PlanningSnapshotView.ServiceNode::getPriority))
@@ -194,7 +251,7 @@ public class PlanningSnapshotService {
     }
 
     private boolean isServiceReady(Service service, boolean blocked) {
-        return !blocked && service.getStatus() != ServiceStatus.NOT_ASSIGNED;
+        return !blocked && satisfiesDependency(service);
     }
 
     private String assignmentStatus(Service service) {
@@ -215,10 +272,29 @@ public class PlanningSnapshotService {
         };
     }
 
+    private List<String> confirmationRequirements(Service service, boolean blocked, long deliverableCount) {
+        if (service.getStatus() != ServiceStatus.ASSIGNED) {
+            return List.of();
+        }
+        List<String> requirements = new ArrayList<>();
+        if (service.getScheduleStart() == null || service.getScheduleEnd() == null) {
+            requirements.add("Set the service schedule.");
+        }
+        if (deliverableCount == 0) {
+            requirements.add("Add at least one deliverable.");
+        }
+        if (blocked) {
+            requirements.add("Resolve blockers before confirming this service.");
+        }
+        return List.copyOf(requirements);
+    }
+
     private PlanningSnapshotView.Display displayFor(
         Service service,
         boolean blocked,
-        List<PlanningSnapshotView.BlockedReason> blockedReasons
+        List<PlanningSnapshotView.BlockedReason> blockedReasons,
+        List<String> confirmationRequirements,
+        boolean canConfirm
     ) {
         if (service.getStatus() == ServiceStatus.COMPLETED) {
             return new PlanningSnapshotView.Display(
@@ -243,6 +319,24 @@ public class PlanningSnapshotService {
                 "danger",
                 firstReason.getReason(),
                 firstReason.getAction()
+            );
+        }
+        if (service.getStatus() == ServiceStatus.ASSIGNED) {
+            if (!canConfirm) {
+                return new PlanningSnapshotView.Display(
+                    "Provider accepted",
+                    "warning",
+                    "Add schedule and deliverables before confirmation.",
+                    confirmationRequirements.isEmpty()
+                        ? "Review this service"
+                        : confirmationRequirements.get(0)
+                );
+            }
+            return new PlanningSnapshotView.Display(
+                "Provider accepted",
+                "info",
+                "Schedule and deliverables are set. This service is ready for planner confirmation.",
+                "Confirm this service"
             );
         }
         if (!satisfiesDependency(service)) {
@@ -312,6 +406,95 @@ public class PlanningSnapshotService {
         return new PlanningSnapshotView.Readiness(percentage, total, ready, blocked, graphValid);
     }
 
+    private PlanningSnapshotView.LockReadiness lockReadiness(
+        Event event,
+        PlanningSnapshotView.Readiness readiness,
+        List<PlanningSnapshotView.PlanningWarning> warnings,
+        List<PlanningSnapshotView.ServiceNode> nodes
+    ) {
+        if (event.isGraphLocked()) {
+            return new PlanningSnapshotView.LockReadiness(
+                false,
+                "LOCKED",
+                List.of("This plan is already locked for coordination."),
+                List.of()
+            );
+        }
+        if (event.getStatus() == EventStatus.CANCELLED) {
+            return new PlanningSnapshotView.LockReadiness(
+                false,
+                "NOT_READY",
+                List.of("Cancelled events cannot be locked."),
+                List.of()
+            );
+        }
+
+        List<String> reasons = new ArrayList<>();
+        if (readiness.getTotalServices() == 0) {
+            reasons.add("Add at least one service before locking the plan.");
+        }
+        if (readiness.getServiceReadyPercentage() < 100) {
+            int remaining = readiness.getTotalServices() - readiness.getServiceReadyServices();
+            reasons.add(remaining + " service" + plural(remaining) + " still need planner action.");
+        }
+        if (!readiness.isGraphValid()) {
+            reasons.add("The service dependency graph must be valid.");
+        }
+        if (readiness.getBlockedServices() > 0) {
+            reasons.add(readiness.getBlockedServices() + " service" + plural(readiness.getBlockedServices())
+                + " are blocked.");
+        }
+
+        warnings.stream()
+            .filter(warning -> warning.getSeverity() == PlanningWarningSeverity.CRITICAL)
+            .map(PlanningSnapshotView.PlanningWarning::getMessage)
+            .filter(message -> reasons.stream().noneMatch(message::equals))
+            .forEach(reasons::add);
+
+        boolean lockable = reasons.isEmpty();
+        String status = lockable ? "READY_TO_LOCK" : "NOT_READY";
+        return new PlanningSnapshotView.LockReadiness(
+            lockable,
+            status,
+            List.copyOf(reasons),
+            lockable ? List.of() : lockActions(nodes, warnings)
+        );
+    }
+
+    private List<PlanningSnapshotView.PlanningAction> lockActions(
+        List<PlanningSnapshotView.ServiceNode> nodes,
+        List<PlanningSnapshotView.PlanningWarning> warnings
+    ) {
+        List<PlanningSnapshotView.PlanningAction> actions = new ArrayList<>();
+        nodes.stream()
+            .filter(node -> !node.isServiceReady())
+            .limit(5)
+            .forEach(node -> actions.add(new PlanningSnapshotView.PlanningAction(
+                "REVIEW_SERVICE",
+                node.getDisplay().getAction() != null
+                    ? node.getDisplay().getAction()
+                    : "Review " + node.getLabel(),
+                node.getId(),
+                null,
+                actions.isEmpty()
+            )));
+        warnings.stream()
+            .filter(warning -> warning.getAction() != null && !warning.getAction().isBlank())
+            .limit(Math.max(0, 5 - actions.size()))
+            .forEach(warning -> actions.add(new PlanningSnapshotView.PlanningAction(
+                "RESOLVE_WARNING",
+                warning.getAction(),
+                warning.getServiceId(),
+                warning.getDependencyId(),
+                actions.isEmpty()
+            )));
+        return List.copyOf(actions);
+    }
+
+    private String plural(int count) {
+        return count == 1 ? "" : "s";
+    }
+
     private PlanningSnapshotView.GraphProjection graphProjection(
         List<PlanningSnapshotView.ServiceNode> nodes,
         List<PlanningSnapshotView.ServiceEdge> edges
@@ -327,6 +510,8 @@ public class PlanningSnapshotService {
                 node.getAssignmentStatus(),
                 node.getConfirmationStatus(),
                 node.getExecutionStatus(),
+                node.isCanConfirm(),
+                node.getConfirmationRequirements(),
                 serviceBadges(node),
                 node.getDisplay()
             ))

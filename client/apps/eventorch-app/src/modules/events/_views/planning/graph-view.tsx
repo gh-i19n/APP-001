@@ -15,6 +15,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
+import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
+import { TooltipProvider } from "@eventorch/ui/components/tooltip";
 import { useIsMobile } from "@eventorch/ui/hooks";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { Connection } from "@xyflow/react";
@@ -24,6 +26,8 @@ import { useCallback, useMemo, useState } from "react";
 
 import {
   useAddPlanningDependencyMutation,
+  useChangePlanningServiceStatusMutation,
+  useLockPlanningSnapshotMutation,
   usePlanningSnapshot,
   useRemovePlanningDependencyMutation,
 } from "../../hooks/use-planning-snapshot";
@@ -32,6 +36,7 @@ import type {
   PlanningSnapshot,
   PlanningSnapshotWarning,
 } from "../../types/planning-snapshot";
+import type { GraphFocusMode } from "./planning-react-flow-graph";
 import { PlanningReactFlowGraph } from "./planning-react-flow-graph";
 
 interface GraphViewProperties {
@@ -52,6 +57,44 @@ type ReviewQueueItem = {
   readonly href?: string;
 };
 type MobileView = "review" | "graph";
+
+const focusModes: ReadonlyArray<{
+  readonly value: GraphFocusMode;
+  readonly label: string;
+  readonly icon: Parameters<typeof Icon>[0]["name"];
+  readonly activeClassName: string;
+}> = [
+  {
+    value: "all",
+    label: "All",
+    icon: "LayoutDashboard",
+    activeClassName: "border-primary bg-primary text-primary-foreground",
+  },
+  {
+    value: "blocked",
+    label: "Blocked",
+    icon: "AlertTriangle",
+    activeClassName: "border-danger bg-danger-50 text-danger",
+  },
+  {
+    value: "critical",
+    label: "Critical",
+    icon: "AlertCircle",
+    activeClassName: "border-danger bg-danger-50 text-danger",
+  },
+  {
+    value: "independent",
+    label: "Independent",
+    icon: "Circle",
+    activeClassName: "border-warning bg-warning-50 text-warning",
+  },
+  {
+    value: "ready",
+    label: "Ready",
+    icon: "CheckCircle2",
+    activeClassName: "border-success bg-success-50 text-success",
+  },
+];
 
 const titleMap: Record<PlanningGraphMode, string> = {
   freeform: "Free canvas",
@@ -162,6 +205,20 @@ function ReadinessPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
 }
 
 function planVerdict(snapshot: PlanningSnapshot) {
+  if (snapshot.lockReadiness.status === "LOCKED") {
+    return {
+      label: "Plan locked",
+      tone: "success" as const,
+      summary: "This plan is locked and ready for coordination.",
+    };
+  }
+  if (snapshot.lockReadiness.lockable) {
+    return {
+      label: "Ready to lock",
+      tone: "success" as const,
+      summary: "All services are ready, the graph is valid, and blockers are clear.",
+    };
+  }
   if (!snapshot.readiness.graphValid) {
     return {
       label: "Review graph structure",
@@ -251,6 +308,87 @@ function ReviewQueue({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
   );
 }
 
+function LockReadinessPanel({
+  isLocking,
+  onLockPlan,
+  snapshot,
+}: {
+  readonly isLocking: boolean;
+  readonly onLockPlan: () => void;
+  readonly snapshot: PlanningSnapshot;
+}) {
+  const readiness = snapshot.lockReadiness;
+  const statusLabel =
+    readiness.status === "LOCKED"
+      ? "Locked"
+      : readiness.lockable
+        ? "Ready"
+        : "Not ready";
+  const statusTone =
+    readiness.status === "LOCKED" || readiness.lockable
+      ? "success"
+      : "warning";
+
+  return (
+    <section className="border-b border-border">
+      <div className="flex items-start justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <Icon name="CheckCircle2" size={16} />
+            <h2 className="text-xs font-semibold uppercase text-foreground">
+              Lock readiness
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {readiness.lockable
+              ? "This plan meets the lock criteria."
+              : "The plan needs a little more review before it can be locked."}
+          </p>
+        </div>
+        <Badge variant={statusTone}>{statusLabel}</Badge>
+      </div>
+
+      {readiness.reasons.length > 0 ? (
+        <div className="border-t border-border bg-card p-3 text-xs">
+          <p className="font-semibold text-foreground">Before locking</p>
+          <div className="mt-2 space-y-1 text-muted-foreground">
+            {readiness.reasons.map((reason) => (
+              <p key={reason}>{reason}</p>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {readiness.requiredActions.length > 0 ? (
+        <div className="border-t border-border bg-card p-3 text-xs">
+          <p className="font-semibold text-foreground">Next actions</p>
+          <div className="mt-2 space-y-1 text-muted-foreground">
+            {readiness.requiredActions.slice(0, 4).map((action) => (
+              <p key={`${action.type}-${action.serviceId ?? action.dependencyId ?? action.label}`}>
+                {action.label}
+              </p>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {readiness.lockable ? (
+        <div className="border-t border-border bg-card p-3">
+          <Button
+            className="w-full"
+            disabled={isLocking}
+            onClick={onLockPlan}
+            size="sm"
+          >
+            <Icon name="CheckCircle2" size={16} />
+            {isLocking ? "Locking plan" : "Lock plan"}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function WarningPanel({
   warnings,
 }: {
@@ -284,7 +422,15 @@ function WarningPanel({
   );
 }
 
-function SnapshotPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
+function SnapshotPanel({
+  isLocking,
+  onLockPlan,
+  snapshot,
+}: {
+  readonly isLocking: boolean;
+  readonly onLockPlan: () => void;
+  readonly snapshot: PlanningSnapshot;
+}) {
   const verdict = planVerdict(snapshot);
 
   return (
@@ -310,6 +456,12 @@ function SnapshotPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
         </section>
 
         <ReadinessPanel snapshot={snapshot} />
+
+        <LockReadinessPanel
+          isLocking={isLocking}
+          onLockPlan={onLockPlan}
+          snapshot={snapshot}
+        />
 
         <section className="border-b border-border">
           <div className="flex items-center gap-2 px-4 py-3">
@@ -378,9 +530,13 @@ function SnapshotPanel({ snapshot }: { readonly snapshot: PlanningSnapshot }) {
 }
 
 function ServiceInsightPanel({
+  isConfirming,
+  onConfirmService,
   service,
   snapshot,
 }: {
+  readonly isConfirming: boolean;
+  readonly onConfirmService: (serviceId: string) => void;
   readonly service: PlanningSnapshot["services"][number];
   readonly snapshot: PlanningSnapshot;
 }) {
@@ -434,6 +590,29 @@ function ServiceInsightPanel({
                 {service.display.action}
               </p>
             </div>
+          ) : null}
+          {service.confirmationRequirements.length > 0 ? (
+            <div className="mt-3 border rounded-lg border-border bg-warning-50 p-3 text-xs text-warning">
+              <p className="font-semibold">Before confirmation</p>
+              <ul className="mt-2 space-y-1">
+                {service.confirmationRequirements.map((requirement) => (
+                  <li key={`${service.id}-${requirement}`}>
+                    {requirement}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {service.canConfirm ? (
+            <Button
+              className="mt-4"
+              disabled={isConfirming}
+              onClick={() => onConfirmService(service.id)}
+              size="sm"
+              variant="primary"
+            >
+              {isConfirming ? "Confirming..." : "Confirm service"}
+            </Button>
           ) : null}
           <Button asChild className="mt-4" size="sm" variant="outline">
             <Link
@@ -588,16 +767,31 @@ function DependencyInsightPanel({
 }
 
 function PlanningPanel({
+  isConfirming,
+  isLocking,
+  onConfirmService,
+  onLockPlan,
   selection,
   snapshot,
 }: {
+  readonly isConfirming: boolean;
+  readonly isLocking: boolean;
+  readonly onConfirmService: (serviceId: string) => void;
+  readonly onLockPlan: () => void;
   readonly selection: PanelSelection;
   readonly snapshot: PlanningSnapshot;
 }) {
   if (selection.type === "service") {
     const service = snapshot.services.find((item) => item.id === selection.id);
     if (service) {
-      return <ServiceInsightPanel service={service} snapshot={snapshot} />;
+      return (
+        <ServiceInsightPanel
+          isConfirming={isConfirming}
+          onConfirmService={onConfirmService}
+          service={service}
+          snapshot={snapshot}
+        />
+      );
     }
   }
   if (selection.type === "dependency") {
@@ -610,42 +804,93 @@ function PlanningPanel({
       );
     }
   }
-  return <SnapshotPanel snapshot={snapshot} />;
+  return (
+    <SnapshotPanel
+      isLocking={isLocking}
+      onLockPlan={onLockPlan}
+      snapshot={snapshot}
+    />
+  );
+}
+
+function GraphFocusControls({
+  focusMode,
+  onFocusModeChange,
+}: {
+  readonly focusMode: GraphFocusMode;
+  readonly onFocusModeChange: (mode: GraphFocusMode) => void;
+}) {
+  return (
+    <div className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-sm backdrop-blur">
+      {focusModes.map((mode) => (
+        <Button
+          aria-pressed={focusMode === mode.value}
+          className={[
+            "h-8 gap-1.5 border px-2 text-[0.7rem]",
+            focusMode === mode.value ? mode.activeClassName : "",
+          ].join(" ")}
+          key={mode.value}
+          onClick={() => onFocusModeChange(mode.value)}
+          size="sm"
+          variant={focusMode === mode.value ? "outline" : "ghost"}
+        >
+          <Icon name={mode.icon} size={14} />
+          {mode.label}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 function PlanningGraphCanvas({
+  focusMode,
   isMutating,
   mode,
   onConnect,
   onDeleteEdge,
+  onFocusModeChange,
   onSelectDependency,
   onSelectService,
+  selection,
   snapshot,
 }: {
+  readonly focusMode: GraphFocusMode;
   readonly isMutating: boolean;
   readonly mode: PlanningGraphMode;
   readonly onConnect: (connection: Connection) => void;
   readonly onDeleteEdge: (dependencyId: string) => void;
+  readonly onFocusModeChange: (mode: GraphFocusMode) => void;
   readonly onSelectDependency: (dependencyId: string) => void;
   readonly onSelectService: (serviceId: string) => void;
+  readonly selection: PanelSelection;
   readonly snapshot: PlanningSnapshot;
 }) {
   return (
     <section className="relative size-full min-h-0 overflow-hidden bg-muted/20">
+      <div className="absolute left-4 top-4 z-10">
+        <GraphFocusControls
+          focusMode={focusMode}
+          onFocusModeChange={onFocusModeChange}
+        />
+      </div>
       {isMutating ? (
-        <div className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
+        <div className="absolute left-4 top-16 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
           <Badge variant="info">...saving graph change</Badge>
         </div>
       ) : null}
-      <PlanningReactFlowGraph
-        isMutating={isMutating}
-        mode={mode}
-        onConnect={onConnect}
-        onDeleteEdge={onDeleteEdge}
-        onSelectDependency={onSelectDependency}
-        onSelectService={onSelectService}
-        snapshot={snapshot}
-      />
+      <TooltipProvider delayDuration={200}>
+        <PlanningReactFlowGraph
+          focusMode={focusMode}
+          isMutating={isMutating}
+          mode={mode}
+          onConnect={onConnect}
+          onDeleteEdge={onDeleteEdge}
+          onSelectDependency={onSelectDependency}
+          onSelectService={onSelectService}
+          selection={selection}
+          snapshot={snapshot}
+        />
+      </TooltipProvider>
     </section>
   );
 }
@@ -655,17 +900,24 @@ export function GraphView({ mode }: GraphViewProperties) {
   const eventId = params.eventId;
   const snapshotQuery = usePlanningSnapshot(eventId);
   const addDependencyMutation = useAddPlanningDependencyMutation();
+  const changeStatusMutation = useChangePlanningServiceStatusMutation();
   const removeDependencyMutation = useRemovePlanningDependencyMutation();
+  const lockPlanMutation = useLockPlanningSnapshotMutation();
   const snapshot = snapshotQuery.data;
   const isMobile = useIsMobile();
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelSelection, setPanelSelection] = useState<PanelSelection>({
     type: "review",
   });
+  const [focusMode, setFocusMode] = useState<GraphFocusMode>("all");
   const [mobileView, setMobileView] = useState<MobileView>("review");
 
   const isMutating =
-    addDependencyMutation.isPending || removeDependencyMutation.isPending;
+    addDependencyMutation.isPending ||
+    changeStatusMutation.isPending ||
+    removeDependencyMutation.isPending;
+  const isConfirming = changeStatusMutation.isPending;
+  const isLocking = lockPlanMutation.isPending;
 
   const handleConnect = useCallback(
     (connection: Connection) => {
@@ -695,6 +947,25 @@ export function GraphView({ mode }: GraphViewProperties) {
     },
     [eventId, removeDependencyMutation],
   );
+  const handleLockPlan = useCallback(() => {
+    lockPlanMutation.mutate({ eventId });
+  }, [eventId, lockPlanMutation]);
+  const handleConfirmService = useCallback(
+    (serviceId: string) => {
+      changeStatusMutation.mutate({
+        eventId,
+        serviceId,
+        data: { status: "CONFIRMED" },
+      });
+    },
+    [changeStatusMutation, eventId],
+  );
+  const handleFocusModeChange = useCallback((nextFocusMode: GraphFocusMode) => {
+    setFocusMode(nextFocusMode);
+    if (nextFocusMode === "all") {
+      setPanelSelection({ type: "review" });
+    }
+  }, []);
   const handleSelectDependency = useCallback(
     (dependencyId: string) => {
       setPanelSelection({ type: "dependency", id: dependencyId });
@@ -760,6 +1031,7 @@ export function GraphView({ mode }: GraphViewProperties) {
               <Link href={link.href(eventId)}>{link.label}</Link>
             </Button>
           ))}
+          <ThemeSwitcher />
         </div>
       </header>
 
@@ -806,7 +1078,14 @@ export function GraphView({ mode }: GraphViewProperties) {
                 {selectedPanelTitle}
               </p>
             </div>
-            <PlanningPanel selection={panelSelection} snapshot={snapshot} />
+            <PlanningPanel
+              isConfirming={isConfirming}
+              isLocking={isLocking}
+              onConfirmService={handleConfirmService}
+              onLockPlan={handleLockPlan}
+              selection={panelSelection}
+              snapshot={snapshot}
+            />
           </TabsContent>
           <TabsContent
             className="m-0 min-h-0 overflow-y-auto bg-background"
@@ -814,12 +1093,15 @@ export function GraphView({ mode }: GraphViewProperties) {
           >
             <div className="h-96 min-h-0 border-b border-border">
               <PlanningGraphCanvas
+                focusMode={focusMode}
                 isMutating={isMutating}
                 mode={mode}
                 onConnect={handleConnect}
                 onDeleteEdge={handleDeleteEdge}
+                onFocusModeChange={handleFocusModeChange}
                 onSelectDependency={handleSelectDependency}
                 onSelectService={handleSelectService}
+                selection={panelSelection}
                 snapshot={snapshot}
               />
             </div>
@@ -837,7 +1119,14 @@ export function GraphView({ mode }: GraphViewProperties) {
                     {selectedPanelTitle}
                   </p>
                 </div>
-                <PlanningPanel selection={panelSelection} snapshot={snapshot} />
+                <PlanningPanel
+                  isConfirming={isConfirming}
+                  isLocking={isLocking}
+                  onConfirmService={handleConfirmService}
+                  onLockPlan={handleLockPlan}
+                  selection={panelSelection}
+                  snapshot={snapshot}
+                />
               </div>
             )}
           </TabsContent>
@@ -871,12 +1160,15 @@ export function GraphView({ mode }: GraphViewProperties) {
               </div>
             ) : null}
             <PlanningGraphCanvas
+              focusMode={focusMode}
               isMutating={isMutating}
               mode={mode}
               onConnect={handleConnect}
               onDeleteEdge={handleDeleteEdge}
+              onFocusModeChange={handleFocusModeChange}
               onSelectDependency={handleSelectDependency}
               onSelectService={handleSelectService}
+              selection={panelSelection}
               snapshot={snapshot}
             />
           </div>
@@ -916,7 +1208,14 @@ export function GraphView({ mode }: GraphViewProperties) {
                 </div>
               </div>
               <div className="min-h-0 flex-1">
-                <PlanningPanel selection={panelSelection} snapshot={snapshot} />
+                <PlanningPanel
+                  isConfirming={isConfirming}
+                  isLocking={isLocking}
+                  onConfirmService={handleConfirmService}
+                  onLockPlan={handleLockPlan}
+                  selection={panelSelection}
+                  snapshot={snapshot}
+                />
               </div>
             </div>
           </aside>

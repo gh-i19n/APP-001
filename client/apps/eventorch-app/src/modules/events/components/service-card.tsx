@@ -36,7 +36,10 @@ export function ServiceCard({ service }: ServiceCardProperties) {
               {service.id} / {service.code}
             </p>
           </div>
-          <StatusBadge status={service.status} />
+          <StatusBadge
+            providerName={service.provider}
+            status={service.status}
+          />
         </div>
 
         <div className="mt-4 space-y-2 text-xs text-muted-foreground">

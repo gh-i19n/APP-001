@@ -1,34 +1,33 @@
 # Current Feature Context
 
-**Feature Name**: Mobile planning graph workspace
+**Feature Name**: Service confirmation readiness gate
 **Status**: Complete
-**Started**: 2026-05-18T19:05:00+01:00
+**Started**: 2026-05-19T13:44:34+01:00
 
 ## Goal
 
-Make the Planning Graph usable for mobile planners by turning the workspace into a review-first
-mobile experience while preserving the desktop fixed inspector sidebar.
+Require provider-accepted services to have schedule, deliverables, and no blockers before planner
+confirmation.
 
 ## Scope
 
-- Use the shared mobile breakpoint hook.
-- Keep the desktop graph/sidebar behavior unchanged.
-- Add mobile Review/Graph tabs.
-- Make Review the default mobile workspace.
-- Show selected service/dependency insight below the mobile graph.
-- Verify frontend typecheck, targeted lint, and diff checks.
+- Add backend confirmation requirement calculation.
+- Surface confirmation blockers in the Planning Snapshot service display.
+- Reject `ASSIGNED -> CONFIRMED` when schedule/deliverables/blockers are missing.
+- Update frontend types if the snapshot contract changes.
+- Verify backend and frontend checks.
 
 ## Acceptance Criteria
 
-- [x] Mobile users see a review-first planning workspace.
-- [x] Mobile graph is available as a separate tab.
-- [x] Tapping graph nodes/edges opens planner insight content below the graph.
-- [x] Desktop keeps the fixed toggleable sidebar layout.
-- [x] Frontend typecheck, targeted lint, and diff checks pass.
+- [x] Accepted services with missing schedule show schedule requirement.
+- [x] Accepted services with no deliverables show deliverable requirement.
+- [x] Confirming an unready service is rejected server-side.
+- [x] Accepted services with all requirements and no blockers show ready-to-confirm action.
+- [x] Verification passes.
 
 ## Outcome
 
-The Planning Graph now branches by viewport. Desktop retains the full graph canvas with the fixed
-toggleable planning sidebar. Mobile opens into a compact Review tab powered by the same planning
-panel content, with a separate Graph tab for canvas exploration. Tapping a service or dependency on
-mobile keeps the graph visible and displays the selected planner insight below the canvas.
+Provider-accepted services now expose confirmation requirements in the Planning Snapshot. A service
+can only be confirmed when schedule start/end are set, at least one deliverable exists, and it has no
+blocking dependency issues. The graph panel shows missing requirements, only shows the Confirm
+service action when `canConfirm` is true, and the backend rejects premature confirmation.

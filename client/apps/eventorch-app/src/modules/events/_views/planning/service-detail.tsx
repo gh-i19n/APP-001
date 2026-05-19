@@ -16,13 +16,13 @@ import {
 } from "@eventorch/ui/components/alert-dialog";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { EventWorkspaceShell } from "../../components/event-workspace-shell";
-import { StatusBadge } from "../../components/status-badge";
 import {
   useServiceDetail,
   useServicesByEvent,
   useDeleteServiceMutation,
 } from "../../hooks/use-planning-services";
 import { useDependenciesByEvent } from "../../hooks/use-planning-dependencies";
+import { serviceDisplayToneVariant } from "../../lib/service-display";
 import { timingLabels } from "../orchestration-dashboard/data";
 import { formatCurrency } from "../orchestration-dashboard/helpers";
 import type { ServiceApiItem } from "../../services/services.service";
@@ -101,7 +101,13 @@ export function ServiceDetailView() {
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge variant="outline">{service.code}</Badge>
                 <Badge variant="info">{timingLabels[service.timing]}</Badge>
-                <StatusBadge status={service.status} />
+                <Badge
+                  className="gap-1.5 px-2.5 py-1"
+                  variant={serviceDisplayToneVariant[service.display.tone]}
+                >
+                  <Icon className="fill-current" name="Circle" size={8} />
+                  {service.display.label}
+                </Badge>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -160,7 +166,13 @@ export function ServiceDetailView() {
                   Provider
                 </p>
                 <p className="mt-1 text-sm text-foreground">
-                  {service.providerName ?? "Unassigned"}
+                  {service.providerName ?? "No provider"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {service.display.summary}
+                </p>
+                <p className="mt-2 text-xs font-medium text-foreground">
+                  {service.display.action}
                 </p>
               </CardContent>
             </Card>

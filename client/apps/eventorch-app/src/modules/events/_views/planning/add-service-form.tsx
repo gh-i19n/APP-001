@@ -8,7 +8,7 @@ import { FormField } from "@eventorch/ui/lib/inputs";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { EventWorkspaceShell } from "../../components/event-workspace-shell";
 import { ProviderPicker } from "../../components/provider-picker";
 import { addServiceSchema, type AddServiceFormData } from "../../schemas";
@@ -21,7 +21,21 @@ import {
 } from "../../form-schemas";
 import { useCreateServiceMutation } from "../../hooks/use-planning-services";
 import { eventTypeOptions } from "../../types/orchestration";
-import type { EventType } from "../../types/orchestration";
+import type { EventType, ServiceTiming } from "../../types/orchestration";
+
+const serviceTimingValues: readonly ServiceTiming[] = [
+  "PRE_EVENT",
+  "HYBRID",
+  "EVENT_DAY",
+  "POST_EVENT",
+];
+
+function getInitialTiming(value: string | null): ServiceTiming {
+  if (serviceTimingValues.includes(value as ServiceTiming)) {
+    return value as ServiceTiming;
+  }
+  return "PRE_EVENT";
+}
 
 function deriveEventType(blueprintCategory: string): EventType {
   for (const option of eventTypeOptions) {
@@ -35,14 +49,16 @@ function deriveEventType(blueprintCategory: string): EventType {
 export function AddServiceFormView() {
   const params = useParams<{ eventId: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const eventId = params.eventId;
+  const initialTiming = getInitialTiming(searchParams.get("timing"));
   const createService = useCreateServiceMutation();
 
   const form = useForm<AddServiceFormData>({
     resolver: zodResolver(addServiceSchema),
     defaultValues: {
       name: "",
-      timing: "PRE_EVENT",
+      timing: initialTiming,
       providerId: null,
       provider: "",
       budget: undefined,
@@ -159,8 +175,8 @@ export function AddServiceFormView() {
                             <div className="text-sm font-medium">Provider</div>
                             <ProviderPicker
                               eventType={eventType}
-                              onSelect={(id, name) => {
-                                field.onChange(id);
+                              onSelect={(id, name, metadata) => {
+                                field.onChange(metadata?.isMock ? null : id);
                                 form.setValue("provider", name);
                               }}
                               selectedProviderId={field.value ?? null}

@@ -28,9 +28,15 @@ import { cn } from '@eventorch/ui/lib/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HttpAdapter } from '@/lib/http/http-adapter';
 import { container, dependencies } from '@/lib/tools/dependencies';
-import type { CreateProviderPayload, EventType, ProviderApiItem, ProviderCategory } from '../types/orchestration';
+import type {
+  CreateProviderPayload,
+  EventType,
+  ProviderApiItem,
+  ProviderCategory,
+} from '../types/orchestration';
 import { eventTypeOptions, providerCategoryLabels, providerCategoryOptions } from '../types/orchestration';
-import { ProvidersService } from "@/modules/events";
+import { ProvidersService } from '@/modules/events';
+import { getMockProviders, isMockProvider } from '../lib/mock-providers';
 import {
   quickAddProviderSchema,
   type QuickAddProviderFormData,
@@ -46,7 +52,11 @@ import {
 interface ProviderPickerProperties {
   readonly eventType: EventType;
   readonly selectedProviderId: string | null;
-  readonly onSelect: (providerId: string, providerName: string) => void;
+  readonly onSelect: (
+    providerId: string,
+    providerName: string,
+    metadata?: { readonly isMock: boolean },
+  ) => void;
   readonly disabled?: boolean;
 }
 
@@ -222,9 +232,14 @@ export function ProviderPicker({
           eventType,
           size: 20,
         });
-        setResults(response.content);
+        const fallbackProviders = getMockProviders({
+          activeCategory,
+          eventType,
+          search,
+        });
+        setResults(response.content.length > 0 ? response.content : fallbackProviders);
       } catch {
-        setResults([]);
+        setResults(getMockProviders({ activeCategory, eventType, search }));
       } finally {
         setIsLoading(false);
       }
@@ -242,7 +257,7 @@ export function ProviderPicker({
   }, [open, selectedProviderId, providersService]);
 
   const handleSelect = (provider: ProviderApiItem) => {
-    onSelect(provider.id, provider.name);
+    onSelect(provider.id, provider.name, { isMock: isMockProvider(provider.id) });
     setSelectedProvider(provider);
     setOpen(false);
   };
@@ -290,6 +305,18 @@ export function ProviderPicker({
             />
 
             <div className="flex flex-wrap gap-1 border-b px-3 py-2">
+              <button
+                className={cn(
+                  'inline-flex items-center rounded-full border px-2 py-0.5 text-xs transition-colors',
+                  activeCategory === null
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground',
+                )}
+                onClick={() => setActiveCategory(null)}
+                type="button"
+              >
+                All
+              </button>
               {providerCategoryOptions.slice(0, 6).map((opt) => (
                 <button
                   className={cn(

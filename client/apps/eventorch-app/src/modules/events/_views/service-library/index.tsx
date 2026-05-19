@@ -44,7 +44,10 @@ export function ServiceLibraryView() {
                         {timingLabels[service.timing]}
                       </p>
                     </div>
-                    <StatusBadge status={service.status} />
+                    <StatusBadge
+                      providerName={service.provider}
+                      status={service.status}
+                    />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {service.deliverables.map((deliverable) => (

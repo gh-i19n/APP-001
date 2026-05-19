@@ -20,6 +20,7 @@ public class PlanningSnapshotView {
     private final List<ServiceEdge> dependencies;
     private final Readiness readiness;
     private final List<PlanningWarning> warnings;
+    private final LockReadiness lockReadiness;
     private final GraphProjection graph;
 
     @Getter
@@ -46,6 +47,8 @@ public class PlanningSnapshotView {
         private final String assignmentStatus;
         private final String confirmationStatus;
         private final String executionStatus;
+        private final boolean canConfirm;
+        private final List<String> confirmationRequirements;
         private final List<BlockedReason> blockedReasons;
         private final Display display;
     }
@@ -81,6 +84,25 @@ public class PlanningSnapshotView {
         private final UUID serviceId;
         private final UUID dependencyId;
         private final String action;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class LockReadiness {
+        private final boolean lockable;
+        private final String status;
+        private final List<String> reasons;
+        private final List<PlanningAction> requiredActions;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class PlanningAction {
+        private final String type;
+        private final String label;
+        private final UUID serviceId;
+        private final UUID dependencyId;
+        private final boolean primary;
     }
 
     @Getter
@@ -121,6 +143,8 @@ public class PlanningSnapshotView {
         private final String assignmentStatus;
         private final String confirmationStatus;
         private final String executionStatus;
+        private final boolean canConfirm;
+        private final List<String> confirmationRequirements;
         private final List<String> badges;
         private final Display display;
     }

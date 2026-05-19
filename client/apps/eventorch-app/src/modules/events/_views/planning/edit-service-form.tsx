@@ -215,8 +215,8 @@ export function EditServiceFormView() {
                             <div className="text-sm font-medium">Provider</div>
                             <ProviderPicker
                               eventType={eventType}
-                              onSelect={(id, name) => {
-                                field.onChange(id);
+                              onSelect={(id, name, metadata) => {
+                                field.onChange(metadata?.isMock ? null : id);
                                 form.setValue("provider", name);
                               }}
                               selectedProviderId={field.value ?? null}

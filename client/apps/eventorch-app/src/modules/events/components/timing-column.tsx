@@ -66,7 +66,12 @@ function StatusSummary({
 }) {
   const confirmed = countByStatus(services, 'CONFIRMED');
   const assigned = countByStatus(services, 'ASSIGNED');
-  const unassigned = countByStatus(services, 'NOT_ASSIGNED');
+  const awaitingResponse = services.filter(
+    (service) => service.status === 'NOT_ASSIGNED' && service.provider
+  ).length;
+  const needsProvider = services.filter(
+    (service) => service.status === 'NOT_ASSIGNED' && !service.provider
+  ).length;
   const blocked = countByStatus(services, 'BLOCKED');
 
   return (
@@ -74,9 +79,14 @@ function StatusSummary({
       {confirmed ? (
         <Badge variant="success">{confirmed} confirmed</Badge>
       ) : null}
-      {assigned ? <Badge variant="info">{assigned} assigned</Badge> : null}
-      {unassigned ? (
-        <Badge variant="outline">{unassigned} not assigned</Badge>
+      {assigned ? (
+        <Badge variant="info">{assigned} provider accepted</Badge>
+      ) : null}
+      {awaitingResponse ? (
+        <Badge variant="warning">{awaitingResponse} awaiting response</Badge>
+      ) : null}
+      {needsProvider ? (
+        <Badge variant="outline">{needsProvider} provider needed</Badge>
       ) : null}
       {blocked ? <Badge variant="danger">{blocked} blocked</Badge> : null}
     </div>

@@ -6,11 +6,14 @@ import { Card, CardContent } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { EventWorkspaceShell } from "../../components/event-workspace-shell";
-import { StatusBadge } from "../../components/status-badge";
+import { serviceDisplayToneVariant } from "../../lib/service-display";
 import { timingLabels } from "../orchestration-dashboard/data";
 import { timingTone, formatCurrency } from "../orchestration-dashboard/helpers";
 import { useServicesByEvent } from "../../hooks/use-planning-services";
-import type { ServiceApiItem } from "../../services/services.service";
+import type {
+  ServiceApiItem,
+  ServiceDisplay,
+} from "../../services/services.service";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { ServiceStatus, ServiceTiming } from "../../types/orchestration";
@@ -21,6 +24,8 @@ interface DisplayService {
   readonly name: string;
   readonly timing: ServiceTiming;
   readonly status: ServiceStatus;
+  readonly display: ServiceDisplay;
+  readonly providerId: string | null;
   readonly provider: string | null;
   readonly budget: number | null;
 }
@@ -32,6 +37,8 @@ function toDisplayService(api: ServiceApiItem): DisplayService {
     name: api.name,
     timing: api.timing,
     status: api.status,
+    display: api.display,
+    providerId: api.providerId,
     provider: api.providerName ?? null,
     budget: api.budgetPlanned ?? null,
   };
@@ -105,8 +112,16 @@ export function BlueprintServicesView() {
                   const assigned = columnServices.filter(
                     (s) => s.status === "ASSIGNED",
                   ).length;
-                  const unassigned = columnServices.filter(
-                    (s) => s.status === "NOT_ASSIGNED",
+                  const awaitingProvider = columnServices.filter(
+                    (s) =>
+                      s.status === "NOT_ASSIGNED" &&
+                      (s.providerId || s.provider),
+                  ).length;
+                  const needsProvider = columnServices.filter(
+                    (s) =>
+                      s.status === "NOT_ASSIGNED" &&
+                      !s.providerId &&
+                      !s.provider,
                   ).length;
                   const blocked = columnServices.filter(
                     (s) => s.status === "BLOCKED",
@@ -146,11 +161,18 @@ export function BlueprintServicesView() {
                             <Badge variant="success">{confirmed} confirmed</Badge>
                           ) : null}
                           {assigned ? (
-                            <Badge variant="info">{assigned} assigned</Badge>
+                            <Badge variant="info">
+                              {assigned} provider accepted
+                            </Badge>
                           ) : null}
-                          {unassigned ? (
+                          {awaitingProvider ? (
+                            <Badge variant="warning">
+                              {awaitingProvider} awaiting response
+                            </Badge>
+                          ) : null}
+                          {needsProvider ? (
                             <Badge variant="outline">
-                              {unassigned} unassigned
+                              {needsProvider} provider needed
                             </Badge>
                           ) : null}
                           {blocked ? (
@@ -169,7 +191,9 @@ export function BlueprintServicesView() {
                                 "rounded-lg border py-0 shadow-sm transition-colors hover:bg-muted/50",
                                 service.status === "BLOCKED" &&
                                   "border-danger-100 bg-danger-50",
-                                service.status === "NOT_ASSIGNED" &&
+                                !service.providerId &&
+                                  !service.provider &&
+                                  service.status === "NOT_ASSIGNED" &&
                                   "border-dashed",
                               )}
                             >
@@ -183,9 +207,26 @@ export function BlueprintServicesView() {
                                       {service.id} / {service.code}
                                     </p>
                                   </div>
-                                  <StatusBadge status={service.status} />
+                                  <Badge
+                                    className="gap-1.5 px-2.5 py-1"
+                                    variant={
+                                      serviceDisplayToneVariant[
+                                        service.display.tone
+                                      ]
+                                    }
+                                  >
+                                    <Icon
+                                      className="fill-current"
+                                      name="Circle"
+                                      size={8}
+                                    />
+                                    {service.display.label}
+                                  </Badge>
                                 </div>
-                                <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                  {service.display.summary}
+                                </p>
+                                <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
                                   {service.provider ? (
                                     <span className="flex items-center gap-1.5">
                                       <Icon name="People" size={14} />
@@ -204,12 +245,10 @@ export function BlueprintServicesView() {
                             </Card>
                           </Link>
                         ))}
-                        <Button
-                          className="border-dashed"
-                          variant="outline"
-                          asChild
-                        >
-                          <Link href={`/events/${eventId}/planning/services/new`}>
+                        <Button className="border-dashed" variant="outline" asChild>
+                          <Link
+                            href={`/events/${eventId}/planning/services/new?timing=${timing}`}
+                          >
                             <Icon name="Plus" size={16} />
                             Add {timingLabels[timing].toLowerCase()} service
                           </Link>

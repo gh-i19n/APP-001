@@ -17,6 +17,7 @@ public record PlanningSnapshotResponse(
     List<ServiceEdge> dependencies,
     Readiness readiness,
     List<PlanningWarning> warnings,
+    LockReadiness lockReadiness,
     GraphProjection graph
 ) {
     public static PlanningSnapshotResponse from(PlanningSnapshotView snapshot) {
@@ -31,6 +32,7 @@ public record PlanningSnapshotResponse(
             snapshot.getDependencies().stream().map(ServiceEdge::from).toList(),
             Readiness.from(snapshot.getReadiness()),
             snapshot.getWarnings().stream().map(PlanningWarning::from).toList(),
+            LockReadiness.from(snapshot.getLockReadiness()),
             GraphProjection.from(snapshot.getGraph())
         );
     }
@@ -55,6 +57,8 @@ public record PlanningSnapshotResponse(
         String assignmentStatus,
         String confirmationStatus,
         String executionStatus,
+        boolean canConfirm,
+        List<String> confirmationRequirements,
         List<BlockedReason> blockedReasons,
         Display display
     ) {
@@ -72,6 +76,8 @@ public record PlanningSnapshotResponse(
                 node.getAssignmentStatus(),
                 node.getConfirmationStatus(),
                 node.getExecutionStatus(),
+                node.isCanConfirm(),
+                node.getConfirmationRequirements(),
                 node.getBlockedReasons().stream().map(BlockedReason::from).toList(),
                 Display.from(node.getDisplay())
             );
@@ -138,6 +144,40 @@ public record PlanningSnapshotResponse(
         }
     }
 
+    public record LockReadiness(
+        boolean lockable,
+        String status,
+        List<String> reasons,
+        List<PlanningAction> requiredActions
+    ) {
+        private static LockReadiness from(PlanningSnapshotView.LockReadiness lockReadiness) {
+            return new LockReadiness(
+                lockReadiness.isLockable(),
+                lockReadiness.getStatus(),
+                lockReadiness.getReasons(),
+                lockReadiness.getRequiredActions().stream().map(PlanningAction::from).toList()
+            );
+        }
+    }
+
+    public record PlanningAction(
+        String type,
+        String label,
+        UUID serviceId,
+        UUID dependencyId,
+        boolean primary
+    ) {
+        private static PlanningAction from(PlanningSnapshotView.PlanningAction action) {
+            return new PlanningAction(
+                action.getType(),
+                action.getLabel(),
+                action.getServiceId(),
+                action.getDependencyId(),
+                action.isPrimary()
+            );
+        }
+    }
+
     public record BlockedReason(
         UUID dependencyId,
         UUID sourceServiceId,
@@ -194,6 +234,8 @@ public record PlanningSnapshotResponse(
         String assignmentStatus,
         String confirmationStatus,
         String executionStatus,
+        boolean canConfirm,
+        List<String> confirmationRequirements,
         List<String> badges,
         Display display
     ) {
@@ -208,6 +250,8 @@ public record PlanningSnapshotResponse(
                 node.getAssignmentStatus(),
                 node.getConfirmationStatus(),
                 node.getExecutionStatus(),
+                node.isCanConfirm(),
+                node.getConfirmationRequirements(),
                 node.getBadges(),
                 Display.from(node.getDisplay())
             );
