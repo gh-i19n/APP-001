@@ -18,7 +18,11 @@ import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -69,7 +73,7 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.status").value("success"))
             .andExpect(jsonPath("$.data.createdServices", greaterThan(0)))
             .andExpect(jsonPath("$.data.createdDependencies", greaterThan(0)))
-            .andExpect(jsonPath("$.data.services[0].name").value("Venue & Site Readiness"))
+            .andExpect(jsonPath("$.data.services[0].name").value("Venue & Event Ground Readiness"))
             .andExpect(jsonPath("$.data.services[0].budgetPlanned").value(120000));
 
         mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
@@ -257,6 +261,45 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.message", containsString("not ready to confirm")))
             .andExpect(jsonPath("$.errors.length()", greaterThan(0)));
+    }
+
+    @Test
+    @DisplayName("lifts downstream blockers when venue readiness is confirmed")
+    void shouldLiftVenueDependencyBlockersAfterConfirmation() throws Exception {
+        String eventId = createEvent("Venue Dependency Sync Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 90}"))
+            .andExpect(status().isOk());
+
+        String servicesResponse = mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String venueServiceId = firstJsonValue(servicesResponse, "id");
+
+        changePlanningServiceStatus(eventId, venueServiceId, "ASSIGNED");
+        changePlanningServiceStatus(eventId, venueServiceId, "CONFIRMED");
+
+        mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.services[?(@.id == '" + venueServiceId + "')].serviceReady")
+                .value(contains(true)))
+            .andExpect(jsonPath("$.data.graph.nodes[?(@.id == '" + venueServiceId + "')].serviceReady")
+                .value(contains(true)))
+            .andExpect(jsonPath("$.data.dependencies[?(@.sourceServiceId == '" + venueServiceId + "')].id")
+                .value(hasSize(greaterThan(0))))
+            .andExpect(jsonPath("$.data.dependencies[?(@.sourceServiceId == '" + venueServiceId + "')].sourceSatisfied")
+                .value(everyItem(is(true))))
+            .andExpect(jsonPath("$.data.dependencies[?(@.sourceServiceId == '" + venueServiceId + "')].activeBlocking")
+                .value(everyItem(is(false))))
+            .andExpect(jsonPath("$.data.services[*].blockedReasons[?(@.sourceServiceId == '" + venueServiceId + "')].sourceServiceId")
+                .value(empty()));
     }
 
     @Test

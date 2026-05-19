@@ -50,6 +50,8 @@ export interface PlanningSnapshotServiceEdge {
   readonly targetServiceId: string;
   readonly dependencyType: DependencyType;
   readonly blocking: boolean;
+  readonly activeBlocking: boolean;
+  readonly sourceSatisfied: boolean;
   readonly critical: boolean;
   readonly lagDays: number;
   readonly reason: string | null;
@@ -127,6 +129,9 @@ export interface PlanningSnapshotGraphEdge {
   readonly source: string;
   readonly target: string;
   readonly type: DependencyType;
+  readonly blocking: boolean;
+  readonly activeBlocking: boolean;
+  readonly sourceSatisfied: boolean;
   readonly label: string;
   readonly reason: string | null;
   readonly critical: boolean;

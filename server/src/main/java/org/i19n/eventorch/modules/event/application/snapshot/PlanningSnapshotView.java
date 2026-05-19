@@ -61,6 +61,8 @@ public class PlanningSnapshotView {
         private final UUID targetServiceId;
         private final DependencyType dependencyType;
         private final boolean blocking;
+        private final boolean activeBlocking;
+        private final boolean sourceSatisfied;
         private final boolean critical;
         private final int lagDays;
         private final String reason;
@@ -156,6 +158,9 @@ public class PlanningSnapshotView {
         private final UUID source;
         private final UUID target;
         private final DependencyType type;
+        private final boolean blocking;
+        private final boolean activeBlocking;
+        private final boolean sourceSatisfied;
         private final String label;
         private final String reason;
         private final boolean critical;

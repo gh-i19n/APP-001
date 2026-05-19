@@ -90,6 +90,8 @@ public record PlanningSnapshotResponse(
         UUID targetServiceId,
         DependencyType dependencyType,
         boolean blocking,
+        boolean activeBlocking,
+        boolean sourceSatisfied,
         boolean critical,
         int lagDays,
         String reason
@@ -101,6 +103,8 @@ public record PlanningSnapshotResponse(
                 edge.getTargetServiceId(),
                 edge.getDependencyType(),
                 edge.isBlocking(),
+                edge.isActiveBlocking(),
+                edge.isSourceSatisfied(),
                 edge.isCritical(),
                 edge.getLagDays(),
                 edge.getReason()
@@ -263,6 +267,9 @@ public record PlanningSnapshotResponse(
         UUID source,
         UUID target,
         DependencyType type,
+        boolean blocking,
+        boolean activeBlocking,
+        boolean sourceSatisfied,
         String label,
         String reason,
         boolean critical
@@ -273,6 +280,9 @@ public record PlanningSnapshotResponse(
                 edge.getSource(),
                 edge.getTarget(),
                 edge.getType(),
+                edge.isBlocking(),
+                edge.isActiveBlocking(),
+                edge.isSourceSatisfied(),
                 edge.getLabel(),
                 edge.getReason(),
                 edge.isCritical()

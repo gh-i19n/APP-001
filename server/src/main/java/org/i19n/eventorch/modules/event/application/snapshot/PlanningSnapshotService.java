@@ -103,7 +103,7 @@ public class PlanningSnapshotService {
 
         List<PlanningSnapshotView.ServiceNode> nodes =
             serviceNodes(services, blockedReasons, priorities, deliverableCounts);
-        List<PlanningSnapshotView.ServiceEdge> edges = serviceEdges(dependencies);
+        List<PlanningSnapshotView.ServiceEdge> edges = serviceEdges(dependencies, serviceById);
         PlanningSnapshotView.Readiness readiness = readiness(nodes, graphValid);
         List<PlanningSnapshotView.PlanningWarning> copiedWarnings = List.copyOf(warnings);
         PlanningSnapshotView.LockReadiness lockReadiness = lockReadiness(event, readiness, copiedWarnings, nodes);
@@ -363,18 +363,28 @@ public class PlanningSnapshotService {
         );
     }
 
-    private List<PlanningSnapshotView.ServiceEdge> serviceEdges(List<ServiceDependency> dependencies) {
+    private List<PlanningSnapshotView.ServiceEdge> serviceEdges(
+        List<ServiceDependency> dependencies,
+        Map<UUID, Service> serviceById
+    ) {
         return dependencies.stream()
-            .map(dependency -> new PlanningSnapshotView.ServiceEdge(
-                dependency.getId(),
-                dependency.getUpstreamServiceId(),
-                dependency.getDownstreamServiceId(),
-                dependency.getDependencyType(),
-                dependency.isBlocking(),
-                dependency.isCritical(),
-                dependency.getLagDays(),
-                dependency.getReason()
-            ))
+            .map(dependency -> {
+                Service upstream = serviceById.get(dependency.getUpstreamServiceId());
+                boolean sourceSatisfied = upstream != null && satisfiesDependency(upstream);
+                boolean activeBlocking = dependency.isBlocking() && !sourceSatisfied;
+                return new PlanningSnapshotView.ServiceEdge(
+                    dependency.getId(),
+                    dependency.getUpstreamServiceId(),
+                    dependency.getDownstreamServiceId(),
+                    dependency.getDependencyType(),
+                    dependency.isBlocking(),
+                    activeBlocking,
+                    sourceSatisfied,
+                    dependency.isCritical(),
+                    dependency.getLagDays(),
+                    dependency.getReason()
+                );
+            })
             .toList();
     }
 
@@ -522,6 +532,9 @@ public class PlanningSnapshotService {
                 edge.getSourceServiceId(),
                 edge.getTargetServiceId(),
                 edge.getDependencyType(),
+                edge.isBlocking(),
+                edge.isActiveBlocking(),
+                edge.isSourceSatisfied(),
                 edge.isCritical()
                     ? edge.getDependencyType() + " · critical"
                     : edge.getDependencyType().name(),

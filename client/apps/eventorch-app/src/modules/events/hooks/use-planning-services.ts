@@ -7,7 +7,9 @@ const { useServiceQuery, useServiceMutation } =
   createServiceHooks<ServicesService>(dependencies.SERVICES_SERVICE);
 
 const planningQueriesToRefresh = (eventId: string) => [
+  queryKeyRegistry.planning.snapshot(eventId),
   queryKeyRegistry.planning.services(eventId),
+  queryKeyRegistry.planning.dependencies(eventId),
   queryKeyRegistry.events.plannerBlueprint(eventId),
 ];
 

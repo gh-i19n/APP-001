@@ -11,6 +11,7 @@ const { useServiceQuery, useServiceMutation } =
   );
 
 const planningQueriesToRefresh = (eventId: string) => [
+  queryKeyRegistry.planning.snapshot(eventId),
   queryKeyRegistry.planning.services(eventId),
   queryKeyRegistry.planning.dependencies(eventId),
   queryKeyRegistry.events.plannerBlueprint(eventId),
@@ -28,7 +29,7 @@ export function usePlanningSnapshot(eventId: string) {
   return useServiceQuery(
     queryKeyRegistry.planning.snapshot(eventId),
     (service) => service.getSnapshot(eventId),
-    { staleTime: 30_000 },
+    { staleTime: 0 },
   );
 }
 

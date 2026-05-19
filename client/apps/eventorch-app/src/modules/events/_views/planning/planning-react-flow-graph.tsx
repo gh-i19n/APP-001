@@ -63,6 +63,7 @@ const graphRowGap = 300;
 const criticalEdgeColor = "var(--error)";
 const dependencyEdgeColor = "var(--warning)";
 const selectedEdgeColor = "var(--primary)";
+const satisfiedEdgeColor = "var(--success)";
 
 function resolveColorMode(theme: string | undefined) {
   if (theme === "light" || theme === "dark") return theme;
@@ -78,6 +79,12 @@ function incomingCount(snapshot: PlanningSnapshot, serviceId: string) {
 function outgoingCount(snapshot: PlanningSnapshot, serviceId: string) {
   return snapshot.dependencies.filter(
     (edge) => edge.sourceServiceId === serviceId,
+  ).length;
+}
+
+function waitingCount(snapshot: PlanningSnapshot, serviceId: string) {
+  return snapshot.dependencies.filter(
+    (edge) => edge.targetServiceId === serviceId && !edge.sourceSatisfied,
   ).length;
 }
 
@@ -264,6 +271,46 @@ function focusLabelForService(
   return null;
 }
 
+function dependencyDepths(snapshot: PlanningSnapshot): Map<string, number> {
+  const depth = new Map<string, number>();
+  const incoming = new Map<string, string[]>();
+  for (const dep of snapshot.dependencies) {
+    const list = incoming.get(dep.targetServiceId) ?? [];
+    list.push(dep.sourceServiceId);
+    incoming.set(dep.targetServiceId, list);
+  }
+
+  const queue: string[] = [];
+  for (const service of snapshot.services) {
+    const deps = incoming.get(service.id);
+    if (!deps || deps.length === 0) {
+      depth.set(service.id, 0);
+      queue.push(service.id);
+    }
+  }
+
+  const visited = new Set(queue);
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const currentDepth = depth.get(current) ?? 0;
+    for (const [targetId, sourceIds] of incoming) {
+      if (sourceIds.includes(current)) {
+        const nextDepth = currentDepth + 1;
+        const existing = depth.get(targetId) ?? 0;
+        if (nextDepth > existing) {
+          depth.set(targetId, nextDepth);
+        }
+        if (!visited.has(targetId)) {
+          visited.add(targetId);
+          queue.push(targetId);
+        }
+      }
+    }
+  }
+
+  return depth;
+}
+
 function rootServiceIds(snapshot: PlanningSnapshot) {
   const targets = new Set(
     snapshot.dependencies.map((edge) => edge.targetServiceId),
@@ -277,27 +324,36 @@ function rootServiceIds(snapshot: PlanningSnapshot) {
     : snapshot.services.map((service) => service.id);
 }
 
+function depthOrderedServices(snapshot: PlanningSnapshot) {
+  const depths = dependencyDepths(snapshot);
+  return [...snapshot.services].sort((left, right) => {
+    const leftDepth = depths.get(left.id) ?? 0;
+    const rightDepth = depths.get(right.id) ?? 0;
+    if (leftDepth !== rightDepth) return leftDepth - rightDepth;
+    return left.priority - right.priority;
+  });
+}
+
 function calculateServicePosition(
   snapshot: PlanningSnapshot,
   nodeId: string,
   mode: PlanningGraphMode,
 ) {
   const service = snapshot.services.find((item) => item.id === nodeId);
-  const sortedServices = [...snapshot.services].sort(
-    (left, right) => left.priority - right.priority,
-  );
+  const sortedServices = depthOrderedServices(snapshot);
   const index = sortedServices.findIndex((item) => item.id === nodeId);
   const safeIndex = index >= 0 ? index : 0;
 
   if (mode === "timing") {
-    const laneIndex = service ? laneOrder.indexOf(service.timing) : 0;
+    const lane = service ? laneOrder.indexOf(service.timing) : 0;
     const laneServices = sortedServices.filter(
       (item) => item.timing === service?.timing,
     );
-    const laneItemIndex = laneServices.findIndex((item) => item.id === nodeId);
+    const depthIndex = laneServices.findIndex((item) => item.id === nodeId);
+    const safeLane = lane >= 0 ? lane : 0;
     return {
-      x: graphStartX + (laneItemIndex >= 0 ? laneItemIndex : safeIndex) * graphColumnGap,
-      y: graphStartY + (laneIndex >= 0 ? laneIndex : 0) * graphRowGap,
+      x: graphStartX + safeLane * graphColumnGap,
+      y: graphStartY + (depthIndex >= 0 ? depthIndex : safeIndex) * graphRowGap,
     };
   }
 
@@ -368,7 +424,7 @@ function buildNodes(
         timing: service.timing,
         display: service.display,
         priority: service.priority,
-        incomingDependencies: incomingCount(snapshot, service.id),
+        incomingDependencies: waitingCount(snapshot, service.id),
         outgoingDependencies: outgoingCount(snapshot, service.id),
         blockedReasonCount: service.blockedReasons.length,
         focusState,
@@ -398,7 +454,6 @@ function dependencyEdgeStyle({
   const isActive = activeDependencyIds.has(edge.id);
   const isConnectedPath =
     connectedIds.has(edge.source) && connectedIds.has(edge.target);
-  const isBlocking = edge.critical;
   const dependencyInFocus =
     focusServiceIds.has(edge.source) && focusServiceIds.has(edge.target);
   const shouldDim =
@@ -418,11 +473,18 @@ function dependencyEdgeStyle({
       strokeWidth: 1.5,
     };
   }
-  if (isBlocking) {
+  if (edge.activeBlocking) {
     return {
       stroke: criticalEdgeColor,
       strokeWidth: 3,
       opacity: 1,
+    };
+  }
+  if (edge.blocking && edge.sourceSatisfied) {
+    return {
+      stroke: satisfiedEdgeColor,
+      strokeWidth: 2.5,
+      opacity: 0.9,
     };
   }
   return {
@@ -446,6 +508,8 @@ function dependencyMarkerColor({
     connectedIds.has(edge.source) && connectedIds.has(edge.target);
 
   if (isActive || isConnectedPath) return selectedEdgeColor;
+  if (edge.activeBlocking) return criticalEdgeColor;
+  if (edge.blocking && edge.sourceSatisfied) return satisfiedEdgeColor;
   return edge.critical ? criticalEdgeColor : dependencyEdgeColor;
 }
 
@@ -484,19 +548,7 @@ function buildEdges(
     id: edge.id,
     source: edge.source,
     target: edge.target,
-    label: edge.label,
-    animated: edge.critical,
-    labelBgBorderRadius: 6,
-    labelBgPadding: [8, 4],
-    labelBgStyle: {
-      fill: edge.critical ? "var(--error-50)" : "var(--background)",
-      fillOpacity: 0.95,
-    },
-    labelStyle: {
-      fill: edge.critical ? criticalEdgeColor : "var(--foreground)",
-      fontSize: 12,
-      fontWeight: edge.critical ? 700 : 600,
-    },
+    animated: edge.critical && edge.activeBlocking,
     type: "smoothstep",
     markerEnd: {
       type: MarkerType.ArrowClosed,
@@ -514,10 +566,6 @@ function buildEdges(
       focusServiceIds: focusIds,
       selection,
     }),
-    data: {
-      reason: edge.reason,
-      critical: edge.critical,
-    },
   }));
 
   return [...requirementEdges, ...dependencyEdges];

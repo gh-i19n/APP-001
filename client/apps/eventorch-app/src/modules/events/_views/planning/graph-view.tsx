@@ -31,13 +31,20 @@ import {
   usePlanningSnapshot,
   useRemovePlanningDependencyMutation,
 } from "../../hooks/use-planning-snapshot";
-import type { PlanningGraphMode } from "../../types/orchestration";
+import {
+  dependencyTypeLabel,
+  blockingLabel,
+  criticalLabel,
+  lagLabel,
+} from "../../lib/dependency-labels";
+import type { PlanningGraphMode, DependencyType } from "../../types/orchestration";
 import type {
   PlanningSnapshot,
   PlanningSnapshotWarning,
 } from "../../types/planning-snapshot";
 import type { GraphFocusMode } from "./planning-react-flow-graph";
 import { PlanningReactFlowGraph } from "./planning-react-flow-graph";
+import { DependencyConnectDialog } from "./dependency-connect-dialog";
 
 interface GraphViewProperties {
   readonly mode: PlanningGraphMode;
@@ -541,7 +548,26 @@ function ServiceInsightPanel({
   readonly snapshot: PlanningSnapshot;
 }) {
   const waitingFor = snapshot.dependencies
-    .filter((dependency) => dependency.targetServiceId === service.id)
+    .filter(
+      (dependency) =>
+        dependency.targetServiceId === service.id &&
+        !dependency.sourceSatisfied,
+    )
+    .map((dependency) => {
+      const source = snapshot.services.find(
+        (item) => item.id === dependency.sourceServiceId,
+      );
+      return {
+        dependency,
+        service: source,
+      };
+    });
+  const readyPrerequisites = snapshot.dependencies
+    .filter(
+      (dependency) =>
+        dependency.targetServiceId === service.id &&
+        dependency.sourceSatisfied,
+    )
     .map((dependency) => {
       const source = snapshot.services.find(
         (item) => item.id === dependency.sourceServiceId,
@@ -665,6 +691,24 @@ function ServiceInsightPanel({
             )}
           </div>
 
+          {readyPrerequisites.length > 0 ? (
+            <div className="border-b border-border bg-card p-3">
+              <p className="text-[0.68rem] font-semibold uppercase text-muted-foreground">
+                Already ready
+              </p>
+              <div className="mt-2 space-y-2">
+                {readyPrerequisites.map((item) => (
+                  <p
+                    className="text-xs text-foreground"
+                    key={item.dependency.id}
+                  >
+                    {item.service?.label ?? "Unknown service"}
+                  </p>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="border-b border-border bg-card p-3">
             <p className="text-[0.68rem] font-semibold uppercase text-muted-foreground">
               Needed by
@@ -705,6 +749,25 @@ function DependencyInsightPanel({
   const target = snapshot.services.find(
     (service) => service.id === dependency.targetServiceId,
   );
+  const blockingState = dependency.activeBlocking
+    ? {
+        label: "Blocks progress",
+        variant: "danger" as const,
+        summary: `${target?.label ?? "This service"} is still waiting for ${
+          source?.label ?? "the upstream service"
+        }.`,
+      }
+    : dependency.blocking
+      ? {
+          label: "Block lifted",
+          variant: "success" as const,
+          summary: `${source?.label ?? "The upstream service"} is ready, so this dependency is not holding progress.`,
+        }
+      : {
+          label: blockingLabel(false),
+          variant: "outline" as const,
+          summary: "This connection does not block progress.",
+        };
 
   return (
     <div className="h-full overflow-y-auto">
@@ -717,19 +780,34 @@ function DependencyInsightPanel({
             {target?.label ?? "This service"} waits for{" "}
             {source?.label ?? "another service"}
           </h2>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {dependency.reason ??
-              "This dependency needs a reason so planners understand why it exists."}
-          </p>
+          {dependency.reason ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {dependency.reason}
+            </p>
+          ) : (
+            <div className="mt-2 rounded-md border border-warning-50 bg-warning-50 p-2 text-xs text-warning">
+              No reason provided — edit this dependency to add one.
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <Badge variant={dependency.critical ? "danger" : "info"}>
-              {dependency.critical ? "Critical" : "Dependency"}
+              {criticalLabel(dependency.critical)}
             </Badge>
-            <Badge variant={dependency.blocking ? "warning" : "outline"}>
-              {dependency.blocking ? "Blocks progress" : "Informational"}
+            <Badge variant={blockingState.variant}>
+              {blockingState.label}
             </Badge>
-            <Badge variant="outline">{dependency.dependencyType}</Badge>
+            <Badge variant="outline">
+              {dependencyTypeLabel(dependency.dependencyType)}
+            </Badge>
           </div>
+          {dependency.lagDays > 0 ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              {lagLabel(dependency.lagDays)}
+            </p>
+          ) : null}
+          <p className="mt-3 text-xs text-muted-foreground">
+            {blockingState.summary}
+          </p>
         </section>
 
         <section>
@@ -851,6 +929,7 @@ function PlanningGraphCanvas({
   onFocusModeChange,
   onSelectDependency,
   onSelectService,
+  readOnly,
   selection,
   snapshot,
 }: {
@@ -862,11 +941,20 @@ function PlanningGraphCanvas({
   readonly onFocusModeChange: (mode: GraphFocusMode) => void;
   readonly onSelectDependency: (dependencyId: string) => void;
   readonly onSelectService: (serviceId: string) => void;
+  readonly readOnly?: boolean;
   readonly selection: PanelSelection;
   readonly snapshot: PlanningSnapshot;
 }) {
   return (
     <section className="relative size-full min-h-0 overflow-hidden bg-muted/20">
+      {readOnly ? (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">
+            <Icon name="CheckCircle2" size={16} />
+            Plan is locked — graph is read-only
+          </div>
+        </div>
+      ) : null}
       <div className="absolute left-4 top-4 z-10">
         <GraphFocusControls
           focusMode={focusMode}
@@ -911,6 +999,20 @@ export function GraphView({ mode }: GraphViewProperties) {
   });
   const [focusMode, setFocusMode] = useState<GraphFocusMode>("all");
   const [mobileView, setMobileView] = useState<MobileView>("review");
+  const [proposedConnection, setProposedConnection] = useState<{
+    source: string;
+    target: string;
+  } | null>(null);
+
+  const isPlanLocked = snapshot?.lockReadiness.status === "LOCKED";
+  const existingDependencyIds = useMemo(() => {
+    if (!snapshot) return new Set<string>();
+    return new Set(
+      snapshot.dependencies.map(
+        (dep) => `${dep.sourceServiceId}-${dep.targetServiceId}`,
+      ),
+    );
+  }, [snapshot]);
 
   const isMutating =
     addDependencyMutation.isPending ||
@@ -924,22 +1026,35 @@ export function GraphView({ mode }: GraphViewProperties) {
       if (!connection.source || !connection.target) return;
       if (connection.source === connection.target) return;
       if (connection.source === "event-plan-root") return;
+      if (isPlanLocked) return;
 
-      addDependencyMutation.mutate({
-        eventId,
-        data: {
-          upstreamServiceId: connection.source,
-          downstreamServiceId: connection.target,
-          dependencyType: "FS",
-          isBlocking: true,
-          lagDays: 0,
-          critical: false,
-          reason: "Dependency added from planning graph.",
-        },
+      setProposedConnection({
+        source: connection.source,
+        target: connection.target,
       });
+    },
+    [isPlanLocked],
+  );
+
+  const handleConnectConfirm = useCallback(
+    (data: {
+      readonly upstreamServiceId: string;
+      readonly downstreamServiceId: string;
+      readonly dependencyType: DependencyType;
+      readonly isBlocking: boolean;
+      readonly lagDays: number;
+      readonly critical: boolean;
+      readonly reason: string;
+    }) => {
+      addDependencyMutation.mutate({ eventId, data });
+      setProposedConnection(null);
     },
     [addDependencyMutation, eventId],
   );
+
+  const handleConnectCancel = useCallback(() => {
+    setProposedConnection(null);
+  }, []);
 
   const handleDeleteEdge = useCallback(
     (dependencyId: string) => {
@@ -1101,6 +1216,7 @@ export function GraphView({ mode }: GraphViewProperties) {
                 onFocusModeChange={handleFocusModeChange}
                 onSelectDependency={handleSelectDependency}
                 onSelectService={handleSelectService}
+                readOnly={isPlanLocked}
                 selection={panelSelection}
                 snapshot={snapshot}
               />
@@ -1168,6 +1284,7 @@ export function GraphView({ mode }: GraphViewProperties) {
               onFocusModeChange={handleFocusModeChange}
               onSelectDependency={handleSelectDependency}
               onSelectService={handleSelectService}
+              readOnly={isPlanLocked}
               selection={panelSelection}
               snapshot={snapshot}
             />
@@ -1220,6 +1337,18 @@ export function GraphView({ mode }: GraphViewProperties) {
             </div>
           </aside>
         </div>
+      ) : null}
+
+      {proposedConnection && snapshot ? (
+        <DependencyConnectDialog
+          existingDependencyIds={existingDependencyIds}
+          onCancel={handleConnectCancel}
+          onConfirm={handleConnectConfirm}
+          open={!!proposedConnection}
+          services={snapshot.services}
+          sourceServiceId={proposedConnection.source}
+          targetServiceId={proposedConnection.target}
+        />
       ) : null}
     </main>
   );

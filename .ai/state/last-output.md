@@ -1,8 +1,68 @@
 # Last Agent Output
 
 **Agent**: Codex
-**Status**: Complete — Service confirmation readiness gate
-**Date**: 2026-05-19T14:50:32+01:00
+**Status**: Complete — Planning snapshot active dependency correctness
+**Date**: 2026-05-19T19:15:31+01:00
+
+## Summary
+
+Implemented active dependency truth across the Planning Snapshot and frontend projections.
+
+- Backend snapshot dependency edges now expose structural `blocking`, runtime `activeBlocking`,
+  and `sourceSatisfied`.
+- Graph edge projections carry the same active state so lifted blocking dependencies can render
+  as satisfied instead of urgent.
+- Dependency page summary now counts active blockers, not all blocking relationship rules.
+- Dependency rows, graph dependency details, graph service details, graph node waiting counts, and
+  service detail dependency rows now distinguish active blockers from lifted blocks.
+- Service detail uses Planning Snapshot dependency state while keeping the existing service detail
+  endpoint for budget, schedule, and deliverables.
+- Added a regression test proving confirmed Venue readiness removes active downstream blockers and
+  removes Venue from blocked reasons.
+
+## Verification
+
+- `./gradlew compileJava` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for touched frontend planning files — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
+**Status**: Analysis Complete — Planning snapshot correctness audit
+**Date**: 2026-05-19T19:03:34+01:00
+
+## Summary
+
+Investigated the reported mismatch where Venue shows ready/confirmed on graph/service views but
+dependency views and graph details still imply Venue is blocking downstream services.
+
+Findings:
+- Backend Planning Snapshot is intended to be canonical and already returns services,
+  dependencies, readiness, warnings, lock readiness, and graph projection from one source.
+- Active blockers are computed through `PlanningSnapshotService.blockedReasonsByService(...)`.
+- The dependency page summary currently counts all structural `dependency.blocking` edges, not
+  active blockers after the upstream is satisfied.
+- The graph service insight lists all incoming dependencies as "Waiting for", even when the upstream
+  service is already ready/confirmed.
+- Service detail still uses legacy `/services` and `/dependencies` hooks rather than snapshot-derived
+  active dependency state.
+- Graph confirm actions use the planning snapshot mutation endpoint and return a fresh snapshot, but
+  mutation invalidation does not include individual service-detail query keys.
+
+## Proposed Verification
+
+- Add/extend backend integration coverage for: Venue confirmed -> downstream `blocked=false`,
+  `blockedReasons=[]`, readiness blocked count decreases, graph node mirrors service node.
+- Add frontend projection checks where practical, then run targeted lint/typecheck.
+
+---
+
+**Agent**: OpenCode
+**Status**: Complete — Planner-facing dependency screen (frontend phases 0-4)
+**Date**: 2026-05-19T18:15:00+01:00
 
 ## Summary
 
@@ -19,6 +79,32 @@ reject premature `ASSIGNED -> CONFIRMED` requests with structured requirement er
 - `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
 - `pnpm --filter eventorch typecheck` — passed.
 - Targeted ESLint for changed planning graph/types files — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: OpenCode
+**Status**: Complete — Planner-facing dependency screen (frontend phases 0-4)
+**Date**: 2026-05-19T18:15:00+01:00
+
+## Summary
+
+Implemented all frontend phases for the planner-facing dependency screen:
+
+**Phase 0** — Created `lib/dependency-labels.ts` with 9 export functions for planner-facing copy (FS→"Must be ready before", blocking/critical labels, lag display, graph edge labels, relationship dropdown options).
+
+**Phase 1** — Rewrote `planning-dependencies.tsx` to use Planning Snapshot as source of truth with planner-facing columns, enabled Add/Delete dependency with validation, locked-plan read-only guard.
+
+**Phase 2** — Created `dependency-connect-dialog.tsx` for graph-based dependency creation with relationship type, reason, blocking/priority toggles, waiting time, self-dep and duplicate checks.
+
+**Phase 3** — Updated `planning-react-flow-graph.tsx` edge labels to use `graphEdgeLabel()` (frontend-derived planner copy), updated `DependencyInsightPanel` in `graph-view.tsx` to use planner language and highlight missing reasons.
+
+**Phase 4 (frontend)** — Added read-only mode when plan is locked, self-dependency and existing-dependency checks in the connect dialog, lock overlay on the graph canvas.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for all 5 changed files — passed.
 - `git diff --check` — passed.
 
 ---

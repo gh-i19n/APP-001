@@ -18,19 +18,21 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { EventWorkspaceShell } from "../../components/event-workspace-shell";
 import {
   useServiceDetail,
-  useServicesByEvent,
   useDeleteServiceMutation,
 } from "../../hooks/use-planning-services";
-import { useDependenciesByEvent } from "../../hooks/use-planning-dependencies";
+import { usePlanningSnapshot } from "../../hooks/use-planning-snapshot";
 import { serviceDisplayToneVariant } from "../../lib/service-display";
 import { timingLabels } from "../orchestration-dashboard/data";
 import { formatCurrency } from "../orchestration-dashboard/helpers";
-import type { ServiceApiItem } from "../../services/services.service";
+import type { PlanningSnapshotServiceNode } from "../../types/planning-snapshot";
 import Link from "next/link";
 import { useParams, useRouter, notFound } from "next/navigation";
 
-function resolveServiceName(services: ServiceApiItem[], id: string): string {
-  return services.find((s) => s.id === id)?.name ?? id;
+function resolveServiceName(
+  services: readonly PlanningSnapshotServiceNode[],
+  id: string,
+): string {
+  return services.find((service) => service.id === id)?.label ?? id;
 }
 
 export function ServiceDetailView() {
@@ -44,8 +46,7 @@ export function ServiceDetailView() {
     isLoading,
     isError,
   } = useServiceDetail(eventId, serviceId);
-  const { data: dependencies } = useDependenciesByEvent(eventId);
-  const { data: allServices } = useServicesByEvent(eventId);
+  const { data: snapshot } = usePlanningSnapshot(eventId);
   const deleteService = useDeleteServiceMutation();
 
   if (isError && !deleteService.isSuccess) {
@@ -66,10 +67,14 @@ export function ServiceDetailView() {
     );
   }
 
-  const serviceDeps = (dependencies ?? []).filter(
-    (d) =>
-      d.upstreamServiceId === serviceId || d.downstreamServiceId === serviceId,
+  const snapshotService = snapshot?.services.find((item) => item.id === serviceId);
+  const display = snapshotService?.display ?? service.display;
+  const serviceDeps = (snapshot?.dependencies ?? []).filter(
+    (dependency) =>
+      dependency.sourceServiceId === serviceId ||
+      dependency.targetServiceId === serviceId,
   );
+  const snapshotServices = snapshot?.services ?? [];
 
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
@@ -103,10 +108,10 @@ export function ServiceDetailView() {
                 <Badge variant="info">{timingLabels[service.timing]}</Badge>
                 <Badge
                   className="gap-1.5 px-2.5 py-1"
-                  variant={serviceDisplayToneVariant[service.display.tone]}
+                  variant={serviceDisplayToneVariant[display.tone]}
                 >
                   <Icon className="fill-current" name="Circle" size={8} />
-                  {service.display.label}
+                  {display.label}
                 </Badge>
               </div>
             </div>
@@ -169,10 +174,10 @@ export function ServiceDetailView() {
                   {service.providerName ?? "No provider"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {service.display.summary}
+                  {display.summary}
                 </p>
                 <p className="mt-2 text-xs font-medium text-foreground">
-                  {service.display.action}
+                  {display.action}
                 </p>
               </CardContent>
             </Card>
@@ -271,20 +276,31 @@ export function ServiceDetailView() {
               {serviceDeps.length > 0 ? (
                 <div className="grid gap-2">
                   {serviceDeps.map((dep) => {
-                    const isUpstream = dep.upstreamServiceId === serviceId;
+                    const isUpstream = dep.sourceServiceId === serviceId;
                     const otherId = isUpstream
-                      ? dep.downstreamServiceId
-                      : dep.upstreamServiceId;
-                    const otherName = resolveServiceName(
-                      allServices ?? [],
-                      otherId,
-                    );
+                      ? dep.targetServiceId
+                      : dep.sourceServiceId;
+                    const otherName = resolveServiceName(snapshotServices, otherId);
+                    const dependencyState = dep.activeBlocking
+                      ? {
+                          label: "Blocks progress",
+                          variant: "danger" as const,
+                        }
+                      : dep.blocking
+                        ? {
+                            label: "Block lifted",
+                            variant: "success" as const,
+                          }
+                        : {
+                            label: "Informational",
+                            variant: "outline" as const,
+                          };
                     return (
                       <div
                         className="flex items-center gap-2 rounded border border-border px-3 py-2 text-sm"
                         key={dep.id}
                       >
-                        <Badge variant={dep.isBlocking ? "danger" : "outline"}>
+                        <Badge variant={dependencyState.variant}>
                           {dep.dependencyType}
                         </Badge>
                         {isUpstream ? (
@@ -308,13 +324,11 @@ export function ServiceDetailView() {
                             <span>→ This</span>
                           </>
                         )}
-                        {dep.isBlocking ? (
-                          <Badge className="ml-auto" variant="danger">
-                            Blocking
-                          </Badge>
-                        ) : null}
+                        <Badge className="ml-auto" variant={dependencyState.variant}>
+                          {dependencyState.label}
+                        </Badge>
                         {dep.lagDays > 0 ? (
-                          <span className="ml-auto text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             +{dep.lagDays}d lag
                           </span>
                         ) : null}

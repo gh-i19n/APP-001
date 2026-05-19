@@ -14,46 +14,62 @@ final class PlanTemplateCatalog {
     private static final Set<EventType> ALL_EVENT_TYPES = EnumSet.allOf(EventType.class);
 
     private static final List<PlanServiceTemplate> SERVICES = List.of(
-        service("venue-readiness", "Venue & Site Readiness", ServiceTiming.PRE_EVENT, "75000", "300",
+        service("venue-readiness", "Venue & Event Ground Readiness", ServiceTiming.PRE_EVENT, "75000", "300",
             PlanComplexity.SIMPLE, ALL_EVENT_TYPES),
-        service("run-of-show", "Run of Show & Production Plan", ServiceTiming.PRE_EVENT, "50000", "120",
+        service("power-backup", "Generator & Power Backup (I Pass My Neighbour)", ServiceTiming.PRE_EVENT, "120000", "100",
             PlanComplexity.SIMPLE, ALL_EVENT_TYPES),
-        service("vendor-coordination", "Vendor Coordination", ServiceTiming.HYBRID, "60000", "180",
+        service("tent-seating", "Canopy, Tent & Seating Layout", ServiceTiming.PRE_EVENT, "90000", "400",
+            PlanComplexity.SIMPLE, ALL_EVENT_TYPES),
+        service("catering-kitchen", "Jollof & Small Chops Kitchen Prep", ServiceTiming.HYBRID, "250000", "1800",
             PlanComplexity.STANDARD, ALL_EVENT_TYPES),
-        service("guest-experience", "Guest Experience & Front Desk", ServiceTiming.EVENT_DAY, "45000", "250",
+        service("sound-dj", "Sound System & DJ Engineering", ServiceTiming.HYBRID, "150000", "350",
             PlanComplexity.STANDARD, ALL_EVENT_TYPES),
-        service("event-operations", "Event Operations Control", ServiceTiming.EVENT_DAY, "90000", "220",
-            PlanComplexity.SIMPLE, ALL_EVENT_TYPES),
-        service("post-event-closeout", "Post Event Closeout", ServiceTiming.POST_EVENT, "30000", "80",
-            PlanComplexity.SIMPLE, ALL_EVENT_TYPES),
-        service("speaker-agenda", "Speaker & Agenda Management", ServiceTiming.HYBRID, "65000", "120",
+        service("decor-styling", "Asoebi & Floral Décor Styling", ServiceTiming.EVENT_DAY, "180000", "500",
+            PlanComplexity.STANDARD, ALL_EVENT_TYPES),
+        service("guest-reception", "Guest Check-in & Asoebi Reception", ServiceTiming.EVENT_DAY, "70000", "250",
+            PlanComplexity.STANDARD, ALL_EVENT_TYPES),
+        service("mc-program", "MC & Event Program Direction", ServiceTiming.EVENT_DAY, "85000", "120",
+            PlanComplexity.STANDARD, ALL_EVENT_TYPES),
+        service("photo-video", "Photo & Video Coverage (Photo + Video)", ServiceTiming.EVENT_DAY, "200000", "300",
+            PlanComplexity.STANDARD, ALL_EVENT_TYPES),
+        service("security", "Event Security & Crowd Management", ServiceTiming.EVENT_DAY, "95000", "200",
+            PlanComplexity.COMPREHENSIVE, ALL_EVENT_TYPES),
+        service("transport-shuttle", "Guest Transport & Shuttle Ops", ServiceTiming.HYBRID, "130000", "150",
+            PlanComplexity.STANDARD, ALL_EVENT_TYPES),
+        service("speaker-agenda", "Speaker & MC Briefing Coordination", ServiceTiming.HYBRID, "65000", "120",
             PlanComplexity.STANDARD, Set.of(EventType.CORPORATE_EVENT, EventType.CONFERENCE, EventType.PRODUCT_LAUNCH)),
-        service("av-production", "AV & Presentation Support", ServiceTiming.HYBRID, "120000", "350",
-            PlanComplexity.STANDARD, Set.of(EventType.CORPORATE_EVENT, EventType.CONFERENCE, EventType.PRODUCT_LAUNCH)),
-        service("ceremony-coordination", "Ceremony Coordination", ServiceTiming.EVENT_DAY, "55000", "150",
-            PlanComplexity.SIMPLE, Set.of(EventType.WEDDING)),
-        service("catering-bar", "Catering & Bar Operations", ServiceTiming.HYBRID, "180000", "1800",
-            PlanComplexity.STANDARD, Set.of(EventType.WEDDING, EventType.FESTIVAL, EventType.CORPORATE_EVENT)),
-        service("registration-badging", "Registration & Badging", ServiceTiming.HYBRID, "70000", "300",
+        service("registration-badging", "Guest List & ID Check-in Kiosk", ServiceTiming.HYBRID, "70000", "300",
             PlanComplexity.STANDARD, Set.of(EventType.CONFERENCE, EventType.TRAINING_BOOTCAMP, EventType.PRODUCT_LAUNCH)),
-        service("security-crowd-control", "Security & Crowd Control", ServiceTiming.EVENT_DAY, "85000", "200",
-            PlanComplexity.COMPREHENSIVE, Set.of(EventType.FESTIVAL, EventType.CONFERENCE, EventType.PRODUCT_LAUNCH)),
-        service("communications", "Stakeholder Communications", ServiceTiming.HYBRID, "40000", "60",
-            PlanComplexity.COMPREHENSIVE, ALL_EVENT_TYPES)
+        service("post-event-closeout", "Owambe Wrap & Vendor Settlement", ServiceTiming.POST_EVENT, "40000", "80",
+            PlanComplexity.SIMPLE, ALL_EVENT_TYPES)
                                                                      );
 
     private static final List<PlanDependencyTemplate> DEPENDENCIES = List.of(
-        dependency("venue-readiness", "vendor-coordination"),
-        dependency("venue-readiness", "event-operations"),
-        dependency("run-of-show", "event-operations"),
-        dependency("vendor-coordination", "event-operations"),
-        dependency("guest-experience", "event-operations"),
-        dependency("event-operations", "post-event-closeout"),
-        dependency("speaker-agenda", "av-production"),
-        dependency("registration-badging", "event-operations"),
-        dependency("security-crowd-control", "event-operations"),
-        dependency("communications", "guest-experience")
-                                                                            );
+        dependency("venue-readiness", "power-backup",
+            "Generator cannot be positioned until the venue layout is confirmed."),
+        dependency("venue-readiness", "tent-seating",
+            "Canopy and chairs go up after the venue grounds are marked and cleaned."),
+        dependency("venue-readiness", "catering-kitchen",
+            "Catering needs the venue kitchen tent area allocated before prep can start."),
+        dependency("power-backup", "sound-dj",
+            "Sound system cannot be tested until the generator is on-site and connected."),
+        dependency("tent-seating", "decor-styling",
+            "Asoebi drapes and floral arches are installed after the tent frame is up."),
+        dependency("sound-dj", "mc-program",
+            "MC needs microphones and speakers live before the program can begin."),
+        dependency("decor-styling", "guest-reception",
+            "Guests must arrive to a fully decorated hall — wedding reception cannot start otherwise."),
+        dependency("catering-kitchen", "guest-reception",
+            "Small chops and jollof must be prepped before guests are seated and served."),
+        dependency("venue-readiness", "security",
+            "Security team cannot define access points without knowing the venue layout."),
+        dependency("guest-reception", "photo-video",
+            "Photographers need guests and the reception action before coverage starts."),
+        dependency("guest-reception", "transport-shuttle",
+            "Shuttle timings are planned around the guest arrival and departure schedule."),
+        dependency("mc-program", "post-event-closeout",
+            "The programme determines when closeout — vendor payments and site handover — can begin.")
+                                                                                );
 
     private PlanTemplateCatalog() {
     }
@@ -89,14 +105,11 @@ final class PlanTemplateCatalog {
     }
 
     private static PlanDependencyTemplate dependency(String upstreamKey, String downstreamKey) {
-        return new PlanDependencyTemplate(
-            upstreamKey,
-            downstreamKey,
-            DependencyType.FS,
-            true,
-            0,
-            true,
-            "Downstream service depends on upstream service readiness."
-        );
+        return new PlanDependencyTemplate(upstreamKey, downstreamKey, DependencyType.FS, true, 0, true,
+            "Downstream service depends on upstream service readiness.");
+    }
+
+    private static PlanDependencyTemplate dependency(String upstreamKey, String downstreamKey, String reason) {
+        return new PlanDependencyTemplate(upstreamKey, downstreamKey, DependencyType.FS, true, 0, true, reason);
     }
 }
