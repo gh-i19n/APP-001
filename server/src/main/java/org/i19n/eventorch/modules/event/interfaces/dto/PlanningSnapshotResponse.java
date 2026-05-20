@@ -2,12 +2,14 @@ package org.i19n.eventorch.modules.event.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.application.snapshot.PlanningSnapshotView;
 import org.i19n.eventorch.modules.event.application.snapshot.PlanningWarningSeverity;
+import org.i19n.eventorch.modules.event.application.plan.ServiceReadinessRequirementType;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,6 +18,7 @@ public record PlanningSnapshotResponse(
     List<ServiceNode> services,
     List<ServiceEdge> dependencies,
     Readiness readiness,
+    EventTypeExpectations typeExpectations,
     List<PlanningWarning> warnings,
     LockReadiness lockReadiness,
     GraphProjection graph
@@ -26,11 +29,14 @@ public record PlanningSnapshotResponse(
                 snapshot.getEventPlan().getId(),
                 snapshot.getEventPlan().getName(),
                 snapshot.getEventPlan().getEventType(),
-                snapshot.getEventPlan().getStatus()
+                snapshot.getEventPlan().getStatus(),
+                snapshot.getEventPlan().getAttendeeCount(),
+                snapshot.getEventPlan().getPlanningBudget()
             ),
             snapshot.getServices().stream().map(ServiceNode::from).toList(),
             snapshot.getDependencies().stream().map(ServiceEdge::from).toList(),
             Readiness.from(snapshot.getReadiness()),
+            EventTypeExpectations.from(snapshot.getTypeExpectations()),
             snapshot.getWarnings().stream().map(PlanningWarning::from).toList(),
             LockReadiness.from(snapshot.getLockReadiness()),
             GraphProjection.from(snapshot.getGraph())
@@ -41,7 +47,9 @@ public record PlanningSnapshotResponse(
         UUID id,
         String name,
         EventType eventType,
-        EventStatus status
+        EventStatus status,
+        Integer attendeeCount,
+        BigDecimal planningBudget
     ) {}
 
     public record ServiceNode(
@@ -59,6 +67,7 @@ public record PlanningSnapshotResponse(
         String executionStatus,
         boolean canConfirm,
         List<String> confirmationRequirements,
+        List<ServiceRequirementStatus> readinessRequirements,
         List<BlockedReason> blockedReasons,
         Display display
     ) {
@@ -78,8 +87,29 @@ public record PlanningSnapshotResponse(
                 node.getExecutionStatus(),
                 node.isCanConfirm(),
                 node.getConfirmationRequirements(),
+                node.getReadinessRequirements().stream().map(ServiceRequirementStatus::from).toList(),
                 node.getBlockedReasons().stream().map(BlockedReason::from).toList(),
                 Display.from(node.getDisplay())
+            );
+        }
+    }
+
+    public record ServiceRequirementStatus(
+        ServiceReadinessRequirementType type,
+        String label,
+        boolean satisfied,
+        String message,
+        String action
+    ) {
+        private static ServiceRequirementStatus from(
+            PlanningSnapshotView.ServiceRequirementStatus requirement
+        ) {
+            return new ServiceRequirementStatus(
+                requirement.getType(),
+                requirement.getLabel(),
+                requirement.isSatisfied(),
+                requirement.getMessage(),
+                requirement.getAction()
             );
         }
     }
@@ -126,6 +156,32 @@ public record PlanningSnapshotResponse(
                 readiness.getServiceReadyServices(),
                 readiness.getBlockedServices(),
                 readiness.isGraphValid()
+            );
+        }
+    }
+
+    public record EventTypeExpectations(
+        EventType eventType,
+        String label,
+        String summary,
+        Integer defaultAttendeeCount,
+        BigDecimal defaultPlanningBudget,
+        int requiredServiceCount,
+        int defaultDependencyCount,
+        List<String> readinessExpectations
+    ) {
+        private static EventTypeExpectations from(
+            PlanningSnapshotView.EventTypeExpectations expectations
+        ) {
+            return new EventTypeExpectations(
+                expectations.getEventType(),
+                expectations.getLabel(),
+                expectations.getSummary(),
+                expectations.getDefaultAttendeeCount(),
+                expectations.getDefaultPlanningBudget(),
+                expectations.getRequiredServiceCount(),
+                expectations.getDefaultDependencyCount(),
+                expectations.getReadinessExpectations()
             );
         }
     }
@@ -240,6 +296,7 @@ public record PlanningSnapshotResponse(
         String executionStatus,
         boolean canConfirm,
         List<String> confirmationRequirements,
+        List<ServiceRequirementStatus> readinessRequirements,
         List<String> badges,
         Display display
     ) {
@@ -256,6 +313,7 @@ public record PlanningSnapshotResponse(
                 node.getExecutionStatus(),
                 node.isCanConfirm(),
                 node.getConfirmationRequirements(),
+                node.getReadinessRequirements().stream().map(ServiceRequirementStatus::from).toList(),
                 node.getBadges(),
                 Display.from(node.getDisplay())
             );

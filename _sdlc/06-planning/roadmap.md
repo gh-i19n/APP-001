@@ -21,6 +21,20 @@ The original roadmap below remains useful as product direction, but implementati
 prioritize the current Event → Plan Engine → Planning Services workflow before reintroducing task
 DAG, real-time, or broker infrastructure.
 
+## Plan Engine Phase Roadmap — Current Track
+
+The active Plan Engine roadmap is scoped around making event planning assumptions durable first,
+then progressively moving template and recommendation logic out of code.
+
+| Phase | Goal | Backend scope | Frontend scope | Done when |
+|---|---|---|---|---|
+| Phase 1 — Event assumptions as truth | Store the planning facts the engine uses. | Persist attendee count and planning budget on `events`; expose them in event APIs and Planning Snapshot; use them when generating services. | Replace transient budget-estimate toggle with numeric planning budget; display attendee/budget from snapshot where available. | Re-running or refreshing the planner keeps the same attendee and budget assumptions. |
+| Phase 2 — Event type definitions | Wrap current templates in a domain abstraction. | Introduce `EventTypeDefinition` around required services, default dependencies, readiness requirements, and default assumptions. | Show planner-facing type expectations without exposing template internals. | Event type definitions can be tested independently from plan generation. |
+| Phase 3 — Service requirements and readiness rules | Make service readiness explicit per event type. | Add requirement/readiness rules for schedule, deliverables, provider assignment, and dependency satisfaction. | Show missing requirements from snapshot-backed data only. | Planner sees why a service cannot move forward without guessing from status alone. |
+| Phase 4 — Recommendations | Add deterministic recommendations before AI. | Generate next actions, budget gaps, provider gaps, and dependency improvements from the snapshot. | Surface recommendations in overview and graph details. | Recommendations are reproducible and trace to snapshot facts. |
+| Phase 5 — Configurable catalog | Move templates from code to data. | Persist event-type templates, service templates, dependency templates, and requirement rules with tenant-safe defaults. | Admin/configuration surfaces can edit templates. | New event types or template changes no longer require code deploys. |
+| Phase 6 — Assisted planning | Layer AI over deterministic truth. | Use snapshot + definitions as bounded inputs for AI suggestions; keep persistence deterministic. | Let planners accept, edit, or reject suggestions. | AI improves setup speed without becoming the source of record. |
+
 ## MVP: 0–6 Months (Sprint 1–12)
 
 **Goal**: DAG-based event orchestration for corporate event planners. Single event type.

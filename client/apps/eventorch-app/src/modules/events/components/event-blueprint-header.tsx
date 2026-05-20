@@ -26,8 +26,7 @@ export function EventBlueprintHeader({
   const showDateRange = !fallbackFields.has('dateRange');
   const showVenue = !fallbackFields.has('venue');
   const showAttendance = !fallbackFields.has('expectedAttendance');
-  const showBudget =
-    !fallbackFields.has('budget') && !fallbackFields.has('plannedSpend');
+  const showBudget = !fallbackFields.has('budget');
 
   return (
     <section className="mb-5">
@@ -67,9 +66,13 @@ export function EventBlueprintHeader({
             {showBudget ? (
               <Meta
                 icon={<Icon name="Diagram" size={16} />}
-                text={`${formatCurrency(blueprint.budget)} budget / ${formatCurrency(
-                  blueprint.plannedSpend
-                )} planned`}
+                text={
+                  fallbackFields.has('plannedSpend')
+                    ? `${formatCurrency(blueprint.budget)} budget`
+                    : `${formatCurrency(blueprint.budget)} budget / ${formatCurrency(
+                        blueprint.plannedSpend
+                      )} planned`
+                }
               />
             ) : null}
           </div>

@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Getter
@@ -18,4 +19,6 @@ public class CreateEventCommand {
     private final String timezone;
     private final LocalDate startDate;
     private final LocalDate endDate;
+    private final Integer attendeeCount;
+    private final BigDecimal planningBudget;
 }

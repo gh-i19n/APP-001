@@ -6,7 +6,6 @@ import {
   AlertTitle,
 } from "@eventorch/ui/components/alert";
 import { Button } from "@eventorch/ui/components/button";
-import { Checkbox } from "@eventorch/ui/components/checkbox";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import {
@@ -20,12 +19,14 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useEffect, useMemo, useState } from "react";
 import { useGeneratePlanMutation } from "../../hooks/use-plan-engine";
 import type { EventBlueprint, PlanComplexity } from "../../types/orchestration";
+import type { PlanningSnapshot } from "../../types/planning-snapshot";
 import type { PlanGenerationApiResult } from "../../services/plan-engine.service";
 import { PlanEngineSummary } from "./plan-engine-summary";
 
 interface PlanEngineGeneratorProperties {
   readonly blueprint: EventBlueprint;
   readonly eventId: string;
+  readonly snapshot?: PlanningSnapshot;
 }
 
 const complexityOptions: ReadonlyArray<{
@@ -41,6 +42,12 @@ const getInitialAttendeeCount = (blueprint: EventBlueprint): string => {
   if (blueprint.fallbackFields.includes("expectedAttendance")) return "";
 
   return String(Math.max(blueprint.expectedAttendance, 1));
+};
+
+const getInitialPlanningBudget = (blueprint: EventBlueprint): string => {
+  if (blueprint.fallbackFields.includes("budget")) return "";
+
+  return String(Math.max(blueprint.budget, 0));
 };
 
 interface ApiErrorBody {
@@ -99,40 +106,77 @@ function getFriendlyError(error: unknown): string {
 export function PlanEngineGenerator({
   blueprint,
   eventId,
+  snapshot,
 }: PlanEngineGeneratorProperties) {
   const generatePlan = useGeneratePlanMutation();
   const [attendeeCount, setAttendeeCount] = useState(
-    getInitialAttendeeCount(blueprint),
+    snapshot?.eventPlan.attendeeCount
+      ? String(snapshot.eventPlan.attendeeCount)
+      : getInitialAttendeeCount(blueprint),
   );
   const [attendeeCountTouched, setAttendeeCountTouched] = useState(false);
+  const [planningBudget, setPlanningBudget] = useState(
+    snapshot?.eventPlan.planningBudget !== null &&
+      snapshot?.eventPlan.planningBudget !== undefined
+      ? String(snapshot.eventPlan.planningBudget)
+      : getInitialPlanningBudget(blueprint),
+  );
+  const [planningBudgetTouched, setPlanningBudgetTouched] = useState(false);
   const [complexity, setComplexity] = useState<PlanComplexity>("STANDARD");
-  const [includeBudgetEstimates, setIncludeBudgetEstimates] = useState(true);
   const [result, setResult] = useState<PlanGenerationApiResult | null>(null);
 
   const isLocked = blueprint.status !== "PLANNING";
 
   useEffect(() => {
     if (!attendeeCountTouched) {
-      setAttendeeCount(getInitialAttendeeCount(blueprint));
+      setAttendeeCount(
+        snapshot?.eventPlan.attendeeCount
+          ? String(snapshot.eventPlan.attendeeCount)
+          : getInitialAttendeeCount(blueprint),
+      );
     }
-  }, [attendeeCountTouched, blueprint]);
+  }, [attendeeCountTouched, blueprint, snapshot]);
+
+  useEffect(() => {
+    if (!planningBudgetTouched) {
+      setPlanningBudget(
+        snapshot?.eventPlan.planningBudget !== null &&
+          snapshot?.eventPlan.planningBudget !== undefined
+          ? String(snapshot.eventPlan.planningBudget)
+          : getInitialPlanningBudget(blueprint),
+      );
+    }
+  }, [planningBudgetTouched, blueprint, snapshot]);
 
   const parsedAttendeeCount = useMemo(() => {
     const parsed = Number(attendeeCount);
     return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : null;
   }, [attendeeCount]);
+  const parsedPlanningBudget = useMemo(() => {
+    const parsed = Number(planningBudget);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }, [planningBudget]);
   const canGenerate =
-    !isLocked && parsedAttendeeCount !== null && !generatePlan.isPending;
+    !isLocked &&
+    parsedAttendeeCount !== null &&
+    parsedPlanningBudget !== null &&
+    !generatePlan.isPending;
 
   const handleGenerate = () => {
-    if (!canGenerate || parsedAttendeeCount === null) return;
+    if (
+      !canGenerate ||
+      parsedAttendeeCount === null ||
+      parsedPlanningBudget === null
+    ) {
+      return;
+    }
     generatePlan.mutate(
       {
         eventId,
         data: {
           attendeeCount: parsedAttendeeCount,
           complexity,
-          includeBudgetEstimates,
+          planningBudget: parsedPlanningBudget,
         },
       },
       {
@@ -160,8 +204,8 @@ export function PlanEngineGenerator({
             Generate service blueprint
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create the initial services, dependencies, and budget estimates for
-            this event.
+            Create the initial services and dependencies from the event
+            planning assumptions.
           </p>
         </div>
         <Button disabled={!canGenerate} onClick={handleGenerate} type="button">
@@ -173,7 +217,7 @@ export function PlanEngineGenerator({
         </Button>
       </div>
 
-      <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <div className="grid md:grid-cols-3">
         <div className="grid gap-2 border-b border-border px-4 py-4 md:border-b-0 md:border-r sm:px-6">
           <Label
             className="text-xs font-semibold uppercase text-muted-foreground"
@@ -195,6 +239,27 @@ export function PlanEngineGenerator({
         </div>
 
         <div className="grid gap-2 border-b border-border px-4 py-4 md:border-b-0 md:border-r sm:px-6">
+          <Label
+            className="text-xs font-semibold uppercase text-muted-foreground"
+            htmlFor="plan-engine-budget"
+          >
+            Planning budget
+          </Label>
+          <Input
+            className="bg-card shadow-none border-none"
+            id="plan-engine-budget"
+            min={0}
+            onChange={(event) => {
+              setPlanningBudgetTouched(true);
+              setPlanningBudget(event.target.value);
+            }}
+            step="0.01"
+            type="number"
+            value={planningBudget}
+          />
+        </div>
+
+        <div className="grid gap-2 border-b border-border px-4 py-4 md:border-b-0 sm:px-6">
           <Label
             className="text-xs font-semibold uppercase text-muted-foreground"
             htmlFor="plan-engine-complexity"
@@ -220,16 +285,6 @@ export function PlanEngineGenerator({
             </SelectContent>
           </Select>
         </div>
-
-        <Label className="flex items-center gap-3 px-4 py-4 text-sm font-medium sm:px-6">
-          <Checkbox
-            checked={includeBudgetEstimates}
-            onCheckedChange={(checked) =>
-              setIncludeBudgetEstimates(checked === true)
-            }
-          />
-          Budget estimates
-        </Label>
       </div>
 
       {isLocked ? (
@@ -247,6 +302,15 @@ export function PlanEngineGenerator({
           <AlertTitle>Attendee count required</AlertTitle>
           <AlertDescription>
             Enter at least one attendee before generating the plan.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {parsedPlanningBudget === null ? (
+        <Alert className="mx-4 mb-4 mt-0 sm:mx-6" variant="destructive">
+          <AlertTitle>Planning budget required</AlertTitle>
+          <AlertDescription>
+            Enter a budget of zero or greater before generating the plan.
           </AlertDescription>
         </Alert>
       ) : null}

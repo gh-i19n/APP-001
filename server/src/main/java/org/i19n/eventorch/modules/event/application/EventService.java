@@ -50,6 +50,8 @@ public class EventService {
         event.setTimezone(command.getTimezone() != null ? command.getTimezone() : "UTC");
         event.setStartDate(command.getStartDate());
         event.setEndDate(command.getEndDate());
+        event.setAttendeeCount(command.getAttendeeCount());
+        event.setPlanningBudget(command.getPlanningBudget());
         event.setCreatedBy(tenantContext.getUserId());
 
         return eventRepository.save(event);
@@ -77,9 +79,13 @@ public class EventService {
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
         if (event.isGraphLocked()) {
-            if (command.getName() != null || command.getStartDate() != null || command.getEndDate() != null) {
+            if (command.getName() != null
+                || command.getStartDate() != null
+                || command.getEndDate() != null
+                || command.getAttendeeCount() != null
+                || command.getPlanningBudget() != null) {
                 throw new InvalidTransitionException(
-                    "Cannot update name or dates while event is " + event.getStatus()
+                    "Cannot update planning assumptions while event is " + event.getStatus()
                         + ". Structural changes are locked.");
             }
         }
@@ -107,6 +113,12 @@ public class EventService {
         }
         if (command.getEndDate() != null) {
             event.setEndDate(command.getEndDate());
+        }
+        if (command.getAttendeeCount() != null) {
+            event.setAttendeeCount(command.getAttendeeCount());
+        }
+        if (command.getPlanningBudget() != null) {
+            event.setPlanningBudget(command.getPlanningBudget());
         }
 
         return eventRepository.save(event);

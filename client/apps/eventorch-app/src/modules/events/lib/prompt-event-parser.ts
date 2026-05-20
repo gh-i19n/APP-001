@@ -40,6 +40,7 @@ export function parseEventPrompt(prompt: string): ParsedEventPrompt {
   const eventType = extractEventType(normalizedPrompt);
   const startDate = extractDate(normalizedPrompt);
   const venueName = extractVenue(normalizedPrompt);
+  const planningBudget = extractPlanningBudget(normalizedPrompt);
   const name = extractEventName(normalizedPrompt, eventType);
   const complexity = extractComplexity(normalizedPrompt, attendeeCount);
 
@@ -50,11 +51,14 @@ export function parseEventPrompt(prompt: string): ParsedEventPrompt {
       eventType,
       ...(venueName ? { venueName } : {}),
       ...(startDate ? { startDate } : {}),
+      ...(attendeeCount ? { attendeeCount } : {}),
+      ...(planningBudget !== undefined ? { planningBudget } : {}),
     },
     plan: {
       ...(attendeeCount ? { attendeeCount } : {}),
+      ...(planningBudget !== undefined ? { planningBudget } : {}),
+      includeBudgetEstimates: planningBudget === undefined,
       complexity,
-      includeBudgetEstimates: true,
     },
   };
 }
@@ -73,6 +77,15 @@ function extractAttendeeCount(prompt: string): number | undefined {
   if (!match?.[1]) return undefined;
   const count = Number(match[1]);
   return Number.isFinite(count) && count > 0 ? count : undefined;
+}
+
+function extractPlanningBudget(prompt: string): number | undefined {
+  const match = prompt.match(
+    /\b(?:budget|cost|spend)\s*(?:of|is|around|about|:)?\s*\$?\s*(\d{1,12}(?:,\d{3})*(?:\.\d{1,2})?|\d{1,12}(?:\.\d{1,2})?)\b/i,
+  );
+  if (!match?.[1]) return undefined;
+  const budget = Number(match[1].replaceAll(',', ''));
+  return Number.isFinite(budget) && budget >= 0 ? budget : undefined;
 }
 
 function extractComplexity(

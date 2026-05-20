@@ -26,3 +26,27 @@ Format:
 - **Options Considered**: Create a new `planning` module and persistence model; reuse the existing event/service/dependency model with an application-level generator.
 - **Decision**: Backend slice 1 keeps Plan Engine inside `modules/event`, using `PlanEngineService` and a deterministic in-code `PlanTemplateCatalog` to materialize missing services/dependencies through the existing tables.
 - **Consequences**: Faster delivery and no schema churn for the first slice; generation is deterministic and idempotent. A persistent template catalog can still be introduced later if tenant-customizable templates become a product requirement.
+
+- **Title**: [ADR-003] Store Plan Engine assumptions on the Event aggregate
+- **Date**: 2026-05-20
+- **Status**: Accepted
+- **Context**: Plan generation used attendee count and budget as transient request inputs, which made the planner UI and snapshot lose the assumptions after refresh.
+- **Options Considered**: Keep assumptions request-only; create a separate planning-assumptions table; add nullable planning fields to `events`.
+- **Decision**: Store canonical Plan Engine assumptions as nullable `attendee_count` and `planning_budget` fields on `events`, and expose them through event APIs plus the Planning Snapshot.
+- **Consequences**: Phase 1 avoids extra tables and keeps assumptions close to the event plan. Future configurable templates can still move richer assumption sets into dedicated definitions if tenant-specific planning rules require it.
+
+- **Title**: [ADR-004] Wrap Plan Engine templates in Event Type Definitions
+- **Date**: 2026-05-20
+- **Status**: Accepted
+- **Context**: Plan Engine templates were deterministic but exposed only as raw service and dependency lists, making event-type planning expectations hard to test or show to planners.
+- **Options Considered**: Keep templates as raw catalog methods; move templates directly to persistence; introduce an application-level definition abstraction first.
+- **Decision**: Introduce `EventTypeDefinition` as the application-level source for required services, default dependencies, default assumptions, and planner-facing readiness expectations. Keep persistence for a later configurable catalog phase.
+- **Consequences**: Plan generation now consumes event type definitions, and Planning Snapshot can expose planner-facing expectations without leaking internal template structure. Phase 5 can still replace the in-code catalog with tenant-safe persisted definitions.
+
+- **Title**: [ADR-005] Evaluate service readiness through explicit definition rules
+- **Date**: 2026-05-20
+- **Status**: Accepted
+- **Context**: Service readiness was inferred from status plus hardcoded snapshot checks, so planners could not see every missing requirement as first-class snapshot data.
+- **Options Considered**: Keep hardcoded snapshot checks; move readiness fully to database rules; add explicit rule definitions to the in-code event type definition layer.
+- **Decision**: Add `ServiceReadinessRequirement` rules to `EventTypeDefinition` and evaluate each service against those rules in Planning Snapshot. Expose each requirement's status, missing message, and action through the snapshot contract.
+- **Consequences**: The planner UI can show missing requirements from authoritative snapshot data. The same rule abstraction can later move into the configurable catalog without changing the frontend contract shape.

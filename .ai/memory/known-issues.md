@@ -12,7 +12,7 @@ Format:
 - **Issue**: Frontend full lint currently fails because `apps/eventorch-app/app/api/auth/session/route.ts` has unused `cookies` and `verifyMeta` imports.
 - **Impact**: `pnpm --filter eventorch lint` exits non-zero with warnings-as-errors, even when targeted event-module lint passes.
 - **Workaround**: Run targeted ESLint for changed files when verifying unrelated frontend work, or remove the unused imports in a cleanup chunk.
-- **Mitigation Plan**: Clean up the auth session route imports before using full app lint as a merge gate again.
+- **Mitigation Plan**: Resolved on 2026-05-20 by removing the dead imports and verifying `pnpm --filter eventorch lint`.
 - **Date**: 2026-05-13
 
 ---
@@ -151,7 +151,7 @@ Findings from a full-application industry-standard review (backend + frontend). 
 
 - **Issue**: 🟠 Full-app frontend lint fails because `apps/eventorch-app/app/api/auth/session/route.ts` has unused `cookies` and `verifyMeta` imports (already tracked above, 2026-05-13). Re-stating here because it blocks using `pnpm --filter eventorch lint` as a CI merge gate.
 - **Impact**: Cannot enable full-app lint in CI.
-- **Mitigation Plan**: Remove dead imports.
+- **Mitigation Plan**: Resolved on 2026-05-20 by removing dead imports and verifying `pnpm --filter eventorch lint`.
 - **File**: `client/apps/eventorch-app/app/api/auth/session/route.ts`
 - **Date**: 2026-05-14
 

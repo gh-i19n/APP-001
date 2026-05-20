@@ -1,7 +1,11 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record UpdateEventRequest(
@@ -12,5 +16,7 @@ public record UpdateEventRequest(
     String venueAddress,
     String timezone,
     LocalDate startDate,
-    LocalDate endDate
+    LocalDate endDate,
+    @Min(1) @Max(1_000_000) Integer attendeeCount,
+    @DecimalMin("0.00") BigDecimal planningBudget
 ) {}

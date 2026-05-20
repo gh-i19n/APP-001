@@ -49,14 +49,26 @@ public class PlanEngineService {
             servicesByName.put(normalize(service.getName()), service);
         }
 
-        int nextCodeNumber = existingServices.size() + 1;
-        int attendeeCount = command.getAttendeeCount() != null ? command.getAttendeeCount() : 0;
-        List<PlanGeneratedService> serviceResults = new ArrayList<>();
+        if (command.getAttendeeCount() != null) {
+            event.setAttendeeCount(command.getAttendeeCount());
+        }
+        if (command.getPlanningBudget() != null) {
+            event.setPlanningBudget(command.getPlanningBudget());
+        }
 
-        for (PlanServiceTemplate template : PlanTemplateCatalog.servicesFor(
-            event.getEventType(), command.effectiveComplexity())) {
+        int nextCodeNumber = existingServices.size() + 1;
+        int attendeeCount = event.getAttendeeCount() != null ? event.getAttendeeCount() : 0;
+        boolean includeBudgetEstimates = event.getPlanningBudget() != null || command.shouldIncludeBudgetEstimates();
+        List<PlanGeneratedService> serviceResults = new ArrayList<>();
+        EventTypeDefinition definition = PlanTemplateCatalog.definitionFor(
+            event.getEventType(),
+            command.effectiveComplexity()
+        );
+
+        for (PlanServiceTemplate template : definition.getRequiredServices()) {
             Service service = servicesByName.get(normalize(template.getName()));
             boolean created = false;
+            BigDecimal budgetEstimate = estimateBudget(template, attendeeCount, includeBudgetEstimates);
             if (service == null) {
                 service = new Service();
                 service.setOrganizationId(tenantContext.getOrganizationId());
@@ -64,11 +76,14 @@ public class PlanEngineService {
                 service.setCode(String.format("SVC-%03d", nextCodeNumber++));
                 service.setName(template.getName());
                 service.setTiming(template.getTiming());
-                service.setBudgetPlanned(estimateBudget(template, attendeeCount, command.shouldIncludeBudgetEstimates()));
+                service.setBudgetPlanned(budgetEstimate);
                 service.setCreatedBy(tenantContext.getUserId());
                 service = serviceRepository.save(service);
                 servicesByName.put(normalize(service.getName()), service);
                 created = true;
+            } else if (includeBudgetEstimates) {
+                service.setBudgetPlanned(budgetEstimate);
+                service = serviceRepository.save(service);
             }
             servicesByTemplateKey.put(template.getKey(), service);
             serviceResults.add(new PlanGeneratedService(
@@ -81,7 +96,11 @@ public class PlanEngineService {
             ));
         }
 
-        List<PlanGeneratedDependency> dependencyResults = createDependencies(eventId, servicesByTemplateKey);
+        List<PlanGeneratedDependency> dependencyResults = createDependencies(
+            eventId,
+            servicesByTemplateKey,
+            definition.getDefaultDependencies()
+        );
         serviceService.recalculateEventCounters(eventId);
 
         int createdServices = countCreatedServices(serviceResults);
@@ -96,9 +115,13 @@ public class PlanEngineService {
         );
     }
 
-    private List<PlanGeneratedDependency> createDependencies(UUID eventId, Map<String, Service> servicesByTemplateKey) {
+    private List<PlanGeneratedDependency> createDependencies(
+        UUID eventId,
+        Map<String, Service> servicesByTemplateKey,
+        List<PlanDependencyTemplate> dependencyTemplates
+    ) {
         List<PlanGeneratedDependency> results = new ArrayList<>();
-        for (PlanDependencyTemplate template : PlanTemplateCatalog.dependencies()) {
+        for (PlanDependencyTemplate template : dependencyTemplates) {
             Service upstream = servicesByTemplateKey.get(template.getUpstreamKey());
             Service downstream = servicesByTemplateKey.get(template.getDownstreamKey());
             if (upstream == null || downstream == null) {

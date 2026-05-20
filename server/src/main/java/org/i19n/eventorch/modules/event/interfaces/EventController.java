@@ -60,7 +60,9 @@ public class EventController {
             request.venueAddress(),
             request.timezone(),
             request.startDate(),
-            request.endDate()
+            request.endDate(),
+            request.attendeeCount(),
+            request.planningBudget()
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(EventResponse.from(event)));
     }
@@ -84,7 +86,9 @@ public class EventController {
             request.venueAddress(),
             request.timezone(),
             request.startDate(),
-            request.endDate()
+            request.endDate(),
+            request.attendeeCount(),
+            request.planningBudget()
         ));
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }

@@ -8,11 +8,19 @@ import type {
 
 export type PlanningWarningSeverity = "INFO" | "WARNING" | "CRITICAL";
 
+export type ServiceReadinessRequirementType =
+  | "PROVIDER_ASSIGNED"
+  | "SCHEDULE_SET"
+  | "DELIVERABLES_ADDED"
+  | "DEPENDENCIES_SATISFIED"
+  | "SERVICE_CONFIRMED";
+
 export interface PlanningSnapshot {
   readonly eventPlan: PlanningSnapshotEventPlan;
   readonly services: readonly PlanningSnapshotServiceNode[];
   readonly dependencies: readonly PlanningSnapshotServiceEdge[];
   readonly readiness: PlanningSnapshotReadiness;
+  readonly typeExpectations: PlanningSnapshotTypeExpectations;
   readonly warnings: readonly PlanningSnapshotWarning[];
   readonly lockReadiness: PlanningSnapshotLockReadiness;
   readonly graph: PlanningSnapshotGraphProjection;
@@ -23,6 +31,8 @@ export interface PlanningSnapshotEventPlan {
   readonly name: string;
   readonly eventType: EventType | null;
   readonly status: EventStatus;
+  readonly attendeeCount: number | null;
+  readonly planningBudget: number | null;
 }
 
 export interface PlanningSnapshotServiceNode {
@@ -40,8 +50,17 @@ export interface PlanningSnapshotServiceNode {
   readonly executionStatus: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
   readonly canConfirm: boolean;
   readonly confirmationRequirements: readonly string[];
+  readonly readinessRequirements: readonly PlanningSnapshotServiceRequirement[];
   readonly blockedReasons: readonly PlanningSnapshotBlockedReason[];
   readonly display: PlanningSnapshotDisplay;
+}
+
+export interface PlanningSnapshotServiceRequirement {
+  readonly type: ServiceReadinessRequirementType;
+  readonly label: string;
+  readonly satisfied: boolean;
+  readonly message: string | null;
+  readonly action: string | null;
 }
 
 export interface PlanningSnapshotServiceEdge {
@@ -63,6 +82,17 @@ export interface PlanningSnapshotReadiness {
   readonly serviceReadyServices: number;
   readonly blockedServices: number;
   readonly graphValid: boolean;
+}
+
+export interface PlanningSnapshotTypeExpectations {
+  readonly eventType: EventType;
+  readonly label: string;
+  readonly summary: string;
+  readonly defaultAttendeeCount: number | null;
+  readonly defaultPlanningBudget: number | null;
+  readonly requiredServiceCount: number;
+  readonly defaultDependencyCount: number;
+  readonly readinessExpectations: readonly string[];
 }
 
 export interface PlanningSnapshotWarning {
@@ -120,6 +150,7 @@ export interface PlanningSnapshotGraphNode {
   readonly executionStatus: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
   readonly canConfirm: boolean;
   readonly confirmationRequirements: readonly string[];
+  readonly readinessRequirements: readonly PlanningSnapshotServiceRequirement[];
   readonly badges: readonly string[];
   readonly display: PlanningSnapshotDisplay;
 }

@@ -7,14 +7,8 @@ import { Progress } from "@eventorch/ui/components/progress";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
-import type { BudgetSummary } from "../../services/planning-budget.service";
-import type { DependencyApiItem } from "../../services/dependencies.service";
-import type { ServiceApiItem } from "../../services/services.service";
-import type {
-  BlueprintReviewItem,
-  EventBlueprint,
-  PlanningRisk,
-} from "../../types/orchestration";
+import type { EventBlueprint } from "../../types/orchestration";
+import type { PlanningSnapshot } from "../../types/planning-snapshot";
 
 type ChecklistStatus = "complete" | "pending" | "attention" | "checking" | "skipped";
 
@@ -29,25 +23,9 @@ export interface PlanningChecklistItem {
 interface ChecklistSource {
   readonly blueprint: EventBlueprint;
   readonly basePath: string;
-  readonly services?: readonly ServiceApiItem[];
-  readonly dependencies?: readonly DependencyApiItem[];
-  readonly budget?: BudgetSummary;
-  readonly risks?: readonly PlanningRisk[];
-  readonly reviewItems?: readonly BlueprintReviewItem[];
-  readonly isLoading: {
-    readonly services: boolean;
-    readonly dependencies: boolean;
-    readonly budget: boolean;
-    readonly risks: boolean;
-    readonly review: boolean;
-  };
-  readonly isError: {
-    readonly services: boolean;
-    readonly dependencies: boolean;
-    readonly budget: boolean;
-    readonly risks: boolean;
-    readonly review: boolean;
-  };
+  readonly snapshot?: PlanningSnapshot;
+  readonly isSnapshotLoading: boolean;
+  readonly isSnapshotError: boolean;
 }
 
 const statusMeta: Record<
@@ -91,196 +69,154 @@ const statusMeta: Record<
   },
 };
 
-const hasProvider = (service: ServiceApiItem): boolean =>
-  Boolean(service.providerId || service.providerName?.trim());
-
-const hasPlannedBudget = (service: ServiceApiItem): boolean =>
-  typeof service.budgetPlanned === "number" && service.budgetPlanned > 0;
-
 const hasEventBasics = (blueprint: EventBlueprint): boolean =>
   Boolean(blueprint.name.trim()) &&
   !blueprint.fallbackFields.includes("dateRange") &&
   !blueprint.fallbackFields.includes("venue");
 
+function plural(count: number, singular: string, pluralValue = `${singular}s`) {
+  return count === 1 ? singular : pluralValue;
+}
+
+function serviceActionCount(snapshot: PlanningSnapshot | undefined) {
+  return snapshot?.services.filter((service) => !service.serviceReady).length ?? 0;
+}
+
+function firstPlannerReason(snapshot: PlanningSnapshot | undefined) {
+  return snapshot?.lockReadiness.reasons[0] ?? null;
+}
+
+function plannerReasonText(reason: string | null) {
+  if (!reason) return null;
+  return reason
+    .replace("planner action", "planner decision")
+    .replace("service dependency graph", "service order")
+    .replace("dependency graph", "service order")
+    .replace("graph", "service order")
+    .replace("blocked", "held up");
+}
+
 export function createPlanningChecklistItems({
   blueprint,
   basePath,
-  services,
-  dependencies,
-  budget,
-  risks,
-  reviewItems,
-  isLoading,
-  isError,
+  snapshot,
+  isSnapshotLoading,
+  isSnapshotError,
 }: ChecklistSource): readonly PlanningChecklistItem[] {
-  const serviceList = services ?? [];
-  const dependencyList = dependencies ?? [];
-  const riskList = risks ?? [];
-  const reviewList = reviewItems ?? [];
-  const highRiskCount = riskList.filter(
-    (risk) => risk.severity === "critical" || risk.severity === "high",
-  ).length;
-  const unassignedCount = serviceList.filter((service) => !hasProvider(service)).length;
-  const unbudgetedCount = serviceList.filter((service) => !hasPlannedBudget(service)).length;
-  const failedReviewCount = reviewList.filter((item) => !item.passed).length;
   const basicsReady = hasEventBasics(blueprint);
+  const totalServices = snapshot?.readiness.totalServices ?? 0;
+  const readyServices = snapshot?.readiness.serviceReadyServices ?? 0;
+  const servicesNeedingAction = serviceActionCount(snapshot);
+  const activeBlockers = snapshot?.readiness.blockedServices ?? 0;
+  const serviceOrderValid = snapshot?.readiness.graphValid ?? false;
+  const hasServiceOrder = (snapshot?.dependencies.length ?? 0) > 0;
+  const firstReason = plannerReasonText(firstPlannerReason(snapshot));
 
   return [
     {
-      id: "event-basics",
-      label: "Event basics",
+      id: "event-details",
+      label: "Event details",
       detail: basicsReady
-        ? "Name, dates, and venue are present."
-        : "Add the missing event date or venue details.",
+        ? "The event name, date, and venue are in place."
+        : "Add the missing date or venue details before the plan can move forward.",
       status: basicsReady ? "complete" : "pending",
       href: basePath,
     },
     {
-      id: "services",
+      id: "service-plan",
       label: "Service plan",
-      detail: isError.services
-        ? "Services could not be verified."
-        : isLoading.services
-          ? "Checking service plan."
-          : serviceList.length > 0
-            ? `${serviceList.length} services are defined.`
-            : "Add at least one service to start the blueprint.",
-      status: isError.services
+      detail: isSnapshotError
+        ? "The service plan could not be checked."
+        : isSnapshotLoading
+          ? "Checking the services in this plan."
+          : totalServices > 0
+            ? `${totalServices} ${plural(totalServices, "service")} in this plan.`
+            : "Add the services needed for this event.",
+      status: isSnapshotError
         ? "attention"
-        : isLoading.services
+        : isSnapshotLoading
           ? "checking"
-          : serviceList.length > 0
+          : totalServices > 0
             ? "complete"
             : "pending",
       href: `${basePath}/services`,
     },
     {
-      id: "service-timing",
-      label: "Timing coverage",
-      detail: isError.services
-        ? "Service timing could not be verified."
-        : isLoading.services
-          ? "Checking timing classes."
-          : serviceList.length === 0
-            ? "Add services before timing can be assessed."
-            : "Every service has a timing class.",
-      status: isError.services
+      id: "service-readiness",
+      label: "Service readiness",
+      detail: isSnapshotError
+        ? "Service readiness could not be checked."
+        : isSnapshotLoading
+          ? "Checking which services are ready."
+          : totalServices === 0
+            ? "Add services before readiness can be checked."
+            : servicesNeedingAction === 0
+              ? "Every service is ready for coordination."
+              : `${readyServices}/${totalServices} ready. ${servicesNeedingAction} ${plural(
+                  servicesNeedingAction,
+                  "service",
+                )} still need a planner decision.`,
+      status: isSnapshotError
         ? "attention"
-        : isLoading.services
+        : isSnapshotLoading
           ? "checking"
-          : serviceList.length > 0
-            ? "complete"
-            : "pending",
-      href: `${basePath}/services`,
-    },
-    {
-      id: "providers",
-      label: "Provider assignment",
-      detail: isError.services
-        ? "Provider assignments could not be verified."
-        : isLoading.services
-          ? "Checking provider coverage."
-          : serviceList.length === 0
-            ? "Add services before assigning providers."
-            : unassignedCount === 0
-              ? "All services have providers."
-              : `${unassignedCount} services need providers.`,
-      status: isError.services
-        ? "attention"
-        : isLoading.services
-          ? "checking"
-          : serviceList.length === 0
+          : totalServices === 0
             ? "pending"
-            : unassignedCount === 0
+            : servicesNeedingAction === 0
               ? "complete"
               : "attention",
       href: `${basePath}/services`,
     },
     {
-      id: "dependencies",
-      label: "Dependency map",
-      detail: isError.dependencies
-        ? "Dependencies could not be verified."
-        : isLoading.dependencies
-          ? "Checking dependency map."
-          : serviceList.length < 2
-            ? "Dependencies are not needed until multiple services exist."
-            : dependencyList.length > 0
-              ? `${dependencyList.length} service dependencies are wired.`
-              : "Connect dependent services before locking the blueprint.",
-      status: isError.dependencies
+      id: "service-order",
+      label: "Service order",
+      detail: isSnapshotError
+        ? "The service order could not be checked."
+        : isSnapshotLoading
+          ? "Checking what has to be ready first."
+          : totalServices < 2
+            ? "Service order is not needed until the plan has more than one service."
+            : !serviceOrderValid
+              ? "The service order has a loop. Adjust one connection before moving forward."
+              : activeBlockers > 0
+                ? `${activeBlockers} ${plural(activeBlockers, "service")} still held up by another service.`
+                : hasServiceOrder
+                  ? "Service order is clear. Nothing is currently holding progress."
+                  : "Connect services that must happen in a specific order.",
+      status: isSnapshotError
         ? "attention"
-        : isLoading.dependencies
+        : isSnapshotLoading
           ? "checking"
-          : serviceList.length < 2
+          : totalServices < 2
             ? "skipped"
-            : dependencyList.length > 0
-              ? "complete"
-              : "pending",
+            : !serviceOrderValid || activeBlockers > 0
+              ? "attention"
+              : hasServiceOrder
+                ? "complete"
+                : "pending",
       href: `${basePath}/dependencies`,
     },
     {
-      id: "budget",
-      label: "Budget coverage",
-      detail: isError.budget
-        ? "Budget could not be verified."
-        : isLoading.budget
-          ? "Checking budget coverage."
-          : serviceList.length === 0
-            ? "Add services before budget can be assessed."
-            : unbudgetedCount === 0
-              ? `${budget?.lines.length ?? serviceList.length} services have planned budget.`
-              : `${unbudgetedCount} services need planned budget.`,
-      status: isError.budget
+      id: "coordination-readiness",
+      label: "Ready for coordination",
+      detail: isSnapshotError
+        ? "Readiness could not be checked."
+        : isSnapshotLoading
+          ? "Checking whether this plan is ready for coordination."
+          : snapshot?.lockReadiness.status === "LOCKED"
+            ? "This plan has already moved to coordination."
+            : snapshot?.lockReadiness.lockable
+              ? "This plan is ready to hand over for coordination."
+              : firstReason ?? "Finish the open planner decisions before handover.",
+      status: isSnapshotError
         ? "attention"
-        : isLoading.budget
+        : isSnapshotLoading
           ? "checking"
-          : serviceList.length === 0
-            ? "pending"
-            : unbudgetedCount === 0
-              ? "complete"
-              : "attention",
-      href: `${basePath}/budget`,
-    },
-    {
-      id: "risks",
-      label: "Risk scan",
-      detail: isError.risks
-        ? "Risks could not be verified."
-        : isLoading.risks
-          ? "Checking risks."
-          : highRiskCount === 0
-            ? "No critical or high risks are open."
-            : `${highRiskCount} critical or high risks need attention.`,
-      status: isError.risks
-        ? "attention"
-        : isLoading.risks
-          ? "checking"
-          : highRiskCount === 0
-            ? "complete"
-            : "attention",
-      href: `${basePath}/risks`,
-    },
-    {
-      id: "review",
-      label: "Blueprint review",
-      detail: isError.review
-        ? "Review state could not be verified."
-        : isLoading.review
-          ? "Checking review results."
-          : reviewList.length === 0
-            ? "Run blueprint review once the plan is populated."
-            : failedReviewCount === 0
-              ? "All review checks pass."
-              : `${failedReviewCount} review checks still fail.`,
-      status: isError.review
-        ? "attention"
-        : isLoading.review
-          ? "checking"
-          : reviewList.length > 0 && failedReviewCount === 0
+          : snapshot?.lockReadiness.status === "LOCKED" ||
+              snapshot?.lockReadiness.lockable
             ? "complete"
             : "pending",
-      href: `${basePath}/review`,
+      href: `${basePath}/graph`,
     },
   ];
 }
@@ -318,17 +254,17 @@ export function PlanningSetupChecklist({
           : "In progress";
 
   return (
-    <Card className="overflow-hidden p-8">
+    <Card className="overflow-hidden h-fit p-8">
       <header className="border-b border-border p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
-              Setup readiness
+              Plan readiness
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {primaryAction
                 ? `Next: ${primaryAction.label.toLowerCase()}.`
-                : "All planning checks are satisfied."}
+                : "This plan is ready for coordination."}
             </p>
           </div>
           <Badge className="px-3 py-1" variant={headerVariant}>
@@ -343,7 +279,7 @@ export function PlanningSetupChecklist({
         </div>
       </header>
 
-      <div className="divide-y divide-border overflow-auto h-80">
+      <div className="h-80 divide-y divide-border overflow-auto">
         {items.map((item) => {
           const meta = statusMeta[item.status];
 

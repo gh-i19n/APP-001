@@ -9,6 +9,7 @@ import type {
 export interface GeneratePlanPayload {
   readonly attendeeCount?: number;
   readonly complexity?: PlanComplexity;
+  readonly planningBudget?: number;
   readonly includeBudgetEstimates?: boolean;
 }
 

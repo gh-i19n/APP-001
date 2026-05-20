@@ -9,7 +9,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-final class PlanTemplateCatalog {
+public final class PlanTemplateCatalog {
 
     private static final Set<EventType> ALL_EVENT_TYPES = EnumSet.allOf(EventType.class);
 
@@ -74,10 +74,12 @@ final class PlanTemplateCatalog {
     private PlanTemplateCatalog() {
     }
 
+    public static EventTypeDefinition definitionFor(EventType eventType, PlanComplexity complexity) {
+        return EventTypeDefinitionCatalog.definitionFor(eventType, complexity, SERVICES, DEPENDENCIES);
+    }
+
     static List<PlanServiceTemplate> servicesFor(EventType eventType, PlanComplexity complexity) {
-        return SERVICES.stream()
-            .filter(template -> template.appliesTo(eventType, complexity))
-            .toList();
+        return definitionFor(eventType, complexity).getRequiredServices();
     }
 
     static List<PlanDependencyTemplate> dependencies() {

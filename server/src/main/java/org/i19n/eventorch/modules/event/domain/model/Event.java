@@ -17,6 +17,7 @@ import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionExcept
 import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
 import org.i19n.eventorch.shared.domain.TenantAwareEntity;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -59,6 +60,12 @@ public class Event extends TenantAwareEntity {
 
     @Column(name = "end_date")
     private LocalDate endDate;
+
+    @Column(name = "attendee_count")
+    private Integer attendeeCount;
+
+    @Column(name = "planning_budget", precision = 12, scale = 2)
+    private BigDecimal planningBudget;
 
     @Column(name = "total_services", nullable = false)
     private int totalServices = 0;

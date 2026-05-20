@@ -1,6 +1,356 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Plan Engine Phase 3 service requirements and readiness rules
+**Date**: 2026-05-20T18:31:11+01:00
+
+## Summary
+
+Completed Plan Engine Phase 3.
+
+- Added explicit `ServiceReadinessRequirement` rules to event type definitions.
+- Planning Snapshot now exposes per-service readiness requirement status, missing message, and action.
+- Existing service readiness and lock readiness now evaluate explicit requirement status.
+- Service detail now displays missing requirements from snapshot data.
+- Recorded ADR-005 for definition-backed readiness evaluation.
+
+## Verification
+
+- `./gradlew compileJava` from `server/` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.application.plan.EventTypeDefinitionCatalogTest --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` from `server/` — passed.
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/ServiceReadinessRequirement.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/ServiceReadinessRequirementType.java`
+
+## Files Changed
+
+- `.ai/memory/decisions.md`
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/service-detail.tsx`
+- `client/apps/eventorch-app/src/modules/events/types/planning-snapshot.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/EventTypeDefinition.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/EventTypeDefinitionCatalog.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/snapshot/PlanningSnapshotService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/snapshot/PlanningSnapshotView.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanningSnapshotResponse.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/application/plan/EventTypeDefinitionCatalogTest.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/PlanEngineControllerIntegrationTest.java`
+
+## Next Step
+
+Proceed to Plan Engine Phase 4: deterministic recommendations.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Plan Engine Phase 3 service requirements and readiness rules
+**Date**: 2026-05-20T18:20:18+01:00
+
+## Summary
+
+Started Plan Engine Phase 3 as a fullstack feature.
+
+## Scope
+
+- Add explicit service readiness requirement rules to event type definitions.
+- Calculate per-service requirement satisfaction in Planning Snapshot.
+- Expose requirement status through the snapshot API contract.
+- Render missing requirements in planner service views from snapshot data.
+
+## Next Step
+
+Inspect current readiness calculation, service views, and snapshot response before editing.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine Phase 2 Event type definitions
+**Date**: 2026-05-20T17:32:52+01:00
+
+## Summary
+
+Completed Plan Engine Phase 2.
+
+- Added `EventTypeDefinition` and catalog metadata for required services, default dependencies,
+  default assumptions, and planner-facing readiness expectations.
+- Refactored Plan Engine generation to consume event type definitions.
+- Added Planning Snapshot `typeExpectations` and response mapping.
+- Added a planner overview expectations panel backed by snapshot data.
+- Recorded ADR-004 for the definition abstraction.
+
+## Verification
+
+- `./gradlew compileJava` from `server/` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.application.plan.EventTypeDefinitionCatalogTest --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` from `server/` — passed.
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Notes
+
+The first attempt to run two Gradle test tasks in parallel failed because both wrote to the same
+test-results directory. The tests passed when rerun as a single Gradle invocation.
+
+## Next Step
+
+Proceed to Plan Engine Phase 3: explicit service requirements and readiness rules.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Plan Engine Phase 2 Event type definitions
+**Date**: 2026-05-20T17:24:29+01:00
+
+## Summary
+
+Started Plan Engine Phase 2 as a fullstack feature.
+
+## Scope
+
+- Add an explicit backend event type definition abstraction over current plan templates.
+- Refactor generation to consume definitions.
+- Expose planner-facing type expectations in Planning Snapshot.
+- Display those expectations in the planner UI.
+
+## Next Step
+
+Inspect current Plan Engine catalog, snapshot contract, and planner UI composition before editing.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Fix Plan Engine review findings before Phase 2
+**Date**: 2026-05-20T17:15:37+01:00
+
+## Summary
+
+Fixed the Plan Engine review findings blocking Phase 2.
+
+- Existing generated service budget estimates are refreshed when Plan Engine is rerun with estimates enabled.
+- Prompt-created plans without an explicit budget can still request service budget estimates without storing a fake event budget.
+- Generated frontend metadata files were restored out of the intended diff.
+
+## Verification
+
+- `./gradlew compileJava` from `server/` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` from `server/` — passed.
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Next Step
+
+Proceed to Plan Engine Phase 2.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Fix Plan Engine review findings before Phase 2
+**Date**: 2026-05-20T17:10:57+01:00
+
+## Summary
+
+Started a bugfix pass for the Plan Engine review findings before Phase 2.
+
+## Planned Fixes
+
+- Refresh existing service budget estimates when Plan Engine assumptions are regenerated with estimates enabled.
+- Preserve prompt-created service budget estimates even when a user prompt omits a total event budget.
+- Remove generated frontend metadata churn from the intended merge diff.
+
+## Next Step
+
+Patch backend/frontend contracts and rerun focused verification.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Review current diff before Plan Engine Phase 2
+**Date**: 2026-05-20T17:05:09+01:00
+
+## Summary
+
+Reviewed the current working-tree diff after the Plan Engine Phase 1 truth upgrade and frontend
+lint cleanup.
+
+## Findings
+
+- Blocking: Plan Engine re-generation persists changed attendee/budget assumptions but leaves
+  existing service budget estimates unchanged because budget estimates are only set when a service
+  is newly created.
+- Major: Prompt-created events that do not mention a budget now generate no service budget
+  estimates because the prompt parser no longer sends an estimate flag or fallback planning budget.
+- Major: Generated frontend metadata files remain in the diff (`next-env.d.ts`,
+  `tsconfig.tsbuildinfo`) and should not be merged as-is.
+
+## Verification Reviewed
+
+- Prior `./gradlew compileJava` — passed.
+- Prior Plan Engine controller integration test — passed.
+- Prior `pnpm --filter eventorch typecheck` — passed.
+- Prior `pnpm --filter eventorch lint` — passed.
+- `git diff --check` during review — passed.
+
+## Approval Status
+
+Needs rework.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Review current diff before Plan Engine Phase 2
+**Date**: 2026-05-20T17:05:09+01:00
+
+## Summary
+
+Started a review pass over the full current diff after merge-readiness cleanup.
+
+## Next Step
+
+Inspect backend, frontend, migration, state, and generated-file changes for blocking correctness,
+contract, readiness, and merge risks.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Frontend merge-readiness lint cleanup
+**Date**: 2026-05-20T17:00:25+01:00
+
+## Summary
+
+Removed the unused `cookies` and `verifyMeta` imports from
+`client/apps/eventorch-app/app/api/auth/session/route.ts`, resolving the known full-app
+frontend lint blocker. Updated `known-issues.md` to mark the lint blocker resolved.
+
+## Verification
+
+- `pnpm --filter eventorch lint` — passed.
+
+## Next Step
+
+Run a review pass over the full current diff before starting Plan Engine Phase 2.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Frontend merge-readiness lint cleanup
+**Date**: 2026-05-20T17:00:25+01:00
+
+## Summary
+
+Started the approved next step: remove the known full-app frontend lint blocker in
+`app/api/auth/session/route.ts` and verify `pnpm --filter eventorch lint`.
+
+## Next Step
+
+Inspect the route file, remove unused imports, then run the full frontend lint command.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine Phase 1 truth upgrade
+**Date**: 2026-05-20T16:17:06+01:00
+
+## Summary
+
+Completed the active Plan Engine phase roadmap and Phase 1 truth upgrade.
+
+- Added the Plan Engine phase roadmap to `_sdlc/06-planning/roadmap.md`.
+- Added `attendee_count` and `planning_budget` to `events` through Flyway migration V10.
+- Wired attendee count and planning budget through event create/update/list/detail responses.
+- Persisted Plan Engine generation assumptions on the event and exposed them through Planning Snapshot.
+- Replaced the planner budget checkbox with a numeric planning budget field.
+- Updated planner overview, budget display, prompt parsing, and blueprint mapping to use canonical assumptions.
+- Recorded ADR-003 for storing Plan Engine assumptions on the Event aggregate.
+
+## Verification
+
+- `./gradlew compileJava` — passed.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- Targeted ESLint for changed frontend event/planning files — passed.
+- `git diff --check` — passed.
+
+## Notes
+
+An attempted cleanup of `client/apps/eventorch-app/tsconfig.tsbuildinfo` working-tree churn was blocked
+because `.git/index.lock` could not be created in the sandbox. The file already had pre-existing state
+before this work chunk, so it was left untouched.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Resumed Plan Engine Phase 1 truth upgrade
+**Date**: 2026-05-20T16:17:06+01:00
+
+## Summary
+
+Resumed the active implementation loop for the Plan Engine phase roadmap and Phase 1
+truth upgrade after the user requested continuation.
+
+## Next Step
+
+Trace current backend event/planning contracts and frontend Plan Engine screens, then implement
+roadmap documentation plus canonical attendee count and planning budget wiring.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine architecture alignment
+**Date**: 2026-05-20T09:27:51+01:00
+
+## Summary
+
+Mapped the desired generic Plan Engine architecture onto the current Eventorch implementation.
+
+- Current code already has a real foundation: event services, service dependencies, dependency
+  types, snapshot-backed graph projection, cycle validation, lock readiness, and a deterministic
+  in-code `PlanTemplateCatalog`.
+- Key gaps: attendee count and budget are transient generation inputs instead of canonical event
+  planning assumptions; the template catalog is hardcoded and shared too broadly; requirements,
+  readiness rules, and recommendation rules are not yet event-type definitions.
+- Recommended path: first make event planning assumptions canonical in the event/snapshot contract,
+  then introduce an `EventTypeDefinition` abstraction over the current catalog, then add service
+  requirements/readiness rules, then move templates to persistence/admin configuration.
+
+## Verification
+
+- Architecture planning only; no code verification required.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning overview snapshot truth
+**Date**: 2026-05-20T05:25:31+01:00
+
+## Summary
+
+Updated Planning Overview and next-action feedback to use the canonical Planning Snapshot instead
+of combining older service/dependency/budget/review sources.
+
+- Plan status summary now reports services ready, readiness percentage, and held-up services from
+  the Planning Snapshot.
+- Plan readiness checklist now uses planner-facing language: event details, service plan, service
+  readiness, service order, and ready for coordination.
+- Next action copy now says what a planner should do next without exposing technical graph,
+  dependency, snapshot, or blueprint-lock terminology.
+
+## Verification
+
+- `pnpm exec eslint src/modules/events/_views/planning/planning-overview.tsx src/modules/events/_views/planning/planning-setup-checklist.tsx` — passed.
+- `pnpm --filter eventorch typecheck` — passed.
+- `git diff --check` — passed.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Resolution-aware graph edge labels
 **Date**: 2026-05-19T19:43:28+01:00
 

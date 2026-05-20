@@ -2,12 +2,14 @@ package org.i19n.eventorch.modules.event.application.snapshot;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.plan.ServiceReadinessRequirementType;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,6 +21,7 @@ public class PlanningSnapshotView {
     private final List<ServiceNode> services;
     private final List<ServiceEdge> dependencies;
     private final Readiness readiness;
+    private final EventTypeExpectations typeExpectations;
     private final List<PlanningWarning> warnings;
     private final LockReadiness lockReadiness;
     private final GraphProjection graph;
@@ -30,6 +33,8 @@ public class PlanningSnapshotView {
         private final String name;
         private final EventType eventType;
         private final EventStatus status;
+        private final Integer attendeeCount;
+        private final BigDecimal planningBudget;
     }
 
     @Getter
@@ -49,6 +54,7 @@ public class PlanningSnapshotView {
         private final String executionStatus;
         private final boolean canConfirm;
         private final List<String> confirmationRequirements;
+        private final List<ServiceRequirementStatus> readinessRequirements;
         private final List<BlockedReason> blockedReasons;
         private final Display display;
     }
@@ -76,6 +82,29 @@ public class PlanningSnapshotView {
         private final int serviceReadyServices;
         private final int blockedServices;
         private final boolean graphValid;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class EventTypeExpectations {
+        private final EventType eventType;
+        private final String label;
+        private final String summary;
+        private final Integer defaultAttendeeCount;
+        private final BigDecimal defaultPlanningBudget;
+        private final int requiredServiceCount;
+        private final int defaultDependencyCount;
+        private final List<String> readinessExpectations;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class ServiceRequirementStatus {
+        private final ServiceReadinessRequirementType type;
+        private final String label;
+        private final boolean satisfied;
+        private final String message;
+        private final String action;
     }
 
     @Getter
@@ -147,6 +176,7 @@ public class PlanningSnapshotView {
         private final String executionStatus;
         private final boolean canConfirm;
         private final List<String> confirmationRequirements;
+        private final List<ServiceRequirementStatus> readinessRequirements;
         private final List<String> badges;
         private final Display display;
     }

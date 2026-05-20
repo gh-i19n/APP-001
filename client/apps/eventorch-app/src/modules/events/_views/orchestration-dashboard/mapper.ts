@@ -58,6 +58,18 @@ const extractExpectedAttendance = (
   return Number.isFinite(count) && count > 0 ? count : null;
 };
 
+const extractPlanningBudget = (
+  description: string | null | undefined
+): number | null => {
+  const match = description?.match(
+    /\b(?:budget|cost|spend)\s*(?:of|is|around|about|:)?\s*\$?\s*(\d{1,12}(?:,\d{3})*(?:\.\d{1,2})?|\d{1,12}(?:\.\d{1,2})?)\b/i
+  );
+  if (!match?.[1]) return null;
+
+  const budget = Number(match[1].replaceAll(',', ''));
+  return Number.isFinite(budget) && budget >= 0 ? budget : null;
+};
+
 export function buildPlannerBlueprint(
   source?: PlannerEventSource
 ): EventBlueprint {
@@ -89,16 +101,19 @@ export function buildPlannerBlueprint(
   const venue = source.detail?.venueName;
   const eventType = event.eventType;
   const totalServices = event.totalServices;
-  const expectedAttendance = extractExpectedAttendance(
-    source.detail?.description
-  );
+  const expectedAttendance =
+    event.attendeeCount ??
+    extractExpectedAttendance(source.detail?.description);
+  const planningBudget =
+    event.planningBudget ??
+    extractPlanningBudget(source.detail?.description);
 
   if (!eventType) fallbackFields.add('category');
   if (!dateRange) fallbackFields.add('dateRange');
   if (!isPresent(venue)) fallbackFields.add('venue');
   fallbackFields.add('organizer');
   if (expectedAttendance === null) fallbackFields.add('expectedAttendance');
-  fallbackFields.add('budget');
+  if (planningBudget === null) fallbackFields.add('budget');
   fallbackFields.add('plannedSpend');
   if (totalServices <= 0) fallbackFields.add('targetServices');
 
@@ -112,6 +127,7 @@ export function buildPlannerBlueprint(
     venue: isPresent(venue) ? venue : eventBlueprint.venue,
     expectedAttendance:
       expectedAttendance ?? eventBlueprint.expectedAttendance,
+    budget: planningBudget ?? eventBlueprint.budget,
     targetServices:
       totalServices > 0 ? totalServices : eventBlueprint.targetServices,
     totalServices:

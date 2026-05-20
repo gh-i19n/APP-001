@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -18,6 +19,8 @@ public record EventListResponse(
     EventStatus status,
     LocalDate startDate,
     LocalDate endDate,
+    Integer attendeeCount,
+    BigDecimal planningBudget,
     int totalServices,
     int completedServices,
     int blockedServices,
@@ -31,6 +34,8 @@ public record EventListResponse(
             event.getStatus(),
             event.getStartDate(),
             event.getEndDate(),
+            event.getAttendeeCount(),
+            event.getPlanningBudget(),
             event.getTotalServices(),
             event.getCompletedServices(),
             event.getBlockedServices(),

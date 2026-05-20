@@ -58,3 +58,9 @@ Flag any deviation to the Architect.
   **Rule**: Do not define multiple substantial components inside a page or view file. Separate components into their own files unless explicitly instructed otherwise, or unless the local component is less than 20 lines and not reusable.
   **Source**: User correction: "always separate components unless explicitly stated, or it's less than 20 lines."
   **Date**: 2026-05-12T01:23:16+01:00
+
+- **Pattern**: Include changed and created files after feature runs.
+  **Applies To**: Fullstack, backend, frontend, bugfix, review-fix, and task loops that modify files.
+  **Rule**: At the end of every feature or meaningful implementation run, list all newly created files and all changed files in the final handoff or state summary.
+  **Source**: User directive to add changed/new file listing to the AI blackbox workflow.
+  **Date**: 2026-05-20T17:38:09+01:00

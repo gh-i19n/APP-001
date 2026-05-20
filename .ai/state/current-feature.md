@@ -1,28 +1,35 @@
 # Current Feature Context
 
-**Feature Name**: Planning graph edge labels
-**Status**: Complete
-**Started**: 2026-05-19T19:42:18+01:00
-**Completed**: 2026-05-19T19:43:28+01:00
+**Feature Name**: Plan Engine Phase 3 — Service requirements and readiness rules
+**Status**: Done
+**Started**: 2026-05-20T18:20:18+01:00
+**Completed**: 2026-05-20T18:31:11+01:00
 
 ## Goal
 
-Make Planning Graph dependency edge labels reflect runtime resolution state.
+Make service readiness explicit per event type so planners see the exact missing requirements
+from snapshot-backed data instead of inferring readiness from service status alone.
 
 ## Scope
 
-- Show `Resolved` for blocking relationships whose upstream service is already satisfied.
-- Keep active critical blockers labeled as `Critical`.
-- Preserve visible relationship labels for unresolved non-critical dependencies.
+- Add explicit service readiness requirement rules to event type definitions.
+- Calculate per-service requirement satisfaction in Planning Snapshot.
+- Expose requirement status through the snapshot API contract.
+- Render missing readiness requirements in planner service views from snapshot data.
+- Add focused backend tests and run frontend/backend verification.
 
 ## Acceptance Criteria
 
-- [x] Resolved blocking relationships show `Resolved` instead of `Critical`.
-- [x] Active critical blockers still show `Critical`.
-- [x] Frontend type/lint checks pass.
+- [x] Event type definitions include explicit service readiness requirement rules.
+- [x] Planning Snapshot exposes per-service requirement status and missing requirement copy.
+- [x] Existing readiness/lock behavior uses explicit requirement evaluation.
+- [x] Planner UI displays missing requirements from snapshot data only.
+- [x] Backend and frontend checks pass.
+- [x] Final handoff lists changed and created files.
+- [x] State files are checkpointed.
 
 ## Outcome
 
-Implementation completed at 2026-05-19T19:43:28+01:00. Resolved blocking relationships now show
-`Resolved` on graph edges and use success styling, while active critical blockers continue to show
-the critical relationship label.
+Phase 3 complete. Event type definitions now carry explicit service readiness rules, Planning
+Snapshot evaluates every service against those rules, and the service detail view renders missing
+requirements directly from snapshot data.

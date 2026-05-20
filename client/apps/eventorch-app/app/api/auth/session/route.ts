@@ -1,11 +1,10 @@
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
   COOKIE_ACCESS_TOKEN,
   COOKIE_REFRESH_TOKEN,
   COOKIE_SESSION_META,
 } from '@/lib/session/cookie-names';
-import { signMeta, verifyMeta } from '@/lib/session/session-manager';
+import { signMeta } from '@/lib/session/session-manager';
 import type { SetSessionBody } from '@/lib/session/types';
 import { runGET } from '../token/route';
 

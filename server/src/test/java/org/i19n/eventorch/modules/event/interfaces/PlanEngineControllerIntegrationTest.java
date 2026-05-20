@@ -23,6 +23,7 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -61,7 +62,7 @@ class PlanEngineControllerIntegrationTest {
             {
                 "attendeeCount": 150,
                 "complexity": "STANDARD",
-                "includeBudgetEstimates": true
+                "planningBudget": 250000
             }
             """;
 
@@ -76,10 +77,66 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.data.services[0].name").value("Venue & Event Ground Readiness"))
             .andExpect(jsonPath("$.data.services[0].budgetPlanned").value(120000));
 
+        mockMvc.perform(get("/api/v1/events/" + eventId)
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.attendeeCount").value(150))
+            .andExpect(jsonPath("$.data.planningBudget").value(250000));
+
+        mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.eventPlan.attendeeCount").value(150))
+            .andExpect(jsonPath("$.data.eventPlan.planningBudget").value(250000));
+
+        String updatedBody = """
+            {
+                "attendeeCount": 200,
+                "complexity": "STANDARD",
+                "planningBudget": 300000
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updatedBody))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.createdServices").value(0))
+            .andExpect(jsonPath("$.data.services[0].budgetPlanned").value(135000));
+
         mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
                 .with(validJwt()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()", greaterThan(0)));
+            .andExpect(jsonPath("$.data.length()", greaterThan(0)))
+            .andExpect(jsonPath("$.data[0].budgetPlanned").value(135000));
+    }
+
+    @Test
+    @DisplayName("generates service budget estimates without persisting a planning budget when requested")
+    void shouldGenerateBudgetEstimatesWithoutPlanningBudget() throws Exception {
+        String eventId = createEvent("Plan Engine Prompt Event", "CORPORATE_EVENT");
+
+        String body = """
+            {
+                "attendeeCount": 150,
+                "complexity": "STANDARD",
+                "includeBudgetEstimates": true
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.services[0].budgetPlanned").value(120000));
+
+        mockMvc.perform(get("/api/v1/events/" + eventId)
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.attendeeCount").value(150))
+            .andExpect(jsonPath("$.data.planningBudget").value(nullValue()));
     }
 
     @Test
@@ -89,8 +146,7 @@ class PlanEngineControllerIntegrationTest {
         String body = """
             {
                 "attendeeCount": 80,
-                "complexity": "COMPREHENSIVE",
-                "includeBudgetEstimates": false
+                "complexity": "COMPREHENSIVE"
             }
             """;
 
@@ -129,6 +185,12 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("success"))
             .andExpect(jsonPath("$.data.eventPlan.id").value(eventId))
+            .andExpect(jsonPath("$.data.eventPlan.attendeeCount").value(120))
+            .andExpect(jsonPath("$.data.eventPlan.planningBudget").value(nullValue()))
+            .andExpect(jsonPath("$.data.typeExpectations.label").value("Corporate event"))
+            .andExpect(jsonPath("$.data.typeExpectations.requiredServiceCount", greaterThan(0)))
+            .andExpect(jsonPath("$.data.typeExpectations.defaultDependencyCount", greaterThan(0)))
+            .andExpect(jsonPath("$.data.typeExpectations.readinessExpectations.length()").value(3))
             .andExpect(jsonPath("$.data.services.length()", greaterThan(0)))
             .andExpect(jsonPath("$.data.dependencies.length()", greaterThan(0)))
             .andExpect(jsonPath("$.data.graph.nodes.length()", greaterThan(0)))
@@ -144,8 +206,13 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.data.services[0].assignmentStatus").exists())
             .andExpect(jsonPath("$.data.services[0].confirmationStatus").exists())
             .andExpect(jsonPath("$.data.services[0].executionStatus").exists())
+            .andExpect(jsonPath("$.data.services[0].readinessRequirements.length()").value(5))
+            .andExpect(jsonPath("$.data.services[0].readinessRequirements[0].type").value("PROVIDER_ASSIGNED"))
+            .andExpect(jsonPath("$.data.services[0].readinessRequirements[0].satisfied").value(false))
+            .andExpect(jsonPath("$.data.services[0].readinessRequirements[0].message").value("Assign a provider or service owner."))
             .andExpect(jsonPath("$.data.services[0].blockedReasons").exists())
             .andExpect(jsonPath("$.data.graph.nodes[0].serviceReady").exists())
+            .andExpect(jsonPath("$.data.graph.nodes[0].readinessRequirements.length()").value(5))
             .andExpect(jsonPath("$.data.graph.edges[0].label").exists());
     }
 

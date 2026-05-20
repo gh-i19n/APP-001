@@ -97,6 +97,8 @@ export interface EventApiListItem {
   readonly status: EventStatus | null;
   readonly startDate: string | null;
   readonly endDate: string | null;
+  readonly attendeeCount: number | null;
+  readonly planningBudget: number | null;
   readonly totalServices: number;
   readonly completedServices: number;
   readonly blockedServices: number;
@@ -123,6 +125,8 @@ export interface EventMutationPayload {
   readonly timezone?: string;
   readonly startDate?: string;
   readonly endDate?: string;
+  readonly attendeeCount?: number;
+  readonly planningBudget?: number;
 }
 
 export interface CreateEventPayload extends EventMutationPayload {
