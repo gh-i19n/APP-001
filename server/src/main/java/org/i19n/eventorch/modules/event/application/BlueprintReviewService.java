@@ -4,8 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.exception.BlueprintReviewItemNotFoundException;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.domain.model.BlueprintReviewItem;
-import org.i19n.eventorch.modules.event.domain.model.Event;
-import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.infrastructure.BlueprintReviewItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
@@ -71,9 +69,9 @@ public class BlueprintReviewService {
         return reviewItemRepository.save(item);
     }
 
-    private Event findEventOrThrow(UUID eventId) {
-        return eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
-            .orElseThrow(() -> new EventNotFoundException(eventId));
+    private void findEventOrThrow(UUID eventId) {
+        eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
+                       .orElseThrow(() -> new EventNotFoundException(eventId));
     }
 
     private static final class ReviewItemTemplate {

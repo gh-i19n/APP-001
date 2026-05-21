@@ -14,9 +14,9 @@ export function EventTypeExpectations({
   if (!expectations) return null;
 
   return (
-    <Card className="bg-default text-default-foreground border-default-foreground/15 p-6">
+    <Card className="min-w-0 bg-default text-default-foreground border-default-foreground/15 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-semibold text-default-foreground">
             {expectations.label} expectations
           </p>
@@ -29,7 +29,7 @@ export function EventTypeExpectations({
         </Badge>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid min-w-0 gap-3 2xl:grid-cols-2">
         <ExpectationMetric
           label="Services"
           value={String(expectations.requiredServiceCount)}
@@ -89,11 +89,11 @@ function ExpectationMetric({
   readonly value: string;
 }) {
   return (
-    <div className="rounded-md border border-default-foreground/15 bg-default-foreground/10 p-3">
+    <div className="min-w-0 rounded-md border border-default-foreground/15 bg-default-foreground/10 p-3">
       <p className="text-xs font-semibold uppercase text-default-foreground/60">
         {label}
       </p>
-      <p className="mt-1 text-lg font-semibold text-default-foreground">
+      <p className="mt-1 break-words text-lg font-semibold text-default-foreground">
         {value}
       </p>
     </div>

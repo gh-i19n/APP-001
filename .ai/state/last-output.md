@@ -1,6 +1,348 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Planning overview overflow fix
+**Date**: 2026-05-21T14:05:45+01:00
+
+## Summary
+
+Fixed the broken planning overview layout after browser feedback.
+
+- Made the overview grid shrink-safe and moved the 12-column layout to a wider breakpoint.
+- Stopped sidebar cards from forcing two/four-column internals before they have room.
+- Kept the cockpit parent in the normal theme and left the dark treatment only on the step tiles.
+- Reduced oversized card padding and removed the checklist's double-padding pattern.
+
+## Verification
+
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --filter eventorch typecheck` — blocked by existing `@eventorch/ui` unresolved
+  `@workspace/ui/...` imports and implicit `any` errors.
+- `pnpm --filter eventorch lint` — app lint passed; workspace run blocked by existing
+  `@eventorch/ui/src/lib/select-dropdown/combo-box.tsx` unused `triggerClassName` warning.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None in this chunk.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/event-type-expectations.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-cockpit-guide.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-setup-checklist.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-status-panel.tsx`
+
+## Next Step
+
+Browser QA the overview at desktop/tablet/mobile widths, then continue the Plan Engine completion pass.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning overview grid and step-tile styling
+**Date**: 2026-05-21T13:40:55+01:00
+
+## Summary
+
+Updated the planning overview layout and cockpit step styling.
+
+- Changed the overview into a 12-column grid/brick layout to reduce one long vertical scroll.
+- Kept the cockpit guide parent in the normal page theme.
+- Applied the dark expectation-card color treatment only to the individual step tiles.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None in this chunk.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-cockpit-guide.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+
+## Next Step
+
+Browser QA the overview layout and lock flow.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Planning cockpit pass
+**Date**: 2026-05-21T13:30:52+01:00
+
+## Summary
+
+Completed the planning cockpit pass.
+
+- Added a planner cockpit guide that makes the workflow explicit: assumptions, generation,
+  readiness, and lock handoff.
+- Reordered the planning overview so page context comes first, followed by cockpit guide, status,
+  generation/next action, expectations, and checklist.
+- Framed the Plan Engine generator as the assumptions/generation step in the cockpit flow.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-cockpit-guide.tsx`
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+
+## Next Step
+
+Browser QA the Corporate Product Launch flow, then define the next Plan Engine backend feature.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Planning cockpit pass
+**Date**: 2026-05-21T13:27:32+01:00
+
+## Summary
+
+Started the planning cockpit pass.
+
+## Scope
+
+- Make the planning overview read as one workflow: assumptions, generated plan status, readiness,
+  next action, graph/services shortcuts, and lock handoff.
+- Reduce duplicate/confusing status surfaces by giving each panel a clear role.
+- Keep all readiness and lock state driven by Planning Snapshot.
+
+## Next Step
+
+Inspect current overview, generator summary, checklist, and expectations components before editing.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Sidebar lock route bugfix
+**Date**: 2026-05-21T10:45:03+01:00
+
+## Summary
+
+Fixed the sidebar Lock plan action.
+
+- The sidebar lock link now uses the actual route `eventId` prop instead of `blueprint.id`.
+- This keeps the button routing to `/events/{eventId}/planning/lock`, which is the active Planning Snapshot handoff screen.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx`
+
+## Next Step
+
+Run a browser click-through if the dev server is active, then continue the planning cockpit pass.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Lock/handoff cleanup
+**Date**: 2026-05-21T10:18:05+01:00
+
+## Summary
+
+Completed the lock/handoff cleanup chunk.
+
+- Replaced the old `/planning/lock` implementation with a Planning Snapshot-driven handoff screen.
+- Removed direct old event-status locking from the planning sidebar.
+- Changed blueprint review to route planners to `/planning/lock` instead of mutating event status directly.
+- Overview, graph, lock screen, sidebar, and review CTA now converge on the Planning Snapshot lock path.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/blueprint-review.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/lock-blueprint.tsx`
+- `client/apps/eventorch-app/src/modules/events/components/event-sidebar-content.tsx`
+
+## Next Step
+
+Do a full planning cockpit pass across generator, expectations, checklist, next action, graph, and services.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Lock/handoff cleanup
+**Date**: 2026-05-21T10:14:15+01:00
+
+## Summary
+
+Started the next planning-polish chunk.
+
+## Scope
+
+- Replace the older lock/handoff screen behavior with Planning Snapshot lock readiness.
+- Ensure overview, graph, and lock screen agree on the same lock criteria and mutation.
+- Keep existing routes stable for planners.
+
+## Next Step
+
+Inspect the lock route, `LockBlueprintView`, and current planning navigation before editing.
+
+---
+
+**Agent**: Codex
+**Status**: Partial Complete — Planning overview status polish
+**Date**: 2026-05-21T09:49:12+01:00
+
+## Summary
+
+Completed the first planning-polish chunk after user testing showed the broader planning phase is
+not done.
+
+- Replaced the weak planning overview status card with a dedicated Planning Status panel.
+- Put readiness, blockers, service-order validity, lock criteria, and handoff state into one status surface.
+- Added the lock-plan action to the overview using `useLockPlanningSnapshotMutation`.
+- Kept the broader planning phase open because lock/handoff flow and Plan Engine completion still need product cleanup.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-status-panel.tsx`
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+
+## Next Step
+
+Clean up the lock/handoff flow so the old `LockBlueprintView` and the new Planning Snapshot lock path do not compete.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Planning phase polish
+**Date**: 2026-05-21T09:44:57+01:00
+
+## Summary
+
+Started a new frontend polish chunk after user testing confirmed the broader planning phase is not
+complete even though one Corporate Product Launch plan reached 100% service readiness.
+
+## Scope
+
+- Inspect the planning overview screen and current snapshot-driven status components.
+- Redesign the planning overview status/lock-readiness area first.
+- Keep the UI backed by existing Planning Snapshot data and current mutations/routes.
+- Capture remaining planning-phase gaps before moving to another backend Plan Engine phase.
+
+## Next Step
+
+Inspect planning overview composition, snapshot usage, and status components before editing.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine Phase 3.5 graph side panel actions
+**Date**: 2026-05-21T08:52:08+01:00
+
+## Summary
+
+Completed the graph side panel action slice.
+
+- Selected service panels now show readiness requirements from the Planning Snapshot.
+- Selected service panels now expose open/edit shortcuts and allowed status transitions.
+- Selected dependency panels now expose upstream/downstream service shortcuts, dependency management, and dependency removal.
+- Locked plans keep graph mutation actions read-only.
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` from `client/` — passed.
+- `pnpm --filter eventorch lint` from `client/` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/graph-view.tsx`
+
+## Next Step
+
+Proceed to the next Plan Engine phase: deterministic recommendations, unless we want a quick browser QA pass first.
+
+---
+
+**Agent**: Codex
+**Status**: In Progress — Plan Engine Phase 3.5 graph side panel actions
+**Date**: 2026-05-21T08:45:15+01:00
+
+## Summary
+
+Started a focused graph-actions slice before Phase 4 recommendations.
+
+## Scope
+
+- Add readiness requirements to the selected service graph side panel.
+- Add direct graph actions for common planner workflows.
+- Use existing service routes, snapshot state, and mutation hooks.
+
+## Next Step
+
+Inspect `graph-view.tsx` and planning hooks, then patch the graph side panel.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Plan Engine Phase 3 service requirements and readiness rules
 **Date**: 2026-05-20T18:31:11+01:00
 

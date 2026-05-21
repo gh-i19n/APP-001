@@ -14,7 +14,6 @@ import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { cn } from '@eventorch/ui/lib/utils';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useChangeEventStatusMutation } from '../hooks/use-planner-event';
 import type { EventBlueprint, EventStatus } from '../types/orchestration';
 
 interface EventSidebarContentProperties {
@@ -150,34 +149,27 @@ function getStageLinks(
 }
 
 interface BlueprintLockButtonProperties {
-  readonly blueprint: EventBlueprint;
+  readonly eventId: string;
   readonly isCollapsed: boolean;
 }
 
 function BlueprintLockButton({
-  blueprint,
+  eventId,
   isCollapsed,
 }: BlueprintLockButtonProperties) {
-  const changeStatus = useChangeEventStatusMutation();
-  const handleLock = () =>
-    changeStatus.mutate({
-      eventId: blueprint.id,
-      newStatus: 'COORDINATION',
-      reason: 'Planner locked the blueprint.',
-    });
-
   if (isCollapsed) {
     return (
       <SidebarMenu>
         <SidebarMenuItem className="flex items-center justify-center">
           <SidebarMenuButton
+            asChild
             className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
-            disabled={changeStatus.isPending}
-            onClick={handleLock}
-            tooltip={changeStatus.isPending ? 'Locking…' : 'Lock blueprint'}
+            tooltip="Lock plan"
           >
-            <Icon name="CheckCircle2" />
-            <span>Lock blueprint</span>
+            <Link href={`/events/${eventId}/planning/lock`}>
+              <Icon name="CheckCircle2" />
+              <span>Lock plan</span>
+            </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
@@ -186,14 +178,15 @@ function BlueprintLockButton({
 
   return (
     <Button
+      asChild
       className="w-full justify-center text-xs"
-      disabled={changeStatus.isPending}
-      onClick={handleLock}
       size="sm"
       variant="primary"
     >
-      <Icon name="CheckCircle2" size={14} />
-      {changeStatus.isPending ? 'Locking…' : 'Lock Blueprint'}
+      <Link href={`/events/${eventId}/planning/lock`}>
+        <Icon name="CheckCircle2" size={14} />
+        Lock plan
+      </Link>
     </Button>
   );
 }
@@ -238,7 +231,7 @@ export function EventSidebarContent({
           )}
         >
           <BlueprintLockButton
-            blueprint={blueprint}
+            eventId={eventId}
             isCollapsed={isCollapsed}
           />
         </div>

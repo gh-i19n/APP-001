@@ -37,7 +37,11 @@ import {
   criticalLabel,
   lagLabel,
 } from "../../lib/dependency-labels";
-import type { PlanningGraphMode, DependencyType } from "../../types/orchestration";
+import type {
+  PlanningGraphMode,
+  DependencyType,
+  ServiceStatus,
+} from "../../types/orchestration";
 import type {
   PlanningSnapshot,
   PlanningSnapshotWarning,
@@ -56,6 +60,12 @@ type PanelSelection =
   | { readonly type: "dependency"; readonly id: string };
 
 type DisplayTone = PlanningSnapshot["services"][number]["display"]["tone"];
+type ServiceStatusAction = {
+  readonly status: ServiceStatus;
+  readonly label: string;
+  readonly icon: Parameters<typeof Icon>[0]["name"];
+  readonly variant: "primary" | "outline" | "destructiveOutline";
+};
 type ReviewQueueItem = {
   readonly id: string;
   readonly label: string;
@@ -142,6 +152,50 @@ function displayVariant(tone: DisplayTone) {
   if (tone === "warning") return "warning";
   if (tone === "info") return "info";
   return "success";
+}
+
+function serviceStatusActions(
+  service: PlanningSnapshot["services"][number],
+): readonly ServiceStatusAction[] {
+  const actions: ServiceStatusAction[] = [];
+
+  if (service.canConfirm) {
+    actions.push({
+      status: "CONFIRMED",
+      label: "Confirm",
+      icon: "CheckCircle2",
+      variant: "primary",
+    });
+  }
+
+  if (service.status === "CONFIRMED") {
+    actions.push({
+      status: "IN_PROGRESS",
+      label: "Start work",
+      icon: "Play",
+      variant: "primary",
+    });
+  }
+
+  if (service.status === "IN_PROGRESS") {
+    actions.push({
+      status: "COMPLETED",
+      label: "Complete",
+      icon: "CheckCircle2",
+      variant: "primary",
+    });
+  }
+
+  if (service.status !== "BLOCKED" && service.status !== "COMPLETED") {
+    actions.push({
+      status: "BLOCKED",
+      label: "Mark blocked",
+      icon: "AlertTriangle",
+      variant: "destructiveOutline",
+    });
+  }
+
+  return actions;
 }
 
 function GraphLoadingState() {
@@ -537,16 +591,26 @@ function SnapshotPanel({
 }
 
 function ServiceInsightPanel({
-  isConfirming,
-  onConfirmService,
+  isChangingStatus,
+  onChangeServiceStatus,
+  readOnly,
   service,
   snapshot,
 }: {
-  readonly isConfirming: boolean;
-  readonly onConfirmService: (serviceId: string) => void;
+  readonly isChangingStatus: boolean;
+  readonly onChangeServiceStatus: (
+    serviceId: string,
+    status: ServiceStatus,
+  ) => void;
+  readonly readOnly: boolean;
   readonly service: PlanningSnapshot["services"][number];
   readonly snapshot: PlanningSnapshot;
 }) {
+  const missingRequirements = service.readinessRequirements.filter(
+    (requirement) => !requirement.satisfied,
+  );
+  const statusActions = readOnly ? [] : serviceStatusActions(service);
+
   const waitingFor = snapshot.dependencies
     .filter(
       (dependency) =>
@@ -629,24 +693,99 @@ function ServiceInsightPanel({
               </ul>
             </div>
           ) : null}
-          {service.canConfirm ? (
-            <Button
-              className="mt-4"
-              disabled={isConfirming}
-              onClick={() => onConfirmService(service.id)}
-              size="sm"
-              variant="primary"
-            >
-              {isConfirming ? "Confirming..." : "Confirm service"}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link
+                href={`/events/${snapshot.eventPlan.id}/planning/services/${service.id}`}
+              >
+                <Icon name="Eye" size={14} />
+                Open
+              </Link>
             </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link
+                href={`/events/${snapshot.eventPlan.id}/planning/services/${service.id}/edit`}
+              >
+                <Icon name="Pencil" size={14} />
+                Edit
+              </Link>
+            </Button>
+          </div>
+          {readOnly ? (
+            <div className="mt-3 rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              Plan is locked. Service status changes are disabled from the graph.
+            </div>
           ) : null}
-          <Button asChild className="mt-4" size="sm" variant="outline">
-            <Link
-              href={`/events/${snapshot.eventPlan.id}/planning/services/${service.id}`}
+          {statusActions.length > 0 ? (
+            <div className="mt-3 grid gap-2">
+              {statusActions.map((action) => (
+                <Button
+                  disabled={isChangingStatus}
+                  key={`${service.id}-${action.status}`}
+                  onClick={() => onChangeServiceStatus(service.id, action.status)}
+                  size="sm"
+                  variant={action.variant}
+                >
+                  <Icon name={action.icon} size={14} />
+                  {isChangingStatus ? "Updating..." : action.label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <section className="border-b border-border">
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold uppercase text-foreground">
+                Readiness requirements
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {missingRequirements.length > 0
+                  ? `${missingRequirements.length} requirement${
+                      missingRequirements.length === 1 ? "" : "s"
+                    } still needs planner action.`
+                  : "Every readiness requirement is currently satisfied."}
+              </p>
+            </div>
+            <Badge
+              variant={missingRequirements.length > 0 ? "warning" : "success"}
             >
-              Open service
-            </Link>
-          </Button>
+              {service.readinessRequirements.length - missingRequirements.length}
+              /{service.readinessRequirements.length}
+            </Badge>
+          </div>
+          <div>
+            {service.readinessRequirements.map((requirement) => (
+              <div
+                className="border-t border-border bg-card p-3 text-xs"
+                key={`${service.id}-${requirement.type}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground">
+                      {requirement.label}
+                    </p>
+                    {requirement.message ? (
+                      <p className="mt-1 text-muted-foreground">
+                        {requirement.message}
+                      </p>
+                    ) : null}
+                    {requirement.action ? (
+                      <p className="mt-2 font-semibold text-foreground">
+                        Resolve: {requirement.action}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Badge
+                    variant={requirement.satisfied ? "success" : "warning"}
+                  >
+                    {requirement.satisfied ? "Ready" : "Needed"}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
         {service.blockedReasons.length > 0 ? (
@@ -738,9 +877,15 @@ function ServiceInsightPanel({
 
 function DependencyInsightPanel({
   dependency,
+  isRemoving,
+  onRemoveDependency,
+  readOnly,
   snapshot,
 }: {
   readonly dependency: PlanningSnapshot["dependencies"][number];
+  readonly isRemoving: boolean;
+  readonly onRemoveDependency: (dependencyId: string) => void;
+  readonly readOnly: boolean;
   readonly snapshot: PlanningSnapshot;
 }) {
   const source = snapshot.services.find(
@@ -808,6 +953,51 @@ function DependencyInsightPanel({
           <p className="mt-3 text-xs text-muted-foreground">
             {blockingState.summary}
           </p>
+          <div className="mt-4 grid gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              {source ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link
+                    href={`/events/${snapshot.eventPlan.id}/planning/services/${source.id}`}
+                  >
+                    <Icon name="Eye" size={14} />
+                    Upstream
+                  </Link>
+                </Button>
+              ) : null}
+              {target ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link
+                    href={`/events/${snapshot.eventPlan.id}/planning/services/${target.id}`}
+                  >
+                    <Icon name="Eye" size={14} />
+                    Waiting
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/events/${snapshot.eventPlan.id}/planning/dependencies`}>
+                <Icon name="Settings" size={14} />
+                Manage dependencies
+              </Link>
+            </Button>
+            {!readOnly ? (
+              <Button
+                disabled={isRemoving}
+                onClick={() => onRemoveDependency(dependency.id)}
+                size="sm"
+                variant="destructiveOutline"
+              >
+                <Icon name="Trash2" size={14} />
+                {isRemoving ? "Removing..." : "Remove dependency"}
+              </Button>
+            ) : (
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                Plan is locked. Dependency changes are disabled from the graph.
+              </div>
+            )}
+          </div>
         </section>
 
         <section>
@@ -845,17 +1035,26 @@ function DependencyInsightPanel({
 }
 
 function PlanningPanel({
-  isConfirming,
+  isChangingStatus,
   isLocking,
-  onConfirmService,
+  isRemovingDependency,
+  onChangeServiceStatus,
   onLockPlan,
+  onRemoveDependency,
+  readOnly,
   selection,
   snapshot,
 }: {
-  readonly isConfirming: boolean;
+  readonly isChangingStatus: boolean;
   readonly isLocking: boolean;
-  readonly onConfirmService: (serviceId: string) => void;
+  readonly isRemovingDependency: boolean;
+  readonly onChangeServiceStatus: (
+    serviceId: string,
+    status: ServiceStatus,
+  ) => void;
   readonly onLockPlan: () => void;
+  readonly onRemoveDependency: (dependencyId: string) => void;
+  readonly readOnly: boolean;
   readonly selection: PanelSelection;
   readonly snapshot: PlanningSnapshot;
 }) {
@@ -864,8 +1063,9 @@ function PlanningPanel({
     if (service) {
       return (
         <ServiceInsightPanel
-          isConfirming={isConfirming}
-          onConfirmService={onConfirmService}
+          isChangingStatus={isChangingStatus}
+          onChangeServiceStatus={onChangeServiceStatus}
+          readOnly={readOnly}
           service={service}
           snapshot={snapshot}
         />
@@ -878,7 +1078,13 @@ function PlanningPanel({
     );
     if (dependency) {
       return (
-        <DependencyInsightPanel dependency={dependency} snapshot={snapshot} />
+        <DependencyInsightPanel
+          dependency={dependency}
+          isRemoving={isRemovingDependency}
+          onRemoveDependency={onRemoveDependency}
+          readOnly={readOnly}
+          snapshot={snapshot}
+        />
       );
     }
   }
@@ -1018,7 +1224,8 @@ export function GraphView({ mode }: GraphViewProperties) {
     addDependencyMutation.isPending ||
     changeStatusMutation.isPending ||
     removeDependencyMutation.isPending;
-  const isConfirming = changeStatusMutation.isPending;
+  const isChangingStatus = changeStatusMutation.isPending;
+  const isRemovingDependency = removeDependencyMutation.isPending;
   const isLocking = lockPlanMutation.isPending;
 
   const handleConnect = useCallback(
@@ -1058,22 +1265,24 @@ export function GraphView({ mode }: GraphViewProperties) {
 
   const handleDeleteEdge = useCallback(
     (dependencyId: string) => {
+      if (isPlanLocked) return;
       removeDependencyMutation.mutate({ eventId, dependencyId });
     },
-    [eventId, removeDependencyMutation],
+    [eventId, isPlanLocked, removeDependencyMutation],
   );
   const handleLockPlan = useCallback(() => {
     lockPlanMutation.mutate({ eventId });
   }, [eventId, lockPlanMutation]);
-  const handleConfirmService = useCallback(
-    (serviceId: string) => {
+  const handleChangeServiceStatus = useCallback(
+    (serviceId: string, status: ServiceStatus) => {
+      if (isPlanLocked) return;
       changeStatusMutation.mutate({
         eventId,
         serviceId,
-        data: { status: "CONFIRMED" },
+        data: { status },
       });
     },
-    [changeStatusMutation, eventId],
+    [changeStatusMutation, eventId, isPlanLocked],
   );
   const handleFocusModeChange = useCallback((nextFocusMode: GraphFocusMode) => {
     setFocusMode(nextFocusMode);
@@ -1194,10 +1403,13 @@ export function GraphView({ mode }: GraphViewProperties) {
               </p>
             </div>
             <PlanningPanel
-              isConfirming={isConfirming}
+              isChangingStatus={isChangingStatus}
               isLocking={isLocking}
-              onConfirmService={handleConfirmService}
+              isRemovingDependency={isRemovingDependency}
+              onChangeServiceStatus={handleChangeServiceStatus}
               onLockPlan={handleLockPlan}
+              onRemoveDependency={handleDeleteEdge}
+              readOnly={!!isPlanLocked}
               selection={panelSelection}
               snapshot={snapshot}
             />
@@ -1236,10 +1448,13 @@ export function GraphView({ mode }: GraphViewProperties) {
                   </p>
                 </div>
                 <PlanningPanel
-                  isConfirming={isConfirming}
+                  isChangingStatus={isChangingStatus}
                   isLocking={isLocking}
-                  onConfirmService={handleConfirmService}
+                  isRemovingDependency={isRemovingDependency}
+                  onChangeServiceStatus={handleChangeServiceStatus}
                   onLockPlan={handleLockPlan}
+                  onRemoveDependency={handleDeleteEdge}
+                  readOnly={!!isPlanLocked}
                   selection={panelSelection}
                   snapshot={snapshot}
                 />
@@ -1326,10 +1541,13 @@ export function GraphView({ mode }: GraphViewProperties) {
               </div>
               <div className="min-h-0 flex-1">
                 <PlanningPanel
-                  isConfirming={isConfirming}
+                  isChangingStatus={isChangingStatus}
                   isLocking={isLocking}
-                  onConfirmService={handleConfirmService}
+                  isRemovingDependency={isRemovingDependency}
+                  onChangeServiceStatus={handleChangeServiceStatus}
                   onLockPlan={handleLockPlan}
+                  onRemoveDependency={handleDeleteEdge}
+                  readOnly={!!isPlanLocked}
                   selection={panelSelection}
                   snapshot={snapshot}
                 />

@@ -6,15 +6,13 @@ import { Card, CardContent } from '@eventorch/ui/components/card';
 import { Progress } from '@eventorch/ui/components/progress';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { EventWorkspaceShell } from '../../components/event-workspace-shell';
-import { useChangeEventStatusMutation } from '../../hooks/use-planner-event';
 import { useReviewItems } from '../../hooks/use-planning-data';
-import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 
 export function BlueprintReviewView() {
   const params = useParams<{ eventId: string }>();
-  const router = useRouter();
   const eventId = params.eventId;
-  const changeStatus = useChangeEventStatusMutation();
   const { data: reviewItems, isLoading, isError } = useReviewItems(eventId);
 
   const items = reviewItems ?? [];
@@ -80,19 +78,19 @@ export function BlueprintReviewView() {
                   </div>
 
                   <div className="flex justify-end">
-                    <Button
-                      variant="primary"
-                      disabled={!allPassed || changeStatus.isPending}
-                      onClick={() =>
-                        changeStatus.mutate(
-                          { eventId, newStatus: 'COORDINATION' },
-                          { onSuccess: () => router.push(`/events/${eventId}/coordination`) },
-                        )
-                      }
-                    >
-                      <Icon name="CheckCircle2" size={16} />
-                      {changeStatus.isPending ? 'Locking…' : 'Lock blueprint'}
-                    </Button>
+                    {allPassed ? (
+                      <Button asChild variant="primary">
+                        <Link href={`/events/${eventId}/planning/lock`}>
+                          <Icon name="CheckCircle2" size={16} />
+                          Continue to lock
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button disabled variant="primary">
+                        <Icon name="CheckCircle2" size={16} />
+                        Continue to lock
+                      </Button>
+                    )}
                   </div>
                 </>
               )}

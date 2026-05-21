@@ -6,6 +6,7 @@ import {
   AlertTitle,
 } from "@eventorch/ui/components/alert";
 import { Button } from "@eventorch/ui/components/button";
+import { Card } from "@eventorch/ui/components/card";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import {
@@ -188,9 +189,9 @@ export function PlanEngineGenerator({
   };
 
   return (
-    <section
+    <Card
       aria-labelledby="plan-engine-generator-title"
-      className="border-y border-border bg-transparent"
+      className="overflow-hidden p-0"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
         <div>
@@ -204,8 +205,8 @@ export function PlanEngineGenerator({
             Generate service blueprint
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create the initial services and dependencies from the event
-            planning assumptions.
+            Set the assumptions, then generate or refresh the services and
+            dependencies for this event type.
           </p>
         </div>
         <Button disabled={!canGenerate} onClick={handleGenerate} type="button">
@@ -226,7 +227,7 @@ export function PlanEngineGenerator({
             Attendees
           </Label>
           <Input
-            className="bg-card shadow-none border-none"
+            className="bg-background text-sm! shadow-none border-none"
             id="plan-engine-attendees"
             min={1}
             onChange={(event) => {
@@ -246,7 +247,7 @@ export function PlanEngineGenerator({
             Planning budget
           </Label>
           <Input
-            className="bg-card shadow-none border-none"
+            className="bg-background text-sm! shadow-none border-none"
             id="plan-engine-budget"
             min={0}
             onChange={(event) => {
@@ -271,7 +272,7 @@ export function PlanEngineGenerator({
             value={complexity}
           >
             <SelectTrigger
-              className="w-full h-10! bg-card shadow-none border-none"
+              className="w-full h-10! bg-background shadow-none text-sm border-none"
               id="plan-engine-complexity"
             >
               <SelectValue placeholder="Select complexity" />
@@ -329,6 +330,6 @@ export function PlanEngineGenerator({
           <PlanEngineSummary result={result} />
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }

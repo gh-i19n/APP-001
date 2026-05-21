@@ -254,7 +254,7 @@ export function PlanningSetupChecklist({
           : "In progress";
 
   return (
-    <Card className="overflow-hidden h-fit p-8">
+    <Card className="h-fit min-w-0 overflow-hidden p-0">
       <header className="border-b border-border p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -272,14 +272,14 @@ export function PlanningSetupChecklist({
           </Badge>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
-          <Progress className="h-1.5" value={completion} />
+          <Progress className="h-3" value={completion} />
           <p className="font-mono text-sm text-muted-foreground">
             {completeCount}/{items.length}
           </p>
         </div>
       </header>
 
-      <div className="h-80 divide-y divide-border overflow-auto">
+      <div className="max-h-80 divide-y divide-border overflow-auto">
         {items.map((item) => {
           const meta = statusMeta[item.status];
 
@@ -310,7 +310,12 @@ export function PlanningSetupChecklist({
                   </p>
                 </div>
               </div>
-              <Button asChild size="sm" variant="outline">
+              <Button
+                asChild
+                className="justify-self-start sm:justify-self-end"
+                size="sm"
+                variant="outline"
+              >
                 <Link href={item.href}>
                   Open
                   <Icon name="ChevronRight" size={14} />
