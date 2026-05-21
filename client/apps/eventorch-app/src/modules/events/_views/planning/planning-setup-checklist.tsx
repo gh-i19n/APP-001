@@ -9,6 +9,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import type { EventBlueprint } from "../../types/orchestration";
 import type { PlanningSnapshot } from "../../types/planning-snapshot";
+import { formatCurrency } from "../orchestration-dashboard/helpers";
 
 type ChecklistStatus = "complete" | "pending" | "attention" | "checking" | "skipped";
 
@@ -111,6 +112,7 @@ export function createPlanningChecklistItems({
   const serviceOrderValid = snapshot?.readiness.graphValid ?? false;
   const hasServiceOrder = (snapshot?.dependencies.length ?? 0) > 0;
   const firstReason = plannerReasonText(firstPlannerReason(snapshot));
+  const budgetStatus = snapshot?.budgetStatus;
 
   return [
     {
@@ -195,6 +197,33 @@ export function createPlanningChecklistItems({
                 ? "complete"
                 : "pending",
       href: `${basePath}/dependencies`,
+    },
+    {
+      id: "budget-fit",
+      label: "Budget fit",
+      detail: isSnapshotError
+        ? "Budget fit could not be checked."
+        : isSnapshotLoading
+          ? "Checking planned service budgets."
+          : !budgetStatus
+            ? "Budget status has not loaded yet."
+          : budgetStatus?.planningBudget === null
+            ? "Set a planning budget before handoff."
+            : budgetStatus?.overBudget
+              ? `Planned services exceed budget by ${formatCurrency(
+                  budgetStatus.overBudgetAmount,
+                )}.`
+              : "Planned service budgets fit inside the planning budget.",
+      status: isSnapshotError
+        ? "attention"
+        : isSnapshotLoading
+          ? "checking"
+          : !budgetStatus
+            ? "pending"
+          : budgetStatus?.planningBudget === null || budgetStatus?.overBudget
+            ? "attention"
+            : "complete",
+      href: `${basePath}/budget`,
     },
     {
       id: "coordination-readiness",

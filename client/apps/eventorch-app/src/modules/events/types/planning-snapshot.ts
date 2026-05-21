@@ -21,6 +21,7 @@ export interface PlanningSnapshot {
   readonly dependencies: readonly PlanningSnapshotServiceEdge[];
   readonly readiness: PlanningSnapshotReadiness;
   readonly typeExpectations: PlanningSnapshotTypeExpectations;
+  readonly budgetStatus: PlanningSnapshotBudgetStatus;
   readonly warnings: readonly PlanningSnapshotWarning[];
   readonly lockReadiness: PlanningSnapshotLockReadiness;
   readonly graph: PlanningSnapshotGraphProjection;
@@ -95,6 +96,14 @@ export interface PlanningSnapshotTypeExpectations {
   readonly readinessExpectations: readonly string[];
 }
 
+export interface PlanningSnapshotBudgetStatus {
+  readonly planningBudget: number | null;
+  readonly totalPlanned: number;
+  readonly remainingBudget: number | null;
+  readonly overBudgetAmount: number;
+  readonly overBudget: boolean;
+}
+
 export interface PlanningSnapshotWarning {
   readonly severity: PlanningWarningSeverity;
   readonly message: string;
@@ -111,7 +120,7 @@ export interface PlanningSnapshotLockReadiness {
 }
 
 export interface PlanningSnapshotAction {
-  readonly type: "REVIEW_SERVICE" | "RESOLVE_WARNING";
+  readonly type: "REVIEW_SERVICE" | "RESOLVE_WARNING" | "REVIEW_BUDGET";
   readonly label: string;
   readonly serviceId: string | null;
   readonly dependencyId: string | null;

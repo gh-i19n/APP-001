@@ -22,6 +22,7 @@ public class PlanningSnapshotView {
     private final List<ServiceEdge> dependencies;
     private final Readiness readiness;
     private final EventTypeExpectations typeExpectations;
+    private final BudgetStatus budgetStatus;
     private final List<PlanningWarning> warnings;
     private final LockReadiness lockReadiness;
     private final GraphProjection graph;
@@ -95,6 +96,16 @@ public class PlanningSnapshotView {
         private final int requiredServiceCount;
         private final int defaultDependencyCount;
         private final List<String> readinessExpectations;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class BudgetStatus {
+        private final BigDecimal planningBudget;
+        private final BigDecimal totalPlanned;
+        private final BigDecimal remainingBudget;
+        private final BigDecimal overBudgetAmount;
+        private final boolean overBudget;
     }
 
     @Getter

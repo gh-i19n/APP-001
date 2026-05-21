@@ -22,6 +22,7 @@ import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
 import org.i19n.eventorch.shared.config.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -86,6 +87,7 @@ public class PlanningSnapshotService {
             blockedReasonsByService(serviceById, incoming, warnings);
         Map<UUID, Long> deliverableCounts = deliverableCounts(services);
         EventTypeDefinition definition = definitionFor(event);
+        PlanningSnapshotView.BudgetStatus budgetStatus = budgetStatus(event, services);
 
         if (services.isEmpty()) {
             warnings.add(new PlanningSnapshotView.PlanningWarning(
@@ -94,6 +96,25 @@ public class PlanningSnapshotService {
                 null,
                 null,
                 "Generate or add at least one service before validating the plan."
+            ));
+        }
+        if (!services.isEmpty() && budgetStatus.getPlanningBudget() == null) {
+            warnings.add(new PlanningSnapshotView.PlanningWarning(
+                PlanningWarningSeverity.CRITICAL,
+                "A planning budget is required before locking the plan.",
+                null,
+                null,
+                "Set the planning budget before locking the plan."
+            ));
+        }
+        if (budgetStatus.isOverBudget()) {
+            warnings.add(new PlanningSnapshotView.PlanningWarning(
+                PlanningWarningSeverity.CRITICAL,
+                "Planned service budgets exceed the planning budget by " +
+                    formatMoney(budgetStatus.getOverBudgetAmount()) + ".",
+                null,
+                null,
+                "Review budget allocations before locking the plan."
             ));
         }
         if (!graphValid) {
@@ -139,6 +160,7 @@ public class PlanningSnapshotService {
             edges,
             readiness,
             typeExpectations,
+            budgetStatus,
             copiedWarnings,
             lockReadiness,
             graphProjection(nodes, edges)
@@ -150,6 +172,41 @@ public class PlanningSnapshotService {
             event.getEventType(),
             PlanComplexity.STANDARD
                                                 );
+    }
+
+    private PlanningSnapshotView.BudgetStatus budgetStatus(Event event, List<Service> services) {
+        BigDecimal planningBudget = event.getPlanningBudget();
+        BigDecimal totalPlanned = services.stream()
+            .map(Service::getBudgetPlanned)
+            .filter(value -> value != null)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (planningBudget == null) {
+            return new PlanningSnapshotView.BudgetStatus(
+                null,
+                totalPlanned,
+                null,
+                BigDecimal.ZERO,
+                false
+            );
+        }
+
+        BigDecimal remainingBudget = planningBudget.subtract(totalPlanned);
+        BigDecimal overBudgetAmount = remainingBudget.signum() < 0
+            ? remainingBudget.abs()
+            : BigDecimal.ZERO;
+
+        return new PlanningSnapshotView.BudgetStatus(
+            planningBudget,
+            totalPlanned,
+            remainingBudget,
+            overBudgetAmount,
+            overBudgetAmount.signum() > 0
+        );
+    }
+
+    private String formatMoney(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
     }
 
     private PlanningSnapshotView.EventTypeExpectations typeExpectations(EventTypeDefinition definition) {
@@ -573,13 +630,22 @@ public class PlanningSnapshotService {
                 .filter(warning -> warning.getAction() != null && !warning.getAction().isBlank())
                 .limit(Math.max(0, 5 - actions.size()))
                 .forEach(warning -> actions.add(new PlanningSnapshotView.PlanningAction(
-                    "RESOLVE_WARNING",
+                    warningActionType(warning),
                     warning.getAction(),
                     warning.getServiceId(),
                     warning.getDependencyId(),
                     actions.isEmpty()
                 )));
         return List.copyOf(actions);
+    }
+
+    private String warningActionType(PlanningSnapshotView.PlanningWarning warning) {
+        String action = warning.getAction() == null ? "" : warning.getAction().toLowerCase();
+        String message = warning.getMessage() == null ? "" : warning.getMessage().toLowerCase();
+        if (action.contains("budget") || message.contains("budget")) {
+            return "REVIEW_BUDGET";
+        }
+        return "RESOLVE_WARNING";
     }
 
     private String plural(int count) {

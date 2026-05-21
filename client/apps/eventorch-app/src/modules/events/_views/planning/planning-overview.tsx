@@ -10,7 +10,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { PlanEngineGenerator } from "./plan-engine-generator";
 import { EventTypeExpectations } from "./event-type-expectations";
-import { PlanningCockpitGuide } from "./planning-cockpit-guide";
+import { PlanningCompletionPanel } from "./planning-completion-panel";
 import {
   createPlanningChecklistItems,
   getPrimaryPlanningAction,
@@ -29,10 +29,6 @@ function NextActionsCard({
   readonly items: ReadonlyArray<PlanningChecklistItem>;
 }) {
   const primaryAction = getPrimaryPlanningAction(items);
-  const supportingActions = items
-    .filter((item) => item.id !== primaryAction?.id)
-    .filter((item) => item.status === "attention" || item.status === "pending")
-    .slice(0, 2);
 
   return (
     <Card className="p-5">
@@ -52,31 +48,6 @@ function NextActionsCard({
             <Icon name="ChevronRight" size={14} />
           </Link>
         </Button>
-      ) : null}
-
-      {supportingActions.length > 0 ? (
-        <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
-            Also review
-          </p>
-          <div className="grid gap-2">
-            {supportingActions.map((action) => (
-              <Link
-                className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-muted/50"
-                href={action.href}
-                key={action.id}
-              >
-                <span className="text-foreground">{action.label}</span>
-                <Badge
-                  className="px-3 py-1"
-                  variant={action.status === "attention" ? "danger" : "outline"}
-                >
-                  {action.status === "attention" ? "Review" : "Pending"}
-                </Badge>
-              </Link>
-            ))}
-          </div>
-        </div>
       ) : null}
     </Card>
   );
@@ -214,8 +185,15 @@ export function PlanningOverviewView() {
               </div>
             </div>
 
-            {/* ── Cockpit guide ── */}
-            <PlanningCockpitGuide snapshot={snapshot} />
+            {/* ── Completion state ── */}
+            <PlanningCompletionPanel
+              basePath={basePath}
+              eventId={eventId}
+              isLocking={lockPlanMutation.isPending}
+              items={checklistItems}
+              onLockPlan={() => lockPlanMutation.mutate({ eventId })}
+              snapshot={snapshot}
+            />
 
             {/* ── Status bar ── */}
             {snapshotQuery.isLoading ? (
@@ -367,11 +345,16 @@ export function PlanningOverviewView() {
                             Budget
                           </p>
                           <p className="mt-1 text-xl font-bold text-default-foreground">
-                            {snapshot.eventPlan.planningBudget != null
-                              ? formatCurrency(
-                                  snapshot.eventPlan.planningBudget,
-                                )
+                            {snapshot.budgetStatus.planningBudget != null
+                              ? formatCurrency(snapshot.budgetStatus.totalPlanned)
                               : "Not set"}
+                          </p>
+                          <p className="text-sm text-default-foreground/70">
+                            {snapshot.budgetStatus.planningBudget != null
+                              ? `${formatCurrency(
+                                  snapshot.budgetStatus.planningBudget,
+                                )} budget`
+                              : "Planning budget missing"}
                           </p>
                         </div>
                       </div>

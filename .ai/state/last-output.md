@@ -1,6 +1,89 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Budget-spill lock gate
+**Date**: 2026-05-21T15:25:32+01:00
+
+## Summary
+
+Added budget-spill handling to Planning Snapshot and the planning overview.
+
+- Planning Snapshot now exposes `budgetStatus` with planning budget, total planned service
+  budget, remaining budget, over-budget amount, and over-budget state.
+- Missing planning budget and over-budget service plans now produce critical snapshot warnings.
+- Critical budget warnings feed lock readiness, so the plan cannot lock while over budget.
+- The overview completion panel shows the over-budget amount and explains the planned-vs-budget
+  mismatch.
+- Checklist and status actions route budget issues to `/planning/budget`.
+
+## Verification
+
+- `./gradlew clean compileJava` from `server/` — passed.
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --dir client/apps/eventorch-app lint` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None in this chunk.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-completion-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-setup-checklist.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-status-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/types/planning-snapshot.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/snapshot/PlanningSnapshotService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/snapshot/PlanningSnapshotView.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanningSnapshotResponse.java`
+
+## Next Step
+
+Browser QA an over-budget plan and confirm the lock button is unavailable until budget fit is fixed.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Engine completion panel
+**Date**: 2026-05-21T15:05:56+01:00
+
+## Summary
+
+Added a planner-facing completion and handoff panel to the planning overview.
+
+- Shows the current Plan Engine end state: not generated, generated, ready to lock, or locked.
+- Gives a primary action for the current state: continue setup, lock plan, or open coordination.
+- Shows milestone progress across assumptions, generated plan, readiness, and handoff.
+- Uses only Planning Snapshot state and existing routes/mutations.
+
+## Verification
+
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --dir client/apps/eventorch-app lint` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-completion-panel.tsx`
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+
+## Next Step
+
+Browser QA the planning overview as a signed-in planner, then decide whether to finish the remaining workflow pass or clean the workspace UI validation blockers.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Planning overview overflow fix
 **Date**: 2026-05-21T14:05:45+01:00
 

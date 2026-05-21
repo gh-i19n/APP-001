@@ -19,6 +19,7 @@ public record PlanningSnapshotResponse(
     List<ServiceEdge> dependencies,
     Readiness readiness,
     EventTypeExpectations typeExpectations,
+    BudgetStatus budgetStatus,
     List<PlanningWarning> warnings,
     LockReadiness lockReadiness,
     GraphProjection graph
@@ -37,6 +38,7 @@ public record PlanningSnapshotResponse(
             snapshot.getDependencies().stream().map(ServiceEdge::from).toList(),
             Readiness.from(snapshot.getReadiness()),
             EventTypeExpectations.from(snapshot.getTypeExpectations()),
+            BudgetStatus.from(snapshot.getBudgetStatus()),
             snapshot.getWarnings().stream().map(PlanningWarning::from).toList(),
             LockReadiness.from(snapshot.getLockReadiness()),
             GraphProjection.from(snapshot.getGraph())
@@ -182,6 +184,24 @@ public record PlanningSnapshotResponse(
                 expectations.getRequiredServiceCount(),
                 expectations.getDefaultDependencyCount(),
                 expectations.getReadinessExpectations()
+            );
+        }
+    }
+
+    public record BudgetStatus(
+        BigDecimal planningBudget,
+        BigDecimal totalPlanned,
+        BigDecimal remainingBudget,
+        BigDecimal overBudgetAmount,
+        boolean overBudget
+    ) {
+        private static BudgetStatus from(PlanningSnapshotView.BudgetStatus budgetStatus) {
+            return new BudgetStatus(
+                budgetStatus.getPlanningBudget(),
+                budgetStatus.getTotalPlanned(),
+                budgetStatus.getRemainingBudget(),
+                budgetStatus.getOverBudgetAmount(),
+                budgetStatus.isOverBudget()
             );
         }
     }

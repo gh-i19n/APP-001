@@ -58,6 +58,7 @@ function lockStatus(snapshot: PlanningSnapshot | undefined) {
 }
 
 function actionHref(basePath: string, action: PlanningSnapshotAction) {
+  if (action.type === "REVIEW_BUDGET") return `${basePath}/budget`;
   if (action.serviceId) return `${basePath}/services/${action.serviceId}`;
   if (action.dependencyId) return `${basePath}/dependencies`;
   return `${basePath}/graph`;
