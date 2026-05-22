@@ -8,6 +8,8 @@ public interface PlanningAgentGateway {
 
     boolean available();
 
+    PlanAgentInterpretation interpret(PlanningAgentPrompt prompt);
+
     PlanningAgentInsight advise(PlanningAgentPrompt prompt);
 
     record PlanningAgentPrompt(

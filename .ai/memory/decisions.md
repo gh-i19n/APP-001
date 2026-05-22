@@ -50,3 +50,11 @@ Format:
 - **Options Considered**: Keep hardcoded snapshot checks; move readiness fully to database rules; add explicit rule definitions to the in-code event type definition layer.
 - **Decision**: Add `ServiceReadinessRequirement` rules to `EventTypeDefinition` and evaluate each service against those rules in Planning Snapshot. Expose each requirement's status, missing message, and action through the snapshot contract.
 - **Consequences**: The planner UI can show missing requirements from authoritative snapshot data. The same rule abstraction can later move into the configurable catalog without changing the frontend contract shape.
+
+- **Title**: [ADR-006] Treat Plan Agent AI as structured interpreter, not execution authority
+- **Date**: 2026-05-22
+- **Status**: Accepted
+- **Context**: Regex-first Plan Agent extraction created repeated false negatives and false positives for natural language intake, while free-form AI output could not safely control application actions.
+- **Options Considered**: Continue expanding Java regex extraction; let AI directly drive event creation; introduce a structured AI interpretation contract with backend validation.
+- **Decision**: Plan Agent now asks AI for a typed `PlanAgentInterpretation` containing intent, extracted fields, confidence, ambiguities, and suggested next action. Java remains authoritative for field validation, draft merging, missing-field readiness, service templates, and execution. Existing deterministic extraction is retained as fallback.
+- **Consequences**: The architecture can handle natural language more flexibly without letting AI mutate application state directly. Future RAG or fine-tuning can improve the interpreter contract without changing the public Plan Agent API.

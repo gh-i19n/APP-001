@@ -113,7 +113,6 @@ function agentDetails(response: ContinuePlanAgentResult): AgentMessageDetails {
       response.nextQuestion,
       ...response.plannerQuestions,
     ]),
-    recommendedServices: response.recommendedServices,
   };
 }
 
@@ -131,39 +130,6 @@ function FieldBlock({
       </p>
       <p className="mt-0.5 truncate text-sm font-medium text-foreground">
         {value ?? "Not set"}
-      </p>
-    </div>
-  );
-}
-
-function ServiceCard({
-  recommendation,
-}: {
-  readonly recommendation: {
-    readonly name: string;
-    readonly reason: string;
-    readonly estimatedBudget: number | null;
-    readonly required: boolean;
-  };
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <div className="flex min-w-0 items-start justify-between gap-2">
-        <p className="truncate text-sm font-semibold text-foreground">
-          {recommendation.name}
-        </p>
-        <Badge
-          className="shrink-0 px-2 py-1"
-          variant={recommendation.required ? "primary" : "light"}
-        >
-          {recommendation.required ? "Required" : "Optional"}
-        </Badge>
-      </div>
-      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-        {recommendation.reason}
-      </p>
-      <p className="mt-2 text-xs font-medium text-muted-foreground">
-        {formatMoney(recommendation.estimatedBudget)}
       </p>
     </div>
   );
@@ -192,7 +158,6 @@ export function PlanEngineChat({ mode }: PlanEngineChatProps) {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const isPage = mode === "page";
-  const recommendedServices = result?.recommendedServices ?? [];
   const missingFields = result?.missingFields ?? [];
   const budgetNotes = result?.budgetNotes ?? [];
   const plannerQuestions = result ? agentDetails(result).plannerQuestions : [];
@@ -512,34 +477,6 @@ export function PlanEngineChat({ mode }: PlanEngineChatProps) {
                   </div>
                 </div>
               ) : null}
-            </div>
-
-            <div className="rounded-xl border border-border p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase text-muted-foreground">
-                    Service draft
-                  </p>
-                  <h2 className="text-base font-semibold text-foreground">
-                    Recommendations
-                  </h2>
-                </div>
-                <Badge className="px-2 py-1" variant="light">
-                  {recommendedServices.length}
-                </Badge>
-              </div>
-              <div className="mt-3 grid max-h-72 gap-2 overflow-auto">
-                {recommendedServices.length > 0 ? (
-                  recommendedServices.map((rec) => (
-                    <ServiceCard key={rec.name} recommendation={rec} />
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Recommendations appear after the agent has enough planning
-                    context.
-                  </p>
-                )}
-              </div>
             </div>
 
             {budgetNotes.length > 0 ? (

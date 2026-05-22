@@ -9,6 +9,30 @@ Format:
 
 ---
 
+- **Issue**: Plan Agent location extraction can feel memoryless or wrong when bare fallback parsing accepts greetings as locations.
+- **Impact**: A greeting like `hi there` can be stored as `location hi there`, so the agent appears to remember the wrong thing from the current conversation.
+- **Workaround**: Bare location extraction must only accept location-shaped text such as names ending in `nigeria`, `state`, `town`, or `city`. Greeting and free-form text should require explicit location cues like `in Lagos`, `at ...`, or venue phrases.
+- **Mitigation Plan**: Resolved on 2026-05-22 by making bare location suffixes mandatory and adding regression coverage for `hi there`.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: Plan Agent intake feels memoryless when deterministic replies do not echo captured draft facts, and attendee extraction is too brittle for approximate participant phrasing.
+- **Impact**: Users can provide context such as `school end of year party` and `about 2000 kids`, but the agent may repeat attendee questions or fail to show what it has already remembered.
+- **Workaround**: Deterministic replies should summarize captured facts and remaining required fields on every incomplete turn. Attendee extraction should require participant intent nouns, not a tiny event-specific noun list.
+- **Mitigation Plan**: Resolved on 2026-05-22 by broadening attendee extraction around participant nouns, preserving ambiguity safeguards, and changing incomplete-turn replies to state captured facts plus missing details.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: Plan Agent optional-answer loop can recur if deterministic extraction misses natural Nigerian party phrasing or lets AI optional prompts outrank required missing fields.
+- **Impact**: A user can provide event type, guest count, and budget, then answer a style detail such as `casual gathering` and see the intake reset to generic questions or a tiny incorrect budget.
+- **Workaround**: Keep required-field prompts deterministic: parser facts are authoritative, greetings are not locations, and AI `reply` / `plannerQuestions` must not override required missing-field flow.
+- **Mitigation Plan**: Resolved on 2026-05-22 by accepting singular `guest`, birthday/social event phrasing, `casual` complexity, removing `with` as a budget trigger, ignoring greeting-only locations, and adding a transcript regression test.
+- **Date**: 2026-05-22
+
+---
+
 - **Issue**: Plan Agent natural-language extraction can regress when broad budget patterns capture nearby date numbers or when venue/date phrasing lacks explicit keywords.
 - **Impact**: User facts can be acknowledged in one turn and then treated as missing later, causing repeated questions and a poor intake experience.
 - **Workaround**: Keep budget extraction split by safe intent patterns: budget-prefixed plain numbers, personal budget phrases, and explicit currency/multiplier amounts. Add transcript-level tests for real user phrasing before changing parser regexes.

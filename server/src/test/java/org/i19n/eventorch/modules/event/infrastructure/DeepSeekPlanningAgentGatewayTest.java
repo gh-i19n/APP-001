@@ -1,6 +1,10 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
 import org.i19n.eventorch.modules.event.application.plan.PlanningAgentGateway.PlanningAgentInsight;
+import org.i19n.eventorch.modules.event.application.plan.PlanAgentIntent;
+import org.i19n.eventorch.modules.event.application.plan.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.PlanComplexity;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -63,5 +67,49 @@ class DeepSeekPlanningAgentGatewayTest {
             .containsExactly("Prioritize venue and production before extras.");
         assertThat(insight.plannerQuestions())
             .containsExactly("Confirm whether catering is included.");
+    }
+
+    @Test
+    void shouldParseStructuredInterpretationContent() throws Exception {
+        String content = """
+            {
+                "intent": "UPDATE_DRAFT",
+                "extractedFields": {
+                    "eventType": "TRAINING_BOOTCAMP",
+                    "location": "Abuja",
+                    "attendeeCount": 40,
+                    "planningBudget": 800000,
+                    "eventDate": "2026-07-20",
+                    "complexity": "STANDARD",
+                    "customServices": ["Projector rental"]
+                },
+                "confidence": {
+                    "eventType": 0.91,
+                    "location": 0.88,
+                    "attendeeCount": 0.97,
+                    "planningBudget": 0.94,
+                    "eventDate": 0.82,
+                    "complexity": 0.7
+                },
+                "ambiguities": ["Confirm whether participants include facilitators."],
+                "suggestedNextAction": "ASK_MISSING_FIELD"
+            }
+            """;
+
+        PlanAgentInterpretation interpretation = gateway.parseInterpretationContent(content);
+
+        assertThat(interpretation.intent()).isEqualTo(PlanAgentIntent.UPDATE_DRAFT);
+        assertThat(interpretation.extractedFields().eventType()).isEqualTo(EventType.TRAINING_BOOTCAMP);
+        assertThat(interpretation.extractedFields().location()).isEqualTo("Abuja");
+        assertThat(interpretation.extractedFields().attendeeCount()).isEqualTo(40);
+        assertThat(interpretation.extractedFields().planningBudget())
+            .isEqualByComparingTo(BigDecimal.valueOf(800000));
+        assertThat(interpretation.extractedFields().eventDate().toString()).isEqualTo("2026-07-20");
+        assertThat(interpretation.extractedFields().complexity()).isEqualTo(PlanComplexity.STANDARD);
+        assertThat(interpretation.extractedFields().customServices()).containsExactly("Projector rental");
+        assertThat(interpretation.confidence().attendeeCount()).isEqualTo(0.97);
+        assertThat(interpretation.ambiguities())
+            .containsExactly("Confirm whether participants include facilitators.");
+        assertThat(interpretation.suggestedNextAction()).isEqualTo("ASK_MISSING_FIELD");
     }
 }

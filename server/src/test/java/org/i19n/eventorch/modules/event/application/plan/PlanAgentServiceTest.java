@@ -27,7 +27,7 @@ class PlanAgentServiceTest {
                 )
             )
         );
-        PlanAgentService service = new PlanAgentService(gateway);
+        PlanAgentService service = serviceWith(gateway);
 
         PlanAgentResponse firstResponse = service.continuePlanning(
             "Wedding, 250 guests, budget, happening june 1 2026, "
@@ -80,7 +80,7 @@ class PlanAgentServiceTest {
                 List.of("Do you need a wedding planner/coordinator on the day?")
             )
         );
-        PlanAgentService service = new PlanAgentService(gateway);
+        PlanAgentService service = serviceWith(gateway);
 
         PlanAgentResponse response = service.continuePlanning(
             "Wedding, 250 guests, budget, it will happen june 1, "
@@ -104,9 +104,286 @@ class PlanAgentServiceTest {
             .anySatisfy(recommendation -> assertThat(recommendation.name()).isEqualTo("Wedding Cake"));
     }
 
+    @Test
+    @DisplayName("keeps birthday party facts when optional style answer follows")
+    void shouldKeepBirthdayPartyFactsWhenOptionalStyleAnswerFollows() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                "What type of birthday party are you envisioning?",
+                "Do you have a specific theme or color scheme in mind?",
+                List.of(),
+                List.of("Your budget of 20 million naira is generous."),
+                List.of(
+                    "What type of birthday party are you envisioning?",
+                    "Do you have a specific theme or color scheme in mind?"
+                )
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse greetingResponse = service.continuePlanning("sup, hello", null);
+        PlanAgentResponse birthdayResponse = service.continuePlanning(
+            "its a birtday party, with 100 guest and a budget of 20million naira",
+            greetingResponse.draft()
+        );
+        PlanAgentResponse response = service.continuePlanning(
+            "casual gathering",
+            birthdayResponse.draft()
+        );
+
+        assertThat(response.readyForPlan()).isFalse();
+        assertThat(response.missingFields()).containsExactly("location");
+        assertThat(response.nextQuestion()).isEqualTo("Where will the event take place?");
+        assertThat(response.plannerQuestions()).isEmpty();
+        assertThat(response.draft().eventType()).isEqualTo(EventType.OTHER);
+        assertThat(response.draft().attendeeCount()).isEqualTo(100);
+        assertThat(response.draft().planningBudget()).isEqualByComparingTo(BigDecimal.valueOf(20_000_000));
+        assertThat(response.draft().location()).isNull();
+        assertThat(response.reply()).contains("100 attendees");
+        assertThat(response.reply()).contains("the location");
+        assertThat(response.budgetNotes()).containsExactly(
+            "Your budget of 20 million naira is generous."
+        );
+        assertThat(response.recommendedServices()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("extracts approximate participant counts from school-wide phrasing")
+    void shouldExtractApproximateParticipantCountsFromSchoolWidePhrasing() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                "How many attendees should we plan for?",
+                "How many attendees should we plan for?",
+                List.of(),
+                List.of("Budget will heavily depend on catering and entertainment choices."),
+                List.of("How many attendees should we plan for?")
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse eventResponse = service.continuePlanning(
+            "i need to plan a school end of year party",
+            null
+        );
+        PlanAgentResponse response = service.continuePlanning(
+            "the entire school, thats about 2000 kids",
+            eventResponse.draft()
+        );
+
+        assertThat(response.readyForPlan()).isFalse();
+        assertThat(response.missingFields()).containsExactly("planningBudget", "location");
+        assertThat(response.nextQuestion()).isEqualTo("What planning budget should the event stay within?");
+        assertThat(response.plannerQuestions()).isEmpty();
+        assertThat(response.draft().eventType()).isEqualTo(EventType.OTHER);
+        assertThat(response.draft().attendeeCount()).isEqualTo(2000);
+        assertThat(response.draft().planningBudget()).isNull();
+        assertThat(response.draft().location()).isNull();
+        assertThat(response.reply()).contains("2000 attendees");
+        assertThat(response.reply()).contains("the planning budget and the location");
+        assertThat(response.budgetNotes()).containsExactly(
+            "Budget will heavily depend on catering and entertainment choices."
+        );
+    }
+
+    @Test
+    @DisplayName("does not treat greeting text as a location")
+    void shouldNotTreatGreetingTextAsLocation() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                null,
+                "What type of event are you planning?",
+                List.of(),
+                List.of("We'll discuss budget after we know more about the event."),
+                List.of("What type of event are you planning?")
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse response = service.continuePlanning("hi there", null);
+
+        assertThat(response.readyForPlan()).isFalse();
+        assertThat(response.missingFields())
+            .containsExactly("eventType", "attendeeCount", "planningBudget", "location");
+        assertThat(response.nextQuestion()).isNull();
+        assertThat(response.draft().location()).isNull();
+        assertThat(response.reply()).isEqualTo("Hi. What type of event are you planning?");
+        assertThat(response.reply()).doesNotContain("location hi there");
+        assertThat(response.budgetNotes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("keeps repeated greetings conversational when the UI sends back an empty draft")
+    void shouldKeepRepeatedGreetingsConversationalWithEmptyDraft() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                "Hello. I can help with Eventorch planning questions or start an event brief.",
+                "What type of event are you planning?",
+                List.of(),
+                List.of("We'll discuss budget after we know more about the event."),
+                List.of("What type of event are you planning?")
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse firstResponse = service.continuePlanning("hi there", null);
+        PlanAgentResponse response = service.continuePlanning("hello there", firstResponse.draft());
+
+        assertThat(response.reply())
+            .isEqualTo("Hello. I can help with Eventorch planning questions or start an event brief.");
+        assertThat(response.nextQuestion()).isNull();
+        assertThat(response.budgetNotes()).isEmpty();
+        assertThat(response.draft().location()).isNull();
+        assertThat(response.reply()).doesNotContain("I have the start of the event brief");
+    }
+
+    @Test
+    @DisplayName("uses high confidence AI interpretation before deterministic fallback")
+    void shouldUseHighConfidenceAiInterpretationBeforeFallback() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of()
+            ),
+            new PlanAgentInterpretation(
+                PlanAgentIntent.UPDATE_DRAFT,
+                new PlanAgentExtractedFields(
+                    EventType.TRAINING_BOOTCAMP,
+                    "Abuja",
+                    40,
+                    BigDecimal.valueOf(800_000),
+                    null,
+                    PlanComplexity.STANDARD,
+                    List.of()
+                ),
+                new PlanAgentFieldConfidence(0.9, 0.9, 0.98, 0.95, null, 0.8),
+                List.of(),
+                "ASK_MISSING_FIELD"
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse response = service.continuePlanning(
+            "We are thinking of a learning thing for the cohort. Abuja, maybe forty people, budget 800k",
+            null
+        );
+
+        assertThat(response.draft().eventType()).isEqualTo(EventType.TRAINING_BOOTCAMP);
+        assertThat(response.draft().location()).isEqualTo("Abuja");
+        assertThat(response.draft().attendeeCount()).isEqualTo(40);
+        assertThat(response.draft().planningBudget()).isEqualByComparingTo(BigDecimal.valueOf(800_000));
+        assertThat(response.missingFields()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("does not overwrite existing draft with low confidence AI interpretation")
+    void shouldNotOverwriteExistingDraftWithLowConfidenceAiInterpretation() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of()
+            ),
+            new PlanAgentInterpretation(
+                PlanAgentIntent.UPDATE_DRAFT,
+                new PlanAgentExtractedFields(
+                    EventType.CONFERENCE,
+                    "Kano",
+                    700,
+                    BigDecimal.valueOf(10_000_000),
+                    null,
+                    PlanComplexity.COMPREHENSIVE,
+                    List.of()
+                ),
+                new PlanAgentFieldConfidence(0.4, 0.4, 0.4, 0.4, null, 0.4),
+                List.of("User may be describing another option."),
+                "ASK_CLARIFICATION"
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+        PlanAgentDraft currentDraft = new PlanAgentDraft(
+            EventType.WEDDING,
+            "Lagos",
+            250,
+            BigDecimal.valueOf(5_000_000),
+            null,
+            PlanComplexity.STANDARD,
+            List.of()
+        );
+
+        PlanAgentResponse response = service.continuePlanning("maybe another option", currentDraft);
+
+        assertThat(response.draft().eventType()).isEqualTo(EventType.WEDDING);
+        assertThat(response.draft().location()).isEqualTo("Lagos");
+        assertThat(response.draft().attendeeCount()).isEqualTo(250);
+        assertThat(response.draft().planningBudget()).isEqualByComparingTo(BigDecimal.valueOf(5_000_000));
+    }
+
+    @Test
+    @DisplayName("allows natural AI replies for non-planning product questions")
+    void shouldAllowNaturalAiRepliesForNonPlanningProductQuestions() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(
+                "Eventorch helps you turn an event idea into a structured service plan.",
+                "What event would you like to plan?",
+                List.of(),
+                List.of("No budget needed for this answer."),
+                List.of()
+            ),
+            new PlanAgentInterpretation(
+                PlanAgentIntent.ASK_QUESTION,
+                PlanAgentExtractedFields.empty(),
+                PlanAgentFieldConfidence.empty(),
+                List.of(),
+                null
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse response = service.continuePlanning("what does this app do?", null);
+
+        assertThat(response.reply())
+            .isEqualTo("Eventorch helps you turn an event idea into a structured service plan.");
+        assertThat(response.nextQuestion()).isNull();
+        assertThat(response.budgetNotes()).isEmpty();
+        assertThat(response.missingFields())
+            .containsExactly("eventType", "attendeeCount", "planningBudget", "location");
+    }
+
+    @Test
+    @DisplayName("uses safe fallback for product questions when AI gives no reply")
+    void shouldUseSafeFallbackForProductQuestionsWhenAiGivesNoReply() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of()),
+            new PlanAgentInterpretation(
+                PlanAgentIntent.ASK_QUESTION,
+                PlanAgentExtractedFields.empty(),
+                PlanAgentFieldConfidence.empty(),
+                List.of(),
+                null
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse response = service.continuePlanning("what does this app do?", null);
+
+        assertThat(response.reply()).contains("Eventorch helps planners");
+        assertThat(response.nextQuestion()).isNull();
+        assertThat(response.budgetNotes()).isEmpty();
+    }
+
     private record StubPlanningAgentGateway(
-        PlanningAgentGateway.PlanningAgentInsight insight
+        PlanningAgentGateway.PlanningAgentInsight insight,
+        PlanAgentInterpretation interpretation
     ) implements PlanningAgentGateway {
+
+        private StubPlanningAgentGateway(PlanningAgentGateway.PlanningAgentInsight insight) {
+            this(insight, PlanAgentInterpretation.empty());
+        }
 
         @Override
         public String providerName() {
@@ -119,8 +396,17 @@ class PlanAgentServiceTest {
         }
 
         @Override
+        public PlanAgentInterpretation interpret(PlanningAgentPrompt prompt) {
+            return interpretation;
+        }
+
+        @Override
         public PlanningAgentInsight advise(PlanningAgentPrompt prompt) {
             return insight;
         }
+    }
+
+    private PlanAgentService serviceWith(PlanningAgentGateway gateway) {
+        return new PlanAgentService(gateway, new PlanFallbackInterpreter(), new PlanDraftMerger());
     }
 }

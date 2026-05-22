@@ -2,18 +2,18 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
-import { Card, CardContent } from "@eventorch/ui/components/card";
+import { Card } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { EventWorkspaceShell } from "../../components/event-workspace-shell";
-import { serviceDisplayToneVariant } from "../../lib/service-display";
 import { timingLabels } from "../orchestration-dashboard/data";
-import { timingTone, formatCurrency } from "../orchestration-dashboard/helpers";
+import { timingTone } from "../orchestration-dashboard/helpers";
 import { useServicesByEvent } from "../../hooks/use-planning-services";
 import type {
   ServiceApiItem,
   ServiceDisplay,
 } from "../../services/services.service";
+import { PlanningServiceCard } from "./planning-service-card";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { ServiceStatus, ServiceTiming } from "../../types/orchestration";
@@ -158,7 +158,9 @@ export function BlueprintServicesView() {
                         </div>
                         <div className="mt-3 flex flex-wrap gap-1.5">
                           {confirmed ? (
-                            <Badge variant="success">{confirmed} confirmed</Badge>
+                            <Badge variant="success">
+                              {confirmed} confirmed
+                            </Badge>
                           ) : null}
                           {assigned ? (
                             <Badge variant="info">
@@ -182,70 +184,17 @@ export function BlueprintServicesView() {
                       </header>
                       <div className="mt-4 grid gap-3">
                         {columnServices.map((service) => (
-                          <Link
-                            href={`/events/${eventId}/planning/services/${service.id}`}
+                          <PlanningServiceCard
+                            eventId={eventId}
                             key={service.id}
-                          >
-                            <Card
-                              className={cn(
-                                "rounded-lg border py-0 shadow-sm transition-colors hover:bg-muted/50",
-                                service.status === "BLOCKED" &&
-                                  "border-danger-100 bg-danger-50",
-                                !service.providerId &&
-                                  !service.provider &&
-                                  service.status === "NOT_ASSIGNED" &&
-                                  "border-dashed",
-                              )}
-                            >
-                              <CardContent className="p-4">
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <h3 className="text-sm font-semibold leading-snug text-foreground">
-                                      {service.name}
-                                    </h3>
-                                    <p className="mt-1 font-mono text-[0.68rem] uppercase text-muted-foreground">
-                                      {service.id} / {service.code}
-                                    </p>
-                                  </div>
-                                  <Badge
-                                    className="gap-1.5 px-2.5 py-1"
-                                    variant={
-                                      serviceDisplayToneVariant[
-                                        service.display.tone
-                                      ]
-                                    }
-                                  >
-                                    <Icon
-                                      className="fill-current"
-                                      name="Circle"
-                                      size={8}
-                                    />
-                                    {service.display.label}
-                                  </Badge>
-                                </div>
-                                <p className="mt-2 text-xs text-muted-foreground">
-                                  {service.display.summary}
-                                </p>
-                                <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                                  {service.provider ? (
-                                    <span className="flex items-center gap-1.5">
-                                      <Icon name="People" size={14} />
-                                      <span>{service.provider}</span>
-                                    </span>
-                                  ) : (
-                                    <span className="italic">No provider</span>
-                                  )}
-                                  <span className="font-mono">
-                                    {service.budget === null
-                                      ? "Budget TBD"
-                                      : formatCurrency(service.budget)}
-                                  </span>
-                                </div>
-                              </CardContent>
-                            </Card>
-                          </Link>
+                            service={service}
+                          />
                         ))}
-                        <Button className="border-dashed" variant="outline" asChild>
+                        <Button
+                          className="border-dashed"
+                          variant="outline"
+                          asChild
+                        >
                           <Link
                             href={`/events/${eventId}/planning/services/new?timing=${timing}`}
                           >

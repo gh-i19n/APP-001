@@ -1,18 +1,20 @@
 # Current Loop Status
 
-**Current Loop**: fullstack-feature
-**Feature**: Plan Agent Auth Handoff
+**Current Loop**: bugfix
+**Feature**: Plan Agent Natural Non-Planning Responses
 **Current Phase**: Done
-**Started**: 2026-05-22T11:15:41+01:00
-**Completed**: 2026-05-22T11:22:09+01:00
+**Started**: 2026-05-22T19:00:02+01:00
+**Completed**: 2026-05-22T19:04:03+01:00
 
 **Blocking Issues**: None.
 
-**Active Work Chunk**: Completed client-side pending draft handoff from public Plan Agent intake to authenticated event creation and plan generation.
+**Active Work Chunk**: Completed natural non-planning response policy and regression coverage.
 
 **Phase Gates:**
 - [x] Phase 0: Startup memory/state/context consulted
-- [x] Phase 1: Inspect current auth/event flow
-- [x] Phase 2: Implement pending draft handoff
-- [x] Phase 3: Verify
-- [x] Phase 4: State wrap-up
+- [x] Phase 1: Reproduce
+- [x] Phase 2: Diagnose
+- [x] Phase 3: Fix
+- [x] Phase 4: Review
+- [x] Phase 5: Document
+- [x] Phase 6: State wrap-up

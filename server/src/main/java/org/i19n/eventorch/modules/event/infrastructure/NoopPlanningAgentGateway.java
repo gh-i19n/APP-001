@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
 import org.i19n.eventorch.modules.event.application.plan.PlanningAgentGateway;
+import org.i19n.eventorch.modules.event.application.plan.PlanAgentInterpretation;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,11 @@ public class NoopPlanningAgentGateway implements PlanningAgentGateway {
     @Override
     public boolean available() {
         return false;
+    }
+
+    @Override
+    public PlanAgentInterpretation interpret(PlanningAgentPrompt prompt) {
+        return PlanAgentInterpretation.empty();
     }
 
     @Override

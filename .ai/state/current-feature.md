@@ -1,41 +1,22 @@
 # Current Feature Context
 
-**Feature Name**: Fullstack Feature — Plan Agent Auth Handoff
+**Feature Name**: Bugfix — Plan Agent Natural Non-Planning Responses
 **Status**: Done
-**Started**: 2026-05-22T11:15:41+01:00
-**Completed**: 2026-05-22T11:22:09+01:00
+**Started**: 2026-05-22T19:00:02+01:00
+**Completed**: 2026-05-22T19:04:03+01:00
 
-## Goal
+## Bug
 
-Fill the product gap after public Plan Agent intake:
+After the structured interpreter refactor, Plan Agent response composition is too deterministic for every turn. General product questions such as `what does this app do?` would be forced into intake-style missing-field responses.
 
-- When service requirements are met, the AI should ask whether to proceed.
-- If the user confirms while unauthenticated, the draft should not be lost or fail on protected APIs.
-- After account/login, the authenticated app should create the event, generate the plan, and continue the user naturally.
+## Affected Scope
 
-## Implementation
+- Backend Plan Agent response policy.
 
-- Added a typed pending Plan Agent draft helper backed by `localStorage`.
-- Public Plan Agent chat now checks session state before protected event creation.
-- Unauthenticated positive confirmation saves the draft and routes to `/register`.
-- Login/register already route to `/events`; the event list now detects pending drafts, creates the event, generates the plan, clears the draft, and navigates to the planning cockpit.
-- Retry/dismiss controls are shown if pending handoff materialization fails after auth.
+## Acceptance Criteria
 
-## Verification
-
-- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
-- `pnpm --dir client/apps/eventorch-app lint` — passed.
-- `git diff --check` — passed.
-
-## Files Created
-
-- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-pending-handoff.tsx`
-- `client/apps/eventorch-app/src/modules/events/lib/plan-agent-pending-draft.ts`
-
-## Files Changed
-
-- `.ai/state/current-feature.md`
-- `.ai/state/loop-status.md`
-- `.ai/state/last-output.md`
-- `client/apps/eventorch-app/src/modules/events/_views/event-list.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/plan-engine-chat.tsx`
+- [x] Non-planning questions can use AI advisory reply when available.
+- [x] Deterministic missing-field responses are used only when the turn is planning-context intake.
+- [x] If AI is unavailable, app questions get a safe deterministic fallback answer.
+- [x] Regression test covers `what does this app do?`.
+- [x] Regression test covers repeated greetings when the UI sends back an empty draft.
