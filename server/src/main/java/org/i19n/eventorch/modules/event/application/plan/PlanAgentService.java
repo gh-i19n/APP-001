@@ -8,8 +8,10 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,8 +19,21 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class PlanAgentService {
 
-    private static final Pattern MONEY_PATTERN = Pattern.compile(
-        "(?:budget|spend|cost|with)\\D{0,12}(\\d{1,12}(?:,\\d{3})*(?:\\.\\d{1,2})?)",
+    private static final Pattern BUDGET_AMOUNT_PATTERN = Pattern.compile(
+        "(?:budget|spend|cost|with)\\s*(?:of|is|around|about|:)?\\s*"
+            + "(\\d{1,12}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*"
+            + "(million|m|billion|bn|thousand|k|naira|ngn)?",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern PERSONAL_BUDGET_AMOUNT_PATTERN = Pattern.compile(
+        "(?:have|only|ony)\\D{0,8}"
+            + "(\\d{1,12}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*"
+            + "(million|m|billion|bn|thousand|k|naira|ngn)",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern CURRENCY_AMOUNT_PATTERN = Pattern.compile(
+        "\\b(\\d{1,12}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*"
+            + "(million|m|billion|bn|thousand|k|naira|ngn)\\b",
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern ATTENDEE_PATTERN = Pattern.compile(
@@ -26,12 +41,19 @@ public class PlanAgentService {
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern DATE_PATTERN = Pattern.compile("\\b(20\\d{2}-\\d{2}-\\d{2})\\b");
+    private static final Pattern MONTH_DATE_PATTERN = Pattern.compile(
+        "\\b(?:on|for|happening)?\\s*"
+            + "(january|february|march|april|may|june|july|august|september|october|november|december)"
+            + "\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,)?(?:\\s+(20\\d{2}))?\\b",
+        Pattern.CASE_INSENSITIVE
+    );
 
     private final PlanningAgentGateway planningAgentGateway;
 
     public PlanAgentResponse continuePlanning(String message, PlanAgentDraft currentDraft) {
         PlanAgentDraft draft = merge(currentDraft == null ? null : currentDraft.withDefaults(), message);
         List<String> missingFields = missingFields(draft);
+        boolean readyForPlan = missingFields.isEmpty();
         List<PlanAgentRecommendation> baselineServices = baselineServices(draft);
         PlanningAgentGateway.PlanningAgentInsight insight = planningAgentGateway.advise(
             new PlanningAgentGateway.PlanningAgentPrompt(
@@ -41,22 +63,46 @@ public class PlanAgentService {
                 missingFields
             )
         );
-        List<PlanAgentRecommendation> recommendations = new ArrayList<>(baselineServices);
-        recommendations.addAll(insight.suggestedServices());
-        String nextQuestion = firstPresent(insight.nextQuestion(), nextQuestion(missingFields));
-        String reply = firstPresent(insight.reply(), deterministicReply(draft, missingFields));
+        List<PlanAgentRecommendation> recommendations = mergeRecommendations(
+            baselineServices,
+            insight.suggestedServices()
+        );
+        String deterministicReply = deterministicReply(draft, missingFields);
+        String nextQuestion = readyForPlan
+            ? null
+            : firstPresent(insight.nextQuestion(), nextQuestion(missingFields));
+        String reply = readyForPlan ? deterministicReply : firstPresent(insight.reply(), deterministicReply);
+        List<String> plannerQuestions = readyForPlan ? List.of() : insight.plannerQuestions();
 
         return new PlanAgentResponse(
             draft,
             reply,
             nextQuestion,
-            missingFields.isEmpty(),
+            readyForPlan,
             missingFields,
-            List.copyOf(recommendations),
+            recommendations,
             insight.budgetNotes(),
-            insight.plannerQuestions(),
+            plannerQuestions,
             planningAgentGateway.providerName()
         );
+    }
+
+    private List<PlanAgentRecommendation> mergeRecommendations(
+        List<PlanAgentRecommendation> baselineServices,
+        List<PlanAgentRecommendation> suggestedServices
+    ) {
+        Map<String, PlanAgentRecommendation> recommendations = new LinkedHashMap<>();
+        for (PlanAgentRecommendation service : baselineServices) {
+            recommendations.put(recommendationKey(service), service);
+        }
+        for (PlanAgentRecommendation service : suggestedServices) {
+            recommendations.putIfAbsent(recommendationKey(service), service);
+        }
+        return List.copyOf(recommendations.values());
+    }
+
+    private String recommendationKey(PlanAgentRecommendation recommendation) {
+        return recommendation.name().trim().toLowerCase(Locale.ROOT);
     }
 
     private PlanAgentDraft merge(PlanAgentDraft draft, String message) {
@@ -171,15 +217,73 @@ public class PlanAgentService {
     }
 
     private BigDecimal planningBudgetFrom(String message) {
-        Matcher matcher = MONEY_PATTERN.matcher(message);
-        if (!matcher.find()) return null;
-        return new BigDecimal(matcher.group(1).replace(",", ""));
+        Matcher matcher = BUDGET_AMOUNT_PATTERN.matcher(message);
+        if (!matcher.find()) {
+            matcher = PERSONAL_BUDGET_AMOUNT_PATTERN.matcher(message);
+            if (!matcher.find()) {
+                matcher = CURRENCY_AMOUNT_PATTERN.matcher(message);
+                if (!matcher.find()) {
+                    return null;
+                }
+            }
+        }
+        return moneyValue(matcher.group(1), matcher.group(2));
+    }
+
+    private BigDecimal moneyValue(String rawAmount, String multiplier) {
+        BigDecimal amount = new BigDecimal(rawAmount.replace(",", ""));
+        if (multiplier == null) {
+            return amount;
+        }
+        return switch (multiplier.toLowerCase(Locale.ROOT)) {
+            case "million", "m" -> amount.multiply(BigDecimal.valueOf(1_000_000));
+            case "billion", "bn" -> amount.multiply(BigDecimal.valueOf(1_000_000_000));
+            case "thousand", "k" -> amount.multiply(BigDecimal.valueOf(1_000));
+            case "naira", "ngn" -> amount;
+            default -> amount;
+        };
     }
 
     private LocalDate eventDateFrom(String message) {
         Matcher matcher = DATE_PATTERN.matcher(message);
-        if (!matcher.find()) return null;
-        return LocalDate.parse(matcher.group(1));
+        if (matcher.find()) {
+            return LocalDate.parse(matcher.group(1));
+        }
+
+        Matcher monthMatcher = MONTH_DATE_PATTERN.matcher(message);
+        if (!monthMatcher.find()) {
+            return null;
+        }
+        int month = monthNumber(monthMatcher.group(1));
+        int day = Integer.parseInt(monthMatcher.group(2));
+        int year = monthMatcher.group(3) == null
+            ? inferredYear(month, day)
+            : Integer.parseInt(monthMatcher.group(3));
+        return LocalDate.of(year, month, day);
+    }
+
+    private int inferredYear(int month, int day) {
+        LocalDate today = LocalDate.now();
+        LocalDate candidate = LocalDate.of(today.getYear(), month, day);
+        return candidate.isBefore(today) ? today.getYear() + 1 : today.getYear();
+    }
+
+    private int monthNumber(String month) {
+        return switch (month.toLowerCase(Locale.ROOT)) {
+            case "january" -> 1;
+            case "february" -> 2;
+            case "march" -> 3;
+            case "april" -> 4;
+            case "may" -> 5;
+            case "june" -> 6;
+            case "july" -> 7;
+            case "august" -> 8;
+            case "september" -> 9;
+            case "october" -> 10;
+            case "november" -> 11;
+            case "december" -> 12;
+            default -> throw new IllegalArgumentException("Unsupported month: " + month);
+        };
     }
 
     private String locationFrom(String message) {
@@ -188,8 +292,33 @@ public class PlanAgentService {
             "\\bin\\s+([A-Za-z][A-Za-z\\s'-]{1,40}?)(?=\\s+(?:with|for|on|and|budget|attendees|guests|people|pax)\\b|[,.]|$)",
             Pattern.CASE_INSENSITIVE
         ).matcher(normalized);
-        if (!matcher.find()) return null;
-        return matcher.group(1).trim();
+        if (matcher.find()) {
+            return matcher.group(1).trim();
+        }
+
+        Matcher venuePhraseMatcher = Pattern.compile(
+            "\\b(?:using|use|at|venue(?:\\s+is)?|venue:)\\s+"
+                + "([A-Za-z][A-Za-z\\s'-]{1,60}?(?:hall|centre|center|hotel|venue|grounds?|arena|auditorium|church|mosque|town hall))"
+                + "(?=\\s*(?:,|\\.|$|with\\b|for\\b|and\\b|indoor\\b|outdoor\\b|budget\\b))",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(normalized);
+        if (venuePhraseMatcher.find()) {
+            return venuePhraseMatcher.group(1).trim();
+        }
+
+        Matcher directLocationMatcher = Pattern.compile(
+            "^\\s*([A-Za-z][A-Za-z\\s'-]{1,40}?\\b(?:nigeria|state|town|city)?)"
+                + "(?=\\s*(?:,|\\.|$|venue\\b|town hall\\b|indoor\\b|outdoor\\b))",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(normalized);
+        if (!directLocationMatcher.find()) {
+            return null;
+        }
+        String location = directLocationMatcher.group(1).trim();
+        if (location.length() < 3 || eventTypeFrom(location) != null) {
+            return null;
+        }
+        return location;
     }
 
     private String normalize(String message) {

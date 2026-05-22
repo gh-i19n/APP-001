@@ -9,6 +9,22 @@ Format:
 
 ---
 
+- **Issue**: Plan Agent natural-language extraction can regress when broad budget patterns capture nearby date numbers or when venue/date phrasing lacks explicit keywords.
+- **Impact**: User facts can be acknowledged in one turn and then treated as missing later, causing repeated questions and a poor intake experience.
+- **Workaround**: Keep budget extraction split by safe intent patterns: budget-prefixed plain numbers, personal budget phrases, and explicit currency/multiplier amounts. Add transcript-level tests for real user phrasing before changing parser regexes.
+- **Mitigation Plan**: Resolved on 2026-05-22 by adding targeted parser paths for `5 million naira`, `budget of 8000000`, month/day dates without year, and venue phrases such as `using ikorodu town hall`.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: DeepSeek Plan Agent follow-up questions can create a stale question loop if AI output is treated as authoritative after deterministic required fields are complete.
+- **Impact**: Planners who already supplied event type, attendees, budget, and location can still be asked for the same or optional details, blocking a smooth plan preview experience.
+- **Workaround**: Keep deterministic `missingFields` as the only readiness/question gate; use AI for budget notes and optional service suggestions, not for blocking readiness once `missingFields` is empty.
+- **Mitigation Plan**: Resolved on 2026-05-22 by suppressing `nextQuestion` and `plannerQuestions` when deterministic required fields are complete, using deterministic completion copy, and adding regression coverage for the two-turn Lagos wedding scenario.
+- **Date**: 2026-05-22
+
+---
+
 - **Issue**: DeepSeek Plan Agent responses may return list-valued JSON fields such as `budgetNotes` or `plannerQuestions` as a blank string or single string, despite the prompt asking for arrays.
 - **Impact**: Direct record binding can fail with Jackson coercion errors and force the Plan Agent to discard AI insight.
 - **Workaround**: Normalize AI response content through a JSON-tree adapter before building `PlanningAgentInsight`.

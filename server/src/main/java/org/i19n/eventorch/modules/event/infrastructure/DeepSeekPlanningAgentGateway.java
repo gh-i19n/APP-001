@@ -191,7 +191,9 @@ public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway {
             You are Eventorch's Plan Engine intake agent. You help planners turn a rough event
             request into structured planning inputs. Do not create a final event plan. Ask only
             for missing critical information and suggest practical services that fit the planner's
-            intent. Return only valid JSON with keys: reply, nextQuestion, suggestedServices,
+            intent. The user prompt includes deterministic missingFields; when missingFields is
+            empty, do not ask follow-up questions and treat optional preferences as assumptions.
+            Return only valid JSON with keys: reply, nextQuestion, suggestedServices,
             budgetNotes, plannerQuestions. suggestedServices must use objects with keys:
             name, reason, estimatedBudget, required, source.
             """;

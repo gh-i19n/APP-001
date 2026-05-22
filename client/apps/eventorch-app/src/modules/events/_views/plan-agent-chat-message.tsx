@@ -58,10 +58,10 @@ export function PlanAgentChatMessageItem({
           'max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-5',
           isAgent
             ? 'border border-border bg-card text-foreground'
-            : 'bg-primary text-primary-foreground',
+            : 'bg-primary !text-white [&_p]:!text-white',
         )}
       >
-        <p>{message.content}</p>
+        <p className={cn(!isAgent && '!text-white')}>{message.content}</p>
 
         {hasQuestions ? (
           <div className="mt-3 border-t border-border pt-3">
