@@ -9,6 +9,14 @@ Format:
 
 ---
 
+- **Issue**: DeepSeek Plan Agent responses may return list-valued JSON fields such as `budgetNotes` or `plannerQuestions` as a blank string or single string, despite the prompt asking for arrays.
+- **Impact**: Direct record binding can fail with Jackson coercion errors and force the Plan Agent to discard AI insight.
+- **Workaround**: Normalize AI response content through a JSON-tree adapter before building `PlanningAgentInsight`.
+- **Mitigation Plan**: Resolved on 2026-05-22 by parsing DeepSeek content defensively and adding regression coverage for `budgetNotes: ""` and scalar list fields.
+- **Date**: 2026-05-22
+
+---
+
 - **Issue**: Frontend full lint currently fails because `apps/eventorch-app/app/api/auth/session/route.ts` has unused `cookies` and `verifyMeta` imports.
 - **Impact**: `pnpm --filter eventorch lint` exits non-zero with warnings-as-errors, even when targeted event-module lint passes.
 - **Workaround**: Run targeted ESLint for changed files when verifying unrelated frontend work, or remove the unused imports in a cleanup chunk.

@@ -31,4 +31,8 @@ public class EventTypeDefinition {
     public int defaultDependencyCount() {
         return defaultDependencies.size();
     }
+
+    public List<PlanServiceTemplate> serviceTemplates() {
+        return List.copyOf(requiredServices);
+    }
 }

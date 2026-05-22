@@ -1,6 +1,10 @@
 spring:
   application:
     name: eventorch
+  config:
+    import:
+      - optional:file:./config/application-local.yaml
+      - optional:file:./server/config/application-local.yaml
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/eventorch}
     username: ${SPRING_DATASOURCE_USERNAME:eventorch}
@@ -35,3 +39,10 @@ jwt:
 eventorch:
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
+  plan-agent:
+    ai:
+      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER:deterministic}
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY:}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      model: ${DEEPSEEK_MODEL:deepseek-chat}

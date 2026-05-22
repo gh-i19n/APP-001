@@ -6,6 +6,7 @@ export { ProvidersView } from './_views/providers';
 export { ServiceLibraryView } from './_views/service-library';
 export { EventListView } from './_views/event-list';
 export { CreateEventFormView } from './_views/create-event-form';
+export { PlanAgentIntakeView } from './_views/plan-agent-intake';
 
 /* Planning views */
 export { PlanningOverviewView } from './_views/planning/planning-overview';

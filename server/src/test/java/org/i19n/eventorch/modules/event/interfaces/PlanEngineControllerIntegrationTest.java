@@ -54,6 +54,29 @@ class PlanEngineControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("continues public plan-agent intake with deterministic fallback")
+    void shouldContinuePublicPlanAgentIntake() throws Exception {
+        String body = """
+            {
+                "message": "I want to plan a corporate product launch in Lagos with a budget of 8000000 for 350 guests."
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/plan-agent/continue")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("success"))
+            .andExpect(jsonPath("$.data.draft.eventType").value("PRODUCT_LAUNCH"))
+            .andExpect(jsonPath("$.data.draft.location").value("Lagos"))
+            .andExpect(jsonPath("$.data.draft.attendeeCount").value(350))
+            .andExpect(jsonPath("$.data.draft.planningBudget").value(8000000))
+            .andExpect(jsonPath("$.data.readyForPlan").value(true))
+            .andExpect(jsonPath("$.data.aiProvider").value("deterministic"))
+            .andExpect(jsonPath("$.data.recommendedServices.length()", greaterThan(0)));
+    }
+
+    @Test
     @DisplayName("generates a deterministic service plan with dependencies")
     void shouldGenerateServicePlan() throws Exception {
         String eventId = createEvent("Plan Engine Corporate Event", "CORPORATE_EVENT");

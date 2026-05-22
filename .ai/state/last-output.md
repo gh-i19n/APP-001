@@ -1,6 +1,398 @@
 # Last Agent Output
 
 **Agent**: Codex
+**Status**: Complete — Plan Agent fixed prompt composer
+**Date**: 2026-05-22T05:31:53+01:00
+
+## Summary
+
+Fixed the public Plan Agent chat scroll behavior.
+
+- Changed the intake page into a viewport-height app shell with `overflow-hidden`.
+- Made the message history the only scrollable area in the chat column.
+- Moved the prompt composer out of the scroll region so it stays fixed at the bottom.
+- Made the desktop sidebar independently scrollable so summary content is not clipped.
+
+## Verification
+
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --dir client/apps/eventorch-app lint` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-intake.tsx`
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Agent question interaction refinement
+**Date**: 2026-05-22T05:26:39+01:00
+
+## Summary
+
+Adjusted the inline Plan Agent chat interaction.
+
+- Follow-up questions now render as static guidance instead of clickable prompt-fill chips.
+- Click-to-fill behavior remains available for suggestions, such as starter prompts and sidebar
+  prompt suggestions.
+- Removed the now-unused chat-message prompt callback prop.
+
+## Verification
+
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --dir client/apps/eventorch-app lint` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-chat-message.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-intake.tsx`
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Agent inline chat suggestions
+**Date**: 2026-05-22T05:19:30+01:00
+
+## Summary
+
+Improved the public Plan Agent intake UX so the chat is the primary workflow surface.
+
+- Agent replies now carry inline follow-up question chips, budget notes, and a compact service
+  preview inside the conversation.
+- The sidebar remains as a summary, but planners no longer need to look away from the chat when
+  the agent says it has questions.
+- Follow-up questions include both `nextQuestion` and `plannerQuestions`, deduplicated before
+  display.
+- Added automatic scroll-to-latest-message behavior after new chat turns.
+
+## Verification
+
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --dir client/apps/eventorch-app lint` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-chat-message.tsx`
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-intake.tsx`
+
+---
+
+**Agent**: Codex
+**Status**: Complete — DeepSeek scalar-field parsing fix
+**Date**: 2026-05-22T04:55:52+01:00
+
+## Summary
+
+Fixed the DeepSeek Plan Agent parse failure reported from live use.
+
+- Root cause: DeepSeek returned `budgetNotes` as `""`, but the adapter bound the AI JSON directly
+  into a record whose field type is `List<String>`.
+- Changed the adapter to parse the AI content as a JSON tree and normalize only the supported
+  fields before creating `PlanningAgentInsight`.
+- Blank scalar list fields now become empty lists; single string values become one-item lists;
+  malformed `suggestedServices` values are ignored instead of failing the request.
+- Added regression tests for the exact `budgetNotes: ""` failure and scalar list fields.
+
+## Verification
+
+- `./gradlew test --tests org.i19n.eventorch.modules.event.infrastructure.DeepSeekPlanningAgentGatewayTest` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `server/src/test/java/org/i19n/eventorch/modules/event/infrastructure/DeepSeekPlanningAgentGatewayTest.java`
+
+## Files Changed
+
+- `.ai/memory/known-issues.md`
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/infrastructure/DeepSeekPlanningAgentGateway.java`
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Local YAML path clarification
+**Date**: 2026-05-22T04:47:22+01:00
+
+## Summary
+
+Confirmed the local Spring config file exists at `server/config/application-local.yaml`.
+The filename is hyphenated, not dotted: it is not `application.local.yaml`.
+
+The main backend config imports it from both common working directories:
+
+- `optional:file:./config/application-local.yaml`
+- `optional:file:./server/config/application-local.yaml`
+
+The file is intentionally ignored by git because it is for local secrets.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/last-output.md`
+
+---
+
+**Agent**: Codex
+**Status**: Complete — DeepSeek secret placement diagnosis
+**Date**: 2026-05-22T04:43:57+01:00
+
+## Summary
+
+Confirmed the pasted value was an API key, but it had been placed in tracked `application.yaml`
+while ignored `server/config/application-local.yaml` still had a blank `api-key`.
+
+- Removed the hardcoded key from tracked Spring config.
+- Restored the tracked default provider to `deterministic`.
+- Kept DeepSeek local activation in ignored `server/config/application-local.yaml`.
+- Updated the local file comment to remind that a rotated key should be used.
+
+## Verification
+
+- `rg -n "sk-|api-key|EVENTORCH_PLAN_AGENT_AI_PROVIDER|DEEPSEEK_API_KEY" ...` — no hardcoded
+  `sk-` key remains in the checked config paths.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `server/src/main/resources/application.yaml`
+- `server/config/application-local.yaml` — ignored by git
+
+## Next Step
+
+Rotate the exposed DeepSeek key, paste the new key into ignored `server/config/application-local.yaml`,
+restart the backend, then test the Plan Agent response source.
+
+**Agent**: Codex
+**Status**: Complete — Local/prod YAML setup for Plan Agent AI
+**Date**: 2026-05-22T04:30:14+01:00
+
+## Summary
+
+Added a clean Spring YAML setup so DeepSeek can be enabled locally without relying on `.env`.
+
+- `application.yaml` now imports optional local config from `server/config/application-local.yaml`.
+- The import supports both common working directories: project root and `server/`.
+- Added ignored local YAML at `server/config/application-local.yaml`.
+- Added committed `application-prod.yaml` that reads production secrets from environment variables.
+- Added git ignore rules for local Spring secret YAML files.
+- Verified the ignored local file activates the DeepSeek provider; it falls back because no real key was provided.
+
+## Verification
+
+- `./gradlew compileJava` from `server/` — passed.
+- `./gradlew bootRun --args=--server.port=18080` from `server/` — started successfully, then stopped after verification.
+- `curl -fsS -X POST http://localhost:18080/api/v1/plan-agent/continue ...` — passed and returned `aiProvider=deepseek`.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `server/src/main/resources/application-prod.yaml`
+- `server/config/application-local.yaml` — ignored by git
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `.gitignore`
+- `server/src/main/resources/application.yaml`
+
+## Next Step
+
+Paste the real DeepSeek key into `server/config/application-local.yaml`, then restart the backend.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Backend retry and public Plan Agent endpoint verification
+**Date**: 2026-05-21T20:39:52+01:00
+
+## Summary
+
+Retried the backend after the startup fix and verified the public Plan Agent endpoint.
+
+- `./gradlew bootRun` started successfully on port 8080 with the default profile.
+- `POST /api/v1/plan-agent/continue` returned a successful deterministic intake response.
+- The retry exposed a deterministic parser bug where location parsed as `Lagos with a budget of`.
+- Fixed location extraction so the same prompt now returns `location: "Lagos"`.
+- Added an integration regression test for the public plan-agent intake route and location parsing.
+
+## Verification
+
+- `./gradlew compileJava` from `server/` — passed.
+- `./gradlew test --tests org.i19n.eventorch.EventorchApplicationTests --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest.shouldContinuePublicPlanAgentIntake` from `server/` — passed.
+- `./gradlew bootRun` from `server/` — started successfully, then stopped after endpoint verification.
+- `curl -fsS -X POST http://localhost:8080/api/v1/plan-agent/continue ...` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None in this retry chunk.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanAgentService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/PlanEngineControllerIntegrationTest.java`
+
+## Next Step
+
+Restart from IntelliJ or run `./gradlew bootRun`; the backend should start and the public Plan Engine intake should call the backend successfully.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — Plan Agent startup bean fix
+**Date**: 2026-05-21T20:17:20+01:00
+
+## Summary
+
+Fixed the backend startup failure reported from IntelliJ.
+
+- Root cause: the deterministic fallback gateway used `@ConditionalOnMissingBean` directly on a scanned component and did not register in the default startup path.
+- Fix: made `NoopPlanningAgentGateway` register explicitly when `eventorch.plan-agent.ai.provider=deterministic`, with `matchIfMissing=true`.
+- Added a Spring context regression assertion that the default `PlanningAgentGateway` provider is `deterministic`.
+- Verified default-profile startup with `./gradlew bootRun`; Spring started on port 8080 and was stopped after confirmation.
+
+## Verification
+
+- `./gradlew clean compileJava` from `server/` — passed.
+- `./gradlew test --tests org.i19n.eventorch.EventorchApplicationTests` from `server/` — passed.
+- `./gradlew bootRun` from `server/` — started successfully, then stopped after startup verification.
+- `git diff --check` — passed.
+
+## Files Created
+
+- None in this fix chunk.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/infrastructure/NoopPlanningAgentGateway.java`
+- `server/src/test/java/org/i19n/eventorch/EventorchApplicationTests.java`
+
+## Next Step
+
+Restart the backend from IntelliJ; it should pass the `PlanningAgentGateway` dependency point now.
+
+---
+
+**Agent**: Codex
+**Status**: Complete — First AI-assisted Plan Engine intake
+**Date**: 2026-05-21T19:53:45+01:00
+
+## Summary
+
+Added the first DeepSeek-capable Plan Engine agent slice and made it visible as the public first-run app experience.
+
+- Added public `POST /api/v1/plan-agent/continue` for conversational planning intake.
+- Kept deterministic parsing and template-backed service recommendations as the no-cost baseline.
+- Added optional DeepSeek chat-completions support behind configuration; default behavior stays deterministic when no API key/provider is configured.
+- Replaced the root `/` login redirect with a public Plan Engine intake UI.
+- The intake UI now shows the conversation, working brief, missing fields, budget notes, suggested next questions, and service recommendations.
+
+## Verification
+
+- `./gradlew clean compileJava` from `server/` — passed.
+- `pnpm --dir client/apps/eventorch-app typecheck` — passed.
+- `pnpm --dir client/apps/eventorch-app lint` — passed.
+- `git diff --check` — passed.
+
+## Files Created
+
+- `client/apps/eventorch-app/src/modules/events/_views/plan-agent-intake.tsx`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanAgentDraft.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanAgentRecommendation.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanAgentResponse.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanAgentService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanningAgentGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/infrastructure/DeepSeekPlanningAgentGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/infrastructure/NoopPlanningAgentGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/PlanAgentController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/ContinuePlanAgentRequest.java`
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `.ai/state/loop-status.md`
+- `client/apps/eventorch-app/app/page.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-plan-engine.ts`
+- `client/apps/eventorch-app/src/modules/events/index.ts`
+- `client/apps/eventorch-app/src/modules/events/services/plan-engine.service.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/EventTypeDefinition.java`
+- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java`
+- `server/src/main/resources/application.yaml`
+
+## Next Step
+
+Browser QA the public `/` intake with the backend running, then connect the accepted agent draft into authenticated event creation and custom service editing.
+
+---
+
+**Agent**: Codex
+**Status**: Scope Updated — Planning completion blockers
+**Date**: 2026-05-21T15:54:00+01:00
+
+## Summary
+
+Recorded two user-defined blockers for considering planning complete.
+
+- Provider request must be wired to a provider-facing device flow.
+- Plan Engine must include low/no-cost AI assistance before the planning phase is considered complete.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+
+## Next Step
+
+Define the implementation order for provider request delivery, provider response intake, and AI-assisted Plan Engine recommendations.
+
+---
+
+**Agent**: Codex
 **Status**: Complete — Budget-spill lock gate
 **Date**: 2026-05-21T15:25:32+01:00
 

@@ -39,6 +39,7 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/api/v1/authentication/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/invitations/*/respond").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/plan-agent/continue").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
                 .anyRequest().authenticated()
             )

@@ -33,3 +33,12 @@ export function useGeneratePlanMutation() {
     },
   );
 }
+
+export function useContinuePlanAgentMutation() {
+  return useServiceMutation(
+    (
+      service,
+      payload: Parameters<PlanEngineService['continueAgent']>[0],
+    ) => service.continueAgent(payload),
+  );
+}

@@ -44,6 +44,7 @@ function NextActionsCard({
       {primaryAction ? (
         <Button asChild className="mt-4 w-full" size="sm">
           <Link href={primaryAction.href}>
+
             {primaryAction.label}
             <Icon name="ChevronRight" size={14} />
           </Link>
