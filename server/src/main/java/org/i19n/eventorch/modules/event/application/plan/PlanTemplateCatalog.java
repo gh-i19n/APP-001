@@ -1,5 +1,7 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.EventTypeDefinition;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;

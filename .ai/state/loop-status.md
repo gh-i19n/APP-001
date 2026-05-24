@@ -1,20 +1,18 @@
 # Current Loop Status
 
-**Current Loop**: bugfix
-**Feature**: Plan Agent Natural Non-Planning Responses
-**Current Phase**: Done
-**Started**: 2026-05-22T19:00:02+01:00
-**Completed**: 2026-05-22T19:04:03+01:00
+**Current Loop**: start-fullstack-loop
+**Feature**: ADR-007 Slice 2 — PlannedService aggregate, lock materialization, durable approval state
+**Current Phase**: Phase 4 — Frontend (complete) — ready for Phase 5 (Reviewer)
+**Started**: 2026-05-23
 
 **Blocking Issues**: None.
 
-**Active Work Chunk**: Completed natural non-planning response policy and regression coverage.
-
 **Phase Gates:**
-- [x] Phase 0: Startup memory/state/context consulted
-- [x] Phase 1: Reproduce
-- [x] Phase 2: Diagnose
-- [x] Phase 3: Fix
-- [x] Phase 4: Review
-- [x] Phase 5: Document
-- [x] Phase 6: State wrap-up
+- [x] Phase 0: Startup memory/state/context consulted; ADR-007 accepted
+- [x] Phase 1: Planner — produce task breakdown, file inventory, test plan
+- [x] Phase 2: Architect — confirm contract changes, API contracts, DB migration (ADR-008, ADR-009 documented)
+- [x] Phase 3: Backend Implementer — domain aggregates, Plan Engine dual-write, lock materialization
+- [x] Phase 4: Frontend Implementer — coordination scaffolding, budget-override UI
+- [ ] Phase 5: Reviewer — verify ADR-007 Slice 2 acceptance criteria met
+- [ ] Phase 6: Optimizer — code-simplify pass
+- [ ] Phase 7: State wrap-up

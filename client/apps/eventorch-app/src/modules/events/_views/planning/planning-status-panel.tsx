@@ -18,7 +18,7 @@ function lockStatus(snapshot: PlanningSnapshot | undefined) {
       label: "Checking plan",
       badge: "info" as const,
       title: "Loading the latest planning state",
-      detail: "Readiness, blockers, and lock state are being refreshed.",
+      detail: "Plan readiness is being refreshed.",
     };
   }
 
@@ -36,32 +36,24 @@ function lockStatus(snapshot: PlanningSnapshot | undefined) {
       label: "Ready to lock",
       badge: "success" as const,
       title: "Ready for coordination handoff",
-      detail: "Every service is ready, the service order is valid, and blockers are clear.",
-    };
-  }
-
-  if (!snapshot.readiness.graphValid || snapshot.readiness.blockedServices > 0) {
-    return {
-      label: "Blocked",
-      badge: "danger" as const,
-      title: "Planning still has blockers",
-      detail: "Resolve the service order or blocked services before locking the handoff.",
+      detail: "Every plan-readiness rule is satisfied. Approve and lock to hand off.",
     };
   }
 
   return {
     label: "In progress",
     badge: "warning" as const,
-    title: "Planning is not ready to lock yet",
-    detail: "Finish the open planner decisions before moving to coordination.",
+    title: "Plan is not ready to lock yet",
+    detail: "Complete the open plan-readiness rules before locking the handoff.",
   };
 }
 
 function actionHref(basePath: string, action: PlanningSnapshotAction) {
-  if (action.type === "REVIEW_BUDGET") return `${basePath}/budget`;
-  if (action.serviceId) return `${basePath}/services/${action.serviceId}`;
-  if (action.dependencyId) return `${basePath}/dependencies`;
-  return `${basePath}/graph`;
+  if (action.type === "EVENT_BRIEF_COMPLETE") return basePath;
+  if (action.type === "AT_LEAST_ONE_PLANNED_SERVICE") return `${basePath}/services`;
+  if (action.type === "DEPENDENCY_GRAPH_VALID") return `${basePath}/dependencies`;
+  if (action.type === "BUDGET_WITHIN_PLAN") return `${basePath}/budget`;
+  return `${basePath}/lock`;
 }
 
 export function PlanningStatusPanel({
@@ -232,17 +224,17 @@ export function PlanningStatusPanel({
             Before locking
           </p>
           <div className="mt-3 grid gap-2">
-            {supportingReasons.map((reason) => (
+            {supportingReasons.map((reason, index) => (
               <div
                 className="flex gap-2 rounded-md border border-border bg-card p-3 text-sm"
-                key={reason}
+                key={`${reason.ruleType ?? "general"}-${index}`}
               >
                 <Icon
                   className="mt-0.5 text-warning"
                   name="AlertTriangle"
                   size={16}
                 />
-                <p className="text-muted-foreground">{reason}</p>
+                <p className="text-muted-foreground">{reason.message}</p>
               </div>
             ))}
           </div>

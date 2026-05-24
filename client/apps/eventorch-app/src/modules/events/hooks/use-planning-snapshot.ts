@@ -1,4 +1,4 @@
-import { queryKeyRegistry } from "@/lib/http/query-keys";
+import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { dependencies } from "@/lib/tools/dependencies";
 import { useQueryClient } from "@tanstack/react-query";
@@ -101,7 +101,14 @@ export function useLockPlanningSnapshotMutation() {
   const queryClient = useQueryClient();
 
   return useServiceMutation(
-    (service, payload: { eventId: string }) => service.lockPlan(payload.eventId),
+    (
+      service,
+      payload: { eventId: string; approval: boolean; acknowledgeBudgetOverride: boolean },
+    ) =>
+      service.lockPlan(payload.eventId, {
+        approval: payload.approval,
+        acknowledgeBudgetOverride: payload.acknowledgeBudgetOverride,
+      }),
     {
       onSuccess: (snapshot, variables) => {
         writeSnapshotToCache(queryClient, variables.eventId, snapshot);

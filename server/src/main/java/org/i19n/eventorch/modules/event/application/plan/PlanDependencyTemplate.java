@@ -6,7 +6,7 @@ import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 
 @Getter
 @RequiredArgsConstructor
-class PlanDependencyTemplate {
+public class PlanDependencyTemplate {
 
     private final String upstreamKey;
     private final String downstreamKey;

@@ -4,7 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.i19n.eventorch.modules.event.application.command.GeneratePlanCommand;
-import org.i19n.eventorch.modules.event.application.plan.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
 
 import java.math.BigDecimal;
 

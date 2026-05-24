@@ -1,5 +1,10 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentDraft;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentExtractedFields;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentFieldConfidence;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.springframework.stereotype.Component;
 
@@ -28,34 +33,34 @@ public class PlanDraftMerger {
             : fallbackInterpretation.withDefaults().extractedFields();
 
         EventType eventType = firstNonNull(
-            current == null ? null : current.eventType(),
             trusted(aiFields.eventType(), confidence.eventType()),
-            fallbackFields.eventType()
+            fallbackFields.eventType(),
+            current == null ? null : current.eventType()
         );
         String location = firstPresent(
+            plausibleAiLocation(aiFields.location(), confidence.location()),
             current == null ? null : current.location(),
-            trusted(aiFields.location(), confidence.location()),
             fallbackFields.location()
         );
         Integer attendeeCount = firstNonNull(
-            current == null ? null : current.attendeeCount(),
             trusted(aiFields.attendeeCount(), confidence.attendeeCount()),
-            fallbackFields.attendeeCount()
+            fallbackFields.attendeeCount(),
+            current == null ? null : current.attendeeCount()
         );
         BigDecimal planningBudget = firstNonNull(
-            current == null ? null : current.planningBudget(),
             trusted(aiFields.planningBudget(), confidence.planningBudget()),
-            fallbackFields.planningBudget()
+            fallbackFields.planningBudget(),
+            current == null ? null : current.planningBudget()
         );
         LocalDate eventDate = firstNonNull(
-            current == null ? null : current.eventDate(),
             trusted(aiFields.eventDate(), confidence.eventDate()),
-            fallbackFields.eventDate()
+            fallbackFields.eventDate(),
+            current == null ? null : current.eventDate()
         );
         PlanComplexity complexity = firstNonNull(
-            current == null ? null : current.complexity(),
             trusted(aiFields.complexity(), confidence.complexity()),
-            fallbackFields.complexity()
+            fallbackFields.complexity(),
+            current == null ? null : current.complexity()
         );
         List<String> customServices = current == null ? List.of() : current.customServices();
 
@@ -75,6 +80,11 @@ public class PlanDraftMerger {
             return null;
         }
         return value;
+    }
+
+    private String plausibleAiLocation(String value, Double confidence) {
+        String trusted = trusted(value, confidence);
+        return PlanFallbackInterpreter.isPlausibleLocation(trusted) ? trusted : null;
     }
 
     @SafeVarargs

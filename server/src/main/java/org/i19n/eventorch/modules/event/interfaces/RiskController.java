@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.interfaces;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.RiskAssessmentService;
 import org.i19n.eventorch.modules.event.interfaces.dto.RiskResponse;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

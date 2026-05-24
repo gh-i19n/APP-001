@@ -1,4 +1,4 @@
-import type { FieldSource, FormFieldSchema, FormSchemaGroup } from '@/modules/auth/form-schemas';
+import type { FieldSource, FormFieldSchema, FormSchemaGroup } from '@/modules/auth';
 import type { FieldType, Option } from '@eventorch/ui/lib/inputs';
 
 export type { FieldSource, FormSchemaGroup };

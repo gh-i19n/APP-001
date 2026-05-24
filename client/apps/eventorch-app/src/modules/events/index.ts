@@ -1,4 +1,4 @@
-export { CoordinationView } from './_views/coordination';
+export { CoordinationView, CoordinationServicesView, CoordinationVendorsView, CoordinationReadinessView } from './_views/coordination';
 export { DependenciesView } from './_views/dependencies';
 export { ExecutionView } from './_views/execution';
 export { OrchestrationDashboardView } from './_views/orchestration-dashboard';
@@ -6,7 +6,7 @@ export { ProvidersView } from './_views/providers';
 export { ServiceLibraryView } from './_views/service-library';
 export { EventListView } from './_views/event-list';
 export { CreateEventFormView } from './_views/create-event-form';
-export { PlanAgentIntakeView } from './_views/plan-agent-intake';
+export { EventIntakeView } from './_views/event-intake';
 
 /* Planning views */
 export { PlanningOverviewView } from './_views/planning/planning-overview';
@@ -20,10 +20,10 @@ export { DeliverablesView } from './_views/planning/deliverables-view';
 export { RisksView } from './_views/planning/risks-view';
 export { BlueprintReviewView } from './_views/planning/blueprint-review';
 export { LockBlueprintView } from './_views/planning/lock-blueprint';
+export { GraphView } from './_views/planning/graph-view';
 
 /* Services */
 export { EventsService } from './services/events.service';
-export { MockBlueprintService } from './services/mock-blueprint.service';
 export { ProvidersService } from './services/providers.service';
 export { ServicesService } from './services/services.service';
 export { DependenciesService } from './services/dependencies.service';

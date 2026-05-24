@@ -33,7 +33,7 @@ export interface ServiceGraphNodeData extends Record<string, unknown> {
   readonly priority: number;
   readonly incomingDependencies: number;
   readonly outgoingDependencies: number;
-  readonly blockedReasonCount: number;
+  readonly blocked: boolean;
   readonly focusState: GraphNodeFocusState;
   readonly focusLabel: string | null;
 }
@@ -50,9 +50,7 @@ const timingLabels: Readonly<Record<ServiceTiming, string>> = {
 
 function displayTone(tone: PlanningSnapshotDisplay["tone"]) {
   if (tone === "danger") return "border-danger bg-danger-50 text-danger";
-  if (tone === "warning") return "border-warning bg-warning-50 text-warning";
-  if (tone === "info") return "border-info bg-info-50 text-info";
-  return "border-success bg-success-50 text-success";
+  return "border-info bg-info-50 text-info";
 }
 
 function nodeFocusClass(focusState: GraphNodeFocusState | undefined) {
@@ -164,13 +162,10 @@ export function ServiceGraphNodeComponent({
             {data.display.label}
           </NodePill>
           <div>
-            {data.blockedReasonCount > 0 ? (
-              <Tooltip
-                content={`${data.blockedReasonCount} ${plural(data.blockedReasonCount, "blocker")}`}
-                side="top"
-              >
+            {data.blocked ? (
+              <Tooltip content="Blocked by an upstream dependency" side="top">
                 <span
-                  aria-label={`${data.blockedReasonCount} ${plural(data.blockedReasonCount, "blocker")}`}
+                  aria-label="Blocked by an upstream dependency"
                   className="inline-flex size-6 items-center justify-center rounded-full border border-danger bg-danger-50 text-danger"
                 >
                   <Icon name="AlertTriangle" size={13} />

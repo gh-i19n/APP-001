@@ -2,7 +2,8 @@ package org.i19n.eventorch.modules.event.application.snapshot;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.application.plan.ServiceReadinessRequirementType;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanReadinessRuleType;
+import org.i19n.eventorch.modules.event.application.snapshot.enums.PlanningWarningSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
@@ -50,13 +51,6 @@ public class PlanningSnapshotView {
         private final boolean serviceReady;
         private final boolean blocked;
         private final int priority;
-        private final String assignmentStatus;
-        private final String confirmationStatus;
-        private final String executionStatus;
-        private final boolean canConfirm;
-        private final List<String> confirmationRequirements;
-        private final List<ServiceRequirementStatus> readinessRequirements;
-        private final List<BlockedReason> blockedReasons;
         private final Display display;
     }
 
@@ -110,16 +104,6 @@ public class PlanningSnapshotView {
 
     @Getter
     @RequiredArgsConstructor
-    public static class ServiceRequirementStatus {
-        private final ServiceReadinessRequirementType type;
-        private final String label;
-        private final boolean satisfied;
-        private final String message;
-        private final String action;
-    }
-
-    @Getter
-    @RequiredArgsConstructor
     public static class PlanningWarning {
         private final PlanningWarningSeverity severity;
         private final String message;
@@ -133,8 +117,15 @@ public class PlanningSnapshotView {
     public static class LockReadiness {
         private final boolean lockable;
         private final String status;
-        private final List<String> reasons;
+        private final List<LockReadinessReason> reasons;
         private final List<PlanningAction> requiredActions;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public static class LockReadinessReason {
+        private final PlanReadinessRuleType ruleType;
+        private final String message;
     }
 
     @Getter
@@ -145,16 +136,6 @@ public class PlanningSnapshotView {
         private final UUID serviceId;
         private final UUID dependencyId;
         private final boolean primary;
-    }
-
-    @Getter
-    @RequiredArgsConstructor
-    public static class BlockedReason {
-        private final UUID dependencyId;
-        private final UUID sourceServiceId;
-        private final String sourceServiceName;
-        private final String reason;
-        private final String action;
     }
 
     @Getter
@@ -182,12 +163,6 @@ public class PlanningSnapshotView {
         private final boolean serviceReady;
         private final boolean blocked;
         private final int priority;
-        private final String assignmentStatus;
-        private final String confirmationStatus;
-        private final String executionStatus;
-        private final boolean canConfirm;
-        private final List<String> confirmationRequirements;
-        private final List<ServiceRequirementStatus> readinessRequirements;
         private final List<String> badges;
         private final Display display;
     }

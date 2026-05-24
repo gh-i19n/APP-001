@@ -1,8 +1,8 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanReadinessRuleType;
 import org.i19n.eventorch.modules.event.application.snapshot.PlanningSnapshotView;
-import org.i19n.eventorch.modules.event.application.snapshot.PlanningWarningSeverity;
-import org.i19n.eventorch.modules.event.application.plan.ServiceReadinessRequirementType;
+import org.i19n.eventorch.modules.event.application.snapshot.enums.PlanningWarningSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
@@ -64,13 +64,6 @@ public record PlanningSnapshotResponse(
         boolean serviceReady,
         boolean blocked,
         int priority,
-        String assignmentStatus,
-        String confirmationStatus,
-        String executionStatus,
-        boolean canConfirm,
-        List<String> confirmationRequirements,
-        List<ServiceRequirementStatus> readinessRequirements,
-        List<BlockedReason> blockedReasons,
         Display display
     ) {
         private static ServiceNode from(PlanningSnapshotView.ServiceNode node) {
@@ -84,34 +77,7 @@ public record PlanningSnapshotResponse(
                 node.isServiceReady(),
                 node.isBlocked(),
                 node.getPriority(),
-                node.getAssignmentStatus(),
-                node.getConfirmationStatus(),
-                node.getExecutionStatus(),
-                node.isCanConfirm(),
-                node.getConfirmationRequirements(),
-                node.getReadinessRequirements().stream().map(ServiceRequirementStatus::from).toList(),
-                node.getBlockedReasons().stream().map(BlockedReason::from).toList(),
                 Display.from(node.getDisplay())
-            );
-        }
-    }
-
-    public record ServiceRequirementStatus(
-        ServiceReadinessRequirementType type,
-        String label,
-        boolean satisfied,
-        String message,
-        String action
-    ) {
-        private static ServiceRequirementStatus from(
-            PlanningSnapshotView.ServiceRequirementStatus requirement
-        ) {
-            return new ServiceRequirementStatus(
-                requirement.getType(),
-                requirement.getLabel(),
-                requirement.isSatisfied(),
-                requirement.getMessage(),
-                requirement.getAction()
             );
         }
     }
@@ -227,16 +193,25 @@ public record PlanningSnapshotResponse(
     public record LockReadiness(
         boolean lockable,
         String status,
-        List<String> reasons,
+        List<LockReadinessReason> reasons,
         List<PlanningAction> requiredActions
     ) {
         private static LockReadiness from(PlanningSnapshotView.LockReadiness lockReadiness) {
             return new LockReadiness(
                 lockReadiness.isLockable(),
                 lockReadiness.getStatus(),
-                lockReadiness.getReasons(),
+                lockReadiness.getReasons().stream().map(LockReadinessReason::from).toList(),
                 lockReadiness.getRequiredActions().stream().map(PlanningAction::from).toList()
             );
+        }
+    }
+
+    public record LockReadinessReason(
+        PlanReadinessRuleType ruleType,
+        String message
+    ) {
+        private static LockReadinessReason from(PlanningSnapshotView.LockReadinessReason reason) {
+            return new LockReadinessReason(reason.getRuleType(), reason.getMessage());
         }
     }
 
@@ -254,24 +229,6 @@ public record PlanningSnapshotResponse(
                 action.getServiceId(),
                 action.getDependencyId(),
                 action.isPrimary()
-            );
-        }
-    }
-
-    public record BlockedReason(
-        UUID dependencyId,
-        UUID sourceServiceId,
-        String sourceServiceName,
-        String reason,
-        String action
-    ) {
-        private static BlockedReason from(PlanningSnapshotView.BlockedReason reason) {
-            return new BlockedReason(
-                reason.getDependencyId(),
-                reason.getSourceServiceId(),
-                reason.getSourceServiceName(),
-                reason.getReason(),
-                reason.getAction()
             );
         }
     }
@@ -311,12 +268,6 @@ public record PlanningSnapshotResponse(
         boolean serviceReady,
         boolean blocked,
         int priority,
-        String assignmentStatus,
-        String confirmationStatus,
-        String executionStatus,
-        boolean canConfirm,
-        List<String> confirmationRequirements,
-        List<ServiceRequirementStatus> readinessRequirements,
         List<String> badges,
         Display display
     ) {
@@ -328,12 +279,6 @@ public record PlanningSnapshotResponse(
                 node.isServiceReady(),
                 node.isBlocked(),
                 node.getPriority(),
-                node.getAssignmentStatus(),
-                node.getConfirmationStatus(),
-                node.getExecutionStatus(),
-                node.isCanConfirm(),
-                node.getConfirmationRequirements(),
-                node.getReadinessRequirements().stream().map(ServiceRequirementStatus::from).toList(),
                 node.getBadges(),
                 Display.from(node.getDisplay())
             );

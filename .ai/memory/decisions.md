@@ -58,3 +58,74 @@ Format:
 - **Options Considered**: Continue expanding Java regex extraction; let AI directly drive event creation; introduce a structured AI interpretation contract with backend validation.
 - **Decision**: Plan Agent now asks AI for a typed `PlanAgentInterpretation` containing intent, extracted fields, confidence, ambiguities, and suggested next action. Java remains authoritative for field validation, draft merging, missing-field readiness, service templates, and execution. Existing deterministic extraction is retained as fallback.
 - **Consequences**: The architecture can handle natural language more flexibly without letting AI mutate application state directly. Future RAG or fine-tuning can improve the interpreter contract without changing the public Plan Agent API.
+
+---
+
+- **Title**: [ADR-007] Split planning, coordination, and execution into distinct phase contexts
+- **Date**: 2026-05-23
+- **Status**: Accepted
+- **Context**: User feedback after speaking to a working event planner surfaced that Eventorch's Plan Phase is doing the jobs of all three phases at once. Concrete evidence:
+  - `PlanningSnapshotService` computes provider-assignment status, vendor confirmation gates, blocker chains, and execution status (`IN_PROGRESS`, `COMPLETED`) inside the same read that returns the plan blueprint (`server/.../snapshot/PlanningSnapshotService.java:354-503`).
+  - `ServiceReadinessRequirementType` (in the `plan/` package) lists `PROVIDER_ASSIGNED`, `SCHEDULE_SET`, `DELIVERABLES_ADDED`, `DEPENDENCIES_SATISFIED`, `SERVICE_CONFIRMED` — five rules, none of them planning concerns. The Plan cannot be locked until every service satisfies all five, which forces the planner to do coordination work inside the planning UI.
+  - `ServiceService.createService` sends a provider invitation the moment a service is created during planning (`server/.../application/ServiceService.java:62-64`), entangling vendor coordination with blueprint design.
+  - One `ServiceStatus` enum (`NOT_ASSIGNED → ASSIGNED → CONFIRMED → IN_PROGRESS → BLOCKED → COMPLETED`) is the lifecycle for a service across all three phases, so the same row carries planning intent, coordination commitment, and execution health.
+  - The frontend mirrors the leak: `_views/planning/` has 23 components (including provider badges, blocker reasons, confirmation gates); `_views/coordination/` has one stub that re-filters the same blueprint.
+  - AI is wired only into brief intake (event type, attendees, budget, location). The plan body is a hard-coded 14-service Lagos catalog applied to every event type. AI never participates in shaping the actual plan content the planner sees.
+- **Options Considered**:
+  1. Keep the unified `PlanningSnapshot` and just rename UI sections — superficial, would not unblock the coordination view or reduce planner workload before handoff.
+  2. Extract coordination into a sibling Spring module (new bounded context) in one shot — high blast radius, requires DB-level table renames and a single large migration; rejected because the project's existing slice-by-slice cadence is the safer pattern (consistent with ADR-002/004/005).
+  3. Phase-gated split via incremental slices: trim the planning snapshot first, introduce `PlannedService` as a separate aggregate, build out coordination context UI, split `ServiceStatus` into three enums, then add AI plan-synthesis last. Each slice is independently shippable and reversible.
+- **Decision**: Adopt option 3. Planning, coordination, and execution become three distinct contexts. Planning owns *design* (brief, planned services, dependency graph, plan budget, deterministic plan-only readiness). Coordination owns *commitments* (provider assignment, invitations, requirements, blockers, readiness scoring) and exposes its own snapshot service and UI surface. Execution owns *live delivery* (delivery state, health, incidents). Service lifecycle splits into three enums: `PlannedServiceState`, `CommitmentState` + `CommitmentReadiness`, `DeliveryState` + `DeliveryHealth`. The `PLANNING → COORDINATION` transition is the materialization event that turns each `PlannedService` into a `ServiceCommitment`. AI gains structured-interpreter touchpoints in each context (plan synthesis, requirement generation, change-impact analysis) with Java fallback paths and no direct DB authority, consistent with ADR-006.
+
+  **Planning-only "Lock plan" readiness rules** (the new gate, replacing today's five coordination-flavoured rules):
+  1. Event brief complete (type, date, location, attendees, budget).
+  2. At least one planned service.
+  3. Dependency graph is acyclic and every edge has a planning reason.
+  4. Planning budget set; estimated service-budget total ≤ planning budget (or planner explicitly acknowledged over-budget).
+  5. Planner approved the plan.
+
+  **Migration sequence**:
+  - **Slice 1** — Strip coordination and execution concerns out of `PlanningSnapshotService` and the planning checklist. Replace `ServiceReadinessRequirementType` with the five planning-only rules above. Remove `assignmentStatus / confirmationStatus / executionStatus / canConfirm / BlockedReason` from `PlanningSnapshotView`. Update `planning-setup-checklist.tsx`, `lock-blueprint.tsx`, `planning-overview.tsx`, `blueprint-services.tsx` to read the trimmed snapshot and drop provider-status badges from the planning Services view. No DB changes.
+  - **Slice 2** — Introduce `planned_services` and `planned_dependencies` tables and a `PlannedService` aggregate inside the planning context. Plan Engine output writes there. Locking the plan publishes `PlanApproved` and materializes one `ServiceCommitment` (today's `Service` row) per `PlannedService`. Remove auto-invitation-on-service-create from `ServiceService`.
+  - **Slice 3** — Build the real coordination context: `CoordinationSnapshotService`, coordination routes (`/coordination/services`, `/coordination/vendors`, `/coordination/readiness`), and move provider-status, blockers, confirmation gates into coordination views.
+  - **Slice 4** — DB migration to split `ServiceStatus` into `commitment_state`, `commitment_readiness`, `delivery_state`, `delivery_health` columns; backfill from current values; replace `ServiceStatusStateMachine` with three separate machines; drop the old `status` column in a follow-up migration once code is fully cut over.
+  - **Slice 5** — Add `PlanProposalService` (AI plan-synthesis touchpoint). AI returns a typed `PlanProposal` (services with rationale, dependencies, removed/added vs. template); Java validates against the template catalog, recomputes budget, validates the graph, and presents the proposal to the planner for edit/accept.
+
+  **AI placement** (per phase, all typed, all with Java fallbacks):
+  | Phase | Role | Output contract |
+  |---|---|---|
+  | Planning intake | Brief extraction | `BriefInterpretation` (today's `PlanAgentInterpretation`) |
+  | Planning synthesis | Blueprint shaping | `PlanProposal { services[], dependencies[], rationale, removed[], added[] }` |
+  | Coordination intake | Requirements per service | `RequirementChecklist { items[{label, blocking, autoFillable}] }` |
+  | Coordination change | Change-impact analysis | `ImpactReport { affectedCommitments[], rebookSuggestions[] }` |
+
+  AI must never mutate the database, be the source of truth for readiness or budget math, or sit in the critical path for state transitions.
+
+  **Slice 1 implementation notes** (added 2026-05-23, locked by user after Planner phase):
+  - **Rule 4 (budget)**: Slice 1 ships with strict semantics — `planningBudget != null && !overBudget`. No override flag. The ADR's "planner explicitly acknowledged over-budget" path moves to Slice 2 alongside the `planned_services` schema work.
+  - **Rule 5 (planner approval)**: Slice 1 has no `plannerApprovedAt` column. The lock-plan POST request body carries `approval: true` and acts as the approval gesture; the four other rules are validated synchronously inside the same request. Durable approval state (column + timestamp) moves to Slice 2.
+  - **Edge-state fields (`serviceEdges.sourceSatisfied`, `activeBlocking`)**: kept in Slice 1's snapshot contract. They depend on `CONFIRMED/IN_PROGRESS/COMPLETED` `ServiceStatus`, which is coordination-flavoured, but removing them in Slice 1 would degrade the graph view's edge styling before Slice 3 can reintroduce equivalent coordination-side rendering. Flagged for Slice 3 cleanup.
+- **Consequences**:
+  - **Pros**: Each phase has one job and one snapshot — the planner can hand off a plan as soon as the *shape* is right, not after doing all coordination work. The coordination view stops being a stub. AI gets a meaningful seat in plan synthesis without owning state. Each slice is independently shippable and reversible; Slice 1 is non-breaking from the DB's perspective.
+  - **Cons**: Five-slice migration spans multiple sprints; intermediate states will have a renamed-but-not-split `Service` table (Slices 2-4) which adds short-term cognitive load. Some existing planning regression tests will be split between planning and coordination contexts and need re-homing.
+  - **Risks**: Slice 4 (status enum split) is the only destructive DB change — must run after coordination code has consumed `commitment_state` for at least one release to allow rollback. Slice 5 depends on the AI gateway returning consistent typed proposals; the existing fallback path (current `PlanEngineService` template materialization) is preserved as the deterministic default so Slice 5 can ship dark and roll out behind a flag. The planning regression suite covering ADR-005's readiness requirements (`ServiceReadinessRequirementType`) is the most exposed test surface and will be rewritten in Slice 1.
+
+---
+
+- **Title**: [ADR-008] PlannedService aggregate with ID sharing
+- **Date**: 2026-05-23
+- **Status**: Accepted
+- **Context**: Plan Engine output needs a planning-context-only record that carries no coordination/execution concerns. The existing `Service` entity has provider, status, and delivery fields that belong to later phases. A new aggregate is needed, but maintaining parallel IDs across two tables requires a strategy.
+- **Options Considered**: 1. Separate UUID for `PlannedService`, plus an ID mapping table — full decoupling but extra join. 2. Same UUID as `Service` — simpler, no mapping table, but ID space is coupled. 3. Use `Service.id` as a foreign key on `PlannedService` — adds FK constraint and requires Service to exist first.
+- **Decision**: Use the same UUID for `PlannedService.id` as the corresponding `Service.id`. Pre-set the ID before persist (JPA's `@PrePersist` only generates when null). Both tables use independent sequences/auto-generation, so no collision. Dual-write inside the same `@Transactional`.
+- **Consequences**: Simpler cross-reference, no mapping table, no FK from `planned_services` to `services`. Re-generation must pre-load existing `PlannedService` rows to avoid duplicate-key errors on `merge`. The ID coupling means `PlannedService` cannot exist without a corresponding `Service` row — fine because the Plan Engine creates both in one transaction.
+
+---
+
+- **Title**: [ADR-009] LockPlanRequest carries transient override flag
+- **Date**: 2026-05-23
+- **Status**: Accepted
+- **Context**: The BUDGET_WITHIN_PLAN lock-readiness rule requires the planner to explicitly acknowledge when planned services exceed the planning budget. The acknowledgement must be part of the lock request itself, not a pre-existing database field — it's a transient consent gesture scoped to a single lock attempt.
+- **Options Considered**: 1. `boolean acknowledgeBudgetOverride` primitive — Jackson defaults `false` when omitted. 2. `Boolean acknowledgeBudgetOverride` with `@NotNull` — distinguishes absent from explicit false, but adds binding-time validation that's overly strict (the field is only relevant when over-budget).
+- **Decision**: Use `boolean acknowledgeBudgetOverride` (primitive). The rule `overBudget && !acknowledgeBudgetOverride` safely rejects when the field is absent (defaults `false`). After lock succeeds, persist the override to `Event.planningBudgetOverrideAcknowledged`. Snapshot reads do NOT use the override — they show the raw budget status.
+- **Consequences**: Cleaner API contract. The override flag is only meaningful during the lock call. Post-lock, the event status `COORDINATION` short-circuits lock-readiness before the budget rule is evaluated. No cross-field validation needed.

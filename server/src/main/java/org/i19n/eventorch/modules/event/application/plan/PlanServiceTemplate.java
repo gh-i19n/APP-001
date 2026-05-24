@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.application.plan;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 
@@ -10,7 +11,7 @@ import java.util.Set;
 
 @Getter
 @RequiredArgsConstructor
-class PlanServiceTemplate {
+public class PlanServiceTemplate {
 
     private final String key;
     private final String name;

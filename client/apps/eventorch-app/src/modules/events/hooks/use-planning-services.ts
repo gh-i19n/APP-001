@@ -1,4 +1,4 @@
-import { queryKeyRegistry } from '@/lib/http/query-keys';
+import { queryKeyRegistry } from '@/lib/react-query/query-keys';
 import { createServiceHooks } from '@/lib/react-query/use-service-query';
 import { dependencies } from '@/lib/tools/dependencies';
 import type { ServicesService } from '../services/services.service';

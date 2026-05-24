@@ -42,7 +42,7 @@ function completionState(snapshot: PlanningSnapshot | undefined) {
       label: "Ready to lock",
       title: "The plan is ready for handoff",
       detail:
-        "All services are ready, the service order is valid, and there are no active blockers. Lock the plan to begin coordination.",
+        "Every plan-readiness rule is satisfied. Approve and lock the plan to begin coordination.",
     };
   }
 

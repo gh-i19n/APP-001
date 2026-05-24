@@ -12,10 +12,10 @@ import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.domain.model.Service;
 import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
-import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
-import org.i19n.eventorch.shared.config.TenantContext;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceDependencyRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRepository;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayDeque;

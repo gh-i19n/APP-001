@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.risk.RiskAssessment;
 import org.i19n.eventorch.modules.event.domain.model.Service;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;

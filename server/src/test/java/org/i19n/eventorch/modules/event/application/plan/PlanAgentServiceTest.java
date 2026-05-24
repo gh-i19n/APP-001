@@ -1,5 +1,14 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanAgentIntent;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentDraft;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentExtractedFields;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentFieldConfidence;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentRecommendation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentResponse;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanningAgentGateway;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -186,6 +195,54 @@ class PlanAgentServiceTest {
     }
 
     @Test
+    @DisplayName("updates stale attendee counts and captures loose venue phrases")
+    void shouldUpdateStaleAttendeesAndCaptureLooseVenuePhrases() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of())
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse firstResponse = service.continuePlanning("Conference, 300 guests, AV", null);
+        PlanAgentResponse correctedResponse = service.continuePlanning(
+            "lets do 5000 guest on a budget of 20m",
+            firstResponse.draft()
+        );
+        PlanAgentResponse response = service.continuePlanning(
+            "oh yes, ikorodu town hall would be nice",
+            correctedResponse.draft()
+        );
+
+        assertThat(correctedResponse.draft().eventType()).isEqualTo(EventType.CONFERENCE);
+        assertThat(correctedResponse.draft().attendeeCount()).isEqualTo(5000);
+        assertThat(correctedResponse.draft().planningBudget()).isEqualByComparingTo(BigDecimal.valueOf(20_000_000));
+        assertThat(response.readyForPlan()).isTrue();
+        assertThat(response.nextQuestion()).isNull();
+        assertThat(response.draft().eventType()).isEqualTo(EventType.CONFERENCE);
+        assertThat(response.draft().attendeeCount()).isEqualTo(5000);
+        assertThat(response.draft().planningBudget()).isEqualByComparingTo(BigDecimal.valueOf(20_000_000));
+        assertThat(response.draft().location()).isEqualTo("ikorodu town hall");
+        assertThat(response.reply()).contains("enough to produce a first service plan");
+    }
+
+    @Test
+    @DisplayName("recognizes birthday party as a social event during conversation")
+    void shouldRecognizeBirthdayPartyDuringConversation() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of())
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse greetingResponse = service.continuePlanning("hello there", null);
+        PlanAgentResponse response = service.continuePlanning("it is a birthday party", greetingResponse.draft());
+
+        assertThat(response.readyForPlan()).isFalse();
+        assertThat(response.draft().eventType()).isEqualTo(EventType.OTHER);
+        assertThat(response.missingFields()).containsExactly("attendeeCount", "planningBudget", "location");
+        assertThat(response.reply()).contains("a social or custom event");
+        assertThat(response.nextQuestion()).isEqualTo("How many attendees should we plan for?");
+    }
+
+    @Test
     @DisplayName("does not treat greeting text as a location")
     void shouldNotTreatGreetingTextAsLocation() {
         StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
@@ -352,6 +409,81 @@ class PlanAgentServiceTest {
         assertThat(response.budgetNotes()).isEmpty();
         assertThat(response.missingFields())
             .containsExactly("eventType", "attendeeCount", "planningBudget", "location");
+    }
+
+    @Test
+    @DisplayName("handles experiential relaunch transcript without looping on event type or capturing a stray 'house guest' location")
+    void shouldHandleExperientialRelaunchTranscriptWithoutLooping() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of()),
+            new PlanAgentInterpretation(
+                PlanAgentIntent.UPDATE_DRAFT,
+                new PlanAgentExtractedFields(
+                    null, "house guest", null, null, null, null, List.of()
+                ),
+                new PlanAgentFieldConfidence(null, 0.95, null, null, null, null),
+                List.of(),
+                null
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        String firstMessage = "Develop a experiencial inhouse relaunch plan for guinness malt can drink , "
+            + "after planning give me a cordination and execution breakdown/plan, "
+            + "i also want a 3d model of the look and feel of the event... "
+            + "also let me know the cost implication for 500 in house guest";
+        PlanAgentResponse first = service.continuePlanning(firstMessage, null);
+        PlanAgentResponse second = service.continuePlanning("its a coperate event", first.draft());
+
+        assertThat(first.draft().eventType()).isEqualTo(EventType.PRODUCT_LAUNCH);
+        assertThat(first.draft().attendeeCount()).isEqualTo(500);
+        assertThat(first.draft().location()).isNull();
+        assertThat(first.missingFields()).doesNotContain("eventType", "attendeeCount");
+
+        assertThat(second.draft().eventType()).isEqualTo(EventType.CORPORATE_EVENT);
+        assertThat(second.draft().attendeeCount()).isEqualTo(500);
+        assertThat(second.draft().location()).isNull();
+        assertThat(second.missingFields()).doesNotContain("eventType", "attendeeCount");
+    }
+
+    @Test
+    @DisplayName("recognizes broader product-launch phrasing such as launch event and brand activation")
+    void shouldRecognizeBroaderProductLaunchPhrasing() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of())
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        assertThat(service.continuePlanning("planning an in-house launch event for 200 guests", null)
+            .draft().eventType()).isEqualTo(EventType.PRODUCT_LAUNCH);
+        assertThat(service.continuePlanning("we want a brand activation in lagos", null)
+            .draft().eventType()).isEqualTo(EventType.PRODUCT_LAUNCH);
+        assertThat(service.continuePlanning("experiential launch for our new beverage", null)
+            .draft().eventType()).isEqualTo(EventType.PRODUCT_LAUNCH);
+    }
+
+    @Test
+    @DisplayName("rejects AI-supplied location values that look like non-location phrases")
+    void shouldRejectAiHallucinatedNonLocationValues() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of()),
+            new PlanAgentInterpretation(
+                PlanAgentIntent.UPDATE_DRAFT,
+                new PlanAgentExtractedFields(
+                    null, "house guest", null, null, null, null, List.of()
+                ),
+                new PlanAgentFieldConfidence(null, 0.95, null, null, null, null),
+                List.of(),
+                null
+            )
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        PlanAgentResponse response = service.continuePlanning("its a coperate event", null);
+
+        assertThat(response.draft().eventType()).isEqualTo(EventType.CORPORATE_EVENT);
+        assertThat(response.draft().location()).isNull();
+        assertThat(response.missingFields()).contains("location");
     }
 
     @Test

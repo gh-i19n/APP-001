@@ -13,7 +13,7 @@ import org.i19n.eventorch.modules.event.interfaces.dto.DeliverableRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ServiceDeliverableResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.ServiceResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequest;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;

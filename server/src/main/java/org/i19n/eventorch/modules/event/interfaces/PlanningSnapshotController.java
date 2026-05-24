@@ -10,8 +10,9 @@ import org.i19n.eventorch.modules.event.application.snapshot.PlanningSnapshotSer
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeServiceStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateDependencyRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.LockPlanRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningSnapshotResponse;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -102,12 +103,15 @@ public class PlanningSnapshotController {
 
     @Operation(
         summary = "Lock a ready planning snapshot",
-        description = "Moves the event from planning into coordination only when the canonical "
-            + "snapshot is 100% service-ready, graph-valid, unblocked, and free of critical warnings."
+        description = "Moves the event from planning into coordination when the plan satisfies the "
+            + "five plan-readiness rules and the planner sends an explicit approval gesture."
     )
     @PostMapping("/lock")
-    public ResponseEntity<ApiResponse<PlanningSnapshotResponse>> lockPlan(@PathVariable UUID eventId) {
-        var snapshot = planningSnapshotService.lockPlan(eventId);
+    public ResponseEntity<ApiResponse<PlanningSnapshotResponse>> lockPlan(
+        @PathVariable UUID eventId,
+        @Valid @RequestBody LockPlanRequest request
+    ) {
+        var snapshot = planningSnapshotService.lockPlan(eventId, request);
         return ResponseEntity.ok(ApiResponse.success(PlanningSnapshotResponse.from(snapshot)));
     }
 }

@@ -1,9 +1,9 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
-import org.i19n.eventorch.modules.event.application.plan.PlanningAgentGateway.PlanningAgentInsight;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentIntent;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentInterpretation;
-import org.i19n.eventorch.modules.event.application.plan.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanAgentIntent;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanningAgentGateway.PlanningAgentInsight;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
 

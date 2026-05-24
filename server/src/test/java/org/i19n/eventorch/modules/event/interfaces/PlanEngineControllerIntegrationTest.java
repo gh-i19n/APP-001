@@ -10,19 +10,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.util.ArrayList;
-import java.util.List;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -38,6 +35,12 @@ class PlanEngineControllerIntegrationTest {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private org.i19n.eventorch.modules.event.infrastructure.repository.PlannedServiceRepository plannedServiceRepository;
+
+    @Autowired
+    private org.i19n.eventorch.modules.event.infrastructure.repository.PlannedDependencyRepository plannedDependencyRepository;
 
     private MockMvc mockMvc;
 
@@ -133,6 +136,12 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.length()", greaterThan(0)))
             .andExpect(jsonPath("$.data[0].budgetPlanned").value(135000));
+
+        java.util.UUID parsedEventId = java.util.UUID.fromString(eventId);
+        assertThat(plannedServiceRepository.findByEventIdOrderByCreatedAtAsc(parsedEventId))
+            .isNotEmpty();
+        assertThat(plannedDependencyRepository.findByEventId(parsedEventId))
+            .isNotEmpty();
     }
 
     @Test
@@ -225,22 +234,29 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(jsonPath("$.data.lockReadiness.status").value("NOT_READY"))
             .andExpect(jsonPath("$.data.lockReadiness.lockable").value(false))
             .andExpect(jsonPath("$.data.lockReadiness.reasons.length()", greaterThan(0)))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[*].ruleType",
+                hasItem("EVENT_BRIEF_COMPLETE")))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[*].ruleType",
+                hasItem("BUDGET_WITHIN_PLAN")))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[*].ruleType",
+                hasItem("PLANNER_APPROVED")))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[0].message", notNullValue()))
             .andExpect(jsonPath("$.data.services[0].serviceReady").exists())
-            .andExpect(jsonPath("$.data.services[0].assignmentStatus").exists())
-            .andExpect(jsonPath("$.data.services[0].confirmationStatus").exists())
-            .andExpect(jsonPath("$.data.services[0].executionStatus").exists())
-            .andExpect(jsonPath("$.data.services[0].readinessRequirements.length()").value(5))
-            .andExpect(jsonPath("$.data.services[0].readinessRequirements[0].type").value("PROVIDER_ASSIGNED"))
-            .andExpect(jsonPath("$.data.services[0].readinessRequirements[0].satisfied").value(false))
-            .andExpect(jsonPath("$.data.services[0].readinessRequirements[0].message").value("Assign a provider or service owner."))
-            .andExpect(jsonPath("$.data.services[0].blockedReasons").exists())
+            .andExpect(jsonPath("$.data.services[0].assignmentStatus").doesNotExist())
+            .andExpect(jsonPath("$.data.services[0].confirmationStatus").doesNotExist())
+            .andExpect(jsonPath("$.data.services[0].executionStatus").doesNotExist())
+            .andExpect(jsonPath("$.data.services[0].canConfirm").doesNotExist())
+            .andExpect(jsonPath("$.data.services[0].confirmationRequirements").doesNotExist())
+            .andExpect(jsonPath("$.data.services[0].readinessRequirements").doesNotExist())
+            .andExpect(jsonPath("$.data.services[0].blockedReasons").doesNotExist())
             .andExpect(jsonPath("$.data.graph.nodes[0].serviceReady").exists())
-            .andExpect(jsonPath("$.data.graph.nodes[0].readinessRequirements.length()").value(5))
+            .andExpect(jsonPath("$.data.graph.nodes[0].readinessRequirements").doesNotExist())
+            .andExpect(jsonPath("$.data.graph.nodes[0].assignmentStatus").doesNotExist())
             .andExpect(jsonPath("$.data.graph.edges[0].label").exists());
     }
 
     @Test
-    @DisplayName("refuses to lock plans that are not service-ready")
+    @DisplayName("refuses to lock plans that are not ready")
     void shouldRejectPlanLockWhenNotReady() throws Exception {
         String eventId = createEvent("Plan Lock Not Ready Event", "CORPORATE_EVENT");
 
@@ -251,45 +267,155 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
-                .with(validJwt()))
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"approval\": true}"))
             .andExpect(status().isUnprocessableEntity())
-            .andExpect(jsonPath("$.message", containsString("Plan is not ready to lock")));
+            .andExpect(jsonPath("$.message", containsString("Plan is not ready to lock")))
+            .andExpect(jsonPath("$.message", containsString("event brief")));
     }
 
     @Test
-    @DisplayName("locks plans that are service-ready, graph-valid, and unblocked")
-    void shouldLockReadyPlan() throws Exception {
-        String eventId = createEvent("Plan Lock Ready Event", "CORPORATE_EVENT");
+    @DisplayName("rejects lock requests when the approval flag is missing")
+    void shouldRejectLockRequestWithMissingApproval() throws Exception {
+        String eventId = createEvent("Plan Lock Missing Approval Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].path").value("approval"));
+    }
+
+    @Test
+    @DisplayName("rejects lock requests when the planner does not approve")
+    void shouldRejectLockRequestWhenApprovalFalse() throws Exception {
+        String eventId = createEventWithFullBrief("Plan Lock False Approval Event", "CORPORATE_EVENT");
 
         mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
                 .with(validJwt())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"attendeeCount\": 100}"))
+                .content("{\"attendeeCount\": 60, \"planningBudget\": 3000000}"))
             .andExpect(status().isOk());
 
-        String servicesResponse = mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
-                .with(validJwt()))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"approval\": false}"))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.message", containsString("Approve the plan to lock")));
+    }
 
-        for (String serviceId : jsonValues(servicesResponse, "id")) {
-            changePlanningServiceStatus(eventId, serviceId, "ASSIGNED");
-            changePlanningServiceStatus(eventId, serviceId, "CONFIRMED");
-        }
+    @Test
+    @DisplayName("locks plans that satisfy every plan-readiness rule and carry an approval gesture")
+    void shouldLockReadyPlan() throws Exception {
+        String eventId = createEventWithFullBrief("Plan Lock Ready Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 60, \"planningBudget\": 3000000}"))
+            .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
                 .with(validJwt()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.lockReadiness.status").value("READY_TO_LOCK"))
-            .andExpect(jsonPath("$.data.lockReadiness.lockable").value(true));
+            .andExpect(jsonPath("$.data.lockReadiness.status").value("NOT_READY"))
+            .andExpect(jsonPath("$.data.lockReadiness.lockable").value(false))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons.length()").value(1))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[0].ruleType").value("PLANNER_APPROVED"));
 
         mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
-                .with(validJwt()))
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"approval\": true}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.eventPlan.status").value("COORDINATION"))
-            .andExpect(jsonPath("$.data.lockReadiness.status").value("LOCKED"));
+            .andExpect(jsonPath("$.data.lockReadiness.status").value("LOCKED"))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[0].ruleType").value(nullValue()))
+            .andExpect(jsonPath("$.data.lockReadiness.reasons[0].message")
+                .value("This plan is already locked for coordination."));
+
+        mockMvc.perform(get("/api/v1/events/" + eventId)
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.plannerApprovedAt").exists())
+            .andExpect(jsonPath("$.data.planningBudgetOverrideAcknowledged").value(false));
+    }
+
+    @Test
+    @DisplayName("locks over-budget plan when planner acknowledges budget override")
+    void shouldLockOverBudgetPlanWithAcknowledgment() throws Exception {
+        String eventId = createEventWithFullBrief("Plan Lock Over Budget Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(put("/api/v1/events/" + eventId)
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "venueName": "Eko Convention Centre",
+                        "venueAddress": "Eko Hotels, Victoria Island, Lagos",
+                        "startDate": "2026-09-01",
+                        "endDate": "2026-09-01",
+                        "attendeeCount": 60,
+                        "planningBudget": 100
+                    }
+                    """))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 60, \"planningBudget\": 100}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"approval\": true, \"acknowledgeBudgetOverride\": true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.eventPlan.status").value("COORDINATION"));
+
+        mockMvc.perform(get("/api/v1/events/" + eventId)
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.plannerApprovedAt").exists())
+            .andExpect(jsonPath("$.data.planningBudgetOverrideAcknowledged").value(true));
+    }
+
+    @Test
+    @DisplayName("rejects over-budget plan without acknowledgment")
+    void shouldRejectOverBudgetPlanWithoutAcknowledgment() throws Exception {
+        String eventId = createEventWithFullBrief("Plan Lock Over Budget No Ack Event", "CORPORATE_EVENT");
+
+        mockMvc.perform(put("/api/v1/events/" + eventId)
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "venueName": "Eko Convention Centre",
+                        "venueAddress": "Eko Hotels, Victoria Island, Lagos",
+                        "startDate": "2026-09-01",
+                        "endDate": "2026-09-01",
+                        "attendeeCount": 60,
+                        "planningBudget": 100
+                    }
+                    """))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendeeCount\": 60, \"planningBudget\": 100}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/planning/lock")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"approval\": true, \"acknowledgeBudgetOverride\": false}"))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.message", containsString("budget")));
     }
 
     @Test
@@ -342,7 +468,11 @@ class PlanEngineControllerIntegrationTest {
             .getContentAsString();
         String serviceId = firstJsonValue(servicesResponse, "id");
 
-        changePlanningServiceStatus(eventId, serviceId, "ASSIGNED");
+        mockMvc.perform(patch("/api/v1/events/" + eventId + "/planning/services/" + serviceId + "/status")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ASSIGNED\"}"))
+            .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/v1/events/" + eventId + "/planning/services/" + serviceId + "/status")
                 .with(validJwt())
@@ -351,45 +481,6 @@ class PlanEngineControllerIntegrationTest {
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.message", containsString("not ready to confirm")))
             .andExpect(jsonPath("$.errors.length()", greaterThan(0)));
-    }
-
-    @Test
-    @DisplayName("lifts downstream blockers when venue readiness is confirmed")
-    void shouldLiftVenueDependencyBlockersAfterConfirmation() throws Exception {
-        String eventId = createEvent("Venue Dependency Sync Event", "CORPORATE_EVENT");
-
-        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/generate")
-                .with(validJwt())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"attendeeCount\": 90}"))
-            .andExpect(status().isOk());
-
-        String servicesResponse = mockMvc.perform(get("/api/v1/events/" + eventId + "/services")
-                .with(validJwt()))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-        String venueServiceId = firstJsonValue(servicesResponse, "id");
-
-        changePlanningServiceStatus(eventId, venueServiceId, "ASSIGNED");
-        changePlanningServiceStatus(eventId, venueServiceId, "CONFIRMED");
-
-        mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
-                .with(validJwt()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.services[?(@.id == '" + venueServiceId + "')].serviceReady")
-                .value(contains(true)))
-            .andExpect(jsonPath("$.data.graph.nodes[?(@.id == '" + venueServiceId + "')].serviceReady")
-                .value(contains(true)))
-            .andExpect(jsonPath("$.data.dependencies[?(@.sourceServiceId == '" + venueServiceId + "')].id")
-                .value(hasSize(greaterThan(0))))
-            .andExpect(jsonPath("$.data.dependencies[?(@.sourceServiceId == '" + venueServiceId + "')].sourceSatisfied")
-                .value(everyItem(is(true))))
-            .andExpect(jsonPath("$.data.dependencies[?(@.sourceServiceId == '" + venueServiceId + "')].activeBlocking")
-                .value(everyItem(is(false))))
-            .andExpect(jsonPath("$.data.services[*].blockedReasons[?(@.sourceServiceId == '" + venueServiceId + "')].sourceServiceId")
-                .value(empty()));
     }
 
     @Test
@@ -450,6 +541,29 @@ class PlanEngineControllerIntegrationTest {
         return response.substring(start, end);
     }
 
+    private String createEventWithFullBrief(String name, String eventType) throws Exception {
+        String eventId = createEvent(name, eventType);
+        String body = """
+            {
+                "venueName": "Eko Convention Centre",
+                "venueAddress": "Eko Hotels, Victoria Island, Lagos",
+                "startDate": "2026-09-01",
+                "endDate": "2026-09-01",
+                "attendeeCount": 60,
+                "planningBudget": 3000000
+            }
+            """;
+
+        mockMvc.perform(put("/api/v1/events/" + eventId)
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.venueName").value(is("Eko Convention Centre")));
+
+        return eventId;
+    }
+
     private String firstJsonValue(String response, String fieldName) {
         String token = "\"" + fieldName + "\":\"";
         int fieldIdx = response.indexOf(token);
@@ -459,56 +573,5 @@ class PlanEngineControllerIntegrationTest {
         int start = fieldIdx + token.length();
         int end = response.indexOf("\"", start);
         return response.substring(start, end);
-    }
-
-    private void changePlanningServiceStatus(String eventId, String serviceId, String newStatus) throws Exception {
-        if ("CONFIRMED".equals(newStatus)) {
-            prepareServiceForConfirmation(eventId, serviceId);
-        }
-        String body = """
-            {
-                "status": "%s"
-            }
-            """.formatted(newStatus);
-
-        mockMvc.perform(patch("/api/v1/events/" + eventId + "/planning/services/" + serviceId + "/status")
-                .with(validJwt())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isOk());
-    }
-
-    private void prepareServiceForConfirmation(String eventId, String serviceId) throws Exception {
-        String body = """
-            {
-                "scheduleStart": "2026-06-01",
-                "scheduleEnd": "2026-06-01",
-                "deliverables": [
-                    {
-                        "description": "Confirmation deliverable",
-                        "status": "NOT_STARTED"
-                    }
-                ]
-            }
-            """;
-
-        mockMvc.perform(put("/api/v1/events/" + eventId + "/services/" + serviceId)
-                .with(validJwt())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isOk());
-    }
-
-    private List<String> jsonValues(String response, String fieldName) {
-        Pattern pattern = Pattern.compile("\"" + fieldName + "\":\"([^\"]+)\"");
-        Matcher matcher = pattern.matcher(response);
-        List<String> values = new ArrayList<>();
-        while (matcher.find()) {
-            values.add(matcher.group(1));
-        }
-        if (values.isEmpty()) {
-            throw new IllegalStateException("Could not find '" + fieldName + "' in response: " + response);
-        }
-        return values;
     }
 }

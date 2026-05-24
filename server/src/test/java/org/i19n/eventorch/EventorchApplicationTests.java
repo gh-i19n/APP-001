@@ -1,7 +1,7 @@
 package org.i19n.eventorch;
 
 import org.junit.jupiter.api.Test;
-import org.i19n.eventorch.modules.event.application.plan.PlanningAgentGateway;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanningAgentGateway;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 

@@ -6,6 +6,10 @@ import { InsightPanel } from '../../components/insight-panel';
 import { ServiceCard } from '../../components/service-card';
 import { useParams } from 'next/navigation';
 
+export { CoordinationServicesView } from './services-view';
+export { CoordinationVendorsView } from './vendors-view';
+export { CoordinationReadinessView } from './readiness-view';
+
 export function CoordinationView() {
   const params = useParams<{ eventId?: string }>();
 

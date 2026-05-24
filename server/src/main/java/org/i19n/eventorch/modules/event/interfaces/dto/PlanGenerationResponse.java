@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.application.plan.PlanGenerationResult;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanGenerationResult;
 
 import java.util.List;
 

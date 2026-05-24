@@ -7,14 +7,17 @@ import { Progress } from "@eventorch/ui/components/progress";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
-import type { EventBlueprint } from "../../types/orchestration";
-import type { PlanningSnapshot } from "../../types/planning-snapshot";
+import type {
+  PlanReadinessRuleType,
+  PlanningSnapshot,
+  PlanningSnapshotLockReadinessReason,
+} from "../../types/planning-snapshot";
 import { formatCurrency } from "../orchestration-dashboard/helpers";
 
 type ChecklistStatus = "complete" | "pending" | "attention" | "checking" | "skipped";
 
 export interface PlanningChecklistItem {
-  readonly id: string;
+  readonly id: PlanReadinessRuleType;
   readonly label: string;
   readonly detail: string;
   readonly status: ChecklistStatus;
@@ -22,7 +25,6 @@ export interface PlanningChecklistItem {
 }
 
 interface ChecklistSource {
-  readonly blueprint: EventBlueprint;
   readonly basePath: string;
   readonly snapshot?: PlanningSnapshot;
   readonly isSnapshotLoading: boolean;
@@ -70,182 +72,193 @@ const statusMeta: Record<
   },
 };
 
-const hasEventBasics = (blueprint: EventBlueprint): boolean =>
-  Boolean(blueprint.name.trim()) &&
-  !blueprint.fallbackFields.includes("dateRange") &&
-  !blueprint.fallbackFields.includes("venue");
+const ruleLabels: Record<PlanReadinessRuleType, string> = {
+  EVENT_BRIEF_COMPLETE: "Event brief",
+  AT_LEAST_ONE_PLANNED_SERVICE: "Planned services",
+  DEPENDENCY_GRAPH_VALID: "Service order",
+  BUDGET_WITHIN_PLAN: "Budget fit",
+  PLANNER_APPROVED: "Planner approval",
+};
 
-function plural(count: number, singular: string, pluralValue = `${singular}s`) {
-  return count === 1 ? singular : pluralValue;
+const ruleHref = (
+  basePath: string,
+  rule: PlanReadinessRuleType,
+): string => {
+  if (rule === "EVENT_BRIEF_COMPLETE") return basePath;
+  if (rule === "AT_LEAST_ONE_PLANNED_SERVICE") return `${basePath}/services`;
+  if (rule === "DEPENDENCY_GRAPH_VALID") return `${basePath}/dependencies`;
+  if (rule === "BUDGET_WITHIN_PLAN") return `${basePath}/budget`;
+  return `${basePath}/lock`;
+};
+
+function reasonFor(
+  snapshot: PlanningSnapshot | undefined,
+  rule: PlanReadinessRuleType,
+): PlanningSnapshotLockReadinessReason | undefined {
+  return snapshot?.lockReadiness.reasons.find(
+    (reason) => reason.ruleType === rule,
+  );
 }
 
-function serviceActionCount(snapshot: PlanningSnapshot | undefined) {
-  return snapshot?.services.filter((service) => !service.serviceReady).length ?? 0;
-}
-
-function firstPlannerReason(snapshot: PlanningSnapshot | undefined) {
-  return snapshot?.lockReadiness.reasons[0] ?? null;
-}
-
-function plannerReasonText(reason: string | null) {
-  if (!reason) return null;
-  return reason
-    .replace("planner action", "planner decision")
-    .replace("service dependency graph", "service order")
-    .replace("dependency graph", "service order")
-    .replace("graph", "service order")
-    .replace("blocked", "held up");
+function missingBriefFields(snapshot: PlanningSnapshot | undefined): string[] {
+  const missing: string[] = [];
+  const eventPlan = snapshot?.eventPlan;
+  if (!eventPlan) return missing;
+  if (!eventPlan.eventType) missing.push("event type");
+  if (eventPlan.attendeeCount == null) missing.push("attendees");
+  if (eventPlan.planningBudget == null) missing.push("planning budget");
+  return missing;
 }
 
 export function createPlanningChecklistItems({
-  blueprint,
   basePath,
   snapshot,
   isSnapshotLoading,
   isSnapshotError,
 }: ChecklistSource): readonly PlanningChecklistItem[] {
-  const basicsReady = hasEventBasics(blueprint);
+  const isLocked = snapshot?.lockReadiness.status === "LOCKED";
   const totalServices = snapshot?.readiness.totalServices ?? 0;
-  const readyServices = snapshot?.readiness.serviceReadyServices ?? 0;
-  const servicesNeedingAction = serviceActionCount(snapshot);
-  const activeBlockers = snapshot?.readiness.blockedServices ?? 0;
   const serviceOrderValid = snapshot?.readiness.graphValid ?? false;
-  const hasServiceOrder = (snapshot?.dependencies.length ?? 0) > 0;
-  const firstReason = plannerReasonText(firstPlannerReason(snapshot));
+  const dependencyCount = snapshot?.dependencies.length ?? 0;
   const budgetStatus = snapshot?.budgetStatus;
+
+  const briefReason = reasonFor(snapshot, "EVENT_BRIEF_COMPLETE");
+  const servicesReason = reasonFor(snapshot, "AT_LEAST_ONE_PLANNED_SERVICE");
+  const graphReason = reasonFor(snapshot, "DEPENDENCY_GRAPH_VALID");
+  const budgetReason = reasonFor(snapshot, "BUDGET_WITHIN_PLAN");
+
+  const errorOrLoading = (
+    error: ChecklistStatus,
+    loading: ChecklistStatus,
+    next: ChecklistStatus,
+  ): ChecklistStatus => {
+    if (isSnapshotError) return error;
+    if (isSnapshotLoading) return loading;
+    return next;
+  };
+
+  const briefMissing = missingBriefFields(snapshot);
+  const briefDetail = isSnapshotError
+    ? "The event brief could not be checked."
+    : isSnapshotLoading
+      ? "Checking the event brief."
+      : briefReason
+        ? briefMissing.length > 0
+          ? `Add the missing details: ${briefMissing.join(", ")}.`
+          : briefReason.message
+        : "Event brief is complete.";
+
+  const servicesDetail = isSnapshotError
+    ? "Planned services could not be checked."
+    : isSnapshotLoading
+      ? "Checking planned services."
+      : servicesReason
+        ? servicesReason.message
+        : `${totalServices} planned ${totalServices === 1 ? "service" : "services"}.`;
+
+  const graphDetail = isSnapshotError
+    ? "The service order could not be checked."
+    : isSnapshotLoading
+      ? "Checking the dependency graph."
+      : totalServices < 2 && dependencyCount === 0
+        ? "Service order is not needed until the plan has more than one service."
+        : graphReason
+          ? graphReason.message
+          : "Dependency graph is acyclic and every edge has a reason.";
+
+  const budgetDetail = isSnapshotError
+    ? "Budget fit could not be checked."
+    : isSnapshotLoading
+      ? "Checking the planning budget."
+      : budgetStatus?.planningBudget == null
+        ? "Set a planning budget before locking."
+        : budgetStatus.overBudget
+          ? `Planned services exceed budget by ${formatCurrency(budgetStatus.overBudgetAmount)}. Acknowledge the override from the lock view.`
+          : "Planned spend fits inside the planning budget.";
+
+  const approvalDetail = isSnapshotError
+    ? "Planner approval state could not be checked."
+    : isSnapshotLoading
+      ? "Checking planner approval."
+      : isLocked
+        ? "Plan is locked. Approval recorded."
+        : "Approve the plan from the lock view to finalize handoff.";
+
+  const briefStatus: ChecklistStatus = errorOrLoading(
+    "attention",
+    "checking",
+    briefReason ? "attention" : "complete",
+  );
+
+  const servicesStatus: ChecklistStatus = errorOrLoading(
+    "attention",
+    "checking",
+    servicesReason ? "pending" : "complete",
+  );
+
+  const graphStatus: ChecklistStatus = errorOrLoading(
+    "attention",
+    "checking",
+    totalServices < 2 && dependencyCount === 0
+      ? "skipped"
+      : graphReason
+        ? !serviceOrderValid
+          ? "attention"
+          : "pending"
+        : "complete",
+  );
+
+  const budgetStatusValue: ChecklistStatus = errorOrLoading(
+    "attention",
+    "checking",
+    budgetReason
+      ? budgetStatus?.overBudget
+        ? "attention"
+        : "pending"
+      : "complete",
+  );
+
+  const approvalStatus: ChecklistStatus = errorOrLoading(
+    "attention",
+    "checking",
+    isLocked ? "complete" : "pending",
+  );
 
   return [
     {
-      id: "event-details",
-      label: "Event details",
-      detail: basicsReady
-        ? "The event name, date, and venue are in place."
-        : "Add the missing date or venue details before the plan can move forward.",
-      status: basicsReady ? "complete" : "pending",
-      href: basePath,
+      id: "EVENT_BRIEF_COMPLETE",
+      label: ruleLabels.EVENT_BRIEF_COMPLETE,
+      detail: briefDetail,
+      status: briefStatus,
+      href: ruleHref(basePath, "EVENT_BRIEF_COMPLETE"),
     },
     {
-      id: "service-plan",
-      label: "Service plan",
-      detail: isSnapshotError
-        ? "The service plan could not be checked."
-        : isSnapshotLoading
-          ? "Checking the services in this plan."
-          : totalServices > 0
-            ? `${totalServices} ${plural(totalServices, "service")} in this plan.`
-            : "Add the services needed for this event.",
-      status: isSnapshotError
-        ? "attention"
-        : isSnapshotLoading
-          ? "checking"
-          : totalServices > 0
-            ? "complete"
-            : "pending",
-      href: `${basePath}/services`,
+      id: "AT_LEAST_ONE_PLANNED_SERVICE",
+      label: ruleLabels.AT_LEAST_ONE_PLANNED_SERVICE,
+      detail: servicesDetail,
+      status: servicesStatus,
+      href: ruleHref(basePath, "AT_LEAST_ONE_PLANNED_SERVICE"),
     },
     {
-      id: "service-readiness",
-      label: "Service readiness",
-      detail: isSnapshotError
-        ? "Service readiness could not be checked."
-        : isSnapshotLoading
-          ? "Checking which services are ready."
-          : totalServices === 0
-            ? "Add services before readiness can be checked."
-            : servicesNeedingAction === 0
-              ? "Every service is ready for coordination."
-              : `${readyServices}/${totalServices} ready. ${servicesNeedingAction} ${plural(
-                  servicesNeedingAction,
-                  "service",
-                )} still need a planner decision.`,
-      status: isSnapshotError
-        ? "attention"
-        : isSnapshotLoading
-          ? "checking"
-          : totalServices === 0
-            ? "pending"
-            : servicesNeedingAction === 0
-              ? "complete"
-              : "attention",
-      href: `${basePath}/services`,
+      id: "DEPENDENCY_GRAPH_VALID",
+      label: ruleLabels.DEPENDENCY_GRAPH_VALID,
+      detail: graphDetail,
+      status: graphStatus,
+      href: ruleHref(basePath, "DEPENDENCY_GRAPH_VALID"),
     },
     {
-      id: "service-order",
-      label: "Service order",
-      detail: isSnapshotError
-        ? "The service order could not be checked."
-        : isSnapshotLoading
-          ? "Checking what has to be ready first."
-          : totalServices < 2
-            ? "Service order is not needed until the plan has more than one service."
-            : !serviceOrderValid
-              ? "The service order has a loop. Adjust one connection before moving forward."
-              : activeBlockers > 0
-                ? `${activeBlockers} ${plural(activeBlockers, "service")} still held up by another service.`
-                : hasServiceOrder
-                  ? "Service order is clear. Nothing is currently holding progress."
-                  : "Connect services that must happen in a specific order.",
-      status: isSnapshotError
-        ? "attention"
-        : isSnapshotLoading
-          ? "checking"
-          : totalServices < 2
-            ? "skipped"
-            : !serviceOrderValid || activeBlockers > 0
-              ? "attention"
-              : hasServiceOrder
-                ? "complete"
-                : "pending",
-      href: `${basePath}/dependencies`,
+      id: "BUDGET_WITHIN_PLAN",
+      label: ruleLabels.BUDGET_WITHIN_PLAN,
+      detail: budgetDetail,
+      status: budgetStatusValue,
+      href: ruleHref(basePath, "BUDGET_WITHIN_PLAN"),
     },
     {
-      id: "budget-fit",
-      label: "Budget fit",
-      detail: isSnapshotError
-        ? "Budget fit could not be checked."
-        : isSnapshotLoading
-          ? "Checking planned service budgets."
-          : !budgetStatus
-            ? "Budget status has not loaded yet."
-          : budgetStatus?.planningBudget === null
-            ? "Set a planning budget before handoff."
-            : budgetStatus?.overBudget
-              ? `Planned services exceed budget by ${formatCurrency(
-                  budgetStatus.overBudgetAmount,
-                )}.`
-              : "Planned service budgets fit inside the planning budget.",
-      status: isSnapshotError
-        ? "attention"
-        : isSnapshotLoading
-          ? "checking"
-          : !budgetStatus
-            ? "pending"
-          : budgetStatus?.planningBudget === null || budgetStatus?.overBudget
-            ? "attention"
-            : "complete",
-      href: `${basePath}/budget`,
-    },
-    {
-      id: "coordination-readiness",
-      label: "Ready for coordination",
-      detail: isSnapshotError
-        ? "Readiness could not be checked."
-        : isSnapshotLoading
-          ? "Checking whether this plan is ready for coordination."
-          : snapshot?.lockReadiness.status === "LOCKED"
-            ? "This plan has already moved to coordination."
-            : snapshot?.lockReadiness.lockable
-              ? "This plan is ready to hand over for coordination."
-              : firstReason ?? "Finish the open planner decisions before handover.",
-      status: isSnapshotError
-        ? "attention"
-        : isSnapshotLoading
-          ? "checking"
-          : snapshot?.lockReadiness.status === "LOCKED" ||
-              snapshot?.lockReadiness.lockable
-            ? "complete"
-            : "pending",
-      href: `${basePath}/graph`,
+      id: "PLANNER_APPROVED",
+      label: ruleLabels.PLANNER_APPROVED,
+      detail: approvalDetail,
+      status: approvalStatus,
+      href: ruleHref(basePath, "PLANNER_APPROVED"),
     },
   ];
 }
@@ -293,7 +306,7 @@ export function PlanningSetupChecklist({
             <p className="mt-1 text-sm text-muted-foreground">
               {primaryAction
                 ? `Next: ${primaryAction.label.toLowerCase()}.`
-                : "This plan is ready for coordination."}
+                : "This plan is ready to lock."}
             </p>
           </div>
           <Badge className="px-3 py-1" variant={headerVariant}>

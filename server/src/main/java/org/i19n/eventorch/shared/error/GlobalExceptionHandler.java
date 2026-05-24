@@ -15,8 +15,8 @@ import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionExcept
 import org.i19n.eventorch.modules.invitation.domain.exception.InvalidInvitationTransitionException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyRespondedException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
-import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
-import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
+import org.i19n.eventorch.modules.organization.application.exception.DuplicateEmailException;
+import org.i19n.eventorch.modules.provider.application.exception.ProviderNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -30,18 +30,6 @@ import java.util.List;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
-
-    @ExceptionHandler(InvariantViolationException.class)
-    public ResponseEntity<ErrorResponse> handleInvariantViolation(InvariantViolationException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), List.of(
-            ErrorResponse.ErrorDetail.builder()
-                                     .code("INVARIANT_VIOLATION")
-                                     .invariant(exception.getInvariant())
-                                     .detail(exception.getMessage())
-                                     .path(exception.getPath() != null ? exception.getPath() : "")
-                                     .build()
-                                                                                     ));
-    }
 
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateEmail(DuplicateEmailException exception) {

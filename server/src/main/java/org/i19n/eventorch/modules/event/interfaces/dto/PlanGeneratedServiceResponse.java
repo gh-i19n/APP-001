@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.application.plan.PlanGeneratedService;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanGeneratedService;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 
 import java.math.BigDecimal;

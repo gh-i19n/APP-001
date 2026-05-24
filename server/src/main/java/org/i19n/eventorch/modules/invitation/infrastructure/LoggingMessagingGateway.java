@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.invitation.infrastructure;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.invitation.domain.enums.MessagingChannel;
 import org.i19n.eventorch.modules.invitation.domain.port.MessagingGateway;
-import org.i19n.eventorch.modules.invitation.domain.model.OutboundInvitationMessage;
+import org.i19n.eventorch.modules.invitation.domain.valueobject.OutboundInvitationMessage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;

@@ -15,15 +15,15 @@ import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
 import org.i19n.eventorch.modules.event.domain.model.ServiceDeliverable;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceStatus;
 import org.i19n.eventorch.modules.event.domain.stateMachine.ServiceStatusStateMachine;
-import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceDeliverableRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceDeliverableRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceDependencyRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRepository;
 import org.i19n.eventorch.modules.invitation.application.ProviderInvitationService;
-import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
+import org.i19n.eventorch.modules.provider.application.exception.ProviderNotFoundException;
 import org.i19n.eventorch.modules.provider.domain.model.Provider;
-import org.i19n.eventorch.modules.provider.infrastructure.ProviderRepository;
-import org.i19n.eventorch.shared.config.TenantContext;
+import org.i19n.eventorch.modules.provider.infrastructure.repository.ProviderRepository;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -57,10 +57,6 @@ public class ServiceService {
 
         if (command.getDeliverables() != null && !command.getDeliverables().isEmpty()) {
             deliverableRepository.saveAll(buildDeliverables(saved.getId(), command.getDeliverables()));
-        }
-
-        if (saved.getProviderId() != null) {
-            sendInviteForAttachedProvider(saved, event);
         }
 
         recalculateEventCounters(eventId);

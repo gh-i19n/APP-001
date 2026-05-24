@@ -1,5 +1,5 @@
-import { PlanAgentIntakeView } from '@/modules/events';
+import { EventIntakeView } from '@/modules/events';
 
 export default function HomePage() {
-  return <PlanAgentIntakeView />;
+  return <EventIntakeView />;
 }

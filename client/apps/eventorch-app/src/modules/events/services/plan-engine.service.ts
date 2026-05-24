@@ -68,6 +68,59 @@ export interface PlanGeneratedDependencyApiItem {
   readonly created: boolean;
 }
 
+export interface BriefInterpretation {
+  readonly eventName: string | null;
+  readonly eventType: EventType | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly venueName: string | null;
+  readonly venueAddress: string | null;
+  readonly attendeeCount: number | null;
+  readonly planningBudget: number | null;
+  readonly timezone: string | null;
+  readonly description: string | null;
+  readonly agendaItems: readonly string[];
+  readonly tasks: readonly string[];
+  readonly mentionedServices: readonly string[];
+  readonly rawBrief: string;
+}
+
+export interface ProposedServiceItem {
+  readonly name: string;
+  readonly timing: ServiceTiming;
+  readonly budgetEstimate: number | null;
+  readonly scheduleStart: string | null;
+  readonly scheduleEnd: string | null;
+  readonly notes: string | null;
+  readonly sourceInBrief: string;
+}
+
+export interface ProposedDependencyItem {
+  readonly upstreamServiceName: string;
+  readonly downstreamServiceName: string;
+  readonly dependencyType: DependencyType;
+  readonly blocking: boolean;
+  readonly lagDays: number;
+  readonly reason: string;
+  readonly sourceInBrief: string;
+}
+
+export interface ProposedRiskItem {
+  readonly description: string;
+  readonly severity: string;
+  readonly mitigation: string;
+  readonly category: string;
+  readonly sourceInBrief: string;
+}
+
+export interface ProposePlanResult {
+  readonly briefData: BriefInterpretation;
+  readonly services: readonly ProposedServiceItem[];
+  readonly dependencies: readonly ProposedDependencyItem[];
+  readonly risks: readonly ProposedRiskItem[];
+  readonly missingFields: readonly string[];
+}
+
 export interface PlanGenerationApiResult {
   readonly createdServices: number;
   readonly skippedServices: number;
@@ -104,5 +157,16 @@ export class PlanEngineService {
       payload,
     );
     return unwrap(response?.data, 'Unable to generate plan.');
+  }
+
+  async propose(
+    eventId: string,
+    payload: { readonly brief: string },
+  ): Promise<ProposePlanResult> {
+    const response = await this.http.post<ApiResponse<ProposePlanResult>>(
+      `/api/v1/events/${eventId}/plan-engine/propose`,
+      payload,
+    );
+    return unwrap(response?.data, 'Unable to propose plan from brief.');
   }
 }

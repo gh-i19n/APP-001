@@ -4,9 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.exception.BlueprintReviewItemNotFoundException;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.domain.model.BlueprintReviewItem;
-import org.i19n.eventorch.modules.event.infrastructure.BlueprintReviewItemRepository;
-import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
-import org.i19n.eventorch.shared.config.TenantContext;
+import org.i19n.eventorch.modules.event.infrastructure.repository.BlueprintReviewItemRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

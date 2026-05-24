@@ -2,10 +2,10 @@ package org.i19n.eventorch.modules.event.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentResponse;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentResponse;
 import org.i19n.eventorch.modules.event.application.plan.PlanAgentService;
 import org.i19n.eventorch.modules.event.interfaces.dto.ContinuePlanAgentRequest;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

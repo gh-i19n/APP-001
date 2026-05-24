@@ -1,5 +1,4 @@
-export { Register } from './_views/register';
-export { Login } from './_views/login';
+export { AuthService } from './services/auth.service';
 export type {
   ApiResponse,
   AuthenticatedUser,

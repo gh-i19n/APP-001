@@ -1,5 +1,10 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanAgentIntent;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentExtractedFields;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentFieldConfidence;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.springframework.stereotype.Component;
 
@@ -36,6 +41,7 @@ public class PlanFallbackInterpreter {
         "\\b(?:about|around|roughly|approximately|approx\\.?|estimated|estimate(?:d)?|"
             + "thats\\s+about|that's\\s+about)?\\s*"
             + "(\\d{1,6}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*(k)?\\s+"
+            + "(?:in[-\\s]?house\\s+)?"
             + "(?:" + ATTENDEE_NOUNS + ")\\b",
         Pattern.CASE_INSENSITIVE
     );
@@ -93,12 +99,12 @@ public class PlanFallbackInterpreter {
 
     private EventType eventTypeFrom(String message) {
         String normalized = normalize(message);
-        if (normalized.contains("product launch")) return EventType.PRODUCT_LAUNCH;
+        if (matchesProductLaunchKeyword(normalized)) return EventType.PRODUCT_LAUNCH;
         if (normalized.contains("wedding")) return EventType.WEDDING;
         if (normalized.contains("conference") || normalized.contains("summit")) return EventType.CONFERENCE;
         if (normalized.contains("festival")) return EventType.FESTIVAL;
         if (normalized.contains("training") || normalized.contains("bootcamp")) return EventType.TRAINING_BOOTCAMP;
-        if (normalized.contains("corporate")) return EventType.CORPORATE_EVENT;
+        if (matchesCorporateKeyword(normalized)) return EventType.CORPORATE_EVENT;
         if (
             normalized.contains("birthday")
                 || normalized.contains("birtday")
@@ -108,6 +114,33 @@ public class PlanFallbackInterpreter {
             return EventType.OTHER;
         }
         return null;
+    }
+
+    private boolean matchesCorporateKeyword(String normalized) {
+        return normalized.contains("corporate")
+            || normalized.contains("corparate")
+            || normalized.contains("coperate")
+            || normalized.contains("corprate")
+            || normalized.contains("corproate")
+            || normalized.contains("corperate")
+            || normalized.contains("coorporate");
+    }
+
+    private boolean matchesProductLaunchKeyword(String normalized) {
+        return normalized.contains("product launch")
+            || normalized.contains("brand launch")
+            || normalized.contains("launch event")
+            || normalized.contains("launch party")
+            || normalized.contains("relaunch")
+            || normalized.contains("re-launch")
+            || normalized.contains("re launch")
+            || normalized.contains("brand activation")
+            || normalized.contains("product activation")
+            || normalized.contains("experiential launch")
+            || normalized.contains("experiencial launch")
+            || normalized.contains("inhouse launch")
+            || normalized.contains("in-house launch")
+            || normalized.contains("in house launch");
     }
 
     private PlanComplexity complexityFrom(String message) {
@@ -222,7 +255,22 @@ public class PlanFallbackInterpreter {
             Pattern.CASE_INSENSITIVE
         ).matcher(normalized);
         if (matcher.find()) {
-            return matcher.group(1).trim();
+            String candidate = matcher.group(1).trim();
+            if (isPlausibleLocation(candidate)) {
+                return candidate;
+            }
+        }
+
+        Matcher directLocationMatcher = Pattern.compile(
+            "^\\s*([A-Za-z][A-Za-z\\s'-]{1,40}?\\b(?:nigeria|state|town|city))"
+                + "(?=\\s*(?:,|\\.|$|venue\\b|town hall\\b|indoor\\b|outdoor\\b))",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(normalized);
+        if (directLocationMatcher.find()) {
+            String location = directLocationMatcher.group(1).trim();
+            if (location.length() >= 3 && isPlausibleLocation(location) && eventTypeFrom(location) == null) {
+                return location;
+            }
         }
 
         Matcher venuePhraseMatcher = Pattern.compile(
@@ -233,34 +281,49 @@ public class PlanFallbackInterpreter {
             Pattern.CASE_INSENSITIVE
         ).matcher(normalized);
         if (venuePhraseMatcher.find()) {
-            return venuePhraseMatcher.group(1).trim();
+            String candidate = venuePhraseMatcher.group(1).trim();
+            if (isPlausibleLocation(candidate)) {
+                return candidate;
+            }
         }
 
-        Matcher directLocationMatcher = Pattern.compile(
-            "^\\s*([A-Za-z][A-Za-z\\s'-]{1,40}?\\b(?:nigeria|state|town|city))"
-                + "(?=\\s*(?:,|\\.|$|venue\\b|town hall\\b|indoor\\b|outdoor\\b))",
+        Matcher looseVenueMatcher = Pattern.compile(
+            "\\b([A-Za-z][A-Za-z\\s'-]{1,60}?"
+                + "(?:hall|centre|center|hotel|venue|grounds?|arena|auditorium|church|mosque|town hall))"
+                + "(?=\\s*(?:,|\\.|$|would\\b|will\\b|is\\b|sounds\\b|should\\b|for\\b|with\\b))",
             Pattern.CASE_INSENSITIVE
         ).matcher(normalized);
-        if (!directLocationMatcher.find()) {
-            return null;
+        if (looseVenueMatcher.find()) {
+            String candidate = looseVenueMatcher.group(1).trim();
+            if (isPlausibleLocation(candidate)) {
+                return candidate;
+            }
         }
-        String location = directLocationMatcher.group(1).trim();
-        if (location.length() < 3 || isNonLocationPhrase(location) || eventTypeFrom(location) != null) {
-            return null;
-        }
-        return location;
+        return null;
     }
 
-    private boolean isNonLocationPhrase(String value) {
+    static boolean isPlausibleLocation(String value) {
+        if (value == null || value.isBlank()) return false;
+        return !isNonLocationPhrase(value) && !containsPeopleNoun(value);
+    }
+
+    private static boolean containsPeopleNoun(String value) {
+        String normalized = normalize(value);
+        return Pattern.compile("\\b(?:" + ATTENDEE_NOUNS + ")\\b").matcher(normalized).find();
+    }
+
+    private static boolean isNonLocationPhrase(String value) {
         String normalized = normalize(value).trim();
         return switch (normalized) {
             case "hi", "hello", "hey", "sup", "hello there", "good morning", "good afternoon",
-                 "good evening", "hi there", "the entire school", "entire school" -> true;
+                 "good evening", "hi there", "the entire school", "entire school",
+                 "house", "the house", "house guest", "house guests",
+                 "office", "the office", "the venue", "venue" -> true;
             default -> false;
         };
     }
 
-    private String normalize(String message) {
+    private static String normalize(String message) {
         return message == null ? "" : message.toLowerCase(Locale.ROOT);
     }
 }

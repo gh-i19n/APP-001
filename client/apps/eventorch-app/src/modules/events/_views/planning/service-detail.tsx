@@ -75,9 +75,6 @@ export function ServiceDetailView() {
       dependency.targetServiceId === serviceId,
   );
   const snapshotServices = snapshot?.services ?? [];
-  const missingRequirements =
-    snapshotService?.readinessRequirements.filter((requirement) => !requirement.satisfied) ??
-    [];
 
   return (
     <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
@@ -215,64 +212,6 @@ export function ServiceDetailView() {
               </CardContent>
             </Card>
           </div>
-
-          <Card className="rounded-lg border py-0 shadow-sm">
-            <CardContent className="p-4">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground">
-                    Readiness requirements
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Snapshot-backed checks for moving this service forward.
-                  </p>
-                </div>
-                <Badge variant={missingRequirements.length === 0 ? "success" : "warning"}>
-                  {missingRequirements.length === 0 ? "Ready" : "Action needed"}
-                </Badge>
-              </div>
-              {snapshotService?.readinessRequirements.length ? (
-                <div className="grid gap-2">
-                  {snapshotService.readinessRequirements.map((requirement) => (
-                    <div
-                      className="flex items-start gap-3 rounded border border-border px-3 py-2 text-sm"
-                      key={requirement.type}
-                    >
-                      <Icon
-                        className={
-                          requirement.satisfied
-                            ? "mt-0.5 shrink-0 text-success"
-                            : "mt-0.5 shrink-0 text-warning"
-                        }
-                        name={requirement.satisfied ? "CheckCircle2" : "AlertCircle"}
-                        size={16}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-foreground">
-                          {requirement.label}
-                        </p>
-                        {requirement.message ? (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {requirement.message}
-                          </p>
-                        ) : null}
-                      </div>
-                      <Badge
-                        className="shrink-0"
-                        variant={requirement.satisfied ? "success" : "outline"}
-                      >
-                        {requirement.satisfied ? "Met" : "Missing"}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Readiness checks are not available yet.
-                </p>
-              )}
-            </CardContent>
-          </Card>
 
           <Card className="rounded-lg border py-0 shadow-sm">
             <CardContent className="p-4">

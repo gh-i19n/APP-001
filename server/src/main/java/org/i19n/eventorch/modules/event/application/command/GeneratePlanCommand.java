@@ -2,7 +2,7 @@ package org.i19n.eventorch.modules.event.application.command;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.application.plan.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
 
 import java.math.BigDecimal;
 

@@ -19,7 +19,7 @@ import { Field, FieldSeparator } from "@eventorch/ui/components/field";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { registerSchema, type RegisterFormData } from "../../schemas";
-import { RegisterFormSchema } from "@/modules/auth";
+import { RegisterFormSchema } from "../../form-schemas";
 import { AuthShell } from "../../components/auth-shell";
 import { useRegisterMutation } from "../../services/use-auth-service";
 import { getAuthErrorMessage } from "../../services/auth-errors";

@@ -8,12 +8,12 @@ import type {
 
 export type PlanningWarningSeverity = "INFO" | "WARNING" | "CRITICAL";
 
-export type ServiceReadinessRequirementType =
-  | "PROVIDER_ASSIGNED"
-  | "SCHEDULE_SET"
-  | "DELIVERABLES_ADDED"
-  | "DEPENDENCIES_SATISFIED"
-  | "SERVICE_CONFIRMED";
+export type PlanReadinessRuleType =
+  | "EVENT_BRIEF_COMPLETE"
+  | "AT_LEAST_ONE_PLANNED_SERVICE"
+  | "DEPENDENCY_GRAPH_VALID"
+  | "BUDGET_WITHIN_PLAN"
+  | "PLANNER_APPROVED";
 
 export interface PlanningSnapshot {
   readonly eventPlan: PlanningSnapshotEventPlan;
@@ -46,22 +46,7 @@ export interface PlanningSnapshotServiceNode {
   readonly serviceReady: boolean;
   readonly blocked: boolean;
   readonly priority: number;
-  readonly assignmentStatus: "UNASSIGNED" | "ASSIGNED";
-  readonly confirmationStatus: "NOT_CONFIRMED" | "CONFIRMED";
-  readonly executionStatus: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
-  readonly canConfirm: boolean;
-  readonly confirmationRequirements: readonly string[];
-  readonly readinessRequirements: readonly PlanningSnapshotServiceRequirement[];
-  readonly blockedReasons: readonly PlanningSnapshotBlockedReason[];
   readonly display: PlanningSnapshotDisplay;
-}
-
-export interface PlanningSnapshotServiceRequirement {
-  readonly type: ServiceReadinessRequirementType;
-  readonly label: string;
-  readonly satisfied: boolean;
-  readonly message: string | null;
-  readonly action: string | null;
 }
 
 export interface PlanningSnapshotServiceEdge {
@@ -112,32 +97,29 @@ export interface PlanningSnapshotWarning {
   readonly action: string | null;
 }
 
+export interface PlanningSnapshotLockReadinessReason {
+  readonly ruleType: PlanReadinessRuleType | null;
+  readonly message: string;
+}
+
 export interface PlanningSnapshotLockReadiness {
   readonly lockable: boolean;
   readonly status: "NOT_READY" | "READY_TO_LOCK" | "LOCKED";
-  readonly reasons: readonly string[];
+  readonly reasons: readonly PlanningSnapshotLockReadinessReason[];
   readonly requiredActions: readonly PlanningSnapshotAction[];
 }
 
 export interface PlanningSnapshotAction {
-  readonly type: "REVIEW_SERVICE" | "RESOLVE_WARNING" | "REVIEW_BUDGET";
+  readonly type: PlanReadinessRuleType;
   readonly label: string;
   readonly serviceId: string | null;
   readonly dependencyId: string | null;
   readonly primary: boolean;
 }
 
-export interface PlanningSnapshotBlockedReason {
-  readonly dependencyId: string | null;
-  readonly sourceServiceId: string | null;
-  readonly sourceServiceName: string | null;
-  readonly reason: string;
-  readonly action: string;
-}
-
 export interface PlanningSnapshotDisplay {
   readonly label: string;
-  readonly tone: "success" | "warning" | "danger" | "info";
+  readonly tone: "danger" | "info";
   readonly summary: string;
   readonly action: string | null;
 }
@@ -154,12 +136,6 @@ export interface PlanningSnapshotGraphNode {
   readonly serviceReady: boolean;
   readonly blocked: boolean;
   readonly priority: number;
-  readonly assignmentStatus: "UNASSIGNED" | "ASSIGNED";
-  readonly confirmationStatus: "NOT_CONFIRMED" | "CONFIRMED";
-  readonly executionStatus: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
-  readonly canConfirm: boolean;
-  readonly confirmationRequirements: readonly string[];
-  readonly readinessRequirements: readonly PlanningSnapshotServiceRequirement[];
   readonly badges: readonly string[];
   readonly display: PlanningSnapshotDisplay;
 }
@@ -175,4 +151,9 @@ export interface PlanningSnapshotGraphEdge {
   readonly label: string;
   readonly reason: string | null;
   readonly critical: boolean;
+}
+
+export interface LockPlanRequest {
+  readonly approval: boolean;
+  readonly acknowledgeBudgetOverride: boolean;
 }

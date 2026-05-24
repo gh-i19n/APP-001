@@ -115,9 +115,6 @@ function focusServiceIds(snapshot: PlanningSnapshot, focusMode: GraphFocusMode) 
       .filter((service) => service.blocked)
       .forEach((service) => {
         ids.add(service.id);
-        service.blockedReasons.forEach((reason) => {
-          if (reason.sourceServiceId) ids.add(reason.sourceServiceId);
-        });
       });
     return ids;
   }
@@ -212,10 +209,10 @@ function connectedServicePairIds(
 
 function blockedSourceIds(snapshot: PlanningSnapshot) {
   const ids = new Set<string>();
-  snapshot.services.forEach((service) => {
-    service.blockedReasons.forEach((reason) => {
-      if (reason.sourceServiceId) ids.add(reason.sourceServiceId);
-    });
+  snapshot.dependencies.forEach((dependency) => {
+    if (dependency.activeBlocking) {
+      ids.add(dependency.sourceServiceId);
+    }
   });
   return ids;
 }
@@ -426,7 +423,7 @@ function buildNodes(
         priority: service.priority,
         incomingDependencies: waitingCount(snapshot, service.id),
         outgoingDependencies: outgoingCount(snapshot, service.id),
-        blockedReasonCount: service.blockedReasons.length,
+        blocked: service.blocked,
         focusState,
         focusLabel: focusLabelForService(service, focusState),
       },

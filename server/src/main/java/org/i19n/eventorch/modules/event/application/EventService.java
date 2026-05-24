@@ -10,10 +10,10 @@ import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateM
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
-import org.i19n.eventorch.modules.event.infrastructure.BlueprintReviewItemRepository;
-import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.BlueprintReviewItemRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventSpecification;
-import org.i19n.eventorch.shared.config.TenantContext;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.i19n.eventorch.shared.dto.SortParser;
 import org.springframework.data.domain.PageRequest;

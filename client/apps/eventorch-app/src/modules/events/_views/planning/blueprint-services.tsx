@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Card } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -106,26 +105,6 @@ export function BlueprintServicesView() {
                   const columnServices = services.filter(
                     (s) => s.timing === timing,
                   );
-                  const confirmed = columnServices.filter(
-                    (s) => s.status === "CONFIRMED",
-                  ).length;
-                  const assigned = columnServices.filter(
-                    (s) => s.status === "ASSIGNED",
-                  ).length;
-                  const awaitingProvider = columnServices.filter(
-                    (s) =>
-                      s.status === "NOT_ASSIGNED" &&
-                      (s.providerId || s.provider),
-                  ).length;
-                  const needsProvider = columnServices.filter(
-                    (s) =>
-                      s.status === "NOT_ASSIGNED" &&
-                      !s.providerId &&
-                      !s.provider,
-                  ).length;
-                  const blocked = columnServices.filter(
-                    (s) => s.status === "BLOCKED",
-                  ).length;
 
                   return (
                     <Card
@@ -155,31 +134,6 @@ export function BlueprintServicesView() {
                               services
                             </p>
                           </div>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {confirmed ? (
-                            <Badge variant="success">
-                              {confirmed} confirmed
-                            </Badge>
-                          ) : null}
-                          {assigned ? (
-                            <Badge variant="info">
-                              {assigned} provider accepted
-                            </Badge>
-                          ) : null}
-                          {awaitingProvider ? (
-                            <Badge variant="warning">
-                              {awaitingProvider} awaiting response
-                            </Badge>
-                          ) : null}
-                          {needsProvider ? (
-                            <Badge variant="outline">
-                              {needsProvider} provider needed
-                            </Badge>
-                          ) : null}
-                          {blocked ? (
-                            <Badge variant="danger">{blocked} blocked</Badge>
-                          ) : null}
                         </div>
                       </header>
                       <div className="mt-4 grid gap-3">

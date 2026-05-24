@@ -60,6 +60,7 @@ type PanelSelection =
   | { readonly type: "dependency"; readonly id: string };
 
 type DisplayTone = PlanningSnapshot["services"][number]["display"]["tone"];
+type ReviewTone = DisplayTone | "warning" | "success";
 type ServiceStatusAction = {
   readonly status: ServiceStatus;
   readonly label: string;
@@ -70,7 +71,7 @@ type ReviewQueueItem = {
   readonly id: string;
   readonly label: string;
   readonly action: string;
-  readonly tone: DisplayTone;
+  readonly tone: ReviewTone;
   readonly href?: string;
 };
 type MobileView = "review" | "graph";
@@ -147,7 +148,7 @@ function warningVariant(warning: PlanningSnapshotWarning) {
   return "info";
 }
 
-function displayVariant(tone: DisplayTone) {
+function displayVariant(tone: DisplayTone | "warning" | "success") {
   if (tone === "danger") return "danger";
   if (tone === "warning") return "warning";
   if (tone === "info") return "info";
@@ -158,15 +159,6 @@ function serviceStatusActions(
   service: PlanningSnapshot["services"][number],
 ): readonly ServiceStatusAction[] {
   const actions: ServiceStatusAction[] = [];
-
-  if (service.canConfirm) {
-    actions.push({
-      status: "CONFIRMED",
-      label: "Confirm",
-      icon: "CheckCircle2",
-      variant: "primary",
-    });
-  }
 
   if (service.status === "CONFIRMED") {
     actions.push({
@@ -413,8 +405,10 @@ function LockReadinessPanel({
         <div className="border-t border-border bg-card p-3 text-xs">
           <p className="font-semibold text-foreground">Before locking</p>
           <div className="mt-2 space-y-1 text-muted-foreground">
-            {readiness.reasons.map((reason) => (
-              <p key={reason}>{reason}</p>
+            {readiness.reasons.map((reason, index) => (
+              <p key={`${reason.ruleType ?? "general"}-${index}`}>
+                {reason.message}
+              </p>
             ))}
           </div>
         </div>
@@ -425,9 +419,7 @@ function LockReadinessPanel({
           <p className="font-semibold text-foreground">Next actions</p>
           <div className="mt-2 space-y-1 text-muted-foreground">
             {readiness.requiredActions.slice(0, 4).map((action) => (
-              <p key={`${action.type}-${action.serviceId ?? action.dependencyId ?? action.label}`}>
-                {action.label}
-              </p>
+              <p key={`${action.type}-${action.label}`}>{action.label}</p>
             ))}
           </div>
         </div>
@@ -569,18 +561,6 @@ function SnapshotPanel({
                     {service.display.label}
                   </Badge>
                 </div>
-                {service.blockedReasons.length > 0 ? (
-                  <div className="mt-3 space-y-1 border border-border bg-muted/30 p-2 text-[0.7rem]">
-                    {service.blockedReasons.map((reason) => (
-                      <p
-                        className="text-muted-foreground"
-                        key={`${service.id}-${reason.dependencyId ?? reason.reason}`}
-                      >
-                        {reason.reason} Resolve: {reason.action}
-                      </p>
-                    ))}
-                  </div>
-                ) : null}
               </Link>
             ))}
           </div>
@@ -606,9 +586,6 @@ function ServiceInsightPanel({
   readonly service: PlanningSnapshot["services"][number];
   readonly snapshot: PlanningSnapshot;
 }) {
-  const missingRequirements = service.readinessRequirements.filter(
-    (requirement) => !requirement.satisfied,
-  );
   const statusActions = readOnly ? [] : serviceStatusActions(service);
 
   const waitingFor = snapshot.dependencies
@@ -681,18 +658,6 @@ function ServiceInsightPanel({
               </p>
             </div>
           ) : null}
-          {service.confirmationRequirements.length > 0 ? (
-            <div className="mt-3 border rounded-lg border-border bg-warning-50 p-3 text-xs text-warning">
-              <p className="font-semibold">Before confirmation</p>
-              <ul className="mt-2 space-y-1">
-                {service.confirmationRequirements.map((requirement) => (
-                  <li key={`${service.id}-${requirement}`}>
-                    {requirement}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Button asChild size="sm" variant="outline">
               <Link
@@ -733,79 +698,6 @@ function ServiceInsightPanel({
             </div>
           ) : null}
         </section>
-
-        <section className="border-b border-border">
-          <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <h3 className="text-xs font-semibold uppercase text-foreground">
-                Readiness requirements
-              </h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {missingRequirements.length > 0
-                  ? `${missingRequirements.length} requirement${
-                      missingRequirements.length === 1 ? "" : "s"
-                    } still needs planner action.`
-                  : "Every readiness requirement is currently satisfied."}
-              </p>
-            </div>
-            <Badge
-              variant={missingRequirements.length > 0 ? "warning" : "success"}
-            >
-              {service.readinessRequirements.length - missingRequirements.length}
-              /{service.readinessRequirements.length}
-            </Badge>
-          </div>
-          <div>
-            {service.readinessRequirements.map((requirement) => (
-              <div
-                className="border-t border-border bg-card p-3 text-xs"
-                key={`${service.id}-${requirement.type}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">
-                      {requirement.label}
-                    </p>
-                    {requirement.message ? (
-                      <p className="mt-1 text-muted-foreground">
-                        {requirement.message}
-                      </p>
-                    ) : null}
-                    {requirement.action ? (
-                      <p className="mt-2 font-semibold text-foreground">
-                        Resolve: {requirement.action}
-                      </p>
-                    ) : null}
-                  </div>
-                  <Badge
-                    variant={requirement.satisfied ? "success" : "warning"}
-                  >
-                    {requirement.satisfied ? "Ready" : "Needed"}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {service.blockedReasons.length > 0 ? (
-          <section className="border-b border-border">
-            <h3 className="px-4 py-3 text-xs font-semibold uppercase text-foreground">
-              Why this is blocked
-            </h3>
-            {service.blockedReasons.map((reason) => (
-              <div
-                className="border-t border-border bg-card p-3 text-xs"
-                key={`${service.id}-${reason.dependencyId ?? reason.reason}`}
-              >
-                <p className="text-muted-foreground">{reason.reason}</p>
-                <p className="mt-2 font-semibold text-foreground">
-                  Resolve: {reason.action}
-                </p>
-              </div>
-            ))}
-          </section>
-        ) : null}
 
         <section>
           <div className="border-b border-border bg-card p-3">
@@ -1271,7 +1163,7 @@ export function GraphView({ mode }: GraphViewProperties) {
     [eventId, isPlanLocked, removeDependencyMutation],
   );
   const handleLockPlan = useCallback(() => {
-    lockPlanMutation.mutate({ eventId });
+    lockPlanMutation.mutate({ eventId, approval: true, acknowledgeBudgetOverride: false });
   }, [eventId, lockPlanMutation]);
   const handleChangeServiceStatus = useCallback(
     (serviceId: string, status: ServiceStatus) => {

@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.BlueprintReviewService;
 import org.i19n.eventorch.modules.event.interfaces.dto.ReviewItemResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateReviewItemRequest;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;

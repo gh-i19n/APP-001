@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
-import org.i19n.eventorch.modules.event.application.plan.PlanningAgentGateway;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanningAgentGateway;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 

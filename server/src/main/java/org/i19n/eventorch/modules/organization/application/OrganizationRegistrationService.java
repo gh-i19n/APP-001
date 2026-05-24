@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.organization.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.organization.application.exception.DuplicateEmailException;
 import org.i19n.eventorch.modules.organization.application.result.AuthenticationResult;
 import org.i19n.eventorch.modules.organization.domain.model.Organization;
 import org.i19n.eventorch.modules.organization.domain.model.User;

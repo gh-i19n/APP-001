@@ -1,6 +1,14 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanAgentIntent;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentDraft;
+import org.i19n.eventorch.modules.event.application.plan.model.EventTypeDefinition;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentRecommendation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentResponse;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanningAgentGateway;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.springframework.stereotype.Service;
@@ -216,7 +224,7 @@ public class PlanAgentService {
             case TRAINING_BOOTCAMP -> "a training bootcamp";
             case PRODUCT_LAUNCH -> "a product launch";
             case INTERNAL_OPS -> "an internal operations event";
-            case OTHER -> "a general event";
+            case OTHER -> "a social or custom event";
         };
     }
 

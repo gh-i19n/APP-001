@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.invitation.domain.port;
 
 import org.i19n.eventorch.modules.invitation.domain.enums.MessagingChannel;
-import org.i19n.eventorch.modules.invitation.domain.model.OutboundInvitationMessage;
+import org.i19n.eventorch.modules.invitation.domain.valueobject.OutboundInvitationMessage;
 
 /**
  * Outbound port. Implementations live in {@code infrastructure/} and are selected

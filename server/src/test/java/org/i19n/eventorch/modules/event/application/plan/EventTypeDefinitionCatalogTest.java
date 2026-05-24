@@ -1,5 +1,7 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.EventTypeDefinition;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,16 +21,9 @@ class EventTypeDefinitionCatalogTest {
         assertThat(definition.getEventType()).isEqualTo(EventType.CORPORATE_EVENT);
         assertThat(definition.getLabel()).isEqualTo("Corporate event");
         assertThat(definition.getSummary()).contains("Venue readiness");
+        assertThat(definition.getDefaultAttendeeCount()).isPositive();
+        assertThat(definition.getDefaultPlanningBudget()).isNotNull();
         assertThat(definition.getReadinessExpectations()).hasSize(3);
-        assertThat(definition.getServiceReadinessRequirements())
-            .extracting(ServiceReadinessRequirement::getType)
-            .containsExactly(
-                ServiceReadinessRequirementType.PROVIDER_ASSIGNED,
-                ServiceReadinessRequirementType.SCHEDULE_SET,
-                ServiceReadinessRequirementType.DELIVERABLES_ADDED,
-                ServiceReadinessRequirementType.DEPENDENCIES_SATISFIED,
-                ServiceReadinessRequirementType.SERVICE_CONFIRMED
-            );
         assertThat(definition.requiredServiceCount()).isGreaterThan(0);
         assertThat(definition.defaultDependencyCount()).isGreaterThan(0);
     }

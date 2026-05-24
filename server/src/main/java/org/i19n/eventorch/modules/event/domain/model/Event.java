@@ -18,6 +18,7 @@ import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateM
 import org.i19n.eventorch.shared.domain.TenantAwareEntity;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -75,6 +76,12 @@ public class Event extends TenantAwareEntity {
 
     @Column(name = "blocked_services", nullable = false)
     private int blockedServices = 0;
+
+    @Column(name = "planner_approved_at")
+    private Instant plannerApprovedAt;
+
+    @Column(name = "planning_budget_override_acknowledged", nullable = false)
+    private boolean planningBudgetOverrideAcknowledged = false;
 
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;

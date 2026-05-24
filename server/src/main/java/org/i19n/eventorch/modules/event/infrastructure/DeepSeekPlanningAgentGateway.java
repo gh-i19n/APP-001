@@ -2,14 +2,22 @@ package org.i19n.eventorch.modules.event.infrastructure;
 
 import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentExtractedFields;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentFieldConfidence;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentIntent;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentInterpretation;
-import org.i19n.eventorch.modules.event.application.plan.PlanAgentRecommendation;
-import org.i19n.eventorch.modules.event.application.plan.PlanComplexity;
-import org.i19n.eventorch.modules.event.application.plan.PlanningAgentGateway;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanAgentIntent;
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.BriefInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentExtractedFields;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentFieldConfidence;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentRecommendation;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanProposal;
+import org.i19n.eventorch.modules.event.application.plan.model.ProposedDependency;
+import org.i19n.eventorch.modules.event.application.plan.model.ProposedRisk;
+import org.i19n.eventorch.modules.event.application.plan.model.ProposedService;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanningAgentGateway;
+import org.i19n.eventorch.modules.event.application.plan.port.PlanProposalGateway;
+import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -31,7 +39,7 @@ import java.util.List;
 @Component
 @ConditionalOnProperty(name = "eventorch.plan-agent.ai.provider", havingValue = "deepseek")
 @Slf4j
-public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway {
+public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway, PlanProposalGateway {
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -107,6 +115,37 @@ public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway {
             log.warn("DeepSeek planning agent failed: {}", e.getMessage());
             return emptyInsight();
         }
+    }
+
+    @Override
+    public PlanProposal generateProposal(PlanProposalGateway.ProposalPrompt prompt) {
+        if (!available()) {
+            log.warn("DeepSeek plan proposal requested but API key is not configured.");
+            return emptyProposal(prompt);
+        }
+
+        try {
+            String content = sendRequest(requestForProposal(prompt));
+            if (content == null || content.isBlank()) {
+                return emptyProposal(prompt);
+            }
+            return parseProposalContent(content, prompt);
+        } catch (IOException e) {
+            log.warn("DeepSeek plan proposal could not be parsed: {}", e.getMessage());
+            return emptyProposal(prompt);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.warn("DeepSeek plan proposal request interrupted.");
+            return emptyProposal(prompt);
+        } catch (RuntimeException e) {
+            log.warn("DeepSeek plan proposal failed: {}", e.getMessage());
+            return emptyProposal(prompt);
+        }
+    }
+
+    private PlanProposal emptyProposal(PlanProposalGateway.ProposalPrompt prompt) {
+        return new PlanProposal(prompt.rawBrief(), prompt.briefData(), List.of(), List.of(), List.of(),
+            List.of("AI proposal service unavailable"));
     }
 
     private String sendRequest(DeepSeekRequest deepSeekRequest) throws IOException, InterruptedException {
@@ -314,6 +353,101 @@ public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway {
         return node != null && !node.isNull() && node.asBoolean(false);
     }
 
+    private DeepSeekRequest requestForProposal(PlanProposalGateway.ProposalPrompt prompt) {
+        return new DeepSeekRequest(
+            model,
+            List.of(
+                new DeepSeekMessage("system", proposalSystemPrompt()),
+                new DeepSeekMessage("user", serializePrompt(prompt))
+            ),
+            new ResponseFormat("json_object"),
+            0.3
+        );
+    }
+
+    private PlanProposal parseProposalContent(String content, PlanProposalGateway.ProposalPrompt prompt) throws IOException {
+        JsonNode root = objectMapper.readTree(content);
+        List<ProposedService> services = new ArrayList<>();
+        JsonNode servicesNode = root.get("services");
+        if (servicesNode != null && servicesNode.isArray()) {
+            for (JsonNode item : servicesNode) {
+                String name = stringValue(item.get("name"));
+                if (name == null) continue;
+                services.add(new ProposedService(
+                    name,
+                    timingValue(item.get("timing")),
+                    decimalValue(item.get("budgetEstimate")),
+                    dateValue(item.get("scheduleStart")),
+                    dateValue(item.get("scheduleEnd")),
+                    stringValue(item.get("notes")),
+                    stringValue(item.get("sourceInBrief"))
+                ));
+            }
+        }
+
+        List<ProposedDependency> dependencies = new ArrayList<>();
+        JsonNode depsNode = root.get("dependencies");
+        if (depsNode != null && depsNode.isArray()) {
+            for (JsonNode item : depsNode) {
+                String upstream = stringValue(item.get("upstreamServiceName"));
+                String downstream = stringValue(item.get("downstreamServiceName"));
+                if (upstream == null || downstream == null) continue;
+                dependencies.add(new ProposedDependency(
+                    upstream, downstream,
+                    dependencyTypeValue(item.get("dependencyType")),
+                    booleanValue(item.get("blocking")),
+                    intValue(item.get("lagDays")),
+                    stringValue(item.get("reason")),
+                    stringValue(item.get("sourceInBrief"))
+                ));
+            }
+        }
+
+        List<ProposedRisk> risks = new ArrayList<>();
+        JsonNode risksNode = root.get("risks");
+        if (risksNode != null && risksNode.isArray()) {
+            for (JsonNode item : risksNode) {
+                risks.add(new ProposedRisk(
+                    stringValue(item.get("description")),
+                    stringValue(item.get("severity")),
+                    stringValue(item.get("mitigation")),
+                    stringValue(item.get("category")),
+                    stringValue(item.get("sourceInBrief"))
+                ));
+            }
+        }
+
+        List<String> missing = stringList(root.get("missingFields"));
+
+        return new PlanProposal(prompt.rawBrief(), prompt.briefData(),
+            List.copyOf(services), List.copyOf(dependencies), List.copyOf(risks), missing);
+    }
+
+    private ServiceTiming timingValue(JsonNode node) {
+        String value = stringValue(node);
+        if (value == null) return ServiceTiming.EVENT_DAY;
+        try { return ServiceTiming.valueOf(value.trim().toUpperCase()); }
+        catch (IllegalArgumentException e) { return ServiceTiming.EVENT_DAY; }
+    }
+
+    private DependencyType dependencyTypeValue(JsonNode node) {
+        String value = stringValue(node);
+        if (value == null) return DependencyType.FS;
+        try { return DependencyType.valueOf(value.trim().toUpperCase()); }
+        catch (IllegalArgumentException e) { return DependencyType.FS; }
+    }
+
+    private int intValue(JsonNode node) {
+        if (node == null || node.isNull()) return 0;
+        if (node.isInt()) return node.intValue();
+        return 0;
+    }
+
+    private String serializePrompt(PlanProposalGateway.ProposalPrompt prompt) {
+        try { return objectMapper.writeValueAsString(prompt); }
+        catch (RuntimeException e) { return prompt.rawBrief(); }
+    }
+
     private DeepSeekRequest requestFor(PlanningAgentPrompt prompt, String systemPrompt) {
         return new DeepSeekRequest(
             model,
@@ -324,6 +458,35 @@ public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway {
             new ResponseFormat("json_object"),
             0.2
         );
+    }
+
+    private String proposalSystemPrompt() {
+        return """
+            You are Eventorch's plan proposal engine. Given an event brief, produce a complete
+            service plan with dependencies and risks. Read the brief's agenda, tasks, and
+            mentioned services. Reason about what services the event needs based on the brief
+            content — group tasks into logical services, infer implied services, and produce a
+            coherent dependency graph. Return only valid JSON with these keys:
+            services, dependencies, risks, missingFields.
+
+            Each service must have: name, timing (PRE_EVENT|HYBRID|EVENT_DAY|POST_EVENT),
+            budgetEstimate (number), scheduleStart (ISO date or null), scheduleEnd (ISO date or null),
+            notes (string or null), sourceInBrief (what in the brief suggests this service).
+            Derive the timing from the event schedule — setup before the event is PRE_EVENT,
+            day-of activities are EVENT_DAY, cleanup is POST_EVENT, activities spanning both are HYBRID.
+
+            Each dependency must have: upstreamServiceName, downstreamServiceName,
+            dependencyType (FS|SS|FF|SF), blocking (boolean), lagDays (int), reason (string),
+            sourceInBrief. Only create dependencies that make operational sense.
+            Use FS (finish-to-start) as default unless another type is clearly warranted.
+
+            Each risk must have: description, severity (LOW|MEDIUM|HIGH|CRITICAL),
+            mitigation (string), category (BUDGET|SCHEDULE|VENUE|TECHNICAL|WEATHER|STAFFING|OTHER),
+            sourceInBrief.
+
+            missingFields is a list of strings describing important brief information
+            that is missing and the planner should provide (e.g. "attendee count", "event date").
+            """;
     }
 
     private String interpretationSystemPrompt() {

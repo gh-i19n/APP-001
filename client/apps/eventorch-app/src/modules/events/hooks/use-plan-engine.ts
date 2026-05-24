@@ -1,7 +1,7 @@
-import { queryKeyRegistry } from '@/lib/http/query-keys';
+import { queryKeyRegistry } from '@/lib/react-query/query-keys';
 import { createServiceHooks } from '@/lib/react-query/use-service-query';
 import { dependencies } from '@/lib/tools/dependencies';
-import type { PlanEngineService } from '../services/plan-engine.service';
+import type { PlanEngineService } from '@/modules/events';
 
 const { useServiceMutation } =
   createServiceHooks<PlanEngineService>(dependencies.PLAN_ENGINE_SERVICE);
@@ -18,6 +18,7 @@ const planningQueriesToRefresh = (eventId: string) => [
   queryKeyRegistry.events.all,
 ];
 
+
 export function useGeneratePlanMutation() {
   return useServiceMutation(
     (
@@ -27,6 +28,22 @@ export function useGeneratePlanMutation() {
         data: Parameters<PlanEngineService['generate']>[1];
       },
     ) => service.generate(payload.eventId, payload.data),
+    {
+      invalidateQueries: (_data, variables) =>
+        planningQueriesToRefresh(variables.eventId),
+    },
+  );
+}
+
+export function useProposePlanMutation() {
+  return useServiceMutation(
+    (
+      service,
+      payload: {
+        eventId: string;
+        data: { readonly brief: string };
+      },
+    ) => service.propose(payload.eventId, payload.data),
     {
       invalidateQueries: (_data, variables) =>
         planningQueriesToRefresh(variables.eventId),

@@ -8,8 +8,6 @@ import { EventWorkspaceShell } from "../../components/event-workspace-shell";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { PlanEngineGenerator } from "./plan-engine-generator";
-import { EventTypeExpectations } from "./event-type-expectations";
 import { PlanningCompletionPanel } from "./planning-completion-panel";
 import {
   createPlanningChecklistItems,
@@ -31,18 +29,18 @@ function NextActionsCard({
   const primaryAction = getPrimaryPlanningAction(items);
 
   return (
-    <Card className="p-5">
-      <p className="text-xs font-semibold uppercase text-muted-foreground">
+    <Card className="border-default-foreground/15 bg-default p-5 text-default-foreground">
+      <p className="text-xs font-semibold uppercase text-default-foreground/60">
         Next action
       </p>
-      <p className="mt-2 text-base font-semibold text-foreground">
+      <p className="mt-2 text-base font-semibold text-default-foreground">
         {primaryAction
           ? primaryAction.detail
           : "The plan is ready to hand over for coordination."}
       </p>
 
       {primaryAction ? (
-        <Button asChild className="mt-4 w-full" size="sm">
+        <Button asChild className="mt-4 w-full" size="sm" variant="primary">
           <Link href={primaryAction.href}>
 
             {primaryAction.label}
@@ -50,51 +48,6 @@ function NextActionsCard({
           </Link>
         </Button>
       ) : null}
-    </Card>
-  );
-}
-
-function QuickLinks({ basePath }: { readonly basePath: string }) {
-  const links: ReadonlyArray<{
-    readonly href: string;
-    readonly label: string;
-    readonly icon:
-      | "CheckCircle2"
-      | "LayoutDashboard"
-      | "MoreHorizontal"
-      | "CheckCircle";
-  }> = [
-    { href: `${basePath}/services`, label: "Services", icon: "CheckCircle2" },
-    { href: `${basePath}/graph`, label: "Graph", icon: "LayoutDashboard" },
-    {
-      href: `${basePath}/dependencies`,
-      label: "Dependencies",
-      icon: "MoreHorizontal",
-    },
-    { href: `${basePath}/lock`, label: "Lock", icon: "CheckCircle" },
-  ];
-
-  return (
-    <Card className="p-5">
-      <p className="text-xs font-semibold uppercase text-muted-foreground">
-        Quick links
-      </p>
-      <div className="mt-3 grid gap-2">
-        {links.map((link) => (
-          <Link
-            className="flex items-center gap-3 rounded-md border border-border px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted/50"
-            href={link.href}
-            key={link.href}
-          >
-            <Icon
-              className="shrink-0 text-muted-foreground"
-              name={link.icon}
-              size={16}
-            />
-            {link.label}
-          </Link>
-        ))}
-      </div>
     </Card>
   );
 }
@@ -113,7 +66,6 @@ export function PlanningOverviewView() {
         const showAttendance = !fallbackFields.has("expectedAttendance");
         const basePath = `/events/${eventId}/planning`;
         const checklistItems = createPlanningChecklistItems({
-          blueprint,
           basePath,
           snapshot: snapshotQuery.data,
           isSnapshotLoading: snapshotQuery.isLoading,
@@ -192,7 +144,7 @@ export function PlanningOverviewView() {
               eventId={eventId}
               isLocking={lockPlanMutation.isPending}
               items={checklistItems}
-              onLockPlan={() => lockPlanMutation.mutate({ eventId })}
+              onLockPlan={() => lockPlanMutation.mutate({ eventId, approval: true, acknowledgeBudgetOverride: false })}
               snapshot={snapshot}
             />
 
@@ -262,16 +214,11 @@ export function PlanningOverviewView() {
                   </div>
                   <div className="flex items-center gap-2">
                     {!isLocked && lockState?.lockable ? (
-                      <Button
-                        disabled={lockPlanMutation.isPending}
-                        onClick={() => lockPlanMutation.mutate({ eventId })}
-                        size="sm"
-                        variant="primary"
-                      >
-                        <Icon name="CheckCircle2" size={16} />
-                        {lockPlanMutation.isPending
-                          ? "Locking..."
-                          : "Lock plan"}
+                      <Button asChild size="sm" variant="primary">
+                        <Link href={`${basePath}/lock`}>
+                          <Icon name="CheckCircle2" size={16} />
+                          Review and lock
+                        </Link>
                       </Button>
                     ) : null}
                     {isLocked ? (
@@ -295,85 +242,72 @@ export function PlanningOverviewView() {
               </Card>
             )}
 
-            {/* ── Two-column content ── */}
-            <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[1fr_22rem]">
-              {/* Left: Generator */}
-              <div className="min-w-0 space-y-6">
-                <PlanEngineGenerator
-                  blueprint={blueprint}
-                  eventId={eventId}
-                  snapshot={snapshot}
-                />
-                <div className={`grid lg:grid-cols-2 gap-6`}>
+            {/* ── Content ── */}
+            <div className="min-w-0 space-y-6">
+              <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+                <div className="grid gap-6 sm:grid-cols-2">
                   {snapshot ? (
-                    <Card className="p-5">
-                      <p className="text-xs font-semibold uppercase text-muted-foreground">
-                        Plan summary
-                      </p>
-                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                        <div className="rounded-md border border-default-foreground/15 bg-default text-default-foreground p-3">
-                          <p className="text-xs font-semibold uppercase text-default-foreground/60">
-                            Services
-                          </p>
-                          <p className="mt-1 text-xl font-bold text-default-foreground">
-                            {totalSvcs}
-                          </p>
-                          <p className="text-sm text-default-foreground/70">
-                            {readySvcs} ready, {totalSvcs - readySvcs} pending
-                          </p>
-                        </div>
-                        <div className="rounded-md border border-default-foreground/15 bg-default text-default-foreground p-3">
-                          <p className="text-xs font-semibold uppercase text-default-foreground/60">
-                            Dependencies
-                          </p>
-                          <p className="mt-1 text-xl font-bold text-default-foreground">
-                            {snapshot.dependencies.length}
-                          </p>
-                          <p className="text-sm text-default-foreground/70">
-                            {graphValid ? "Valid order" : "Needs review"}
-                          </p>
-                        </div>
-                        <div className="rounded-md border border-default-foreground/15 bg-default text-default-foreground p-3">
-                          <p className="text-xs font-semibold uppercase text-default-foreground/60">
-                            Attendees
-                          </p>
-                          <p className="mt-1 text-xl font-bold text-default-foreground">
-                            {snapshot.eventPlan.attendeeCount ?? "Not set"}
-                          </p>
-                        </div>
-                        <div className="rounded-md border border-default-foreground/15 bg-default text-default-foreground p-3">
-                          <p className="text-xs font-semibold uppercase text-default-foreground/60">
-                            Budget
-                          </p>
-                          <p className="mt-1 text-xl font-bold text-default-foreground">
-                            {snapshot.budgetStatus.planningBudget != null
-                              ? formatCurrency(snapshot.budgetStatus.totalPlanned)
-                              : "Not set"}
-                          </p>
-                          <p className="text-sm text-default-foreground/70">
-                            {snapshot.budgetStatus.planningBudget != null
-                              ? `${formatCurrency(
-                                  snapshot.budgetStatus.planningBudget,
-                                )} budget`
-                              : "Planning budget missing"}
-                          </p>
-                        </div>
+                    <>
+                      <div className="rounded-md border bg-card p-4">
+                        <p className="text-xs font-semibold uppercase text-muted-foreground">
+                          Services
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-foreground">
+                          {totalSvcs}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {readySvcs} ready, {totalSvcs - readySvcs} pending
+                        </p>
                       </div>
-                    </Card>
-                  ) : null}
-                  <QuickLinks basePath={basePath} />
+                      <div className="rounded-md border bg-card p-4">
+                        <p className="text-xs font-semibold uppercase text-muted-foreground">
+                          Dependencies
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-foreground">
+                          {snapshot.dependencies.length}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {graphValid ? "Valid order" : "Needs review"}
+                        </p>
+                      </div>
+                      <div className="rounded-md border bg-card p-4">
+                        <p className="text-xs font-semibold uppercase text-muted-foreground">
+                          Attendees
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-foreground">
+                          {snapshot.eventPlan.attendeeCount ?? "Not set"}
+                        </p>
+                      </div>
+                      <div className="rounded-md border bg-card p-4">
+                        <p className="text-xs font-semibold uppercase text-muted-foreground">
+                          Budget
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-foreground">
+                          {snapshot.budgetStatus.planningBudget != null
+                            ? formatCurrency(snapshot.budgetStatus.totalPlanned)
+                            : "Not set"}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {snapshot.budgetStatus.planningBudget != null
+                            ? `${formatCurrency(snapshot.budgetStatus.planningBudget)} budget`
+                            : "Planning budget missing"}
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      {[1, 2, 3, 4].map((i) => (
+                        <div className="animate-pulse rounded-md border border-border bg-muted/10 p-4" key={i}>
+                          <div className="mb-2 h-3 w-16 rounded bg-muted" />
+                          <div className="h-7 w-12 rounded bg-muted" />
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
-                {/* ── Checklist ── */}
-                <PlanningSetupChecklist items={checklistItems} />
-              </div>
-
-              {/* Right: Next action + metrics + Expectations + Quick links */}
-              <div className="min-w-0 space-y-4">
                 <NextActionsCard items={checklistItems} />
-                <EventTypeExpectations
-                  expectations={snapshotQuery.data?.typeExpectations}
-                />
               </div>
+              <PlanningSetupChecklist items={checklistItems} />
             </div>
           </div>
         );

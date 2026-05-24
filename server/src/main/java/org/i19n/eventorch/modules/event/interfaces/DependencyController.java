@@ -7,7 +7,7 @@ import org.i19n.eventorch.modules.event.application.command.CreateDependencyComm
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.DependencyResponse;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;

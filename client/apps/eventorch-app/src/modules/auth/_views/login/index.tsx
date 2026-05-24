@@ -17,7 +17,7 @@ import {
 } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { loginSchema, type LoginFormData } from "../../schemas";
-import { LoginFormSchema } from "@/modules/auth";
+import { LoginFormSchema } from "../../form-schemas";
 import { AuthShell } from "../../components/auth-shell";
 import { useLoginMutation } from "../../services/use-auth-service";
 import { getAuthErrorMessage } from "../../services/auth-errors";

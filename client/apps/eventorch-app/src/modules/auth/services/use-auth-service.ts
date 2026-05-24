@@ -5,7 +5,7 @@ import { useSession } from '@/lib/session';
 import { AuthService } from './auth.service';
 import { useAuthStore } from '@/modules/auth';
 import type { LoginPayload, RegisterOrganizationPayload } from '../types';
-import { establishSession } from '@/modules/auth/hooks/extablish-connection';
+import { establishSession } from '../hooks/establish-connection';
 
 const { useServiceMutation } = createServiceHooks<AuthService>(
   dependencies.AUTH_SERVICE

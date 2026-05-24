@@ -12,7 +12,7 @@ import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventListResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateEventRequest;
-import org.i19n.eventorch.shared.config.ApiResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

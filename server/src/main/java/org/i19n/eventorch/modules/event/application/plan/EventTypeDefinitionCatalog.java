@@ -1,5 +1,7 @@
 package org.i19n.eventorch.modules.event.application.plan;
 
+import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.EventTypeDefinition;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
 import java.math.BigDecimal;
@@ -162,53 +164,8 @@ final class EventTypeDefinitionCatalog {
             defaultAttendeeCount,
             new BigDecimal(defaultPlanningBudget),
             readinessExpectations,
-            standardServiceReadinessRequirements(),
             requiredServices,
             defaultDependencies
         );
-    }
-
-    private static List<ServiceReadinessRequirement> standardServiceReadinessRequirements() {
-        return List.of(
-            requirement(
-                ServiceReadinessRequirementType.PROVIDER_ASSIGNED,
-                "Provider assigned",
-                "Assign a provider or service owner.",
-                "Assign owner"
-            ),
-            requirement(
-                ServiceReadinessRequirementType.SCHEDULE_SET,
-                "Schedule set",
-                "Set the service schedule.",
-                "Set schedule"
-            ),
-            requirement(
-                ServiceReadinessRequirementType.DELIVERABLES_ADDED,
-                "Deliverables added",
-                "Add at least one deliverable.",
-                "Add deliverable"
-            ),
-            requirement(
-                ServiceReadinessRequirementType.DEPENDENCIES_SATISFIED,
-                "Dependencies satisfied",
-                "Resolve blockers before confirming this service.",
-                "Resolve blockers"
-            ),
-            requirement(
-                ServiceReadinessRequirementType.SERVICE_CONFIRMED,
-                "Planner confirmed",
-                "Confirm this service.",
-                "Confirm service"
-            )
-        );
-    }
-
-    private static ServiceReadinessRequirement requirement(
-        ServiceReadinessRequirementType type,
-        String label,
-        String missingMessage,
-        String action
-    ) {
-        return new ServiceReadinessRequirement(type, label, missingMessage, action);
     }
 }

@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.application.plan.PlanGeneratedDependency;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanGeneratedDependency;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 
 import java.util.UUID;

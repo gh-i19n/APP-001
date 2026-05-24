@@ -2,16 +2,24 @@ package org.i19n.eventorch.modules.event.application.plan;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.ServiceService;
+import org.i19n.eventorch.modules.event.application.plan.model.EventTypeDefinition;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanGeneratedDependency;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanGeneratedService;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanGenerationResult;
 import org.i19n.eventorch.modules.event.application.command.GeneratePlanCommand;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.domain.model.PlannedDependency;
+import org.i19n.eventorch.modules.event.domain.model.PlannedService;
 import org.i19n.eventorch.modules.event.domain.model.Service;
 import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
-import org.i19n.eventorch.modules.event.infrastructure.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceDependencyRepository;
-import org.i19n.eventorch.modules.event.infrastructure.ServiceRepository;
-import org.i19n.eventorch.shared.config.TenantContext;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.PlannedDependencyRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.PlannedServiceRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceDependencyRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRepository;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -29,6 +37,8 @@ public class PlanEngineService {
     private final EventRepository eventRepository;
     private final ServiceRepository serviceRepository;
     private final ServiceDependencyRepository dependencyRepository;
+    private final PlannedServiceRepository plannedServiceRepository;
+    private final PlannedDependencyRepository plannedDependencyRepository;
     private final ServiceService serviceService;
     private final TenantContext tenantContext;
 
@@ -43,6 +53,11 @@ public class PlanEngineService {
         }
 
         List<Service> existingServices = serviceRepository.findByEventIdOrderByCreatedAtAsc(eventId);
+        List<PlannedService> existingPlannedServices = plannedServiceRepository.findByEventIdOrderByCreatedAtAsc(eventId);
+        Map<UUID, PlannedService> plannedByServiceId = new HashMap<>();
+        for (PlannedService ps : existingPlannedServices) {
+            plannedByServiceId.put(ps.getId(), ps);
+        }
         Map<String, Service> servicesByName = new HashMap<>();
         Map<String, Service> servicesByTemplateKey = new HashMap<>();
         for (Service service : existingServices) {
@@ -85,6 +100,25 @@ public class PlanEngineService {
                 service.setBudgetPlanned(budgetEstimate);
                 service = serviceRepository.save(service);
             }
+
+            PlannedService planned = plannedByServiceId.get(service.getId());
+            if (planned == null) {
+                planned = new PlannedService();
+                planned.setId(service.getId());
+                planned.setOrganizationId(tenantContext.getOrganizationId());
+                planned.setEventId(eventId);
+                planned.setCode(service.getCode());
+                planned.setName(service.getName());
+                planned.setTiming(service.getTiming());
+                planned.setBudgetPlanned(service.getBudgetPlanned());
+                planned.setScheduleStart(service.getScheduleStart());
+                planned.setScheduleEnd(service.getScheduleEnd());
+                planned.setCreatedBy(tenantContext.getUserId());
+            } else {
+                planned.setBudgetPlanned(service.getBudgetPlanned());
+            }
+            plannedServiceRepository.save(planned);
+
             servicesByTemplateKey.put(template.getKey(), service);
             serviceResults.add(new PlanGeneratedService(
                 service.getId(),
@@ -147,6 +181,25 @@ public class PlanEngineService {
                 dependency = dependencyRepository.save(dependency);
                 created = true;
             }
+
+            PlannedDependency plannedDep = plannedDependencyRepository
+                .findByEventIdAndUpstreamPlannedServiceIdAndDownstreamPlannedServiceId(
+                    eventId, upstream.getId(), downstream.getId())
+                .orElse(null);
+            if (plannedDep == null) {
+                plannedDep = new PlannedDependency();
+                plannedDep.setId(dependency.getId());
+                plannedDep.setOrganizationId(tenantContext.getOrganizationId());
+                plannedDep.setEventId(eventId);
+                plannedDep.setUpstreamPlannedServiceId(upstream.getId());
+                plannedDep.setDownstreamPlannedServiceId(downstream.getId());
+                plannedDep.setDependencyType(template.getDependencyType());
+                plannedDep.setBlocking(template.isBlocking());
+                plannedDep.setLagDays(template.getLagDays());
+                plannedDep.setReason(template.getReason());
+                plannedDep.setCreatedBy(tenantContext.getUserId());
+            }
+            plannedDependencyRepository.save(plannedDep);
 
             results.add(new PlanGeneratedDependency(
                 dependency.getId(),
