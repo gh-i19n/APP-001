@@ -7,11 +7,7 @@ package org.i19n.eventorch.modules.event.domain.enums;
 public enum EventType {
 
     CORPORATE_EVENT,
-    WEDDING,
     CONFERENCE,
-    FESTIVAL,
     TRAINING_BOOTCAMP,
-    PRODUCT_LAUNCH,
-    INTERNAL_OPS,
-    OTHER
+    PRODUCT_LAUNCH
 }

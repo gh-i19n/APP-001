@@ -1,6 +1,5 @@
-import {EventListView} from '@/modules/events';
+import { HomePageView } from '@/modules/events';
 
 export default function EventsPage() {
-  return <EventListView/>
-    ;
+  return <HomePageView />;
 }

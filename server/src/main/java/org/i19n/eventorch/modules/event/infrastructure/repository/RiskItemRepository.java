@@ -1,0 +1,14 @@
+package org.i19n.eventorch.modules.event.infrastructure.repository;
+
+import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface RiskItemRepository extends JpaRepository<RiskItem, UUID> {
+
+    List<RiskItem> findByPlanIdOrderByLikelihoodDescImpactDesc(UUID planId);
+
+    void deleteByPlanId(UUID planId);
+}

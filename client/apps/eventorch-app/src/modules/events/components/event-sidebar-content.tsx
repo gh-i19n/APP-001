@@ -69,12 +69,6 @@ function StageNavLink({ exact, href, icon, label }: SidebarLink) {
 const planningLinks: readonly SidebarLink[] = [
   { exact: true, href: '', icon: 'DocumentText', label: 'Planning overview' },
   { href: '/services', icon: 'Element3', label: 'Services' },
-  { href: '/dependencies', icon: 'Diagram', label: 'Dependencies' },
-  { href: '/graph', icon: 'Diagram', label: 'Service graph' },
-  { href: '/budget', icon: 'FileSpreadsheet', label: 'Budget' },
-  { href: '/deliverables', icon: 'CheckCircle2', label: 'Deliverables' },
-  { href: '/risks', icon: 'AlertTriangle', label: 'Risks' },
-  { href: '/review', icon: 'Search', label: 'Blueprint review' },
 ];
 
 const stageLabels: Record<EventStatus, string> = {

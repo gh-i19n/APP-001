@@ -1,5 +1,5 @@
-import { EventIntakeView } from '@/modules/events';
+import { HomePageView } from '@/modules/events';
 
 export default function HomePage() {
-  return <EventIntakeView />;
+  return <HomePageView />;
 }

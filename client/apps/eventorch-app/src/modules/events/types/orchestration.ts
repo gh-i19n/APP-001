@@ -151,8 +151,6 @@ export interface ChangeEventStatusPayload {
 
 export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export type PlanComplexity = 'SIMPLE' | 'STANDARD' | 'COMPREHENSIVE';
-
 export type RiskSeverity = 'low' | 'medium' | 'high' | 'critical';
 
 export type DeliverableStatus =

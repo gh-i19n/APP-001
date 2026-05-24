@@ -31,8 +31,6 @@ export const queryKeyRegistry = {
       ['planning', eventId, 'deliverables'] as const,
     reviewItems: (eventId: string) =>
       ['planning', eventId, 'review'] as const,
-    planEngine: (eventId: string) =>
-      ['planning', eventId, 'plan-engine'] as const,
   },
 
   providers: {
@@ -66,6 +64,38 @@ export const queryKeyRegistry = {
   notifications: {
     list: () => ['notifications'] as const,
     unreadCount: () => ['notifications', 'unread-count'] as const,
+  },
+
+  corporate: {
+    all: ['corporate-planning'] as const,
+    briefs: (briefId: string) =>
+      ['corporate-planning', 'briefs', briefId] as const,
+    extraction: (briefId: string) =>
+      ['corporate-planning', 'extraction', briefId] as const,
+    classification: (briefId: string) =>
+      ['corporate-planning', 'classification', briefId] as const,
+    normalization: (briefId: string) =>
+      ['corporate-planning', 'normalization', briefId] as const,
+    detail: (planId: string) =>
+      ['corporate-planning', 'plan', planId] as const,
+    generatedPlan: (planId: string) =>
+      ['corporate-planning', 'generated-plan', planId] as const,
+    dashboardSnapshotByPlan: (planId: string) =>
+      ['corporate-planning', 'dashboard-snapshot', 'plan', planId] as const,
+    dashboardSnapshotByEvent: (eventId: string) =>
+      ['corporate-planning', 'dashboard-snapshot', 'event', eventId] as const,
+    readiness: (planId: string) =>
+      ['corporate-planning', 'readiness', planId] as const,
+    workstreams: (planId: string) =>
+      ['corporate-planning', 'workstreams', planId] as const,
+    services: (planId: string) =>
+      ['corporate-planning', 'services', planId] as const,
+    dependencies: (planId: string) =>
+      ['corporate-planning', 'dependencies', planId] as const,
+    risks: (planId: string) =>
+      ['corporate-planning', 'risks', planId] as const,
+    missingFields: (planId: string) =>
+      ['corporate-planning', 'missing-fields', planId] as const,
   },
 
   organizations: {

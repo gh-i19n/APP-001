@@ -1,12 +1,11 @@
 export { CoordinationView, CoordinationServicesView, CoordinationVendorsView, CoordinationReadinessView } from './_views/coordination';
 export { DependenciesView } from './_views/dependencies';
 export { ExecutionView } from './_views/execution';
-export { OrchestrationDashboardView } from './_views/orchestration-dashboard';
 export { ProvidersView } from './_views/providers';
 export { ServiceLibraryView } from './_views/service-library';
-export { EventListView } from './_views/event-list';
 export { CreateEventFormView } from './_views/create-event-form';
-export { EventIntakeView } from './_views/event-intake';
+export { HomePageView } from './_views/home-page';
+export { CorporatePlanningDashboard } from './_views/corporate-planning';
 
 /* Planning views */
 export { PlanningOverviewView } from './_views/planning/planning-overview';
@@ -27,8 +26,8 @@ export { EventsService } from './services/events.service';
 export { ProvidersService } from './services/providers.service';
 export { ServicesService } from './services/services.service';
 export { DependenciesService } from './services/dependencies.service';
-export { PlanEngineService } from './services/plan-engine.service';
 export { PlanningBudgetService } from './services/planning-budget.service';
 export { PlanningSnapshotService } from './services/planning-snapshot.service';
 export { RisksService } from './services/risks.service';
 export { ReviewService } from './services/review.service';
+export { CorporateEventPlanService } from './services/corporate-event-plan.service';

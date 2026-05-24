@@ -1,0 +1,184 @@
+import { HttpAdapter } from '@/lib/http/http-adapter';
+import type { ApiResponse } from '../types/orchestration';
+import type {
+  BriefResponse,
+  ClassificationResponse,
+  CorporateEventNormalization,
+  CorporateEventPlanResponse,
+  DependencyEdgeItem,
+  ExtractionResponse,
+  MissingFieldDetectionResult,
+  MissingFieldItem,
+  PlanningDashboardSnapshot,
+  PlanningPlanGeneration,
+  ReadinessScoresDef,
+  RiskItem,
+  ServiceRequirementItem,
+  WorkstreamItem,
+} from '../types/corporate-planning';
+
+const unwrap = <T>(response: ApiResponse<T> | undefined, fallback: string): T => {
+  if (response?.status === 'success' && response.data) return response.data;
+  throw new Error(response?.message ?? fallback);
+};
+
+export class CorporateEventPlanService {
+  constructor(private readonly http: HttpAdapter) {}
+
+  async createBrief(payload: {
+    readonly rawText: string;
+    readonly sourceType?: string;
+    readonly eventId?: string;
+  }): Promise<BriefResponse> {
+    const response = await this.http.post<ApiResponse<BriefResponse>>(
+      '/api/v1/planning/briefs',
+      payload,
+    );
+    return unwrap(response?.data, 'Unable to create planning brief.');
+  }
+
+  async runExtraction(briefId: string): Promise<ExtractionResponse> {
+    const response = await this.http.post<ApiResponse<ExtractionResponse>>(
+      `/api/v1/planning/briefs/${briefId}/extract`,
+      {},
+    );
+    return unwrap(response?.data, 'Unable to run extraction.');
+  }
+
+  async getExtraction(briefId: string): Promise<ExtractionResponse> {
+    const response = await this.http.get<ApiResponse<ExtractionResponse>>(
+      `/api/v1/planning/briefs/${briefId}/extraction`,
+    );
+    return unwrap(response?.data, 'Unable to get extraction result.');
+  }
+
+  async classifyBrief(briefId: string): Promise<ClassificationResponse> {
+    const response = await this.http.post<ApiResponse<ClassificationResponse>>(
+      `/api/v1/planning/briefs/${briefId}/classify`,
+      {},
+    );
+    return unwrap(response?.data, 'Unable to classify brief.');
+  }
+
+  async normalizeBrief(briefId: string): Promise<CorporateEventNormalization> {
+    const response = await this.http.post<ApiResponse<CorporateEventNormalization>>(
+      `/api/v1/planning/briefs/${briefId}/normalize`,
+      {},
+    );
+    return unwrap(response?.data, 'Unable to normalize brief.');
+  }
+
+  async getNormalization(briefId: string): Promise<CorporateEventNormalization> {
+    const response = await this.http.get<ApiResponse<CorporateEventNormalization>>(
+      `/api/v1/planning/briefs/${briefId}/normalization`,
+    );
+    return unwrap(response?.data, 'Unable to get normalization.');
+  }
+
+  async getMissingFieldsByBrief(briefId: string): Promise<MissingFieldItem[]> {
+    const response = await this.http.get<ApiResponse<MissingFieldItem[]>>(
+      `/api/v1/planning/briefs/${briefId}/missing-fields`,
+    );
+    return unwrap(response?.data, 'Unable to get missing fields.');
+  }
+
+  async getPlan(planId: string): Promise<CorporateEventPlanResponse> {
+    const response = await this.http.get<ApiResponse<CorporateEventPlanResponse>>(
+      `/api/v1/planning/plans/${planId}`,
+    );
+    return unwrap(response?.data, 'Unable to get plan.');
+  }
+
+  async generatePlan(planId: string): Promise<PlanningPlanGeneration> {
+    const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
+      `/api/v1/planning/plans/${planId}/generate`,
+      {},
+    );
+    return unwrap(response?.data, 'Unable to generate plan.');
+  }
+
+  async getGeneratedPlan(planId: string): Promise<PlanningPlanGeneration> {
+    const response = await this.http.get<ApiResponse<PlanningPlanGeneration>>(
+      `/api/v1/planning/plans/${planId}/generated`,
+    );
+    return unwrap(response?.data, 'Unable to get generated plan.');
+  }
+
+  async getDashboardSnapshotByPlan(planId: string): Promise<PlanningDashboardSnapshot> {
+    const response = await this.http.get<ApiResponse<PlanningDashboardSnapshot>>(
+      `/api/v1/planning/plans/${planId}/dashboard-snapshot`,
+    );
+    return unwrap(response?.data, 'Unable to get planning dashboard snapshot.');
+  }
+
+  async getDashboardSnapshotByEvent(eventId: string): Promise<PlanningDashboardSnapshot> {
+    const response = await this.http.get<ApiResponse<PlanningDashboardSnapshot>>(
+      `/api/v1/planning/plans/events/${eventId}/dashboard-snapshot`,
+    );
+    return unwrap(response?.data, 'Unable to get planning dashboard snapshot.');
+  }
+
+  async detectMissingFields(planId: string): Promise<MissingFieldDetectionResult> {
+    const response = await this.http.get<ApiResponse<MissingFieldDetectionResult>>(
+      `/api/v1/planning/plans/${planId}/missing-fields`,
+    );
+    return unwrap(response?.data, 'Unable to detect missing fields.');
+  }
+
+  async getReadiness(planId: string): Promise<ReadinessScoresDef> {
+    const response = await this.http.get<ApiResponse<ReadinessScoresDef>>(
+      `/api/v1/planning/plans/${planId}/readiness`,
+    );
+    return unwrap(response?.data, 'Unable to get readiness scores.');
+  }
+
+  async updateField(planId: string, fieldPath: string, resolvedValue: string): Promise<void> {
+    await this.http.patch<ApiResponse<null>>(
+      `/api/v1/planning/plans/${planId}/fields`,
+      { fieldPath, resolvedValue },
+    );
+  }
+
+  async approvePlan(planId: string): Promise<CorporateEventPlanResponse> {
+    const response = await this.http.post<ApiResponse<CorporateEventPlanResponse>>(
+      `/api/v1/planning/plans/${planId}/approve`,
+      {},
+    );
+    return unwrap(response?.data, 'Unable to approve plan.');
+  }
+
+  async getWorkstreams(planId: string): Promise<WorkstreamItem[]> {
+    const response = await this.http.get<ApiResponse<WorkstreamItem[]>>(
+      `/api/v1/planning/plans/${planId}/workstreams`,
+    );
+    return unwrap(response?.data, 'Unable to get workstreams.');
+  }
+
+  async getServiceRequirements(planId: string): Promise<ServiceRequirementItem[]> {
+    const response = await this.http.get<ApiResponse<ServiceRequirementItem[]>>(
+      `/api/v1/planning/plans/${planId}/services`,
+    );
+    return unwrap(response?.data, 'Unable to get service requirements.');
+  }
+
+  async getDependencyEdges(planId: string): Promise<DependencyEdgeItem[]> {
+    const response = await this.http.get<ApiResponse<DependencyEdgeItem[]>>(
+      `/api/v1/planning/plans/${planId}/dependencies`,
+    );
+    return unwrap(response?.data, 'Unable to get dependency edges.');
+  }
+
+  async getRiskItems(planId: string): Promise<RiskItem[]> {
+    const response = await this.http.get<ApiResponse<RiskItem[]>>(
+      `/api/v1/planning/plans/${planId}/risks`,
+    );
+    return unwrap(response?.data, 'Unable to get risk items.');
+  }
+
+  async getPlanNormalization(planId: string): Promise<CorporateEventNormalization> {
+    const response = await this.http.get<ApiResponse<CorporateEventNormalization>>(
+      `/api/v1/planning/plans/${planId}/normalization`,
+    );
+    return unwrap(response?.data, 'Unable to get plan normalization.');
+  }
+}

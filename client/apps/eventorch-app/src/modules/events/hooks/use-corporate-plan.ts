@@ -1,0 +1,163 @@
+import { queryKeyRegistry } from '@/lib/react-query/query-keys';
+import { createServiceHooks } from '@/lib/react-query/use-service-query';
+import { dependencies } from '@/lib/tools/dependencies';
+import type { CorporateEventPlanService } from '../services/corporate-event-plan.service';
+
+const { useServiceQuery, useServiceMutation } =
+  createServiceHooks<CorporateEventPlanService>(dependencies.CORPORATE_EVENT_PLAN_SERVICE);
+
+export function useExtraction(briefId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.extraction(briefId ?? 'none'),
+    (service) => service.getExtraction(briefId!),
+    { staleTime: 10_000, enabled: !!briefId },
+  );
+}
+
+export function useCreateBriefMutation() {
+  return useServiceMutation(
+    (service, payload: Parameters<CorporateEventPlanService['createBrief']>[0]) =>
+      service.createBrief(payload),
+    {
+      invalidateQueries: () => [queryKeyRegistry.corporate.all],
+    },
+  );
+}
+
+export function useRunExtractionMutation() {
+  return useServiceMutation(
+    (service, briefId: string) => service.runExtraction(briefId),
+    {
+      invalidateQueries: (_, briefId) => [
+        queryKeyRegistry.corporate.extraction(briefId),
+        queryKeyRegistry.corporate.briefs(briefId),
+      ],
+    },
+  );
+}
+
+export function useClassifyBriefMutation() {
+  return useServiceMutation(
+    (service, briefId: string) => service.classifyBrief(briefId),
+    {
+      invalidateQueries: (_, briefId) => [
+        queryKeyRegistry.corporate.classification(briefId),
+        queryKeyRegistry.corporate.all,
+      ],
+    },
+  );
+}
+
+export function useNormalization(briefId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.normalization(briefId ?? 'none'),
+    (service) => service.getNormalization(briefId!),
+    { staleTime: 30_000, enabled: !!briefId },
+  );
+}
+
+export function useNormalizeBriefMutation() {
+  return useServiceMutation(
+    (service, briefId: string) => service.normalizeBrief(briefId),
+    {
+      invalidateQueries: (_, briefId) => [
+        queryKeyRegistry.corporate.normalization(briefId),
+        queryKeyRegistry.corporate.all,
+      ],
+    },
+  );
+}
+
+export function useGeneratedPlan(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.generatedPlan(planId ?? 'none'),
+    (service) => service.getGeneratedPlan(planId!),
+    { staleTime: 30_000, enabled: !!planId },
+  );
+}
+
+export function usePlanningDashboardSnapshotByPlan(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId ?? 'none'),
+    (service) => service.getDashboardSnapshotByPlan(planId!),
+    { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function usePlanningDashboardSnapshotByEvent(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId ?? 'none'),
+    (service) => service.getDashboardSnapshotByEvent(eventId!),
+    { staleTime: 15_000, enabled: !!eventId },
+  );
+}
+
+export function useGeneratePlanMutation() {
+  return useServiceMutation(
+    (service, planId: string) => service.generatePlan(planId),
+    {
+      invalidateQueries: (_, planId) => [
+        queryKeyRegistry.corporate.generatedPlan(planId),
+        queryKeyRegistry.corporate.workstreams(planId),
+        queryKeyRegistry.corporate.services(planId),
+        queryKeyRegistry.corporate.dependencies(planId),
+        queryKeyRegistry.corporate.risks(planId),
+        queryKeyRegistry.corporate.readiness(planId),
+        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+      ],
+    },
+  );
+}
+
+export function useReadiness(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.readiness(planId ?? 'none'),
+    (service) => service.getReadiness(planId!),
+    { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function useWorkstreams(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.workstreams(planId ?? 'none'),
+    (service) => service.getWorkstreams(planId!),
+    { staleTime: 60_000, enabled: !!planId },
+  );
+}
+
+export function useCorporateServices(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.services(planId ?? 'none'),
+    (service) => service.getServiceRequirements(planId!),
+    { staleTime: 60_000, enabled: !!planId },
+  );
+}
+
+export function useCorporateDependencies(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.dependencies(planId ?? 'none'),
+    (service) => service.getDependencyEdges(planId!),
+    { staleTime: 60_000, enabled: !!planId },
+  );
+}
+
+export function useApprovePlanMutation() {
+  return useServiceMutation(
+    (service, planId: string) => service.approvePlan(planId),
+    {
+      invalidateQueries: (_, planId) => [
+        queryKeyRegistry.corporate.detail(planId),
+        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+        queryKeyRegistry.corporate.all,
+      ],
+    },
+  );
+}
+
+export function useCorporateRisks(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.risks(planId ?? 'none'),
+    (service) => service.getRiskItems(planId!),
+    { staleTime: 60_000, enabled: !!planId },
+  );
+}

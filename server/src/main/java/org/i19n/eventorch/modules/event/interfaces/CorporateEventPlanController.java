@@ -1,0 +1,178 @@
+package org.i19n.eventorch.modules.event.interfaces;
+
+import io.swagger.v3.oas.annotations.Operation;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.extraction.CorporateEventNormalizationService;
+import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
+import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
+import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
+import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
+import org.i19n.eventorch.modules.event.domain.planning.*;
+import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
+import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/planning/plans")
+@RequiredArgsConstructor
+public class CorporateEventPlanController {
+
+    private final CorporatePlanGenerationService planGenerationService;
+    private final CorporateEventNormalizationService normalizationService;
+    private final PlanningDashboardSnapshotService dashboardSnapshotService;
+
+    @Operation(summary = "Get generated Planning Phase plan")
+    @GetMapping("/{planId}")
+    public ResponseEntity<ApiResponse<CorporateEventPlanResponse>> getPlan(
+        @PathVariable UUID planId
+    ) {
+        CorporateEventPlan plan = planGenerationService.getPlanEntity(planId);
+        if (plan == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(CorporateEventPlanResponse.from(plan)));
+    }
+
+    @Operation(summary = "Generate or regenerate Planning Phase plan")
+    @PostMapping("/{planId}/generate")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> generatePlan(
+        @PathVariable UUID planId
+    ) {
+        PlanningPlanGeneration result = planGenerationService.generatePlan(planId);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    @Operation(summary = "Get generated plan with full details")
+    @GetMapping("/{planId}/generated")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> getGeneratedPlan(
+        @PathVariable UUID planId
+    ) {
+        PlanningPlanGeneration result = planGenerationService.getPlan(planId);
+        if (result == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    @Operation(summary = "Get Planning Phase dashboard snapshot")
+    @GetMapping("/{planId}/dashboard-snapshot")
+    public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            dashboardSnapshotService.getByPlanId(planId)));
+    }
+
+    @Operation(summary = "Get Planning Phase dashboard snapshot for an event")
+    @GetMapping("/events/{eventId}/dashboard-snapshot")
+    public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshotByEvent(
+        @PathVariable UUID eventId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            dashboardSnapshotService.getByEventId(eventId)));
+    }
+
+    @Operation(summary = "Return missing field report with detection")
+    @GetMapping("/{planId}/missing-fields")
+    public ResponseEntity<ApiResponse<MissingFieldDetection>> getMissingFields(
+        @PathVariable UUID planId
+    ) {
+        MissingFieldDetection result = normalizationService.detectMissingFields(planId);
+        return ResponseEntity.ok(ApiResponse.success(
+            result.missingFields().isEmpty()
+                ? MissingFieldDetection.empty()
+                : result
+        ));
+    }
+
+    @Operation(summary = "Return readiness scores for planning, coordination, and execution")
+    @GetMapping("/{planId}/readiness")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration.ReadinessScoresDef>> getReadiness(
+        @PathVariable UUID planId
+    ) {
+        PlanningPlanGeneration plan = planGenerationService.getPlan(planId);
+        if (plan == null || plan.readinessScores() == null) {
+            return ResponseEntity.ok(ApiResponse.success(
+                new PlanningPlanGeneration.ReadinessScoresDef(
+                    new PlanningPlanGeneration.PhaseScoreDef(
+                        0, "NOT_READY", List.of("planNotGenerated")),
+                    new PlanningPlanGeneration.PhaseScoreDef(
+                        0, "NOT_READY", List.of("planNotGenerated")),
+                    new PlanningPlanGeneration.PhaseScoreDef(
+                        0, "NOT_READY", List.of("planNotGenerated"))
+                )));
+        }
+        return ResponseEntity.ok(ApiResponse.success(plan.readinessScores()));
+    }
+
+    @Operation(summary = "Planner updates extracted/normalized fields")
+    @PatchMapping("/{planId}/fields")
+    public ResponseEntity<ApiResponse<Object>> updateField(
+        @PathVariable UUID planId,
+        @RequestBody org.i19n.eventorch.modules.event.interfaces.dto.UpdateFieldRequest request
+    ) {
+        normalizationService.updateField(planId, request.fieldPath(), request.resolvedValue());
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @Operation(summary = "Approve the Planning Phase plan")
+    @PostMapping("/{planId}/approve")
+    public ResponseEntity<ApiResponse<CorporateEventPlanResponse>> approvePlan(
+        @PathVariable UUID planId
+    ) {
+        CorporateEventPlan plan = planGenerationService.approvePlan(planId);
+        return ResponseEntity.ok(ApiResponse.success(CorporateEventPlanResponse.from(plan)));
+    }
+
+    @Operation(summary = "Get workstreams for the plan")
+    @GetMapping("/{planId}/workstreams")
+    public ResponseEntity<ApiResponse<List<Workstream>>> getWorkstreams(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.getWorkstreams(planId)));
+    }
+
+    @Operation(summary = "Get required services for the plan")
+    @GetMapping("/{planId}/services")
+    public ResponseEntity<ApiResponse<List<ServiceRequirement>>> getServices(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.getServiceRequirements(planId)));
+    }
+
+    @Operation(summary = "Get dependency edges for the plan")
+    @GetMapping("/{planId}/dependencies")
+    public ResponseEntity<ApiResponse<List<DependencyEdge>>> getDependencies(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.getDependencyEdges(planId)));
+    }
+
+    @Operation(summary = "Get risk items for the plan")
+    @GetMapping("/{planId}/risks")
+    public ResponseEntity<ApiResponse<List<RiskItem>>> getRisks(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.getRiskItems(planId)));
+    }
+
+    @Operation(summary = "Get normalization data for the plan")
+    @GetMapping("/{planId}/normalization")
+    public ResponseEntity<ApiResponse<CorporateEventNormalization>> getNormalization(
+        @PathVariable UUID planId
+    ) {
+        CorporateEventNormalization result = normalizationService.getNormalization(planId);
+        return ResponseEntity.ok(ApiResponse.success(result != null
+            ? result : CorporateEventNormalization.empty()));
+    }
+}

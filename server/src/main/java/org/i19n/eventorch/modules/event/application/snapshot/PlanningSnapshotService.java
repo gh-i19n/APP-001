@@ -3,7 +3,6 @@ package org.i19n.eventorch.modules.event.application.snapshot;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
-import org.i19n.eventorch.modules.event.application.plan.PlanTemplateCatalog;
 import org.i19n.eventorch.modules.event.application.plan.PlanningBriefFormBuilder;
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanReadinessRuleType;
@@ -194,9 +193,17 @@ public class PlanningSnapshotService {
     }
 
     private EventTypeDefinition definitionFor(Event event) {
-        return PlanTemplateCatalog.definitionFor(
+        return new EventTypeDefinition(
             event.getEventType(),
-            PlanComplexity.STANDARD
+            event.getEventType().name(),
+            "Corporate event planning snapshot",
+            event.getAttendeeCount(),
+            event.getPlanningBudget(),
+            List.of(
+                "Confirm venue readiness before dependent services begin.",
+                "Assign providers or service owners before confirming planner readiness.",
+                "Add schedules and deliverables before locking coordination."
+            )
         );
     }
 
@@ -242,8 +249,8 @@ public class PlanningSnapshotService {
             definition.getSummary(),
             definition.getDefaultAttendeeCount(),
             definition.getDefaultPlanningBudget(),
-            definition.requiredServiceCount(),
-            definition.defaultDependencyCount(),
+            0,
+            0,
             definition.getReadinessExpectations()
         );
     }

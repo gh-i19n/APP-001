@@ -1,6 +1,6 @@
 'use client';
 
-import { Tooltip } from '@workspace/ui/components/tooltip';
+import { Tooltip } from '../../components/tooltip';
 import { ReactNode } from 'react';
 import { cn } from '../utils';
 

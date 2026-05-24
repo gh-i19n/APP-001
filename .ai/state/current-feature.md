@@ -1,35 +1,27 @@
 # Current Feature Context
 
-**Feature Name**: Brief-first living form refactor
+**Feature Name**: Corporate Planning Dashboard Snapshot
 **Status**: Complete
-**Started**: 2026-05-24T13:24:06+01:00
-**Reference**: User reset — all previous outstanding tasks are invalid.
+**Started**: 2026-05-24T20:08:33+01:00
+**Completed**: 2026-05-24T20:17:47+01:00
+**Reference**: User approved phase-aware graph strategy and requested implementation with no retained legacy/dead/deprecated code.
 
 ## Scope
 
-Refactor Eventorch so the professional event brief becomes the primary source of truth.
-This slice is limited to the planning phase only.
-The brief should shape a living planning form and drive planning outputs.
+Implemented a clean Planning Phase dashboard mapping for the new corporate plan engine. The dashboard now consumes a planning-only snapshot/projection, preserves separation of concerns across Planning, Coordination, and Execution, and removes the replaced legacy top-level planning dashboard wiring.
 
-## Active Direction
+## Completed
 
-- Treat pasted/uploaded event briefs as first-class planning input.
-- Extract structured sections and fields from the brief.
-- Group extracted content into planning sections only for this slice.
-- Render a dynamic brief-shaped planning form instead of relying on a tiny fixed event form.
-- Keep AI as interpreter/proposer only; backend validation and state transitions remain authoritative.
+- Backend exposes a `PlanningDashboardSnapshot` contract for corporate planning plans.
+- Snapshot includes planning-only overview, definition of done, workstreams, service graph, dependency graph, risk graph, missing fields, assumptions, and approval state.
+- Frontend consumes the snapshot through `HttpAdapter`, query keys, hooks, and feature views.
+- The `/events/{eventId}/planning` dashboard displays generated corporate Plan Engine output.
+- Planner approval uses the corporate plan approval mutation.
+- Coordination and Execution graph concerns are represented only as readiness scores in this Planning snapshot, not mixed into Planning graph data.
+- Replaced legacy top-level `planning-dashboard.tsx` was deleted.
 
-## Acceptance Criteria
+## Verification
 
-- [x] Old outstanding ADR-007 Slice 2 loop is no longer the active task.
-- [x] Architecture decision recorded for brief-first living form.
-- [x] Backend exposes a structured planning brief/living-form representation from raw brief input.
-- [x] Frontend renders the generated planning living form from the brief.
-- [x] Planning sections and extracted planning fields are visible from the brief output.
-- [x] Existing plan generation remains functional while this refactor is introduced incrementally.
-- [x] Verification commands run and results recorded.
-- [x] Plan overview reflects the brief-shaped planning data.
-- [x] Event aggregate owns the brief as durable domain state.
-- [x] Planning snapshot reads brief state from Event, not proposal response or description workaround.
-- [x] Planning UI is simplified around saved brief -> planning overview -> services.
-- [x] Verification commands run and results recorded for the stabilizing refactor.
+- `./gradlew compileJava` — passed
+- `./gradlew test` — passed
+- `pnpm --filter eventorch typecheck` — passed

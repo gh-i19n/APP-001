@@ -1,0 +1,14 @@
+package org.i19n.eventorch.modules.event.infrastructure.repository;
+
+import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface DependencyEdgeRepository extends JpaRepository<DependencyEdge, UUID> {
+
+    List<DependencyEdge> findByPlanIdOrderByFromNodeAsc(UUID planId);
+
+    void deleteByPlanId(UUID planId);
+}

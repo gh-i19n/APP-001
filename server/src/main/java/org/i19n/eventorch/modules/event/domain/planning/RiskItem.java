@@ -1,0 +1,42 @@
+package org.i19n.eventorch.modules.event.domain.planning;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.i19n.eventorch.modules.event.domain.enums.Priority;
+import org.i19n.eventorch.shared.domain.BaseEntity;
+
+import java.util.UUID;
+
+@Entity
+@Table(name = "risk_items")
+@Getter
+@Setter
+@NoArgsConstructor
+public class RiskItem extends BaseEntity {
+
+    @Column(name = "plan_id", nullable = false)
+    private UUID planId;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String risk;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Priority likelihood = Priority.MEDIUM;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Priority impact = Priority.MEDIUM;
+
+    @Column(columnDefinition = "TEXT")
+    private String mitigation;
+
+    @Column(nullable = false, length = 20)
+    private String phase;
+}
