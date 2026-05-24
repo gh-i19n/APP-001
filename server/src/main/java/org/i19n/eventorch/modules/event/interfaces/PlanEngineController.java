@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -55,22 +54,7 @@ public class PlanEngineController {
         @PathVariable UUID eventId,
         @Valid @RequestBody ProposePlanRequest request
     ) {
-        var fallback = fallbackInterpreter.interpret(request.brief()).withDefaults();
-        var fields = fallback.extractedFields();
-        BriefInterpretation briefData = new BriefInterpretation(
-            null,
-            fields.eventType(),
-            fields.eventDate() != null ? fields.eventDate() : null,
-            null,
-            fields.location(),
-            null,
-            fields.attendeeCount(),
-            fields.planningBudget(),
-            null,
-            request.brief(),
-            List.of(), List.of(), fields.customServices(),
-            request.brief()
-        ).withDefaults();
+        BriefInterpretation briefData = fallbackInterpreter.interpretBrief(request.brief());
         PlanProposal proposal = planProposalService.generateFromBrief(eventId, request.brief(), briefData);
         return ResponseEntity.ok(ApiResponse.success(ProposePlanResponse.from(proposal)));
     }

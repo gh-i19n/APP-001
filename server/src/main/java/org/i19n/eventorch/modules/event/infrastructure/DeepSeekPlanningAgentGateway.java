@@ -184,6 +184,7 @@ public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway, PlanP
         return new PlanAgentInterpretation(
             intentValue(root.get("intent")),
             new PlanAgentExtractedFields(
+                stringValue(field(fields, "eventName")),
                 eventTypeValue(field(fields, "eventType")),
                 stringValue(field(fields, "location")),
                 integerValue(field(fields, "attendeeCount")),
@@ -495,7 +496,7 @@ public class DeepSeekPlanningAgentGateway implements PlanningAgentGateway, PlanP
             message into typed planning fields for the current draft. Return only valid JSON
             with keys: intent, extractedFields, confidence, ambiguities, suggestedNextAction.
             intent must be one of: GREETING, UPDATE_DRAFT, ASK_QUESTION, CONFIRM_PLAN,
-            UNKNOWN. extractedFields may include eventType, location, attendeeCount,
+            UNKNOWN. extractedFields may include eventName, eventType, location, attendeeCount,
             planningBudget, eventDate, complexity, customServices. eventType must be one of:
             CORPORATE_EVENT, WEDDING, CONFERENCE, FESTIVAL, TRAINING_BOOTCAMP,
             PRODUCT_LAUNCH, INTERNAL_OPS, OTHER. complexity must be SIMPLE, STANDARD, or

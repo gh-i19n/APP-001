@@ -9,6 +9,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { PlanningCompletionPanel } from "./planning-completion-panel";
+import { PlanningBriefOverview } from "./planning-brief-overview";
 import {
   createPlanningChecklistItems,
   getPrimaryPlanningAction,
@@ -244,6 +245,9 @@ export function PlanningOverviewView() {
 
             {/* ── Content ── */}
             <div className="min-w-0 space-y-6">
+              {snapshot ? (
+                <PlanningBriefOverview form={snapshot.planningForm} />
+              ) : null}
               <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <div className="grid gap-6 sm:grid-cols-2">
                   {snapshot ? (

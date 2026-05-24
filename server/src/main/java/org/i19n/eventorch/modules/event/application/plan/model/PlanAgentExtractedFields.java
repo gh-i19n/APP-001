@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record PlanAgentExtractedFields(
+    String eventName,
     EventType eventType,
     String location,
     Integer attendeeCount,
@@ -17,11 +18,12 @@ public record PlanAgentExtractedFields(
     List<String> customServices
 ) {
     public static PlanAgentExtractedFields empty() {
-        return new PlanAgentExtractedFields(null, null, null, null, null, null, List.of());
+        return new PlanAgentExtractedFields(null, null, null, null, null, null, null, List.of());
     }
 
     public PlanAgentExtractedFields withDefaults() {
         return new PlanAgentExtractedFields(
+            blankToNull(eventName),
             eventType,
             blankToNull(location),
             attendeeCount,

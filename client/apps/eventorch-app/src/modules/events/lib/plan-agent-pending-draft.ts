@@ -61,6 +61,7 @@ const isPlanAgentDraft = (value: unknown): value is PlanAgentDraft => {
     (eventType === null ||
       (typeof eventType === "string" &&
         eventTypes.has(eventType as EventType))) &&
+    isNullableString(value.eventName) &&
     isNullableString(value.location) &&
     isNullableNumber(value.attendeeCount) &&
     isNullableNumber(value.planningBudget) &&
@@ -115,9 +116,9 @@ export function buildPlanAgentEventPayload(
   draft: PlanAgentDraft,
 ): CreateEventPayload {
   return {
-    name: draft.eventType
+    name: draft.eventName ?? (draft.eventType
       ? (eventNameFromType[draft.eventType] ?? "Planned event")
-      : "Planned event",
+      : "Planned event"),
     description: "Planned via Eventorch Plan Engine",
     eventType: draft.eventType ?? undefined,
     venueName: draft.location ?? undefined,

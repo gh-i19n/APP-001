@@ -112,6 +112,7 @@ public class PlanAgentService {
 
     private boolean noCapturedDetails(PlanAgentDraft draft) {
         return draft.eventType() == null
+            && draft.eventName() == null
             && draft.location() == null
             && draft.attendeeCount() == null
             && draft.planningBudget() == null
@@ -197,6 +198,9 @@ public class PlanAgentService {
 
     private String capturedDetails(PlanAgentDraft draft) {
         List<String> details = new ArrayList<>();
+        if (draft.eventName() != null) {
+            details.add("\"" + draft.eventName() + "\"");
+        }
         if (draft.eventType() != null) {
             details.add(eventTypeLabel(draft.eventType()));
         }

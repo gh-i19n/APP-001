@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.domain.model;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -34,6 +35,9 @@ public class Event extends TenantAwareEntity {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    @Embedded
+    private EventBrief brief = EventBrief.empty();
 
     @Enumerated(EnumType.STRING)
     @Column(name = "event_type", nullable = false, length = 30)
@@ -105,6 +109,30 @@ public class Event extends TenantAwareEntity {
                     + ". Allowed: " + machine.allowedList(this.status));
         }
         this.status = target;
+    }
+
+    public void applyBrief(
+        String rawText,
+        String eventName,
+        EventType eventType,
+        LocalDate startDate,
+        LocalDate endDate,
+        String venueName,
+        String venueAddress,
+        Integer attendeeCount,
+        BigDecimal planningBudget
+    ) {
+        if (rawText != null && !rawText.isBlank()) {
+            this.brief = EventBrief.fromRawText(rawText);
+        }
+        if (eventName != null && !eventName.isBlank()) this.name = eventName.trim();
+        if (eventType != null) this.eventType = eventType;
+        if (startDate != null) this.startDate = startDate;
+        if (endDate != null) this.endDate = endDate;
+        if (venueName != null && !venueName.isBlank()) this.venueName = venueName.trim();
+        if (venueAddress != null && !venueAddress.isBlank()) this.venueAddress = venueAddress.trim();
+        if (attendeeCount != null) this.attendeeCount = attendeeCount;
+        if (planningBudget != null) this.planningBudget = planningBudget;
     }
 
     /**

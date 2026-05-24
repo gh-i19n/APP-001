@@ -256,6 +256,34 @@ class PlanEngineControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("reflects the submitted brief in the planning snapshot")
+    void shouldReflectBriefInPlanningSnapshot() throws Exception {
+        String eventId = createEvent("Brief Snapshot Event", "CORPORATE_EVENT");
+        String body = """
+            {
+                "brief": "EVENT NAME:\\nEventorch: From Event Idea to Coordinated Execution\\n\\n9. PROPOSED BUDGET\\nRecommended Budget Range:\\nGBP 18,000 - GBP 25,000\\n\\n13. EVENT AGENDA\\n4:00 PM - Vendor Arrival and Final Setup"
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/events/" + eventId + "/plan-engine/propose")
+                .with(validJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.planningForm.phase").value("PLANNING"))
+            .andExpect(jsonPath("$.data.planningForm.sections[*].key", hasItem("brief_proposed_budget")));
+
+        mockMvc.perform(get("/api/v1/events/" + eventId + "/planning/snapshot")
+                .with(validJwt()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.planningForm.phase").value("PLANNING"))
+            .andExpect(jsonPath("$.data.planningForm.sections[*].key", hasItem("brief_proposed_budget")))
+            .andExpect(jsonPath("$.data.planningForm.sections[*].key", hasItem("brief_event_agenda")))
+            .andExpect(jsonPath("$.data.planningForm.sections[*].fields[*].label",
+                hasItem(containsString("Recommended Budget Range"))));
+    }
+
+    @Test
     @DisplayName("refuses to lock plans that are not ready")
     void shouldRejectPlanLockWhenNotReady() throws Exception {
         String eventId = createEvent("Plan Lock Not Ready Event", "CORPORATE_EVENT");

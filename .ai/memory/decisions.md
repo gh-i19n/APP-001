@@ -11,6 +11,26 @@ Format:
 
 ---
 
+- **Title**: [ADR-011] Event aggregate owns the professional brief
+- **Date**: 2026-05-24
+- **Status**: Accepted
+- **Context**: Brief-first planning became unstable when raw brief state lived transiently in proposal responses and was temporarily copied through event description. Planning overview, brief intake, and snapshots could drift because no durable domain source owned the professional brief.
+- **Options Considered**: Keep brief state in proposal responses only; store raw brief in event description; add a separate brief aggregate; embed brief source text into the Event aggregate.
+- **Decision**: Embed `EventBrief` into `Event` and persist the raw professional brief in `events.brief_raw_text`. Existing canonical event fields remain first-class columns for search/readiness, while planning snapshots and planning UI derive brief-shaped forms from Event-owned brief state.
+- **Consequences**: The planning phase has one durable source for brief intent. The UI can simplify around Event -> Brief -> Planning Snapshot. Future slices can expand `EventBrief` with structured sections/versioning without changing the aggregate ownership boundary.
+
+---
+
+- **Title**: [ADR-010] Make the professional brief the planning intake source of truth
+- **Date**: 2026-05-24
+- **Status**: Accepted
+- **Context**: The fixed event form is too small for Eventorch's actual domain. A professional event brief carries richer planning facts: event details, objectives, audience, budget, venue requirements, agenda, technical requirements, risks, marketing, approvals, and deliverables.
+- **Options Considered**: Keep the existing tiny event form and attach the brief as notes; replace the full planning model in one pass; introduce a planning-only living-form slice generated from the brief.
+- **Decision**: Start with a planning-only living form. The raw brief is parsed into planning sections and fields with source labels/source text. The generated form is reviewable and editable in the UI before deeper coordination/execution automation is introduced.
+- **Consequences**: The first slice avoids coordination/execution churn while moving the product toward brief-first planning. Future slices can persist richer brief documents and materialize coordination/execution work from the same brief source.
+
+---
+
 - **Title**: [ADR-001] Lock fullstack persona to Java Spring Boot and React/Next.js
 - **Date**: 2026-05-09
 - **Status**: Accepted

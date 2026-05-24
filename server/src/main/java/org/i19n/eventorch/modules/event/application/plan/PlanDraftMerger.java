@@ -32,6 +32,10 @@ public class PlanDraftMerger {
             ? PlanAgentExtractedFields.empty()
             : fallbackInterpretation.withDefaults().extractedFields();
 
+        String eventName = firstPresent(
+            fallbackFields.eventName(),
+            current == null ? null : current.eventName()
+        );
         EventType eventType = firstNonNull(
             trusted(aiFields.eventType(), confidence.eventType()),
             fallbackFields.eventType(),
@@ -65,6 +69,7 @@ public class PlanDraftMerger {
         List<String> customServices = current == null ? List.of() : current.customServices();
 
         return new PlanAgentDraft(
+            eventName,
             eventType,
             location,
             attendeeCount,

@@ -73,14 +73,17 @@ public class PlanProposalService {
 
     private void persistBriefToEvent(Event event, BriefInterpretation brief) {
         if (brief == null) return;
-        if (brief.attendeeCount() != null) event.setAttendeeCount(brief.attendeeCount());
-        if (brief.planningBudget() != null) event.setPlanningBudget(brief.planningBudget());
-        if (brief.startDate() != null) event.setStartDate(brief.startDate());
-        if (brief.endDate() != null) event.setEndDate(brief.endDate());
-        if (brief.venueName() != null) event.setVenueName(brief.venueName());
-        if (brief.venueAddress() != null) event.setVenueAddress(brief.venueAddress());
-        if (brief.eventName() != null) event.setName(brief.eventName());
-        if (brief.eventType() != null) event.setEventType(brief.eventType());
+        event.applyBrief(
+            brief.rawBrief(),
+            brief.eventName(),
+            brief.eventType(),
+            brief.startDate(),
+            brief.endDate(),
+            brief.venueName(),
+            brief.venueAddress(),
+            brief.attendeeCount(),
+            brief.planningBudget()
+        );
         eventRepository.save(event);
     }
 

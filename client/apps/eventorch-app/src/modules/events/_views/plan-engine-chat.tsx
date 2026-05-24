@@ -177,6 +177,7 @@ export function PlanEngineChat({ mode }: PlanEngineChatProps) {
         budget: null,
         complexity: null,
         eventDate: null,
+        eventName: null,
         eventType: null,
         location: null,
       };
@@ -186,6 +187,7 @@ export function PlanEngineChat({ mode }: PlanEngineChatProps) {
       budget: draft.planningBudget,
       complexity: draft.complexity ? complexityLabels[draft.complexity] : null,
       eventDate: draft.eventDate,
+      eventName: draft.eventName,
       eventType: draft.eventType ? eventTypeLabels[draft.eventType] : null,
       location: draft.location,
     };
@@ -449,6 +451,7 @@ export function PlanEngineChat({ mode }: PlanEngineChatProps) {
                 </Badge>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                <FieldBlock label="Name" value={brief.eventName} />
                 <FieldBlock label="Type" value={brief.eventType} />
                 <FieldBlock label="Location" value={brief.location} />
                 <FieldBlock

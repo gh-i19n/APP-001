@@ -107,6 +107,7 @@ export interface EventApiListItem {
 
 export interface EventApiDetail extends EventApiListItem {
   readonly description: string | null;
+  readonly briefRawText: string | null;
   readonly blockPropagation: string | null;
   readonly venueName: string | null;
   readonly venueAddress: string | null;

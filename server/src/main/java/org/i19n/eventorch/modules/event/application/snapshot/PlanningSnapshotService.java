@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.application.plan.PlanTemplateCatalog;
+import org.i19n.eventorch.modules.event.application.plan.PlanningBriefFormBuilder;
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanReadinessRuleType;
 import org.i19n.eventorch.modules.event.application.plan.model.EventTypeDefinition;
@@ -185,6 +186,7 @@ public class PlanningSnapshotService {
             readiness,
             typeExpectations,
             budgetStatus,
+            PlanningBriefFormBuilder.fromEvent(event, services),
             copiedWarnings,
             lockReadiness,
             graphProjection(nodes, edges)

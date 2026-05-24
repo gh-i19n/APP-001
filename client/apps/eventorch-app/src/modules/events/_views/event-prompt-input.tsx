@@ -6,8 +6,15 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useCreateEventMutation } from "../hooks/use-planner-event";
 import { useProposePlanMutation } from "../hooks/use-plan-engine";
+import { readBriefFile } from "../lib/brief-file-reader";
 
-export function EventPromptInput() {
+interface EventPromptInputProperties {
+  readonly onGeneratingChange?: (isGenerating: boolean) => void;
+}
+
+export function EventPromptInput({
+  onGeneratingChange,
+}: EventPromptInputProperties) {
   const router = useRouter();
   const createEvent = useCreateEventMutation();
   const proposePlan = useProposePlanMutation();
@@ -26,7 +33,8 @@ export function EventPromptInput() {
   const handleGenerate = async () => {
     if (!combinedBrief.trim() || isGenerating) return;
     setError(null);
-      setIsGenerating(true);
+    setIsGenerating(true);
+    onGeneratingChange?.(true);
 
     try {
       const [event] = await Promise.all([
@@ -47,6 +55,7 @@ export function EventPromptInput() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to generate plan");
       setIsGenerating(false);
+      onGeneratingChange?.(false);
     }
   };
 
@@ -64,15 +73,18 @@ export function EventPromptInput() {
     setBrief(e.target.value);
   };
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setUploadedFile({ name: file.name, content: reader.result as string });
-    };
-    reader.readAsText(file);
-    e.target.value = "";
+    setError(null);
+    try {
+      setUploadedFile(await readBriefFile(file));
+      e.target.value = "";
+    } catch (readError) {
+      setUploadedFile(null);
+      setError(readError instanceof Error ? readError.message : "Unable to read that brief file.");
+      e.target.value = "";
+    }
   };
 
   return (
@@ -98,7 +110,7 @@ export function EventPromptInput() {
             <Icon name="Upload" size={16} />
           </Button>
           <input
-            accept=".txt,.md,.pdf"
+            accept=".txt,.md,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             className="hidden"
             id="brief-file-input"
             onChange={handleFile}

@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record PlanAgentDraft(
+    String eventName,
     EventType eventType,
     String location,
     Integer attendeeCount,
@@ -18,6 +19,7 @@ public record PlanAgentDraft(
 ) {
     public PlanAgentDraft withDefaults() {
         return new PlanAgentDraft(
+            blankToNull(eventName),
             eventType,
             blankToNull(location),
             attendeeCount,

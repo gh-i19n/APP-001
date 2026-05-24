@@ -114,6 +114,41 @@ class PlanAgentServiceTest {
     }
 
     @Test
+    @DisplayName("extracts labeled brief fields without event-specific regex guesses")
+    void shouldExtractLabeledBriefFieldsDeterministically() {
+        StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
+            new PlanningAgentGateway.PlanningAgentInsight(null, null, List.of(), List.of(), List.of())
+        );
+        PlanAgentService service = serviceWith(gateway);
+
+        String brief = """
+            EVENT NAME:
+            Eventorch: From Event Idea to Coordinated Execution
+
+            EVENT TYPE:
+            Technology Product Launch / SaaS Product Showcase
+
+            Recommended Budget Range:
+            \u00a318,000 \u2013 \u00a325,000
+
+            Estimated In-Person Attendance:
+            100 \u2013 150 guests
+
+            Estimated Virtual Attendance:
+            200 \u2013 500 viewers
+            """;
+
+        PlanAgentResponse response = service.continuePlanning(brief, null);
+
+        assertThat(response.draft().eventName())
+            .isEqualTo("Eventorch: From Event Idea to Coordinated Execution");
+        assertThat(response.draft().eventType()).isEqualTo(EventType.PRODUCT_LAUNCH);
+        assertThat(response.draft().attendeeCount()).isEqualTo(150);
+        assertThat(response.draft().planningBudget()).isEqualByComparingTo(BigDecimal.valueOf(25_000));
+        assertThat(response.missingFields()).containsExactly("location");
+    }
+
+    @Test
     @DisplayName("keeps birthday party facts when optional style answer follows")
     void shouldKeepBirthdayPartyFactsWhenOptionalStyleAnswerFollows() {
         StubPlanningAgentGateway gateway = new StubPlanningAgentGateway(
@@ -307,6 +342,7 @@ class PlanAgentServiceTest {
             new PlanAgentInterpretation(
                 PlanAgentIntent.UPDATE_DRAFT,
                 new PlanAgentExtractedFields(
+                    null,
                     EventType.TRAINING_BOOTCAMP,
                     "Abuja",
                     40,
@@ -348,6 +384,7 @@ class PlanAgentServiceTest {
             new PlanAgentInterpretation(
                 PlanAgentIntent.UPDATE_DRAFT,
                 new PlanAgentExtractedFields(
+                    null,
                     EventType.CONFERENCE,
                     "Kano",
                     700,
@@ -363,6 +400,7 @@ class PlanAgentServiceTest {
         );
         PlanAgentService service = serviceWith(gateway);
         PlanAgentDraft currentDraft = new PlanAgentDraft(
+            null,
             EventType.WEDDING,
             "Lagos",
             250,
@@ -419,7 +457,7 @@ class PlanAgentServiceTest {
             new PlanAgentInterpretation(
                 PlanAgentIntent.UPDATE_DRAFT,
                 new PlanAgentExtractedFields(
-                    null, "house guest", null, null, null, null, List.of()
+                    null, null, "house guest", null, null, null, null, List.of()
                 ),
                 new PlanAgentFieldConfidence(null, 0.95, null, null, null, null),
                 List.of(),
@@ -470,7 +508,7 @@ class PlanAgentServiceTest {
             new PlanAgentInterpretation(
                 PlanAgentIntent.UPDATE_DRAFT,
                 new PlanAgentExtractedFields(
-                    null, "house guest", null, null, null, null, List.of()
+                    null, null, "house guest", null, null, null, null, List.of()
                 ),
                 new PlanAgentFieldConfidence(null, 0.95, null, null, null, null),
                 List.of(),

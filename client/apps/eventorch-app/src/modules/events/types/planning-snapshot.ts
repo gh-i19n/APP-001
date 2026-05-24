@@ -5,6 +5,7 @@ import type {
   ServiceStatus,
   ServiceTiming,
 } from "./orchestration";
+import type { PlanningBriefForm } from "./planning-brief-form";
 
 export type PlanningWarningSeverity = "INFO" | "WARNING" | "CRITICAL";
 
@@ -22,6 +23,7 @@ export interface PlanningSnapshot {
   readonly readiness: PlanningSnapshotReadiness;
   readonly typeExpectations: PlanningSnapshotTypeExpectations;
   readonly budgetStatus: PlanningSnapshotBudgetStatus;
+  readonly planningForm: PlanningBriefForm;
   readonly warnings: readonly PlanningSnapshotWarning[];
   readonly lockReadiness: PlanningSnapshotLockReadiness;
   readonly graph: PlanningSnapshotGraphProjection;

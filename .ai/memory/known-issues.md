@@ -9,6 +9,14 @@ Format:
 
 ---
 
+- **Issue**: Plan Agent document-style brief extraction dropped labeled event names and missed budget/attendance ranges from professional briefs.
+- **Impact**: A pasted event brief containing explicit `EVENT NAME`, budget, and attendance sections could still produce a generic event name or repeated missing-field prompts, making the agent appear to hallucinate.
+- **Workaround**: Use deterministic label/value parsing for structured brief text before conversational fallback extraction.
+- **Mitigation Plan**: Resolved on 2026-05-24 by adding event-name support to the draft contract, generic label parsing for event name / budget / attendance fields, `/plan-engine/propose` reuse of deterministic brief interpretation, and regression coverage for a professional launch brief.
+- **Date**: 2026-05-24
+
+---
+
 - **Issue**: Plan Agent draft merging can preserve stale facts when the user later corrects attendee count, budget, or event type.
 - **Impact**: The agent can acknowledge a corrected value in AI budget notes while the authoritative draft and deterministic reply still show the old value, making the conversation appear memoryless or inconsistent.
 - **Workaround**: Latest high-confidence AI values and deterministic fallback values should override existing draft values for correction-friendly fields. Location is more conservative: deterministic fallback fills missing location, while existing location is preserved unless AI supplies a trusted correction.

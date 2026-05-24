@@ -6,6 +6,7 @@ import type {
   PlanComplexity,
   ServiceTiming,
 } from '../types/orchestration';
+import type { PlanningBriefForm } from '../types/planning-brief-form';
 
 export interface GeneratePlanPayload {
   readonly attendeeCount?: number;
@@ -15,6 +16,7 @@ export interface GeneratePlanPayload {
 }
 
 export interface PlanAgentDraft {
+  readonly eventName: string | null;
   readonly eventType: EventType | null;
   readonly location: string | null;
   readonly attendeeCount: number | null;
@@ -115,6 +117,7 @@ export interface ProposedRiskItem {
 
 export interface ProposePlanResult {
   readonly briefData: BriefInterpretation;
+  readonly planningForm: PlanningBriefForm;
   readonly services: readonly ProposedServiceItem[];
   readonly dependencies: readonly ProposedDependencyItem[];
   readonly risks: readonly ProposedRiskItem[];

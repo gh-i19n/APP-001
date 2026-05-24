@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanReadinessRuleType;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanningBriefForm;
 import org.i19n.eventorch.modules.event.application.snapshot.PlanningSnapshotView;
 import org.i19n.eventorch.modules.event.application.snapshot.enums.PlanningWarningSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
@@ -20,6 +21,7 @@ public record PlanningSnapshotResponse(
     Readiness readiness,
     EventTypeExpectations typeExpectations,
     BudgetStatus budgetStatus,
+    PlanningBriefForm planningForm,
     List<PlanningWarning> warnings,
     LockReadiness lockReadiness,
     GraphProjection graph
@@ -39,6 +41,7 @@ public record PlanningSnapshotResponse(
             Readiness.from(snapshot.getReadiness()),
             EventTypeExpectations.from(snapshot.getTypeExpectations()),
             BudgetStatus.from(snapshot.getBudgetStatus()),
+            snapshot.getPlanningForm(),
             snapshot.getWarnings().stream().map(PlanningWarning::from).toList(),
             LockReadiness.from(snapshot.getLockReadiness()),
             GraphProjection.from(snapshot.getGraph())

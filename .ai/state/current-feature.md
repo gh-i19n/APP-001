@@ -1,22 +1,35 @@
 # Current Feature Context
 
-**Feature Name**: ADR-007 Slice 2 — PlannedService aggregate, lock materialization, durable approval state
-**Status**: Planning
-**Started**: 2026-05-23
-**Reference**: ADR-007 in `.ai/memory/decisions.md`
+**Feature Name**: Brief-first living form refactor
+**Status**: Complete
+**Started**: 2026-05-24T13:24:06+01:00
+**Reference**: User reset — all previous outstanding tasks are invalid.
 
 ## Scope
 
-Slice 2 of the five-slice ADR-007 migration. This slice introduces a `PlannedService` aggregate inside the planning context, moves Plan Engine output to write there, adds durable planner approval and budget-override state to the Event entity, removes auto-invitation from `ServiceService.createService`, and spins up a `coordination` sub-package in the frontend with minimal scaffolding.
+Refactor Eventorch so the professional event brief becomes the primary source of truth.
+This slice is limited to the planning phase only.
+The brief should shape a living planning form and drive planning outputs.
+
+## Active Direction
+
+- Treat pasted/uploaded event briefs as first-class planning input.
+- Extract structured sections and fields from the brief.
+- Group extracted content into planning sections only for this slice.
+- Render a dynamic brief-shaped planning form instead of relying on a tiny fixed event form.
+- Keep AI as interpreter/proposer only; backend validation and state transitions remain authoritative.
 
 ## Acceptance Criteria
 
-- [ ] `planned_services` and `planned_dependencies` tables created (new migration)
-- [ ] `PlannedService` + `PlannedDependency` domain aggregates in `modules/event/domain/`
-- [ ] `PlannedServiceRepository` + `PlannedDependencyRepository` in `modules/event/infrastructure/`
-- [ ] Plan Engine writes output to `PlannedService`/`PlannedDependency` (dual-write alongside `Service`/`ServiceDependency`)
-- [ ] `Event` entity gains `plannerApprovedAt` (Instant) and `planningBudgetOverrideAcknowledged` (boolean) columns
-- [ ] Lock-plan POST creates a `PlanApproved` event, materializes one `ServiceCommitment` per `PlannedService`, transitions event to `COORDINATION`
-- [ ] Auto-invitation removed from `ServiceService.createService` (no more provider invite on service creation)
-- [ ] Frontend coordination sub-package scaffolding created at `_views/coordination/`
-- [ ] `./gradlew test` passes (existing + new tests)
+- [x] Old outstanding ADR-007 Slice 2 loop is no longer the active task.
+- [x] Architecture decision recorded for brief-first living form.
+- [x] Backend exposes a structured planning brief/living-form representation from raw brief input.
+- [x] Frontend renders the generated planning living form from the brief.
+- [x] Planning sections and extracted planning fields are visible from the brief output.
+- [x] Existing plan generation remains functional while this refactor is introduced incrementally.
+- [x] Verification commands run and results recorded.
+- [x] Plan overview reflects the brief-shaped planning data.
+- [x] Event aggregate owns the brief as durable domain state.
+- [x] Planning snapshot reads brief state from Event, not proposal response or description workaround.
+- [x] Planning UI is simplified around saved brief -> planning overview -> services.
+- [x] Verification commands run and results recorded for the stabilizing refactor.

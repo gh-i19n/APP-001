@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.application.plan;
 
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanAgentIntent;
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanComplexity;
+import org.i19n.eventorch.modules.event.application.plan.model.BriefInterpretation;
 import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentExtractedFields;
 import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentFieldConfidence;
 import org.i19n.eventorch.modules.event.application.plan.model.PlanAgentInterpretation;
@@ -10,6 +11,9 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,10 +21,21 @@ import java.util.regex.Pattern;
 @Component
 public class PlanFallbackInterpreter {
 
+    private static final String MONEY_AMOUNT =
+        "(?:[\\u00a3$\\u20ac\\u20a6]\\s*)?(\\d{1,12}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*"
+            + "(million|m|billion|bn|thousand|k|naira|ngn|gbp|pounds?)?";
+    private static final Pattern MONEY_RANGE_PATTERN = Pattern.compile(
+        MONEY_AMOUNT + "(?:\\s*[\\u2013\\u2014-]\\s*" + MONEY_AMOUNT + ")?",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern ATTENDANCE_RANGE_PATTERN = Pattern.compile(
+        "(\\d{1,6}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*(k)?"
+            + "(?:\\s*[\\u2013\\u2014-]\\s*(\\d{1,6}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*(k)?)?",
+        Pattern.CASE_INSENSITIVE
+    );
     private static final Pattern BUDGET_AMOUNT_PATTERN = Pattern.compile(
         "(?:budget|spend|cost)\\s*(?:of|is|around|about|:)?\\s*"
-            + "(\\d{1,12}(?:,\\d{3})*(?:\\.\\d{1,2})?)\\s*"
-            + "(million|m|billion|bn|thousand|k|naira|ngn)?",
+            + MONEY_AMOUNT,
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern PERSONAL_BUDGET_AMOUNT_PATTERN = Pattern.compile(
@@ -36,7 +51,8 @@ public class PlanFallbackInterpreter {
     );
     private static final String ATTENDEE_NOUNS =
         "people|persons|guests?|attendees|pax|participants|delegates|invitees|"
-            + "kids|children|students|pupils|learners|staff|teachers|parents|audience|crowd";
+            + "kids|children|students|pupils|learners|staff|teachers|parents|audience|crowd|"
+            + "viewers?";
     private static final Pattern ATTENDEE_NUMBER_THEN_NOUN_PATTERN = Pattern.compile(
         "\\b(?:about|around|roughly|approximately|approx\\.?|estimated|estimate(?:d)?|"
             + "thats\\s+about|that's\\s+about)?\\s*"
@@ -62,6 +78,7 @@ public class PlanFallbackInterpreter {
         return new PlanAgentInterpretation(
             intentFrom(message),
             new PlanAgentExtractedFields(
+                eventNameFrom(message),
                 eventTypeFrom(message),
                 locationFrom(message),
                 attendeeCountFrom(message),
@@ -116,6 +133,40 @@ public class PlanFallbackInterpreter {
         return null;
     }
 
+    public BriefInterpretation interpretBrief(String brief) {
+        PlanAgentInterpretation interpretation = interpret(brief).withDefaults();
+        PlanAgentExtractedFields fields = interpretation.extractedFields();
+        return new BriefInterpretation(
+            fields.eventName(),
+            fields.eventType(),
+            fields.eventDate(),
+            null,
+            fields.location(),
+            null,
+            fields.attendeeCount(),
+            fields.planningBudget(),
+            null,
+            brief,
+            List.of(),
+            List.of(),
+            fields.customServices(),
+            brief
+        ).withDefaults();
+    }
+
+    private String eventNameFrom(String message) {
+        for (LabeledValue labeledValue : labeledValues(message)) {
+            if (!isEventNameLabel(labeledValue.label())) {
+                continue;
+            }
+            String value = stripTrailingSectionDecoration(labeledValue.value());
+            if (!value.startsWith("[")) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     private boolean matchesCorporateKeyword(String normalized) {
         return normalized.contains("corporate")
             || normalized.contains("corparate")
@@ -159,6 +210,26 @@ public class PlanFallbackInterpreter {
     }
 
     private Integer attendeeCountFrom(String message) {
+        List<LabeledValue> attendanceLabels = labeledValues(message)
+            .stream()
+            .filter(value -> isAttendanceLabel(value.label()))
+            .toList();
+        List<Integer> inPersonCounts = attendanceLabels.stream()
+            .filter(value -> isInPersonAttendanceLabel(value.label()))
+            .map(value -> attendanceValue(value.value()))
+            .filter(value -> value != null)
+            .toList();
+        if (!inPersonCounts.isEmpty()) {
+            return inPersonCounts.stream().max(Comparator.naturalOrder()).orElse(null);
+        }
+        List<Integer> labeledCounts = attendanceLabels.stream()
+            .map(value -> attendanceValue(value.value()))
+            .filter(value -> value != null)
+            .toList();
+        if (!labeledCounts.isEmpty()) {
+            return labeledCounts.stream().max(Comparator.naturalOrder()).orElse(null);
+        }
+
         Matcher matcher = ATTENDEE_NUMBER_THEN_NOUN_PATTERN.matcher(message);
         if (matcher.find()) {
             return attendeeValue(matcher.group(1), matcher.group(2));
@@ -178,6 +249,16 @@ public class PlanFallbackInterpreter {
     }
 
     private BigDecimal planningBudgetFrom(String message) {
+        for (LabeledValue labeledValue : labeledValues(message)) {
+            if (!isBudgetLabel(labeledValue.label())) {
+                continue;
+            }
+            BigDecimal value = moneyValueFromText(labeledValue.value());
+            if (value != null) {
+                return value;
+            }
+        }
+
         Matcher matcher = BUDGET_AMOUNT_PATTERN.matcher(message);
         if (!matcher.find()) {
             matcher = PERSONAL_BUDGET_AMOUNT_PATTERN.matcher(message);
@@ -191,6 +272,26 @@ public class PlanFallbackInterpreter {
         return moneyValue(matcher.group(1), matcher.group(2));
     }
 
+    private BigDecimal moneyValueFromText(String value) {
+        Matcher matcher = MONEY_RANGE_PATTERN.matcher(value);
+        if (!matcher.find()) {
+            return null;
+        }
+        return moneyRangeValue(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4));
+    }
+
+    private Integer attendanceValue(String value) {
+        Matcher matcher = ATTENDANCE_RANGE_PATTERN.matcher(value);
+        if (!matcher.find()) {
+            return null;
+        }
+        Integer lower = attendeeValue(matcher.group(1), matcher.group(2));
+        Integer upper = matcher.group(3) == null
+            ? lower
+            : attendeeValue(matcher.group(3), matcher.group(4));
+        return Math.max(lower, upper);
+    }
+
     private BigDecimal moneyValue(String rawAmount, String multiplier) {
         BigDecimal amount = new BigDecimal(rawAmount.replace(",", ""));
         if (multiplier == null) {
@@ -200,9 +301,22 @@ public class PlanFallbackInterpreter {
             case "million", "m" -> amount.multiply(BigDecimal.valueOf(1_000_000));
             case "billion", "bn" -> amount.multiply(BigDecimal.valueOf(1_000_000_000));
             case "thousand", "k" -> amount.multiply(BigDecimal.valueOf(1_000));
-            case "naira", "ngn" -> amount;
+            case "naira", "ngn", "gbp", "pound", "pounds" -> amount;
             default -> amount;
         };
+    }
+
+    private BigDecimal moneyRangeValue(
+        String lowerAmount,
+        String lowerMultiplier,
+        String upperAmount,
+        String upperMultiplier
+    ) {
+        if (upperAmount == null) {
+            return moneyValue(lowerAmount, lowerMultiplier);
+        }
+        String multiplier = upperMultiplier != null ? upperMultiplier : lowerMultiplier;
+        return moneyValue(upperAmount, multiplier);
     }
 
     private LocalDate eventDateFrom(String message) {
@@ -326,4 +440,85 @@ public class PlanFallbackInterpreter {
     private static String normalize(String message) {
         return message == null ? "" : message.toLowerCase(Locale.ROOT);
     }
+
+    private List<LabeledValue> labeledValues(String message) {
+        if (message == null || message.isBlank()) {
+            return List.of();
+        }
+        String[] lines = message.split("\\R");
+        List<LabeledValue> values = new ArrayList<>();
+        for (int index = 0; index < lines.length; index++) {
+            String line = lines[index].trim();
+            if (line.isBlank() || isSectionDivider(line)) {
+                continue;
+            }
+            int colonIndex = line.indexOf(':');
+            if (colonIndex <= 0) {
+                continue;
+            }
+            String label = line.substring(0, colonIndex).trim();
+            String value = line.substring(colonIndex + 1).trim();
+            if (value.isBlank()) {
+                value = nextPlainValue(lines, index + 1);
+            }
+            if (!value.isBlank()) {
+                values.add(new LabeledValue(label, value));
+            }
+        }
+        return List.copyOf(values);
+    }
+
+    private String nextPlainValue(String[] lines, int startIndex) {
+        for (int index = startIndex; index < lines.length; index++) {
+            String candidate = lines[index].trim();
+            if (candidate.isBlank() || isSectionDivider(candidate)) {
+                continue;
+            }
+            if (isStandaloneLabel(candidate)) {
+                return "";
+            }
+            return candidate;
+        }
+        return "";
+    }
+
+    private boolean isSectionDivider(String value) {
+        return value.matches("-{3,}") || value.matches("\\d+\\.\\s+[A-Z][A-Z\\s]+");
+    }
+
+    private boolean isStandaloneLabel(String value) {
+        int colonIndex = value.indexOf(':');
+        return colonIndex > 0 && value.substring(colonIndex + 1).trim().isBlank();
+    }
+
+    private boolean isEventNameLabel(String label) {
+        String normalized = normalizeLabel(label);
+        return normalized.equals("eventname") || normalized.equals("eventtitle");
+    }
+
+    private boolean isBudgetLabel(String label) {
+        String normalized = normalizeLabel(label);
+        return (normalized.contains("budget") && !normalized.contains("breakdown")
+            && !normalized.contains("notes"))
+            || normalized.equals("estimatedtotal");
+    }
+
+    private boolean isAttendanceLabel(String label) {
+        return normalizeLabel(label).contains("attendance");
+    }
+
+    private boolean isInPersonAttendanceLabel(String label) {
+        String normalized = normalizeLabel(label);
+        return normalized.contains("inperson") || !normalized.contains("virtual");
+    }
+
+    private String normalizeLabel(String label) {
+        return normalize(label).replaceAll("[^a-z]", "");
+    }
+
+    private String stripTrailingSectionDecoration(String value) {
+        return value.replaceAll("\\s*-{2,}\\s*$", "").trim();
+    }
+
+    private record LabeledValue(String label, String value) {}
 }

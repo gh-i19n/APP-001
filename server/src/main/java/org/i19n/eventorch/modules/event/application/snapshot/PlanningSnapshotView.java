@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.application.snapshot;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.plan.enums.PlanReadinessRuleType;
+import org.i19n.eventorch.modules.event.application.plan.model.PlanningBriefForm;
 import org.i19n.eventorch.modules.event.application.snapshot.enums.PlanningWarningSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
@@ -24,6 +25,7 @@ public class PlanningSnapshotView {
     private final Readiness readiness;
     private final EventTypeExpectations typeExpectations;
     private final BudgetStatus budgetStatus;
+    private final PlanningBriefForm planningForm;
     private final List<PlanningWarning> warnings;
     private final LockReadiness lockReadiness;
     private final GraphProjection graph;

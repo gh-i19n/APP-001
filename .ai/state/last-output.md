@@ -1,5 +1,302 @@
 # Phase 1 Output — Planner — ADR-007 Slice 2
 
+---
+
+# DOCX Brief Upload Support
+
+**Author**: Codex
+**Date**: 2026-05-24T14:43:47+01:00
+**Scope**: Plan Engine prompt file intake.
+
+## Prompt Intent
+
+User requested `.docx` brief support in addition to PDF and text.
+
+## Outcome
+
+- Added a frontend `.docx` reader that extracts `word/document.xml` from the DOCX ZIP and converts Word XML paragraphs into plain text.
+- Updated `EventPromptInput` file input to accept `.docx` files.
+- Kept the implementation dependency-free.
+
+## Files Changed
+
+- `client/apps/eventorch-app/src/modules/events/lib/brief-file-reader.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/event-prompt-input.tsx`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` passed from `client/`.
+
+---
+
+# Event Table Generation UX Fix
+
+**Author**: Codex
+**Date**: 2026-05-24T14:21:02+01:00
+**Scope**: Events table frontend UX.
+
+## Prompt Intent
+
+User shared a screenshot showing a bad UX where the table loading row appears while the newly generated event row is still visible underneath.
+
+## Outcome
+
+- Updated `EventListView` so plan-generation mode hides stale table rows and stat cards.
+- The events table now shows only the dedicated generation/syncing row until generation completes and the list is refreshed.
+
+## Files Changed
+
+- `client/apps/eventorch-app/src/modules/events/_views/event-list.tsx`
+
+## Verification
+
+- `pnpm --filter eventorch typecheck` passed from `client/`.
+- Restoring generated `client/apps/eventorch-app/tsconfig.tsbuildinfo` via Git failed because the sandbox could not create `.git/index.lock` (`Read-only file system`).
+
+---
+
+# Runtime 404 Triage
+
+**Author**: Codex
+**Date**: 2026-05-24T14:17:24+01:00
+**Scope**: Local backend runtime.
+
+## Prompt Intent
+
+User reported `GET http://localhost:8080/api/v1/events?page=0&size=20` returning `404 Not Found`.
+
+## Outcome
+
+- Confirmed `EventController` still maps `GET /api/v1/events`.
+- Confirmed the server code compiles.
+- Found a stale Spring process and restarted `./gradlew bootRun` from `server/`.
+- Startup completed successfully on port `8080`; Flyway validated 12 migrations and schema version 12.
+
+---
+
+# Event-Owned Brief Stabilization Intake
+
+**Author**: Codex
+**Date**: 2026-05-24T14:07:55+01:00
+**Scope**: Planning phase architecture stabilization.
+
+## Prompt Intent
+
+User confirmed the direction: every brief is an event; every brief is converted into the planning phase; rollout should make the brief part of the Event domain and simplify the UI.
+
+## Initial Direction
+
+Replace the description-field workaround with durable Event-owned brief state, have planning snapshots derive from that event brief, and simplify the planning UI around the saved brief source of truth.
+
+## Outcome
+
+- Added `EventBrief` as an embedded value on `Event`.
+- Added `events.brief_raw_text` via `V12__event_brief.sql` and backfilled it from existing descriptions when present.
+- Replaced the description workaround with `Event.applyBrief(...)`.
+- Planning snapshot now rebuilds `planningForm` from Event-owned brief state.
+- Brief intake UI now shows the living brief form and two clear exits: Overview and Services, instead of duplicating proposal services/dependencies/risks.
+- Recorded ADR-011 for Event-owned professional brief state.
+
+## Files Changed
+
+- `server/src/main/java/org/i19n/eventorch/modules/event/domain/model/Event.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/domain/model/EventBrief.java`
+- `server/src/main/resources/db/migration/V12__event_brief.sql`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanProposalService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanningBriefFormBuilder.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/EventResponse.java`
+- `client/apps/eventorch-app/src/modules/events/types/orchestration.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/brief-intake.tsx`
+
+## Verification
+
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest --tests org.i19n.eventorch.modules.event.application.plan.PlanningBriefFormBuilderTest` passed from `server/`.
+- `pnpm --filter eventorch typecheck` passed from `client/`.
+
+---
+
+# Brief-First Planning Overview Intake
+
+**Author**: Codex
+**Date**: 2026-05-24T13:45:09+01:00
+**Scope**: Planning overview frontend/backend contract as needed.
+
+## Prompt Intent
+
+User asked that the plan overview should now reflect the brief.
+
+## Initial Direction
+
+Trace the planning overview data source and update it to surface brief-shaped planning information from the new living-form contract, keeping this slice planning-only.
+
+## Outcome
+
+- Persisted the submitted raw brief into the event description during brief proposal generation.
+- Added `planningForm` to the planning snapshot response, rebuilt from persisted event brief/source fields and current planning services.
+- Added a compact `PlanningBriefOverview` section to the planning overview.
+- Moved planning-form frontend types into a shared type file used by both proposal and snapshot contracts.
+
+## Files Changed
+
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanProposalService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanningBriefFormBuilder.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/snapshot/PlanningSnapshotService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/snapshot/PlanningSnapshotView.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanningSnapshotResponse.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/PlanEngineControllerIntegrationTest.java`
+- `client/apps/eventorch-app/src/modules/events/types/planning-brief-form.ts`
+- `client/apps/eventorch-app/src/modules/events/types/planning-snapshot.ts`
+- `client/apps/eventorch-app/src/modules/events/services/plan-engine.service.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-brief-form.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-brief-overview.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
+
+## Verification
+
+- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest --tests org.i19n.eventorch.modules.event.application.plan.PlanningBriefFormBuilderTest` passed from `server/`.
+- `pnpm --filter eventorch typecheck` passed from `client/`.
+
+---
+
+# Brief-First Planning Refactor Outcome
+
+**Author**: Codex
+**Date**: 2026-05-24T13:37:25+01:00
+**Scope**: Planning phase only.
+
+## Outcome
+
+- Added a backend `planningForm` response contract for `/plan-engine/propose`.
+- Added deterministic brief-section parsing that converts raw professional briefs into planning sections and fields with labels, values, field types, required flags, and source context.
+- Rendered the generated planning living form in the planning brief intake, replacing the old fixed extracted-brief grid.
+- Kept services, dependencies, risks, and existing proposal generation intact.
+
+## Files Changed
+
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/ProposePlanResponse.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/PlanningBriefFormBuilder.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/model/PlanningBriefField.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/model/PlanningBriefForm.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/plan/model/PlanningBriefSection.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/application/plan/PlanningBriefFormBuilderTest.java`
+- `client/apps/eventorch-app/src/modules/events/services/plan-engine.service.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/brief-intake.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-brief-form.tsx`
+
+## Verification
+
+- `./gradlew test --tests org.i19n.eventorch.modules.event.application.plan.PlanningBriefFormBuilderTest` passed from `server/`.
+- `pnpm --filter eventorch typecheck` passed from `client/`.
+
+---
+
+# Planning Slice Intake — Brief-First Living Form
+
+**Author**: Codex
+**Date**: 2026-05-24T13:26:49+01:00
+**Scope**: Planning phase only.
+
+## Prompt Intent
+
+User asked to refactor for the brief on only the planning phase.
+
+## Initial Direction
+
+Implement the first planning-only slice: convert raw professional brief content into a structured planning living-form response and render it in the planning brief intake. Coordination and execution automation are explicitly out of scope for this slice.
+
+---
+
+# Task Reset — Brief-First Refactor Only
+
+**Author**: Codex
+**Date**: 2026-05-24T13:24:06+01:00
+**Scope**: State reset requested by user.
+
+## Prompt Intent
+
+User explicitly instructed: clear all outstanding tasks, discard them as invalid, and make the brief-first refactor the only task that matters.
+
+## Outcome
+
+- Replaced `.ai/state/current-feature.md` with `Brief-first living form refactor`.
+- Replaced `.ai/state/loop-status.md` with a new `brief-first-refactor` loop.
+- Marked prior ADR-007 Slice 2 and sidecar tasks as no longer active for this session.
+- No code was reverted; this reset only changes shared task focus/state.
+
+---
+
+# Sidecar Refactor Intake — Brief-First Living Form
+
+**Author**: Codex
+**Date**: 2026-05-24T13:22:45+01:00
+**Scope**: First fullstack refactor slice while ADR-007 Slice 2 remains in reviewer stage.
+
+## Prompt Intent
+
+User approved the brief-first direction and asked to refactor now so a professional event brief becomes the source that shapes the form, planning, coordination, and execution.
+
+## Initial Direction
+
+Implement a bounded first slice: backend returns a dynamic brief form schema from the raw brief with planning / coordination / execution groupings, and frontend renders that generated form in the planning brief intake. Avoid DB schema churn in this slice unless needed.
+
+---
+
+# Sidecar Task Intake — Plan Generation Table Loading State
+
+**Author**: Codex
+**Date**: 2026-05-24T12:47:58+01:00
+**Scope**: Targeted frontend task while ADR-007 Slice 2 remains in reviewer stage.
+
+## Prompt Intent
+
+User requested that when a plan is generating, the table view should show its loading state.
+
+## Initial Direction
+
+Trace plan-generation mutations and the relevant event/planning table view, then wire the pending generation state into the existing loading UI without introducing raw styling or bypassing feature hooks/services.
+
+## Outcome
+
+**Completed**: 2026-05-24T12:51:34+01:00
+
+- `EventPromptInput` now exposes an optional generation-state callback and reports pending state while event creation / plan proposal generation is running.
+- `EventListView` now tracks that pending state and renders a loading row inside the events table, including the empty-table case, while the plan is being generated and the list is syncing.
+
+**Verification**:
+
+- `pnpm --filter eventorch typecheck` passed.
+- `pnpm run build` reached the successful Next/Turbo build summary, but the parent Turbo process did not exit and was terminated to avoid leaving an idle background process.
+
+---
+
+# Bugfix Intake — Plan Agent Brief Extraction
+
+**Author**: Codex
+**Date**: 2026-05-24T11:55:58+01:00
+**Scope**: Targeted bugfix while ADR-007 Slice 2 remains in reviewer stage.
+
+## Prompt Intent
+
+User reported that the Plan Engine / Plan Agent is hallucinating on a professional Eventorch event brief: the brief contains labeled event name, recommended budget, and attendance fields, but the agent fails to extract budget and event name reliably.
+
+## Initial Direction
+
+Investigate `PlanFallbackInterpreter`, `PlanAgentService`, and regression tests for document-style labeled brief extraction. Preserve existing active Slice 2 state and avoid unrelated frontend worktree changes.
+
+## Outcome
+
+**Completed**: 2026-05-24T12:06:39+01:00
+
+- Added event-name support to the Plan Agent draft contract and frontend handoff, so events created from the chat can use the extracted name instead of a generic type-derived name.
+- Added generic deterministic label parsing for document-style briefs. The parser reads label/value pairs, classifies labels by normalized semantic keys, and parses event name, budget ranges, and attendance ranges without sample-specific regex branches.
+- Updated `/plan-engine/propose` to reuse the same deterministic brief interpretation instead of dropping `eventName`.
+- Added regression coverage for a professional launch brief with labeled event name, budget range, in-person attendance, and virtual attendance.
+
+**Verification**:
+
+- `./gradlew test --tests org.i19n.eventorch.modules.event.application.plan.PlanAgentServiceTest --tests org.i19n.eventorch.modules.event.infrastructure.DeepSeekPlanningAgentGatewayTest` passed.
+- `pnpm run build` passed in `client/`.
+
 **Author**: Planner agent
 **Date**: 2026-05-23
 **Scope**: Slice 2 of ADR-007 — `PlannedService` aggregate, Plan Engine dual-write, lock materialization, durable approval state, remove auto-invitation, coordination scaffolding.
