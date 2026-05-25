@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useMemo, useState } from 'react';
 import { DesignShell } from './design-shell';
@@ -192,66 +200,79 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           <span className="text-ink-4 text-[12px]">{filtered.length} services</span>
         </div>
 
-        <div className="bg-eo-card border border-rule rounded-lg overflow-x-auto">
-          <div className="grid grid-cols-[72px_minmax(180px,1.2fr)_minmax(110px,0.7fr)_minmax(120px,0.72fr)_minmax(120px,0.72fr)_minmax(150px,0.8fr)_110px] gap-3 items-center px-4 py-[11px] bg-paper-2 text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em] min-w-[980px]">
-            <div>Code</div>
-            <div>Service</div>
-            <div>Category</div>
-            <div>Owner</div>
-            <div>Provider</div>
-            <div>Readiness</div>
-            <div>Status</div>
-          </div>
-          {filtered.length ? (
-            filtered.map((service) => {
-              const workstream = data.workstreams.find(
-                (item) => item.id === service.workstreamId,
-              );
+        <div className="bg-eo-card border border-rule rounded-lg">
+          <Table className="min-w-[980px]">
+            <TableHeader>
+              <TableRow className="bg-paper-2 hover:bg-paper-2">
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Code</TableHead>
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Service</TableHead>
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Category</TableHead>
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Owner</TableHead>
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Provider</TableHead>
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Readiness</TableHead>
+                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.length ? (
+                filtered.map((service) => {
+                  const workstream = data.workstreams.find(
+                    (item) => item.id === service.workstreamId,
+                  );
 
-              return (
-                <button
-                  className="grid grid-cols-[72px_minmax(180px,1.2fr)_minmax(110px,0.7fr)_minmax(120px,0.72fr)_minmax(120px,0.72fr)_minmax(150px,0.8fr)_110px] gap-3 items-center px-4 py-3.5 w-full text-left text-[12.5px] text-ink-3 cursor-pointer bg-transparent border-b border-rule min-w-[980px] hover:bg-paper transition-[background] duration-160 last:border-b-0"
-                  key={service.id}
-                  onClick={() => setSelected(service)}
-                  type="button"
-                >
-                  <div className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{service.code}</div>
-                  <div>
-                    <div className="text-[13.5px] font-semibold text-ink">{service.name}</div>
-                    <span className="block text-[11.5px] font-normal text-ink-4 leading-[1.35] mt-[3px]">{service.scope}</span>
-                  </div>
-                  <div className="flex items-center gap-2 min-w-0">
-                    {workstream ? (
-                      <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
-                    ) : null}
-                    {service.category}
-                  </div>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold">{service.ownerInitials}</span>
-                    {service.owner}
-                  </div>
-                  <div>{service.provider}</div>
-                  <div className="grid grid-cols-[minmax(70px,1fr)_28px]">
-                    <div className="h-1 rounded-full overflow-hidden bg-rule">
-                      <span className={`block h-full rounded-full ${toneClass(service.tone)}`} style={{ width: `${service.readiness}%` }} />
+                  return (
+                    <TableRow
+                      className="cursor-pointer hover:bg-paper transition-[background] duration-160"
+                      key={service.id}
+                      onClick={() => setSelected(service)}
+                    >
+                      <TableCell className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{service.code}</TableCell>
+                      <TableCell>
+                        <div className="text-[13.5px] font-semibold text-ink">{service.name}</div>
+                        <span className="block text-[11.5px] font-normal text-ink-4 leading-[1.35] mt-[3px]">{service.scope}</span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2 min-w-0">
+                          {workstream ? (
+                            <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
+                          ) : null}
+                          {service.category}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold">{service.ownerInitials}</span>
+                          {service.owner}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-ink-3">{service.provider}</TableCell>
+                      <TableCell>
+                        <div className="grid grid-cols-[minmax(70px,1fr)_28px] items-center gap-2">
+                          <div className="h-1 rounded-full overflow-hidden bg-rule">
+                            <span className={`block h-full rounded-full ${toneClass(service.tone)}`} style={{ width: `${service.readiness}%` }} />
+                          </div>
+                          <span className="font-mono tabular-nums text-[12.5px] text-ink-3">{service.readiness}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
+                          {readableStatus(service.tone)}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              ) : (
+                <TableRow>
+                  <TableCell className="text-ink-4 text-[12px]" colSpan={7}>
+                    <div className="py-4">
+                      No services are present in this snapshot.
                     </div>
-                    <span className="font-mono tabular-nums">{service.readiness}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
-                      {readableStatus(service.tone)}
-                    </span>
-                  </div>
-                </button>
-              );
-            })
-          ) : (
-            <div className="px-10 pb-14 pt-6">
-              <p className="text-ink-4 text-[12px]">
-                No services are present in this snapshot.
-              </p>
-            </div>
-          )}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </div>
       </div>
       {selected ? (

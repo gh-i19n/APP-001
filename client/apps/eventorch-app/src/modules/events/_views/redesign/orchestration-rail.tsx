@@ -1,16 +1,22 @@
 'use client';
 
+import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
-import type { EventorchData } from './design-types';
-import { pillClass, toneClass } from './design-utils';
+import type { EventorchData, EventorchSectionId } from './design-types';
+import { pillClass, streamClass, toneClass } from './design-utils';
 
 interface OrchestrationRailProperties {
+  readonly active: EventorchSectionId;
   readonly data: EventorchData;
   readonly eventId?: string;
 }
 
-export function OrchestrationRail({ data, eventId }: OrchestrationRailProperties) {
-  const pendingItems = data.missingFields.length + data.risks.filter((risk) => risk.level !== 'low').length;
+export function OrchestrationRail({ active, data, eventId }: OrchestrationRailProperties) {
+  const dodItems = data.definitionOfDone.items;
+  const completedItems = dodItems.filter((item) => item.complete).length;
+  const totalItems = dodItems.length;
+  const dodScore = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+  const incomplete = dodItems.filter((item) => !item.complete);
 
   return (
     <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto bg-paper border-l border-rule p-7 pb-10">
@@ -20,33 +26,52 @@ export function OrchestrationRail({ data, eventId }: OrchestrationRailProperties
           <div
             className="relative grid place-items-center w-14 h-14 rounded-full"
             style={{
-              background: `conic-gradient(var(--accent) ${data.readiness.overall}%, var(--rule) 0)`,
+              background: `conic-gradient(var(--accent) ${dodScore}%, var(--rule) 0)`,
             }}
           >
             <span className="absolute inset-[5px] bg-eo-card rounded-full" />
-            <span className="relative z-[1] font-serif text-[16px] font-medium text-ink">{data.readiness.overall}</span>
+            <span className="relative z-[1] font-serif text-[16px] font-medium text-ink">{dodScore}</span>
           </div>
           <div>
             <div className="text-[13.5px] font-semibold text-ink">
-              Plan is {data.readiness.overall >= 75 ? 'on track' : 'in review'}
+              {data.definitionOfDone.canApprove ? 'Ready to approve' : 'Definition of done'}
             </div>
-            <div className="text-ink-4 text-[12px] mt-0.5">{pendingItems} items pending</div>
+            <div className="text-ink-4 text-[12px] mt-0.5">{completedItems}/{totalItems} done &middot; {incomplete.length} remaining</div>
           </div>
         </div>
         <div className="flex flex-col gap-2 mt-3.5">
-          {data.readiness.streams.map((stream) => (
-            <div className="grid grid-cols-[minmax(0,1fr)_28px] items-center gap-2 text-[12.5px]" key={stream.name}>
-              <div>
-                <span>{stream.name}</span>
-                <div className="h-1 rounded-full overflow-hidden bg-rule mt-1">
-                  <span className={`block h-full rounded-full ${toneClass(stream.tone)}`} style={{ width: `${stream.value}%` }} />
-                </div>
-              </div>
-              <span className="font-mono tabular-nums">{stream.value}</span>
+          {incomplete.slice(0, 4).map((item) => (
+            <div className="text-[12px] text-ink-4 flex items-start gap-2" key={item.code}>
+              <span className="flex-shrink-0 w-[6px] h-[6px] rounded-full bg-warn mt-[5px]" />
+              <span>{item.label}</span>
             </div>
           ))}
         </div>
       </section>
+
+      {active !== 'plan' ? (
+      <section className="mb-7">
+        <h2 className="text-ink-4 text-[11px] font-medium tracking-[0.14em] uppercase mb-3.5">Workstreams</h2>
+        <div className="flex flex-col gap-2.5">
+          {data.workstreams.length ? (
+            data.workstreams.map((ws) => (
+              <div className="text-[12px]" key={ws.id}>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`inline-block flex-shrink-0 w-[3px] h-4 rounded-full ${streamClass(ws.tone)}`} />
+                  <span className="font-medium text-ink flex-1 truncate">{ws.name}</span>
+                  <span className="font-mono tabular-nums text-ink-4">{ws.progress}%</span>
+                </div>
+                <div className="h-1 rounded-full overflow-hidden bg-rule">
+                  <span className={`block h-full rounded-full ${toneClass(ws.status)}`} style={{ width: `${ws.progress}%` }} />
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="text-ink-4 text-[12px]">No workstreams in the current snapshot.</p>
+          )}
+        </div>
+      </section>
+      ) : null}
 
       <section className="mb-7">
         <h2 className="text-ink-4 text-[11px] font-medium tracking-[0.14em] uppercase mb-3.5">What needs you</h2>
@@ -66,11 +91,29 @@ export function OrchestrationRail({ data, eventId }: OrchestrationRailProperties
         </div>
         <div className="grid gap-1.5 mt-2.5">
           {data.missingFields.slice(1, 4).map((item) => (
-            <div className="flex items-center gap-2 text-[12.5px] bg-eo-card border border-rule rounded-md p-2.5 px-3" key={item.text}>
-              <span className="flex-shrink-0 w-[6px] h-[6px] rounded-full bg-warn" />
-              <span>{item.text}</span>
-              <span className="text-ink-5 text-[11px] ml-auto">-&gt;</span>
-            </div>
+              <div
+                className="group flex flex-col gap-0 text-[12.5px] bg-eo-card border border-rule rounded-md p-2.5 px-3 transition-all duration-300 ease-in-out hover:pb-3 hover:shadow-sm cursor-default overflow-hidden"
+                key={item.text}
+              >
+                <div className="flex items-center gap-2 min-w-0 transition-opacity duration-300">
+                  <span className="flex-shrink-0 w-[6px] h-[6px] rounded-full bg-warn" />
+                  <span className="flex-1 leading-snug">{item.text}</span>
+                  <span className="text-ink-5 shrink-0 group-hover:hidden"><Icon name="ChevronRight" size={12} /></span>
+                </div>
+                <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-all duration-300 ease-in-out">
+                  <div className="overflow-hidden flex items-center justify-between gap-2 pt-0 group-hover:pt-1.5 border-t-0 group-hover:border-t border-rule transition-all duration-300">
+                    <span className="text-[11.5px] text-ink-4 leading-snug">
+                      {item.serviceCode !== 'N/A' ? `Linked to ${item.serviceCode}` : 'Address this gap'}
+                    </span>
+                    <Link
+                      className="inline-flex items-center justify-center gap-1.5 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-accent border-accent text-paper hover:bg-accent-2 hover:border-accent-2 transition-[background,border-color] duration-160 shrink-0"
+                      href={eventId ? `/events/${eventId}/planning` : '/events'}
+                    >
+                      Resolve
+                    </Link>
+                  </div>
+                </div>
+              </div>
           ))}
         </div>
       </section>

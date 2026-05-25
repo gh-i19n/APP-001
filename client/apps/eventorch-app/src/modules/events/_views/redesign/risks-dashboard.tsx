@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { DesignShell } from './design-shell';
 import type { EventorchRisk } from './design-types';
@@ -105,38 +113,46 @@ export function EventorchRisksDashboard() {
             </div>
           </div>
           <div className="px-10 pb-14 pt-6 grid grid-cols-[1.6fr_minmax(320px,1fr)] gap-6">
-            <div className="bg-eo-card border border-rule rounded-lg overflow-x-auto">
-              <div className="grid grid-cols-[68px_minmax(220px,1fr)_112px_112px_minmax(150px,0.8fr)_78px] gap-3.5 items-center px-4 py-[11px] bg-paper-2 text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
-                <div>Code</div>
-                <div>Risk</div>
-                <div>Likelihood</div>
-                <div>Impact</div>
-                <div>Mitigation</div>
-                <div>Level</div>
-              </div>
-              {data.risks.length ? (
-                data.risks.map((risk) => (
-                  <div className="grid grid-cols-[68px_minmax(220px,1fr)_112px_112px_minmax(150px,0.8fr)_78px] gap-3.5 items-center px-4 py-3.5 text-[12.5px] text-ink-3 border-b border-rule last:border-b-0" key={risk.code}>
-                    <div className="text-ink-5 font-mono text-[11px]">{risk.code}</div>
-                    <div>
-                      <div className="text-[13.5px] font-semibold text-ink">{risk.title}</div>
-                      <div className="text-ink-4 text-[11.5px] font-normal leading-[1.35] mt-[3px]">{risk.note}</div>
-                    </div>
-                    <ScaleDots value={risk.likelihood} />
-                    <ScaleDots value={risk.impact} />
-                    <div>{risk.mitigation}</div>
-                    <div className="text-right">
-                      <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(risk.level === 'crit' ? 'risk' : 'warn')}`}>
-                        {risk.level.toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="px-10 pb-14 pt-6">
-                  <p className="text-ink-4 text-[12px]">No risks are present in this snapshot.</p>
-                </div>
-              )}
+            <div className="bg-eo-card border border-rule rounded-lg">
+              <Table className="min-w-[820px]">
+                <TableHeader>
+                  <TableRow className="bg-paper-2 hover:bg-paper-2">
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Code</TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Risk</TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Likelihood</TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Impact</TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Mitigation</TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold text-right">Level</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.risks.length ? (
+                    data.risks.map((risk) => (
+                      <TableRow key={risk.code}>
+                        <TableCell className="text-ink-5 font-mono text-[11px]">{risk.code}</TableCell>
+                        <TableCell>
+                          <div className="text-[13.5px] font-semibold text-ink">{risk.title}</div>
+                          <div className="text-ink-4 text-[11.5px] font-normal leading-[1.35] mt-[3px]">{risk.note}</div>
+                        </TableCell>
+                        <TableCell><ScaleDots value={risk.likelihood} /></TableCell>
+                        <TableCell><ScaleDots value={risk.impact} /></TableCell>
+                        <TableCell className="text-[12.5px] text-ink-3">{risk.mitigation}</TableCell>
+                        <TableCell className="text-right">
+                          <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(risk.level === 'crit' ? 'risk' : 'warn')}`}>
+                            {risk.level.toUpperCase()}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell className="text-ink-4 text-[12px]" colSpan={6}>
+                        <div className="py-4">No risks are present in this snapshot.</div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </div>
 
             <aside className="grid gap-5 content-start">

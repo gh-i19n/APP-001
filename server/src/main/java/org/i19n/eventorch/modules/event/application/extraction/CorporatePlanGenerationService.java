@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -65,6 +66,7 @@ public class CorporatePlanGenerationService {
             generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
         }
 
+        generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
 
         persistWorkstreams(planId, generatedPlan.workstreams());
@@ -337,11 +339,13 @@ public class CorporatePlanGenerationService {
         List<PlanningPlanGeneration.DependencyDef> dependencies = defaultDependencies();
         List<PlanningPlanGeneration.RiskDef> risks = defaultRisks();
 
+        List<String> objectives = buildFallbackObjectives(normalization, plan);
+
         return new PlanningPlanGeneration(
             plan.getEventName() != null
                 ? "Planning Phase plan for " + plan.getEventName()
                 : "Corporate Event Planning Phase Plan",
-            List.of("Deliver a successful corporate event"),
+            objectives,
             "Corporate audience — details to be confirmed",
             List.of(),
             workstreams,
@@ -604,6 +608,74 @@ public class CorporatePlanGenerationService {
                 10, "NOT_READY",
                 List.of("runOfShow", "securityPlan", "emergencyPlan", "loadInSchedule"))
         );
+    }
+
+    private List<String> buildFallbackObjectives(
+        CorporateEventNormalization normalization,
+        CorporateEventPlan plan
+    ) {
+        if (normalization != null && normalization.objectives() != null) {
+            List<String> result = new ArrayList<>();
+            if (normalization.objectives().primaryObjective() != null) {
+                result.add(normalization.objectives().primaryObjective());
+            }
+            if (normalization.objectives().secondaryObjectives() != null) {
+                result.addAll(normalization.objectives().secondaryObjectives());
+            }
+            if (!result.isEmpty()) return List.copyOf(result);
+        }
+        return List.of(
+            plan.getEventName() != null
+                ? "Deliver a successful " + plan.getEventName()
+                : "Deliver a successful corporate event"
+        );
+    }
+
+    private PlanningPlanGeneration enrichObjectivesFromNormalization(
+        PlanningPlanGeneration plan,
+        CorporateEventNormalization normalization
+    ) {
+        if (normalization == null || normalization.objectives() == null) return plan;
+        if (normalization.objectives().primaryObjective() == null
+            && (normalization.objectives().secondaryObjectives() == null
+                || normalization.objectives().secondaryObjectives().isEmpty())) {
+            return plan;
+        }
+
+        List<String> current = plan.objectives();
+        boolean hasSpecificObjectives = current != null && !current.isEmpty()
+            && current.stream().anyMatch(obj -> !isGenericObjective(obj));
+        if (hasSpecificObjectives) return plan;
+
+        List<String> merged = new ArrayList<>();
+        if (normalization.objectives().primaryObjective() != null) {
+            merged.add(normalization.objectives().primaryObjective());
+        }
+        if (normalization.objectives().secondaryObjectives() != null) {
+            merged.addAll(normalization.objectives().secondaryObjectives());
+        }
+
+        log.info("Enriched plan with {} objectives from normalization", merged.size());
+        return new PlanningPlanGeneration(
+            plan.eventSummary(), List.copyOf(merged), plan.audienceProfile(),
+            plan.planningAssumptions(), plan.workstreams(), plan.services(),
+            plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
+            plan.stakeholders(), plan.dependencies(), plan.risks(),
+            plan.communications(), plan.sustainability(),
+            plan.missingInformationReport(), plan.plannerQuestions(),
+            plan.readinessScores(), plan.validationWarnings()
+        );
+    }
+
+    private boolean isGenericObjective(String objective) {
+        if (objective == null || objective.isBlank()) return true;
+        String lower = objective.trim().toLowerCase();
+        return lower.contains("deliver a successful")
+            || lower.contains("successful corporate event")
+            || lower.contains("successful event")
+            || lower.equals("corporate event planning phase plan")
+            || lower.startsWith("plan and execute")
+            || lower.startsWith("ensure a successful");
     }
 
     private Priority parsePriority(String value) {

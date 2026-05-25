@@ -4,7 +4,7 @@ import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
 import { DesignShell } from './design-shell';
 import type { EventorchData } from './design-types';
-import { pillClass, streamClass, toneClass } from './design-utils';
+import { streamClass, toneClass } from './design-utils';
 
 function Section({
   children,
@@ -93,44 +93,48 @@ function Workstreams({ data }: { readonly data: EventorchData }) {
   );
 }
 
-function ServicesAndRisks({ data }: { readonly data: EventorchData }) {
+function DefinitionOfDone({ data }: { readonly data: EventorchData }) {
+  const items = data.definitionOfDone.items;
+  const completed = items.filter((item) => item.complete).length;
+  const total = items.length;
+
   return (
-    <div className="grid grid-cols-2 gap-[18px]">
-      <div className="bg-paper border border-rule rounded-lg p-5">
-        <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">Missing information</div>
-        <div className="grid gap-2.5">
-          {data.missingFields.length ? (
-            data.missingFields.slice(0, 5).map((field) => (
-              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center text-[13px] bg-eo-card border border-rule rounded-md p-3 px-3.5" key={field.text}>
-                <span>{field.text}</span>
-                <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass('warn')}`}>Needs input</span>
-                <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{field.serviceCode}</span>
+    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+      <div className="grid gap-0">
+        {items.map((item) => (
+          <div
+            className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 items-start px-5 py-3.5 border-b border-rule last:border-b-0"
+            key={item.code}
+          >
+            <span
+              className={`flex-shrink-0 w-5 h-5 rounded-full grid place-items-center mt-0.5 ${
+                item.complete
+                  ? 'bg-ok-tint text-ok'
+                  : 'bg-warn-tint text-warn'
+              }`}
+            >
+              <Icon name={item.complete ? 'Check' : 'Clock'} size={12} />
+            </span>
+            <div>
+              <div className={`text-[13.5px] font-medium ${item.complete ? 'text-ink' : 'text-ink'}`}>
+                {item.label}
               </div>
-            ))
-          ) : (
-            <p className="text-ink-4 text-[12px]">No missing fields are present in the server snapshot.</p>
-          )}
-        </div>
+              <div className="text-[12px] text-ink-4 mt-0.5">{item.detail}</div>
+            </div>
+          </div>
+        ))}
       </div>
-      <div className="bg-paper border border-rule rounded-lg p-5">
-        <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">Top risks</div>
-        <div className="grid gap-2.5">
-          {data.risks.length ? (
-            data.risks.slice(0, 5).map((risk) => (
-              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center text-[13px] bg-eo-card border border-rule rounded-md p-3 px-3.5" key={risk.code}>
-                <span>
-                  <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{risk.code}</span> {risk.title}
-                </span>
-                <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(risk.level === 'crit' ? 'risk' : 'warn')}`}>
-                  {risk.level.toUpperCase()}
-                </span>
-                <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{risk.serviceCode}</span>
-              </div>
-            ))
-          ) : (
-            <p className="text-ink-4 text-[12px]">No risks are present in the server snapshot.</p>
-          )}
-        </div>
+      <div className="flex items-center justify-between px-5 py-3 bg-paper-2 border-t border-rule">
+        <span className="text-[12px] text-ink-4">
+          {completed} of {total} items complete
+        </span>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.1em] ${
+          data.definitionOfDone.canApprove
+            ? 'bg-ok-tint text-ok'
+            : 'bg-warn-tint text-warn'
+        }`}>
+          {data.definitionOfDone.canApprove ? 'Ready to approve' : 'Not ready'}
+        </span>
       </div>
     </div>
   );
@@ -140,7 +144,7 @@ export function EventorchPlanDashboard() {
   return (
     <DesignShell active="plan">
       {(data) => (
-        <article className="max-w-[820px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
+        <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
           <div className="inline-flex items-center gap-2.5 mb-4 w-full">
             <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Plan - live server snapshot</span>
             <span className="flex-1 h-[1px] bg-rule" />
@@ -169,8 +173,8 @@ export function EventorchPlanDashboard() {
             <Workstreams data={data} />
           </Section>
 
-          <Section num="03" title="Readiness">
-            <ServicesAndRisks data={data} />
+          <Section num="03" title="Definition of done">
+            <DefinitionOfDone data={data} />
           </Section>
 
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">

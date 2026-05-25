@@ -8,6 +8,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@eventorch/ui/components/dropdown-menu';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table';
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useState } from "react";
@@ -201,69 +209,67 @@ export function EventListView() {
               </div>
             ) : (
               <div className="border border-rule rounded-lg bg-eo-card overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[13px]">
-                    <thead>
-                      <tr className="border-b border-rule bg-paper-2">
-                        <th className="px-4 py-[11px] text-left font-semibold text-ink-4 text-[10.5px] uppercase tracking-[0.12em]">Name</th>
-                        <th className="px-4 py-[11px] text-left font-semibold text-ink-4 text-[10.5px] uppercase tracking-[0.12em]">Type</th>
-                        <th className="px-4 py-[11px] text-left font-semibold text-ink-4 text-[10.5px] uppercase tracking-[0.12em]">Status</th>
-                        <th className="hidden md:table-cell px-4 py-[11px] text-left font-semibold text-ink-4 text-[10.5px] uppercase tracking-[0.12em]">Dates</th>
-                        <th className="hidden sm:table-cell px-4 py-[11px] text-left font-semibold text-ink-4 text-[10.5px] uppercase tracking-[0.12em]">Services</th>
-                        <th className="px-4 py-[11px]" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item) => {
-                        const progress = item.totalServices > 0
-                          ? Math.round((item.completedServices / item.totalServices) * 100)
-                          : 0;
-                        return (
-                          <tr className="border-b border-rule last:border-b-0 hover:bg-paper transition-[background] duration-160" key={item.id}>
-                            <td className="px-4 py-3.5">
-                              <Link
-                                className="font-semibold text-[13.5px] text-ink hover:text-accent transition-colors duration-160"
-                                href={getEventLifecyclePath(item.id, item.status ?? "PLANNING")}
-                              >
-                                {item.name}
-                              </Link>
-                            </td>
-                            <td className="px-4 py-3.5 text-ink-4">
-                              {item.eventType
-                                ? (eventTypeOptions.find((o) => o.value === item.eventType)?.label ?? item.eventType)
-                                : "\u2014"}
-                            </td>
-                            <td className="px-4 py-3.5">
-                              <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}>
-                                {item.status === "PLANNING" ? "Planning" :
-                                 item.status === "COORDINATION" ? "Coordination" :
-                                 item.status === "EXECUTION" ? "Execution" :
-                                 item.status === "COMPLETED" ? "Completed" :
-                                 item.status === "CANCELLED" ? "Cancelled" : "\u2014"}
-                              </span>
-                            </td>
-                            <td className="hidden md:table-cell px-4 py-3.5 text-ink-4 font-mono text-[12px]">
-                              {formatDateRange(item.startDate, item.endDate)}
-                            </td>
-                            <td className="hidden sm:table-cell px-4 py-3.5">
-                              <div className="flex items-center gap-2.5">
-                                <div className="h-1 rounded-full overflow-hidden bg-rule w-20">
-                                  <span className="block h-full rounded-full bg-ink" style={{ width: `${progress}%` }} />
-                                </div>
-                                <span className="font-mono tabular-nums text-[12px] text-ink-4">
-                                  {item.completedServices}/{item.totalServices}
-                                </span>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-paper-2 hover:bg-paper-2">
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Name</TableHead>
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Type</TableHead>
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Status</TableHead>
+                      <TableHead className="hidden md:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Dates</TableHead>
+                      <TableHead className="hidden sm:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Services</TableHead>
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => {
+                      const progress = item.totalServices > 0
+                        ? Math.round((item.completedServices / item.totalServices) * 100)
+                        : 0;
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <Link
+                              className="font-semibold text-[13.5px] text-ink hover:text-accent transition-colors duration-160"
+                              href={getEventLifecyclePath(item.id, item.status ?? "PLANNING")}
+                            >
+                              {item.name}
+                            </Link>
+                          </TableCell>
+                          <TableCell className="text-ink-4">
+                            {item.eventType
+                              ? (eventTypeOptions.find((o) => o.value === item.eventType)?.label ?? item.eventType)
+                              : "\u2014"}
+                          </TableCell>
+                          <TableCell>
+                            <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}>
+                              {item.status === "PLANNING" ? "Planning" :
+                               item.status === "COORDINATION" ? "Coordination" :
+                               item.status === "EXECUTION" ? "Execution" :
+                               item.status === "COMPLETED" ? "Completed" :
+                               item.status === "CANCELLED" ? "Cancelled" : "\u2014"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell text-ink-4 font-mono text-[12px]">
+                            {formatDateRange(item.startDate, item.endDate)}
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <div className="flex items-center gap-2.5">
+                              <div className="h-1 rounded-full overflow-hidden bg-rule w-20">
+                                <span className="block h-full rounded-full bg-ink" style={{ width: `${progress}%` }} />
                               </div>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <DeleteEventDialog eventId={item.id} eventName={item.name ?? ""} status={item.status ?? "PLANNING"} />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              <span className="font-mono tabular-nums text-[12px] text-ink-4">
+                                {item.completedServices}/{item.totalServices}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <DeleteEventDialog eventId={item.id} eventName={item.name ?? ""} status={item.status ?? "PLANNING"} />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-rule px-4 py-3">
                     <span className="text-[12px] text-ink-4">Page {page + 1} of {totalPages}</span>

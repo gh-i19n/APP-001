@@ -114,6 +114,13 @@ export interface EventorchMissingField {
   readonly serviceCode: string;
 }
 
+export interface EventorchDoDItem {
+  readonly code: string;
+  readonly label: string;
+  readonly complete: boolean;
+  readonly detail: string;
+}
+
 export interface EventorchProgrammeTask {
   readonly lane: string;
   readonly start: 0 | 1 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -147,6 +154,10 @@ export interface EventorchData {
       readonly value: number;
       readonly tone: EventorchTone;
     }[];
+  };
+  readonly definitionOfDone: {
+    readonly canApprove: boolean;
+    readonly items: readonly EventorchDoDItem[];
   };
   readonly objectives: readonly EventorchObjective[];
   readonly stakeholders: readonly EventorchStakeholder[];

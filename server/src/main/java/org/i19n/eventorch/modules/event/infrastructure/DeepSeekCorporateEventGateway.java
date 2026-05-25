@@ -376,9 +376,17 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             You are Eventorch's corporate event plan generator. Using the normalized schema and
             classification, produce a complete Planning Phase plan. Return only valid JSON.
 
+            CRITICAL: The normalized schema input contains an "objectives" field with the
+            event's actual stated goals (primaryObjective, secondaryObjectives, kpis,
+            successCriteria). You MUST derive the plan's objectives array from these.
+            Do NOT invent generic objectives. If the normalization has a primaryObjective,
+            use it as the first element of the objectives array and add secondaryObjectives
+            as additional elements. Only fall back to derived objectives if the normalization
+            has no objectives at all.
+
             Return a JSON object with:
             - eventSummary: string (2-3 sentence executive summary)
-            - objectives: array of strings
+            - objectives: array of strings (DERIVED FROM normalization.objectives — see above)
             - audienceProfile: string
             - planningAssumptions: array of { assumption, basis }
             - workstreams: array of {

@@ -3,6 +3,11 @@
 import { useParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-plan';
+import { usePlannerEventBlueprint } from '../../hooks/use-planner-event';
+import { eventTypeOptions } from '../../types/orchestration';
+import type {
+  EventBlueprint,
+} from '../../types/orchestration';
 import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
@@ -11,6 +16,7 @@ import type {
   EventorchData,
   EventorchDependencyEdge,
   EventorchDependencyNode,
+  EventorchDoDItem,
   EventorchProgrammeTask,
   EventorchRisk,
   EventorchService,
@@ -47,6 +53,26 @@ const edgePaths = [
   'M 900 220 Q 950 270 930 320',
   'M 150 590 Q 640 650 930 320',
 ] as const;
+
+function formatBudget(amount: number | null): string | null {
+  if (amount === null || amount === undefined) return null;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function computeDaysToGo(dateRange: string | null | undefined): number | null {
+  if (!dateRange) return null;
+  const parts = dateRange.match(/([A-Z][a-z]+ \d{1,2}, \d{4})/);
+  if (!parts) return null;
+  const start = new Date(parts[0]);
+  const now = new Date();
+  const diff = start.getTime() - now.getTime();
+  if (diff <= 0) return null;
+  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+}
 
 function serviceTone(service: PlanningServiceNode): EventorchTone {
   const status = [
@@ -207,23 +233,46 @@ function buildDependencyEdges(
   }));
 }
 
-function buildData(snapshot: PlanningDashboardSnapshot): EventorchData {
+function buildData(
+  snapshot: PlanningDashboardSnapshot,
+  blueprint?: EventBlueprint | null,
+): EventorchData {
   const services = buildServices(snapshot);
   const workstreams = buildWorkstreams(snapshot, services);
   const risks = buildRisks(snapshot);
 
+  const categoryLabel = eventTypeOptions.find(
+    (o) => o.value === snapshot.overview.category,
+  )?.label ?? snapshot.overview.category.replaceAll('_', ' ');
+
   return {
     event: {
-      name: snapshot.overview.eventName ?? 'Untitled event',
-      client: snapshot.overview.category.replaceAll('_', ' '),
-      code: snapshot.overview.eventId?.slice(0, 8).toUpperCase() ?? snapshot.overview.planId.slice(0, 8).toUpperCase(),
-      venue: null,
-      dates: null,
-      daysToGo: null,
-      attendees: null,
-      budgetLabel: null,
-      classification: snapshot.overview.primarySubtype?.replaceAll('_', ' ') ?? snapshot.overview.category,
-      owner: 'Planner',
+      name: snapshot.overview.eventName ?? blueprint?.name ?? 'Untitled event',
+      client: blueprint?.organizer && !blueprint.fallbackFields.includes('organizer')
+        ? blueprint.organizer
+        : categoryLabel,
+      code: snapshot.overview.eventId?.slice(0, 8).toUpperCase()
+        ?? snapshot.overview.planId.slice(0, 8).toUpperCase(),
+      venue: blueprint?.venue && !blueprint.fallbackFields.includes('venue')
+        ? blueprint.venue
+        : null,
+      dates: blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange')
+        ? blueprint.dateRange
+        : null,
+      daysToGo: blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange')
+        ? computeDaysToGo(blueprint.dateRange)
+        : null,
+      attendees: blueprint?.expectedAttendance && !blueprint.fallbackFields.includes('expectedAttendance')
+        ? blueprint.expectedAttendance
+        : null,
+      budgetLabel: blueprint?.budget && !blueprint.fallbackFields.includes('budget')
+        ? formatBudget(blueprint.budget)
+        : null,
+      classification: snapshot.overview.primarySubtype?.replaceAll('_', ' ')
+        ?? snapshot.overview.category,
+      owner: blueprint?.organizer && !blueprint.fallbackFields.includes('organizer')
+        ? blueprint.organizer
+        : 'Planner',
       ownerRole: 'Planning owner',
     },
     readiness: {
@@ -232,6 +281,15 @@ function buildData(snapshot: PlanningDashboardSnapshot): EventorchData {
         name: workstream.name,
         value: workstream.progress,
         tone: workstream.status,
+      })),
+    },
+    definitionOfDone: {
+      canApprove: snapshot.definitionOfDone.canApprove,
+      items: snapshot.definitionOfDone.items.map((item): EventorchDoDItem => ({
+        code: item.code,
+        label: item.label,
+        complete: item.complete,
+        detail: item.detail,
       })),
     },
     objectives: snapshot.overview.objectives.map((text) => ({
@@ -258,15 +316,16 @@ export function useEventorchDesignData() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
   const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
+  const blueprint = usePlannerEventBlueprint(eventId);
 
   return useMemo(
     () => ({
-      data: snapshot.data ? buildData(snapshot.data) : null,
+      data: snapshot.data ? buildData(snapshot.data, blueprint.data) : null,
       eventId,
-      isFetching: snapshot.isFetching,
+      isFetching: snapshot.isFetching || blueprint.isFetching,
       isError: snapshot.isError,
       isEmpty: !eventId || (!snapshot.data && !snapshot.isFetching && !snapshot.isError),
     }),
-    [eventId, snapshot.data, snapshot.isError, snapshot.isFetching],
+    [eventId, snapshot.data, snapshot.isError, snapshot.isFetching, blueprint.data, blueprint.isFetching],
   );
 }

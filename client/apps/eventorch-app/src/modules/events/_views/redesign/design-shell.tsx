@@ -10,7 +10,7 @@ import {
 } from '@eventorch/ui/components/dropdown-menu';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useSession } from '@/lib/session';
 import { useLogout } from '../../../auth/hooks/use-logout';
 import { useEventorchDesignData } from './use-design-dashboard-data';
@@ -23,11 +23,10 @@ const sections: ReadonlyArray<{
   readonly label: string;
 }> = [
   { id: 'plan', num: '01', label: 'Plan' },
-  { id: 'brief', num: '02', label: 'Brief' },
-  { id: 'services', num: '03', label: 'Services' },
-  { id: 'programme', num: '04', label: 'Programme' },
-  { id: 'deps', num: '05', label: 'Dependencies' },
-  { id: 'risks', num: '06', label: 'Risks' },
+  { id: 'services', num: '02', label: 'Services' },
+  { id: 'programme', num: '03', label: 'Programme' },
+  { id: 'deps', num: '04', label: 'Dependencies' },
+  { id: 'risks', num: '05', label: 'Risks' },
 ];
 
 function sectionHref(id: EventorchSectionId, eventId?: string) {
@@ -51,6 +50,25 @@ interface DesignShellProperties {
   readonly active: EventorchSectionId;
   readonly children: (data: EventorchData) => ReactNode;
   readonly useRail?: boolean;
+}
+
+function MiniCalendar() {
+  const today = new Date();
+  const month = today.toLocaleString('en-US', { month: 'short' });
+  const day = today.getDate();
+  const dayName = today.toLocaleString('en-US', { weekday: 'long' });
+
+  return (
+    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1 w-[180px]">
+      <div className="bg-accent text-paper text-center py-2.5">
+        <div className="text-[11px] uppercase tracking-[0.14em] font-semibold">{month}</div>
+        <div className="font-serif text-[36px] font-medium leading-none mt-1">{day}</div>
+      </div>
+      <div className="py-2 text-center">
+        <div className="text-[11px] text-ink-4 font-medium">{dayName}</div>
+      </div>
+    </div>
+  );
 }
 
 export function DesignShell({
@@ -173,19 +191,31 @@ export function DesignShell({
             </span>
           </span>
         </div>
-        {designData && designData.event.daysToGo !== null ? (
-          <div className="inline-flex items-baseline gap-1.5 ml-auto px-2.5 py-1 rounded-[5px] bg-eo-card border border-rule" title="Days to event">
-            <span className="font-serif text-[16px] font-medium text-ink font-mono tabular-nums">{designData.event.daysToGo}</span>
-            <span className="text-ink-4 text-[10px] uppercase tracking-[0.12em]">days to go</span>
+        {designData && designData.event.dates ? (
+          <div className="inline-flex items-center gap-1.5 ml-auto h-[30px] px-2.5 rounded-[5px] bg-eo-card border border-rule text-ink-4 text-[12px]">
+            <Icon name="Calendar" size={12} />
+            <span className="text-ink text-[12px]">{designData.event.dates}</span>
           </div>
         ) : null}
       </div>
       <div className={`grid bg-paper ${useRail ? 'grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-[minmax(0,1fr)]'}`}>
-        <main className="min-w-0 overflow-hidden">
+        <main className="min-w-0 overflow-hidden flex">
           {designData ? (
-            children(designData)
+            <div className="flex w-full">
+              <div className="fixed top-[162px] left-6 z-40 flex flex-col items-center w-[180px]">
+                <MiniCalendar />
+                <div className="mt-2 w-full text-center text-[11px] text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
+                  {designData.event.daysToGo !== null
+                    ? `${designData.event.daysToGo} days to go`
+                    : designData.event.dates?.split(' - ')[0] ?? 'Dates pending'}
+                </div>
+              </div>
+              <div className="flex-1 min-w-0 ml-[204px]">
+                {children(designData)}
+              </div>
+            </div>
           ) : (
-            <section className="px-10 pb-14 pt-6">
+            <section className="px-10 pb-14 pt-6 w-full">
               <div className="p-4 rounded-lg bg-eo-card border border-rule">
                 <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
                   {isFetching ? 'Loading event snapshot' : 'No planning snapshot available'}
@@ -202,7 +232,7 @@ export function DesignShell({
             </section>
           )}
         </main>
-        {useRail && designData ? <OrchestrationRail data={designData} eventId={eventId} /> : null}
+        {useRail && designData ? <OrchestrationRail active={active} data={designData} eventId={eventId} /> : null}
       </div>
     </>
   );
