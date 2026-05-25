@@ -2,15 +2,24 @@
 
 import { Badge } from '@eventorch/ui/components/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@eventorch/ui/components/card';
+import { Icon } from '@eventorch/ui/lib/icons/icon';
 import type {
   PlanningAssumptionItem,
   PlanningMissingFieldItem,
 } from '../../types/corporate-planning';
+import { formatFieldPath } from '../../lib/format-field-path';
 
 interface PlanningReviewPanelProps {
   readonly missingFields: readonly PlanningMissingFieldItem[];
   readonly assumptions: readonly PlanningAssumptionItem[];
 }
+
+const severityColor: Record<string, 'danger' | 'warning' | 'info' | 'outline'> = {
+  CRITICAL: 'danger',
+  HIGH: 'warning',
+  MEDIUM: 'info',
+  LOW: 'outline',
+};
 
 export function PlanningReviewPanel({ missingFields, assumptions }: PlanningReviewPanelProps) {
   return (
@@ -23,18 +32,23 @@ export function PlanningReviewPanel({ missingFields, assumptions }: PlanningRevi
           {missingFields.length > 0 ? missingFields.map((field) => (
             <div className="rounded-lg border border-border p-3" key={field.id}>
               <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-medium text-foreground">{field.fieldPath}</p>
-                <Badge variant={field.status === 'OPEN' ? 'warning' : 'outline'}>
-                  {field.status}
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-medium text-foreground">
+                    {field.question ?? formatFieldPath(field.fieldPath)}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {formatFieldPath(field.fieldPath)}
+                  </p>
+                </div>
+                <Badge variant={severityColor[field.severity] ?? 'outline'}>
+                  {field.severity}
                 </Badge>
               </div>
-              {field.question ? (
-                <p className="mt-2 text-xs text-muted-foreground">{field.question}</p>
-              ) : null}
               {field.linkedServiceIds.length > 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {field.linkedServiceIds.length} linked services
-                </p>
+                <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                  <Icon name="Element3" size={12} />
+                  <span>{field.linkedServiceIds.length} service{(field.linkedServiceIds.length !== 1) ? 's' : ''}</span>
+                </div>
               ) : null}
             </div>
           )) : (

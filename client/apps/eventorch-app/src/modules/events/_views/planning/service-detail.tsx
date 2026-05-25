@@ -27,6 +27,7 @@ import type {
 } from "../../types/corporate-planning";
 import { ServiceScopeList } from "./service-scope-list";
 import { ServiceSignalList } from "./service-signal-list";
+import { formatFieldPath, serviceFieldPathLabel } from "../../lib/format-field-path";
 
 const timingOptions: readonly { value: ServiceTiming; label: string }[] = [
   { value: "PRE_EVENT", label: "Pre-Event Setup" },
@@ -364,7 +365,9 @@ export function ServiceDetailView() {
                   />
                   <ServiceSignalList
                     emptyLabel="No linked missing fields"
-                    items={linkedMissingFields.map((field) => field.fieldPath)}
+                    items={linkedMissingFields.map(
+                      (field) => field.question ?? formatFieldPath(field.fieldPath),
+                    )}
                     title="Missing fields"
                   />
                   <ServiceSignalList
