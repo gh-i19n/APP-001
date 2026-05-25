@@ -38,6 +38,9 @@ public class MissingField extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String question;
 
+    @Column(name = "linked_service_ids_json", columnDefinition = "TEXT")
+    private String linkedServiceIdsJson;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private MissingFieldStatus status = MissingFieldStatus.OPEN;

@@ -1,170 +1,171 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
-import { Card } from "@eventorch/ui/components/card";
+import { Card, CardContent } from "@eventorch/ui/components/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { cn } from "@eventorch/ui/lib/utils";
-import { EventWorkspaceShell } from "../../components/event-workspace-shell";
-import { timingLabels } from "../orchestration-dashboard/data";
-import { timingTone } from "../orchestration-dashboard/helpers";
-import { useServicesByEvent } from "../../hooks/use-planning-services";
-import type {
-  ServiceApiItem,
-  ServiceDisplay,
-} from "../../services/services.service";
-import { PlanningServiceCard } from "./planning-service-card";
-import Link from "next/link";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import { useParams } from "next/navigation";
-import type { ServiceStatus, ServiceTiming } from "../../types/orchestration";
 
-interface DisplayService {
-  readonly id: string;
-  readonly code: string;
-  readonly name: string;
-  readonly timing: ServiceTiming;
-  readonly status: ServiceStatus;
-  readonly display: ServiceDisplay;
-  readonly providerId: string | null;
-  readonly provider: string | null;
-  readonly budget: number | null;
+import { EventWorkspaceShell } from "../../components/event-workspace-shell";
+import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import type {
+  PlanningServiceNode,
+  ServiceTiming,
+} from "../../types/corporate-planning";
+import { KanbanServiceColumn } from "./kanban-service-column";
+
+interface TimingColumnConfig {
+  readonly key: ServiceTiming;
+  readonly label: string;
+  readonly description: string;
+  readonly icon: AnyIconName;
+  readonly accentClassName: string;
 }
 
-function toDisplayService(api: ServiceApiItem): DisplayService {
-  return {
-    id: api.id,
-    code: api.code,
-    name: api.name,
-    timing: api.timing,
-    status: api.status,
-    display: api.display,
-    providerId: api.providerId,
-    provider: api.providerName ?? null,
-    budget: api.budgetPlanned ?? null,
-  };
-}
-
-const timingColumns: readonly ServiceTiming[] = [
-  "PRE_EVENT",
-  "HYBRID",
-  "EVENT_DAY",
-  "POST_EVENT",
+const timingColumns: readonly TimingColumnConfig[] = [
+  {
+    key: "PRE_EVENT",
+    label: "Pre-Event Setup",
+    description: "Services prepared before the event day.",
+    icon: "Calendar",
+    accentClassName: "border-t-info",
+  },
+  {
+    key: "EVENT_DAY",
+    label: "Event Day",
+    description: "Live operations during the event.",
+    icon: "Element3",
+    accentClassName: "border-t-warning",
+  },
+  {
+    key: "HYBRID",
+    label: "Hybrid",
+    description: "Spans setup and event day.",
+    icon: "Diagram",
+    accentClassName: "border-t-accent",
+  },
+  {
+    key: "POST_EVENT",
+    label: "Post-Event Wrap-up",
+    description: "Activities after the event concludes.",
+    icon: "CheckCircle2",
+    accentClassName: "border-t-success",
+  },
 ];
 
+function groupByTiming(
+  services: readonly PlanningServiceNode[],
+): Record<ServiceTiming, PlanningServiceNode[]> {
+  const groups: Record<ServiceTiming, PlanningServiceNode[]> = {
+    PRE_EVENT: [],
+    EVENT_DAY: [],
+    HYBRID: [],
+    POST_EVENT: [],
+  };
+  for (const service of services) {
+    const key = service.timing ?? "PRE_EVENT";
+    groups[key].push(service);
+  }
+  return groups;
+}
+
 export function BlueprintServicesView() {
-  const params = useParams<{ eventId: string }>();
-  const eventId = params.eventId;
-  const { data: apiServices, isLoading, isError } = useServicesByEvent(eventId);
+  const { eventId } = useParams<{ eventId: string }>();
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const services = snapshotQuery.data?.serviceGraph.nodes ?? [];
+  const servicesByTiming = groupByTiming(services);
 
   return (
-    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
-      {({ blueprint }) => {
-        const services = (apiServices ?? []).map(toDisplayService);
+    <EventWorkspaceShell
+      activeStage="PLANNING"
+      eventId={eventId}
+      planningProgress={snapshotQuery.data?.readiness.planning}
+    >
+      {() => (
+        <div className="space-y-6 px-6 py-8">
+          <header>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Services
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {services.length} service
+              {services.length === 1 ? "" : "s"} grouped by event timing.
+            </p>
+          </header>
 
-        return (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {eventId} / Planning
-                </p>
-                <h1 className="mt-1 text-2xl font-semibold text-foreground">
-                  Services · Blueprint Builder
-                </h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {services.length} of ~{blueprint.targetServices} services
-                  defined across {timingColumns.length} timing classes.
-                </p>
-              </div>
-              <Link href={`/events/${eventId}/planning/services/new`}>
-                <Button variant="primary">
-                  <Icon name="Plus" size={16} />
-                  Add service
-                </Button>
-              </Link>
+          {snapshotQuery.isLoading ? <KanbanLoadingState /> : null}
+
+          {snapshotQuery.isError ? (
+            <Card className="border-danger">
+              <CardContent className="flex items-center gap-3 py-5">
+                <Icon
+                  className="shrink-0 text-danger"
+                  name="AlertTriangle"
+                  size={18}
+                />
+                <p className="text-sm text-danger">Failed to load services.</p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {!snapshotQuery.isLoading &&
+          !snapshotQuery.isError &&
+          services.length === 0 ? (
+            <Empty className="border border-dashed bg-card">
+              <EmptyHeader>
+                <EmptyTitle>No services yet</EmptyTitle>
+                <EmptyDescription>
+                  Generate a plan from the AI planner on the home page.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : null}
+
+          {!snapshotQuery.isLoading && services.length > 0 ? (
+            <div
+              aria-label="Service timing board"
+              className="flex w-full items-stretch gap-4 overflow-x-auto pb-3"
+              role="list"
+            >
+              {timingColumns.map((column) => (
+                <KanbanServiceColumn
+                  accentClassName={column.accentClassName}
+                  description={column.description}
+                  eventId={eventId}
+                  icon={column.icon}
+                  key={column.key}
+                  services={servicesByTiming[column.key]}
+                  title={column.label}
+                />
+              ))}
             </div>
-
-            {isLoading && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Loading services…
-              </p>
-            )}
-
-            {isError && (
-              <p className="py-8 text-center text-sm text-danger">
-                Failed to load services. Please try again.
-              </p>
-            )}
-
-            {!isLoading && !isError && (
-              <section
-                aria-label="Service timing groups"
-                className="grid gap-4 xl:grid-cols-4"
-              >
-                {timingColumns.map((timing) => {
-                  const tone = timingTone[timing];
-                  const columnServices = services.filter(
-                    (s) => s.timing === timing,
-                  );
-
-                  return (
-                    <Card
-                      className={cn("rounded-lg p-4 h-fit bg-card", tone.shell)}
-                      key={timing}
-                    >
-                      <header className="border-b border-current/15 pb-4">
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <p
-                              className={cn(
-                                "font-mono text-xs font-semibold",
-                                tone.accent,
-                              )}
-                            >
-                              {timing.replace("_", " ")}
-                            </p>
-                            <h2 className="mt-1 text-lg font-semibold text-foreground">
-                              {timingLabels[timing]}
-                            </h2>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-serif text-4xl leading-none">
-                              {columnServices.length}
-                            </p>
-                            <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                              services
-                            </p>
-                          </div>
-                        </div>
-                      </header>
-                      <div className="mt-4 grid gap-3">
-                        {columnServices.map((service) => (
-                          <PlanningServiceCard
-                            eventId={eventId}
-                            key={service.id}
-                            service={service}
-                          />
-                        ))}
-                        <Button
-                          className="border-dashed"
-                          variant="outline"
-                          asChild
-                        >
-                          <Link
-                            href={`/events/${eventId}/planning/services/new?timing=${timing}`}
-                          >
-                            <Icon name="Plus" size={16} />
-                            Add {timingLabels[timing].toLowerCase()} service
-                          </Link>
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </section>
-            )}
-          </div>
-        );
-      }}
+          ) : null}
+        </div>
+      )}
     </EventWorkspaceShell>
+  );
+}
+
+function KanbanLoadingState() {
+  return (
+    <div className="flex w-full items-stretch gap-4 overflow-x-auto pb-3">
+      {[0, 1, 2, 3].map((index) => (
+        <div
+          className="flex min-w-72 flex-1 basis-0 flex-col gap-3 rounded-xl border border-border bg-muted/20 p-3"
+          key={index}
+        >
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
+        </div>
+      ))}
+    </div>
   );
 }

@@ -3,7 +3,7 @@
 Snapshot of every system currently implemented or scaffolded in the app.
 Update this file whenever a new module or cross-cutting system is added, removed, or materially changed.
 
-Last updated: 2026-05-17
+Last updated: 2026-05-25
 
 ---
 
@@ -17,6 +17,7 @@ Last updated: 2026-05-17
 | Event Orchestration (core) | `event` | Implemented | `Event`, `EventLifecycleStateMachine`, `EventType`, `EventStatus`, `Priority`, `EventService` |
 | Service Planning | `event` | Implemented | `Service`, `ServiceStatus`, `ServiceStatusStateMachine`, `ServiceTiming`, `ServiceDeliverable`, `DeliverableStatus`, `ServiceService` |
 | Plan Engine | `event` | Implemented (backend slice 1) | `PlanEngineService`, `PlanTemplateCatalog`, `PlanEngineController` — deterministic service/dependency generation from event type and planning intent |
+| Corporate Planning | `event` | Implemented | `CorporateEventPlan`, structured `ServiceRequirement`, `PlanningServiceNormalizer`, `PlanningDashboardSnapshotService` — brief-derived mega plan with first-class planning service capability objects, typed dependency references, relationship IDs, and planning readiness signals |
 | Dependency Management | `event` | Implemented | `ServiceDependency`, `DependencyType`, `BlockPropagation`, `CircularDependencyException`, `DependencyService` |
 | Budget Tracking | `event` | Implemented | `BudgetService`, `BudgetController` |
 | Blueprint Review | `event` | Implemented | `BlueprintReviewItem`, `BlueprintReviewService`, `BlueprintReviewController` |

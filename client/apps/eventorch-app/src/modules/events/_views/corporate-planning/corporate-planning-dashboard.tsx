@@ -13,11 +13,8 @@ import {
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan';
 import { PlanningDefinitionPanel } from './planning-definition-panel';
-import { PlanningDependencyGraphPanel } from './planning-dependency-graph-panel';
 import { PlanningReviewPanel } from './planning-review-panel';
 import { PlanningRiskGraphPanel } from './planning-risk-graph-panel';
-import { PlanningScoreCard } from './planning-score-card';
-import { PlanningServiceGraphPanel } from './planning-service-graph-panel';
 import { PlanningWorkstreamsPanel } from './planning-workstreams-panel';
 
 export function CorporatePlanningDashboard() {
@@ -33,7 +30,14 @@ export function CorporatePlanningDashboard() {
   };
 
   return (
-    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
+    <EventWorkspaceShell
+      activeStage="PLANNING"
+      eventId={eventId}
+      planningProgress={snapshot ? {
+        score: snapshot.readiness.planning.score,
+        status: snapshot.readiness.planning.status,
+      } : undefined}
+    >
       {() => {
         if (snapshotQuery.isLoading) return <CorporatePlanningSkeleton />;
         if (snapshotQuery.isError || !snapshot) return <CorporatePlanningError />;
@@ -75,12 +79,6 @@ export function CorporatePlanningDashboard() {
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
-              <PlanningScoreCard label="Planning" score={snapshot.readiness.planning} />
-              <PlanningScoreCard label="Coordination" score={snapshot.readiness.coordination} />
-              <PlanningScoreCard label="Execution" score={snapshot.readiness.execution} />
-            </div>
-
             {snapshot.overview.objectives.length > 0 || snapshot.overview.audienceProfile ? (
               <Card>
                 <CardContent className="space-y-3 py-5">
@@ -93,9 +91,11 @@ export function CorporatePlanningDashboard() {
                   {snapshot.overview.objectives.length > 0 ? (
                     <div>
                       <p className="text-xs font-medium uppercase text-muted-foreground">Objectives</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="mt-2 grid gap-2">
                         {snapshot.overview.objectives.map((objective) => (
-                          <Badge key={objective} variant="outline">{objective}</Badge>
+                          <Badge className="w-full justify-start text-left" key={objective} variant="outline">
+                            {objective}
+                          </Badge>
                         ))}
                       </div>
                     </div>
@@ -110,12 +110,8 @@ export function CorporatePlanningDashboard() {
               missingFields={snapshot.missingFields}
             />
             <PlanningWorkstreamsPanel workstreams={snapshot.workstreams} />
-            <PlanningServiceGraphPanel graph={snapshot.serviceGraph} />
 
-            <div className="grid gap-4 xl:grid-cols-2">
-              <PlanningDependencyGraphPanel graph={snapshot.dependencyGraph} />
-              <PlanningRiskGraphPanel graph={snapshot.riskGraph} />
-            </div>
+            <PlanningRiskGraphPanel graph={snapshot.riskGraph} />
 
             <Separator />
           </div>
@@ -129,11 +125,6 @@ function CorporatePlanningSkeleton() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
       <Skeleton className="h-8 w-72" />
-      <div className="grid gap-4 md:grid-cols-3">
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-      </div>
       <Skeleton className="h-72" />
     </div>
   );

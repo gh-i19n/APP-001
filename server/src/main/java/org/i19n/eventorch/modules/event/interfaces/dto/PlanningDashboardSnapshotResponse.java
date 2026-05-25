@@ -1,12 +1,15 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
+import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.enums.CorporateEventSubtype;
+import org.i19n.eventorch.modules.event.domain.enums.DependencyNodeType;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 
 import java.time.Instant;
@@ -67,10 +70,12 @@ public record PlanningDashboardSnapshotResponse(
 
     public record WorkstreamNode(
         UUID id,
+        String code,
         String name,
         String description,
         String ownerRole,
-        Priority priority
+        Priority priority,
+        List<String> serviceIds
     ) {}
 
     public record PlanningServiceGraph(
@@ -79,12 +84,33 @@ public record PlanningDashboardSnapshotResponse(
 
     public record ServiceNode(
         UUID id,
+        String serviceCode,
         String label,
         String category,
         ServiceRequirementStatus status,
+        Priority priority,
         PhaseScope requiredPhase,
+        ServiceTiming timing,
+        String workstreamId,
         String description,
         List<String> dependencies,
+        PlanningPlanGeneration.ServiceSourceDef source,
+        PlanningPlanGeneration.ServiceOwnerDef owner,
+        PlanningPlanGeneration.ServiceProviderDef provider,
+        PlanningPlanGeneration.ServiceScopeDef scope,
+        List<PlanningPlanGeneration.ServiceRequirementDef> requirements,
+        List<PlanningPlanGeneration.ServiceDeliverableDef> deliverables,
+        PlanningPlanGeneration.ServiceTimingDef timingDetails,
+        PlanningPlanGeneration.ServiceDependenciesDef serviceDependencies,
+        List<PlanningPlanGeneration.ServiceConstraintDef> constraints,
+        List<String> riskIds,
+        List<String> budgetLineIds,
+        List<String> programmeItemIds,
+        List<String> missingFieldIds,
+        List<PlanningPlanGeneration.ServiceCoordinationRuleDef> coordinationRules,
+        PlanningPlanGeneration.ServiceReadinessDef readiness,
+        PlanningPlanGeneration.ServiceLifecycleDef lifecycle,
+        List<String> validationWarnings,
         String riskIfMissing,
         String suggestedOwnerRole
     ) {}
@@ -97,11 +123,17 @@ public record PlanningDashboardSnapshotResponse(
 
     public record DependencyEdgeItem(
         UUID id,
+        String dependencyCode,
+        DependencyNodeType fromType,
+        String fromId,
         String fromNode,
+        DependencyNodeType toType,
+        String toId,
         String toNode,
         String dependencyType,
         Priority criticality,
-        String reason
+        String reason,
+        String phase
     ) {}
 
     public record PlanningRiskGraph(
@@ -110,10 +142,12 @@ public record PlanningDashboardSnapshotResponse(
 
     public record RiskNode(
         UUID id,
+        String riskCode,
         String risk,
         Priority likelihood,
         Priority impact,
-        String mitigation
+        String mitigation,
+        List<String> linkedServiceIds
     ) {}
 
     public record MissingFieldItem(
@@ -122,6 +156,7 @@ public record PlanningDashboardSnapshotResponse(
         PhaseScope phase,
         MissingFieldSeverity severity,
         String question,
+        List<String> linkedServiceIds,
         MissingField.MissingFieldStatus status,
         String resolvedValue
     ) {}

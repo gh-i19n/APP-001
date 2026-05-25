@@ -64,3 +64,9 @@ Flag any deviation to the Architect.
   **Rule**: At the end of every feature or meaningful implementation run, list all newly created files and all changed files in the final handoff or state summary.
   **Source**: User directive to add changed/new file listing to the AI blackbox workflow.
   **Date**: 2026-05-20T17:38:09+01:00
+
+- **Pattern**: Never edit an already-applied Flyway migration.
+  **Applies To**: Backend database migrations.
+  **Rule**: Once a versioned Flyway migration may have been applied to any local/shared database, preserve its bytes. Add a new versioned migration for follow-up schema changes or repair local schema history only as an explicit operator action.
+  **Source**: V17 checksum mismatch during structured service model work.
+  **Date**: 2026-05-25T11:16:24+01:00

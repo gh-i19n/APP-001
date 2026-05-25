@@ -26,6 +26,9 @@ public class Workstream extends BaseEntity {
     @Column(nullable = false, length = 255)
     private String name;
 
+    @Column(name = "workstream_code", length = 120)
+    private String workstreamCode;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 
@@ -35,4 +38,7 @@ public class Workstream extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Priority priority = Priority.MEDIUM;
+
+    @Column(name = "service_ids_json", columnDefinition = "TEXT")
+    private String serviceIdsJson;
 }

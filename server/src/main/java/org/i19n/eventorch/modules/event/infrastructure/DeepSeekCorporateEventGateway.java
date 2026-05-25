@@ -218,6 +218,29 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             - Always provide sourceSection and sourceText when available.
             - Include at least: eventName, hostOrganisation, dates, expectedAttendance,
               primaryObjective if the brief mentions them.
+
+            eventName rules (CRITICAL):
+            - eventName is the actual NAME of the event being planned, NOT the
+              title of the document.
+            - NEVER use generic document headers as the eventName. Examples to
+              REJECT: "EVENT PLANNING BRIEF", "BRIEF", "EVENT BRIEF",
+              "PLANNING DOCUMENT", "PROPOSAL", "REQUEST FOR PROPOSAL", "RFP",
+              "DRAFT", "INTERNAL MEMO", "AGENDA".
+            - Look for a labelled value like "Event Name:", "Title:", "Project:",
+              "Event:" or a clearly-named event in prose
+              (e.g. "Deloitte Annual Leadership Summit 2025").
+            - If the only candidate is a generic document header, set eventName
+              to null instead of using it.
+
+            dates rules:
+            - Always return ISO-8601 calendar dates (YYYY-MM-DD).
+            - If the brief gives a date like "12 March 2026", convert it to
+              "2026-03-12" before returning. Never return month names or natural
+              language.
+            - For a date range, return both bounds in `dates` as
+              ["YYYY-MM-DD", "YYYY-MM-DD"] (start first, then end).
+            - If no calendar date is given, return an empty array. Do not invent
+              dates.
             """;
     }
 
@@ -359,28 +382,82 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             - audienceProfile: string
             - planningAssumptions: array of { assumption, basis }
             - workstreams: array of {
-                name, description, ownerRole, priority (LOW|MEDIUM|HIGH|CRITICAL),
-                tasks: array of strings
+                id, name, description, ownerRole, priority (LOW|MEDIUM|HIGH|CRITICAL),
+                serviceIds: array of service ids, tasks: array of strings
               }
-            - requiredServices: array of {
-                serviceName, category, status (REQUIRED|OPTIONAL|NOT_APPLICABLE),
+            - services: array of structured Planning Phase service capability objects:
+              {
+                id, serviceName,
+                category (VENUE_AND_SPACE|PROGRAMME_AND_CONTENT|SPEAKER_MANAGEMENT|
+                  REGISTRATION_AND_DELEGATE_MANAGEMENT|CATERING_AND_HOSPITALITY|
+                  ACCOMMODATION|TRANSPORT_AND_LOGISTICS|AV_AND_PRODUCTION|
+                  EVENT_TECHNOLOGY|BRANDING_AND_SIGNAGE|COMMUNICATIONS_AND_MARKETING|
+                  SECURITY_AND_ACCESS_CONTROL|ACCESSIBILITY_AND_INCLUSION|
+                  SUSTAINABILITY_AND_ESG|LEGAL_COMPLIANCE_AND_INSURANCE|
+                  AWARDS_AND_ENTERTAINMENT|MEDIA_PHOTO_VIDEO|FINANCE_AND_PROCUREMENT|
+                  GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT|OTHER),
+                status (IDENTIFIED|REQUIRED|OPTIONAL|NOT_APPLICABLE|SCOPED|VALIDATED|
+                  READY_FOR_COORDINATION|MISSING|NEEDS_REVIEW),
+                priority (LOW|MEDIUM|HIGH|CRITICAL),
                 requiredPhase (PLANNING|COORDINATION|EXECUTION),
-                description, dependencies: array of strings,
-                riskIfMissing, suggestedOwnerRole
+                timing (PRE_EVENT|EVENT_DAY|HYBRID|POST_EVENT),
+                description,
+                source: {
+                  derivedFromBrief, sourceSection, sourceText, confidence,
+                  isInferred, inferenceReason, needsHumanReview
+                },
+                owner: { ownerRole, stakeholderId, ownerName, responsibleTeam },
+                provider: {
+                  providerKnown, providerName, providerType
+                  (INTERNAL_TEAM|VENUE_IN_HOUSE|PREFERRED_SUPPLIER|EXTERNAL_SUPPLIER|UNKNOWN),
+                  contractStatus (UNKNOWN|NOT_REQUIRED|NOT_STARTED|IN_PROGRESS|SIGNED|NEEDS_REVIEW),
+                  contactName, contactEmail, needsHumanReview
+                },
+                scope: { known: string[], unknown: string[], excluded: string[], openQuestions: string[] },
+                requirements: array of {
+                  id, type (CAPACITY|TECHNICAL|ACCESSIBILITY|DIETARY|COMPLIANCE|
+                    SUSTAINABILITY|STAFFING|SPACE|TIMING|BRAND|SECURITY|OTHER),
+                  description, source, priority, needsHumanReview
+                },
+                deliverables: array of {
+                  id, serviceId, name, description, dueDate, status, phase, dependsOn: string[]
+                },
+                timingDetails: {
+                  planningStartDate, requiredByDate,
+                  executionWindow: { start, end },
+                  milestones: [{ id, name, dueDate, status }]
+                },
+                serviceDependencies: {
+                  dependsOn: [{ serviceId, dependencyType, criticality, reason }],
+                  blocks: [{ serviceId, dependencyType, criticality, reason }]
+                },
+                constraints: [{ id, type, description, severity }],
+                riskIds: string[], budgetLineIds: string[], programmeItemIds: string[],
+                missingFieldIds: string[],
+                coordinationRules: [{ id, rule, severity, phase }],
+                readiness: { planning, coordination, execution, missingFields: string[] },
+                lifecycle: { currentPhase, currentStatus, allowedNextStatuses: string[] },
+                workstreamId
               }
-            - budgetStructure: { totalBudget, currency, lines: [{ category, estimatedCost, notes }] }
+            - requiredServices: same array as services for backwards compatibility
+            - budgetStructure: {
+                totalBudget, currency,
+                lines: [{ id, category, estimatedCost, notes, serviceIds: string[] }]
+              }
             - programmeStructure: {
                 format, duration,
-                sessions: [{ title, startTime, endTime, type, lead }]
+                sessions: [{ id, title, startTime, endTime, type, lead, requiredServiceIds: string[] }]
               }
-            - stakeholders: array of { role, name, organisation, involvement, isDecisionMaker }
+            - stakeholders: array of {
+                id, role, name, organisation, involvement, isDecisionMaker, ownsServiceIds: string[]
+              }
             - dependencies: array of {
-                fromNode, toNode, type (FS|SS|FF|SF),
-                criticality (LOW|MEDIUM|HIGH|CRITICAL), reason
+                id, fromType, fromId, fromNode, toType, toId, toNode,
+                type (FS|SS|FF|SF), criticality (LOW|MEDIUM|HIGH|CRITICAL), reason, phase
               }
             - risks: array of {
-                risk, likelihood (LOW|MEDIUM|HIGH|CRITICAL),
-                impact (LOW|MEDIUM|HIGH|CRITICAL), mitigation
+                id, risk, likelihood (LOW|MEDIUM|HIGH|CRITICAL),
+                impact (LOW|MEDIUM|HIGH|CRITICAL), mitigation, linkedServiceIds: string[]
               }
             - communications: { internalStrategy, channels[], frequency }
             - sustainability: { hasSustainabilityPolicy, initiatives[] }
@@ -402,6 +479,48 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             - Only mark the plan as PLANNING ready if the minimum required fields are present.
             - Coordination and execution scores should reflect that those phases are not yet complete.
             - Never invent vendor names or assign real suppliers unless explicitly stated in the brief.
+            - If a provider is not explicitly named, set providerKnown=false, providerType=UNKNOWN,
+              contractStatus=UNKNOWN, and leave providerName/contact fields null.
+            - Only use contractStatus=SIGNED when the brief explicitly says the contract is signed
+              or the supplier is contracted; otherwise use UNKNOWN, NOT_STARTED, IN_PROGRESS, or NEEDS_REVIEW.
+            - Every inferred service must have source.isInferred=true and source.needsHumanReview=true.
+            - All service ids must be stable slug-like ids and every relationship id must reference
+              an existing service, workstream, risk, budget line, programme item, stakeholder, or missing field.
+
+            Service timing — analyse each service and choose ONE timing value
+            based on WHEN the actual service activity occurs relative to the
+            event day (this is independent of requiredPhase, which describes
+            the lifecycle phase a service must be ready by):
+
+            - PRE_EVENT: the service is fully completed before the event day.
+              Examples: registration platform setup, branding & print production,
+              insurance binding, invitations, ticketing platform configuration,
+              marketing campaigns, supplier procurement, contracts.
+
+            - EVENT_DAY: the service activity happens only on the event day(s).
+              Examples: catering service, on-site security, event-day
+              photography, live entertainment, on-site registration desk,
+              live AV operation, on-stage management.
+
+            - HYBRID: the service has substantial work both before and on the
+              event day. Examples: venue (booked pre-event, used on the day),
+              AV production (rigged pre-event, operated on the day), speaker
+              management (briefings before, presentations on the day),
+              accommodation (booked before, occupied around the event).
+
+            - POST_EVENT: the service activity happens after the event ends.
+              Examples: post-event surveys, sustainability/ESG reporting,
+              attendee thank-you communications, financial reconciliation,
+              video editing & content distribution, debrief sessions.
+
+            Rules for timing:
+            - Every requiredServices entry MUST include timing.
+            - Pick the timing that matches when the service is actually
+              delivered, not when it is procured or planned.
+            - When in doubt between PRE_EVENT and HYBRID, pick HYBRID only if
+              there is meaningful on-the-day operational activity.
+            - Default to PRE_EVENT only if the service is purely a setup
+              activity completed before the event day.
             """;
     }
 
@@ -752,13 +871,17 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private PlanningPlanGeneration parsePlanGeneration(String content) throws IOException {
         JsonNode root = objectMapper.readTree(content);
+        List<PlanningPlanGeneration.ServiceDef> services = parseServiceDefs(root.get("services"));
+        List<PlanningPlanGeneration.ServiceDef> requiredServices =
+            parseServiceDefs(root.get("requiredServices"));
         return new PlanningPlanGeneration(
             stringValue(root.get("eventSummary")),
             stringList(root.get("objectives")),
             stringValue(root.get("audienceProfile")),
             parsePlanAssumptions(root.get("planningAssumptions")),
             parseWorkstreamDefs(root.get("workstreams")),
-            parseServiceDefs(root.get("requiredServices")),
+            services,
+            requiredServices,
             parseBudgetStructure(root.get("budgetStructure")),
             parseProgrammeStructure(root.get("programmeStructure")),
             parseStakeholderDefs(root.get("stakeholders")),
@@ -768,7 +891,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             parseSustainabilityDef(root.get("sustainability")),
             stringList(root.get("missingInformationReport")),
             stringList(root.get("plannerQuestions")),
-            parseReadinessScores(root.get("readinessScores"))
+            parseReadinessScores(root.get("readinessScores")),
+            stringList(root.get("validationWarnings"))
         );
     }
 
@@ -789,10 +913,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         List<PlanningPlanGeneration.WorkstreamDef> list = new ArrayList<>();
         for (JsonNode item : n) {
             list.add(new PlanningPlanGeneration.WorkstreamDef(
+                stringValue(item.get("id")),
                 stringValue(item.get("name")),
                 stringValue(item.get("description")),
                 stringValue(item.get("ownerRole")),
                 stringValue(item.get("priority")),
+                stringList(item.get("serviceIds")),
                 stringList(item.get("tasks"))
             ));
         }
@@ -803,18 +929,227 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         if (n == null || !n.isArray()) return List.of();
         List<PlanningPlanGeneration.ServiceDef> list = new ArrayList<>();
         for (JsonNode item : n) {
+            String scalar = stringValue(item);
+            if (scalar != null && item.get("serviceName") == null) {
+                list.add(new PlanningPlanGeneration.ServiceDef(
+                    scalar, null, "REQUIRED", "PLANNING", "PRE_EVENT",
+                    null, List.of(), null, null
+                ));
+                continue;
+            }
             list.add(new PlanningPlanGeneration.ServiceDef(
+                stringValue(item.get("id")),
                 stringValue(item.get("serviceName")),
                 stringValue(item.get("category")),
                 stringValue(item.get("status")),
+                stringValue(item.get("priority")),
                 stringValue(item.get("requiredPhase")),
+                stringValue(item.get("timing")),
                 stringValue(item.get("description")),
+                parseServiceSource(item.get("source")),
+                parseServiceOwner(item.get("owner")),
+                parseServiceProvider(item.get("provider")),
+                parseServiceScope(item.get("scope")),
+                parseServiceRequirements(item.get("requirements")),
+                parseServiceDeliverables(item.get("deliverables")),
+                parseServiceTiming(item.get("timingDetails")),
+                parseServiceDependencies(item.get("serviceDependencies")),
+                parseServiceConstraints(item.get("constraints")),
+                stringList(item.get("riskIds")),
+                stringList(item.get("budgetLineIds")),
+                stringList(item.get("programmeItemIds")),
+                stringList(item.get("missingFieldIds")),
+                parseCoordinationRules(item.get("coordinationRules")),
+                parseServiceReadiness(item.get("readiness")),
+                parseServiceLifecycle(item.get("lifecycle")),
+                stringValue(item.get("workstreamId")),
                 stringList(item.get("dependencies")),
                 stringValue(item.get("riskIfMissing")),
                 stringValue(item.get("suggestedOwnerRole"))
             ));
         }
         return List.copyOf(list);
+    }
+
+    private PlanningPlanGeneration.ServiceSourceDef parseServiceSource(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceSourceDef(
+            booleanObjValue(n.get("derivedFromBrief")),
+            stringValue(n.get("sourceSection")),
+            stringValue(n.get("sourceText")),
+            doubleObjValue(n.get("confidence")),
+            booleanObjValue(n.get("isInferred")),
+            stringValue(n.get("inferenceReason")),
+            booleanObjValue(n.get("needsHumanReview"))
+        );
+    }
+
+    private PlanningPlanGeneration.ServiceOwnerDef parseServiceOwner(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceOwnerDef(
+            stringValue(n.get("ownerRole")),
+            stringValue(n.get("stakeholderId")),
+            stringValue(n.get("ownerName")),
+            stringValue(n.get("responsibleTeam"))
+        );
+    }
+
+    private PlanningPlanGeneration.ServiceProviderDef parseServiceProvider(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceProviderDef(
+            booleanObjValue(n.get("providerKnown")),
+            stringValue(n.get("providerName")),
+            stringValue(n.get("providerType")),
+            stringValue(n.get("contractStatus")),
+            stringValue(n.get("contactName")),
+            stringValue(n.get("contactEmail")),
+            booleanObjValue(n.get("needsHumanReview"))
+        );
+    }
+
+    private PlanningPlanGeneration.ServiceScopeDef parseServiceScope(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceScopeDef(
+            stringList(n.get("known")),
+            stringList(n.get("unknown")),
+            stringList(n.get("excluded")),
+            stringList(n.get("openQuestions"))
+        );
+    }
+
+    private List<PlanningPlanGeneration.ServiceRequirementDef> parseServiceRequirements(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<PlanningPlanGeneration.ServiceRequirementDef> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new PlanningPlanGeneration.ServiceRequirementDef(
+                stringValue(item.get("id")),
+                stringValue(item.get("type")),
+                stringValue(item.get("description")),
+                stringValue(item.get("source")),
+                stringValue(item.get("priority")),
+                booleanObjValue(item.get("needsHumanReview"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private List<PlanningPlanGeneration.ServiceDeliverableDef> parseServiceDeliverables(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<PlanningPlanGeneration.ServiceDeliverableDef> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new PlanningPlanGeneration.ServiceDeliverableDef(
+                stringValue(item.get("id")),
+                stringValue(item.get("serviceId")),
+                stringValue(item.get("name")),
+                stringValue(item.get("description")),
+                stringValue(item.get("dueDate")),
+                stringValue(item.get("status")),
+                stringValue(item.get("phase")),
+                stringList(item.get("dependsOn"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private PlanningPlanGeneration.ServiceTimingDef parseServiceTiming(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceTimingDef(
+            stringValue(n.get("planningStartDate")),
+            stringValue(n.get("requiredByDate")),
+            parseExecutionWindow(n.get("executionWindow")),
+            parseServiceMilestones(n.get("milestones"))
+        );
+    }
+
+    private PlanningPlanGeneration.ServiceExecutionWindowDef parseExecutionWindow(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceExecutionWindowDef(
+            stringValue(n.get("start")),
+            stringValue(n.get("end"))
+        );
+    }
+
+    private List<PlanningPlanGeneration.ServiceMilestoneDef> parseServiceMilestones(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<PlanningPlanGeneration.ServiceMilestoneDef> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new PlanningPlanGeneration.ServiceMilestoneDef(
+                stringValue(item.get("id")),
+                stringValue(item.get("name")),
+                stringValue(item.get("dueDate")),
+                stringValue(item.get("status"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private PlanningPlanGeneration.ServiceDependenciesDef parseServiceDependencies(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceDependenciesDef(
+            parseServiceDependencyRefs(n.get("dependsOn")),
+            parseServiceDependencyRefs(n.get("blocks"))
+        );
+    }
+
+    private List<PlanningPlanGeneration.ServiceDependencyRefDef> parseServiceDependencyRefs(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<PlanningPlanGeneration.ServiceDependencyRefDef> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new PlanningPlanGeneration.ServiceDependencyRefDef(
+                stringValue(item.get("serviceId")),
+                stringValue(item.get("dependencyType")),
+                stringValue(item.get("criticality")),
+                stringValue(item.get("reason"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private List<PlanningPlanGeneration.ServiceConstraintDef> parseServiceConstraints(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<PlanningPlanGeneration.ServiceConstraintDef> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new PlanningPlanGeneration.ServiceConstraintDef(
+                stringValue(item.get("id")),
+                stringValue(item.get("type")),
+                stringValue(item.get("description")),
+                stringValue(item.get("severity"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private List<PlanningPlanGeneration.ServiceCoordinationRuleDef> parseCoordinationRules(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<PlanningPlanGeneration.ServiceCoordinationRuleDef> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new PlanningPlanGeneration.ServiceCoordinationRuleDef(
+                stringValue(item.get("id")),
+                stringValue(item.get("rule")),
+                stringValue(item.get("severity")),
+                stringValue(item.get("phase"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private PlanningPlanGeneration.ServiceReadinessDef parseServiceReadiness(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceReadinessDef(
+            stringValue(n.get("planning")),
+            stringValue(n.get("coordination")),
+            stringValue(n.get("execution")),
+            stringList(n.get("missingFields"))
+        );
+    }
+
+    private PlanningPlanGeneration.ServiceLifecycleDef parseServiceLifecycle(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new PlanningPlanGeneration.ServiceLifecycleDef(
+            stringValue(n.get("currentPhase")),
+            stringValue(n.get("currentStatus")),
+            stringList(n.get("allowedNextStatuses"))
+        );
     }
 
     private PlanningPlanGeneration.BudgetStructureDef parseBudgetStructure(JsonNode n) {
@@ -824,9 +1159,11 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         if (linesArr != null && linesArr.isArray()) {
             for (JsonNode item : linesArr) {
                 lines.add(new PlanningPlanGeneration.BudgetLineDef(
+                    stringValue(item.get("id")),
                     stringValue(item.get("category")),
                     doublePrimitive(item.get("estimatedCost")),
-                    stringValue(item.get("notes"))
+                    stringValue(item.get("notes")),
+                    stringList(item.get("serviceIds"))
                 ));
             }
         }
@@ -844,11 +1181,13 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         if (sessionsArr != null && sessionsArr.isArray()) {
             for (JsonNode item : sessionsArr) {
                 sessions.add(new PlanningPlanGeneration.SessionDef(
+                    stringValue(item.get("id")),
                     stringValue(item.get("title")),
                     stringValue(item.get("startTime")),
                     stringValue(item.get("endTime")),
                     stringValue(item.get("type")),
-                    stringValue(item.get("lead"))
+                    stringValue(item.get("lead")),
+                    stringList(item.get("requiredServiceIds"))
                 ));
             }
         }
@@ -864,11 +1203,13 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         List<PlanningPlanGeneration.StakeholderDef> list = new ArrayList<>();
         for (JsonNode item : n) {
             list.add(new PlanningPlanGeneration.StakeholderDef(
+                stringValue(item.get("id")),
                 stringValue(item.get("role")),
                 stringValue(item.get("name")),
                 stringValue(item.get("organisation")),
                 stringValue(item.get("involvement")),
-                booleanValue(item.get("isDecisionMaker"))
+                booleanValue(item.get("isDecisionMaker")),
+                stringList(item.get("ownsServiceIds"))
             ));
         }
         return List.copyOf(list);
@@ -879,11 +1220,17 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         List<PlanningPlanGeneration.DependencyDef> list = new ArrayList<>();
         for (JsonNode item : n) {
             list.add(new PlanningPlanGeneration.DependencyDef(
+                stringValue(item.get("id")),
+                stringValue(item.get("fromType")),
+                stringValue(item.get("fromId")),
                 stringValue(item.get("fromNode")),
+                stringValue(item.get("toType")),
+                stringValue(item.get("toId")),
                 stringValue(item.get("toNode")),
                 stringValue(item.get("type")),
                 stringValue(item.get("criticality")),
-                stringValue(item.get("reason"))
+                stringValue(item.get("reason")),
+                stringValue(item.get("phase"))
             ));
         }
         return List.copyOf(list);
@@ -894,10 +1241,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         List<PlanningPlanGeneration.RiskDef> list = new ArrayList<>();
         for (JsonNode item : n) {
             list.add(new PlanningPlanGeneration.RiskDef(
+                stringValue(item.get("id")),
                 stringValue(item.get("risk")),
                 stringValue(item.get("likelihood")),
                 stringValue(item.get("impact")),
-                stringValue(item.get("mitigation"))
+                stringValue(item.get("mitigation")),
+                stringList(item.get("linkedServiceIds"))
             ));
         }
         return List.copyOf(list);
@@ -963,6 +1312,10 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private boolean booleanValue(JsonNode node) {
         return node != null && !node.isNull() && node.asBoolean(false);
+    }
+
+    private Boolean booleanObjValue(JsonNode node) {
+        return node == null || node.isNull() ? null : node.asBoolean(false);
     }
 
     private BigDecimal decimalValue(JsonNode node) {

@@ -19,7 +19,10 @@ export function PlanningWorkstreamsPanel({ workstreams }: PlanningWorkstreamsPan
           <div className="rounded-lg border border-border p-3" key={workstream.id}>
             <div className="flex items-start justify-between gap-3">
               <p className="text-sm font-medium text-foreground">{workstream.name}</p>
-              <Badge variant="outline">{workstream.priority}</Badge>
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                <Badge variant="outline">{workstream.priority}</Badge>
+                <Badge variant="outline">{workstream.serviceIds.length} services</Badge>
+              </div>
             </div>
             {workstream.description ? (
               <p className="mt-2 text-xs text-muted-foreground">{workstream.description}</p>

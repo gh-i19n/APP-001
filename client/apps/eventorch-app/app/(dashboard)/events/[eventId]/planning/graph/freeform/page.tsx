@@ -2,6 +2,6 @@
 
 import { GraphView } from '@/modules/events';
 
-export default function GraphFreeformPage() {
+export default function GraphCanvasPage() {
   return <GraphView mode="freeform" />;
 }

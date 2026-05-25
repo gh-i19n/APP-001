@@ -44,12 +44,8 @@ export function PlanEnginePrompt({ onProcessingChange, compact }: Props) {
     setProcessingState(true);
 
     try {
-      const eventName = brief.trim().split('\n')[0].slice(0, 100)
-        || uploadedFiles[0]?.name?.replace(/\.[^.]+$/, '')
-        || 'New Corporate Event';
-
       const event = await createEvent.mutateAsync({
-        name: eventName,
+        name: 'Drafting event…',
         eventType: 'CORPORATE_EVENT',
       });
 

@@ -9,7 +9,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
+import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.i19n.eventorch.shared.domain.BaseEntity;
 
 import java.util.UUID;
@@ -27,6 +29,9 @@ public class ServiceRequirement extends BaseEntity {
     @Column(name = "service_name", nullable = false, length = 255)
     private String serviceName;
 
+    @Column(name = "service_code", length = 120)
+    private String serviceCode;
+
     @Column(nullable = false, length = 50)
     private String category;
 
@@ -38,11 +43,70 @@ public class ServiceRequirement extends BaseEntity {
     @Column(name = "required_phase", nullable = false, length = 20)
     private PhaseScope requiredPhase = PhaseScope.PLANNING;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Priority priority = Priority.MEDIUM;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ServiceTiming timing = ServiceTiming.PRE_EVENT;
+
+    @Column(name = "workstream_id", length = 120)
+    private String workstreamId;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "source_json", columnDefinition = "TEXT")
+    private String sourceJson;
+
+    @Column(name = "owner_json", columnDefinition = "TEXT")
+    private String ownerJson;
+
+    @Column(name = "provider_json", columnDefinition = "TEXT")
+    private String providerJson;
+
+    @Column(name = "scope_json", columnDefinition = "TEXT")
+    private String scopeJson;
+
+    @Column(name = "requirements_json", columnDefinition = "TEXT")
+    private String requirementsJson;
+
+    @Column(name = "deliverables_json", columnDefinition = "TEXT")
+    private String deliverablesJson;
+
+    @Column(name = "timing_details_json", columnDefinition = "TEXT")
+    private String timingDetailsJson;
+
     @Column(name = "dependencies_json", columnDefinition = "TEXT")
     private String dependenciesJson;
+
+    @Column(name = "constraints_json", columnDefinition = "TEXT")
+    private String constraintsJson;
+
+    @Column(name = "risk_ids_json", columnDefinition = "TEXT")
+    private String riskIdsJson;
+
+    @Column(name = "budget_line_ids_json", columnDefinition = "TEXT")
+    private String budgetLineIdsJson;
+
+    @Column(name = "programme_item_ids_json", columnDefinition = "TEXT")
+    private String programmeItemIdsJson;
+
+    @Column(name = "missing_field_ids_json", columnDefinition = "TEXT")
+    private String missingFieldIdsJson;
+
+    @Column(name = "coordination_rules_json", columnDefinition = "TEXT")
+    private String coordinationRulesJson;
+
+    @Column(name = "readiness_json", columnDefinition = "TEXT")
+    private String readinessJson;
+
+    @Column(name = "lifecycle_json", columnDefinition = "TEXT")
+    private String lifecycleJson;
+
+    @Column(name = "validation_warnings_json", columnDefinition = "TEXT")
+    private String validationWarningsJson;
 
     @Column(name = "risk_if_missing", columnDefinition = "TEXT")
     private String riskIfMissing;

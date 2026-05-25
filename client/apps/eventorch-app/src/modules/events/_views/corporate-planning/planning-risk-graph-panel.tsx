@@ -21,6 +21,11 @@ export function PlanningRiskGraphPanel({ graph }: PlanningRiskGraphPanelProps) {
             <div className="mt-2 flex flex-wrap gap-2">
               <Badge variant="outline">Likelihood {risk.likelihood}</Badge>
               <Badge variant="outline">Impact {risk.impact}</Badge>
+              {risk.linkedServiceIds.length > 0 ? (
+                <Badge variant="outline">
+                  {risk.linkedServiceIds.length} linked services
+                </Badge>
+              ) : null}
             </div>
             {risk.mitigation ? (
               <p className="mt-2 text-xs text-muted-foreground">{risk.mitigation}</p>

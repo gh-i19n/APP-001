@@ -15,6 +15,6 @@ export function useLogout() {
     tokenManager.invalidate();
     clearUser();
     await refresh();
-    router.push('/login');
+    router.replace('/login');
   };
 }

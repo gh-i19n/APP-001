@@ -8,6 +8,7 @@ public record PlanningPlanGeneration(
     String audienceProfile,
     List<Assumption> planningAssumptions,
     List<WorkstreamDef> workstreams,
+    List<ServiceDef> services,
     List<ServiceDef> requiredServices,
     BudgetStructureDef budgetStructure,
     ProgrammeStructureDef programmeStructure,
@@ -18,72 +19,318 @@ public record PlanningPlanGeneration(
     SustainabilityDef sustainability,
     List<String> missingInformationReport,
     List<String> plannerQuestions,
-    ReadinessScoresDef readinessScores
+    ReadinessScoresDef readinessScores,
+    List<String> validationWarnings
 ) {
 
     public static PlanningPlanGeneration empty() {
         return new PlanningPlanGeneration(
-            null, List.of(), null, List.of(), List.of(), List.of(), null,
-            null, List.of(), List.of(), List.of(), null, null,
-            List.of(), List.of(), null
+            null, List.of(), null, List.of(), List.of(), List.of(), List.of(),
+            null, null, List.of(), List.of(), List.of(), null, null,
+            List.of(), List.of(), null, List.of()
         );
+    }
+
+    public List<ServiceDef> effectiveServices() {
+        return services != null && !services.isEmpty() ? services : requiredServices;
     }
 
     public record Assumption(String assumption, String basis) {}
 
     public record WorkstreamDef(
-        String name, String description, String ownerRole,
-        String priority, List<String> tasks
-    ) {}
+        String id,
+        String name,
+        String description,
+        String ownerRole,
+        String priority,
+        List<String> serviceIds,
+        List<String> tasks
+    ) {
+        public WorkstreamDef(
+            String name,
+            String description,
+            String ownerRole,
+            String priority,
+            List<String> tasks
+        ) {
+            this(null, name, description, ownerRole, priority, List.of(), tasks);
+        }
+    }
 
     public record ServiceDef(
-        String serviceName, String category, String status,
-        String requiredPhase, String description,
+        String id,
+        String serviceName,
+        String category,
+        String status,
+        String priority,
+        String requiredPhase,
+        String timing,
+        String description,
+        ServiceSourceDef source,
+        ServiceOwnerDef owner,
+        ServiceProviderDef provider,
+        ServiceScopeDef scope,
+        List<ServiceRequirementDef> requirements,
+        List<ServiceDeliverableDef> deliverables,
+        ServiceTimingDef timingDetails,
+        ServiceDependenciesDef serviceDependencies,
+        List<ServiceConstraintDef> constraints,
+        List<String> riskIds,
+        List<String> budgetLineIds,
+        List<String> programmeItemIds,
+        List<String> missingFieldIds,
+        List<ServiceCoordinationRuleDef> coordinationRules,
+        ServiceReadinessDef readiness,
+        ServiceLifecycleDef lifecycle,
+        String workstreamId,
         List<String> dependencies,
-        String riskIfMissing, String suggestedOwnerRole
+        String riskIfMissing,
+        String suggestedOwnerRole
+    ) {
+        public ServiceDef(
+            String serviceName,
+            String category,
+            String status,
+            String requiredPhase,
+            String timing,
+            String description,
+            List<String> dependencies,
+            String riskIfMissing,
+            String suggestedOwnerRole
+        ) {
+            this(
+                null, serviceName, category, status, null, requiredPhase, timing,
+                description, null, null, null, null, List.of(), List.of(), null,
+                null, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), null, null, null, dependencies, riskIfMissing,
+                suggestedOwnerRole
+            );
+        }
+
+        public String displayName() {
+            return serviceName;
+        }
+    }
+
+    public record ServiceSourceDef(
+        Boolean derivedFromBrief,
+        String sourceSection,
+        String sourceText,
+        Double confidence,
+        Boolean isInferred,
+        String inferenceReason,
+        Boolean needsHumanReview
+    ) {}
+
+    public record ServiceOwnerDef(
+        String ownerRole,
+        String stakeholderId,
+        String ownerName,
+        String responsibleTeam
+    ) {}
+
+    public record ServiceProviderDef(
+        Boolean providerKnown,
+        String providerName,
+        String providerType,
+        String contractStatus,
+        String contactName,
+        String contactEmail,
+        Boolean needsHumanReview
+    ) {}
+
+    public record ServiceScopeDef(
+        List<String> known,
+        List<String> unknown,
+        List<String> excluded,
+        List<String> openQuestions
+    ) {}
+
+    public record ServiceRequirementDef(
+        String id,
+        String type,
+        String description,
+        String source,
+        String priority,
+        Boolean needsHumanReview
+    ) {}
+
+    public record ServiceDeliverableDef(
+        String id,
+        String serviceId,
+        String name,
+        String description,
+        String dueDate,
+        String status,
+        String phase,
+        List<String> dependsOn
+    ) {}
+
+    public record ServiceTimingDef(
+        String planningStartDate,
+        String requiredByDate,
+        ServiceExecutionWindowDef executionWindow,
+        List<ServiceMilestoneDef> milestones
+    ) {}
+
+    public record ServiceExecutionWindowDef(String start, String end) {}
+
+    public record ServiceMilestoneDef(
+        String id,
+        String name,
+        String dueDate,
+        String status
+    ) {}
+
+    public record ServiceDependenciesDef(
+        List<ServiceDependencyRefDef> dependsOn,
+        List<ServiceDependencyRefDef> blocks
+    ) {}
+
+    public record ServiceDependencyRefDef(
+        String serviceId,
+        String dependencyType,
+        String criticality,
+        String reason
+    ) {}
+
+    public record ServiceConstraintDef(
+        String id,
+        String type,
+        String description,
+        String severity
+    ) {}
+
+    public record ServiceCoordinationRuleDef(
+        String id,
+        String rule,
+        String severity,
+        String phase
+    ) {}
+
+    public record ServiceReadinessDef(
+        String planning,
+        String coordination,
+        String execution,
+        List<String> missingFields
+    ) {}
+
+    public record ServiceLifecycleDef(
+        String currentPhase,
+        String currentStatus,
+        List<String> allowedNextStatuses
     ) {}
 
     public record BudgetStructureDef(
-        double totalBudget, String currency,
+        double totalBudget,
+        String currency,
         List<BudgetLineDef> lines
     ) {}
 
     public record BudgetLineDef(
-        String category, double estimatedCost, String notes
-    ) {}
+        String id,
+        String category,
+        double estimatedCost,
+        String notes,
+        List<String> serviceIds
+    ) {
+        public BudgetLineDef(String category, double estimatedCost, String notes) {
+            this(null, category, estimatedCost, notes, List.of());
+        }
+    }
 
     public record ProgrammeStructureDef(
-        String format, String duration,
+        String format,
+        String duration,
         List<SessionDef> sessions
     ) {}
 
     public record SessionDef(
-        String title, String startTime, String endTime,
-        String type, String lead
-    ) {}
+        String id,
+        String title,
+        String startTime,
+        String endTime,
+        String type,
+        String lead,
+        List<String> requiredServiceIds
+    ) {
+        public SessionDef(
+            String title,
+            String startTime,
+            String endTime,
+            String type,
+            String lead
+        ) {
+            this(null, title, startTime, endTime, type, lead, List.of());
+        }
+    }
 
     public record StakeholderDef(
-        String role, String name, String organisation,
-        String involvement, boolean isDecisionMaker
-    ) {}
+        String id,
+        String role,
+        String name,
+        String organisation,
+        String involvement,
+        boolean isDecisionMaker,
+        List<String> ownsServiceIds
+    ) {
+        public StakeholderDef(
+            String role,
+            String name,
+            String organisation,
+            String involvement,
+            boolean isDecisionMaker
+        ) {
+            this(null, role, name, organisation, involvement, isDecisionMaker, List.of());
+        }
+    }
 
     public record DependencyDef(
-        String fromNode, String toNode, String type,
-        String criticality, String reason
-    ) {}
+        String id,
+        String fromType,
+        String fromId,
+        String fromNode,
+        String toType,
+        String toId,
+        String toNode,
+        String type,
+        String criticality,
+        String reason,
+        String phase
+    ) {
+        public DependencyDef(
+            String fromNode,
+            String toNode,
+            String type,
+            String criticality,
+            String reason
+        ) {
+            this(null, null, null, fromNode, null, null, toNode, type, criticality, reason, null);
+        }
+    }
 
     public record RiskDef(
-        String risk, String likelihood, String impact,
-        String mitigation
-    ) {}
+        String id,
+        String risk,
+        String likelihood,
+        String impact,
+        String mitigation,
+        List<String> linkedServiceIds
+    ) {
+        public RiskDef(String risk, String likelihood, String impact, String mitigation) {
+            this(null, risk, likelihood, impact, mitigation, List.of());
+        }
+    }
 
     public record CommunicationPlanDef(
-        String internalStrategy, List<String> channels,
+        String internalStrategy,
+        List<String> channels,
         String frequency
     ) {}
 
     public record SustainabilityDef(
-        boolean hasSustainabilityPolicy, List<String> initiatives
+        boolean hasSustainabilityPolicy,
+        List<String> initiatives
     ) {}
 
     public record ReadinessScoresDef(
@@ -93,6 +340,8 @@ public record PlanningPlanGeneration(
     ) {}
 
     public record PhaseScoreDef(
-        int score, String status, List<String> missingCriticalFields
+        int score,
+        String status,
+        List<String> missingCriticalFields
     ) {}
 }

@@ -30,5 +30,5 @@ export default function DashboardLayout({
     return null;
   }
 
-  return <>{children}</>;
+  return children;
 }

@@ -19,7 +19,7 @@ export function PlanningReviewPanel({ missingFields, assumptions }: PlanningRevi
         <CardHeader>
           <CardTitle className="text-base">Missing planning fields</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="max-h-[22rem] space-y-3 overflow-y-auto pr-2">
           {missingFields.length > 0 ? missingFields.map((field) => (
             <div className="rounded-lg border border-border p-3" key={field.id}>
               <div className="flex items-start justify-between gap-3">
@@ -30,6 +30,11 @@ export function PlanningReviewPanel({ missingFields, assumptions }: PlanningRevi
               </div>
               {field.question ? (
                 <p className="mt-2 text-xs text-muted-foreground">{field.question}</p>
+              ) : null}
+              {field.linkedServiceIds.length > 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {field.linkedServiceIds.length} linked services
+                </p>
               ) : null}
             </div>
           )) : (

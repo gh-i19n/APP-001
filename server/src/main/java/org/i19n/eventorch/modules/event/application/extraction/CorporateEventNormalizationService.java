@@ -8,13 +8,16 @@ import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEv
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningBrief;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningBriefRepository;
@@ -23,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,6 +42,7 @@ public class CorporateEventNormalizationService {
     private final CorporateEventAIPort aiPort;
     private final PlanningBriefRepository briefRepository;
     private final CorporateEventPlanRepository planRepository;
+    private final EventRepository eventRepository;
     private final MissingFieldRepository missingFieldRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final BriefExtractionService extractionService;
@@ -72,8 +78,15 @@ public class CorporateEventNormalizationService {
 
         plan.setNormalizedSchemaJson(serialize(normalization));
         plan.setStatus(EventPlanStatus.NEEDS_PLANNER_REVIEW);
+        if (normalization.eventIdentity() != null
+            && normalization.eventIdentity().eventName() != null
+            && !normalization.eventIdentity().eventName().isBlank()) {
+            plan.setEventName(normalization.eventIdentity().eventName().trim());
+        }
         plan.setUpdatedAt(Instant.now());
         planRepository.save(plan);
+
+        syncEventFromNormalization(brief, normalization);
 
         persistAssumptions(plan.getId(), normalization.assumptions());
         persistMissingFields(plan.getId(), normalization.missingFields());
@@ -83,6 +96,72 @@ public class CorporateEventNormalizationService {
         briefRepository.save(brief);
 
         return normalization;
+    }
+
+    private void syncEventFromNormalization(
+        PlanningBrief brief,
+        CorporateEventNormalization normalization
+    ) {
+        if (brief.getEventId() == null) return;
+        Event event = eventRepository.findById(brief.getEventId()).orElse(null);
+        if (event == null) return;
+        if (event.isGraphLocked()) return;
+
+        CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
+        CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
+        CorporateEventNormalization.Audience audience = normalization.audience();
+        CorporateEventNormalization.Budget budget = normalization.budget();
+
+        List<LocalDate> parsedDates = parseDates(identity != null ? identity.dates() : null);
+        LocalDate startDate = parsedDates.isEmpty() ? null : parsedDates.getFirst();
+        LocalDate endDate = parsedDates.size() > 1 ? parsedDates.getLast() : null;
+
+        event.applyBrief(
+            brief.getRawText(),
+            identity != null ? identity.eventName() : null,
+            EventType.CORPORATE_EVENT,
+            startDate,
+            endDate,
+            venue != null ? venue.venueName() : null,
+            buildVenueAddress(venue),
+            audience != null ? audience.expectedAttendance() : null,
+            budget != null && budget.total() != null
+                ? BigDecimal.valueOf(budget.total())
+                : null
+        );
+        eventRepository.save(event);
+    }
+
+    private List<LocalDate> parseDates(List<String> rawDates) {
+        if (rawDates == null || rawDates.isEmpty()) return List.of();
+        return rawDates.stream()
+            .filter(s -> s != null && !s.isBlank())
+            .map(this::tryParseDate)
+            .filter(java.util.Objects::nonNull)
+            .sorted()
+            .toList();
+    }
+
+    private LocalDate tryParseDate(String value) {
+        try { return LocalDate.parse(value.trim()); }
+        catch (DateTimeParseException e) { return null; }
+    }
+
+    private String buildVenueAddress(CorporateEventNormalization.VenueAndSpaces venue) {
+        if (venue == null) return null;
+        StringBuilder builder = new StringBuilder();
+        if (venue.venueAddress() != null && !venue.venueAddress().isBlank()) {
+            builder.append(venue.venueAddress().trim());
+        }
+        if (venue.city() != null && !venue.city().isBlank()) {
+            if (builder.length() > 0) builder.append(", ");
+            builder.append(venue.city().trim());
+        }
+        if (venue.country() != null && !venue.country().isBlank()) {
+            if (builder.length() > 0) builder.append(", ");
+            builder.append(venue.country().trim());
+        }
+        return builder.length() == 0 ? null : builder.toString();
     }
 
     @Transactional

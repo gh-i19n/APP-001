@@ -29,9 +29,11 @@ export interface NavUserThemeController {
 }
 
 export function NavUser({
+  onLogout,
   theme,
   user,
 }: {
+  readonly onLogout?: () => void;
   readonly theme?: NavUserThemeController;
   readonly user: {
     readonly name: string;
@@ -101,7 +103,7 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={onLogout}>
               <Icon name="LogoutCurve" size={16} />
               Log out
             </DropdownMenuItem>

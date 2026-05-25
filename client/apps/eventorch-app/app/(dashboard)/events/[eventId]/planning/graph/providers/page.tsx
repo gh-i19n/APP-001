@@ -2,6 +2,6 @@
 
 import { GraphView } from '@/modules/events';
 
-export default function GraphProvidersPage() {
+export default function GraphReadinessPage() {
   return <GraphView mode="provider" />;
 }

@@ -219,7 +219,7 @@ public class PlanningDashboardSnapshotService {
         return new PlanningDashboardSnapshotResponse.DefinitionOfDoneItem(code, label, complete, detail);
     }
 
-    private GraphValidation validateDependencyGraph(List<DependencyEdge> dependencies) {
+    GraphValidation validateDependencyGraph(List<DependencyEdge> dependencies) {
         List<String> issues = new ArrayList<>();
         Map<String, List<String>> adjacency = new HashMap<>();
         Set<String> nodes = new HashSet<>();
@@ -248,7 +248,7 @@ public class PlanningDashboardSnapshotService {
         return new GraphValidation(issues.isEmpty(), List.copyOf(issues));
     }
 
-    private boolean detectCycle(
+    boolean detectCycle(
         String node,
         Map<String, List<String>> adjacency,
         Set<String> visiting,
@@ -277,22 +277,62 @@ public class PlanningDashboardSnapshotService {
     private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(Workstream workstream) {
         return new PlanningDashboardSnapshotResponse.WorkstreamNode(
             workstream.getId(),
+            workstream.getWorkstreamCode(),
             workstream.getName(),
             workstream.getDescription(),
             workstream.getOwnerRole(),
-            workstream.getPriority()
+            workstream.getPriority(),
+            deserializeStringList(workstream.getServiceIdsJson())
         );
     }
 
     private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(ServiceRequirement service) {
+        PlanningPlanGeneration.ServiceDependenciesDef serviceDependencies =
+            deserializeObject(
+                service.getDependenciesJson(),
+                PlanningPlanGeneration.ServiceDependenciesDef.class
+            );
         return new PlanningDashboardSnapshotResponse.ServiceNode(
             service.getId(),
+            service.getServiceCode(),
             service.getServiceName(),
             service.getCategory(),
             service.getStatus(),
+            service.getPriority(),
             service.getRequiredPhase(),
+            service.getTiming(),
+            service.getWorkstreamId(),
             service.getDescription(),
-            deserializeStringList(service.getDependenciesJson()),
+            dependencyIds(serviceDependencies, service.getDependenciesJson()),
+            deserializeObject(service.getSourceJson(), PlanningPlanGeneration.ServiceSourceDef.class),
+            deserializeObject(service.getOwnerJson(), PlanningPlanGeneration.ServiceOwnerDef.class),
+            deserializeObject(service.getProviderJson(), PlanningPlanGeneration.ServiceProviderDef.class),
+            deserializeObject(service.getScopeJson(), PlanningPlanGeneration.ServiceScopeDef.class),
+            deserializeList(
+                service.getRequirementsJson(),
+                PlanningPlanGeneration.ServiceRequirementDef.class
+            ),
+            deserializeList(
+                service.getDeliverablesJson(),
+                PlanningPlanGeneration.ServiceDeliverableDef.class
+            ),
+            deserializeObject(service.getTimingDetailsJson(), PlanningPlanGeneration.ServiceTimingDef.class),
+            serviceDependencies,
+            deserializeList(
+                service.getConstraintsJson(),
+                PlanningPlanGeneration.ServiceConstraintDef.class
+            ),
+            deserializeStringList(service.getRiskIdsJson()),
+            deserializeStringList(service.getBudgetLineIdsJson()),
+            deserializeStringList(service.getProgrammeItemIdsJson()),
+            deserializeStringList(service.getMissingFieldIdsJson()),
+            deserializeList(
+                service.getCoordinationRulesJson(),
+                PlanningPlanGeneration.ServiceCoordinationRuleDef.class
+            ),
+            deserializeObject(service.getReadinessJson(), PlanningPlanGeneration.ServiceReadinessDef.class),
+            deserializeObject(service.getLifecycleJson(), PlanningPlanGeneration.ServiceLifecycleDef.class),
+            deserializeStringList(service.getValidationWarningsJson()),
             service.getRiskIfMissing(),
             service.getSuggestedOwnerRole()
         );
@@ -301,21 +341,29 @@ public class PlanningDashboardSnapshotService {
     private PlanningDashboardSnapshotResponse.DependencyEdgeItem toDependencyEdgeItem(DependencyEdge edge) {
         return new PlanningDashboardSnapshotResponse.DependencyEdgeItem(
             edge.getId(),
+            edge.getDependencyCode(),
+            edge.getFromType(),
+            edge.getFromId(),
             edge.getFromNode(),
+            edge.getToType(),
+            edge.getToId(),
             edge.getToNode(),
             edge.getDependencyType().name(),
             edge.getCriticality(),
-            edge.getReason()
+            edge.getReason(),
+            edge.getPhase()
         );
     }
 
     private PlanningDashboardSnapshotResponse.RiskNode toRiskNode(RiskItem risk) {
         return new PlanningDashboardSnapshotResponse.RiskNode(
             risk.getId(),
+            risk.getRiskCode(),
             risk.getRisk(),
             risk.getLikelihood(),
             risk.getImpact(),
-            risk.getMitigation()
+            risk.getMitigation(),
+            deserializeStringList(risk.getLinkedServiceIdsJson())
         );
     }
 
@@ -326,6 +374,7 @@ public class PlanningDashboardSnapshotService {
             field.getPhase(),
             field.getSeverity(),
             field.getQuestion(),
+            deserializeStringList(field.getLinkedServiceIdsJson()),
             field.getStatus(),
             field.getResolvedValue()
         );
@@ -352,6 +401,37 @@ public class PlanningDashboardSnapshotService {
         }
     }
 
+    private <T> T deserializeObject(String json, Class<T> type) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return objectMapper.readValue(json, type);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private <T> List<T> deserializeList(String json, Class<T> elementType) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(
+                json,
+                objectMapper.getTypeFactory().constructCollectionType(List.class, elementType)
+            );
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    private List<String> dependencyIds(
+        PlanningPlanGeneration.ServiceDependenciesDef serviceDependencies,
+        String legacyDependenciesJson
+    ) {
+        if (serviceDependencies == null) return deserializeStringList(legacyDependenciesJson);
+        return serviceDependencies.dependsOn().stream()
+            .map(PlanningPlanGeneration.ServiceDependencyRefDef::serviceId)
+            .toList();
+    }
+
     private ReadinessStatus parseReadinessStatus(String value, int score) {
         if (value != null) {
             try {
@@ -370,5 +450,5 @@ public class PlanningDashboardSnapshotService {
         return ReadinessStatus.READY;
     }
 
-    private record GraphValidation(boolean valid, List<String> issues) {}
+    record GraphValidation(boolean valid, List<String> issues) {}
 }

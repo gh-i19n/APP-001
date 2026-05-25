@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@eventorch/ui/components/button';
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -14,11 +13,10 @@ import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { cn } from '@eventorch/ui/lib/utils';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { EventBlueprint, EventStatus } from '../types/orchestration';
+import type { EventStatus } from '../types/orchestration';
 
 interface EventSidebarContentProperties {
   readonly activeStage: EventStatus;
-  readonly blueprint: EventBlueprint;
   readonly eventId: string;
 }
 
@@ -69,6 +67,7 @@ function StageNavLink({ exact, href, icon, label }: SidebarLink) {
 const planningLinks: readonly SidebarLink[] = [
   { exact: true, href: '', icon: 'DocumentText', label: 'Planning overview' },
   { href: '/services', icon: 'Element3', label: 'Services' },
+  { href: '/graph', icon: 'Diagram', label: 'Service graph' },
 ];
 
 const stageLabels: Record<EventStatus, string> = {
@@ -119,16 +118,6 @@ function getStageLinks(
           icon: 'Profile2User',
           label: 'Provider readiness',
         },
-        {
-          href: `/events/${eventId}/planning/risks`,
-          icon: 'AlertTriangle',
-          label: 'Risks',
-        },
-        {
-          href: `/events/${eventId}/planning/deliverables`,
-          icon: 'CheckCircle2',
-          label: 'Deliverables',
-        },
       ],
     };
   }
@@ -142,59 +131,13 @@ function getStageLinks(
   };
 }
 
-interface BlueprintLockButtonProperties {
-  readonly eventId: string;
-  readonly isCollapsed: boolean;
-}
-
-function BlueprintLockButton({
-  eventId,
-  isCollapsed,
-}: BlueprintLockButtonProperties) {
-  if (isCollapsed) {
-    return (
-      <SidebarMenu>
-        <SidebarMenuItem className="flex items-center justify-center">
-          <SidebarMenuButton
-            asChild
-            className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
-            tooltip="Lock plan"
-          >
-            <Link href={`/events/${eventId}/planning/lock`}>
-              <Icon name="CheckCircle2" />
-              <span>Lock plan</span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    );
-  }
-
-  return (
-    <Button
-      asChild
-      className="w-full justify-center text-xs"
-      size="sm"
-      variant="primary"
-    >
-      <Link href={`/events/${eventId}/planning/lock`}>
-        <Icon name="CheckCircle2" size={14} />
-        Lock plan
-      </Link>
-    </Button>
-  );
-}
-
 export function EventSidebarContent({
   activeStage,
-  blueprint,
   eventId,
 }: EventSidebarContentProperties) {
   const { state } = useSidebar();
   const isCollapsed = state === 'collapsed';
   const stageNavigation = getStageLinks(activeStage, eventId);
-  const canLockBlueprint =
-    activeStage === 'PLANNING' && blueprint.status === 'PLANNING';
 
   return (
     <div
@@ -218,18 +161,7 @@ export function EventSidebarContent({
         </SidebarMenu>
       </SidebarGroup>
 
-      {canLockBlueprint ? (
-        <div
-          className={cn(
-            !isCollapsed && 'mt-2 border-t border-sidebar-border px-2 pt-3'
-          )}
-        >
-          <BlueprintLockButton
-            eventId={eventId}
-            isCollapsed={isCollapsed}
-          />
-        </div>
-      ) : isCollapsed ? null : (
+      {isCollapsed ? null : (
         <div className="mt-2 border-t border-sidebar-border px-2 pt-3">
           <p className="px-1 text-center text-xs text-sidebar-foreground/60">
             Stage: {stageLabels[activeStage]}

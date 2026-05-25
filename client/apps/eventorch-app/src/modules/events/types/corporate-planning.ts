@@ -37,9 +37,13 @@ export type ReadinessStatus =
   | 'BLOCKED';
 
 export type ServiceRequirementStatus =
+  | 'IDENTIFIED'
   | 'REQUIRED'
   | 'OPTIONAL'
   | 'NOT_APPLICABLE'
+  | 'SCOPED'
+  | 'VALIDATED'
+  | 'READY_FOR_COORDINATION'
   | 'CONFIRMED'
   | 'MISSING'
   | 'NEEDS_REVIEW';
@@ -49,6 +53,257 @@ export type FieldConfidence = 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
 export type MissingFieldSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type PhaseScope = 'PLANNING' | 'COORDINATION' | 'EXECUTION';
+
+export type ServiceTiming = 'PRE_EVENT' | 'EVENT_DAY' | 'HYBRID' | 'POST_EVENT';
+
+export type DependencyNodeType =
+  | 'SERVICE'
+  | 'WORKSTREAM'
+  | 'PROGRAMME_ITEM'
+  | 'DELIVERABLE'
+  | 'MILESTONE'
+  | 'BUDGET_LINE'
+  | 'STAKEHOLDER'
+  | 'RISK'
+  | 'MISSING_FIELD';
+
+export type ProviderType =
+  | 'INTERNAL_TEAM'
+  | 'VENUE_IN_HOUSE'
+  | 'PREFERRED_SUPPLIER'
+  | 'EXTERNAL_SUPPLIER'
+  | 'UNKNOWN';
+
+export type ProviderContractStatus =
+  | 'UNKNOWN'
+  | 'NOT_REQUIRED'
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'SIGNED'
+  | 'NEEDS_REVIEW';
+
+export type ServiceReadinessValue =
+  | 'NOT_READY'
+  | 'PARTIALLY_READY'
+  | 'READY_WITH_MINOR_GAPS'
+  | 'READY'
+  | 'BLOCKED';
+
+export interface ServiceSourceDef {
+  readonly derivedFromBrief: boolean | null;
+  readonly sourceSection: string | null;
+  readonly sourceText: string | null;
+  readonly confidence: number | null;
+  readonly isInferred: boolean | null;
+  readonly inferenceReason: string | null;
+  readonly needsHumanReview: boolean | null;
+}
+
+export interface ServiceOwnerDef {
+  readonly ownerRole: string | null;
+  readonly stakeholderId: string | null;
+  readonly ownerName: string | null;
+  readonly responsibleTeam: string | null;
+}
+
+export interface ServiceProviderDef {
+  readonly providerKnown: boolean | null;
+  readonly providerName: string | null;
+  readonly providerType: ProviderType | string | null;
+  readonly contractStatus: ProviderContractStatus | string | null;
+  readonly contactName: string | null;
+  readonly contactEmail: string | null;
+  readonly needsHumanReview: boolean | null;
+}
+
+export interface ServiceScopeDef {
+  readonly known: readonly string[];
+  readonly unknown: readonly string[];
+  readonly excluded: readonly string[];
+  readonly openQuestions: readonly string[];
+}
+
+export interface ServiceRequirementDef {
+  readonly id: string | null;
+  readonly type: string | null;
+  readonly description: string | null;
+  readonly source: string | null;
+  readonly priority: string | null;
+  readonly needsHumanReview: boolean | null;
+}
+
+export interface ServiceDeliverableDef {
+  readonly id: string | null;
+  readonly serviceId: string | null;
+  readonly name: string | null;
+  readonly description: string | null;
+  readonly dueDate: string | null;
+  readonly status: string | null;
+  readonly phase: string | null;
+  readonly dependsOn: readonly string[];
+}
+
+export interface ServiceExecutionWindowDef {
+  readonly start: string | null;
+  readonly end: string | null;
+}
+
+export interface ServiceMilestoneDef {
+  readonly id: string | null;
+  readonly name: string | null;
+  readonly dueDate: string | null;
+  readonly status: string | null;
+}
+
+export interface ServiceTimingDef {
+  readonly planningStartDate: string | null;
+  readonly requiredByDate: string | null;
+  readonly executionWindow: ServiceExecutionWindowDef | null;
+  readonly milestones: readonly ServiceMilestoneDef[];
+}
+
+export interface ServiceDependencyRefDef {
+  readonly serviceId: string;
+  readonly dependencyType: string | null;
+  readonly criticality: string | null;
+  readonly reason: string | null;
+}
+
+export interface ServiceDependenciesDef {
+  readonly dependsOn: readonly ServiceDependencyRefDef[];
+  readonly blocks: readonly ServiceDependencyRefDef[];
+}
+
+export interface ServiceConstraintDef {
+  readonly id: string | null;
+  readonly type: string | null;
+  readonly description: string | null;
+  readonly severity: string | null;
+}
+
+export interface ServiceCoordinationRuleDef {
+  readonly id: string | null;
+  readonly rule: string | null;
+  readonly severity: string | null;
+  readonly phase: string | null;
+}
+
+export interface ServiceReadinessDef {
+  readonly planning: ServiceReadinessValue | string | null;
+  readonly coordination: ServiceReadinessValue | string | null;
+  readonly execution: ServiceReadinessValue | string | null;
+  readonly missingFields: readonly string[];
+}
+
+export interface ServiceLifecycleDef {
+  readonly currentPhase: string | null;
+  readonly currentStatus: string | null;
+  readonly allowedNextStatuses: readonly string[];
+}
+
+export interface GeneratedWorkstreamDef {
+  readonly id: string | null;
+  readonly name: string;
+  readonly description: string | null;
+  readonly ownerRole: string | null;
+  readonly priority: string;
+  readonly serviceIds: readonly string[];
+  readonly tasks: readonly string[];
+}
+
+export interface GeneratedServiceDef {
+  readonly id: string | null;
+  readonly serviceName: string;
+  readonly category: string;
+  readonly status: string;
+  readonly priority: string | null;
+  readonly requiredPhase: string;
+  readonly timing: string;
+  readonly description: string | null;
+  readonly source: ServiceSourceDef | null;
+  readonly owner: ServiceOwnerDef | null;
+  readonly provider: ServiceProviderDef | null;
+  readonly scope: ServiceScopeDef | null;
+  readonly requirements: readonly ServiceRequirementDef[];
+  readonly deliverables: readonly ServiceDeliverableDef[];
+  readonly timingDetails: ServiceTimingDef | null;
+  readonly serviceDependencies: ServiceDependenciesDef | null;
+  readonly constraints: readonly ServiceConstraintDef[];
+  readonly riskIds: readonly string[];
+  readonly budgetLineIds: readonly string[];
+  readonly programmeItemIds: readonly string[];
+  readonly missingFieldIds: readonly string[];
+  readonly coordinationRules: readonly ServiceCoordinationRuleDef[];
+  readonly readiness: ServiceReadinessDef | null;
+  readonly lifecycle: ServiceLifecycleDef | null;
+  readonly workstreamId: string | null;
+  readonly dependencies: readonly string[];
+  readonly riskIfMissing: string | null;
+  readonly suggestedOwnerRole: string | null;
+}
+
+export interface BudgetLineDef {
+  readonly id: string | null;
+  readonly category: string;
+  readonly estimatedCost: number;
+  readonly notes: string | null;
+  readonly serviceIds: readonly string[];
+}
+
+export interface BudgetStructureDef {
+  readonly totalBudget: number;
+  readonly currency: string | null;
+  readonly lines: readonly BudgetLineDef[];
+}
+
+export interface ProgrammeSessionDef {
+  readonly id: string | null;
+  readonly title: string;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
+  readonly type: string | null;
+  readonly lead: string | null;
+  readonly requiredServiceIds: readonly string[];
+}
+
+export interface ProgrammeStructureDef {
+  readonly format: string | null;
+  readonly duration: string | null;
+  readonly sessions: readonly ProgrammeSessionDef[];
+}
+
+export interface StakeholderDef {
+  readonly id: string | null;
+  readonly role: string | null;
+  readonly name: string | null;
+  readonly organisation: string | null;
+  readonly involvement: string | null;
+  readonly isDecisionMaker: boolean;
+  readonly ownsServiceIds: readonly string[];
+}
+
+export interface GeneratedDependencyDef {
+  readonly id: string | null;
+  readonly fromType: DependencyNodeType | string | null;
+  readonly fromId: string | null;
+  readonly fromNode: string;
+  readonly toType: DependencyNodeType | string | null;
+  readonly toId: string | null;
+  readonly toNode: string;
+  readonly type: string;
+  readonly criticality: string;
+  readonly reason: string | null;
+  readonly phase: string | null;
+}
+
+export interface GeneratedRiskDef {
+  readonly id: string | null;
+  readonly risk: string;
+  readonly likelihood: string;
+  readonly impact: string;
+  readonly mitigation: string | null;
+  readonly linkedServiceIds: readonly string[];
+}
 
 /* ---- API response types ---- */
 
@@ -142,6 +397,7 @@ export interface ServiceRequirementItem {
   readonly category: string;
   readonly status: ServiceRequirementStatus;
   readonly requiredPhase: PhaseScope;
+  readonly timing: ServiceTiming;
   readonly description: string | null;
   readonly riskIfMissing: string | null;
   readonly suggestedOwnerRole: string | null;
@@ -234,44 +490,20 @@ export interface PlanningPlanGeneration {
     readonly assumption: string;
     readonly basis: string | null;
   }[];
-  readonly workstreams: readonly {
-    readonly name: string;
-    readonly description: string | null;
-    readonly ownerRole: string | null;
-    readonly priority: string;
-    readonly tasks: readonly string[];
-  }[];
-  readonly requiredServices: readonly {
-    readonly serviceName: string;
-    readonly category: string;
-    readonly status: string;
-    readonly requiredPhase: string;
-    readonly description: string | null;
-    readonly dependencies: readonly string[];
-    readonly riskIfMissing: string | null;
-    readonly suggestedOwnerRole: string | null;
-  }[];
-  readonly budgetStructure: Record<string, unknown> | null;
-  readonly programmeStructure: Record<string, unknown> | null;
-  readonly stakeholders: readonly Record<string, unknown>[];
-  readonly dependencies: readonly {
-    readonly fromNode: string;
-    readonly toNode: string;
-    readonly type: string;
-    readonly criticality: string;
-    readonly reason: string | null;
-  }[];
-  readonly risks: readonly {
-    readonly risk: string;
-    readonly likelihood: string;
-    readonly impact: string;
-    readonly mitigation: string | null;
-  }[];
+  readonly workstreams: readonly GeneratedWorkstreamDef[];
+  readonly services: readonly GeneratedServiceDef[];
+  readonly requiredServices: readonly GeneratedServiceDef[];
+  readonly budgetStructure: BudgetStructureDef | null;
+  readonly programmeStructure: ProgrammeStructureDef | null;
+  readonly stakeholders: readonly StakeholderDef[];
+  readonly dependencies: readonly GeneratedDependencyDef[];
+  readonly risks: readonly GeneratedRiskDef[];
   readonly communications: Record<string, unknown> | null;
   readonly sustainability: Record<string, unknown> | null;
   readonly missingInformationReport: readonly string[];
   readonly plannerQuestions: readonly string[];
   readonly readinessScores: ReadinessScoresDef | null;
+  readonly validationWarnings: readonly string[];
 }
 
 export interface MissingFieldDetectionResult {
@@ -342,10 +574,12 @@ export interface PlanningDefinitionOfDoneItem {
 
 export interface PlanningWorkstreamNode {
   readonly id: string;
+  readonly code: string | null;
   readonly name: string;
   readonly description: string | null;
   readonly ownerRole: string | null;
   readonly priority: string;
+  readonly serviceIds: readonly string[];
 }
 
 export interface PlanningServiceGraph {
@@ -354,12 +588,33 @@ export interface PlanningServiceGraph {
 
 export interface PlanningServiceNode {
   readonly id: string;
+  readonly serviceCode: string | null;
   readonly label: string;
   readonly category: string;
   readonly status: ServiceRequirementStatus;
+  readonly priority: string;
   readonly requiredPhase: PhaseScope;
+  readonly timing: ServiceTiming;
+  readonly workstreamId: string | null;
   readonly description: string | null;
   readonly dependencies: readonly string[];
+  readonly source: ServiceSourceDef | null;
+  readonly owner: ServiceOwnerDef | null;
+  readonly provider: ServiceProviderDef | null;
+  readonly scope: ServiceScopeDef | null;
+  readonly requirements: readonly ServiceRequirementDef[];
+  readonly deliverables: readonly ServiceDeliverableDef[];
+  readonly timingDetails: ServiceTimingDef | null;
+  readonly serviceDependencies: ServiceDependenciesDef | null;
+  readonly constraints: readonly ServiceConstraintDef[];
+  readonly riskIds: readonly string[];
+  readonly budgetLineIds: readonly string[];
+  readonly programmeItemIds: readonly string[];
+  readonly missingFieldIds: readonly string[];
+  readonly coordinationRules: readonly ServiceCoordinationRuleDef[];
+  readonly readiness: ServiceReadinessDef | null;
+  readonly lifecycle: ServiceLifecycleDef | null;
+  readonly validationWarnings: readonly string[];
   readonly riskIfMissing: string | null;
   readonly suggestedOwnerRole: string | null;
 }
@@ -372,11 +627,17 @@ export interface PlanningDependencyGraph {
 
 export interface PlanningDependencyEdge {
   readonly id: string;
+  readonly dependencyCode: string | null;
+  readonly fromType: DependencyNodeType;
+  readonly fromId: string | null;
   readonly fromNode: string;
+  readonly toType: DependencyNodeType;
+  readonly toId: string | null;
   readonly toNode: string;
   readonly dependencyType: string;
   readonly criticality: string;
   readonly reason: string | null;
+  readonly phase: string;
 }
 
 export interface PlanningRiskGraph {
@@ -385,10 +646,12 @@ export interface PlanningRiskGraph {
 
 export interface PlanningRiskNode {
   readonly id: string;
+  readonly riskCode: string | null;
   readonly risk: string;
   readonly likelihood: string;
   readonly impact: string;
   readonly mitigation: string | null;
+  readonly linkedServiceIds: readonly string[];
 }
 
 export interface PlanningMissingFieldItem {
@@ -397,6 +660,7 @@ export interface PlanningMissingFieldItem {
   readonly phase: PhaseScope;
   readonly severity: MissingFieldSeverity;
   readonly question: string | null;
+  readonly linkedServiceIds: readonly string[];
   readonly status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
   readonly resolvedValue: string | null;
 }

@@ -14,6 +14,7 @@ import type {
   ReadinessScoresDef,
   RiskItem,
   ServiceRequirementItem,
+  ServiceTiming,
   WorkstreamItem,
 } from '../types/corporate-planning';
 
@@ -35,6 +36,21 @@ export class CorporateEventPlanService {
       payload,
     );
     return unwrap(response?.data, 'Unable to create planning brief.');
+  }
+
+  async extractBriefFile(file: File): Promise<{
+    readonly filename: string;
+    readonly extension: string;
+    readonly text: string;
+  }> {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await this.http.post<ApiResponse<{
+      readonly filename: string;
+      readonly extension: string;
+      readonly text: string;
+    }>>('/api/v1/planning/briefs/extract-file', form);
+    return unwrap(response?.data, 'Unable to extract file contents.');
   }
 
   async runExtraction(briefId: string): Promise<ExtractionResponse> {
@@ -159,6 +175,17 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/${planId}/services`,
     );
     return unwrap(response?.data, 'Unable to get service requirements.');
+  }
+
+  async updateServiceRequirementTiming(
+    serviceRequirementId: string,
+    timing: ServiceTiming,
+  ): Promise<ServiceRequirementItem> {
+    const response = await this.http.patch<ApiResponse<ServiceRequirementItem>>(
+      `/api/v1/planning/plans/services/${serviceRequirementId}/timing`,
+      { timing },
+    );
+    return unwrap(response?.data, 'Unable to update service timing.');
   }
 
   async getDependencyEdges(planId: string): Promise<DependencyEdgeItem[]> {

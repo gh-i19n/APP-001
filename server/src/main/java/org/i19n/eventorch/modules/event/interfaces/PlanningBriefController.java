@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.extraction.BriefExtractionService;
+import org.i19n.eventorch.modules.event.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporateEventNormalizationService;
 import org.i19n.eventorch.modules.event.application.extraction.EventClassificationService;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
@@ -16,8 +17,10 @@ import org.i19n.eventorch.modules.event.interfaces.dto.*;
 import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,9 +31,24 @@ import java.util.UUID;
 public class PlanningBriefController {
 
     private final BriefExtractionService extractionService;
+    private final BriefFileExtractionService fileExtractionService;
     private final EventClassificationService classificationService;
     private final CorporateEventNormalizationService normalizationService;
     private final TenantContext tenantContext;
+
+    @Operation(summary = "Extract plain text from an uploaded brief file (.txt, .doc, .docx)")
+    @PostMapping(value = "/extract-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BriefFileExtractionResponse>> extractFile(
+        @RequestParam("file") MultipartFile file
+    ) {
+        BriefFileExtractionService.ExtractedFile extracted = fileExtractionService.extract(file);
+        return ResponseEntity.ok(ApiResponse.success(
+            new BriefFileExtractionResponse(
+                extracted.filename(),
+                extracted.extension(),
+                extracted.text()
+            )));
+    }
 
     @Operation(summary = "Create a planning brief from pasted text")
     @PostMapping

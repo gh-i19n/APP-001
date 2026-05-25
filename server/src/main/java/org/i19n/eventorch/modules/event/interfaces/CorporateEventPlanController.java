@@ -11,7 +11,9 @@ import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPla
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.shared.dto.ApiResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -146,6 +148,17 @@ public class CorporateEventPlanController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             planGenerationService.getServiceRequirements(planId)));
+    }
+
+    @Operation(summary = "Update timing for a service requirement")
+    @PatchMapping("/services/{serviceRequirementId}/timing")
+    public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirementTiming(
+        @PathVariable UUID serviceRequirementId,
+        @Valid @RequestBody UpdateServiceRequirementTimingRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.updateServiceRequirementTiming(
+                serviceRequirementId, request.timing())));
     }
 
     @Operation(summary = "Get dependency edges for the plan")

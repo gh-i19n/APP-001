@@ -26,6 +26,9 @@ public class RiskItem extends BaseEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String risk;
 
+    @Column(name = "risk_code", length = 120)
+    private String riskCode;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Priority likelihood = Priority.MEDIUM;
@@ -36,6 +39,9 @@ public class RiskItem extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String mitigation;
+
+    @Column(name = "linked_service_ids_json", columnDefinition = "TEXT")
+    private String linkedServiceIdsJson;
 
     @Column(nullable = false, length = 20)
     private String phase;

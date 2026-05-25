@@ -2,6 +2,7 @@ package org.i19n.eventorch.shared.error;
 
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.application.exception.BlueprintReviewItemNotFoundException;
 import org.i19n.eventorch.modules.event.application.exception.CircularDependencyException;
 import org.i19n.eventorch.modules.event.application.exception.DependencyNotFoundException;
@@ -143,6 +144,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CannotAcceptWithoutProviderException.class)
     public ResponseEntity<ErrorResponse> handleCannotAcceptWithoutProvider(CannotAcceptWithoutProviderException exception) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(BriefFileExtractionService.UnsupportedBriefFileException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedBriefFile(
+        BriefFileExtractionService.UnsupportedBriefFileException exception
+    ) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
     }
 
     @ExceptionHandler(RuntimeException.class)

@@ -2,6 +2,7 @@ import { queryKeyRegistry } from '@/lib/react-query/query-keys';
 import { createServiceHooks } from '@/lib/react-query/use-service-query';
 import { dependencies } from '@/lib/tools/dependencies';
 import type { CorporateEventPlanService } from '../services/corporate-event-plan.service';
+import type { ServiceTiming } from '../types/corporate-planning';
 
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks<CorporateEventPlanService>(dependencies.CORPORATE_EVENT_PLAN_SERVICE);
@@ -11,6 +12,12 @@ export function useExtraction(briefId?: string) {
     queryKeyRegistry.corporate.extraction(briefId ?? 'none'),
     (service) => service.getExtraction(briefId!),
     { staleTime: 10_000, enabled: !!briefId },
+  );
+}
+
+export function useExtractBriefFileMutation() {
+  return useServiceMutation(
+    (service, file: File) => service.extractBriefFile(file),
   );
 }
 
@@ -150,6 +157,22 @@ export function useApprovePlanMutation() {
         queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
         queryKeyRegistry.corporate.all,
       ],
+    },
+  );
+}
+
+export function useUpdateServiceTimingMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly serviceRequirementId: string; readonly timing: ServiceTiming },
+    ) => service.updateServiceRequirementTiming(input.serviceRequirementId, input.timing),
+    {
+      invalidateQueries: () => [
+        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+        planId ? queryKeyRegistry.corporate.services(planId) : null,
+      ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }

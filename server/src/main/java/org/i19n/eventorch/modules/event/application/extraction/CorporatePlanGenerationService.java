@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEv
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.domain.enums.*;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.infrastructure.repository.*;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,9 @@ public class CorporatePlanGenerationService {
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
+    private final EventRepository eventRepository;
     private final CorporateEventNormalizationService normalizationService;
+    private final PlanningServiceNormalizer planningServiceNormalizer;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -60,10 +63,13 @@ public class CorporatePlanGenerationService {
             generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
         }
 
+        generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
+
         persistWorkstreams(planId, generatedPlan.workstreams());
-        persistServiceRequirements(planId, generatedPlan.requiredServices());
+        persistServiceRequirements(planId, generatedPlan.effectiveServices());
         persistDependencyEdges(planId, generatedPlan.dependencies());
         persistRiskItems(planId, generatedPlan.risks());
+        syncEventServiceCount(plan.getEventId(), generatedPlan.effectiveServices().size());
 
         plan.setGeneratedPlanJson(serialize(generatedPlan));
         if (generatedPlan.readinessScores() != null) {
@@ -134,6 +140,24 @@ public class CorporatePlanGenerationService {
         return serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId);
     }
 
+    private void syncEventServiceCount(UUID eventId, int serviceCount) {
+        if (eventId == null) return;
+        Event event = eventRepository.findById(eventId).orElse(null);
+        if (event == null) return;
+        event.setTotalServices(serviceCount);
+        eventRepository.save(event);
+    }
+
+    @Transactional
+    public ServiceRequirement updateServiceRequirementTiming(UUID serviceRequirementId, ServiceTiming timing) {
+        ServiceRequirement requirement = serviceRequirementRepository.findById(serviceRequirementId)
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Service requirement not found: " + serviceRequirementId));
+        requirement.setTiming(timing);
+        requirement.setUpdatedAt(Instant.now());
+        return serviceRequirementRepository.save(requirement);
+    }
+
     public List<DependencyEdge> getDependencyEdges(UUID planId) {
         return dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
     }
@@ -144,15 +168,17 @@ public class CorporatePlanGenerationService {
 
     private void persistWorkstreams(UUID planId,
                                      List<PlanningPlanGeneration.WorkstreamDef> defs) {
-        workstreamRepository.deleteByPlanId(planId);
+            workstreamRepository.deleteByPlanId(planId);
         for (PlanningPlanGeneration.WorkstreamDef def : defs) {
             Workstream w = new Workstream();
             w.setId(UUID.randomUUID());
             w.setPlanId(planId);
+            w.setWorkstreamCode(def.id());
             w.setName(def.name());
             w.setDescription(def.description());
             w.setOwnerRole(def.ownerRole());
             w.setPriority(parsePriority(def.priority()));
+            w.setServiceIdsJson(serialize(def.serviceIds()));
             w.setCreatedAt(Instant.now());
             w.setUpdatedAt(Instant.now());
             workstreamRepository.save(w);
@@ -167,11 +193,32 @@ public class CorporatePlanGenerationService {
             sr.setId(UUID.randomUUID());
             sr.setPlanId(planId);
             sr.setServiceName(def.serviceName());
-            sr.setCategory(def.category() != null ? def.category() : "GENERAL");
+            sr.setServiceCode(def.id());
+            sr.setCategory(def.category() != null ? def.category() : "OTHER");
             sr.setStatus(parseServiceStatus(def.status()));
+            sr.setPriority(parsePriority(def.priority()));
             sr.setRequiredPhase(parsePhaseScope(def.requiredPhase()));
+            sr.setTiming(parseServiceTiming(def.timing()));
+            sr.setWorkstreamId(def.workstreamId());
             sr.setDescription(def.description());
-            sr.setDependenciesJson(serialize(def.dependencies()));
+            sr.setSourceJson(serialize(def.source()));
+            sr.setOwnerJson(serialize(def.owner()));
+            sr.setProviderJson(serialize(def.provider()));
+            sr.setScopeJson(serialize(def.scope()));
+            sr.setRequirementsJson(serialize(def.requirements()));
+            sr.setDeliverablesJson(serialize(def.deliverables()));
+            sr.setTimingDetailsJson(serialize(def.timingDetails()));
+            sr.setDependenciesJson(def.serviceDependencies() != null
+                ? serialize(def.serviceDependencies()) : serialize(def.dependencies()));
+            sr.setConstraintsJson(serialize(def.constraints()));
+            sr.setRiskIdsJson(serialize(def.riskIds()));
+            sr.setBudgetLineIdsJson(serialize(def.budgetLineIds()));
+            sr.setProgrammeItemIdsJson(serialize(def.programmeItemIds()));
+            sr.setMissingFieldIdsJson(serialize(def.missingFieldIds()));
+            sr.setCoordinationRulesJson(serialize(def.coordinationRules()));
+            sr.setReadinessJson(serialize(def.readiness()));
+            sr.setLifecycleJson(serialize(def.lifecycle()));
+            sr.setValidationWarningsJson("[]");
             sr.setRiskIfMissing(def.riskIfMissing());
             sr.setSuggestedOwnerRole(def.suggestedOwnerRole());
             sr.setSubtypeSpecific(false);
@@ -188,12 +235,17 @@ public class CorporatePlanGenerationService {
             DependencyEdge edge = new DependencyEdge();
             edge.setId(UUID.randomUUID());
             edge.setPlanId(planId);
+            edge.setDependencyCode(def.id());
             edge.setFromNode(def.fromNode());
+            edge.setFromType(parseDependencyNodeType(def.fromType()));
+            edge.setFromId(def.fromId());
             edge.setToNode(def.toNode());
+            edge.setToType(parseDependencyNodeType(def.toType()));
+            edge.setToId(def.toId());
             edge.setDependencyType(parseDependencyType(def.type()));
             edge.setCriticality(parsePriority(def.criticality()));
             edge.setReason(def.reason());
-            edge.setPhase("PLANNING");
+            edge.setPhase(def.phase() != null ? def.phase() : "PLANNING");
             edge.setCreatedAt(Instant.now());
             edge.setUpdatedAt(Instant.now());
             dependencyEdgeRepository.save(edge);
@@ -206,10 +258,12 @@ public class CorporatePlanGenerationService {
             RiskItem risk = new RiskItem();
             risk.setId(UUID.randomUUID());
             risk.setPlanId(planId);
+            risk.setRiskCode(def.id());
             risk.setRisk(def.risk());
             risk.setLikelihood(parsePriority(def.likelihood()));
             risk.setImpact(parsePriority(def.impact()));
             risk.setMitigation(def.mitigation());
+            risk.setLinkedServiceIdsJson(serialize(def.linkedServiceIds()));
             risk.setPhase("PLANNING");
             risk.setCreatedAt(Instant.now());
             risk.setUpdatedAt(Instant.now());
@@ -238,11 +292,13 @@ public class CorporatePlanGenerationService {
             List.of(),
             workstreams,
             services,
+            services,
             null, null, List.of(),
             dependencies, risks, null, null,
             List.of("Detailed attendee profile", "Budget breakdown"),
             List.of("Please confirm the expected attendance and budget"),
-            buildReadinessScores(normalization)
+            buildReadinessScores(normalization),
+            List.of()
         );
     }
 
@@ -343,61 +399,61 @@ public class CorporatePlanGenerationService {
         CorporateEventSubtype subtype) {
         return List.of(
             new PlanningPlanGeneration.ServiceDef(
-                "Venue", "VENUE", "REQUIRED", "PLANNING",
+                "Venue", "VENUE", "REQUIRED", "PLANNING", "HYBRID",
                 "Event venue with appropriate capacity and facilities",
                 List.of(), "No venue = no event", "Venue Manager"),
             new PlanningPlanGeneration.ServiceDef(
-                "Catering", "CATERING", "REQUIRED", "PLANNING",
+                "Catering", "CATERING", "REQUIRED", "PLANNING", "EVENT_DAY",
                 "Food and beverage services for attendees",
                 List.of("Venue"), "Attendees without catering may be dissatisfied",
                 "Catering Manager"),
             new PlanningPlanGeneration.ServiceDef(
-                "AV Production", "AV_PRODUCTION", "REQUIRED", "PLANNING",
+                "AV Production", "AV_PRODUCTION", "REQUIRED", "PLANNING", "HYBRID",
                 "Audio-visual equipment and production services",
                 List.of("Venue"), "Poor AV can derail presentations",
                 "AV Manager"),
             new PlanningPlanGeneration.ServiceDef(
-                "Registration Platform", "REGISTRATION", "REQUIRED", "PLANNING",
+                "Registration Platform", "REGISTRATION", "REQUIRED", "PLANNING", "PRE_EVENT",
                 "Delegate registration and management system",
                 List.of(), "Cannot track attendance without registration",
                 "Registration Lead"),
             new PlanningPlanGeneration.ServiceDef(
-                "Speaker Management", "SPEAKER_MANAGEMENT", "OPTIONAL", "PLANNING",
+                "Speaker Management", "SPEAKER_MANAGEMENT", "OPTIONAL", "PLANNING", "HYBRID",
                 "Speaker coordination, briefing, and logistics",
                 List.of("AV Production"), "Speakers may be unprepared",
                 "Content Director"),
             new PlanningPlanGeneration.ServiceDef(
-                "Branding & Print", "BRANDING", "REQUIRED", "PLANNING",
+                "Branding & Print", "BRANDING", "REQUIRED", "PLANNING", "PRE_EVENT",
                 "Event branding, signage, and print materials",
                 List.of(), "Poor branding undermines professional image",
                 "Brand Manager"),
             new PlanningPlanGeneration.ServiceDef(
-                "Accommodation", "ACCOMMODATION", "OPTIONAL", "PLANNING",
+                "Accommodation", "ACCOMMODATION", "OPTIONAL", "PLANNING", "HYBRID",
                 "Hotel and accommodation for delegates",
                 List.of(), "Overnight delegates need accommodation",
                 "Logistics Coordinator"),
             new PlanningPlanGeneration.ServiceDef(
-                "Transport", "TRANSPORT", "OPTIONAL", "PLANNING",
+                "Transport", "TRANSPORT", "OPTIONAL", "PLANNING", "HYBRID",
                 "Transport and shuttle services",
                 List.of("Accommodation"), "Delegates may struggle with logistics",
                 "Logistics Coordinator"),
             new PlanningPlanGeneration.ServiceDef(
-                "Security", "SECURITY", "OPTIONAL", "COORDINATION",
+                "Security", "SECURITY", "OPTIONAL", "COORDINATION", "EVENT_DAY",
                 "Event security and access control",
                 List.of("Venue"), "Security gaps can cause safety issues",
                 "Security Manager"),
             new PlanningPlanGeneration.ServiceDef(
-                "Photography & Videography", "PHOTOGRAPHY", "OPTIONAL", "PLANNING",
+                "Photography & Videography", "PHOTOGRAPHY", "OPTIONAL", "PLANNING", "EVENT_DAY",
                 "Event photography and video recording",
                 List.of("AV Production"), "Missed opportunity for content",
                 "Communications Manager"),
             new PlanningPlanGeneration.ServiceDef(
-                "Sustainability Reporting", "SUSTAINABILITY", "OPTIONAL", "PLANNING",
+                "Sustainability Reporting", "SUSTAINABILITY", "OPTIONAL", "PLANNING", "POST_EVENT",
                 "Carbon reporting and sustainability tracking",
                 List.of(), "Missed ESG reporting requirements",
                 "Sustainability Officer"),
             new PlanningPlanGeneration.ServiceDef(
-                "Insurance & Compliance", "INSURANCE", "REQUIRED", "PLANNING",
+                "Insurance & Compliance", "INSURANCE", "REQUIRED", "PLANNING", "PRE_EVENT",
                 "Event insurance and regulatory compliance",
                 List.of(), "Uninsured events carry financial risk",
                 "Risk Manager")
@@ -451,7 +507,7 @@ public class CorporatePlanGenerationService {
         );
     }
 
-    private PlanningPlanGeneration.ReadinessScoresDef buildReadinessScores(
+    PlanningPlanGeneration.ReadinessScoresDef buildReadinessScores(
         CorporateEventNormalization normalization
     ) {
         int planningScore = 40;
@@ -514,10 +570,22 @@ public class CorporatePlanGenerationService {
         catch (IllegalArgumentException e) { return PhaseScope.PLANNING; }
     }
 
+    private ServiceTiming parseServiceTiming(String value) {
+        if (value == null) return ServiceTiming.PRE_EVENT;
+        try { return ServiceTiming.valueOf(value.trim().toUpperCase()); }
+        catch (IllegalArgumentException e) { return ServiceTiming.PRE_EVENT; }
+    }
+
     private DependencyType parseDependencyType(String value) {
         if (value == null) return DependencyType.FS;
         try { return DependencyType.valueOf(value.trim().toUpperCase()); }
         catch (IllegalArgumentException e) { return DependencyType.FS; }
+    }
+
+    private DependencyNodeType parseDependencyNodeType(String value) {
+        if (value == null) return DependencyNodeType.SERVICE;
+        try { return DependencyNodeType.valueOf(value.trim().toUpperCase()); }
+        catch (IllegalArgumentException e) { return DependencyNodeType.SERVICE; }
     }
 
     private String serialize(Object obj) {
