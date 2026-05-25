@@ -1,0 +1,169 @@
+'use client';
+
+import { Icon } from '@eventorch/ui/lib/icons/icon';
+import { DesignShell } from './design-shell';
+import type { EventorchRisk } from './design-types';
+import { pillClass } from './design-utils';
+
+function ScaleDots({ value }: { readonly value: number }) {
+  return (
+    <div className="flex items-center gap-1">
+      {[0, 1, 2, 3, 4].map((index) => (
+        <span
+          className={`w-2 h-2 rounded-full ${index < value ? 'bg-ink' : 'bg-rule-2'}`}
+          key={index}
+        />
+      ))}
+      <span className="text-ink-4 font-mono text-[11px] ml-1.5">{value}/5</span>
+    </div>
+  );
+}
+
+function matrixClass(impact: number, likelihood: number) {
+  const score = impact * likelihood;
+  if (score >= 16) return 'rounded-[5px] h-[52px] relative bg-risk-tint';
+  if (score >= 10) return 'rounded-[5px] h-[52px] relative bg-warn-tint';
+  if (score >= 5) return 'rounded-[5px] h-[52px] relative bg-info-tint';
+  return 'rounded-[5px] h-[52px] relative bg-ok-tint';
+}
+
+function RiskMatrix({ risks }: { readonly risks: readonly EventorchRisk[] }) {
+  const cells = [5, 4, 3, 2, 1].flatMap((impact) =>
+    [1, 2, 3, 4, 5].map((likelihood) => {
+      const inCell = risks.filter(
+        (risk) => risk.impact === impact && risk.likelihood === likelihood,
+      );
+
+      return { impact, likelihood, risks: inCell };
+    }),
+  );
+
+  const riskPinBg: Record<string, string> = {
+    crit: 'bg-risk',
+    high: 'bg-warn',
+    med: 'bg-info',
+    low: 'bg-ok',
+  };
+
+  return (
+    <div className="grid grid-cols-[20px_1fr] gap-2.5">
+      <div className="relative w-5">
+        <span className="text-ink-4 text-[9.5px] font-semibold uppercase tracking-[0.16em] absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap">
+          Impact
+        </span>
+      </div>
+      <div>
+        <div className="grid grid-cols-5 gap-1">
+          {cells.map((cell) => (
+            <div
+              className={matrixClass(cell.impact, cell.likelihood)}
+              key={`${cell.impact}-${cell.likelihood}`}
+            >
+              <span className="absolute bottom-[3px] right-[5px] text-ink-5 font-mono text-[9px]">
+                {cell.impact}-{cell.likelihood}
+              </span>
+              {cell.risks.slice(0, 1).map((risk) => (
+                <span
+                  className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 grid place-items-center w-5 h-5 rounded-full text-paper font-mono text-[9px] ${riskPinBg[risk.level] ?? 'bg-info'}`}
+                  key={risk.code}
+                  title={risk.title}
+                >
+                  {risk.code.replace('R-', '')}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="text-ink-4 text-[9.5px] font-semibold uppercase tracking-[0.16em] mt-2.5 text-center">
+          Likelihood
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EventorchRisksDashboard() {
+  return (
+    <DesignShell active="risks">
+      {(data) => (
+        <div className="animate-[eo-fade-in_180ms_ease-out]">
+          <div className="px-10 pb-6 pt-8 border-b border-rule">
+            <div className="flex justify-between items-end gap-4">
+              <div>
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">06 - Risk register</div>
+                <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink mb-1.5 m-0">Risks</h1>
+                <p className="text-ink-4 text-[13.5px] max-w-[680px]">
+                  Risk rows are rendered from the current server planning snapshot.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160" type="button">
+                  <Icon name="Download" size={12} />
+                  Export
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="px-10 pb-14 pt-6 grid grid-cols-[1.6fr_minmax(320px,1fr)] gap-6">
+            <div className="bg-eo-card border border-rule rounded-lg overflow-x-auto">
+              <div className="grid grid-cols-[68px_minmax(220px,1fr)_112px_112px_minmax(150px,0.8fr)_78px] gap-3.5 items-center px-4 py-[11px] bg-paper-2 text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
+                <div>Code</div>
+                <div>Risk</div>
+                <div>Likelihood</div>
+                <div>Impact</div>
+                <div>Mitigation</div>
+                <div>Level</div>
+              </div>
+              {data.risks.length ? (
+                data.risks.map((risk) => (
+                  <div className="grid grid-cols-[68px_minmax(220px,1fr)_112px_112px_minmax(150px,0.8fr)_78px] gap-3.5 items-center px-4 py-3.5 text-[12.5px] text-ink-3 border-b border-rule last:border-b-0" key={risk.code}>
+                    <div className="text-ink-5 font-mono text-[11px]">{risk.code}</div>
+                    <div>
+                      <div className="text-[13.5px] font-semibold text-ink">{risk.title}</div>
+                      <div className="text-ink-4 text-[11.5px] font-normal leading-[1.35] mt-[3px]">{risk.note}</div>
+                    </div>
+                    <ScaleDots value={risk.likelihood} />
+                    <ScaleDots value={risk.impact} />
+                    <div>{risk.mitigation}</div>
+                    <div className="text-right">
+                      <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(risk.level === 'crit' ? 'risk' : 'warn')}`}>
+                        {risk.level.toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="px-10 pb-14 pt-6">
+                  <p className="text-ink-4 text-[12px]">No risks are present in this snapshot.</p>
+                </div>
+              )}
+            </div>
+
+            <aside className="grid gap-5 content-start">
+              <div className="bg-paper border border-rule rounded-lg p-5">
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">Risk matrix</div>
+                <h2 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0 mb-4">Likelihood & impact</h2>
+                <RiskMatrix risks={data.risks} />
+              </div>
+              <div className="bg-paper border border-rule rounded-lg p-5">
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">Severity definition</div>
+                <div className="grid gap-2.5">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center text-[13px] bg-eo-card border border-rule rounded-md p-3 px-3.5">
+                    <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass('risk')}`}>CRIT</span>
+                    <span>Active mitigation by named owner.</span>
+                    <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">Daily</span>
+                  </div>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center text-[13px] bg-eo-card border border-rule rounded-md p-3 px-3.5">
+                    <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass('warn')}`}>HIGH</span>
+                    <span>Mitigation defined and tracked.</span>
+                    <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">Weekly</span>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      )}
+    </DesignShell>
+  );
+}

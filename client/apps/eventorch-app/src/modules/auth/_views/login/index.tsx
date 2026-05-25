@@ -45,14 +45,15 @@ export function Login() {
 
   return (
     <AuthShell>
-      <Card className="w-full max-w-lg md:p-6 shadow-none">
-        <CardHeader className="space-y-2 text-center">
-          <CardTitle className="text-2xl">Sign in to your workspace</CardTitle>
-          <CardDescription>
+      <Card className="bg-eo-card border border-rule rounded-lg shadow-sh-2 text-ink max-w-[520px] w-full p-2 shadow-none">
+        <CardHeader className="space-y-2 pb-4 text-left">
+          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Workspace access</div>
+          <CardTitle className="font-serif text-[30px] font-medium tracking-[-0.01em] text-ink">Sign in to your workspace</CardTitle>
+          <CardDescription className="text-ink-4 text-[13.5px]">
             Enter your credentials to continue to your organization.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="text-ink">
           <FormProvider {...form}>
             <form onSubmit={submitLogin}>
               {rootError ? (
@@ -80,12 +81,12 @@ export function Login() {
                   }
                   variant="outline"
                   type="button"
-                  className={`gap-6`}
+                  className="bg-paper border-rule text-ink gap-6"
                 >
                   Login with Apple
                 </MainButton>
                 <MainButton
-                  className={`gap-6`}
+                  className="bg-paper border-rule text-ink gap-6"
                   isLeftIconVisible
                   icon={
                     <svg
@@ -141,7 +142,7 @@ export function Login() {
                   variant="default"
                   type="submit"
                   disabled={login.isPending}
-                  className="w-full"
+                  className="bg-ink border-ink text-paper w-full"
                 >
                   {login.isPending ? "Signing in..." : "Sign in"}
                 </MainButton>
@@ -153,7 +154,7 @@ export function Login() {
             No account?{" "}
             <Link
               href="/register"
-              className="font-medium text-sm underline-offset-4 hover:underline"
+              className="text-accent font-semibold text-sm underline-offset-4 hover:underline"
             >
               Create an organization
             </Link>

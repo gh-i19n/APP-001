@@ -46,7 +46,7 @@ export function CorporatePlanningDashboard() {
         const canApprove = snapshot.definitionOfDone.canApprove && !isApproved;
 
         return (
-          <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+          <div className="space-y-6 px-6 py-8">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="info">Planning</Badge>
@@ -123,7 +123,7 @@ export function CorporatePlanningDashboard() {
 
 function CorporatePlanningSkeleton() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+    <div className="space-y-6 px-6 py-8">
       <Skeleton className="h-8 w-72" />
       <Skeleton className="h-72" />
     </div>
@@ -132,7 +132,7 @@ function CorporatePlanningSkeleton() {
 
 function CorporatePlanningError() {
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="px-6 py-8">
       <Card className="border-destructive">
         <CardContent className="flex items-center gap-3 py-5">
           <Icon className="text-destructive" name="AlertTriangle" size={18} />

@@ -1,17 +1,18 @@
 # Current Loop Status
 
-**Current Loop**: logout-implementation
-**Feature**: Implement logout
+**Current Loop**: frontend-redesign
+**Feature**: Client redesign from `docs/design-example`
 **Current Phase**: Done
-**Started**: 2026-05-25T11:48:10+01:00
+**Started**: 2026-05-25T16:02:22+01:00
 
-**Blocking Issues**: None.
+**Blocking Issues**: None currently. Existing dirty planning/service-requirement edits are present and must not be reverted.
 
 **Phase Gates:**
-- [x] Phase 0: Load memory/state and relevant blackbox task context
-- [x] Phase 1: Inspect current auth backend/frontend flow
-- [x] Phase 2: Implement logout with token/session cleanup
-- [x] Phase 3: Verify changed areas
-- [x] Phase 4: Update state and hand off
+- [x] Phase 0: Load memory/state and relevant blackbox frontend context
+- [x] Phase 1: Inspect design example and current client route/layout structure
+- [x] Phase 2: Plan scoped frontend refactor preserving `/events` and service graph
+- [x] Phase 3: Implement root brief page and dashboard layout redesign
+- [x] Phase 4: Verify and update state
 
-**Next Step**: Optional follow-up: add focused frontend tests for the logout button and session hook once component testing coverage is introduced.
+**Next Step**: Await user review/QA feedback. Latest correction completed:
+auth redesign now follows dark-mode Eventorch tokens.

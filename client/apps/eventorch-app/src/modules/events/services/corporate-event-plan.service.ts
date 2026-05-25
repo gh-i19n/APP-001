@@ -177,6 +177,17 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, 'Unable to get service requirements.');
   }
 
+  async updateServiceRequirement(
+    serviceRequirementId: string,
+    fields: Record<string, unknown>,
+  ): Promise<ServiceRequirementItem> {
+    const response = await this.http.patch<ApiResponse<ServiceRequirementItem>>(
+      `/api/v1/planning/plans/services/${serviceRequirementId}`,
+      fields,
+    );
+    return unwrap(response?.data, 'Unable to update service requirement.');
+  }
+
   async updateServiceRequirementTiming(
     serviceRequirementId: string,
     timing: ServiceTiming,

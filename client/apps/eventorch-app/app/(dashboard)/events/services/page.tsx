@@ -1,5 +1,5 @@
-import { ServiceLibraryView } from '@/modules/events';
+import { EventorchServicesDashboard } from '@/modules/events';
 
 export default function EventServicesPage() {
-  return <ServiceLibraryView />;
+  return <EventorchServicesDashboard />;
 }

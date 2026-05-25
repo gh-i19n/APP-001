@@ -12,6 +12,14 @@ export { CorporatePlanningDashboard } from './_views/corporate-planning';
 export { BlueprintServicesView } from './_views/planning/blueprint-services';
 export { ServiceDetailView } from './_views/planning/service-detail';
 export { GraphView } from './_views/planning/graph-view';
+export {
+  EventorchDependenciesDashboard,
+  EventorchPlanDashboard,
+  EventorchProgrammeDashboard,
+  EventorchRisksDashboard,
+  EventorchServicesDashboard,
+  ExternalBriefPage,
+} from './_views/redesign';
 
 /* Services */
 export { EventsService } from './services/events.service';

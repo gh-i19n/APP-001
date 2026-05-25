@@ -1,5 +1,5 @@
-import { HomePageView } from '@/modules/events';
+import { ExternalBriefPage } from '@/modules/events';
 
 export default function HomePage() {
-  return <HomePageView />;
+  return <ExternalBriefPage />;
 }

@@ -177,6 +177,22 @@ export function useUpdateServiceTimingMutation(eventId?: string, planId?: string
   );
 }
 
+export function useUpdateServiceRequirementMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly serviceRequirementId: string; readonly fields: Record<string, unknown> },
+    ) => service.updateServiceRequirement(input.serviceRequirementId, input.fields),
+    {
+      invalidateQueries: () => [
+        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+        planId ? queryKeyRegistry.corporate.services(planId) : null,
+      ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useCorporateRisks(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.risks(planId ?? 'none'),

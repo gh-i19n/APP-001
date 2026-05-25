@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -159,6 +160,16 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(
             planGenerationService.updateServiceRequirementTiming(
                 serviceRequirementId, request.timing())));
+    }
+
+    @Operation(summary = "Update service requirement fields")
+    @PatchMapping("/services/{serviceRequirementId}")
+    public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirement(
+        @PathVariable UUID serviceRequirementId,
+        @RequestBody Map<String, Object> fields
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.updateServiceRequirementFields(serviceRequirementId, fields)));
     }
 
     @Operation(summary = "Get dependency edges for the plan")

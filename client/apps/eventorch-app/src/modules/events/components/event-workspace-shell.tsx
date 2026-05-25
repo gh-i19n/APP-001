@@ -114,7 +114,7 @@ export function EventWorkspaceShell({
       />
       <section className="p-6">
         {isError ? (
-          <div className="mb-4 rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger">
+          <div className="mb-4 rounded-lg border border-danger-100 bg-danger-50 px-3 py-2 text-xs text-danger">
             Unable to refresh event data. Showing the planner defaults for now.
           </div>
         ) : null}

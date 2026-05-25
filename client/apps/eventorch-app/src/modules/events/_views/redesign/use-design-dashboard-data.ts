@@ -1,0 +1,272 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { useMemo } from 'react';
+import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-plan';
+import type {
+  PlanningDashboardSnapshot,
+  PlanningServiceNode,
+} from '../../types/corporate-planning';
+import type {
+  EventorchData,
+  EventorchDependencyEdge,
+  EventorchDependencyNode,
+  EventorchProgrammeTask,
+  EventorchRisk,
+  EventorchService,
+  EventorchTone,
+  EventorchWorkstream,
+} from './design-types';
+import { initialsFromName, normaliseRiskLevel } from './design-utils';
+
+const streamTones = ['green', 'brass', 'blue', 'copper', 'risk', 'ink'] as const;
+const nodePositions: ReadonlyArray<{ readonly left: string; readonly top: string }> = [
+  { left: '24%', top: '22%' },
+  { left: '64%', top: '22%' },
+  { left: '24%', top: '76%' },
+  { left: '64%', top: '76%' },
+  { left: '14%', top: '12%' },
+  { left: '50%', top: '8%' },
+  { left: '74%', top: '16%' },
+  { left: '88%', top: '34%' },
+  { left: '14%', top: '88%' },
+  { left: '50%', top: '92%' },
+  { left: '88%', top: '66%' },
+] as const;
+const edgePaths = [
+  'M 500 320 Q 400 240 260 140',
+  'M 500 320 Q 570 230 660 140',
+  'M 500 320 Q 400 420 260 490',
+  'M 500 320 Q 570 420 660 490',
+  'M 260 140 Q 200 100 150 75',
+  'M 660 140 Q 600 70 500 52',
+  'M 660 140 Q 705 100 760 92',
+  'M 150 75 Q 560 140 900 220',
+  'M 260 490 Q 200 560 150 590',
+  'M 660 490 Q 585 585 500 608',
+  'M 900 220 Q 950 270 930 320',
+  'M 150 590 Q 640 650 930 320',
+] as const;
+
+function serviceTone(service: PlanningServiceNode): EventorchTone {
+  const status = [
+    service.status,
+    service.readiness?.planning,
+    ...service.validationWarnings,
+  ].join(' ').toLowerCase();
+
+  if (
+    status.includes('blocked') ||
+    status.includes('not_ready') ||
+    status.includes('missing') ||
+    status.includes('needs_review')
+  ) {
+    return 'risk';
+  }
+  if (
+    status.includes('partially') ||
+    status.includes('identified') ||
+    status.includes('required')
+  ) {
+    return 'warn';
+  }
+  return 'ok';
+}
+
+function serviceReadiness(service: PlanningServiceNode) {
+  const readiness = service.readiness?.planning?.toLowerCase() ?? '';
+  if (readiness.includes('ready_with_minor')) return 78;
+  if (readiness.includes('ready')) return 88;
+  if (readiness.includes('partially')) return 58;
+  if (readiness.includes('blocked')) return 30;
+  if (serviceTone(service) === 'risk') return 42;
+  if (serviceTone(service) === 'warn') return 64;
+  return 72;
+}
+
+function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchService[] {
+  return snapshot.serviceGraph.nodes.map((service, index) => {
+    const owner =
+      service.owner?.ownerName ??
+      service.owner?.ownerRole ??
+      service.suggestedOwnerRole ??
+      'Unassigned';
+    const requirements = service.requirements
+      .map((item) => item.description)
+      .filter((item): item is string => Boolean(item));
+    const deliverables = service.deliverables
+      .map((item) => item.name)
+      .filter((item): item is string => Boolean(item));
+    const dependencyReasons = service.serviceDependencies?.dependsOn
+      .map((item) => item.reason ?? item.serviceId)
+      .filter((item): item is string => Boolean(item)) ?? [];
+    const dependencies =
+      dependencyReasons.length > 0 ? dependencyReasons : service.dependencies;
+
+    return {
+      id: service.id,
+      code: service.serviceCode ?? `S-${String(index + 1).padStart(3, '0')}`,
+      name: service.label,
+      scope: service.scope?.known[0] ?? service.description ?? 'Scope pending review',
+      category: service.category,
+      workstreamId: service.workstreamId ?? 'unassigned',
+      owner,
+      ownerInitials: initialsFromName(owner),
+      readiness: serviceReadiness(service),
+      tone: serviceTone(service),
+      provider:
+        service.provider?.providerName ??
+        (service.provider?.providerKnown === false ? 'Unassigned' : 'Pending'),
+      risksCount: service.riskIds.length,
+      requirements,
+      deliverables,
+      dependencies,
+    };
+  });
+}
+
+function buildWorkstreams(
+  snapshot: PlanningDashboardSnapshot,
+  services: readonly EventorchService[],
+): readonly EventorchWorkstream[] {
+  return snapshot.workstreams.map((workstream, index) => {
+    const ownedServices = services.filter((service) => service.workstreamId === workstream.id);
+    const progress = ownedServices.length
+      ? Math.round(
+          ownedServices.reduce((total, service) => total + service.readiness, 0) /
+            ownedServices.length,
+        )
+      : 0;
+    const status: EventorchTone =
+      progress >= 80 ? 'ok' : progress >= 55 ? 'warn' : 'risk';
+
+    return {
+      id: workstream.id,
+      name: workstream.name,
+      tone: streamTones[index % streamTones.length],
+      services: ownedServices.length || workstream.serviceIds.length,
+      progress,
+      status,
+    };
+  });
+}
+
+function buildRisks(snapshot: PlanningDashboardSnapshot): readonly EventorchRisk[] {
+  return snapshot.riskGraph.nodes.map((risk, index) => {
+    const level = normaliseRiskLevel(`${risk.likelihood} ${risk.impact}`);
+
+    return {
+      code: risk.riskCode ?? `R-${String(index + 1).padStart(2, '0')}`,
+      title: risk.risk,
+      note: risk.mitigation ?? 'Mitigation details pending.',
+      likelihood: level === 'crit' ? 4 : level === 'high' ? 3 : 2,
+      impact: level === 'crit' ? 5 : level === 'high' ? 4 : 3,
+      level,
+      owner: 'Unassigned',
+      mitigation: risk.mitigation ?? 'No mitigation recorded yet.',
+      serviceCode: risk.linkedServiceIds[0] ?? 'N/A',
+    };
+  });
+}
+
+function buildProgrammeTasks(
+  services: readonly EventorchService[],
+): readonly EventorchProgrammeTask[] {
+  const starts = [0, 1, 3, 4, 5, 6, 7, 8, 9] as const;
+  const spans = [3, 5, 4, 2, 6] as const;
+
+  return services.slice(0, 18).map((service, index) => ({
+    lane: service.workstreamId,
+    start: starts[index % starts.length],
+    span: spans[index % spans.length],
+    label: service.name,
+    tone: service.tone,
+    row: index % 4 === 0 ? 1 : 0,
+  }));
+}
+
+function buildDependencyNodes(
+  services: readonly EventorchService[],
+): readonly EventorchDependencyNode[] {
+  return services.slice(0, nodePositions.length).map((service, index) => ({
+    code: service.code,
+    name: service.name,
+    lane: service.workstreamId,
+    position: nodePositions[index],
+  }));
+}
+
+function buildDependencyEdges(
+  snapshot: PlanningDashboardSnapshot,
+): readonly EventorchDependencyEdge[] {
+  return snapshot.dependencyGraph.edges.slice(0, edgePaths.length).map((edge, index) => ({
+    from: edge.fromNode,
+    to: edge.toNode,
+    path: edgePaths[index],
+    highlighted: edge.criticality.toLowerCase().includes('critical') || index < 2,
+  }));
+}
+
+function buildData(snapshot: PlanningDashboardSnapshot): EventorchData {
+  const services = buildServices(snapshot);
+  const workstreams = buildWorkstreams(snapshot, services);
+  const risks = buildRisks(snapshot);
+
+  return {
+    event: {
+      name: snapshot.overview.eventName ?? 'Untitled event',
+      client: snapshot.overview.category.replaceAll('_', ' '),
+      code: snapshot.overview.eventId?.slice(0, 8).toUpperCase() ?? snapshot.overview.planId.slice(0, 8).toUpperCase(),
+      venue: null,
+      dates: null,
+      daysToGo: null,
+      attendees: null,
+      budgetLabel: null,
+      classification: snapshot.overview.primarySubtype?.replaceAll('_', ' ') ?? snapshot.overview.category,
+      owner: 'Planner',
+      ownerRole: 'Planning owner',
+    },
+    readiness: {
+      overall: snapshot.readiness.planning.score,
+      streams: workstreams.map((workstream) => ({
+        name: workstream.name,
+        value: workstream.progress,
+        tone: workstream.status,
+      })),
+    },
+    objectives: snapshot.overview.objectives.map((text) => ({
+      text,
+      metric: null,
+    })),
+    stakeholders: [],
+    workstreams,
+    services,
+    risks,
+    budget: null,
+    feed: [],
+    missingFields: snapshot.missingFields.map((field) => ({
+      text: field.question ?? field.fieldPath,
+      serviceCode: field.linkedServiceIds[0] ?? 'N/A',
+    })),
+    programmeTasks: buildProgrammeTasks(services),
+    dependencyNodes: buildDependencyNodes(services),
+    dependencyEdges: buildDependencyEdges(snapshot),
+  };
+}
+
+export function useEventorchDesignData() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
+
+  return useMemo(
+    () => ({
+      data: snapshot.data ? buildData(snapshot.data) : null,
+      eventId,
+      isFetching: snapshot.isFetching,
+      isError: snapshot.isError,
+      isEmpty: !eventId || (!snapshot.data && !snapshot.isFetching && !snapshot.isError),
+    }),
+    [eventId, snapshot.data, snapshot.isError, snapshot.isFetching],
+  );
+}

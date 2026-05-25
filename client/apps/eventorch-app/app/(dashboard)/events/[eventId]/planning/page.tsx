@@ -1,5 +1,5 @@
-import { CorporatePlanningDashboard } from '@/modules/events';
+import { EventorchPlanDashboard } from '@/modules/events';
 
 export default function PlanningOverviewPage() {
-  return <CorporatePlanningDashboard />;
+  return <EventorchPlanDashboard />;
 }

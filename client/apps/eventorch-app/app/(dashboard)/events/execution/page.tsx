@@ -1,5 +1,5 @@
-import { ExecutionView } from '@/modules/events';
+import { EventorchRisksDashboard } from '@/modules/events';
 
 export default function EventExecutionPage() {
-  return <ExecutionView />;
+  return <EventorchRisksDashboard />;
 }

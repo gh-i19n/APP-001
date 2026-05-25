@@ -1,0 +1,290 @@
+'use client';
+
+import { Icon } from '@eventorch/ui/lib/icons/icon';
+import { useMemo, useState } from 'react';
+import { DesignShell } from './design-shell';
+import type { EventorchData, EventorchService, EventorchTone } from './design-types';
+import {
+  pillClass,
+  readableStatus,
+  streamClass,
+  toneClass,
+} from './design-utils';
+
+type ServiceFilter = 'all' | EventorchTone | string;
+
+function ServiceDrawer({
+  onClose,
+  service,
+  data,
+}: {
+  readonly onClose: () => void;
+  readonly service: EventorchService;
+  readonly data: EventorchData;
+}) {
+  const workstream = data.workstreams.find((item) => item.id === service.workstreamId);
+  const linkedRisks = data.risks.filter((risk) => risk.serviceCode === service.code);
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[70] bg-ink/18" onClick={onClose} />
+      <aside className="fixed top-0 right-0 bottom-0 z-[71] w-[520px] max-w-[100vw] bg-paper border-l border-rule overflow-y-auto shadow-sh-3">
+        <button
+          aria-label="Close service detail"
+          className="absolute top-[18px] right-[18px] grid place-items-center w-8 h-8 rounded-[5px] bg-eo-card border border-rule text-ink-3 hover:bg-paper-2 hover:text-ink transition-[background,color] duration-160"
+          onClick={onClose}
+          type="button"
+        >
+          <Icon name="X" size={14} />
+        </button>
+        <div className="p-[34px] pb-6 px-7 border-b border-rule">
+          <div className="text-ink-5 font-mono text-[11px] tracking-[0.08em] uppercase">{service.code} - {service.category}</div>
+          <h2 className="font-serif text-[30px] font-medium leading-[1.1] text-ink my-2">{service.name}</h2>
+          <div className="text-[13px] leading-[1.5] text-ink-4">{service.scope}</div>
+          <div className="flex flex-wrap gap-2 mt-3.5">
+            <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
+              {readableStatus(service.tone)}
+            </span>
+            {workstream ? (
+              <span className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
+                <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
+                {workstream.name}
+              </span>
+            ) : null}
+            <span className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">Readiness {service.readiness}%</span>
+          </div>
+        </div>
+        <div className="p-6 px-7 pb-[34px]">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3 rounded-md bg-eo-card border border-rule">
+              <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">Owner</div>
+              <div className="text-[13.5px] font-medium text-ink">{service.owner}</div>
+            </div>
+            <div className="p-3 rounded-md bg-eo-card border border-rule">
+              <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">Provider</div>
+              <div className="text-[13.5px] font-medium text-ink">{service.provider}</div>
+            </div>
+            <div className="p-3 rounded-md bg-eo-card border border-rule">
+              <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">Workstream</div>
+              <div className="text-[13.5px] font-medium text-ink">{workstream?.name ?? 'Unassigned'}</div>
+            </div>
+            <div className="p-3 rounded-md bg-eo-card border border-rule">
+              <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">Linked risks</div>
+              <div className="text-[13.5px] font-medium text-ink">{linkedRisks.length} open</div>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Requirements</h4>
+            {service.requirements.length ? (
+              <ul className="grid gap-[7px] m-0 p-0">
+                {service.requirements.map((item) => (
+                  <li className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none" key={item}>
+                    <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ink-3 text-[13px]">No requirements have been recorded for this service yet.</p>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Deliverables</h4>
+            {service.deliverables.length ? (
+              <ul className="grid gap-[7px] m-0 p-0">
+                {service.deliverables.map((item) => (
+                  <li className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none" key={item}>
+                    <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ink-3 text-[13px]">No deliverables have been recorded for this service yet.</p>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Dependencies</h4>
+            {service.dependencies.length ? (
+              <ul className="grid gap-[7px] m-0 p-0">
+                {service.dependencies.map((item) => (
+                  <li className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none" key={item}>
+                    <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ink-3 text-[13px]">No service dependencies are recorded for this service.</p>
+            )}
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function ServiceRows({ data }: { readonly data: EventorchData }) {
+  const [filter, setFilter] = useState<ServiceFilter>('all');
+  const [selected, setSelected] = useState<EventorchService | null>(null);
+  const filtered = useMemo(() => {
+    if (filter === 'all') return data.services;
+    if (filter === 'risk' || filter === 'warn' || filter === 'ok') {
+      return data.services.filter((service) => service.tone === filter);
+    }
+    return data.services.filter((service) => service.workstreamId === filter);
+  }, [data.services, filter]);
+
+  return (
+    <>
+      <div className="flex gap-1.5 px-10 border-b border-rule bg-paper overflow-x-auto hide-scrollbar">
+        <button
+          className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === "all" ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+          onClick={() => setFilter("all")}
+          type="button"
+        >
+          All <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">{data.services.length}</span>
+        </button>
+        <button
+          className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === "risk" ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+          onClick={() => setFilter("risk")}
+          type="button"
+        >
+          Needs attention
+          <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
+            {data.services.filter((service) => service.tone === "risk").length}
+          </span>
+        </button>
+        <button
+          className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === "warn" ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+          onClick={() => setFilter("warn")}
+          type="button"
+        >
+          In progress
+          <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
+            {data.services.filter((service) => service.tone === "warn").length}
+          </span>
+        </button>
+        {data.workstreams.map((workstream) => (
+          <button
+            className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === workstream.id ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+            key={workstream.id}
+            onClick={() => setFilter(workstream.id)}
+            type="button"
+          >
+            {workstream.name}{" "}
+            <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">{workstream.services}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="px-10 pb-14 pt-6">
+        <div className="flex items-center gap-2 mb-4">
+          <span className="inline-flex items-center gap-[7px] h-[30px] px-2.5 rounded-full bg-eo-card border border-rule text-ink-3 text-[12.5px]">
+            <Icon name="Filter" size={12} />
+            Server snapshot
+            <span className="text-accent font-semibold">{filtered.length}</span>
+          </span>
+          <div className="flex-1" />
+          <span className="text-ink-4 text-[12px]">{filtered.length} services</span>
+        </div>
+
+        <div className="bg-eo-card border border-rule rounded-lg overflow-x-auto">
+          <div className="grid grid-cols-[72px_minmax(180px,1.2fr)_minmax(110px,0.7fr)_minmax(120px,0.72fr)_minmax(120px,0.72fr)_minmax(150px,0.8fr)_110px] gap-3 items-center px-4 py-[11px] bg-paper-2 text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em] min-w-[980px]">
+            <div>Code</div>
+            <div>Service</div>
+            <div>Category</div>
+            <div>Owner</div>
+            <div>Provider</div>
+            <div>Readiness</div>
+            <div>Status</div>
+          </div>
+          {filtered.length ? (
+            filtered.map((service) => {
+              const workstream = data.workstreams.find(
+                (item) => item.id === service.workstreamId,
+              );
+
+              return (
+                <button
+                  className="grid grid-cols-[72px_minmax(180px,1.2fr)_minmax(110px,0.7fr)_minmax(120px,0.72fr)_minmax(120px,0.72fr)_minmax(150px,0.8fr)_110px] gap-3 items-center px-4 py-3.5 w-full text-left text-[12.5px] text-ink-3 cursor-pointer bg-transparent border-b border-rule min-w-[980px] hover:bg-paper transition-[background] duration-160 last:border-b-0"
+                  key={service.id}
+                  onClick={() => setSelected(service)}
+                  type="button"
+                >
+                  <div className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{service.code}</div>
+                  <div>
+                    <div className="text-[13.5px] font-semibold text-ink">{service.name}</div>
+                    <span className="block text-[11.5px] font-normal text-ink-4 leading-[1.35] mt-[3px]">{service.scope}</span>
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    {workstream ? (
+                      <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
+                    ) : null}
+                    {service.category}
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold">{service.ownerInitials}</span>
+                    {service.owner}
+                  </div>
+                  <div>{service.provider}</div>
+                  <div className="grid grid-cols-[minmax(70px,1fr)_28px]">
+                    <div className="h-1 rounded-full overflow-hidden bg-rule">
+                      <span className={`block h-full rounded-full ${toneClass(service.tone)}`} style={{ width: `${service.readiness}%` }} />
+                    </div>
+                    <span className="font-mono tabular-nums">{service.readiness}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
+                      {readableStatus(service.tone)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })
+          ) : (
+            <div className="px-10 pb-14 pt-6">
+              <p className="text-ink-4 text-[12px]">
+                No services are present in this snapshot.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+      {selected ? (
+        <ServiceDrawer
+          data={data}
+          onClose={() => setSelected(null)}
+          service={selected}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function EventorchServicesDashboard() {
+  return (
+    <DesignShell active="services">
+      {(data) => (
+        <div className="animate-[eo-fade-in_180ms_ease-out]">
+          <div className="px-10 pb-6 pt-8 border-b border-rule">
+            <div className="flex justify-between items-end gap-4">
+              <div>
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">03 - Operational capabilities</div>
+                <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink mb-1.5 m-0">Services</h1>
+                <p className="text-ink-4 text-[13.5px] max-w-[680px]">
+                  Each row is rendered from the service graph nodes returned by
+                  the server planning snapshot.
+                </p>
+              </div>
+            </div>
+          </div>
+          <ServiceRows data={data} />
+        </div>
+      )}
+    </DesignShell>
+  );
+}

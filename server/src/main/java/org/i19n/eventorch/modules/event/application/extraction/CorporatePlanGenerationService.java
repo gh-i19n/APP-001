@@ -10,12 +10,14 @@ import org.i19n.eventorch.modules.event.domain.enums.*;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.infrastructure.repository.*;
+import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
@@ -156,6 +158,58 @@ public class CorporatePlanGenerationService {
         requirement.setTiming(timing);
         requirement.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(requirement);
+    }
+
+    @Transactional
+    public ServiceRequirement updateServiceRequirementFields(
+        UUID serviceRequirementId, Map<String, Object> fields
+    ) {
+        ServiceRequirement sr = serviceRequirementRepository.findById(serviceRequirementId)
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Service requirement not found: " + serviceRequirementId));
+
+        for (var entry : fields.entrySet()) {
+            switch (entry.getKey()) {
+                case "serviceName" -> setIfString(sr::setServiceName, entry.getValue());
+                case "category" -> setIfString(sr::setCategory, entry.getValue());
+                case "description" -> setIfString(sr::setDescription, entry.getValue());
+                case "workstreamId" -> setIfString(sr::setWorkstreamId, entry.getValue());
+                case "riskIfMissing" -> setIfString(sr::setRiskIfMissing, entry.getValue());
+                case "suggestedOwnerRole" -> setIfString(sr::setSuggestedOwnerRole, entry.getValue());
+                case "status" -> setIfEnum(sr::setStatus, entry.getValue(), ServiceRequirementStatus.class);
+                case "priority" -> setIfEnum(sr::setPriority, entry.getValue(), Priority.class);
+                case "requiredPhase" -> setIfEnum(sr::setRequiredPhase, entry.getValue(), PhaseScope.class);
+                case "timing" -> setIfEnum(sr::setTiming, entry.getValue(), ServiceTiming.class);
+                case "scope" -> sr.setScopeJson(serialize(entry.getValue()));
+                case "owner" -> sr.setOwnerJson(serialize(entry.getValue()));
+                case "provider" -> sr.setProviderJson(serialize(entry.getValue()));
+                case "requirements" -> sr.setRequirementsJson(serialize(entry.getValue()));
+                case "deliverables" -> sr.setDeliverablesJson(serialize(entry.getValue()));
+                case "constraints" -> sr.setConstraintsJson(serialize(entry.getValue()));
+                default -> log.warn("Unknown service requirement field: {}", entry.getKey());
+            }
+        }
+
+        sr.setUpdatedAt(Instant.now());
+        return serviceRequirementRepository.save(sr);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> void setIfEnum(java.util.function.Consumer<T> setter, Object value, Class<T> enumType) {
+        if (value instanceof String s) {
+            try {
+                T enumValue = (T) Enum.valueOf((Class<Enum>) enumType, s.trim().toUpperCase());
+                setter.accept(enumValue);
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid enum value {} for {}", s, enumType.getSimpleName());
+            }
+        }
+    }
+
+    private void setIfString(java.util.function.Consumer<String> setter, Object value) {
+        if (value instanceof String s) {
+            setter.accept(s);
+        }
     }
 
     public List<DependencyEdge> getDependencyEdges(UUID planId) {

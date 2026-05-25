@@ -54,14 +54,15 @@ export function Register() {
 
   return (
     <AuthShell>
-      <Card className="w-full max-w-lg md:p-6 shadow-none">
-        <CardHeader className="space-y-2 text-center">
-          <CardTitle className="text-2xl">Create your organization</CardTitle>
-          <CardDescription>
+      <Card className="bg-eo-card border border-rule rounded-lg shadow-sh-2 text-ink max-w-[520px] w-full p-2 shadow-none">
+        <CardHeader className="space-y-2 pb-4 text-left">
+          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Organization setup</div>
+          <CardTitle className="font-serif text-[30px] font-medium tracking-[-0.01em] text-ink">Create your organization</CardTitle>
+          <CardDescription className="text-ink-4 text-[13.5px]">
             Set up an event orchestration workspace for your team.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="text-ink">
           <FormProvider {...form}>
             <form onSubmit={submitRegistration}>
               {rootError ? (
@@ -88,7 +89,7 @@ export function Register() {
                   }
                   variant="outline"
                   type="button"
-                  className="gap-6"
+                  className="bg-paper border-rule text-ink gap-6"
                 >
                   Sign up with Apple
                 </MainButton>
@@ -123,7 +124,7 @@ export function Register() {
                   }
                   variant="outline"
                   type="button"
-                  className="gap-6"
+                  className="bg-paper border-rule text-ink gap-6"
                 >
                   Sign up with Google
                 </MainButton>
@@ -152,7 +153,7 @@ export function Register() {
                   variant="default"
                   type="submit"
                   disabled={registerOrganization.isPending}
-                  className="w-full"
+                  className="bg-ink border-ink text-paper w-full"
                 >
                   {registerOrganization.isPending
                     ? "Creating organization..."
@@ -166,7 +167,7 @@ export function Register() {
             Already have an account?{" "}
             <Link
               href="/login"
-              className="font-medium text-sm underline-offset-4 hover:underline"
+              className="text-accent font-semibold text-sm underline-offset-4 hover:underline"
             >
               Sign in
             </Link>

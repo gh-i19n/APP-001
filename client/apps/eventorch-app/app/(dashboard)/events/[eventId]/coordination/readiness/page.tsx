@@ -1,5 +1,5 @@
-import { CoordinationReadinessView } from "@/modules/events";
+import { EventorchRisksDashboard } from "@/modules/events";
 
 export default function EventCoordinationReadinessPage() {
-  return <CoordinationReadinessView />;
+  return <EventorchRisksDashboard />;
 }

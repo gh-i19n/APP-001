@@ -4,6 +4,35 @@
 **Date**: 2026-05-25T09:46:24+01:00
 **Scope**: Planning/architecture investigation before coding for the proposed structured service model.
 
+## Client Redesign Start
+
+**Date**: 2026-05-25T16:02:22+01:00
+
+- User clarified the design-guide path as `docs/design-example`.
+- Starting blackbox frontend-feature workflow for a full client redesign.
+- Scope constraints: `/` becomes the external brief page, dashboard layout is replaced, `/events` and the service graph view are preserved unchanged.
+- First checks: design example contents, app routes, dashboard layout, global styles, UI tokens, and current dirty frontend changes.
+
+## Planning DoD Review Start
+
+**Date**: 2026-05-25T15:36:10+01:00
+
+- User asked to observe the implementation so far and assess whether it meets the planning-phase DoD.
+- Starting blackbox review workflow after mandatory memory/state/context load.
+- First checks: current dirty diff, prior structured planning output, workflow planner requirements, constraints, and readiness checklist.
+
+## Planning DoD Review Complete
+
+**Date**: 2026-05-25T15:39:56+01:00
+
+- Verdict: current implementation is partial and does not yet meet the Planning Phase DoD.
+- Product DoD is represented in `PlanningDashboardSnapshotService`, including plan generated, critical planning fields resolved, services defined, graph valid, dependency reasons complete, severe risks mitigated, readiness threshold met, and planner approved.
+- Blocking gap: approval service method still only checks `EventPlanStatus.PLANNING_READY`, so backend approval is not tied to the computed DoD items.
+- Blocking gap: current service-requirement update work adds an unvalidated `Map<String,Object>` patch path instead of using the typed `UpdateServiceRequirementRequest` DTO.
+- Blocking gap: state/handoff artifacts were stale; `current-feature.md` still described logout while planning implementation changes were dirty.
+- Coverage gap: only dependency graph validation is covered; no tests assert full DoD aggregation, approval blocking, or the new editable service requirement path.
+- Verification passed: `./gradlew compileJava`, targeted `DependencyGraphValidationTest`, `pnpm --filter eventorch typecheck`, `pnpm --filter eventorch lint`, and `git diff --check`.
+
 ## Outcome
 
 - Inspected shared memory/state, blackbox constraints, architecture context, backend planning model, AI gateway prompts/parsers, persistence schema, dashboard snapshot, frontend types, and current planning service UI.
@@ -152,3 +181,139 @@
 - `client/apps/eventorch-app/src/modules/auth/components/logout-button.tsx`
 - `client/apps/eventorch-app/src/modules/auth/hooks/use-logout.ts`
 - `client/apps/eventorch-app/src/modules/auth/index.ts`
+
+## Client Redesign Planning Assessment
+
+**Date**: 2026-05-25T16:11:25+01:00
+
+- Verdict: the current client redesign implementation does not yet meet the feature DoD.
+- Discovery is sufficient to proceed: design guide route surfaces and preserved route boundaries are mapped.
+- Current `/` still renders the old `HomePageView`; no external brief page has been wired.
+- Dashboard routes still use the existing `EventWorkspaceShell`/`DashboardShell` structure.
+- `/events` and service graph routes remain untouched, which matches the preservation constraint.
+- New `.eventorch-design` scoped CSS tokens/classes exist in `app/globals.css`, but they are not consumed by any route and cover only part of the target guide.
+
+**Next Step**
+
+- Implement the new root brief page and new dashboard shell/screens against `docs/design-example`, keeping `/events` and service graph routes out of scope.
+
+## Client Redesign Implementation Start
+
+**Date**: 2026-05-25T16:16:56+01:00
+
+- User approved implementation of everything necessary for the client redesign.
+- Moving from scoped route planning into implementation.
+- Route plan: `/` becomes the external brief page; event planning, services,
+  coordination/programme, dependencies, risks/execution routes move to the new
+  top-spine design shell; `/events` and planning graph routes remain untouched.
+- Guardrails: no new frontend packages, no raw API calls in components, no edits
+  to preserved route files or graph components.
+
+## Client Redesign Data Constraint Correction
+
+**Date**: 2026-05-25T16:27:15+01:00
+
+- User corrected the implementation direction: do not hardcode design-example
+  content into the product.
+- Applying the guide as visual/layout reference only.
+- Dashboard content must be derived from the real server planning snapshot; no
+  Helios/mock event content should be used as a fallback.
+
+## Auth Redesign Scope Added
+
+**Date**: 2026-05-25T16:42:57+01:00
+
+- User asked to update the auth page look and feel as part of the redesign.
+- Next work: inspect login/register routes and restyle them with the new
+  Eventorch design system while preserving current auth behavior.
+
+## Client Redesign Complete
+
+**Date**: 2026-05-25T16:46:43+01:00
+
+- Implemented the external brief intake page at `/` using the new scoped
+  Eventorch visual system and existing server mutations.
+- Implemented the new top-spine dashboard shell and server-snapshot-driven
+  planning, services, programme, dependencies, and risks screens.
+- Implemented the auth page look and feel update for login/register while
+  preserving existing auth behavior and validation.
+- Confirmed no hardcoded design-example event content is present in the new
+  redesign module.
+- Confirmed `/events` and service graph route/component files have no diff.
+
+**Files Changed In This Redesign Chunk**
+
+- `client/apps/eventorch-app/app/page.tsx`
+- `client/apps/eventorch-app/app/globals.css`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/planning/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/planning/services/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/planning/services/[serviceId]/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/coordination/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/coordination/services/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/coordination/readiness/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/coordination/vendors/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/execution/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/services/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/dependencies/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/coordination/page.tsx`
+- `client/apps/eventorch-app/app/(dashboard)/events/execution/page.tsx`
+- `client/apps/eventorch-app/src/modules/auth/components/auth-shell.tsx`
+- `client/apps/eventorch-app/src/modules/auth/_views/login/index.tsx`
+- `client/apps/eventorch-app/src/modules/auth/_views/register/index.tsx`
+- `client/apps/eventorch-app/src/modules/events/index.ts`
+
+**Files Created In This Redesign Chunk**
+
+- `client/apps/eventorch-app/app/(dashboard)/events/[eventId]/dependencies/page.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/dependencies-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/design-shell.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/design-types.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/design-utils.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/external-brief-page.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/index.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/orchestration-rail.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/plan-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/programme-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/risks-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/services-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/use-design-dashboard-data.ts`
+
+**Verification**
+
+- `pnpm --filter eventorch typecheck` passed.
+- `pnpm --filter eventorch lint` passed.
+- `pnpm --filter eventorch build` passed.
+- `pnpm --filter eventorch test` passed with no test files found.
+- `git diff --check` passed.
+- Browser smoke checks passed for `/`, `/login`, and `/register` on
+  `http://localhost:3003`.
+
+**Existing Unrelated Dirty Work Preserved**
+
+- Existing planning/service-requirement/backend edits, tsbuildinfo files,
+  deleted `docs/adr-007-slice2-architecture.drawio`, untracked
+  `docs/design-example/`, and other prior dirty files were not reverted.
+
+## Auth Dark Mode Correction
+
+**Date**: 2026-05-25T16:57:18+01:00
+
+- User flagged that the auth view is in dark mode but the redesign was applying
+  light Eventorch surfaces.
+- Added dark-mode Eventorch token overrides in `app/globals.css`.
+- Added explicit auth panel and inverse surface variables so login/register and
+  intentional dark panels stay coherent in both light and dark modes.
+- Verified `/login` and `/register` in-browser by forcing `.dark` on the document;
+  root, story panel, auth card, and form inputs compute to dark token colors.
+
+**Verification**
+
+- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit` passed.
+- `pnpm --dir client/apps/eventorch-app exec eslint . --max-warnings=0` passed.
+- `pnpm --dir client/apps/eventorch-app build` passed outside the sandbox after
+  Turbopack required worker/IPC permissions.
+- `git diff --check` passed.
+- `pnpm --dir client/apps/eventorch-app exec vitest run` reports no test files
+  and exits 1.
+- Repo-level `pnpm --filter eventorch typecheck` and lint currently fail in
+  unrelated `client/packages/ui` files; the app-scoped checks pass.
