@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -53,7 +52,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
     try {
       reportPhase("creating-event");
       const event = await createEvent.mutateAsync({
-        name: "Drafting event…",
+        name: "Drafting event\u2026",
         eventType: "CORPORATE_EVENT",
       });
 
@@ -145,28 +144,27 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-muted/30 shadow-sm transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
+    <div className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent shadow-sh-1">
       <textarea
         ref={textareaRef}
-        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-[13px] text-ink placeholder:text-ink-5 focus:outline-none"
         disabled={isGenerating}
         onChange={autoResize}
         onKeyDown={handleKeyDown}
-        placeholder="Describe your event — type, date, venue, attendees, budget, agenda, team..."
+        placeholder="Describe your event \u2014 type, date, venue, attendees, budget, agenda, team..."
         rows={1}
         value={brief}
       />
-      <div className="flex items-center justify-between border-t border-border px-4 py-2">
+      <div className="flex items-center justify-between border-t border-rule px-4 py-2">
         <div className="flex items-center gap-2">
-          <Button
-            className="size-8 rounded-lg p-0"
+          <button
+            className="grid place-items-center size-7 rounded-md text-ink-4 hover:text-ink hover:bg-paper-2 transition-[background,color] duration-160 disabled:opacity-40"
             disabled={isGenerating || isReadingFile}
             onClick={() => document.getElementById("brief-file-input")?.click()}
-            size="sm"
-            variant="ghost"
+            type="button"
           >
-            <Icon name={isReadingFile ? "LucideSparkles" : "Upload"} size={16} />
-          </Button>
+            <Icon name={isReadingFile ? "LucideSparkles" : "Upload"} size={15} />
+          </button>
           <input
             accept=".txt,.doc,.docx"
             className="hidden"
@@ -175,36 +173,36 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
             type="file"
           />
           {uploadedFile ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs text-foreground">
+            <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-[12px] text-accent-ink">
               <Icon name="FileText" size={12} />
               {uploadedFile.name}
               <button
-                className="ml-0.5 text-muted-foreground hover:text-foreground"
+                className="ml-0.5 text-accent-ink/60 hover:text-risk"
                 onClick={() => setUploadedFile(null)}
               >
                 &times;
               </button>
             </span>
           ) : null}
-          <span className="text-xs text-muted-foreground">
+          <span className="text-[12px] text-ink-4">
             {isGenerating
-              ? "Generating…"
+              ? "Generating\u2026"
               : isReadingFile
-                ? "Reading file…"
+                ? "Reading file\u2026"
                 : "Shift+Enter for new line"}
           </span>
         </div>
-        <Button
-          className="size-8 rounded-lg p-0"
+        <button
+          className="grid place-items-center size-7 rounded-md bg-accent text-paper hover:bg-accent-2 transition-[background] duration-160 disabled:opacity-40"
           disabled={!combinedBrief.trim() || isGenerating || isReadingFile}
           onClick={handleGenerate}
-          size="sm"
+          type="button"
         >
-          <Icon name="ChevronRight" size={16} />
-        </Button>
+          <Icon name="ChevronRight" size={15} />
+        </button>
       </div>
       {error ? (
-        <p className="border-t border-border px-4 pb-2 pt-2 text-sm text-danger">{error}</p>
+        <p className="border-t border-rule px-4 pb-3 pt-2 text-[13px] text-risk bg-risk-tint/30">{error}</p>
       ) : null}
     </div>
   );

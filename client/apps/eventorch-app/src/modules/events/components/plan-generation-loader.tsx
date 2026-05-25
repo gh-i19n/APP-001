@@ -1,7 +1,5 @@
 "use client";
 
-import { Card, CardContent } from "@eventorch/ui/components/card";
-import { Progress } from "@eventorch/ui/components/progress";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 
@@ -25,48 +23,50 @@ export function PlanGenerationLoader({ phase }: PlanGenerationLoaderProperties) 
     : (planGenerationPhases[activeIndex] ?? planGenerationPhases[0]);
 
   return (
-    <Card className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/60 py-0 shadow-md backdrop-blur">
+    <div className="relative overflow-hidden rounded-lg border border-rule bg-eo-card shadow-sh-2 max-w-4xl w-full">
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-secondary/10 blur-3xl" />
+        <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-accent/8 blur-3xl" />
+        <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-accent/4 blur-3xl" />
       </div>
 
-      <CardContent className="relative grid gap-8 px-6 py-10 sm:px-10 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-12">
+      <div className="relative grid gap-6 px-6 py-8 sm:px-8 lg:grid-cols-[auto_1fr] lg:gap-10 lg:items-center">
         <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
-          <span className="inline-flex size-14 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary">
+          <span className="inline-flex size-14 items-center justify-center rounded-full border border-accent/30 bg-accent-tint text-accent">
             {isComplete ? (
               <Icon name="CheckCircle2" size={28} />
             ) : (
               <span className="relative inline-flex size-7 items-center justify-center">
                 <span
                   aria-hidden
-                  className="absolute inset-0 animate-ping rounded-full bg-primary/40"
+                  className="absolute inset-0 animate-ping rounded-full bg-accent/40"
                 />
                 <Icon className="relative" name="LucideSparkles" size={20} />
               </span>
             )}
           </span>
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+            <p className="text-accent text-[10.5px] font-semibold uppercase tracking-[0.16em]">
               {isComplete ? "Plan ready" : "Eventorch is working"}
             </p>
-            <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">
+            <h2 className="font-serif text-[24px] font-medium tracking-[-0.01em] text-ink">
               {isComplete
                 ? "Your blueprint is ready."
                 : "Building your event blueprint"}
             </h2>
-            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+            <p className="max-w-md text-[13px] leading-relaxed text-ink-4">
               {isComplete
-                ? "Redirecting you to the planning workspace…"
+                ? "Redirecting you to the planning workspace\u2026"
                 : (activeMeta?.detail ??
                   "Eventorch is reasoning through your brief step by step.")}
             </p>
           </div>
           <div className="w-full max-w-sm space-y-2">
-            <Progress className="h-2" value={progress} />
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{progress}% complete</span>
-              <span>
+            <div className="h-1.5 rounded-full overflow-hidden bg-rule">
+              <span className="block h-full rounded-full bg-accent" style={{ width: `${progress}%` }} />
+            </div>
+            <div className="flex items-center justify-between text-[12px] text-ink-4">
+              <span className="font-mono tabular-nums">{progress}% complete</span>
+              <span className="font-mono tabular-nums">
                 Step {Math.min(activeIndex + 1, planGenerationPhases.length)} of{" "}
                 {planGenerationPhases.length}
               </span>
@@ -74,7 +74,7 @@ export function PlanGenerationLoader({ phase }: PlanGenerationLoaderProperties) 
           </div>
         </div>
 
-        <ol className="space-y-2">
+        <ol className="space-y-1.5">
           {planGenerationPhases.map((entry, index) => (
             <PhaseRow
               activeIndex={activeIndex}
@@ -85,8 +85,8 @@ export function PlanGenerationLoader({ phase }: PlanGenerationLoaderProperties) 
             />
           ))}
         </ol>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -114,39 +114,35 @@ function PhaseRow({
   return (
     <li
       className={cn(
-        "flex items-start gap-3 rounded-lg border border-transparent px-3 py-2.5 transition-colors",
-        state === "active" && "border-primary/30 bg-primary/5",
+        "flex items-start gap-3 rounded-md border px-3 py-2.5 transition-colors",
+        state === "active" ? "border-accent/30 bg-accent-tint/40" : "border-transparent",
       )}
     >
       <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center">
         {state === "done" ? (
-          <Icon className="text-success" name="CheckCircle2" size={18} />
+          <Icon className="text-ok" name="CheckCircle2" size={18} />
         ) : state === "active" ? (
           <span
             aria-hidden
-            className="size-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary"
+            className="size-4 animate-spin rounded-full border-2 border-accent/30 border-t-accent"
           />
         ) : (
           <span
             aria-hidden
-            className="size-2 rounded-full border border-border bg-muted"
+            className="size-2 rounded-full border border-rule-2 bg-paper-2"
           />
         )}
       </span>
       <div className="min-w-0 flex-1">
         <p
           className={cn(
-            "text-sm font-medium transition-colors",
-            state === "done"
-              ? "text-foreground"
-              : state === "active"
-                ? "text-foreground"
-                : "text-muted-foreground",
+            "text-[13px] font-medium transition-colors",
+            state === "done" ? "text-ink" : state === "active" ? "text-ink" : "text-ink-4",
           )}
         >
           {entry.label}
         </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{entry.detail}</p>
+        <p className="mt-0.5 text-[12px] text-ink-4">{entry.detail}</p>
       </div>
     </li>
   );

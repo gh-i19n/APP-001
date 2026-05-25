@@ -1,8 +1,18 @@
 'use client';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { useSession } from '@/lib/session';
+import { useLogout } from '../../../auth/hooks/use-logout';
 import { useEventorchDesignData } from './use-design-dashboard-data';
 import { OrchestrationRail } from './orchestration-rail';
 import type { EventorchData, EventorchSectionId } from './design-types';
@@ -48,12 +58,20 @@ export function DesignShell({
   children,
   useRail = true,
 }: DesignShellProperties) {
-  const { data, eventId, isEmpty, isError, isFetching } = useEventorchDesignData();
+  const { data: designData, eventId, isEmpty, isError, isFetching } = useEventorchDesignData();
+  const { data: session } = useSession();
+  const logout = useLogout();
   const activeSection = sections.find((section) => section.id === active) ?? sections[0];
-  const eventName = data?.event.name ?? 'Select an event';
-  const eventCode = data?.event.code ?? 'NO-EVENT';
-  const eventClient = data?.event.client ?? 'Eventorch';
-  const owner = data?.event.owner ?? 'Planner';
+  const eventName = designData?.event.name ?? 'Select an event';
+  const eventCode = designData?.event.code ?? 'NO-EVENT';
+  const eventClient = designData?.event.client ?? 'Eventorch';
+  const owner = session?.user?.employee?.fullName ?? designData?.event.owner ?? 'Planner';
+  const userEmail = session?.user?.employee?.email;
+  const initials = owner
+    .split(' ')
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('');
 
   return (
     <>
@@ -97,16 +115,33 @@ export function DesignShell({
           <button aria-label="Search" className="grid place-items-center w-8 h-8 rounded-[5px] bg-eo-card border border-rule text-ink-3 hover:bg-paper-2 hover:text-ink transition-[background,color] duration-160" type="button">
             <Icon name="Search" size={14} />
           </button>
-          <button aria-label="Notifications" className="grid place-items-center w-8 h-8 rounded-[5px] bg-eo-card border border-rule text-ink-3 hover:bg-paper-2 hover:text-ink transition-[background,color] duration-160" type="button">
-            <Icon name="Notification" size={14} />
-          </button>
-          <div className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold" title={owner}>
-            {owner
-              .split(' ')
-              .map((part) => part[0])
-              .slice(0, 2)
-              .join('')}
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                aria-label="User menu"
+                className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold cursor-pointer hover:bg-accent-ink/10 transition-[background] duration-160"
+                title={owner}
+                type="button"
+              >
+                {initials}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[13px] font-medium text-ink">{owner}</span>
+                  {userEmail ? (
+                    <span className="text-[11.5px] text-ink-4 font-normal">{userEmail}</span>
+                  ) : null}
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => logout()} className="text-risk cursor-pointer">
+                <Icon name="LogoutCurve" size={15} />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
       <div className="sticky top-[64px] z-[49] flex items-center gap-3 h-[42px] px-6 bg-paper border-b border-rule text-ink-4 text-[12px] overflow-hidden whitespace-nowrap">
@@ -138,17 +173,17 @@ export function DesignShell({
             </span>
           </span>
         </div>
-        {data && data.event.daysToGo !== null ? (
+        {designData && designData.event.daysToGo !== null ? (
           <div className="inline-flex items-baseline gap-1.5 ml-auto px-2.5 py-1 rounded-[5px] bg-eo-card border border-rule" title="Days to event">
-            <span className="font-serif text-[16px] font-medium text-ink font-mono tabular-nums">{data.event.daysToGo}</span>
+            <span className="font-serif text-[16px] font-medium text-ink font-mono tabular-nums">{designData.event.daysToGo}</span>
             <span className="text-ink-4 text-[10px] uppercase tracking-[0.12em]">days to go</span>
           </div>
         ) : null}
       </div>
       <div className={`grid bg-paper ${useRail ? 'grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-[minmax(0,1fr)]'}`}>
         <main className="min-w-0 overflow-hidden">
-          {data ? (
-            children(data)
+          {designData ? (
+            children(designData)
           ) : (
             <section className="px-10 pb-14 pt-6">
               <div className="p-4 rounded-lg bg-eo-card border border-rule">
@@ -167,7 +202,7 @@ export function DesignShell({
             </section>
           )}
         </main>
-        {useRail && data ? <OrchestrationRail data={data} eventId={eventId} /> : null}
+        {useRail && designData ? <OrchestrationRail data={designData} eventId={eventId} /> : null}
       </div>
     </>
   );
