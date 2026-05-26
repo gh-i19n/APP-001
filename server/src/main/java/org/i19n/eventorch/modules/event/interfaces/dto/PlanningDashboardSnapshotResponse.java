@@ -49,7 +49,8 @@ public record PlanningDashboardSnapshotResponse(
         BigDecimal planningBudget,
         Instant createdAt,
         Instant updatedAt,
-        Instant approvedAt
+        Instant approvedAt,
+        Integer planProgressPercent
     ) {}
 
     public record Readiness(
@@ -83,7 +84,10 @@ public record PlanningDashboardSnapshotResponse(
         String description,
         String ownerRole,
         Priority priority,
-        List<String> serviceIds
+        List<String> serviceIds,
+        Integer progressPercent,
+        List<String> linkedRiskIds,
+        Priority maxRiskImpact
     ) {}
 
     public record PlanningServiceGraph(
@@ -120,7 +124,8 @@ public record PlanningDashboardSnapshotResponse(
         PlanningPlanGeneration.ServiceLifecycleDef lifecycle,
         List<String> validationWarnings,
         String riskIfMissing,
-        String suggestedOwnerRole
+        String suggestedOwnerRole,
+        Integer progressPercent
     ) {}
 
     public record PlanningDependencyGraph(

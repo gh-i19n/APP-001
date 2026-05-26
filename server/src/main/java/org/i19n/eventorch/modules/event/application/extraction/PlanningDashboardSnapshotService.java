@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.ProgressCalculator;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +54,7 @@ public class PlanningDashboardSnapshotService {
     private final PlannerAssumptionRepository assumptionRepository;
     private final CorporatePlanGenerationService planGenerationService;
     private final EventRepository eventRepository;
+    private final ProgressCalculator progressCalculator;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -88,6 +91,8 @@ public class PlanningDashboardSnapshotService {
             .filter(item -> !"PLANNER_APPROVED".equals(item.code()))
             .allMatch(PlanningDashboardSnapshotResponse.DefinitionOfDoneItem::complete);
 
+        Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
+
         return new PlanningDashboardSnapshotResponse(
             new PlanningDashboardSnapshotResponse.PlanOverview(
                 plan.getId(),
@@ -108,11 +113,12 @@ public class PlanningDashboardSnapshotService {
                 event != null ? event.getPlanningBudget() : null,
                 plan.getCreatedAt(),
                 plan.getUpdatedAt(),
-                plan.getApprovedAt()
+                plan.getApprovedAt(),
+                planProgressPercent
             ),
             buildReadiness(plan, generatedPlan),
             new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
-            workstreams.stream().map(this::toWorkstreamNode).toList(),
+            workstreams.stream().map(w -> toWorkstreamNode(w, services, risks)).toList(),
             new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
                 services.stream().map(this::toServiceNode).toList()),
             new PlanningDashboardSnapshotResponse.PlanningDependencyGraph(
@@ -285,7 +291,31 @@ public class PlanningDashboardSnapshotService {
         return false;
     }
 
-    private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(Workstream workstream) {
+    private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(
+        Workstream workstream,
+        List<ServiceRequirement> planServices,
+        List<RiskItem> planRisks
+    ) {
+        List<ServiceRequirement> wsServices = planServices.stream()
+            .filter(s -> workstream.getWorkstreamCode() != null
+                && workstream.getWorkstreamCode().equals(s.getWorkstreamId()))
+            .toList();
+        Set<UUID> wsServiceIds = wsServices.stream()
+            .map(ServiceRequirement::getId).collect(Collectors.toSet());
+        List<String> linkedRiskIds = planRisks.stream()
+            .filter(r -> deserializeStringList(r.getLinkedServiceIdsJson()).stream()
+                .anyMatch(id -> wsServiceIds.contains(safeUuid(id))))
+            .map(r -> r.getId().toString())
+            .toList();
+        Priority maxRiskImpact = planRisks.stream()
+            .filter(r -> linkedRiskIds.contains(r.getId().toString()))
+            .map(RiskItem::getImpact)
+            .max(java.util.Comparator.comparingInt(Enum::ordinal))
+            .orElse(null);
+
+        List<String> wsServiceCodes = wsServices.stream()
+            .map(ServiceRequirement::getServiceCode).toList();
+
         return new PlanningDashboardSnapshotResponse.WorkstreamNode(
             workstream.getId(),
             workstream.getWorkstreamCode(),
@@ -293,8 +323,16 @@ public class PlanningDashboardSnapshotService {
             workstream.getDescription(),
             workstream.getOwnerRole(),
             workstream.getPriority(),
-            deserializeStringList(workstream.getServiceIdsJson())
+            wsServiceCodes,
+            progressCalculator.workstreamProgress(wsServices),
+            linkedRiskIds,
+            maxRiskImpact
         );
+    }
+
+    private UUID safeUuid(String value) {
+        try { return UUID.fromString(value); }
+        catch (IllegalArgumentException e) { return null; }
     }
 
     private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(ServiceRequirement service) {
@@ -345,7 +383,8 @@ public class PlanningDashboardSnapshotService {
             deserializeObject(service.getLifecycleJson(), PlanningPlanGeneration.ServiceLifecycleDef.class),
             deserializeStringList(service.getValidationWarningsJson()),
             service.getRiskIfMissing(),
-            service.getSuggestedOwnerRole()
+            service.getSuggestedOwnerRole(),
+            progressCalculator.serviceProgress(service)
         );
     }
 
