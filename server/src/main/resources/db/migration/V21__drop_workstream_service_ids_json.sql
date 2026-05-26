@@ -2,4 +2,4 @@
 -- Workstream-service link is now sourced exclusively from
 -- service_requirement.workstream_id. The redundant blob is removed.
 
-ALTER TABLE workstream DROP COLUMN IF EXISTS service_ids_json;
+ALTER TABLE eventorch.workstreams DROP COLUMN IF EXISTS service_ids_json;
