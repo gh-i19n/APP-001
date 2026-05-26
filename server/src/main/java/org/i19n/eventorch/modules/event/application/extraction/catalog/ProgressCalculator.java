@@ -1,0 +1,68 @@
+package org.i19n.eventorch.modules.event.application.extraction.catalog;
+
+import org.i19n.eventorch.modules.event.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.domain.planning.Workstream;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@Component
+public class ProgressCalculator {
+
+    public int serviceProgress(ServiceRequirement service) {
+        if (service == null || service.getStatus() == null) return 0;
+        return switch (service.getStatus()) {
+            case IDENTIFIED, REQUIRED, OPTIONAL, MISSING, NOT_APPLICABLE -> 0;
+            case NEEDS_REVIEW -> 10;
+            case SCOPED -> 25;
+            case VALIDATED -> 50;
+            case READY_FOR_COORDINATION -> 75;
+            case CONFIRMED -> 100;
+        };
+    }
+
+    public Integer workstreamProgress(List<ServiceRequirement> services) {
+        if (services == null) return null;
+        int weightedSum = 0;
+        int totalWeight = 0;
+        for (ServiceRequirement s : services) {
+            if (s.getStatus() == ServiceRequirementStatus.NOT_APPLICABLE) continue;
+            int weight = weight(s.getPriority());
+            weightedSum += serviceProgress(s) * weight;
+            totalWeight += weight;
+        }
+        if (totalWeight == 0) return null;
+        return Math.round((float) weightedSum / totalWeight);
+    }
+
+    public Integer planProgress(List<Workstream> workstreams, List<ServiceRequirement> allServices) {
+        if (workstreams == null || workstreams.isEmpty()) return null;
+        int weightedSum = 0;
+        int totalWeight = 0;
+        for (Workstream w : workstreams) {
+            List<ServiceRequirement> wsServices = allServices.stream()
+                .filter(s -> w.getWorkstreamCode() != null
+                    && w.getWorkstreamCode().equals(s.getWorkstreamId()))
+                .toList();
+            Integer wsProgress = workstreamProgress(wsServices);
+            if (wsProgress == null) continue;
+            int weight = weight(w.getPriority());
+            weightedSum += wsProgress * weight;
+            totalWeight += weight;
+        }
+        if (totalWeight == 0) return null;
+        return Math.round((float) weightedSum / totalWeight);
+    }
+
+    private int weight(Priority priority) {
+        if (priority == null) return 2;
+        return switch (priority) {
+            case CRITICAL -> 4;
+            case HIGH -> 3;
+            case MEDIUM -> 2;
+            case LOW -> 1;
+        };
+    }
+}
