@@ -5,6 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort.CatalogServiceHint;
+import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort.CatalogWorkstreamHint;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
@@ -67,12 +71,18 @@ public class CorporatePlanGenerationService {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null
             ? plan.getPrimarySubtype().name() : null;
-        List<EventCatalogEntry> baseline = catalog.requiredServices(subtypeName);
-        baseline = catalog.applyConditionals(baseline, normalization);
+        List<EventCatalogEntry> baseline = catalog.applyConditionals(
+            catalog.requiredServices(subtypeName), normalization);
+        List<WorkstreamTemplate> workstreams = catalog.requiredWorkstreams(subtypeName);
 
         CorporateEventAIPort.PlanGenerationPrompt prompt =
             new CorporateEventAIPort.PlanGenerationPrompt(
-                normalization, classification, baseline);
+                normalization, classification, baseline,
+                baseline.stream().map(e -> new CatalogServiceHint(
+                    e.slug(), e.displayName(), e.category().name(),
+                    e.workstreamSlug(), true)).toList(),
+                workstreams.stream().map(w -> new CatalogWorkstreamHint(
+                    w.slug(), w.displayName(), w.description())).toList());
 
         PlanningPlanGeneration generatedPlan = aiPort.generatePlan(prompt);
 
@@ -348,7 +358,6 @@ public class CorporatePlanGenerationService {
             w.setDescription(def.description());
             w.setOwnerRole(def.ownerRole());
             w.setPriority(parsePriority(def.priority()));
-            w.setServiceIdsJson(serialize(def.serviceIds()));
             w.setCreatedAt(Instant.now());
             w.setUpdatedAt(Instant.now());
             workstreamRepository.save(w);
@@ -446,12 +455,33 @@ public class CorporatePlanGenerationService {
         CorporateEventClassification classification,
         CorporateEventNormalization normalization
     ) {
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams = defaultWorkstreams(
-            plan.getPrimarySubtype());
-        List<PlanningPlanGeneration.ServiceDef> services = defaultServices(
-            plan.getPrimarySubtype());
-        List<PlanningPlanGeneration.DependencyDef> dependencies = defaultDependencies();
-        List<PlanningPlanGeneration.RiskDef> risks = defaultRisks();
+        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+        List<EventCatalogEntry> baseline = catalog.applyConditionals(
+            catalog.requiredServices(subtypeName), normalization);
+        List<WorkstreamTemplate> workstreamTemplates = catalog.requiredWorkstreams(subtypeName);
+        List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
+
+        List<PlanningPlanGeneration.WorkstreamDef> workstreams = workstreamTemplates.stream()
+            .map(w -> new PlanningPlanGeneration.WorkstreamDef(
+                w.slug(), w.displayName(), w.description(),
+                w.defaultOwnerRole(), w.defaultPriority().name(),
+                List.of(), List.of()))
+            .toList();
+
+        List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
+            .map(e -> new PlanningPlanGeneration.ServiceDef(
+                e.displayName(), e.category().name(), e.defaultStatus().name(),
+                e.requiredPhase().name(), e.defaultTiming().name(),
+                "Added from corporate event catalog baseline.",
+                e.dependsOnSlugs(), e.riskIfMissing(), e.defaultOwnerRole()))
+            .toList();
+
+        List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
+            .map(r -> new PlanningPlanGeneration.RiskDef(
+                r.risk(), r.defaultLikelihood().name(),
+                r.defaultImpact().name(), r.defaultMitigation()))
+            .toList();
 
         List<String> objectives = buildFallbackObjectives(normalization, plan);
 
@@ -461,223 +491,17 @@ public class CorporatePlanGenerationService {
                 : "Corporate Event Planning Phase Plan",
             objectives,
             "Corporate audience — details to be confirmed",
-            List.of(),
-            workstreams,
-            services,
-            services,
+            List.of(), workstreams, services, services,
             null, null, List.of(),
-            dependencies, risks, null, null,
+            List.of(), risks, null, null,
             List.of("Detailed attendee profile", "Budget breakdown"),
             List.of("Please confirm the expected attendance and budget"),
-            buildReadinessScores(normalization),
-            List.of()
+            buildReadinessScores(normalization), List.of()
         );
     }
 
-    private List<PlanningPlanGeneration.WorkstreamDef> defaultWorkstreams(
-        CorporateEventSubtype subtype) {
-        List<PlanningPlanGeneration.WorkstreamDef> base = new java.util.ArrayList<>(List.of(
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Programme & Content", "Design and manage the event programme",
-                "Content Director", "HIGH", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Venue & Space Planning", "Source and prepare the event venue",
-                "Venue Manager", "HIGH", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Budget & Financial Control", "Track and manage event budget",
-                "Finance Manager", "HIGH", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Registration & Delegate Management", "Manage attendee registration",
-                "Registration Lead", "MEDIUM", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Communications & Marketing", "Internal and external communications",
-                "Communications Manager", "MEDIUM", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "AV, Production & Event Technology", "Audio-visual and technical production",
-                "AV Manager", "MEDIUM", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Catering & Hospitality", "Food, beverage, and hospitality services",
-                "Catering Manager", "MEDIUM", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Transport & Accommodation", "Travel and accommodation logistics",
-                "Logistics Coordinator", "LOW", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Branding, Print & Signage", "Event branding and wayfinding",
-                "Brand Manager", "LOW", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Stakeholder Governance", "Stakeholder management and governance",
-                "Project Director", "MEDIUM", List.of()),
-            new PlanningPlanGeneration.WorkstreamDef(
-                "Risk, Compliance & Sustainability", "Risk management and compliance",
-                "Risk Manager", "HIGH", List.of())
-        ));
-
-        if (subtype != null) {
-            switch (subtype) {
-                case PRODUCT_LAUNCH -> base.addAll(List.of(
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Product Demo & Messaging", "Product demonstration and messaging",
-                        "Product Manager", "HIGH", List.of()),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "PR & Media Relations", "Press and media management",
-                        "PR Manager", "HIGH", List.of())
-                ));
-                case AWARDS_GALA -> base.addAll(List.of(
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Awards Protocol", "Awards ceremony protocol and flow",
-                        "Ceremony Director", "HIGH", List.of()),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Entertainment & Stage Flow", "Stage management and entertainment",
-                        "Stage Manager", "HIGH", List.of())
-                ));
-                case LEADERSHIP_SUMMIT -> base.addAll(List.of(
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Strategy Content", "Leadership strategy content development",
-                        "Strategy Director", "HIGH", List.of()),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Executive Stakeholder Alignment", "Executive alignment sessions",
-                        "Chief of Staff", "HIGH", List.of())
-                ));
-                case ANNUAL_GENERAL_MEETING -> base.addAll(List.of(
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Governance & Voting", "AGM governance and voting procedures",
-                        "Company Secretary", "CRITICAL", List.of()),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Shareholder Communications", "Shareholder relations",
-                        "Investor Relations", "HIGH", List.of())
-                ));
-                case TRAINING_WORKSHOP -> base.addAll(List.of(
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Learning Design", "Instructional design and materials",
-                        "Learning Designer", "HIGH", List.of()),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Facilitator Management", "Trainer/facilitator coordination",
-                        "Training Lead", "HIGH", List.of())
-                ));
-                case TRADE_SHOW_EXPO -> base.addAll(List.of(
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Exhibitor Management", "Exhibitor relations and logistics",
-                        "Exhibitor Coordinator", "HIGH", List.of()),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                        "Booth & Floor Plan", "Floor plan and booth design",
-                        "Floor Plan Designer", "HIGH", List.of())
-                ));
-            }
-        }
-        return base;
-    }
-
-    private List<PlanningPlanGeneration.ServiceDef> defaultServices(
-        CorporateEventSubtype subtype) {
-        return List.of(
-            new PlanningPlanGeneration.ServiceDef(
-                "Venue", "VENUE", "REQUIRED", "PLANNING", "HYBRID",
-                "Event venue with appropriate capacity and facilities",
-                List.of(), "No venue = no event", "Venue Manager"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Catering", "CATERING", "REQUIRED", "PLANNING", "EVENT_DAY",
-                "Food and beverage services for attendees",
-                List.of("Venue"), "Attendees without catering may be dissatisfied",
-                "Catering Manager"),
-            new PlanningPlanGeneration.ServiceDef(
-                "AV Production", "AV_PRODUCTION", "REQUIRED", "PLANNING", "HYBRID",
-                "Audio-visual equipment and production services",
-                List.of("Venue"), "Poor AV can derail presentations",
-                "AV Manager"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Registration Platform", "REGISTRATION", "REQUIRED", "PLANNING", "PRE_EVENT",
-                "Delegate registration and management system",
-                List.of(), "Cannot track attendance without registration",
-                "Registration Lead"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Speaker Management", "SPEAKER_MANAGEMENT", "OPTIONAL", "PLANNING", "HYBRID",
-                "Speaker coordination, briefing, and logistics",
-                List.of("AV Production"), "Speakers may be unprepared",
-                "Content Director"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Branding & Print", "BRANDING", "REQUIRED", "PLANNING", "PRE_EVENT",
-                "Event branding, signage, and print materials",
-                List.of(), "Poor branding undermines professional image",
-                "Brand Manager"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Accommodation", "ACCOMMODATION", "OPTIONAL", "PLANNING", "HYBRID",
-                "Hotel and accommodation for delegates",
-                List.of(), "Overnight delegates need accommodation",
-                "Logistics Coordinator"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Transport", "TRANSPORT", "OPTIONAL", "PLANNING", "HYBRID",
-                "Transport and shuttle services",
-                List.of("Accommodation"), "Delegates may struggle with logistics",
-                "Logistics Coordinator"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Security", "SECURITY", "OPTIONAL", "COORDINATION", "EVENT_DAY",
-                "Event security and access control",
-                List.of("Venue"), "Security gaps can cause safety issues",
-                "Security Manager"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Photography & Videography", "PHOTOGRAPHY", "OPTIONAL", "PLANNING", "EVENT_DAY",
-                "Event photography and video recording",
-                List.of("AV Production"), "Missed opportunity for content",
-                "Communications Manager"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Sustainability Reporting", "SUSTAINABILITY", "OPTIONAL", "PLANNING", "POST_EVENT",
-                "Carbon reporting and sustainability tracking",
-                List.of(), "Missed ESG reporting requirements",
-                "Sustainability Officer"),
-            new PlanningPlanGeneration.ServiceDef(
-                "Insurance & Compliance", "INSURANCE", "REQUIRED", "PLANNING", "PRE_EVENT",
-                "Event insurance and regulatory compliance",
-                List.of(), "Uninsured events carry financial risk",
-                "Risk Manager")
-        );
-    }
-
-    private List<PlanningPlanGeneration.DependencyDef> defaultDependencies() {
-        return List.of(
-            new PlanningPlanGeneration.DependencyDef(
-                "Registration Platform", "Catering",
-                "FS", "HIGH", "Dietary requirements depend on registration data"),
-            new PlanningPlanGeneration.DependencyDef(
-                "Registration Platform", "Accommodation",
-                "FS", "HIGH", "Room bookings depend on registration data"),
-            new PlanningPlanGeneration.DependencyDef(
-                "Venue", "AV Production", "FS", "CRITICAL",
-                "AV setup requires venue access"),
-            new PlanningPlanGeneration.DependencyDef(
-                "Branding & Print", "Venue", "FS", "MEDIUM",
-                "Branding installation requires venue readiness"),
-            new PlanningPlanGeneration.DependencyDef(
-                "Speaker Management", "AV Production",
-                "FF", "MEDIUM", "Speaker AV requirements must align with production")
-        );
-    }
-
-    private List<PlanningPlanGeneration.RiskDef> defaultRisks() {
-        return List.of(
-            new PlanningPlanGeneration.RiskDef(
-                "Venue unavailability at short notice",
-                "LOW", "CRITICAL", "Secure venue contract early with cancellation terms"),
-            new PlanningPlanGeneration.RiskDef(
-                "Budget overrun due to unforeseen costs",
-                "MEDIUM", "HIGH", "Include 15% contingency in budget planning"),
-            new PlanningPlanGeneration.RiskDef(
-                "Low attendee registration",
-                "MEDIUM", "MEDIUM", "Launch registration early with multi-channel promotion"),
-            new PlanningPlanGeneration.RiskDef(
-                "AV equipment failure during event",
-                "LOW", "HIGH", "Require backup equipment and on-site technician"),
-            new PlanningPlanGeneration.RiskDef(
-                "Key speaker cancellation",
-                "LOW", "MEDIUM", "Identify backup speakers; build flexible agenda slots"),
-            new PlanningPlanGeneration.RiskDef(
-                "Dietary requirement gaps in catering",
-                "MEDIUM", "MEDIUM",
-                "Collect dietary info during registration; confirm with caterer"),
-            new PlanningPlanGeneration.RiskDef(
-                "Data protection breach in registration",
-                "LOW", "HIGH", "Use GDPR-compliant platform; anonymise after event")
-        );
-    }
+    // Deleted: defaultWorkstreams, defaultServices, defaultDependencies, defaultRisks.
+    // Replaced by catalog-driven deterministicPlanGeneration.
 
     PlanningPlanGeneration.ReadinessScoresDef buildReadinessScores(
         CorporateEventNormalization normalization

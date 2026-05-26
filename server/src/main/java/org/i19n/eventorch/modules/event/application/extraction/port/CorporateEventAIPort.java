@@ -45,6 +45,21 @@ public interface CorporateEventAIPort {
     record PlanGenerationPrompt(
         CorporateEventNormalization normalization,
         CorporateEventClassification classification,
-        List<EventCatalogEntry> baselineServices
+        List<EventCatalogEntry> baselineServices,
+        List<CatalogServiceHint> requiredServices,
+        List<CatalogWorkstreamHint> requiredWorkstreams
+    ) {
+        public PlanGenerationPrompt {
+            requiredServices = requiredServices == null ? List.of() : List.copyOf(requiredServices);
+            requiredWorkstreams = requiredWorkstreams == null ? List.of() : List.copyOf(requiredWorkstreams);
+        }
+    }
+
+    record CatalogServiceHint(
+        String slug, String displayName, String category, String workstreamSlug, boolean isBaseline
+    ) {}
+
+    record CatalogWorkstreamHint(
+        String slug, String displayName, String description
     ) {}
 }
