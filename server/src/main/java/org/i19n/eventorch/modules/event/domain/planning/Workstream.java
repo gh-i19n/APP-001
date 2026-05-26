@@ -38,7 +38,4 @@ public class Workstream extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Priority priority = Priority.MEDIUM;
-
-    @Column(name = "service_ids_json", columnDefinition = "TEXT")
-    private String serviceIdsJson;
 }
