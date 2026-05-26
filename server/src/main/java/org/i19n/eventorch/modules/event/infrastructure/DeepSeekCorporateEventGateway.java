@@ -536,7 +536,28 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             - When in doubt between PRE_EVENT and HYBRID, pick HYBRID only if
               there is meaningful on-the-day operational activity.
             - Default to PRE_EVENT only if the service is purely a setup
-              activity completed before the event day.
+               activity completed before the event day.
+
+            Required catalog services:
+            - The user message includes a `requiredServices` array. For EVERY entry,
+              produce a service in the response with `id` equal to the entry's `slug`,
+              `serviceName` equal to its `displayName`, `category` equal to its
+              `category`, and `workstreamId` equal to its `workstreamSlug`.
+            - Fill in `description`, `requirements`, `deliverables`, `provider`, `scope`,
+              and `source` from the brief. If the brief does not mention the service,
+              set `source.derivedFromBrief = false` and `source.isInferred = true`.
+            - Mark a required service `NOT_APPLICABLE` only when the brief explicitly
+              states it does not apply.
+            - You may ADD services beyond `requiredServices` only when the brief
+              explicitly names them. For every extra service, set
+              `source.derivedFromBrief = true` and provide non-empty `source.sourceText`
+              quoting the brief.
+
+            Required catalog workstreams:
+            - The user message includes a `requiredWorkstreams` array. Produce a
+              workstream in the response for every entry, using the slug as `id` and
+              the displayName as `name`. You may add additional workstreams only if
+              the brief explicitly demands them.
             """;
     }
 
