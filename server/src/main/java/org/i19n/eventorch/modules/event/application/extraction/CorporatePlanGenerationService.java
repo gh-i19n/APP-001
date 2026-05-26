@@ -2,6 +2,9 @@ package org.i19n.eventorch.modules.event.application.extraction;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
@@ -43,6 +46,7 @@ public class CorporatePlanGenerationService {
     private final EventRepository eventRepository;
     private final CorporateEventNormalizationService normalizationService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
+    private final EventPlanningCatalogRegistry catalogRegistry;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -60,8 +64,15 @@ public class CorporatePlanGenerationService {
             true, null
         );
 
+        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
+        String subtypeName = plan.getPrimarySubtype() != null
+            ? plan.getPrimarySubtype().name() : null;
+        List<EventCatalogEntry> baseline = catalog.requiredServices(subtypeName);
+        baseline = catalog.applyConditionals(baseline, normalization);
+
         CorporateEventAIPort.PlanGenerationPrompt prompt =
-            new CorporateEventAIPort.PlanGenerationPrompt(normalization, classification);
+            new CorporateEventAIPort.PlanGenerationPrompt(
+                normalization, classification, baseline);
 
         PlanningPlanGeneration generatedPlan = aiPort.generatePlan(prompt);
 
@@ -72,6 +83,7 @@ public class CorporatePlanGenerationService {
 
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
+        generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
 
         persistWorkstreams(planId, generatedPlan.workstreams());
         persistServiceRequirements(planId, generatedPlan.effectiveServices());

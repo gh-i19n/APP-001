@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyNodeType;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
@@ -76,6 +77,53 @@ public class PlanningServiceNormalizer {
             safe(plan.plannerQuestions()),
             plan.readinessScores(),
             List.copyOf(warnings)
+        );
+    }
+
+    /**
+     * Merges an AI-generated or deterministic plan with the event-type catalog baseline.
+     * Every catalog entry becomes a service in the merged plan. AI-produced services
+     * that match a catalog entry by slug are backfilled with missing catalog defaults.
+     * Extra AI services that are brief-grounded are retained; others are dropped.
+     */
+    public PlanningPlanGeneration mergeWithCatalog(
+        PlanningPlanGeneration plan,
+        List<EventCatalogEntry> baseline
+    ) {
+        if (plan == null) return PlanningPlanGeneration.empty();
+        if (baseline == null || baseline.isEmpty()) return plan;
+
+        Map<String, PlanningPlanGeneration.ServiceDef> bySlug = new LinkedHashMap<>();
+        for (PlanningPlanGeneration.ServiceDef service : safe(plan.effectiveServices())) {
+            String slug = service.id() != null ? service.id() : slug(service.serviceName());
+            if (slug != null) bySlug.put(slug, service);
+        }
+
+        List<PlanningPlanGeneration.ServiceDef> merged = new ArrayList<>();
+        Set<String> baselineSlugs = new HashSet<>();
+        for (EventCatalogEntry entry : baseline) {
+            baselineSlugs.add(entry.slug());
+            PlanningPlanGeneration.ServiceDef aiVersion = bySlug.get(entry.slug());
+            merged.add(aiVersion != null ? backfill(aiVersion, entry) : synthesise(entry));
+        }
+
+        for (Map.Entry<String, PlanningPlanGeneration.ServiceDef> e : bySlug.entrySet()) {
+            if (baselineSlugs.contains(e.getKey())) continue;
+            PlanningPlanGeneration.ServiceDef extra = e.getValue();
+            if (isBriefGrounded(extra.source())) {
+                merged.add(extra);
+            }
+        }
+
+        List<PlanningPlanGeneration.ServiceDef> finalServices = List.copyOf(merged);
+        return new PlanningPlanGeneration(
+            plan.eventSummary(), safe(plan.objectives()), plan.audienceProfile(),
+            safe(plan.planningAssumptions()), safe(plan.workstreams()),
+            finalServices, finalServices,
+            plan.budgetStructure(), plan.programmeStructure(), safe(plan.stakeholders()),
+            plan.dependencies(), plan.risks(), plan.communications(), plan.sustainability(),
+            safe(plan.missingInformationReport()), safe(plan.plannerQuestions()),
+            plan.readinessScores(), safe(plan.validationWarnings())
         );
     }
 
@@ -870,6 +918,88 @@ public class PlanningServiceNormalizer {
         if (value == null) return null;
         String cleaned = value.trim();
         return cleaned.isBlank() ? null : cleaned;
+    }
+
+    private static PlanningPlanGeneration.ServiceDef synthesise(EventCatalogEntry entry) {
+        return new PlanningPlanGeneration.ServiceDef(
+            entry.slug(),
+            entry.displayName(),
+            entry.category().name(),
+            entry.defaultStatus().name(),
+            entry.defaultPriority().name(),
+            entry.requiredPhase().name(),
+            entry.defaultTiming().name(),
+            entry.riskIfMissing(),
+            new PlanningPlanGeneration.ServiceSourceDef(
+                false, null, null, null, true, "Synthesised from event catalog", true),
+            new PlanningPlanGeneration.ServiceOwnerDef(
+                entry.defaultOwnerRole(), null, null, null),
+            new PlanningPlanGeneration.ServiceProviderDef(
+                false, null, "UNKNOWN", "UNKNOWN", null, null, true),
+            new PlanningPlanGeneration.ServiceScopeDef(
+                List.of(), List.of(), List.of(), List.of()),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            new PlanningPlanGeneration.ServiceReadinessDef(null, null, null, List.of()),
+            new PlanningPlanGeneration.ServiceLifecycleDef(
+                "PLANNING", "IDENTIFIED",
+                List.of("IDENTIFIED", "SCOPED", "VALIDATED", "READY_FOR_COORDINATION")),
+            entry.workstreamSlug(),
+            entry.dependsOnSlugs(),
+            entry.riskIfMissing(),
+            entry.defaultOwnerRole()
+        );
+    }
+
+    private static PlanningPlanGeneration.ServiceDef backfill(
+        PlanningPlanGeneration.ServiceDef service, EventCatalogEntry entry
+    ) {
+        return new PlanningPlanGeneration.ServiceDef(
+            service.id() != null ? service.id() : entry.slug(),
+            service.serviceName() != null ? service.serviceName() : entry.displayName(),
+            service.category() != null ? service.category() : entry.category().name(),
+            service.status() != null ? service.status() : entry.defaultStatus().name(),
+            service.priority() != null ? service.priority() : entry.defaultPriority().name(),
+            service.requiredPhase() != null
+                ? service.requiredPhase() : entry.requiredPhase().name(),
+            service.timing() != null ? service.timing() : entry.defaultTiming().name(),
+            service.description(),
+            service.source(),
+            service.owner() != null ? service.owner()
+                : new PlanningPlanGeneration.ServiceOwnerDef(
+                    entry.defaultOwnerRole(), null, null, null),
+            service.provider(),
+            service.scope(),
+            service.requirements() != null ? service.requirements() : List.of(),
+            service.deliverables() != null ? service.deliverables() : List.of(),
+            service.timingDetails(),
+            service.serviceDependencies(),
+            service.constraints() != null ? service.constraints() : List.of(),
+            service.riskIds(),
+            service.budgetLineIds(),
+            service.programmeItemIds(),
+            service.missingFieldIds(),
+            service.coordinationRules() != null ? service.coordinationRules() : List.of(),
+            service.readiness(),
+            service.lifecycle(),
+            service.workstreamId() != null ? service.workstreamId() : entry.workstreamSlug(),
+            service.dependencies() != null ? service.dependencies() : List.of(),
+            service.riskIfMissing(),
+            service.suggestedOwnerRole()
+        );
+    }
+
+    private static boolean isBriefGrounded(PlanningPlanGeneration.ServiceSourceDef source) {
+        if (source == null) return false;
+        return Boolean.TRUE.equals(source.derivedFromBrief());
     }
 
     private <T> List<T> safe(List<T> values) {

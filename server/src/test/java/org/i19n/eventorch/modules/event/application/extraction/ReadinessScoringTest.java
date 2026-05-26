@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReadinessScoringTest {
 
     private final CorporatePlanGenerationService service =
-        new CorporatePlanGenerationService(null, null, null, null, null, null, null, null, null, null);
+        new CorporatePlanGenerationService(null, null, null, null, null, null, null, null, null, null, null);
 
     @Test
     void baselineScoreWhenNormalizationIsNull() {

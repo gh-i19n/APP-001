@@ -1,10 +1,13 @@
 package org.i19n.eventorch.modules.event.application.extraction.port;
 
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
+
+import java.util.List;
 
 public interface CorporateEventAIPort {
 
@@ -41,6 +44,7 @@ public interface CorporateEventAIPort {
 
     record PlanGenerationPrompt(
         CorporateEventNormalization normalization,
-        CorporateEventClassification classification
+        CorporateEventClassification classification,
+        List<EventCatalogEntry> baselineServices
     ) {}
 }
