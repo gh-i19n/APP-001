@@ -47,6 +47,6 @@ eventorch:
     ai:
       provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER:deterministic}
     deepseek:
-      api-key: ${DEEPSEEK_API_KEY:}
+      api-key: ${DEEPSEEK_API_KEY}
       base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-      model: ${DEEPSEEK_MODEL:deepseek-chat}
+      model: ${DEEPSEEK_MODEL}

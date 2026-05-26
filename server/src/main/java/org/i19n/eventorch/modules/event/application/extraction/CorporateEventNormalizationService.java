@@ -28,7 +28,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
@@ -270,36 +273,148 @@ public class CorporateEventNormalizationService {
         BriefExtractionResult extraction,
         CorporateEventClassification classification
     ) {
-        List<CorporateEventNormalization.MissingFieldItem> missingFields = List.of();
-        if (extraction.eventName() == null || extraction.eventName().isBlank()) {
-            missingFields = List.of(
-                new CorporateEventNormalization.MissingFieldItem(
-                    "eventIdentity.eventName", "PLANNING", "CRITICAL",
-                    "What is the name of this corporate event?"),
-                new CorporateEventNormalization.MissingFieldItem(
-                    "audience.expectedAttendance", "PLANNING", "HIGH",
-                    "How many attendees are expected?"),
-                new CorporateEventNormalization.MissingFieldItem(
-                    "objectives.primaryObjective", "PLANNING", "HIGH",
-                    "What is the primary objective or purpose of this event?"),
-                new CorporateEventNormalization.MissingFieldItem(
-                    "eventIdentity.dates", "PLANNING", "CRITICAL",
-                    "When will this event take place?")
-            );
-        }
-        return new CorporateEventNormalization(
+        log.warn("Normalize stage produced no AI result for brief {} — falling back to "
+            + "deterministic mapping of extracted fields. Check earlier logs for "
+            + "finish_reason=length or parse errors.", brief.getId());
+
+        Map<String, List<String>> byPath = indexExtractionFields(extraction);
+
+        String eventName = firstOrDefault(byPath, "eventIdentity.eventName", extraction.eventName());
+        String hostOrganisation = firstOrDefault(byPath, "eventIdentity.hostOrganisation",
+            extraction.hostOrganisation());
+        List<String> dates = byPath.getOrDefault("eventIdentity.dates", List.of());
+        Integer attendance = parseIntOrNull(firstOrNull(byPath, "audience.expectedAttendance"));
+        Double budgetTotal = parseDoubleOrNull(firstOrNull(byPath, "budget.total"));
+
+        CorporateEventNormalization.EventIdentity identity =
             new CorporateEventNormalization.EventIdentity(
-                extraction.eventName(), extraction.hostOrganisation(),
-                null, null, "CORPORATE_EVENT", null),
-            null,
-            new CorporateEventNormalization.Audience(null, null, null, null, null, null),
-            List.of(),
-            null, null, null, List.of(),
+                eventName, hostOrganisation, dates,
+                firstOrNull(byPath, "eventIdentity.duration"),
+                "CORPORATE_EVENT",
+                firstOrNull(byPath, "eventIdentity.timezone"));
+
+        CorporateEventNormalization.Audience audience =
+            new CorporateEventNormalization.Audience(
+                attendance,
+                attendance == null ? firstOrNull(byPath, "audience.attendanceRange") : null,
+                firstOrNull(byPath, "audience.audienceProfile"),
+                byPath.getOrDefault("audience.audienceSegments", List.of()),
+                null, null);
+
+        CorporateEventNormalization.VenueAndSpaces venue = buildDeterministicVenue(byPath);
+        CorporateEventNormalization.Budget budget = buildDeterministicBudget(byPath, budgetTotal);
+
+        List<CorporateEventNormalization.MissingFieldItem> missingFields =
+            buildDeterministicPlanningGaps(eventName, dates, attendance, venue, budget);
+
+        return new CorporateEventNormalization(
+            identity, null, audience, List.of(), venue, null, budget, List.of(),
             null, null, null, null, null, null, null, null, null, null,
             List.of(), missingFields,
-            List.of("Please provide more details about your corporate event to improve the plan."),
+            missingFields.isEmpty()
+                ? List.of()
+                : List.of("Please provide more details about your corporate event to improve the plan."),
             List.of(), BigDecimal.ZERO
         );
+    }
+
+    private Map<String, List<String>> indexExtractionFields(BriefExtractionResult extraction) {
+        Map<String, List<String>> byPath = new HashMap<>();
+        for (BriefExtractionResult.ExtractedField field : extraction.fields()) {
+            if (field.fieldPath() == null || field.value() == null) continue;
+            byPath.computeIfAbsent(field.fieldPath(), k -> new ArrayList<>()).add(field.value());
+        }
+        return byPath;
+    }
+
+    private String firstOrNull(Map<String, List<String>> byPath, String path) {
+        List<String> values = byPath.get(path);
+        return values == null || values.isEmpty() ? null : values.getFirst();
+    }
+
+    private String firstOrDefault(Map<String, List<String>> byPath, String path, String fallback) {
+        String first = firstOrNull(byPath, path);
+        return first != null ? first : fallback;
+    }
+
+    private Integer parseIntOrNull(String value) {
+        if (value == null) return null;
+        String digits = value.replaceAll("[^0-9-]", "").trim();
+        if (digits.isEmpty() || "-".equals(digits)) return null;
+        try { return Integer.parseInt(digits); }
+        catch (NumberFormatException e) { return null; }
+    }
+
+    private Double parseDoubleOrNull(String value) {
+        if (value == null) return null;
+        String number = value.replaceAll("[^0-9.\\-]", "").trim();
+        if (number.isEmpty() || "-".equals(number) || ".".equals(number)) return null;
+        try { return Double.parseDouble(number); }
+        catch (NumberFormatException e) { return null; }
+    }
+
+    private CorporateEventNormalization.VenueAndSpaces buildDeterministicVenue(
+        Map<String, List<String>> byPath
+    ) {
+        String name = firstOrNull(byPath, "venueAndSpaces.venueName");
+        String address = firstOrNull(byPath, "venueAndSpaces.venueAddress");
+        String city = firstOrNull(byPath, "venueAndSpaces.city");
+        String country = firstOrNull(byPath, "venueAndSpaces.country");
+        String capacity = firstOrNull(byPath, "venueAndSpaces.capacity");
+        if (name == null && address == null && city == null && country == null && capacity == null) {
+            return null;
+        }
+        return new CorporateEventNormalization.VenueAndSpaces(
+            name, address, city, country, List.of(), capacity, false, null);
+    }
+
+    private CorporateEventNormalization.Budget buildDeterministicBudget(
+        Map<String, List<String>> byPath, Double total
+    ) {
+        String currency = firstOrNull(byPath, "budget.currency");
+        String notes = firstOrNull(byPath, "budget.notes");
+        List<String> categories = byPath.getOrDefault("budget.categories", List.of());
+        if (total == null && currency == null && notes == null && categories.isEmpty()) {
+            return null;
+        }
+        return new CorporateEventNormalization.Budget(
+            total, currency, categories, notes, false, null);
+    }
+
+    private List<CorporateEventNormalization.MissingFieldItem> buildDeterministicPlanningGaps(
+        String eventName,
+        List<String> dates,
+        Integer attendance,
+        CorporateEventNormalization.VenueAndSpaces venue,
+        CorporateEventNormalization.Budget budget
+    ) {
+        List<CorporateEventNormalization.MissingFieldItem> gaps = new ArrayList<>();
+        if (eventName == null || eventName.isBlank()) {
+            gaps.add(new CorporateEventNormalization.MissingFieldItem(
+                "eventIdentity.eventName", "PLANNING", "CRITICAL",
+                "What is the name of this corporate event?"));
+        }
+        if (dates.isEmpty()) {
+            gaps.add(new CorporateEventNormalization.MissingFieldItem(
+                "eventIdentity.dates", "PLANNING", "CRITICAL",
+                "When will this event take place?"));
+        }
+        if (attendance == null) {
+            gaps.add(new CorporateEventNormalization.MissingFieldItem(
+                "audience.expectedAttendance", "PLANNING", "HIGH",
+                "How many attendees are expected?"));
+        }
+        if (venue == null || venue.venueName() == null) {
+            gaps.add(new CorporateEventNormalization.MissingFieldItem(
+                "venueAndSpaces.venueName", "PLANNING", "HIGH",
+                "Where will the event take place?"));
+        }
+        if (budget == null || budget.total() == null) {
+            gaps.add(new CorporateEventNormalization.MissingFieldItem(
+                "budget.total", "PLANNING", "HIGH",
+                "What is the planning budget for this event?"));
+        }
+        return List.copyOf(gaps);
     }
 
     private PhaseScope parsePhase(String phase) {

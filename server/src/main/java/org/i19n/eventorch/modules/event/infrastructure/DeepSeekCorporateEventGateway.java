@@ -25,9 +25,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+@Slf4j
 @Component
 @ConditionalOnProperty(name = "eventorch.plan-agent.ai.provider", havingValue = "deepseek")
-@Slf4j
 public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -35,13 +35,14 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         .connectTimeout(Duration.ofSeconds(5))
         .build();
 
-    @Value("${eventorch.plan-agent.deepseek.api-key:}")
+    @Value("${eventorch.plan-agent.deepseek.api-key}")
     private String apiKey;
 
-    @Value("${eventorch.plan-agent.deepseek.base-url:https://api.deepseek.com}")
+
+    @Value("${eventorch.plan-agent.deepseek.base-url}")
     private String baseUrl;
 
-    @Value("${eventorch.plan-agent.deepseek.model:deepseek-chat}")
+    @Value("${eventorch.plan-agent.deepseek.model}")
     private String model;
 
     @Override
@@ -61,7 +62,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             return BriefExtractionResult.empty();
         }
         try {
-            String content = sendRequest(prompt.rawBrief(), extractionSystemPrompt(), 0.2);
+            String content = sendRequest(prompt.rawBrief(), extractionSystemPrompt(), 0.2, 16384);
             if (content == null || content.isBlank()) return BriefExtractionResult.empty();
             return parseExtraction(content);
         } catch (Exception e) {
@@ -78,7 +79,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
         try {
             String briefJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(briefJson, classificationSystemPrompt(), 0.2);
+            String content = sendRequest(briefJson, classificationSystemPrompt(), 0.2, 4096);
             if (content == null || content.isBlank()) return CorporateEventClassification.empty();
             return parseClassification(content);
         } catch (Exception e) {
@@ -95,7 +96,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
         try {
             String briefJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(briefJson, normalizationSystemPrompt(), 0.2);
+            String content = sendRequest(briefJson, normalizationSystemPrompt(), 0.2, 16384);
             if (content == null || content.isBlank()) return CorporateEventNormalization.empty();
             return parseNormalization(content);
         } catch (Exception e) {
@@ -112,7 +113,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(inputJson, missingFieldSystemPrompt(), 0.2);
+            String content = sendRequest(inputJson, missingFieldSystemPrompt(), 0.2, 4096);
             if (content == null || content.isBlank()) return MissingFieldDetection.empty();
             return parseMissingFields(content);
         } catch (Exception e) {
@@ -129,7 +130,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(inputJson, planGenerationSystemPrompt(), 0.3);
+            String content = sendRequest(inputJson, planGenerationSystemPrompt(), 0.3, 16384);
             if (content == null || content.isBlank()) return PlanningPlanGeneration.empty();
             return parsePlanGeneration(content);
         } catch (Exception e) {
@@ -139,7 +140,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
     }
 
     private String sendRequest(String userContent, String systemPrompt,
-                               double temperature) throws IOException, InterruptedException {
+                               double temperature, int maxTokens)
+            throws IOException, InterruptedException {
         DeepSeekRequest request = new DeepSeekRequest(
             model,
             List.of(
@@ -147,12 +149,13 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
                 new DeepSeekMessage("user", userContent)
             ),
             new ResponseFormat("json_object"),
-            temperature
+            temperature,
+            maxTokens
         );
         String body = objectMapper.writeValueAsString(request);
         HttpRequest httpRequest = HttpRequest.newBuilder()
             .uri(URI.create(baseUrl + "/chat/completions"))
-            .timeout(Duration.ofSeconds(30))
+            .timeout(Duration.ofSeconds(90))
             .header("Authorization", "Bearer " + apiKey)
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -165,6 +168,11 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
         DeepSeekResponse deepSeekResponse = objectMapper.readValue(
             response.body(), DeepSeekResponse.class);
+        String finishReason = deepSeekResponse.finishReason();
+        if ("length".equals(finishReason)) {
+            log.warn("DeepSeek response was truncated (finish_reason=length). "
+                + "Increase max_tokens for this operation.");
+        }
         return deepSeekResponse.firstContent();
     }
 
@@ -1372,7 +1380,9 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         List<DeepSeekMessage> messages,
         @JsonProperty("response_format")
         ResponseFormat responseFormat,
-        double temperature
+        double temperature,
+        @JsonProperty("max_tokens")
+        int maxTokens
     ) {}
 
     private record DeepSeekMessage(String role, String content) {}
@@ -1386,7 +1396,14 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             }
             return choices.getFirst().message().content();
         }
+
+        private String finishReason() {
+            if (choices == null || choices.isEmpty()) return null;
+            return choices.getFirst().finishReason();
+        }
     }
 
-    private record Choice(DeepSeekMessage message) {}
+    private record Choice(DeepSeekMessage message,
+                          @JsonProperty("finish_reason")
+                          String finishReason) {}
 }

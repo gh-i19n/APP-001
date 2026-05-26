@@ -73,7 +73,7 @@ function Objectives({ data }: { readonly data: EventorchData }) {
     <ol className="grid border-t border-b border-rule m-0 p-0">
       {data.objectives.map((objective, index) => (
         <li className="grid grid-cols-[54px_minmax(0,1fr)_minmax(150px,0.34fr)] gap-[18px] items-start py-4 border-t border-rule first:border-t-0" key={`${objective.text}-${index}`}>
-          <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">0{index + 1}</span>
+          <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">1.{index + 1}</span>
           <span className="text-[15px] leading-[1.5] text-ink-2">{objective.text}</span>
           <span className="font-serif text-[15px] text-accent text-right">{objective.metric ?? 'Snapshot'}</span>
         </li>
