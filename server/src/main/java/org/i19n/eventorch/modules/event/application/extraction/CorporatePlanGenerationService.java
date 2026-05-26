@@ -94,6 +94,9 @@ public class CorporatePlanGenerationService {
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
+        // Catalog-synthesised services carry raw slugs; re-normalize to canonicalize
+        // their service IDs and resolve workstreamId against the plan's workstream identities.
+        generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
 
         persistWorkstreams(planId, generatedPlan.workstreams());
         persistServiceRequirements(planId, generatedPlan.effectiveServices());

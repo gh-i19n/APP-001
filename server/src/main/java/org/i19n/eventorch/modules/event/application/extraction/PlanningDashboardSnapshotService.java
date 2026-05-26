@@ -296,9 +296,10 @@ public class PlanningDashboardSnapshotService {
         List<ServiceRequirement> planServices,
         List<RiskItem> planRisks
     ) {
+        String wsCode = workstream.getWorkstreamCode();
+        String wsCodeBare = stripWorkstreamPrefix(wsCode);
         List<ServiceRequirement> wsServices = planServices.stream()
-            .filter(s -> workstream.getWorkstreamCode() != null
-                && workstream.getWorkstreamCode().equals(s.getWorkstreamId()))
+            .filter(s -> workstreamMatches(wsCode, wsCodeBare, s.getWorkstreamId()))
             .toList();
         Set<UUID> wsServiceIds = wsServices.stream()
             .map(ServiceRequirement::getId).collect(Collectors.toSet());
@@ -333,6 +334,18 @@ public class PlanningDashboardSnapshotService {
     private UUID safeUuid(String value) {
         try { return UUID.fromString(value); }
         catch (IllegalArgumentException e) { return null; }
+    }
+
+    private static String stripWorkstreamPrefix(String value) {
+        if (value == null) return null;
+        return value.startsWith("workstream-") ? value.substring("workstream-".length()) : value;
+    }
+
+    private static boolean workstreamMatches(String wsCode, String wsCodeBare, String serviceWorkstreamId) {
+        if (wsCode == null || serviceWorkstreamId == null) return false;
+        if (wsCode.equals(serviceWorkstreamId)) return true;
+        String bare = stripWorkstreamPrefix(serviceWorkstreamId);
+        return wsCodeBare != null && wsCodeBare.equals(bare);
     }
 
     private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(ServiceRequirement service) {

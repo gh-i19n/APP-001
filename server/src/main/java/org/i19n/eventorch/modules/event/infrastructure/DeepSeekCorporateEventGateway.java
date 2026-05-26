@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
 import lombok.extern.slf4j.Slf4j;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
@@ -11,6 +12,7 @@ import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEve
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,7 +32,9 @@ import java.util.List;
 @ConditionalOnProperty(name = "eventorch.plan-agent.ai.provider", havingValue = "deepseek")
 public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
-    private final ObjectMapper objectMapper = JsonMapper.builder().build();
+    private final ObjectMapper objectMapper = JsonMapper.builder()
+        .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
+        .build();
     private final HttpClient httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
         .build();
@@ -139,16 +143,82 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
     }
 
+    private static final int MAX_CONTINUATIONS = 3;
+    private static final String CONTINUE_INSTRUCTION =
+        "Your previous JSON response was truncated. Continue the JSON from exactly where "
+        + "you stopped. CRITICAL FORMATTING RULES:\n"
+        + "1. Output raw JSON characters only. NO markdown. NO code fences (no backticks, "
+        + "no ```json, no ```).\n"
+        + "2. NO preamble, NO explanation, NO 'Here is the continuation:'.\n"
+        + "3. Your first character MUST be the next valid JSON character following your "
+        + "previous output (e.g. a comma, a quote, a closing brace, or a continuation of "
+        + "an unfinished string).\n"
+        + "4. Do NOT repeat any prior content.\n"
+        + "5. The concatenation of your previous output and this continuation must parse "
+        + "as a single valid JSON object.";
+
     private String sendRequest(String userContent, String systemPrompt,
                                double temperature, int maxTokens)
             throws IOException, InterruptedException {
+        List<DeepSeekMessage> messages = new ArrayList<>();
+        messages.add(new DeepSeekMessage("system", systemPrompt));
+        messages.add(new DeepSeekMessage("user", userContent));
+
+        StringBuilder aggregated = new StringBuilder();
+        for (int attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
+            ResponseFormat responseFormat = attempt == 0
+                ? new ResponseFormat("json_object") : null;
+            DeepSeekResponse response = postChat(messages, temperature, maxTokens, responseFormat);
+            if (response == null) {
+                return aggregated.length() == 0 ? null : aggregated.toString();
+            }
+            String chunk = response.firstContent();
+            if (chunk != null) {
+                if (attempt > 0) chunk = sanitizeContinuationChunk(chunk);
+                aggregated.append(chunk);
+            }
+            if (!"length".equals(response.finishReason())) {
+                return aggregated.toString();
+            }
+            if (attempt == MAX_CONTINUATIONS) {
+                log.warn("DeepSeek response still truncated after {} continuations; "
+                    + "returning best-effort partial of {} chars.",
+                    MAX_CONTINUATIONS, aggregated.length());
+                return aggregated.toString();
+            }
+            log.info("DeepSeek response truncated (attempt {}); requesting continuation.",
+                attempt + 1);
+            messages.add(new DeepSeekMessage("assistant", chunk == null ? "" : chunk));
+            messages.add(new DeepSeekMessage("user", CONTINUE_INSTRUCTION));
+        }
+        return aggregated.toString();
+    }
+
+    /**
+     * Strip markdown code fences and obvious preamble from a continuation chunk.
+     * Continuations are sent without response_format=json_object, so the model may
+     * wrap output in ```json ... ``` despite the prompt forbidding it.
+     */
+    private static String sanitizeContinuationChunk(String chunk) {
+        if (chunk == null || chunk.isEmpty()) return chunk;
+        String s = chunk;
+        // Remove fenced-block markers anywhere: ```json, ```, ` (single backticks too).
+        s = s.replaceAll("```[a-zA-Z0-9_-]*", "");
+        s = s.replace("```", "");
+        // Drop any leading prose before the first JSON-meaningful char.
+        int i = 0;
+        while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        return s.substring(i);
+    }
+
+    private DeepSeekResponse postChat(List<DeepSeekMessage> messages,
+                                      double temperature, int maxTokens,
+                                      ResponseFormat responseFormat)
+            throws IOException, InterruptedException {
         DeepSeekRequest request = new DeepSeekRequest(
             model,
-            List.of(
-                new DeepSeekMessage("system", systemPrompt),
-                new DeepSeekMessage("user", userContent)
-            ),
-            new ResponseFormat("json_object"),
+            messages,
+            responseFormat,
             temperature,
             maxTokens
         );
@@ -166,14 +236,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             log.warn("DeepSeek corporate gateway returned status={}", response.statusCode());
             return null;
         }
-        DeepSeekResponse deepSeekResponse = objectMapper.readValue(
-            response.body(), DeepSeekResponse.class);
-        String finishReason = deepSeekResponse.finishReason();
-        if ("length".equals(finishReason)) {
-            log.warn("DeepSeek response was truncated (finish_reason=length). "
-                + "Increase max_tokens for this operation.");
-        }
-        return deepSeekResponse.firstContent();
+        return objectMapper.readValue(response.body(), DeepSeekResponse.class);
     }
 
     // ---- extraction system prompt ----
@@ -381,183 +444,135 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private String planGenerationSystemPrompt() {
         return """
-            You are Eventorch's corporate event plan generator. Using the normalized schema and
-            classification, produce a complete Planning Phase plan. Return only valid JSON.
+            You are Eventorch's corporate event plan generator. Return ONLY valid JSON.
 
-            CRITICAL: The normalized schema input contains an "objectives" field with the
-            event's actual stated goals (primaryObjective, secondaryObjectives, kpis,
-            successCriteria). You MUST derive the plan's objectives array from these.
-            Do NOT invent generic objectives. If the normalization has a primaryObjective,
-            use it as the first element of the objectives array and add secondaryObjectives
-            as additional elements. Only fall back to derived objectives if the normalization
-            has no objectives at all.
+            ## Output budget
+            Your output MUST stay small. The catalog already provides full service
+            definitions; your job is to add the brief-specific layer on top of it.
+            Emit ONLY the fields described below. Do NOT re-emit catalog defaults.
+            Do NOT include markdown, no code fences, no commentary.
 
-            Return a JSON object with:
-            - eventSummary: string (2-3 sentence executive summary)
-            - objectives: array of strings (DERIVED FROM normalization.objectives — see above)
-            - audienceProfile: string
-            - planningAssumptions: array of { assumption, basis }
-            - workstreams: array of {
-                id, name, description, ownerRole, priority (LOW|MEDIUM|HIGH|CRITICAL),
-                serviceIds: array of service ids, tasks: array of strings
+            ## Objectives derivation (CRITICAL)
+            The user message normalization contains an `objectives` field with the
+            event's actual stated goals. DERIVE the plan's `objectives` array from
+            normalization.objectives.primaryObjective + secondaryObjectives. Do NOT
+            invent generic objectives.
+
+            ## Required top-level JSON shape
+
+            {
+              "eventSummary": "2-3 sentence executive summary",
+              "objectives": ["..."],
+              "audienceProfile": "short string",
+              "planningAssumptions": [{ "assumption": "...", "basis": "..." }],
+              "workstreams": [
+                { "id": "<slug from requiredWorkstreams>", "name": "...",
+                  "description": "...", "ownerRole": "...",
+                  "priority": "LOW|MEDIUM|HIGH|CRITICAL" }
+              ],
+              "services": [ /* see Services rules — usually small or empty */ ],
+              "dependencies": [
+                { "id": "...", "fromType": "SERVICE|WORKSTREAM", "fromId": "<slug>",
+                  "toType": "SERVICE|WORKSTREAM", "toId": "<slug>",
+                  "type": "FS|SS|FF|SF",
+                  "criticality": "LOW|MEDIUM|HIGH|CRITICAL",
+                  "reason": "...", "phase": "PLANNING|COORDINATION|EXECUTION" }
+              ],
+              "risks": [
+                { "id": "...", "risk": "...",
+                  "likelihood": "LOW|MEDIUM|HIGH|CRITICAL",
+                  "impact": "LOW|MEDIUM|HIGH|CRITICAL",
+                  "mitigation": "...", "linkedServiceIds": ["<slug>"] }
+              ],
+              "missingInformationReport": ["..."],
+              "plannerQuestions": ["..."],
+              "readinessScores": {
+                "planning":     { "score": 0-100, "status": "READY|READY_WITH_MINOR_GAPS|PARTIALLY_READY|NOT_READY|BLOCKED", "missingCriticalFields": [] },
+                "coordination": { "score": 0-100, "status": "...", "missingCriticalFields": [] },
+                "execution":    { "score": 0-100, "status": "...", "missingCriticalFields": [] }
               }
-            - services: array of structured Planning Phase service capability objects:
-              {
-                id, serviceName,
-                category (VENUE_AND_SPACE|PROGRAMME_AND_CONTENT|SPEAKER_MANAGEMENT|
-                  REGISTRATION_AND_DELEGATE_MANAGEMENT|CATERING_AND_HOSPITALITY|
-                  ACCOMMODATION|TRANSPORT_AND_LOGISTICS|AV_AND_PRODUCTION|
-                  EVENT_TECHNOLOGY|BRANDING_AND_SIGNAGE|COMMUNICATIONS_AND_MARKETING|
-                  SECURITY_AND_ACCESS_CONTROL|ACCESSIBILITY_AND_INCLUSION|
-                  SUSTAINABILITY_AND_ESG|LEGAL_COMPLIANCE_AND_INSURANCE|
-                  AWARDS_AND_ENTERTAINMENT|MEDIA_PHOTO_VIDEO|FINANCE_AND_PROCUREMENT|
-                  GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT|OTHER),
-                status (IDENTIFIED|REQUIRED|OPTIONAL|NOT_APPLICABLE|SCOPED|VALIDATED|
-                  READY_FOR_COORDINATION|MISSING|NEEDS_REVIEW),
-                priority (LOW|MEDIUM|HIGH|CRITICAL),
-                requiredPhase (PLANNING|COORDINATION|EXECUTION),
-                timing (PRE_EVENT|EVENT_DAY|HYBRID|POST_EVENT),
-                description,
-                source: {
-                  derivedFromBrief, sourceSection, sourceText, confidence,
-                  isInferred, inferenceReason, needsHumanReview
-                },
-                owner: { ownerRole, stakeholderId, ownerName, responsibleTeam },
-                provider: {
-                  providerKnown, providerName, providerType
-                  (INTERNAL_TEAM|VENUE_IN_HOUSE|PREFERRED_SUPPLIER|EXTERNAL_SUPPLIER|UNKNOWN),
-                  contractStatus (UNKNOWN|NOT_REQUIRED|NOT_STARTED|IN_PROGRESS|SIGNED|NEEDS_REVIEW),
-                  contactName, contactEmail, needsHumanReview
-                },
-                scope: { known: string[], unknown: string[], excluded: string[], openQuestions: string[] },
-                requirements: array of {
-                  id, type (CAPACITY|TECHNICAL|ACCESSIBILITY|DIETARY|COMPLIANCE|
-                    SUSTAINABILITY|STAFFING|SPACE|TIMING|BRAND|SECURITY|OTHER),
-                  description, source, priority, needsHumanReview
-                },
-                deliverables: array of {
-                  id, serviceId, name, description, dueDate, status, phase, dependsOn: string[]
-                },
-                timingDetails: {
-                  planningStartDate, requiredByDate,
-                  executionWindow: { start, end },
-                  milestones: [{ id, name, dueDate, status }]
-                },
-                serviceDependencies: {
-                  dependsOn: [{ serviceId, dependencyType, criticality, reason }],
-                  blocks: [{ serviceId, dependencyType, criticality, reason }]
-                },
-                constraints: [{ id, type, description, severity }],
-                riskIds: string[], budgetLineIds: string[], programmeItemIds: string[],
-                missingFieldIds: string[],
-                coordinationRules: [{ id, rule, severity, phase }],
-                readiness: { planning, coordination, execution, missingFields: string[] },
-                lifecycle: { currentPhase, currentStatus, allowedNextStatuses: string[] },
-                workstreamId
-              }
-            - requiredServices: same array as services for backwards compatibility
-            - budgetStructure: {
-                totalBudget, currency,
-                lines: [{ id, category, estimatedCost, notes, serviceIds: string[] }]
-              }
-            - programmeStructure: {
-                format, duration,
-                sessions: [{ id, title, startTime, endTime, type, lead, requiredServiceIds: string[] }]
-              }
-            - stakeholders: array of {
-                id, role, name, organisation, involvement, isDecisionMaker, ownsServiceIds: string[]
-              }
-            - dependencies: array of {
-                id, fromType, fromId, fromNode, toType, toId, toNode,
-                type (FS|SS|FF|SF), criticality (LOW|MEDIUM|HIGH|CRITICAL), reason, phase
-              }
-            - risks: array of {
-                id, risk, likelihood (LOW|MEDIUM|HIGH|CRITICAL),
-                impact (LOW|MEDIUM|HIGH|CRITICAL), mitigation, linkedServiceIds: string[]
-              }
-            - communications: { internalStrategy, channels[], frequency }
-            - sustainability: { hasSustainabilityPolicy, initiatives[] }
-            - missingInformationReport: array of strings
-            - plannerQuestions: array of strings
-            - readinessScores: {
-                planning: { score (0-100), status, missingCriticalFields[] },
-                coordination: { score (0-100), status, missingCriticalFields[] },
-                execution: { score (0-100), status, missingCriticalFields[] }
-              }
+            }
 
-            Status values: READY | READY_WITH_MINOR_GAPS | PARTIALLY_READY | NOT_READY | BLOCKED
+            ## Workstreams — KEEP MINIMAL
+            For each entry in user-message `requiredWorkstreams`, emit one workstream
+            with `id = slug`, `name = displayName`. Add a workstream NOT in the list
+            ONLY if the brief explicitly demands a workstream the catalog doesn't have.
 
-            Rules:
-            - Do NOT generate execution manuals or onsite command features.
-            - Focus on Planning Phase deliverables only.
-            - Workstreams should match the corporate event subtype.
-            - Include subtype-specific workstreams where applicable.
-            - Only mark the plan as PLANNING ready if the minimum required fields are present.
-            - Coordination and execution scores should reflect that those phases are not yet complete.
-            - Never invent vendor names or assign real suppliers unless explicitly stated in the brief.
-            - If a provider is not explicitly named, set providerKnown=false, providerType=UNKNOWN,
-              contractStatus=UNKNOWN, and leave providerName/contact fields null.
-            - Only use contractStatus=SIGNED when the brief explicitly says the contract is signed
-              or the supplier is contracted; otherwise use UNKNOWN, NOT_STARTED, IN_PROGRESS, or NEEDS_REVIEW.
-            - Every inferred service must have source.isInferred=true and source.needsHumanReview=true.
-            - All service ids must be stable slug-like ids and every relationship id must reference
-              an existing service, workstream, risk, budget line, programme item, stakeholder, or missing field.
+            ## Services — EMIT ONLY DELTAS
+            The catalog will auto-create every service in `requiredServices` with sane
+            defaults. DO NOT re-emit a catalog service unless you have brief-specific
+            data to attach. There are TWO cases where you should emit a service object:
 
-            Service timing — analyse each service and choose ONE timing value
-            based on WHEN the actual service activity occurs relative to the
-            event day (this is independent of requiredPhase, which describes
-            the lifecycle phase a service must be ready by):
+            (A) BRIEF-GROUNDED CATALOG SERVICE — the brief explicitly mentions or
+                grounds this catalog service. Emit ONLY:
+                {
+                  "id": "<exact catalog slug>",
+                  "workstreamId": "<catalog workstreamSlug>",
+                  "description": "1-2 sentence brief-grounded description",
+                  "source": {
+                    "derivedFromBrief": true,
+                    "sourceSection": "<section name>",
+                    "sourceText": "<short quote from brief>",
+                    "confidence": 0.0-1.0,
+                    "isInferred": false,
+                    "needsHumanReview": false
+                  }
+                }
+                Optionally include `provider`, `requirements`, or `scope` ONLY when
+                the brief explicitly provides that information.
 
-            - PRE_EVENT: the service is fully completed before the event day.
-              Examples: registration platform setup, branding & print production,
-              insurance binding, invitations, ticketing platform configuration,
-              marketing campaigns, supplier procurement, contracts.
+            (B) NOT-APPLICABLE CATALOG SERVICE — the brief explicitly says this
+                catalog service does not apply. Emit:
+                { "id": "<slug>", "status": "NOT_APPLICABLE",
+                  "source": { "derivedFromBrief": true,
+                    "sourceText": "<quote>", "needsHumanReview": false } }
 
-            - EVENT_DAY: the service activity happens only on the event day(s).
-              Examples: catering service, on-site security, event-day
-              photography, live entertainment, on-site registration desk,
-              live AV operation, on-stage management.
+            (C) EXTRA SERVICE — the brief explicitly names a service that is NOT in
+                the catalog. Emit a full minimal record:
+                {
+                  "id": "<slug>", "serviceName": "...",
+                  "category": "<enum>", "workstreamId": "<existing workstream slug>",
+                  "description": "...",
+                  "source": { "derivedFromBrief": true,
+                    "sourceText": "<quote>", "needsHumanReview": false }
+                }
 
-            - HYBRID: the service has substantial work both before and on the
-              event day. Examples: venue (booked pre-event, used on the day),
-              AV production (rigged pre-event, operated on the day), speaker
-              management (briefings before, presentations on the day),
-              accommodation (booked before, occupied around the event).
+            DO NOT emit catalog services that the brief does not mention. They will
+            be auto-synthesized. The `services` array MAY be empty or contain only
+            a handful of entries — this is correct.
 
-            - POST_EVENT: the service activity happens after the event ends.
-              Examples: post-event surveys, sustainability/ESG reporting,
-              attendee thank-you communications, financial reconciliation,
-              video editing & content distribution, debrief sessions.
+            ## Provider rules (when emitting `provider`)
+            - If brief does not name a supplier: providerKnown=false,
+              providerType=UNKNOWN, contractStatus=UNKNOWN.
+            - Use contractStatus=SIGNED ONLY when the brief explicitly says the
+              supplier is contracted.
 
-            Rules for timing:
-            - Every requiredServices entry MUST include timing.
-            - Pick the timing that matches when the service is actually
-              delivered, not when it is procured or planned.
-            - When in doubt between PRE_EVENT and HYBRID, pick HYBRID only if
-              there is meaningful on-the-day operational activity.
-            - Default to PRE_EVENT only if the service is purely a setup
-               activity completed before the event day.
+            ## Category enum (only used when emitting EXTRA services)
+            VENUE_AND_SPACE | PROGRAMME_AND_CONTENT | SPEAKER_MANAGEMENT |
+            REGISTRATION_AND_DELEGATE_MANAGEMENT | CATERING_AND_HOSPITALITY |
+            ACCOMMODATION | TRANSPORT_AND_LOGISTICS | AV_AND_PRODUCTION |
+            EVENT_TECHNOLOGY | BRANDING_AND_SIGNAGE | COMMUNICATIONS_AND_MARKETING |
+            SECURITY_AND_ACCESS_CONTROL | ACCESSIBILITY_AND_INCLUSION |
+            SUSTAINABILITY_AND_ESG | LEGAL_COMPLIANCE_AND_INSURANCE |
+            AWARDS_AND_ENTERTAINMENT | MEDIA_PHOTO_VIDEO | FINANCE_AND_PROCUREMENT |
+            GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT | OTHER
 
-            Required catalog services:
-            - The user message includes a `requiredServices` array. For EVERY entry,
-              produce a service in the response with `id` equal to the entry's `slug`,
-              `serviceName` equal to its `displayName`, `category` equal to its
-              `category`, and `workstreamId` equal to its `workstreamSlug`.
-            - Fill in `description`, `requirements`, `deliverables`, `provider`, `scope`,
-              and `source` from the brief. If the brief does not mention the service,
-              set `source.derivedFromBrief = false` and `source.isInferred = true`.
-            - Mark a required service `NOT_APPLICABLE` only when the brief explicitly
-              states it does not apply.
-            - You may ADD services beyond `requiredServices` only when the brief
-              explicitly names them. For every extra service, set
-              `source.derivedFromBrief = true` and provide non-empty `source.sourceText`
-              quoting the brief.
+            ## Dependencies — only critical ones
+            Emit dependencies ONLY for relationships that the brief grounds OR that
+            are obvious blockers (e.g. venue must be booked before catering quotes).
+            Reference services by their catalog slug. Cap at ~10 entries.
 
-            Required catalog workstreams:
-            - The user message includes a `requiredWorkstreams` array. Produce a
-              workstream in the response for every entry, using the slug as `id` and
-              the displayName as `name`. You may add additional workstreams only if
-              the brief explicitly demands them.
+            ## Risks — only brief-specific
+            The catalog provides default risks. Emit risks ONLY for brief-specific
+            risks not already in the catalog. Cap at ~5 entries.
+
+            ## Forbidden
+            - Do NOT emit `budgetStructure`, `programmeStructure`, `stakeholders`,
+              `communications`, or `sustainability` unless the brief explicitly
+              grounds them. These are optional and may be omitted entirely.
+            - Do NOT emit execution-phase content, onsite manuals, or runbooks.
+            - Do NOT invent vendor names or stakeholder identities.
+            - Do NOT include markdown, code fences, or any non-JSON characters.
             """;
     }
 
@@ -1396,6 +1411,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     // ---- inner records ----
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private record DeepSeekRequest(
         String model,
         List<DeepSeekMessage> messages,
