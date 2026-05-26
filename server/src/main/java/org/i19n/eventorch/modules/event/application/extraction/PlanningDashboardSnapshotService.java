@@ -13,8 +13,10 @@ import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.domain.planning.Workstream;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.DependencyEdgeRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
@@ -49,6 +51,7 @@ public class PlanningDashboardSnapshotService {
     private final MissingFieldRepository missingFieldRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final CorporatePlanGenerationService planGenerationService;
+    private final EventRepository eventRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -67,6 +70,8 @@ public class PlanningDashboardSnapshotService {
 
     private PlanningDashboardSnapshotResponse buildSnapshot(CorporateEventPlan plan) {
         UUID planId = plan.getId();
+        UUID eventId = plan.getEventId();
+        Event event = eventId != null ? eventRepository.findById(eventId).orElse(null) : null;
         PlanningPlanGeneration generatedPlan = planGenerationService.getPlan(planId);
         List<Workstream> workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
         List<ServiceRequirement> services =
@@ -86,7 +91,7 @@ public class PlanningDashboardSnapshotService {
         return new PlanningDashboardSnapshotResponse(
             new PlanningDashboardSnapshotResponse.PlanOverview(
                 plan.getId(),
-                plan.getEventId(),
+                eventId,
                 plan.getBriefId(),
                 plan.getEventName(),
                 plan.getCategory(),
@@ -95,6 +100,12 @@ public class PlanningDashboardSnapshotService {
                 generatedPlan != null ? generatedPlan.eventSummary() : null,
                 generatedPlan != null ? generatedPlan.objectives() : List.of(),
                 generatedPlan != null ? generatedPlan.audienceProfile() : null,
+                event != null ? event.getVenueName() : null,
+                event != null ? event.getVenueAddress() : null,
+                event != null ? event.getStartDate() : null,
+                event != null ? event.getEndDate() : null,
+                event != null ? event.getAttendeeCount() : null,
+                event != null ? event.getPlanningBudget() : null,
                 plan.getCreatedAt(),
                 plan.getUpdatedAt(),
                 plan.getApprovedAt()

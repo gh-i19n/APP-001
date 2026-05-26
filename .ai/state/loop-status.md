@@ -1,18 +1,19 @@
 # Current Loop Status
 
-**Current Loop**: frontend-redesign
-**Feature**: Client redesign from `docs/design-example`
-**Current Phase**: Done
-**Started**: 2026-05-25T16:02:22+01:00
+**Current Loop**: missing-field-suggestion-badge
+**Feature**: Missing-field suggestion badge
+**Current Phase**: Complete
+**Started**: 2026-05-26T08:02:42+01:00
+**Completed**: 2026-05-26T08:12:46+01:00
 
-**Blocking Issues**: None currently. Existing dirty planning/service-requirement edits are present and must not be reverted.
+**Blocking Issues**: None currently.
 
 **Phase Gates:**
-- [x] Phase 0: Load memory/state and relevant blackbox frontend context
-- [x] Phase 1: Inspect design example and current client route/layout structure
-- [x] Phase 2: Plan scoped frontend refactor preserving `/events` and service graph
-- [x] Phase 3: Implement root brief page and dashboard layout redesign
-- [x] Phase 4: Verify and update state
+- [x] Phase 0: Load shared memory/state
+- [x] Phase 1: Understand current rail/plan-page missing-field rendering
+- [x] Phase 2: Align reusable UI component placement
+- [x] Phase 3: Implement rotating suggestion badge
+- [x] Phase 4: Verify frontend lint/typecheck
+- [x] Phase 5: Update state
 
-**Next Step**: Await user review/QA feedback. Latest correction completed:
-auth redesign now follows dark-mode Eventorch tokens.
+**Next Step**: None for this frontend refactor.

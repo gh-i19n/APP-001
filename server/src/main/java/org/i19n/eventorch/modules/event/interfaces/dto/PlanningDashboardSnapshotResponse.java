@@ -12,7 +12,9 @@ import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,6 +41,12 @@ public record PlanningDashboardSnapshotResponse(
         String eventSummary,
         List<String> objectives,
         String audienceProfile,
+        String venueName,
+        String venueAddress,
+        LocalDate startDate,
+        LocalDate endDate,
+        Integer attendeeCount,
+        BigDecimal planningBudget,
         Instant createdAt,
         Instant updatedAt,
         Instant approvedAt

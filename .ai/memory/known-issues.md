@@ -9,6 +9,14 @@ Format:
 
 ---
 
+- **Issue**: Flyway checksum mismatch recurred when an already-applied planning migration was edited after local database application.
+- **Impact**: Spring Boot startup failed during Flyway validation before Hibernate initialized. V19 was applied in the local database with checksum `-1176081516`, while the edited local file resolved to `1327454596`.
+- **Workaround**: Restore the applied migration bytes and place follow-up schema changes in the next versioned migration. Do not use `flyway repair` as a code fix unless the operator explicitly chooses to repair a local-only database.
+- **Mitigation Plan**: Resolved on 2026-05-26 by restoring V19 to the applied checksum and adding `V20__plan_patch_application_metadata.sql` for `plan_patch.failure_reason` and `plan_patch.updated_at`.
+- **Date**: 2026-05-26
+
+---
+
 - **Issue**: Plan Agent document-style brief extraction dropped labeled event names and missed budget/attendance ranges from professional briefs.
 - **Impact**: A pasted event brief containing explicit `EVENT NAME`, budget, and attendance sections could still produce a generic event name or repeated missing-field prompts, making the agent appear to hallucinate.
 - **Workaround**: Use deterministic label/value parsing for structured brief text before conversational fallback extraction.

@@ -63,8 +63,16 @@ function formatBudget(amount: number | null): string | null {
   }).format(amount);
 }
 
-function computeDaysToGo(dateRange: string | null | undefined): number | null {
-  if (!dateRange) return null;
+function computeDaysToGo(startDate: string | null | undefined): number | null {
+  if (!startDate) return null;
+  const start = new Date(startDate + 'T00:00:00Z');
+  const now = new Date();
+  const diff = start.getTime() - now.getTime();
+  if (diff <= 0) return null;
+  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+}
+
+function computeDaysToGoLegacy(dateRange: string): number | null {
   const parts = dateRange.match(/([A-Z][a-z]+ \d{1,2}, \d{4})/);
   if (!parts) return null;
   const start = new Date(parts[0]);
@@ -72,6 +80,20 @@ function computeDaysToGo(dateRange: string | null | undefined): number | null {
   const diff = start.getTime() - now.getTime();
   if (diff <= 0) return null;
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
+}
+
+function formatDateRange(startDate: string | null | undefined, endDate: string | null | undefined): string | null {
+  if (!startDate && !endDate) return null;
+  const fmt = (d: string) =>
+    new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(d + 'T00:00:00Z'));
+  if (startDate && endDate && startDate !== endDate) return `${fmt(startDate)} - ${fmt(endDate)}`;
+  return fmt(startDate ?? endDate ?? '');
+}
+
+function buildVenueDisplay(venueName: string | null | undefined, venueAddress: string | null | undefined): string | null {
+  if (!venueName && !venueAddress) return null;
+  return venueName ?? venueAddress ?? null;
 }
 
 function serviceTone(service: PlanningServiceNode): EventorchTone {
@@ -253,21 +275,21 @@ function buildData(
         : categoryLabel,
       code: snapshot.overview.eventId?.slice(0, 8).toUpperCase()
         ?? snapshot.overview.planId.slice(0, 8).toUpperCase(),
-      venue: blueprint?.venue && !blueprint.fallbackFields.includes('venue')
-        ? blueprint.venue
-        : null,
-      dates: blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange')
-        ? blueprint.dateRange
-        : null,
-      daysToGo: blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange')
-        ? computeDaysToGo(blueprint.dateRange)
-        : null,
-      attendees: blueprint?.expectedAttendance && !blueprint.fallbackFields.includes('expectedAttendance')
-        ? blueprint.expectedAttendance
-        : null,
-      budgetLabel: blueprint?.budget && !blueprint.fallbackFields.includes('budget')
-        ? formatBudget(blueprint.budget)
-        : null,
+      venue: buildVenueDisplay(snapshot.overview.venueName, snapshot.overview.venueAddress)
+        ?? (blueprint?.venue && !blueprint.fallbackFields.includes('venue') ? blueprint.venue : null),
+      venueAddress: snapshot.overview.venueAddress
+        ?? (blueprint?.venue && blueprint.venue.includes('—') ? blueprint.venue.split('—')[1]?.trim() : null),
+      dates: formatDateRange(snapshot.overview.startDate, snapshot.overview.endDate)
+        ?? (blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange') ? blueprint.dateRange : null),
+      daysToGo: computeDaysToGo(snapshot.overview.startDate)
+        ?? (blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange')
+          ? computeDaysToGoLegacy(blueprint.dateRange) : null),
+      attendees: snapshot.overview.attendeeCount !== null ? snapshot.overview.attendeeCount
+        : (blueprint?.expectedAttendance && !blueprint.fallbackFields.includes('expectedAttendance')
+          ? blueprint.expectedAttendance : null),
+      budgetLabel: snapshot.overview.planningBudget !== null ? formatBudget(Number(snapshot.overview.planningBudget))
+        : (blueprint?.budget && !blueprint.fallbackFields.includes('budget')
+          ? formatBudget(blueprint.budget) : null),
       classification: snapshot.overview.primarySubtype?.replaceAll('_', ' ')
         ?? snapshot.overview.category,
       owner: blueprint?.organizer && !blueprint.fallbackFields.includes('organizer')

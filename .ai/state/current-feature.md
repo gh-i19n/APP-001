@@ -1,121 +1,67 @@
 # Current Feature Context
 
-**Feature Name**: Client redesign from `docs/design-example`
+**Feature Name**: Missing-field suggestion badge
 **Status**: Complete
-**Started**: 2026-05-25T16:02:22+01:00
-**Reference**: User asked for a complete client-side refactor to exactly match `docs/design-example`.
+**Started**: 2026-05-26T08:02:42+01:00
+**Workflow**: blackbox-fullstack-frontend-feature
+
+## Bug Report
+
+User clarified the intended product treatment for missing fields:
+
+- Missing fields should not be presented as resolvable planning issues in the rail.
+- Missing fields should become rotating suggestions shown as a badge at the bottom-left of the plan page only.
+- The badge should be reusable anywhere.
+
+## Repro / Evidence
+
+- The redesign rail currently lists `data.missingFields` under "What needs you" when no persisted planning issues exist.
+- This makes missing fields look like actionable issue-resolution records, which is not the intended UX.
 
 ## Scope
 
-- Use `docs/design-example` as the exact design strategy, visual system, color system, and layout direction.
-- Make the brief page the external root page at `/`.
-- Completely replace the dashboard layout with the new design system/layout.
-- Update auth pages to the same new look and feel.
-- Preserve `/events` unchanged.
-- Preserve the service graph view unchanged.
+- Add a reusable rotating suggestion badge component with 7-second cycling and fade transition.
+- Show missing-field suggestions at the bottom-left of the plan page only.
+- Remove missing-field fallback rendering from the rail so the rail does not imply missing fields are planning issues.
 
 ## Non-Negotiables
 
-- Do not change the `/events` page.
-- Do not change the service graph view.
-- Do not add frontend packages without explicit approval.
-- Reuse `packages/ui` and token-backed styling patterns.
+- Frontend-only change.
+- Use token-backed styling and existing UI package patterns.
+- Do not add frontend packages.
+- Keep existing persisted planning-issue resolver behavior unchanged.
 
 ## Acceptance Criteria
 
-- [x] Design guide inspected and mapped to current client routes/components.
-- [x] Root `/` renders the brief/external page using the new design language.
-- [x] Dashboard shell/layout is replaced with the new design language.
-- [x] Login/register pages use the new design language.
-- [x] `/events` page remains functionally and visually untouched.
-- [x] Service graph view remains untouched.
-- [x] Typecheck, lint, build, and diff checks pass.
+- [x] Reusable suggestion badge component exists outside the feature module.
+- [x] Badge cycles suggestions every 7 seconds.
+- [x] Suggestion text fades between changes.
+- [x] Plan page shows missing-field suggestions bottom-left.
+- [x] Missing fields are not shown as "Resolve" items in the rail.
+- [x] Frontend typecheck/lint pass.
+- [x] State files updated with final outcome.
 
-## Planning Assessment — 2026-05-25T16:11:25+01:00
+## Outcome
 
-**Verdict**: The redesign does not yet meet the feature DoD. Phase 1 discovery has
-enough evidence to continue, but the implemented client work is only partial.
+- Added reusable `SuggestionBadge` in `@eventorch/ui/components/suggestion-badge`.
+- Wired the plan dashboard to turn `data.missingFields` into bottom-left planning suggestions.
+- Removed the missing-field fallback from the orchestration rail so the rail only shows real persisted planning issues.
+- Left the existing planning issue resolver intact.
 
-**Observed Implementation**
+## Verification
 
-- `docs/design-example` contains the target spine navigation, external brief
-  upload/review screen, plan document view, services table/drawer, programme,
-  dependencies, risks, and warm paper/brass color system.
-- Current `/` still renders `HomePageView`, the old AI prompt landing page.
-- Current dashboard routes still render existing views through `EventWorkspaceShell`
-  and the old `DashboardShell` sidebar.
-- `/events` route still renders `EventListView` and has not been edited.
-- Service graph routes still render `GraphView` and have not been edited.
-- `app/globals.css` now contains a scoped `.eventorch-design` token/class start,
-  but those classes are not consumed by any route yet and do not cover the full
-  design guide surface.
-
-**Required Next Work**
-
-- Build the new external root brief page from the design guide.
-- Build the new dashboard shell/top spine and route-level screens.
-- Wire dashboard routes to the new layout while excluding `/events` and graph
-  routes from the refactor.
-- Complete responsive scoped CSS for all guide surfaces.
-- Verify with typecheck, lint, build, and diff checks.
-
-## Data Constraint Update — 2026-05-25T16:27:15+01:00
-
-- User clarified that `docs/design-example` must only guide layout/look and feel.
-- Do not hardcode the example event/content data into the implementation.
-- Dashboard screens must render from real server planning snapshot data and show
-  loading, empty, or error states where no event snapshot is available.
-
-## Scope Update — 2026-05-25T16:42:57+01:00
-
-- User asked to change the look and feel of the auth pages too.
-- Auth behavior, service calls, and validation should remain unchanged.
-- Apply the same warm paper/brass Eventorch visual system to login/register.
-
-## Completion — 2026-05-25T16:46:43+01:00
-
-**Outcome**: Complete.
-
-- `/` now renders the new external brief intake page using the Eventorch visual
-  system and existing brief/event/plan mutations.
-- Dashboard planning, services, programme, dependencies, and risks routes now
-  render through the new top-spine design shell.
-- Dashboard content is derived from the server planning snapshot; the
-  design-example content is not hardcoded.
-- Login and register use the same warm paper/brass auth layout while preserving
-  existing auth services, validation, and submit behavior.
-- `/events` and the service graph routes/components were not modified.
-
-**Verification**
-
-- `pnpm --filter eventorch typecheck` passed.
-- `pnpm --filter eventorch lint` passed.
-- `pnpm --filter eventorch build` passed.
-- `pnpm --filter eventorch test` passed with no test files found.
-- `git diff --check` passed.
-- Browser smoke checks passed for `/`, `/login`, and `/register` on the existing
-  dev server at `http://localhost:3003`.
-
-## Dark Auth Correction — 2026-05-25T16:57:18+01:00
-
-**Outcome**: Complete.
-
-- User flagged that auth is on dark mode but the redesign was forcing light
-  Eventorch surfaces.
-- Added `.dark .eventorch-design` token overrides and auth/inverse surface
-  variables so login/register inherit the active dark theme.
-- Kept the correction scoped to `app/globals.css`; auth behavior, `/events`, and
-  service graph files remain untouched.
-- Restarted the dev server at `http://localhost:3003`.
-
-**Verification**
-
-- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit` passed.
+- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit --pretty false` passed.
 - `pnpm --dir client/apps/eventorch-app exec eslint . --max-warnings=0` passed.
-- `pnpm --dir client/apps/eventorch-app build` passed outside the sandbox after
-  Turbopack required worker/IPC permissions.
+- `pnpm --dir client/packages/ui exec eslint src/components/suggestion-badge.tsx --max-warnings=0` passed.
+- `pnpm --dir client/apps/eventorch-app build` passed outside the sandbox after the expected Turbopack sandbox port-binding failure.
 - `git diff --check` passed.
-- Browser smoke verified `/login` and `/register` with `.dark` applied:
-  Eventorch root, auth story, auth card, and inputs compute to dark token colors.
-- Repo-level `pnpm --filter eventorch typecheck` and lint currently fail in
-  unrelated `client/packages/ui` files, not in `client/apps/eventorch-app`.
+
+## Notes
+
+- Full `client/packages/ui` typecheck/lint still has pre-existing package issues unrelated to this component, including old `@workspace/ui` imports and an unused `triggerClassName` warning.
+
+## Follow-up Adjustment
+
+- **Started**: 2026-05-26T08:17:31+01:00
+- User requested changing the suggestion rotation cadence from 3 seconds to 7 seconds.
+- Completed by changing the reusable `SuggestionBadge` default `intervalMs` to `7000`.

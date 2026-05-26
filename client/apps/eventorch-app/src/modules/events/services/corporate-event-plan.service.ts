@@ -9,14 +9,18 @@ import type {
   ExtractionResponse,
   MissingFieldDetectionResult,
   MissingFieldItem,
+  PlanningIssue,
   PlanningDashboardSnapshot,
   PlanningPlanGeneration,
   ReadinessScoresDef,
+  ResolvePlanningIssueResult,
   RiskItem,
+  ServiceRequirementStatus,
   ServiceRequirementItem,
   ServiceTiming,
   WorkstreamItem,
 } from '../types/corporate-planning';
+import type { DependencyType, ServiceStatus } from '../types/orchestration';
 
 const unwrap = <T>(response: ApiResponse<T> | undefined, fallback: string): T => {
   if (response?.status === 'success' && response.data) return response.data;
@@ -213,10 +217,108 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, 'Unable to get risk items.');
   }
 
+  async getOpenPlanningIssues(eventId: string): Promise<readonly PlanningIssue[]> {
+    const response = await this.http.get<ApiResponse<readonly PlanningIssue[]>>(
+      `/api/v1/events/${eventId}/planning-issues/open`,
+    );
+    return unwrap(response?.data, 'Unable to get planning issues.');
+  }
+
+  async resolvePlanningIssue(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+    readonly answer: Record<string, unknown>;
+  }): Promise<ResolvePlanningIssueResult> {
+    const response = await this.http.post<ApiResponse<ResolvePlanningIssueResult>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/resolve`,
+      { answer: input.answer },
+    );
+    return unwrap(response?.data, 'Unable to resolve planning issue.');
+  }
+
+  async dismissPlanningIssue(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<PlanningIssue> {
+    const response = await this.http.post<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/dismiss`,
+      {},
+    );
+    return unwrap(response?.data, 'Unable to dismiss planning issue.');
+  }
+
+  async addPlanningDependency(input: {
+    readonly eventId: string;
+    readonly data: {
+      readonly upstreamServiceId: string;
+      readonly downstreamServiceId: string;
+      readonly dependencyType: DependencyType;
+      readonly isBlocking: boolean;
+      readonly lagDays: number;
+      readonly critical: boolean;
+      readonly reason: string;
+    };
+  }): Promise<DependencyEdgeItem> {
+    const snapshot = await this.getDashboardSnapshotByEvent(input.eventId);
+    const response = await this.http.post<ApiResponse<DependencyEdgeItem>>(
+      `/api/v1/planning/plans/${snapshot.overview.planId}/dependencies`,
+      input.data,
+    );
+    return unwrap(response?.data, 'Unable to create planning dependency.');
+  }
+
+  async removePlanningDependency(input: {
+    readonly eventId: string;
+    readonly dependencyId: string;
+  }): Promise<void> {
+    const snapshot = await this.getDashboardSnapshotByEvent(input.eventId);
+    await this.http.delete<void>(
+      `/api/v1/planning/plans/${snapshot.overview.planId}/dependencies/${input.dependencyId}`,
+    );
+  }
+
+  async changePlanningServiceStatus(input: {
+    readonly eventId: string;
+    readonly serviceId: string;
+    readonly data: { readonly status: ServiceStatus };
+  }): Promise<ServiceRequirementItem> {
+    return this.updateServiceRequirement(input.serviceId, {
+      status: toServiceRequirementStatus(input.data.status),
+    });
+  }
+
+  async lockPlanningSnapshot(input: {
+    readonly eventId: string;
+    readonly approval: boolean;
+    readonly acknowledgeBudgetOverride: boolean;
+  }): Promise<CorporateEventPlanResponse> {
+    if (!input.approval) {
+      throw new Error('Planner approval is required to lock the plan.');
+    }
+    const snapshot = await this.getDashboardSnapshotByEvent(input.eventId);
+    return this.approvePlan(snapshot.overview.planId);
+  }
+
   async getPlanNormalization(planId: string): Promise<CorporateEventNormalization> {
     const response = await this.http.get<ApiResponse<CorporateEventNormalization>>(
       `/api/v1/planning/plans/${planId}/normalization`,
     );
     return unwrap(response?.data, 'Unable to get plan normalization.');
+  }
+}
+
+function toServiceRequirementStatus(status: ServiceStatus): ServiceRequirementStatus {
+  switch (status) {
+    case 'CONFIRMED':
+      return 'VALIDATED';
+    case 'IN_PROGRESS':
+    case 'COMPLETED':
+      return 'READY_FOR_COORDINATION';
+    case 'BLOCKED':
+      return 'NEEDS_REVIEW';
+    case 'ASSIGNED':
+    case 'NOT_ASSIGNED':
+    default:
+      return 'REQUIRED';
   }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
 import { DesignShell } from './design-shell';
@@ -26,16 +27,28 @@ function Section({
   );
 }
 
+function computeDayCount(dateRange: string | null): string | null {
+  if (!dateRange) return null;
+  const dates = dateRange.match(/([A-Z][a-z]+ \d{1,2}, \d{4})/g);
+  if (!dates || dates.length < 2) return null;
+  const start = new Date(dates[0]);
+  const end = new Date(dates[1]);
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+  const days = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+  return days > 0 ? `${days} day${days > 1 ? 's' : ''}` : null;
+}
+
 function EventMeta({ data }: { readonly data: EventorchData }) {
+  const dayCount = computeDayCount(data.event.dates);
   const meta = [
-    { label: 'Venue', value: data.event.venue ?? 'Not captured', sub: 'Server snapshot' },
-    { label: 'Dates', value: data.event.dates ?? 'Not captured', sub: 'Server snapshot' },
+    { label: 'Venue', value: data.event.venue ?? 'Not captured', sub: data.event.venue ? (data.event.venueAddress ?? 'Not in brief') : 'Not in brief' },
+    { label: 'Dates', value: data.event.dates ?? 'Not captured', sub: dayCount ?? (data.event.dates ? null : 'No dates set') },
     {
       label: 'Delegates',
       value: data.event.attendees === null ? 'Not captured' : String(data.event.attendees),
-      sub: 'Audience',
+      sub: data.event.attendees !== null ? 'Audience' : 'Not specified',
     },
-    { label: 'Budget', value: data.event.budgetLabel ?? 'Not captured', sub: 'Planning budget' },
+    { label: 'Budget', value: data.event.budgetLabel ?? 'Not captured', sub: data.event.budgetLabel ? 'Planning budget' : 'Not specified' },
   ];
 
   return (
@@ -44,7 +57,7 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
         <div key={item.label}>
           <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">{item.label}</div>
           <div className="font-serif text-[18px] text-ink">{item.value}</div>
-          <div className="text-ink-4 text-[12px] mt-0.5">{item.sub}</div>
+          {item.sub ? <div className="text-ink-4 text-[12px] mt-0.5">{item.sub}</div> : null}
         </div>
       ))}
     </div>
@@ -143,57 +156,72 @@ function DefinitionOfDone({ data }: { readonly data: EventorchData }) {
 export function EventorchPlanDashboard() {
   return (
     <DesignShell active="plan">
-      {(data) => (
-        <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
-          <div className="inline-flex items-center gap-2.5 mb-4 w-full">
-            <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Plan - live server snapshot</span>
-            <span className="flex-1 h-[1px] bg-rule" />
-            <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{data.event.code}</span>
-          </div>
-          <h1 className="font-serif text-[52px] font-normal tracking-[-0.02em] leading-[1.05] text-ink mb-3 text-balance m-0">
-            {data.event.name} <em className="text-accent italic">{data.event.classification}</em>
-          </h1>
-          <p className="font-serif text-[19px] leading-[1.55] text-ink-3 mb-8 max-w-[640px] text-pretty">
-            {data.services.length} services, {data.workstreams.length} workstreams,{' '}
-            {data.risks.length} risks, and {data.missingFields.length} open planning
-            fields are currently represented in the server planning snapshot.
-          </p>
+      {(data) => {
+        const suggestions = data.missingFields.map((field) => ({
+          id: `${field.serviceCode}-${field.text}`,
+          text: field.text,
+          meta: field.serviceCode !== 'N/A' ? `Linked to ${field.serviceCode}` : 'Planning field',
+        }));
 
-          <EventMeta data={data} />
-
-          <Section num="01" title="Strategic objectives">
-            <Objectives data={data} />
-          </Section>
-
-          <Section num="02" title="Workstreams">
-            <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
-              Workstream readiness is calculated from the services currently
-              present in the server planning snapshot.
-            </p>
-            <Workstreams data={data} />
-          </Section>
-
-          <Section num="03" title="Definition of done">
-            <DefinitionOfDone data={data} />
-          </Section>
-
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
-            <div>
-              <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Final review</div>
-              <p className="text-inverse-ink font-serif text-[24px] italic tracking-[-0.01em] leading-[1.3] m-0 mt-2">
-                The plan can move forward when the server definition of done is complete.
-              </p>
-              <div className="text-inverse-muted text-[13px] mt-2">
-                Review open fields, service scope, dependency reasons, and risk mitigations.
+        return (
+          <>
+            <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
+              <div className="inline-flex items-center gap-2.5 mb-4 w-full">
+                <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Plan - live server snapshot</span>
+                <span className="flex-1 h-[1px] bg-rule" />
+                <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{data.event.code}</span>
               </div>
-            </div>
-            <Link className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-accent border-accent text-paper hover:bg-accent-2 hover:border-accent-2 transition-[background,border-color,transform] duration-160" href="/events">
-              <Icon name="Check" size={14} />
-              Review events
-            </Link>
-          </div>
-        </article>
-      )}
+              <h1 className="font-serif text-[52px] font-normal tracking-[-0.02em] leading-[1.05] text-ink mb-3 text-balance m-0">
+                {data.event.name} <em className="text-accent italic">{data.event.classification}</em>
+              </h1>
+              <p className="font-serif text-[19px] leading-[1.55] text-ink-3 mb-8 max-w-[640px] text-pretty">
+                {data.services.length} services, {data.workstreams.length} workstreams,{' '}
+                {data.risks.length} risks, and {data.missingFields.length} open planning
+                fields are currently represented in the server planning snapshot.
+              </p>
+
+              <EventMeta data={data} />
+
+              <Section num="01" title="Strategic objectives">
+                <Objectives data={data} />
+              </Section>
+
+              <Section num="02" title="Workstreams">
+                <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
+                  Workstream readiness is calculated from the services currently
+                  present in the server planning snapshot.
+                </p>
+                <Workstreams data={data} />
+              </Section>
+
+              <Section num="03" title="Definition of done">
+                <DefinitionOfDone data={data} />
+              </Section>
+
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
+                <div>
+                  <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Final review</div>
+                  <p className="text-inverse-ink font-serif text-[24px] italic tracking-[-0.01em] leading-[1.3] m-0 mt-2">
+                    The plan can move forward when the server definition of done is complete.
+                  </p>
+                  <div className="text-inverse-muted text-[13px] mt-2">
+                    Review open fields, service scope, dependency reasons, and risk mitigations.
+                  </div>
+                </div>
+                <Link className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-accent border-accent text-paper hover:bg-accent-2 hover:border-accent-2 transition-[background,border-color,transform] duration-160" href="/events">
+                  <Icon name="Check" size={14} />
+                  Review events
+                </Link>
+              </div>
+            </article>
+            {suggestions.length > 0 ? (
+              <div className="fixed bottom-6 left-6 z-40 w-80 max-w-[calc(100vw-2rem)]">
+                <SuggestionBadge label="Planning suggestion" suggestions={suggestions} />
+              </div>
+            ) : null}
+          </>
+        );
+      }}
     </DesignShell>
   );
 }

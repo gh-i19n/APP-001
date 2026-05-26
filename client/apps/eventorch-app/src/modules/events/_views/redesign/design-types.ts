@@ -21,6 +21,7 @@ export interface EventorchEventSummary {
   readonly client: string;
   readonly code: string;
   readonly venue: string | null;
+  readonly venueAddress: string | null;
   readonly dates: string | null;
   readonly daysToGo: number | null;
   readonly attendees: number | null;

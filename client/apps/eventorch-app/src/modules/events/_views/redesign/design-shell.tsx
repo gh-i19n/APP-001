@@ -10,9 +10,12 @@ import {
 } from '@eventorch/ui/components/dropdown-menu';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
 import { useSession } from '@/lib/session';
 import { useLogout } from '../../../auth/hooks/use-logout';
+import { useEventList } from '../../hooks/use-planner-event';
+import { getEventLifecyclePath } from '../../lib/event-routing';
 import { useEventorchDesignData } from './use-design-dashboard-data';
 import { OrchestrationRail } from './orchestration-rail';
 import type { EventorchData, EventorchSectionId } from './design-types';
@@ -76,9 +79,11 @@ export function DesignShell({
   children,
   useRail = true,
 }: DesignShellProperties) {
+  const router = useRouter();
   const { data: designData, eventId, isEmpty, isError, isFetching } = useEventorchDesignData();
   const { data: session } = useSession();
   const logout = useLogout();
+  const { data: eventList } = useEventList({ size: 50 });
   const activeSection = sections.find((section) => section.id === active) ?? sections[0];
   const eventName = designData?.event.name ?? 'Select an event';
   const eventCode = designData?.event.code ?? 'NO-EVENT';
@@ -120,16 +125,52 @@ export function DesignShell({
           ))}
         </nav>
         <div className="flex items-center gap-2.5">
-          <Link className="inline-flex items-center gap-2.5 h-[34px] px-3 pr-2.5 rounded-[5px] bg-eo-card border border-rule" href="/events">
-            <span className="grid place-items-center w-[18px] h-[18px] rounded-[4px] bg-accent-tint border border-rule text-accent-ink font-mono text-[9px] font-semibold">
-              {eventClient.slice(0, 2).toUpperCase()}
-            </span>
-            <span>
-              <span className="block text-[12.5px] font-medium text-ink leading-[1.1] whitespace-nowrap">{eventClient}</span>
-              <span className="block text-[10.5px] text-ink-4 leading-[1.1] mt-0.5 whitespace-nowrap">{eventName}</span>
-            </span>
-            <Icon name="ChevronRight" size={12} />
-          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                aria-label="Switch event"
+                className="inline-flex items-center gap-2.5 h-[34px] px-3 pr-2.5 rounded-[5px] bg-eo-card border border-rule cursor-pointer text-left"
+                type="button"
+              >
+                <span className="grid place-items-center w-[18px] h-[18px] rounded-[4px] bg-accent-tint border border-rule text-accent-ink font-mono text-[9px] font-semibold">
+                  {eventClient.slice(0, 2).toUpperCase()}
+                </span>
+                <span>
+                  <span className="block text-[12.5px] font-medium text-ink leading-[1.1] whitespace-nowrap">{eventClient}</span>
+                  <span className="block text-[10.5px] text-ink-4 leading-[1.1] mt-0.5 whitespace-nowrap">{eventName}</span>
+                </span>
+                <Icon name="ChevronRight" size={12} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72 max-h-[360px] overflow-y-auto">
+              <DropdownMenuLabel>
+                <span className="text-[12px] text-ink-4 font-medium">Switch event</span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {(eventList?.content ?? []).length ? (
+                (eventList?.content ?? []).map((ev) => (
+                  <DropdownMenuItem
+                    key={ev.id}
+                    className={`cursor-pointer ${ev.id === eventId ? 'bg-accent-tint/40' : ''}`}
+                    onSelect={() => router.push(getEventLifecyclePath(ev.id, ev.status ?? 'PLANNING'))}
+                  >
+                    <span className="flex flex-col min-w-0">
+                      <span className="text-[13px] font-medium text-ink truncate">{ev.name}</span>
+                      <span className="text-[11px] text-ink-4 truncate">{ev.eventType?.replaceAll('_', ' ') ?? 'Event'}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ))
+              ) : (
+                <DropdownMenuItem disabled>
+                  <span className="text-[13px] text-ink-4">No events available</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="cursor-pointer" onSelect={() => router.push('/events')}>
+                <span className="text-[13px] text-accent font-medium">Browse all events</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button aria-label="Search" className="grid place-items-center w-8 h-8 rounded-[5px] bg-eo-card border border-rule text-ink-3 hover:bg-paper-2 hover:text-ink transition-[background,color] duration-160" type="button">
             <Icon name="Search" size={14} />
           </button>
@@ -202,6 +243,7 @@ export function DesignShell({
         <main className="min-w-0 overflow-hidden flex">
           {designData ? (
             <div className="flex w-full">
+              {active === 'plan' ? (
               <div className="fixed top-[162px] left-6 z-40 flex flex-col items-center w-[180px]">
                 <MiniCalendar />
                 <div className="mt-2 w-full text-center text-[11px] text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
@@ -210,7 +252,8 @@ export function DesignShell({
                     : designData.event.dates?.split(' - ')[0] ?? 'Dates pending'}
                 </div>
               </div>
-              <div className="flex-1 min-w-0 ml-[204px]">
+              ) : null}
+              <div className={`flex-1 min-w-0 ${active === 'plan' ? 'ml-[204px]' : ''}`}>
                 {children(designData)}
               </div>
             </div>

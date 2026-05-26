@@ -538,6 +538,49 @@ export interface PlanningDashboardSnapshot {
   readonly assumptions: readonly PlanningAssumptionItem[];
 }
 
+export interface PlanningIssue {
+  readonly id: string;
+  readonly eventId: string;
+  readonly question: string;
+  readonly reason: string | null;
+  readonly severity: string;
+  readonly status: string;
+  readonly source: string;
+  readonly expectedAnswerType: string;
+  readonly answerSchemaJson: string | null;
+  readonly affectedObjectsJson: string | null;
+  readonly readinessWeight: number;
+  readonly resolutionStrategy: string;
+  readonly answerJson: string | null;
+  readonly appliedPatchesJson: string | null;
+  readonly resolvedBy: string | null;
+  readonly resolvedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface PlanPatch {
+  readonly id: string;
+  readonly eventId: string;
+  readonly issueId: string;
+  readonly operation: string;
+  readonly targetType: string;
+  readonly targetId: string | null;
+  readonly patchJson: string;
+  readonly status: string;
+  readonly failureReason: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly appliedAt: string | null;
+}
+
+export interface ResolvePlanningIssueResult {
+  readonly issue: PlanningIssue;
+  readonly appliedPatches: readonly PlanPatch[];
+  readonly remainingOpenIssues: number;
+  readonly message: string;
+}
+
 export interface PlanningSnapshotOverview {
   readonly planId: string;
   readonly eventId: string | null;
@@ -549,6 +592,12 @@ export interface PlanningSnapshotOverview {
   readonly eventSummary: string | null;
   readonly objectives: readonly string[];
   readonly audienceProfile: string | null;
+  readonly venueName: string | null;
+  readonly venueAddress: string | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly attendeeCount: number | null;
+  readonly planningBudget: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly approvedAt: string | null;

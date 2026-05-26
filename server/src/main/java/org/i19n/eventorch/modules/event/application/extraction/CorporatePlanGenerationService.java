@@ -16,9 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
@@ -218,8 +222,106 @@ public class CorporatePlanGenerationService {
         return dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
     }
 
+    @Transactional
+    public DependencyEdge createDependencyEdge(
+        UUID planId,
+        UUID upstreamServiceId,
+        UUID downstreamServiceId,
+        DependencyType dependencyType,
+        boolean blocking,
+        boolean critical,
+        String reason
+    ) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
+            throw new IllegalStateException("Approved plans cannot be edited.");
+        }
+
+        ServiceRequirement upstream = findServiceRequirementInPlan(planId, upstreamServiceId);
+        ServiceRequirement downstream = findServiceRequirementInPlan(planId, downstreamServiceId);
+        if (upstream.getId().equals(downstream.getId())) {
+            throw new IllegalArgumentException("A service cannot depend on itself.");
+        }
+
+        List<DependencyEdge> existing = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
+        boolean duplicate = existing.stream().anyMatch(edge ->
+            upstream.getId().toString().equals(edge.getFromId())
+                && downstream.getId().toString().equals(edge.getToId()));
+        if (duplicate) {
+            throw new IllegalArgumentException("This planning dependency already exists.");
+        }
+        assertNoDependencyCycle(existing, upstream.getId().toString(), downstream.getId().toString());
+
+        DependencyEdge edge = new DependencyEdge();
+        edge.setId(UUID.randomUUID());
+        edge.setPlanId(planId);
+        edge.setDependencyCode("DEP-" + String.format("%03d", existing.size() + 1));
+        edge.setFromNode(upstream.getServiceName());
+        edge.setFromType(DependencyNodeType.SERVICE);
+        edge.setFromId(upstream.getId().toString());
+        edge.setToNode(downstream.getServiceName());
+        edge.setToType(DependencyNodeType.SERVICE);
+        edge.setToId(downstream.getId().toString());
+        edge.setDependencyType(dependencyType != null ? dependencyType : DependencyType.FS);
+        edge.setCriticality(critical ? Priority.CRITICAL : blocking ? Priority.HIGH : Priority.MEDIUM);
+        edge.setReason(reason != null && !reason.isBlank()
+            ? reason.trim()
+            : downstream.getServiceName() + " depends on " + upstream.getServiceName() + ".");
+        edge.setPhase("PLANNING");
+        edge.setCreatedAt(Instant.now());
+        edge.setUpdatedAt(Instant.now());
+        return dependencyEdgeRepository.save(edge);
+    }
+
+    @Transactional
+    public void deleteDependencyEdge(UUID planId, UUID dependencyId) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
+            throw new IllegalStateException("Approved plans cannot be edited.");
+        }
+        DependencyEdge edge = dependencyEdgeRepository.findById(dependencyId)
+            .filter(dependency -> dependency.getPlanId().equals(planId))
+            .orElseThrow(() -> new IllegalArgumentException("Dependency edge not found: " + dependencyId));
+        dependencyEdgeRepository.delete(edge);
+    }
+
     public List<RiskItem> getRiskItems(UUID planId) {
         return riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
+    }
+
+    private ServiceRequirement findServiceRequirementInPlan(UUID planId, UUID serviceRequirementId) {
+        return serviceRequirementRepository.findById(serviceRequirementId)
+            .filter(service -> service.getPlanId().equals(planId))
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Service requirement not found in plan: " + serviceRequirementId));
+    }
+
+    private void assertNoDependencyCycle(
+        List<DependencyEdge> existing,
+        String upstreamServiceId,
+        String downstreamServiceId
+    ) {
+        Map<String, List<String>> adjacency = new HashMap<>();
+        for (DependencyEdge edge : existing) {
+            if (edge.getFromId() == null || edge.getToId() == null) continue;
+            adjacency.computeIfAbsent(edge.getFromId(), ignored -> new ArrayList<>()).add(edge.getToId());
+        }
+
+        Set<String> visited = new HashSet<>();
+        ArrayDeque<String> stack = new ArrayDeque<>();
+        stack.push(downstreamServiceId);
+        while (!stack.isEmpty()) {
+            String current = stack.pop();
+            if (current.equals(upstreamServiceId)) {
+                throw new IllegalArgumentException("Adding this dependency would create a cycle.");
+            }
+            if (!visited.add(current)) continue;
+            for (String next : adjacency.getOrDefault(current, List.of())) {
+                stack.push(next);
+            }
+        }
     }
 
     private void persistWorkstreams(UUID planId,

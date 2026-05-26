@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.application.extraction.model.MissingFiel
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.shared.dto.ApiResponse;
@@ -179,6 +180,34 @@ public class CorporateEventPlanController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             planGenerationService.getDependencyEdges(planId)));
+    }
+
+    @Operation(summary = "Create a planning dependency edge")
+    @PostMapping("/{planId}/dependencies")
+    public ResponseEntity<ApiResponse<DependencyEdge>> createDependency(
+        @PathVariable UUID planId,
+        @Valid @RequestBody CreatePlanningDependencyRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.createDependencyEdge(
+                planId,
+                request.upstreamServiceId(),
+                request.downstreamServiceId(),
+                request.dependencyType(),
+                request.isBlocking(),
+                request.critical(),
+                request.reason()
+            )));
+    }
+
+    @Operation(summary = "Delete a planning dependency edge")
+    @DeleteMapping("/{planId}/dependencies/{dependencyId}")
+    public ResponseEntity<ApiResponse<Void>> deleteDependency(
+        @PathVariable UUID planId,
+        @PathVariable UUID dependencyId
+    ) {
+        planGenerationService.deleteDependencyEdge(planId, dependencyId);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Get risk items for the plan")

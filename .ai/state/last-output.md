@@ -4,6 +4,169 @@
 **Date**: 2026-05-25T09:46:24+01:00
 **Scope**: Planning/architecture investigation before coding for the proposed structured service model.
 
+## Application State Analysis Start
+
+**Date**: 2026-05-26T06:11:37+01:00
+
+- User asked to analyse the current state of the application.
+- Starting a blackbox task-style assessment after mandatory memory/state load.
+- First checks: repo/worktree status, project structure, backend/frontend architecture, current known issues, recent feature state, and verification posture.
+
+## Application State Analysis Complete
+
+**Date**: 2026-05-26T06:19:49+01:00
+
+- Current branch is `dev`; last commit is `bd91035 fix: reslved architecture issues`.
+- Local app is running: Next dev server responds on `http://localhost:3003/login`; Spring Swagger UI responds on `http://localhost:8080/swagger-ui/index.html`.
+- The completed client redesign is present: `/` renders `ExternalBriefPage`; dashboard routes use the new Eventorch redesign shell; `/events` and graph routes still exist separately.
+- Current worktree is dirty beyond this state update: redesign shell/rail edits, UI token changes, `tsconfig.tsbuildinfo`, and an untracked planning-issues backend/frontend slice.
+- The untracked planning-issues slice compiles and is wired into the rail, but it is not production-ready: frontend uses raw `fetch` instead of `HttpAdapter`, backend marks generated patches as applied without mutating the plan aggregates, and controller/service error paths use generic maps/exceptions.
+- Existing production-readiness gaps remain: no Next middleware for server-side dashboard auth, hardcoded CORS origin, default local secrets in config/session code, sparse frontend tests, and stale client README template documentation.
+
+**Verification**
+
+- `./gradlew compileJava` passed.
+- `./gradlew test` passed, with tasks reported up-to-date.
+- `pnpm --dir client/apps/eventorch-app exec eslint . --max-warnings=0` passed.
+- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit --pretty false` passed.
+- `pnpm --dir client/apps/eventorch-app exec vitest run --passWithNoTests` passed with no frontend test files found.
+- `pnpm --dir client/apps/eventorch-app build` failed in sandbox due Turbopack process/port binding, then passed outside the sandbox.
+- `git diff --check` passed.
+
+**Next Step**
+
+- Stabilize the planning-issues slice before treating the current worktree as releasable: route frontend calls through the existing event service/HttpAdapter pattern, add real patch application or rename the status semantics, add tests, and address auth/CORS/secrets readiness gaps.
+
+## Planning Issues / Graph Bugfix Start
+
+**Date**: 2026-05-26T07:07:39+01:00
+
+- User asked to fix three concrete issues from the current-state assessment:
+  frontend planning-issues raw `fetch`, backend issue-resolution patches being marked applied without mutating plan aggregates, and inert graph mutations.
+- Starting blackbox bugfix workflow after mandatory memory/state/context load.
+- First checks: current dirty worktree, corporate plan/service/risk/dependency models, event graph controllers, frontend service dependency registry, query keys, and existing mutation call sites.
+
+## Planning Issues / Graph Bugfix Complete
+
+**Date**: 2026-05-26T07:22:53+01:00
+
+- Replaced planning-issues frontend raw `fetch` calls with the existing `CorporateEventPlanService` + service-hook/`HttpAdapter` pattern.
+- Added typed planning issue and patch response contracts on both client and server.
+- Added `PlanningIssuePatchApplier` so supported issue patches mutate persisted `ServiceRequirement` and `RiskItem` aggregates before being marked `APPLIED`; unsupported operations now become `FAILED` with `failureReason` instead of falsely resolving the issue.
+- Updated planning issue resolution to resolve only when all generated patches apply; partial/failed patch application escalates the issue with patch details.
+- Restored graph mutations by wiring dependency add/remove, service status changes, and plan lock actions to real backend-backed service methods with dashboard/snapshot/service/dependency query invalidation.
+- Added corporate planning dependency create/delete endpoints and service methods.
+- Added focused backend regression coverage for service patch application, risk patch application, and unsupported patch failure.
+
+**Files Changed / Created In This Chunk**
+
+- `client/apps/eventorch-app/src/lib/react-query/query-keys.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-planning-issues.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-planning-snapshot.ts`
+- `client/apps/eventorch-app/src/modules/events/services/corporate-event-plan.service.ts`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/planning/PlanningIssuePatchApplier.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/planning/PlanningIssueResolutionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/domain/planning/PlanPatch.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/CorporateEventPlanController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/PlanningIssueController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/CreatePlanningDependencyRequest.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanPatchResponse.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanningIssueResolutionResponse.java`
+- `server/src/main/resources/db/migration/V19__planning_issues.sql`
+- `server/src/test/java/org/i19n/eventorch/modules/event/application/planning/PlanningIssuePatchApplierTest.java`
+
+**Verification**
+
+- `./gradlew test` passed from `server/`.
+- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit --pretty false` passed.
+- `pnpm --dir client/apps/eventorch-app exec eslint . --max-warnings=0` passed.
+- `pnpm --dir client/apps/eventorch-app build` passed outside the sandbox after the sandboxed run failed on Turbopack local port binding.
+- `git diff --check` passed.
+
+**Notes**
+
+- Existing unrelated dirty redesign/token files and build info files were not reverted.
+- Current dependency mutation persists corporate `DependencyEdge` records; `lagDays` is accepted by the client service contract but is not persisted because the current corporate dependency entity has no lag field.
+
+## Flyway V19 Checksum Bugfix Start
+
+**Date**: 2026-05-26T07:32:49+01:00
+
+- User reported Spring Boot startup failure from Flyway validation.
+- Root cause signal from log: migration version 19 was already applied with checksum `-1176081516`, but the local `V19__planning_issues.sql` now resolves to `1327454596`.
+- Applying the project migration rule: do not repair history or keep editing an already-applied migration as a code fix. Restore V19 to the applied shape and move later schema additions into a new V20 migration.
+
+## Flyway V19 Checksum Bugfix Complete
+
+**Date**: 2026-05-26T07:38:00+01:00
+
+- Confirmed with Flyway's checksum calculator that removing only `plan_patch.failure_reason` and `plan_patch.updated_at` from V19 restores checksum `-1176081516`, matching the user's database log.
+- Restored `server/src/main/resources/db/migration/V19__planning_issues.sql` to that applied shape.
+- Added `server/src/main/resources/db/migration/V20__plan_patch_application_metadata.sql` for the two post-apply columns required by the current `PlanPatch` entity and automatic patch application flow.
+- Verified backend startup with `./gradlew bootRun`: Flyway validated 20 migrations, applied V20, and the application reached `Started EventorchApplication`.
+- Stopped the verification backend process after startup.
+
+**Verification**
+
+- `./gradlew bootRun` passed startup and migrated local DB to v20.
+- `./gradlew test --tests org.i19n.eventorch.modules.event.application.planning.PlanningIssuePatchApplierTest` passed.
+- `./gradlew test` passed.
+- `git diff --check` passed.
+
+## Missing-field Suggestion Badge Start
+
+**Date**: 2026-05-26T08:02:42+01:00
+
+- User clarified the intended UX: missing fields are suggestions, not resolvable planning issues.
+- Starting frontend-only refactor to remove missing-field fallback from the rail and show missing-field suggestions as a reusable rotating badge at the bottom-left of the plan page only.
+- First checks: reusable UI package exports, plan page composition, redesign rail fallback rendering, and dashboard data shape.
+
+## Missing-field Suggestion Badge Complete
+
+**Date**: 2026-05-26T08:12:46+01:00
+
+- Added reusable `SuggestionBadge` at `client/packages/ui/src/components/suggestion-badge.tsx`.
+- The badge accepts suggestions, cycles every 3 seconds by default, and fades text between suggestions.
+- Updated the plan dashboard to render missing fields as bottom-left planning suggestions only.
+- Removed the missing-field fallback from the orchestration rail, so "What needs you" now only shows real persisted planning issues or an empty planning-issue state.
+- Restored generated `client/packages/ui/tsconfig.tsbuildinfo` after package verification touched it.
+
+**Files Changed / Created In This Chunk**
+
+- `client/packages/ui/src/components/suggestion-badge.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/plan-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/redesign/orchestration-rail.tsx`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+
+**Verification**
+
+- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit --pretty false` passed.
+- `pnpm --dir client/apps/eventorch-app exec eslint . --max-warnings=0` passed.
+- `pnpm --dir client/packages/ui exec eslint src/components/suggestion-badge.tsx --max-warnings=0` passed.
+- `pnpm --dir client/apps/eventorch-app build` passed outside the sandbox after the expected Turbopack sandbox port-binding failure.
+- `git diff --check` passed.
+
+**Notes**
+
+- Full `client/packages/ui typecheck` and full `client/packages/ui lint` still fail on pre-existing unrelated package issues: stale `@workspace/ui` imports, implicit `any` items in older table/pagination code, and an unused `triggerClassName` warning.
+
+## Suggestion Badge Cadence Adjustment
+
+**Date**: 2026-05-26T08:17:31+01:00
+
+- Updated reusable `SuggestionBadge` default interval from `3000ms` to `7000ms`.
+
+**Verification**
+
+- `pnpm --dir client/apps/eventorch-app exec tsc --noEmit --pretty false` passed.
+- `pnpm --dir client/apps/eventorch-app exec eslint . --max-warnings=0` passed.
+- `pnpm --dir client/packages/ui exec eslint src/components/suggestion-badge.tsx --max-warnings=0` passed.
+- `git diff --check` passed.
+
 ## Client Redesign Start
 
 **Date**: 2026-05-25T16:02:22+01:00

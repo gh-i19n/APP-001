@@ -13,8 +13,8 @@
     --foreground: #15171a;
     --card: #ffffff;
     --card-foreground: #15171a;
-    --popover: #ffffff;
-    --popover-foreground: #15171a;
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
     --border: #e5dfd2;
     --input: #ffffff;
     --ring: #9a6b2f;

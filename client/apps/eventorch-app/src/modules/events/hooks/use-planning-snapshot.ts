@@ -9,8 +9,12 @@
 // removed together.
 // =============================================================================
 
+import { queryKeyRegistry } from "@/lib/react-query/query-keys";
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { dependencies } from "@/lib/tools/dependencies";
 import { useMemo } from "react";
 
+import type { CorporateEventPlanService } from "../services/corporate-event-plan.service";
 import type {
   DependencyType,
   ServiceStatus,
@@ -28,6 +32,8 @@ import type {
 import { usePlanningDashboardSnapshotByEvent } from "./use-corporate-plan";
 
 const KNOWN_DEPENDENCY_TYPES = new Set<DependencyType>(["FS", "SS", "FF", "SF"]);
+const { useServiceMutation } =
+  createServiceHooks<CorporateEventPlanService>(dependencies.CORPORATE_EVENT_PLAN_SERVICE);
 
 function mapServiceStatus(status: ServiceRequirementStatus): ServiceStatus {
   switch (status) {
@@ -167,7 +173,9 @@ function adaptSnapshot(
     warnings: [],
     lockReadiness: {
       lockable: dashboard.definitionOfDone.canApprove,
-      status: dashboard.definitionOfDone.canApprove
+      status: dashboard.overview.status === "PLANNING_APPROVED"
+        ? "LOCKED"
+        : dashboard.definitionOfDone.canApprove
         ? "READY_TO_LOCK"
         : "NOT_READY",
       reasons: [],
@@ -211,35 +219,6 @@ export function usePlanningSnapshot(eventId: string) {
   };
 }
 
-// -----------------------------------------------------------------------------
-// ARCHIVED mutations — no-ops. The graph view keeps its existing call sites
-// (status changes, lock plan, add/remove dependency) but the actions are
-// inert in this slice. Restore by re-implementing each body once the backend
-// equivalents return.
-// -----------------------------------------------------------------------------
-
-function archivedMutation<TVariables>(name: string) {
-  const warn = (variables: TVariables) => {
-    // eslint-disable-next-line no-console
-    console.warn(`[archived] ${name} mutation is currently inert`, variables);
-  };
-  return {
-    mutate: (variables: TVariables) => {
-      warn(variables);
-    },
-    mutateAsync: async (variables: TVariables) => {
-      warn(variables);
-      return undefined;
-    },
-    isPending: false,
-    isError: false,
-    isSuccess: false,
-    error: null,
-    data: undefined,
-    reset: () => {},
-  };
-}
-
 interface AddPlanningDependencyVariables {
   readonly eventId: string;
   readonly data: {
@@ -273,25 +252,50 @@ interface LockPlanningSnapshotVariables {
 }
 
 export function useAddPlanningDependencyMutation() {
-  return archivedMutation<AddPlanningDependencyVariables>(
-    "useAddPlanningDependencyMutation",
+  return useServiceMutation(
+    (service, input: AddPlanningDependencyVariables) =>
+      service.addPlanningDependency(input),
+    {
+      invalidateQueries: (_, input) => graphQueriesToRefresh(input.eventId),
+    },
   );
 }
 
 export function useRemovePlanningDependencyMutation() {
-  return archivedMutation<RemovePlanningDependencyVariables>(
-    "useRemovePlanningDependencyMutation",
+  return useServiceMutation(
+    (service, input: RemovePlanningDependencyVariables) =>
+      service.removePlanningDependency(input),
+    {
+      invalidateQueries: (_, input) => graphQueriesToRefresh(input.eventId),
+    },
   );
 }
 
 export function useChangePlanningServiceStatusMutation() {
-  return archivedMutation<ChangePlanningServiceStatusVariables>(
-    "useChangePlanningServiceStatusMutation",
+  return useServiceMutation(
+    (service, input: ChangePlanningServiceStatusVariables) =>
+      service.changePlanningServiceStatus(input),
+    {
+      invalidateQueries: (_, input) => graphQueriesToRefresh(input.eventId),
+    },
   );
 }
 
 export function useLockPlanningSnapshotMutation() {
-  return archivedMutation<LockPlanningSnapshotVariables>(
-    "useLockPlanningSnapshotMutation",
+  return useServiceMutation(
+    (service, input: LockPlanningSnapshotVariables) =>
+      service.lockPlanningSnapshot(input),
+    {
+      invalidateQueries: (_, input) => graphQueriesToRefresh(input.eventId),
+    },
   );
+}
+
+function graphQueriesToRefresh(eventId: string) {
+  return [
+    queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+    queryKeyRegistry.planning.dependencies(eventId),
+    queryKeyRegistry.planning.services(eventId),
+    queryKeyRegistry.planning.snapshot(eventId),
+  ];
 }
