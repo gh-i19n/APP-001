@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.application.extraction.catalog.corporat
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -175,5 +176,61 @@ class CorporateEventCatalogTest {
     void corporateConferenceReturnsTwoRisks() {
         List<RiskTemplate> risks = catalog.defaultRisks("CORPORATE_CONFERENCE");
         assertEquals(2, risks.size());
+    }
+
+    @Test
+    void accommodationAddedForMultiDayEvent() {
+        CorporateEventNormalization n = normalizationWithDates(List.of("2026-09-18", "2026-09-19"));
+        List<EventCatalogEntry> result = catalog.applyConditionals(
+            catalog.requiredServices("PRODUCT_LAUNCH"), n);
+        assertTrue(result.stream().anyMatch(e -> e.slug().equals("accommodation")));
+    }
+
+    @Test
+    void accommodationNotAddedForSameDayEvent() {
+        CorporateEventNormalization n = normalizationWithDates(List.of("2026-09-18"));
+        List<EventCatalogEntry> result = catalog.applyConditionals(
+            catalog.requiredServices("PRODUCT_LAUNCH"), n);
+        assertTrue(result.stream().noneMatch(e -> e.slug().equals("accommodation")));
+    }
+
+    @Test
+    void securityAddedForLargeAudience() {
+        CorporateEventNormalization n = normalizationWithAttendance(450);
+        List<EventCatalogEntry> result = catalog.applyConditionals(
+            catalog.requiredServices("CORPORATE_CONFERENCE"), n);
+        assertTrue(result.stream().anyMatch(e -> e.slug().equals("security")));
+    }
+
+    @Test
+    void photographyAddedWhenBriefMentionsContentCapture() {
+        CorporateEventNormalization n = normalizationWithQuestion("content capture");
+        List<EventCatalogEntry> result = catalog.applyConditionals(
+            catalog.requiredServices("PRODUCT_LAUNCH"), n);
+        assertTrue(result.stream().anyMatch(e -> e.slug().equals("photography-videography")));
+    }
+
+    private CorporateEventNormalization normalizationWithDates(List<String> dates) {
+        return new CorporateEventNormalization(
+            new CorporateEventNormalization.EventIdentity(null, null, dates, null, "CORPORATE_EVENT", null),
+            null, null, List.of(), null, null, null, List.of(),
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), List.of(), List.of(), List.of(), null);
+    }
+
+    private CorporateEventNormalization normalizationWithAttendance(int n) {
+        return new CorporateEventNormalization(
+            null, null,
+            new CorporateEventNormalization.Audience(n, null, null, List.of(), null, null),
+            List.of(), null, null, null, List.of(),
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), List.of(), List.of(), List.of(), null);
+    }
+
+    private CorporateEventNormalization normalizationWithQuestion(String text) {
+        return new CorporateEventNormalization(
+            null, null, null, List.of(), null, null, null, List.of(),
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), List.of(), List.of(text), List.of(), null);
     }
 }

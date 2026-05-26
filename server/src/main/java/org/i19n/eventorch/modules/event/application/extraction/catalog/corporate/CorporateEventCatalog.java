@@ -88,12 +88,120 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
 
     @Override
     public List<EventCatalogEntry> applyConditionals(
-        List<EventCatalogEntry> base, CorporateEventNormalization normalization
-                                                    ) {
-        return base;
+        List<EventCatalogEntry> base, CorporateEventNormalization n
+    ) {
+        List<EventCatalogEntry> result = new ArrayList<>(base);
+        if (isMultiDay(n)) addIfMissing(result, ACCOMMODATION);
+        if (mentionsTransport(n)) addIfMissing(result, TRANSPORT);
+        if (largeAudience(n)) addIfMissing(result, SECURITY);
+        if (mentionsContentCapture(n)) addIfMissing(result, PHOTOGRAPHY);
+        if (mentionsSpeakers(n)) addIfMissing(result, SPEAKER_MGMT);
+        if (mentionsSustainability(n)) addIfMissing(result, SUSTAINABILITY);
+        return List.copyOf(result);
+    }
+
+    private static void addIfMissing(List<EventCatalogEntry> list, EventCatalogEntry entry) {
+        boolean present = list.stream().anyMatch(e -> e.slug().equals(entry.slug()));
+        if (!present) list.add(entry);
+    }
+
+    private static boolean isMultiDay(CorporateEventNormalization n) {
+        if (n == null || n.eventIdentity() == null) return false;
+        List<String> dates = n.eventIdentity().dates();
+        if (dates == null || dates.size() < 2) return false;
+        return !dates.get(0).equals(dates.get(dates.size() - 1));
+    }
+
+    private static boolean mentionsTransport(CorporateEventNormalization n) {
+        return mentionsAny(n, "shuttle", "transfer", "coach", "transport");
+    }
+
+    private static boolean largeAudience(CorporateEventNormalization n) {
+        if (n == null || n.audience() == null) return false;
+        Integer attendance = n.audience().expectedAttendance();
+        if (attendance != null && attendance > 100) return true;
+        return mentionsAny(n, "VIP", "press", "public");
+    }
+
+    private static boolean mentionsContentCapture(CorporateEventNormalization n) {
+        return mentionsAny(n, "photography", "videography", "content capture", "press", "recap");
+    }
+
+    private static boolean mentionsSpeakers(CorporateEventNormalization n) {
+        return mentionsAny(n, "keynote", "panellist", "panel", "speaker");
+    }
+
+    private static boolean mentionsSustainability(CorporateEventNormalization n) {
+        return mentionsAny(n, "ESG", "carbon", "sustainability", "WorldClimate");
+    }
+
+    private static boolean mentionsAny(CorporateEventNormalization n, String... terms) {
+        if (n == null) return false;
+        List<String> haystacks = new ArrayList<>();
+        if (n.plannerQuestions() != null) haystacks.addAll(n.plannerQuestions());
+        if (n.assumptions() != null) {
+            n.assumptions().forEach(a -> {
+                if (a.assumption() != null) haystacks.add(a.assumption());
+                if (a.basis() != null) haystacks.add(a.basis());
+            });
+        }
+        if (n.audience() != null && n.audience().audienceProfile() != null) {
+            haystacks.add(n.audience().audienceProfile());
+        }
+        for (String haystack : haystacks) {
+            String lower = haystack.toLowerCase();
+            for (String term : terms) {
+                if (lower.contains(term.toLowerCase())) return true;
+            }
+        }
+        return false;
     }
 
     private static List<WorkstreamTemplate> SHARED_WORKSTREAMS;
+
+    private static final List<RiskTemplate> NO_RISKS = List.of();
+
+    private static final EventCatalogEntry ACCOMMODATION = new EventCatalogEntry(
+        "accommodation", "travel-accommodation-transport", "Accommodation",
+        ServiceCategory.ACCOMMODATION, Priority.MEDIUM, ServiceTiming.HYBRID,
+        ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
+        "Logistics Coordinator", "Overnight delegates without rooms",
+        List.of("registration"));
+
+    private static final EventCatalogEntry TRANSPORT = new EventCatalogEntry(
+        "transport-logistics", "travel-accommodation-transport", "Transport & Logistics",
+        ServiceCategory.TRANSPORT_AND_LOGISTICS, Priority.MEDIUM, ServiceTiming.HYBRID,
+        ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
+        "Logistics Coordinator", "Delegates struggle with venue access",
+        List.of("venue"));
+
+    private static final EventCatalogEntry SECURITY = new EventCatalogEntry(
+        "security", "risk-compliance-sustainability", "Security & Access Control",
+        ServiceCategory.SECURITY_AND_ACCESS_CONTROL, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+        ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
+        "Security Manager", "Safety incident or unauthorised access",
+        List.of("venue"));
+
+    private static final EventCatalogEntry PHOTOGRAPHY = new EventCatalogEntry(
+        "photography-videography", "communications-and-marketing", "Photography & Videography",
+        ServiceCategory.MEDIA_PHOTO_VIDEO, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+        ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
+        "Communications Manager", "Missed content capture opportunity",
+        List.of("av-production"));
+
+    private static final EventCatalogEntry SPEAKER_MGMT = new EventCatalogEntry(
+        "speaker-management", "programme-and-content", "Speaker Management",
+        ServiceCategory.SPEAKER_MANAGEMENT, Priority.HIGH, ServiceTiming.HYBRID,
+        ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
+        "Content Director", "Speakers unprepared or unsupported",
+        List.of("av-production"));
+
+    private static final EventCatalogEntry SUSTAINABILITY = new EventCatalogEntry(
+        "sustainability-reporting", "risk-compliance-sustainability", "Sustainability Reporting",
+        ServiceCategory.SUSTAINABILITY_AND_ESG, Priority.LOW, ServiceTiming.POST_EVENT,
+        ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
+        "Sustainability Officer", "ESG reporting commitments missed",
+        List.of());
 
     static {
         SHARED_WORKSTREAMS = List.of(
@@ -119,15 +227,13 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                 "Stakeholder management and governance approvals", "Project Director", Priority.MEDIUM),
             ws("budget-financial-control", "Budget & Financial Control",
                 "Track and manage event budget", "Finance Manager", Priority.HIGH)
-                                    );
+        );
     }
 
     private static WorkstreamTemplate ws(String slug, String displayName,
-        String description, String ownerRole, Priority priority) {
+                                          String description, String ownerRole, Priority priority) {
         return new WorkstreamTemplate(slug, displayName, description, ownerRole, priority);
     }
-
-    private static final List<RiskTemplate> NO_RISKS = List.of();
 
     private static RiskTemplate risk(String slug, String text, Priority likelihood,
         Priority impact, String mitigation, List<String> linkedSlugs) {
