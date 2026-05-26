@@ -60,7 +60,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
             "Risk Manager", "Uninsured events carry financial risk",
             List.of("venue"))
-    );
+                                                                          );
 
     @Override
     public EventType eventType() {
@@ -76,28 +76,223 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
 
     @Override
     public List<WorkstreamTemplate> requiredWorkstreams(String subtypeName) {
-        return List.of();
+        List<WorkstreamTemplate> result = new ArrayList<>(SHARED_WORKSTREAMS);
+        result.addAll(workstreamExtras(subtypeName));
+        return List.copyOf(result);
     }
 
     @Override
     public List<RiskTemplate> defaultRisks(String subtypeName) {
-        return List.of();
+        return riskExtras(subtypeName);
     }
 
     @Override
     public List<EventCatalogEntry> applyConditionals(
         List<EventCatalogEntry> base, CorporateEventNormalization normalization
-    ) {
+                                                    ) {
         return base;
     }
 
+    private static List<WorkstreamTemplate> SHARED_WORKSTREAMS;
+
+    static {
+        SHARED_WORKSTREAMS = List.of(
+            ws("venue-and-space", "Venue & Space Planning",
+                "Source and prepare the event venue", "Venue Manager", Priority.HIGH),
+            ws("programme-and-content", "Programme & Content",
+                "Design and manage the event programme", "Content Director", Priority.HIGH),
+            ws("registration-and-delegates", "Registration & Delegate Management",
+                "Manage attendee registration and delegate experience", "Registration Lead", Priority.MEDIUM),
+            ws("catering-and-hospitality", "Catering & Hospitality",
+                "Food, beverage, and hospitality services", "Catering Manager", Priority.MEDIUM),
+            ws("av-production-and-tech", "AV, Production & Event Technology",
+                "Audio-visual, lighting, and technical production", "AV Manager", Priority.HIGH),
+            ws("branding-print-signage", "Branding, Print & Signage",
+                "Event branding, wayfinding, and print", "Brand Manager", Priority.MEDIUM),
+            ws("communications-and-marketing", "Communications & Marketing",
+                "Internal and external communications", "Communications Manager", Priority.MEDIUM),
+            ws("travel-accommodation-transport", "Travel, Accommodation & Transport",
+                "Delegate travel, accommodation, and transfers", "Logistics Coordinator", Priority.LOW),
+            ws("risk-compliance-sustainability", "Risk, Compliance & Sustainability",
+                "Risk register, regulatory compliance, sustainability reporting", "Risk Manager", Priority.HIGH),
+            ws("stakeholder-governance", "Stakeholder Governance",
+                "Stakeholder management and governance approvals", "Project Director", Priority.MEDIUM),
+            ws("budget-financial-control", "Budget & Financial Control",
+                "Track and manage event budget", "Finance Manager", Priority.HIGH)
+                                    );
+    }
+
+    private static WorkstreamTemplate ws(String slug, String displayName,
+        String description, String ownerRole, Priority priority) {
+        return new WorkstreamTemplate(slug, displayName, description, ownerRole, priority);
+    }
+
+    private static final List<RiskTemplate> NO_RISKS = List.of();
+
+    private static RiskTemplate risk(String slug, String text, Priority likelihood,
+        Priority impact, String mitigation, List<String> linkedSlugs) {
+        return new RiskTemplate(slug, text, likelihood, impact, mitigation, linkedSlugs);
+    }
+
     private static EventCatalogEntry extra(String slug, String workstreamSlug, String displayName,
-                                            ServiceCategory category, Priority priority,
-                                            ServiceTiming timing, String ownerRole,
-                                            String riskIfMissing, List<String> dependsOn) {
+        ServiceCategory category, Priority priority,
+        ServiceTiming timing, String ownerRole,
+        String riskIfMissing, List<String> dependsOn) {
         return new EventCatalogEntry(slug, workstreamSlug, displayName, category, priority, timing,
             ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
             ownerRole, riskIfMissing, dependsOn);
+    }
+
+    private List<WorkstreamTemplate> workstreamExtras(String subtypeName) {
+        if (subtypeName == null) return List.of();
+        return switch (subtypeName) {
+            case "PRODUCT_LAUNCH" -> List.of(
+                ws("product-demo-messaging", "Product Demo & Messaging",
+                    "Product demonstration and messaging", "Product Manager", Priority.HIGH),
+                ws("media-pr", "Media & PR",
+                    "Press, media, and analyst relations", "PR Manager", Priority.HIGH)
+            );
+            case "AWARDS_GALA" -> List.of(
+                ws("awards-protocol", "Awards Protocol",
+                    "Awards ceremony protocol and flow", "Ceremony Director", Priority.HIGH),
+                ws("entertainment-stage", "Entertainment & Stage Flow",
+                    "Stage management and entertainment", "Stage Manager", Priority.HIGH)
+            );
+            case "LEADERSHIP_SUMMIT" -> List.of(
+                ws("strategy-content", "Strategy Content",
+                    "Leadership strategy content development", "Strategy Director", Priority.HIGH),
+                ws("executive-alignment", "Executive Stakeholder Alignment",
+                    "Executive alignment sessions", "Chief of Staff", Priority.HIGH)
+            );
+            case "ANNUAL_GENERAL_MEETING" -> List.of(
+                ws("governance-voting", "Governance & Voting",
+                    "AGM governance and voting procedures", "Company Secretary", Priority.CRITICAL),
+                ws("shareholder-comms", "Shareholder Communications",
+                    "Shareholder relations", "Investor Relations", Priority.HIGH)
+            );
+            case "TRAINING_WORKSHOP" -> List.of(
+                ws("learning-design", "Learning Design",
+                    "Instructional design and materials", "Learning Designer", Priority.HIGH),
+                ws("facilitator-mgmt", "Facilitator Management",
+                    "Trainer / facilitator coordination", "Training Lead", Priority.HIGH)
+            );
+            case "TRADE_SHOW_EXPO" -> List.of(
+                ws("exhibitor-management", "Exhibitor Management",
+                    "Exhibitor relations and logistics", "Exhibitor Coordinator", Priority.HIGH),
+                ws("booth-floor-plan", "Booth & Floor Plan",
+                    "Floor plan and booth design", "Floor Plan Designer", Priority.HIGH)
+            );
+            case "INVESTOR_EVENT" -> List.of(
+                ws("investor-relations", "Investor Relations",
+                    "Investor briefing and collateral", "Investor Relations", Priority.HIGH),
+                ws("regulatory-disclosure", "Regulatory Disclosure",
+                    "Regulatory and disclosure controls", "Compliance Officer", Priority.CRITICAL)
+            );
+            case "PRESS_BRIEFING" -> List.of(
+                ws("media-relations", "Media Relations",
+                    "Press list, embargoes, distribution", "PR Manager", Priority.HIGH),
+                ws("spokesperson-prep", "Spokesperson Preparation",
+                    "Spokesperson briefing and rehearsal", "Communications Manager", Priority.HIGH)
+            );
+            case "RECRUITMENT_EVENT" -> List.of(
+                ws("candidate-pipeline", "Candidate Pipeline",
+                    "Candidate sourcing and assessment", "Talent Acquisition Lead", Priority.HIGH),
+                ws("employer-branding", "Employer Branding",
+                    "Employer brand activation and collateral", "Employer Brand Manager", Priority.MEDIUM)
+            );
+            default -> List.of();
+        };
+    }
+
+    private List<RiskTemplate> riskExtras(String subtypeName) {
+        if (subtypeName == null) return List.of();
+        return switch (subtypeName) {
+            case "PRODUCT_LAUNCH" -> List.of(
+                risk("product-demo-failure", "Product demo fails during live presentation",
+                    Priority.MEDIUM, Priority.HIGH,
+                    "Use tested staging environment, backup demo video, backup screenshots",
+                    List.of("product-demo-station")),
+                risk("media-misrepresentation", "Media misrepresents product claims",
+                    Priority.LOW, Priority.MEDIUM,
+                    "Provide approved media sheet; avoid unsupported outcome claims",
+                    List.of("media-press-pack")),
+                risk("low-qualified-leads", "Low volume of qualified leads from launch",
+                    Priority.MEDIUM, Priority.HIGH,
+                    "Pre-screen invitees; align lead capture with sales scoring",
+                    List.of("lead-capture-pipeline")),
+                risk("compliance-data-exposure-in-demo",
+                    "Sensitive data appears in demo",
+                    Priority.LOW, Priority.HIGH,
+                    "Use fictional data only; compliance review 72h before event",
+                    List.of("product-demo-station"))
+            );
+            case "BOARD_MEETING" -> List.of(
+                risk("confidentiality-breach", "Confidential information leaks",
+                    Priority.LOW, Priority.HIGH,
+                    "NDAs in place; restrict materials to verified directors",
+                    List.of("confidentiality-controls", "board-pack-distribution")),
+                risk("board-pack-distribution-failure",
+                    "Board pack not distributed in time",
+                    Priority.LOW, Priority.MEDIUM,
+                    "Distribute 7 days ahead; require read receipts",
+                    List.of("board-pack-distribution")),
+                risk("quorum-not-met", "Quorum not met for binding decisions",
+                    Priority.LOW, Priority.HIGH,
+                    "Confirm attendance 48h ahead; allow proxy voting",
+                    List.of())
+            );
+            case "AWARDS_GALA" -> List.of(
+                risk("awards-protocol-misorder",
+                    "Awards presented in wrong order",
+                    Priority.LOW, Priority.HIGH,
+                    "Rehearse ceremony flow twice; use scripted MC cards",
+                    List.of("awards-protocol")),
+                risk("mc-no-show", "MC or host unavailable at event time",
+                    Priority.LOW, Priority.HIGH,
+                    "Identify and brief a backup MC; pre-record key intros",
+                    List.of("mc-host")),
+                risk("venue-overrun-cost", "Event overruns venue curfew",
+                    Priority.MEDIUM, Priority.HIGH,
+                    "Build 30-minute buffer into programme; confirm curfew in contract",
+                    List.of("venue"))
+            );
+            case "INVESTOR_EVENT" -> List.of(
+                risk("regulatory-disclosure-gap",
+                    "Material information not disclosed before event",
+                    Priority.MEDIUM, Priority.CRITICAL,
+                    "Legal review all collateral 14 days ahead; pre-file if required",
+                    List.of("financial-disclosure")),
+                risk("analyst-misinterpretation",
+                    "Analysts draw unsupported conclusions",
+                    Priority.MEDIUM, Priority.MEDIUM,
+                    "Provide fact sheet with approved forward-looking statements",
+                    List.of("ir-collateral"))
+            );
+            case "CORPORATE_CONFERENCE" -> List.of(
+                risk("session-overlap-failure",
+                    "Concurrent sessions cannibalise attendance",
+                    Priority.MEDIUM, Priority.MEDIUM,
+                    "Stagger high-interest sessions; use polling to gauge demand",
+                    List.of("session-programme-design")),
+                risk("low-delegate-engagement",
+                    "Delegates skip sessions or leave early",
+                    Priority.MEDIUM, Priority.MEDIUM,
+                    "Design interactive elements; live polling; networking incentives",
+                    List.of())
+            );
+            case "TRADE_SHOW_EXPO" -> List.of(
+                risk("exhibitor-withdrawal",
+                    "Key exhibitor cancels after floor plan finalised",
+                    Priority.LOW, Priority.HIGH,
+                    "Keep waitlist of backup exhibitors; flexible booth partitions",
+                    List.of("exhibitor-management")),
+                risk("stand-build-delay", "Stands not ready by opening",
+                    Priority.MEDIUM, Priority.HIGH,
+                    "Require build completion 2h before doors open; assign stand inspectors",
+                    List.of("stand-build"))
+            );
+            default -> List.of();
+        };
     }
 
     private List<EventCatalogEntry> subtypeExtras(String subtypeName) {
@@ -120,7 +315,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.MEDIUM, ServiceTiming.POST_EVENT,
                     "Communications Manager", "No feedback loop for improvement",
                     List.of("communications"))
-            );
+                                                  );
             case "LEADERSHIP_SUMMIT" -> List.of(
                 extra("strategy-content-curation", "strategy-content", "Strategy Content Curation",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.CRITICAL, ServiceTiming.PRE_EVENT,
@@ -138,7 +333,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.MEDIUM, ServiceTiming.POST_EVENT,
                     "Communications Manager", "Strategy decisions not cascaded",
                     List.of("communications"))
-            );
+                                               );
             case "PRODUCT_LAUNCH" -> List.of(
                 extra("product-demo-station", "product-demo-messaging", "Product Demo Station",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.CRITICAL, ServiceTiming.EVENT_DAY,
@@ -164,7 +359,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.MEDIUM, ServiceTiming.POST_EVENT,
                     "Customer Success Lead", "Launch momentum decays without programme",
                     List.of("lead-capture-pipeline"))
-            );
+                                            );
             case "AWARDS_GALA" -> List.of(
                 extra("awards-protocol", "awards-protocol", "Awards Protocol",
                     ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.CRITICAL, ServiceTiming.EVENT_DAY,
@@ -186,7 +381,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
                     "Ceremony Director", "Protocol breaches undermine prestige",
                     List.of("awards-protocol"))
-            );
+                                         );
             case "ANNUAL_GENERAL_MEETING" -> List.of(
                 extra("shareholder-registration", "governance-voting", "Shareholder Registration",
                     ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT, Priority.CRITICAL, ServiceTiming.PRE_EVENT,
@@ -208,7 +403,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.LEGAL_COMPLIANCE_AND_INSURANCE, Priority.CRITICAL, ServiceTiming.POST_EVENT,
                     "Company Secretary", "Late or missing filing penalties",
                     List.of("governance-documentation"))
-            );
+                                                    );
             case "BOARD_MEETING" -> List.of(
                 extra("board-pack-distribution", "stakeholder-governance", "Board Pack Distribution",
                     ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT, Priority.CRITICAL, ServiceTiming.PRE_EVENT,
@@ -222,7 +417,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                 extra("governance-documentation", "stakeholder-governance", "Governance Documentation",
                     ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT, Priority.HIGH, ServiceTiming.POST_EVENT,
                     "Company Secretary", "Audit trail incomplete", List.of("minute-taking"))
-            );
+                                           );
             case "EXECUTIVE_RETREAT" -> List.of(
                 extra("retreat-programme", "programme-and-content", "Retreat Programme",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.PRE_EVENT,
@@ -240,7 +435,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.VENUE_AND_SPACE, Priority.HIGH, ServiceTiming.PRE_EVENT,
                     "Venue Manager", "Venue does not meet executive expectations",
                     List.of("venue"))
-            );
+                                               );
             case "TRAINING_WORKSHOP" -> List.of(
                 extra("learning-design", "learning-design", "Learning Design",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.CRITICAL, ServiceTiming.PRE_EVENT,
@@ -262,7 +457,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.AV_AND_PRODUCTION, Priority.HIGH, ServiceTiming.EVENT_DAY,
                     "AV Manager", "Breakout exercises stall without room tech",
                     List.of("av-production", "venue"))
-            );
+                                               );
             case "SEMINAR" -> List.of(
                 extra("speaker-content-prep", "programme-and-content", "Speaker Content Preparation",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.PRE_EVENT,
@@ -276,7 +471,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
                     "Content Director", "Audience disengagement without interaction",
                     List.of("av-production"))
-            );
+                                     );
             case "NETWORKING_EVENT" -> List.of(
                 extra("networking-facilitation", "programme-and-content", "Networking Facilitation",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
@@ -290,7 +485,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.OTHER, Priority.LOW, ServiceTiming.EVENT_DAY,
                     "Event Host", "Awkward silences reduce networking value",
                     List.of())
-            );
+                                              );
             case "INVESTOR_EVENT" -> List.of(
                 extra("ir-collateral", "investor-relations", "IR Collateral",
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.CRITICAL, ServiceTiming.PRE_EVENT,
@@ -312,7 +507,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.LEGAL_COMPLIANCE_AND_INSURANCE, Priority.HIGH, ServiceTiming.POST_EVENT,
                     "Compliance Officer", "Post-event filing deadline missed",
                     List.of("financial-disclosure"))
-            );
+                                            );
             case "PRESS_BRIEFING" -> List.of(
                 extra("media-list-mgmt", "media-relations", "Media List Management",
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.HIGH, ServiceTiming.PRE_EVENT,
@@ -334,7 +529,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.MEDIUM, ServiceTiming.POST_EVENT,
                     "PR Manager", "No-shows miss the story",
                     List.of("communications"))
-            );
+                                            );
             case "COMPANY_TOWN_HALL" -> List.of(
                 extra("ceo-stage-mgmt", "programme-and-content", "CEO Stage Management",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
@@ -352,7 +547,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.MEDIUM, ServiceTiming.POST_EVENT,
                     "Communications Manager", "Absent employees miss the message",
                     List.of("internal-streaming"))
-            );
+                                               );
             case "TEAM_OFFSITE" -> List.of(
                 extra("offsite-venue-vetting", "venue-and-space", "Offsite Venue Vetting",
                     ServiceCategory.VENUE_AND_SPACE, Priority.HIGH, ServiceTiming.PRE_EVENT,
@@ -370,7 +565,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
                     "Event Coordinator", "Evening feels like an afterthought",
                     List.of("catering"))
-            );
+                                          );
             case "CORPORATE_DINNER" -> List.of(
                 extra("table-plan-mgmt", "programme-and-content", "Table Plan Management",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.PRE_EVENT,
@@ -384,7 +579,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
                     "Entertainment Producer", "Dinner feels flat without atmosphere",
                     List.of("av-production"))
-            );
+                                              );
             case "RECRUITMENT_EVENT" -> List.of(
                 extra("candidate-mgmt", "candidate-pipeline", "Candidate Management",
                     ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT, Priority.HIGH, ServiceTiming.HYBRID,
@@ -406,7 +601,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT, Priority.HIGH, ServiceTiming.POST_EVENT,
                     "Talent Acquisition Lead", "Candidates not followed up",
                     List.of("candidate-mgmt"))
-            );
+                                               );
             case "TRADE_SHOW_EXPO" -> List.of(
                 extra("exhibitor-management", "exhibitor-management", "Exhibitor Management",
                     ServiceCategory.OTHER, Priority.CRITICAL, ServiceTiming.HYBRID,
@@ -426,7 +621,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                 extra("visitor-mgmt", "registration-and-delegates", "Visitor Management",
                     ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
                     "Visitor Services Lead", "Long queues at entry", List.of("registration"))
-            );
+                                             );
             case "CLIENT_APPRECIATION_EVENT" -> List.of(
                 extra("client-vip-handling", "stakeholder-governance", "Client VIP Handling",
                     ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
@@ -444,7 +639,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.COMMUNICATIONS_AND_MARKETING, Priority.MEDIUM, ServiceTiming.POST_EVENT,
                     "Account Manager", "No measurement of client sentiment",
                     List.of("communications"))
-            );
+                                                       );
             case "INTERNAL_STRATEGY_SESSION" -> List.of(
                 extra("strategy-facilitation", "programme-and-content", "Strategy Facilitation",
                     ServiceCategory.PROGRAMME_AND_CONTENT, Priority.CRITICAL, ServiceTiming.EVENT_DAY,
@@ -462,7 +657,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                     ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT, Priority.HIGH, ServiceTiming.POST_EVENT,
                     "Strategy Director", "Decisions made but never executed",
                     List.of("strategy-facilitation"))
-            );
+                                                       );
             default -> List.of();
         };
     }

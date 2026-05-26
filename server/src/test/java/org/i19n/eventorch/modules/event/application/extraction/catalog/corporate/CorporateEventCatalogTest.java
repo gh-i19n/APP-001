@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.application.extraction.catalog.corporate;
 
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -98,5 +100,80 @@ class CorporateEventCatalogTest {
         List<EventCatalogEntry> entries = catalog.requiredServices(subtypeName);
         assertEquals(expectedCount, entries.size(),
             () -> subtypeName + " should have " + expectedCount + " services (8 baseline + extras)");
+    }
+
+    @Test
+    void sharedWorkstreamsAlwaysReturned() {
+        List<String> slugs = catalog.requiredWorkstreams("BOARD_MEETING")
+            .stream().map(WorkstreamTemplate::slug).toList();
+        assertTrue(slugs.contains("venue-and-space"));
+        assertTrue(slugs.contains("programme-and-content"));
+        assertTrue(slugs.contains("registration-and-delegates"));
+        assertTrue(slugs.contains("catering-and-hospitality"));
+        assertTrue(slugs.contains("av-production-and-tech"));
+        assertTrue(slugs.contains("branding-print-signage"));
+        assertTrue(slugs.contains("communications-and-marketing"));
+        assertTrue(slugs.contains("travel-accommodation-transport"));
+        assertTrue(slugs.contains("risk-compliance-sustainability"));
+        assertTrue(slugs.contains("stakeholder-governance"));
+        assertTrue(slugs.contains("budget-financial-control"));
+        assertEquals(11, slugs.size());
+    }
+
+    @Test
+    void productLaunchAddsTwoWorkstreams() {
+        List<String> slugs = catalog.requiredWorkstreams("PRODUCT_LAUNCH")
+            .stream().map(WorkstreamTemplate::slug).toList();
+        assertTrue(slugs.contains("product-demo-messaging"));
+        assertTrue(slugs.contains("media-pr"));
+        assertEquals(11 + 2, slugs.size());
+    }
+
+    @Test
+    void unknownSubtypeReturnsSharedWorkstreamsOnly() {
+        List<WorkstreamTemplate> entries = catalog.requiredWorkstreams("UNKNOWN_SUBTYPE");
+        assertEquals(11, entries.size());
+    }
+
+    @Test
+    void productLaunchReturnsFourRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("PRODUCT_LAUNCH");
+        assertEquals(4, risks.size());
+    }
+
+    @Test
+    void boardMeetingReturnsThreeRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("BOARD_MEETING");
+        assertEquals(3, risks.size());
+    }
+
+    @Test
+    void unknownSubtypeReturnsNoRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("UNKNOWN_SUBTYPE");
+        assertEquals(0, risks.size());
+    }
+
+    @Test
+    void awardsGalaReturnsThreeRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("AWARDS_GALA");
+        assertEquals(3, risks.size());
+    }
+
+    @Test
+    void investorEventReturnsTwoRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("INVESTOR_EVENT");
+        assertEquals(2, risks.size());
+    }
+
+    @Test
+    void tradeShowExpoReturnsTwoRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("TRADE_SHOW_EXPO");
+        assertEquals(2, risks.size());
+    }
+
+    @Test
+    void corporateConferenceReturnsTwoRisks() {
+        List<RiskTemplate> risks = catalog.defaultRisks("CORPORATE_CONFERENCE");
+        assertEquals(2, risks.size());
     }
 }
