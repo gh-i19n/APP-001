@@ -54,6 +54,7 @@ export interface EventorchWorkstream {
   readonly id: string;
   readonly name: string;
   readonly tone: EventorchStreamTone;
+  readonly serviceIds: readonly string[];
   readonly services: number;
   readonly progress: number;
   readonly status: EventorchTone;

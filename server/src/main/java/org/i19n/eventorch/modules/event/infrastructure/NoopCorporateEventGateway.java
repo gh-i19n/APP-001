@@ -4,7 +4,6 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtrac
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
-import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -45,10 +44,5 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort {
     @Override
     public MissingFieldDetection detectMissingFields(MissingFieldPrompt prompt) {
         return MissingFieldDetection.empty();
-    }
-
-    @Override
-    public PlanningPlanGeneration generatePlan(PlanGenerationPrompt prompt) {
-        return PlanningPlanGeneration.empty();
     }
 }

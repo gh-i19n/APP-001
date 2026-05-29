@@ -11,7 +11,7 @@ import {
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useSession } from '@/lib/session';
 import { useLogout } from '../../../auth/hooks/use-logout';
 import { useEventList } from '../../hooks/use-planner-event';
@@ -51,7 +51,7 @@ function sectionHref(id: EventorchSectionId, eventId?: string) {
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId;
-  readonly children: (data: EventorchData) => ReactNode;
+  readonly children: (data: EventorchData, actions: { selectWorkstream: (id: string | null) => void }) => ReactNode;
   readonly useRail?: boolean;
 }
 
@@ -95,6 +95,7 @@ export function DesignShell({
     .map((part) => part[0])
     .slice(0, 2)
     .join('');
+  const [selectedWorkstreamId, setSelectedWorkstreamId] = useState<string | null>(null);
 
   return (
     <>
@@ -254,7 +255,7 @@ export function DesignShell({
               </div>
               ) : null}
               <div className={`flex-1 min-w-0 ${active === 'plan' ? 'ml-[204px]' : ''}`}>
-                {children(designData)}
+                {children(designData, { selectWorkstream: setSelectedWorkstreamId })}
               </div>
             </div>
           ) : (
@@ -275,7 +276,7 @@ export function DesignShell({
             </section>
           )}
         </main>
-        {useRail && designData ? <OrchestrationRail active={active} data={designData} eventId={eventId} /> : null}
+        {useRail && designData ? <OrchestrationRail active={active} data={designData} selectedWorkstreamId={selectedWorkstreamId} /> : null}
       </div>
     </>
   );

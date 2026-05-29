@@ -10,76 +10,40 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReadinessScoringTest {
 
     private final CorporatePlanGenerationService service =
-        new CorporatePlanGenerationService(null, null, null, null, null, null, null, null, null, null, null);
+        new CorporatePlanGenerationService(null, null, null, null, null, null, null, null, null, null);
 
     @Test
-    void baselineScoreWhenNormalizationIsNull() {
-        var scores = service.buildReadinessScores(null);
-        assertThat(scores.planning().score()).isEqualTo(40);
+    void readinessStartsAtZeroAtGeneration() {
+        // A freshly generated plan has nothing scoped; live readiness is derived from
+        // service progress at read time, not a generation-time fact-counting heuristic.
+        var scores = service.buildReadinessScores(
+            normalization("Leadership Summit", List.of("2026-06-15"), 300, "Drive alignment"));
+        assertThat(scores.planning().score()).isZero();
         assertThat(scores.planning().status()).isEqualTo("NOT_READY");
     }
 
     @Test
-    void baselineScoreWhenNormalizationHasNoFields() {
-        var normalization = normalization(null, null, null, null);
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.planning().score()).isEqualTo(40);
-        assertThat(scores.planning().status()).isEqualTo("NOT_READY");
-    }
-
-    @Test
-    void addsPointsForEventName() {
-        var normalization = normalization("Leadership Summit", null, null, null);
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.planning().score()).isEqualTo(55);
-    }
-
-    @Test
-    void addsPointsForEventNameAndDates() {
-        var normalization = normalization("Leadership Summit", List.of("2026-06-15"), null, null);
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.planning().score()).isEqualTo(70);
-    }
-
-    @Test
-    void addsPointsForAttendance() {
-        var normalization = normalization("Leadership Summit", List.of("2026-06-15"), 300, null);
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.planning().score()).isEqualTo(85);
-        assertThat(scores.planning().status()).isEqualTo("READY_WITH_MINOR_GAPS");
-    }
-
-    @Test
-    void fullScoreWhenAllFieldsPresent() {
-        var normalization = normalization("Leadership Summit", List.of("2026-06-15"), 300, "Drive alignment");
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.planning().score()).isEqualTo(100);
-        assertThat(scores.planning().status()).isEqualTo("READY_WITH_MINOR_GAPS");
-    }
-
-    @Test
-    void partiallyReadyAt60() {
-        var normalization = normalization("Leadership Summit", List.of("2026-06-15"), null, null);
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.planning().status()).isEqualTo("PARTIALLY_READY");
-    }
-
-    @Test
-    void coordinationAndExecutionAreAlwaysNotReady() {
-        var normalization = normalization("Event", List.of("2026-01-01"), 100, "Goal");
-        var scores = service.buildReadinessScores(normalization);
-        assertThat(scores.coordination().score()).isEqualTo(25);
+    void coordinationAndExecutionAreZeroAndNotReady() {
+        var scores = service.buildReadinessScores(
+            normalization("Event", List.of("2026-01-01"), 100, "Goal"));
+        assertThat(scores.coordination().score()).isZero();
         assertThat(scores.coordination().status()).isEqualTo("NOT_READY");
-        assertThat(scores.execution().score()).isEqualTo(10);
+        assertThat(scores.execution().score()).isZero();
         assertThat(scores.execution().status()).isEqualTo("NOT_READY");
     }
 
     @Test
-    void planningMissingFieldsListIncludesAbsentFields() {
-        var normalization = normalization(null, null, null, null);
-        var scores = service.buildReadinessScores(normalization);
+    void planningMissingFieldsListsAbsentCoreFacts() {
+        var scores = service.buildReadinessScores(normalization(null, null, null, null));
         assertThat(scores.planning().missingCriticalFields())
             .contains("eventName", "eventDate", "expectedAttendance", "primaryObjective");
+    }
+
+    @Test
+    void planningMissingFieldsExcludesPresentCoreFacts() {
+        var scores = service.buildReadinessScores(
+            normalization("Leadership Summit", List.of("2026-06-15"), 300, "Drive alignment"));
+        assertThat(scores.planning().missingCriticalFields()).isEmpty();
     }
 
     private static CorporateEventNormalization normalization(

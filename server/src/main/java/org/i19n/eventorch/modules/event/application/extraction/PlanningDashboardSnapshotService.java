@@ -4,9 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.ProgressCalculator;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
-import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ReadinessStatus;
+import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.domain.planning.MissingField;
@@ -85,13 +85,13 @@ public class PlanningDashboardSnapshotService {
         List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
 
         GraphValidation graphValidation = validateDependencyGraph(dependencies);
+        Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
-            buildDefinitionOfDone(plan, generatedPlan, services, dependencies, risks, missingFields, graphValidation);
+            buildDefinitionOfDone(plan, generatedPlan, services, dependencies, risks,
+                graphValidation, planProgressPercent);
         boolean canApprove = doneItems.stream()
             .filter(item -> !"PLANNER_APPROVED".equals(item.code()))
             .allMatch(PlanningDashboardSnapshotResponse.DefinitionOfDoneItem::complete);
-
-        Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
 
         return new PlanningDashboardSnapshotResponse(
             new PlanningDashboardSnapshotResponse.PlanOverview(
@@ -116,7 +116,7 @@ public class PlanningDashboardSnapshotService {
                 plan.getApprovedAt(),
                 planProgressPercent
             ),
-            buildReadiness(plan, generatedPlan),
+            buildReadiness(plan, generatedPlan, planProgressPercent),
             new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
             workstreams.stream().map(w -> toWorkstreamNode(w, services, risks)).toList(),
             new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
@@ -133,45 +133,20 @@ public class PlanningDashboardSnapshotService {
 
     private PlanningDashboardSnapshotResponse.Readiness buildReadiness(
         CorporateEventPlan plan,
-        PlanningPlanGeneration generatedPlan
+        PlanningPlanGeneration generatedPlan,
+        Integer planProgressPercent
     ) {
-        if (generatedPlan != null && generatedPlan.readinessScores() != null) {
-            return new PlanningDashboardSnapshotResponse.Readiness(
-                toPhaseReadiness(generatedPlan.readinessScores().planning()),
-                toPhaseReadiness(generatedPlan.readinessScores().coordination()),
-                toPhaseReadiness(generatedPlan.readinessScores().execution())
-            );
-        }
-
+        // Planning readiness is the live derived progress (service lifecycle), not a
+        // generation-time heuristic. Coordination/execution are future phases and stay
+        // honestly NOT_READY until their own work begins.
+        int progress = planProgressPercent != null ? planProgressPercent : 0;
         return new PlanningDashboardSnapshotResponse.Readiness(
             new PlanningDashboardSnapshotResponse.PhaseReadiness(
-                plan.getPlanningReadinessScore() != null ? plan.getPlanningReadinessScore() : 0,
-                statusFromScore(plan.getPlanningReadinessScore()),
-                List.of("planNotGenerated")
-            ),
+                progress, statusFromScore(progress), List.of()),
             new PlanningDashboardSnapshotResponse.PhaseReadiness(
-                plan.getCoordinationReadinessScore() != null ? plan.getCoordinationReadinessScore() : 0,
-                statusFromScore(plan.getCoordinationReadinessScore()),
-                List.of()
-            ),
+                0, ReadinessStatus.NOT_READY, List.of()),
             new PlanningDashboardSnapshotResponse.PhaseReadiness(
-                plan.getExecutionReadinessScore() != null ? plan.getExecutionReadinessScore() : 0,
-                statusFromScore(plan.getExecutionReadinessScore()),
-                List.of()
-            )
-        );
-    }
-
-    private PlanningDashboardSnapshotResponse.PhaseReadiness toPhaseReadiness(
-        PlanningPlanGeneration.PhaseScoreDef score
-    ) {
-        if (score == null) {
-            return new PlanningDashboardSnapshotResponse.PhaseReadiness(0, ReadinessStatus.NOT_READY, List.of());
-        }
-        return new PlanningDashboardSnapshotResponse.PhaseReadiness(
-            score.score(),
-            parseReadinessStatus(score.status(), score.score()),
-            score.missingCriticalFields()
+                0, ReadinessStatus.NOT_READY, List.of())
         );
     }
 
@@ -181,28 +156,35 @@ public class PlanningDashboardSnapshotService {
         List<ServiceRequirement> services,
         List<DependencyEdge> dependencies,
         List<RiskItem> risks,
-        List<MissingField> missingFields,
-        GraphValidation graphValidation
+        GraphValidation graphValidation,
+        Integer planProgressPercent
     ) {
         boolean hasGeneratedPlan = generatedPlan != null;
-        boolean criticalFieldsResolved = missingFields.stream()
-            .filter(field -> field.getPhase() == PhaseScope.PLANNING)
-            .filter(field -> field.getSeverity().ordinal() >= org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity.HIGH.ordinal())
-            .noneMatch(field -> field.getStatus() == MissingField.MissingFieldStatus.OPEN);
+        List<ServiceRequirement> criticalServices = services.stream()
+            .filter(s -> s.getPriority() == Priority.HIGH || s.getPriority() == Priority.CRITICAL)
+            .filter(s -> s.getStatus() != ServiceRequirementStatus.NOT_APPLICABLE)
+            .toList();
+        List<String> unscopedCritical = criticalServices.stream()
+            .filter(s -> !isScopedOrBetter(s.getStatus()))
+            .map(ServiceRequirement::getServiceName)
+            .toList();
+        boolean criticalServicesScoped = unscopedCritical.isEmpty();
         boolean dependencyReasonsComplete = dependencies.stream()
             .allMatch(edge -> edge.getReason() != null && !edge.getReason().isBlank());
         boolean severeRisksMitigated = risks.stream()
             .filter(risk -> risk.getImpact() == Priority.HIGH || risk.getImpact() == Priority.CRITICAL)
             .allMatch(risk -> risk.getMitigation() != null && !risk.getMitigation().isBlank());
-        int planningScore = plan.getPlanningReadinessScore() != null ? plan.getPlanningReadinessScore() : 0;
+        int progress = planProgressPercent != null ? planProgressPercent : 0;
 
         return List.of(
             item("PLAN_GENERATED", "Plan generated", hasGeneratedPlan,
                 hasGeneratedPlan ? "Workstreams, services, dependencies, and risks are available."
                     : "Generate the plan before review."),
-            item("PLANNING_FIELDS_RESOLVED", "Critical planning fields resolved", criticalFieldsResolved,
-                criticalFieldsResolved ? "No open high or critical Planning Phase fields."
-                    : "Resolve open high or critical Planning Phase fields."),
+            item("CRITICAL_SERVICES_SCOPED", "Critical services scoped", criticalServicesScoped,
+                criticalServicesScoped
+                    ? "Every high or critical service is scoped or further along."
+                    : unscopedCritical.size() + " critical service(s) still unscoped: "
+                        + String.join(", ", unscopedCritical) + "."),
             item("SERVICES_DEFINED", "Required services defined", !services.isEmpty(),
                 !services.isEmpty() ? services.size() + " planning service requirements defined."
                     : "Add at least one Planning Phase service requirement."),
@@ -215,9 +197,9 @@ public class PlanningDashboardSnapshotService {
             item("SEVERE_RISKS_MITIGATED", "Severe risks mitigated", severeRisksMitigated,
                 severeRisksMitigated ? "High and critical planning risks have mitigations."
                     : "Add mitigations for high and critical planning risks."),
-            item("PLANNING_READINESS_THRESHOLD", "Planning readiness threshold met",
-                planningScore >= PLANNING_APPROVAL_THRESHOLD,
-                "Planning readiness is " + planningScore + "%. Target is "
+            item("PLANNING_PROGRESS_THRESHOLD", "Planning progress threshold met",
+                progress >= PLANNING_APPROVAL_THRESHOLD,
+                "Planning progress is " + progress + "%. Target is "
                     + PLANNING_APPROVAL_THRESHOLD + "%."),
             item("PLANNER_APPROVED", "Planner approved",
                 plan.getStatus() == EventPlanStatus.PLANNING_APPROVED,
@@ -225,6 +207,13 @@ public class PlanningDashboardSnapshotService {
                     ? "Approved at " + plan.getApprovedAt() + "."
                     : "Planner approval is still pending.")
         );
+    }
+
+    private static boolean isScopedOrBetter(ServiceRequirementStatus status) {
+        return status == ServiceRequirementStatus.SCOPED
+            || status == ServiceRequirementStatus.VALIDATED
+            || status == ServiceRequirementStatus.READY_FOR_COORDINATION
+            || status == ServiceRequirementStatus.CONFIRMED;
     }
 
     private PlanningDashboardSnapshotResponse.DefinitionOfDoneItem item(
@@ -297,9 +286,8 @@ public class PlanningDashboardSnapshotService {
         List<RiskItem> planRisks
     ) {
         String wsCode = workstream.getWorkstreamCode();
-        String wsCodeBare = stripWorkstreamPrefix(wsCode);
         List<ServiceRequirement> wsServices = planServices.stream()
-            .filter(s -> workstreamMatches(wsCode, wsCodeBare, s.getWorkstreamId()))
+            .filter(s -> wsCode != null && wsCode.equals(s.getWorkstreamId()))
             .toList();
         Set<UUID> wsServiceIds = wsServices.stream()
             .map(ServiceRequirement::getId).collect(Collectors.toSet());
@@ -334,18 +322,6 @@ public class PlanningDashboardSnapshotService {
     private UUID safeUuid(String value) {
         try { return UUID.fromString(value); }
         catch (IllegalArgumentException e) { return null; }
-    }
-
-    private static String stripWorkstreamPrefix(String value) {
-        if (value == null) return null;
-        return value.startsWith("workstream-") ? value.substring("workstream-".length()) : value;
-    }
-
-    private static boolean workstreamMatches(String wsCode, String wsCodeBare, String serviceWorkstreamId) {
-        if (wsCode == null || serviceWorkstreamId == null) return false;
-        if (wsCode.equals(serviceWorkstreamId)) return true;
-        String bare = stripWorkstreamPrefix(serviceWorkstreamId);
-        return wsCodeBare != null && wsCodeBare.equals(bare);
     }
 
     private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(ServiceRequirement service) {
@@ -493,17 +469,6 @@ public class PlanningDashboardSnapshotService {
         return serviceDependencies.dependsOn().stream()
             .map(PlanningPlanGeneration.ServiceDependencyRefDef::serviceId)
             .toList();
-    }
-
-    private ReadinessStatus parseReadinessStatus(String value, int score) {
-        if (value != null) {
-            try {
-                return ReadinessStatus.valueOf(value.trim().toUpperCase());
-            } catch (IllegalArgumentException ignored) {
-                return statusFromScore(score);
-            }
-        }
-        return statusFromScore(score);
     }
 
     private ReadinessStatus statusFromScore(Integer score) {

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { DesignShell } from './design-shell';
 import type { EventorchData } from './design-types';
 import { streamClass, toneClass } from './design-utils';
+import { useState } from 'react';
 
 function Section({
   children,
@@ -82,15 +83,29 @@ function Objectives({ data }: { readonly data: EventorchData }) {
   );
 }
 
-function Workstreams({ data }: { readonly data: EventorchData }) {
+function Workstreams({ data, onSelect }: { readonly data: EventorchData; readonly onSelect: (id: string | null) => void }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
   if (data.workstreams.length === 0) {
     return <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">No workstreams are present in the server snapshot.</p>;
   }
 
   return (
     <div className="bg-eo-card border border-rule rounded-lg py-1 px-[18px]">
-      {data.workstreams.map((workstream) => (
-        <div className="grid grid-cols-[8px_minmax(190px,0.44fr)_minmax(120px,1fr)_42px] gap-3.5 items-center py-3.5 border-t border-rule first:border-t-0" key={workstream.id}>
+      {data.workstreams.map((workstream) => {
+        const isSelected = selectedId === workstream.id;
+        return (
+        <div
+          className={`grid grid-cols-[8px_minmax(190px,0.44fr)_minmax(120px,1fr)_42px] gap-3.5 items-center py-3.5 border-t border-rule first:border-t-0 cursor-pointer transition-colors duration-150 ${
+            isSelected ? 'bg-accent-tint/30' : 'hover:bg-paper-2'
+          }`}
+          key={workstream.id}
+          onClick={() => {
+            const nextId = isSelected ? null : workstream.id;
+            setSelectedId(nextId);
+            onSelect(nextId);
+          }}
+        >
           <span className={`inline-block flex-shrink-0 w-[4px] h-6 rounded-full ${streamClass(workstream.tone)}`} />
           <div>
             <div className="text-[13.5px] font-semibold text-ink">{workstream.name}</div>
@@ -101,7 +116,8 @@ function Workstreams({ data }: { readonly data: EventorchData }) {
           </div>
           <div className="font-mono tabular-nums">{workstream.progress}%</div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -156,7 +172,8 @@ function DefinitionOfDone({ data }: { readonly data: EventorchData }) {
 export function EventorchPlanDashboard() {
   return (
     <DesignShell active="plan">
-      {(data) => {
+      {(data, actions) => {
+        const selectWorkstream = actions?.selectWorkstream ?? (() => {});
         const suggestions = data.missingFields.map((field) => ({
           id: `${field.serviceCode}-${field.text}`,
           text: field.text,
@@ -191,7 +208,7 @@ export function EventorchPlanDashboard() {
                   Workstream readiness is calculated from the services currently
                   present in the server planning snapshot.
                 </p>
-                <Workstreams data={data} />
+                <Workstreams data={data} onSelect={selectWorkstream} />
               </Section>
 
               <Section num="03" title="Definition of done">

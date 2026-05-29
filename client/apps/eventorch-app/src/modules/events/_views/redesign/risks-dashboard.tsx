@@ -93,7 +93,8 @@ function RiskMatrix({ risks }: { readonly risks: readonly EventorchRisk[] }) {
 export function EventorchRisksDashboard() {
   return (
     <DesignShell active="risks">
-      {(data) => (
+      {/* eslint-disable-next-line @typescript-eslint/no-unused-vars */}
+      {(data: EventorchData, _actions: { selectWorkstream: (id: string | null) => void }) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="px-10 pb-6 pt-8 border-b border-rule">
             <div className="flex justify-between items-end gap-4">

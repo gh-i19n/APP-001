@@ -178,7 +178,14 @@ function buildWorkstreams(
   services: readonly EventorchService[],
 ): readonly EventorchWorkstream[] {
   return snapshot.workstreams.map((workstream, index) => {
-    const ownedServices = services.filter((service) => service.workstreamId === workstream.id);
+    // Single source of truth: a service belongs to a workstream iff its
+    // workstreamId equals the workstream's code (slug). No fallback — the count,
+    // the rail, and the progress all derive from this same membership set, so
+    // they can never disagree.
+    const code = workstream.code;
+    const ownedServices = code
+      ? services.filter((service) => service.workstreamId === code)
+      : [];
     const progress = ownedServices.length
       ? Math.round(
           ownedServices.reduce((total, service) => total + service.readiness, 0) /
@@ -189,10 +196,11 @@ function buildWorkstreams(
       progress >= 80 ? 'ok' : progress >= 55 ? 'warn' : 'risk';
 
     return {
-      id: workstream.id,
+      id: code ?? workstream.id,
       name: workstream.name,
       tone: streamTones[index % streamTones.length],
-      services: ownedServices.length || workstream.serviceIds.length,
+      serviceIds: ownedServices.map((service) => service.id),
+      services: ownedServices.length,
       progress,
       status,
     };

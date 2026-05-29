@@ -7,12 +7,9 @@ import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlan
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
-import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort.CatalogServiceHint;
-import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort.CatalogWorkstreamHint;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
-import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.domain.enums.*;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.*;
@@ -40,7 +37,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Slf4j
 public class CorporatePlanGenerationService {
 
-    private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
     private final PlanningBriefRepository briefRepository;
     private final WorkstreamRepository workstreamRepository;
@@ -73,34 +69,29 @@ public class CorporatePlanGenerationService {
             ? plan.getPrimarySubtype().name() : null;
         List<EventCatalogEntry> baseline = catalog.applyConditionals(
             catalog.requiredServices(subtypeName), normalization);
-        List<WorkstreamTemplate> workstreams = catalog.requiredWorkstreams(subtypeName);
 
-        CorporateEventAIPort.PlanGenerationPrompt prompt =
-            new CorporateEventAIPort.PlanGenerationPrompt(
-                normalization, classification, baseline,
-                baseline.stream().map(e -> new CatalogServiceHint(
-                    e.slug(), e.displayName(), e.category().name(),
-                    e.workstreamSlug(), true)).toList(),
-                workstreams.stream().map(w -> new CatalogWorkstreamHint(
-                    w.slug(), w.displayName(), w.description())).toList());
-
-        PlanningPlanGeneration generatedPlan = aiPort.generatePlan(prompt);
-
-        if (generatedPlan.eventSummary() == null
-            && generatedPlan.workstreams().isEmpty()) {
-            generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
-        }
+        // Deterministic generation: plan structure (workstreams, services, dependencies,
+        // risks) comes entirely from the corporate catalog. AI is used only upstream for
+        // brief extraction/normalization — never to author plan structure.
+        PlanningPlanGeneration generatedPlan =
+            deterministicPlanGeneration(plan, classification, normalization);
 
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
-        generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
+        // Merge the catalog first — while workstream and service slugs are still raw — then run a
+        // single normalize pass. Canonicalizing services and workstreams together lets each
+        // service's workstreamId resolve against the workstream identities, so the persisted
+        // service.workstreamId is exactly equal to a real workstream code (no prefix fallback).
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
-        // Catalog-synthesised services carry raw slugs; re-normalize to canonicalize
-        // their service IDs and resolve workstreamId against the plan's workstream identities.
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
+
+        List<PlanningPlanGeneration.DependencyDef> dependencyDefs =
+            generatedPlan.dependencies().isEmpty()
+                ? deriveServiceDependencyEdges(generatedPlan.effectiveServices())
+                : generatedPlan.dependencies();
 
         persistWorkstreams(planId, generatedPlan.workstreams());
         persistServiceRequirements(planId, generatedPlan.effectiveServices());
-        persistDependencyEdges(planId, generatedPlan.dependencies());
+        persistDependencyEdges(planId, dependencyDefs);
         persistRiskItems(planId, generatedPlan.risks());
         syncEventServiceCount(plan.getEventId(), generatedPlan.effectiveServices().size());
 
@@ -410,6 +401,42 @@ public class CorporatePlanGenerationService {
         }
     }
 
+    /**
+     * Lift each service's resolved {@code serviceDependencies.dependsOn} (already canonical
+     * service ids after normalization) into top-level service→service dependency edges, so the
+     * dependency graph is populated deterministically from the catalog's {@code dependsOnSlugs}.
+     * Edge direction: predecessor (the depended-on service) → successor (the dependent service).
+     */
+    private List<PlanningPlanGeneration.DependencyDef> deriveServiceDependencyEdges(
+        List<PlanningPlanGeneration.ServiceDef> services
+    ) {
+        Map<String, String> codeToName = new HashMap<>();
+        for (PlanningPlanGeneration.ServiceDef s : services) {
+            if (s.id() != null) codeToName.put(s.id(), s.serviceName());
+        }
+        List<PlanningPlanGeneration.DependencyDef> edges = new ArrayList<>();
+        for (PlanningPlanGeneration.ServiceDef s : services) {
+            if (s.id() == null || s.serviceDependencies() == null) continue;
+            List<PlanningPlanGeneration.ServiceDependencyRefDef> dependsOn =
+                s.serviceDependencies().dependsOn();
+            if (dependsOn == null) continue;
+            for (PlanningPlanGeneration.ServiceDependencyRefDef ref : dependsOn) {
+                if (ref.serviceId() == null) continue;
+                edges.add(new PlanningPlanGeneration.DependencyDef(
+                    ref.serviceId() + "->" + s.id(),
+                    "SERVICE", ref.serviceId(),
+                    codeToName.getOrDefault(ref.serviceId(), ref.serviceId()),
+                    "SERVICE", s.id(), s.serviceName(),
+                    ref.dependencyType() != null ? ref.dependencyType() : "FS",
+                    ref.criticality() != null ? ref.criticality() : "MEDIUM",
+                    ref.reason() != null ? ref.reason() : "Catalog dependency",
+                    "PLANNING"
+                ));
+            }
+        }
+        return List.copyOf(edges);
+    }
+
     private void persistDependencyEdges(UUID planId,
                                          List<PlanningPlanGeneration.DependencyDef> defs) {
         dependencyEdgeRepository.deleteByPlanId(planId);
@@ -509,44 +536,35 @@ public class CorporatePlanGenerationService {
     PlanningPlanGeneration.ReadinessScoresDef buildReadinessScores(
         CorporateEventNormalization normalization
     ) {
-        int planningScore = 40;
-        String planningStatus = "NOT_READY";
+        // A freshly generated plan has no scoped services yet, so readiness starts at 0.
+        // Live readiness is derived from service lifecycle progress at read time
+        // (PlanningDashboardSnapshotService), not from this generation-time snapshot.
         java.util.List<String> planningMissing = new java.util.ArrayList<>();
-
         if (normalization != null) {
-            if (normalization.eventIdentity() != null
-                && normalization.eventIdentity().eventName() != null) {
-                planningScore += 15;
-            } else planningMissing.add("eventName");
-
-            if (normalization.eventIdentity() != null
-                && normalization.eventIdentity().dates() != null
-                && !normalization.eventIdentity().dates().isEmpty()) {
-                planningScore += 15;
-            } else planningMissing.add("eventDate");
-
-            if (normalization.audience() != null
-                && normalization.audience().expectedAttendance() != null) {
-                planningScore += 15;
-            } else planningMissing.add("expectedAttendance");
-
-            if (normalization.objectives() != null
-                && normalization.objectives().primaryObjective() != null) {
-                planningScore += 15;
-            } else planningMissing.add("primaryObjective");
+            if (normalization.eventIdentity() == null
+                || normalization.eventIdentity().eventName() == null) {
+                planningMissing.add("eventName");
+            }
+            if (normalization.eventIdentity() == null
+                || normalization.eventIdentity().dates() == null
+                || normalization.eventIdentity().dates().isEmpty()) {
+                planningMissing.add("eventDate");
+            }
+            if (normalization.audience() == null
+                || normalization.audience().expectedAttendance() == null) {
+                planningMissing.add("expectedAttendance");
+            }
+            if (normalization.objectives() == null
+                || normalization.objectives().primaryObjective() == null) {
+                planningMissing.add("primaryObjective");
+            }
         }
 
-        if (planningScore >= 80) planningStatus = "READY_WITH_MINOR_GAPS";
-        else if (planningScore >= 60) planningStatus = "PARTIALLY_READY";
-
         return new PlanningPlanGeneration.ReadinessScoresDef(
-            new PlanningPlanGeneration.PhaseScoreDef(
-                planningScore, planningStatus, planningMissing),
-            new PlanningPlanGeneration.PhaseScoreDef(
-                25, "NOT_READY",
+            new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY", planningMissing),
+            new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY",
                 List.of("supplierContractStatus", "supplierContacts", "procurementApprovals")),
-            new PlanningPlanGeneration.PhaseScoreDef(
-                10, "NOT_READY",
+            new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY",
                 List.of("runOfShow", "securityPlan", "emergencyPlan", "loadInSchedule"))
         );
     }
