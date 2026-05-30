@@ -1,0 +1,124 @@
+'use client';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu';
+import { Icon } from '@eventorch/ui/lib/icons/icon';
+import { cn } from '../utils';
+
+export interface EventSwitcherItem {
+  readonly id: string;
+  readonly name: string;
+  /** Secondary line under the name (e.g. event type). */
+  readonly meta?: string;
+  readonly isActive?: boolean;
+}
+
+export interface EventSwitcherProperties {
+  /** Primary trigger label (e.g. client name). */
+  readonly label: string;
+  /** Secondary trigger label (e.g. event name). */
+  readonly sublabel: string;
+  /** Short badge text shown in the trigger (e.g. client initials). */
+  readonly badge: string;
+  readonly items: readonly EventSwitcherItem[];
+  readonly onSelect: (id: string) => void;
+  readonly onBrowseAll: () => void;
+  readonly title?: string;
+  readonly emptyLabel?: string;
+  readonly browseLabel?: string;
+  readonly className?: string;
+}
+
+/**
+ * Editorial top-bar event switcher: a labelled trigger that opens a list of
+ * selectable events plus a "browse all" action. Presentational — the host
+ * supplies items, selection, and navigation handlers via props.
+ */
+export function EventSwitcher({
+  label,
+  sublabel,
+  badge,
+  items,
+  onSelect,
+  onBrowseAll,
+  title = 'Switch event',
+  emptyLabel = 'No events available',
+  browseLabel = 'Browse all events',
+  className,
+}: EventSwitcherProperties) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-label="Switch event"
+          className={cn(
+            'inline-flex items-center gap-2.5 h-8.5 px-3 pr-2.5 rounded-[5px] bg-eo-card border border-rule cursor-pointer text-left',
+            className
+          )}
+          type="button"
+        >
+          <span className="grid place-items-center w-4.5 h-4.5 rounded-[4px] bg-accent-tint border border-rule text-accent-ink font-mono text-[9px] font-semibold">
+            {badge}
+          </span>
+          <span>
+            <span className="block text-[12.5px] font-medium text-ink leading-[1.1] whitespace-nowrap">
+              {label}
+            </span>
+            <span className="block text-[10.5px] text-ink-4 leading-[1.1] mt-0.5 whitespace-nowrap">
+              {sublabel}
+            </span>
+          </span>
+          <Icon name="ChevronRight" size={12} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-72 max-h-90 overflow-y-auto"
+      >
+        <DropdownMenuLabel>
+          <span className="text-[12px] text-ink-4 font-medium">{title}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {items.length ? (
+          items.map((item) => (
+            <DropdownMenuItem
+              className={cn(
+                'cursor-pointer',
+                item.isActive ? 'bg-accent-tint/40' : ''
+              )}
+              key={item.id}
+              onSelect={() => onSelect(item.id)}
+            >
+              <span className="flex flex-col min-w-0">
+                <span className="text-[13px] font-medium text-ink truncate">
+                  {item.name}
+                </span>
+                {item.meta ? (
+                  <span className="text-[11px] text-ink-4 truncate">
+                    {item.meta}
+                  </span>
+                ) : null}
+              </span>
+            </DropdownMenuItem>
+          ))
+        ) : (
+          <DropdownMenuItem disabled>
+            <span className="text-[13px] text-ink-4">{emptyLabel}</span>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="cursor-pointer" onSelect={onBrowseAll}>
+          <span className="text-[13px] text-accent font-medium">
+            {browseLabel}
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

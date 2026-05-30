@@ -1,16 +1,15 @@
-import { queryKeyRegistry } from '@/lib/react-query/query-keys';
-import { createServiceHooks } from '@/lib/react-query/use-service-query';
-import { dependencies } from '@/lib/tools/dependencies';
-import { eventBlueprint } from '../_views/orchestration-dashboard/data';
+import { queryKeyRegistry } from "@/lib/react-query/query-keys";
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { dependencies } from "@/lib/tools/dependencies";
 import {
   EventsService,
   type EventListParameters,
-} from '../services/events.service';
+} from "../services/events.service";
 import type {
   ChangeEventStatusPayload,
   CreateEventPayload,
   UpdateEventPayload,
-} from '../types/orchestration';
+} from "../types/orchestration";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
@@ -25,21 +24,21 @@ export function usePlannerEventBlueprint(eventId?: string) {
     queryKeyRegistry.events.plannerBlueprint(eventId),
     (service) => service.getPlannerBlueprint(eventId),
     {
-      placeholderData: eventBlueprint,
+      placeholderData: undefined,
       staleTime: 30_000,
-    }
+    },
   );
 }
 
 export function useEventList(parameters: EventListParameters = {}) {
   return useServiceQuery(
     queryKeyRegistry.events.list(
-      parameters as unknown as Record<string, string>
+      parameters as unknown as Record<string, string>,
     ),
     (service) => service.listEvents(parameters),
     {
       staleTime: 30_000,
-    }
+    },
   );
 }
 
@@ -48,7 +47,7 @@ export function useCreateEventMutation() {
     (service, payload: CreateEventPayload) => service.createEvent(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }
 
@@ -57,7 +56,7 @@ export function useUpdateEventMutation() {
     (service, payload: UpdateEventPayload) => service.updateEvent(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }
 
@@ -66,7 +65,7 @@ export function useDeleteEventMutation() {
     (service, eventId: string) => service.deleteEvent(eventId),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }
 
@@ -76,6 +75,6 @@ export function useChangeEventStatusMutation() {
       service.changeEventStatus(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }

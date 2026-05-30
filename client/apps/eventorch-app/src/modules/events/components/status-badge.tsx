@@ -1,7 +1,7 @@
 import { Badge } from '@eventorch/ui/components/badge';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { serviceStatusLabels } from '../_views/orchestration-dashboard/data';
-import { statusTone } from '../_views/orchestration-dashboard/helpers';
+import { serviceStatusLabels } from '../lib/setup/data';
+import { statusTone } from '../lib/setup/helpers';
 import type { ServiceStatus } from '../types/orchestration';
 
 interface StatusBadgeProperties {

@@ -211,7 +211,7 @@ export function EventorchPlanDashboard() {
                 <Workstreams data={data} onSelect={selectWorkstream} />
               </Section>
 
-              <Section num="03" title="Definition of done">
+              <Section num="03" title="Plan checklist">
                 <DefinitionOfDone data={data} />
               </Section>
 
@@ -219,7 +219,7 @@ export function EventorchPlanDashboard() {
                 <div>
                   <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Final review</div>
                   <p className="text-inverse-ink font-serif text-[24px] italic tracking-[-0.01em] leading-[1.3] m-0 mt-2">
-                    The plan can move forward when the server definition of done is complete.
+                    The plan can move forward when the plan checklist is complete.
                   </p>
                   <div className="text-inverse-muted text-[13px] mt-2">
                     Review open fields, service scope, dependency reasons, and risk mitigations.

@@ -73,7 +73,7 @@ export function serviceFieldPathLabel(
   path: string,
   serviceName?: string | null,
 ): string {
-  const match = path.match(/^services\[(.+?)\]\.(.+)$/);
+  const match = path.match(/^services\[(.+?)]\.(.+)$/);
   if (!match) return formatFieldPath(path);
 
   const [, serviceRef, field] = match;
@@ -85,8 +85,8 @@ export function serviceFieldPathLabel(
 
 function humaniseKey(key: string): string {
   const cleaned = key
-    .replace(/\[\d+\]/g, '')
-    .replace(/\[\]/g, '');
+    .replace(/\[\d+]/g, '')
+    .replace(/\[]/g, '');
   const parts = cleaned.split('.').filter(Boolean);
   if (parts.length === 0) return key;
   return parts

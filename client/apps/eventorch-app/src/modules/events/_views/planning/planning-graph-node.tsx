@@ -6,10 +6,12 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import type { ServiceRequirementStatus } from "../../types/corporate-planning";
+import { humanize } from "../../lib/humanize";
 
 export type GraphNodeFocus = "default" | "selected" | "related" | "dimmed";
 
 export interface PlanningGraphNodeData extends Record<string, unknown> {
+  readonly serviceCode: string | null;
   readonly label: string;
   readonly status: ServiceRequirementStatus;
   readonly providerName: string | null;
@@ -17,6 +19,7 @@ export interface PlanningGraphNodeData extends Record<string, unknown> {
   readonly missingFieldCount: number;
   readonly riskCount: number;
   readonly worstRiskImpact: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | null;
+  readonly progressPercent: number | null;
   readonly focus: GraphNodeFocus;
 }
 
@@ -38,19 +41,6 @@ const statusVariant: Record<
   NOT_APPLICABLE: "secondary",
 };
 
-const statusLabel: Record<ServiceRequirementStatus, string> = {
-  CONFIRMED: "Confirmed",
-  READY_FOR_COORDINATION: "Ready",
-  VALIDATED: "Validated",
-  SCOPED: "Scoped",
-  NEEDS_REVIEW: "Review",
-  REQUIRED: "Required",
-  OPTIONAL: "Optional",
-  IDENTIFIED: "Identified",
-  MISSING: "Missing",
-  NOT_APPLICABLE: "N/A",
-};
-
 const riskVariant: Record<
   NonNullable<PlanningGraphNodeData["worstRiskImpact"]>,
   React.ComponentProps<typeof Badge>["variant"]
@@ -62,52 +52,58 @@ const riskVariant: Record<
 };
 
 function focusClass(focus: GraphNodeFocus) {
-  if (focus === "selected") {
-    return "border-primary ring-1 ring-primary/40 shadow-sm";
-  }
-  if (focus === "related") {
-    return "border-primary/60";
-  }
-  if (focus === "dimmed") {
-    return "border-border opacity-40";
-  }
-  return "border-border";
+  if (focus === "selected") return "border-accent ring-1 ring-accent/40 shadow-sm";
+  if (focus === "related") return "border-accent/60";
+  if (focus === "dimmed") return "border-rule opacity-40";
+  return "border-rule";
 }
 
-export function PlanningGraphNodeComponent({
-  data,
-}: NodeProps<PlanningGraphNode>) {
+function progressBarClass(percent: number) {
+  if (percent >= 75) return "bg-ok";
+  if (percent >= 40) return "bg-accent";
+  return "bg-warn";
+}
+
+export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode>) {
+  const percent = Math.max(0, Math.min(100, data.progressPercent ?? 0));
   return (
     <div
       className={cn(
-        "w-64 rounded-md border bg-card px-3 py-2 text-card-foreground transition-[opacity,border-color,box-shadow]",
+        "w-64 rounded-md border bg-eo-card px-3 py-2.5 text-ink transition-[opacity,border-color,box-shadow]",
         focusClass(data.focus),
       )}
     >
       <Handle
-        className="!size-2 !border-background !bg-primary"
+        className="!size-2 !border-paper !bg-accent"
         position={Position.Left}
         type="target"
       />
 
       <div className="flex items-start justify-between gap-2">
-        <p className="line-clamp-2 text-sm font-semibold leading-snug">
-          {data.label}
-        </p>
+        <div className="min-w-0">
+          {data.serviceCode ? (
+            <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-5 uppercase">
+              {data.serviceCode}
+            </div>
+          ) : null}
+          <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink">
+            {data.label}
+          </p>
+        </div>
         <Badge
           className="shrink-0 px-2 py-0.5 text-[0.65rem] uppercase tracking-wide"
           variant={statusVariant[data.status]}
         >
-          {statusLabel[data.status]}
+          {humanize(data.status)}
         </Badge>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[0.7rem] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-4">
         <span className="inline-flex items-center gap-1">
           <Icon name="Briefcase" size={11} />
           {data.providerName ?? "No provider"}
         </span>
-        <span aria-hidden className="text-border">·</span>
+        <span aria-hidden className="text-rule-2">·</span>
         <span className="inline-flex items-center gap-1">
           <Icon name="User" size={11} />
           {data.ownerName ?? "Unassigned"}
@@ -117,10 +113,7 @@ export function PlanningGraphNodeComponent({
       {(data.missingFieldCount > 0 || data.riskCount > 0) && (
         <div className="mt-2 flex flex-wrap gap-1">
           {data.missingFieldCount > 0 && (
-            <Badge
-              className="px-2 py-0.5 text-[0.65rem]"
-              variant="warningOutline"
-            >
+            <Badge className="px-2 py-0.5 text-[0.65rem]" variant="warningOutline">
               <Icon name="AlertCircle" size={10} />
               {data.missingFieldCount} missing
             </Badge>
@@ -137,8 +130,20 @@ export function PlanningGraphNodeComponent({
         </div>
       )}
 
+      <div className="mt-2.5 flex items-center gap-2">
+        <div className="h-1 flex-1 rounded-full bg-rule overflow-hidden">
+          <span
+            className={cn("block h-full rounded-full", progressBarClass(percent))}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <span className="font-mono text-[10.5px] tabular-nums text-ink-4">
+          {percent}%
+        </span>
+      </div>
+
       <Handle
-        className="!size-2 !border-background !bg-primary"
+        className="!size-2 !border-paper !bg-accent"
         position={Position.Right}
         type="source"
       />

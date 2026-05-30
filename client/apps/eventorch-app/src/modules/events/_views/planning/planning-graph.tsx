@@ -25,6 +25,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import { humanize } from "../../lib/humanize";
 import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
@@ -147,9 +148,23 @@ function buildLayout(snapshot: PlanningDashboardSnapshot) {
     serviceEdges.map((edge) => ({ fromId: edge.source, toId: edge.target })),
   );
 
-  const workstreamIds = new Set(snapshot.workstreams.map((ws) => ws.id));
+  const workstreamKeys = new Set<string>();
+  snapshot.workstreams.forEach((ws) => {
+    workstreamKeys.add(ws.id);
+    if (ws.code) workstreamKeys.add(ws.code);
+  });
+  const matchesWorkstream = (
+    service: PlanningServiceNode,
+    workstream: PlanningWorkstreamNode,
+  ) => {
+    if (!service.workstreamId) return false;
+    return (
+      service.workstreamId === workstream.id ||
+      (workstream.code !== null && service.workstreamId === workstream.code)
+    );
+  };
   const orphanServiceIds = services
-    .filter((service) => !service.workstreamId || !workstreamIds.has(service.workstreamId))
+    .filter((service) => !service.workstreamId || !workstreamKeys.has(service.workstreamId))
     .map((service) => service.id);
   const orphanWorkstream: PlanningWorkstreamNode = {
     id: "__unassigned__",
@@ -159,6 +174,9 @@ function buildLayout(snapshot: PlanningDashboardSnapshot) {
     ownerRole: null,
     priority: "MEDIUM",
     serviceIds: orphanServiceIds,
+    progressPercent: null,
+    linkedRiskIds: [],
+    maxRiskImpact: null,
   };
   const orderedWorkstreams: PlanningWorkstreamNode[] = [
     ...snapshot.workstreams,
@@ -174,8 +192,8 @@ function buildLayout(snapshot: PlanningDashboardSnapshot) {
   for (const workstream of orderedWorkstreams) {
     const laneServices = services.filter((service) =>
       workstream.id === "__unassigned__"
-        ? !service.workstreamId || !workstreamIds.has(service.workstreamId)
-        : service.workstreamId === workstream.id,
+        ? !service.workstreamId || !workstreamKeys.has(service.workstreamId)
+        : matchesWorkstream(service, workstream),
     );
     if (laneServices.length === 0) continue;
 
@@ -294,11 +312,17 @@ function ServiceInspector({
 
       <div className="flex-1 overflow-y-auto px-4 py-3 text-[12.5px]">
         <dl className="space-y-3 text-ink-3">
-          <InspectorRow label="Status" value={service.status.replaceAll("_", " ")} />
+          {service.serviceCode && (
+            <InspectorRow label="Code" value={service.serviceCode} mono />
+          )}
+          <InspectorRow label="Status" value={humanize(service.status)} />
+          <InspectorRow label="Priority" value={humanize(service.priority)} />
+          <InspectorRow label="Progress" value={`${service.progressPercent ?? 0}%`} mono />
           <InspectorRow label="Workstream" value={workstream?.name ?? "Unassigned"} />
           <InspectorRow label="Provider" value={service.provider?.providerName ?? "No provider"} />
           <InspectorRow label="Owner" value={service.owner?.ownerName ?? "Unassigned"} />
-          <InspectorRow label="Timing" value={service.timing.replaceAll("_", " ")} />
+          <InspectorRow label="Timing" value={humanize(service.timing)} />
+          <InspectorRow label="Required phase" value={humanize(service.requiredPhase)} />
           <InspectorRow
             label="Missing requirements"
             value={String(service.missingFieldIds.length)}
@@ -324,13 +348,23 @@ function ServiceInspector({
   );
 }
 
-function InspectorRow({ label, value }: { readonly label: string; readonly value: string }) {
+function InspectorRow({
+  label,
+  value,
+  mono,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly mono?: boolean;
+}) {
   return (
     <div>
       <dt className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
         {label}
       </dt>
-      <dd className="mt-1 text-ink">{value}</dd>
+      <dd className={mono ? "mt-1 font-mono tabular-nums text-ink" : "mt-1 text-ink"}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -413,6 +447,7 @@ export function PlanningGraph({ eventId, emptyHref }: PlanningGraphProperties) {
           position: { x: layout.x, y: layout.y },
           draggable: false,
           data: {
+            serviceCode: layout.service.serviceCode,
             label: layout.service.label,
             status: layout.service.status,
             providerName: layout.service.provider?.providerName ?? null,
@@ -420,6 +455,7 @@ export function PlanningGraph({ eventId, emptyHref }: PlanningGraphProperties) {
             missingFieldCount: layout.service.missingFieldIds.length,
             riskCount: riskSummary?.count ?? 0,
             worstRiskImpact: riskSummary?.worst ?? null,
+            progressPercent: layout.service.progressPercent,
             focus: focusForService(layout.service.id, selectedServiceId, related),
           } satisfies PlanningGraphNodeData,
         };

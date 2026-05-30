@@ -92,7 +92,6 @@ function getStageLinks(
           icon: 'Profile2User',
           label: 'Coordination overview',
         },
-        { href: '/events/providers', icon: 'People', label: 'Providers' },
         { href: '/events/dependencies', icon: 'Diagram', label: 'Dependencies' },
         {
           href: '/events/services',

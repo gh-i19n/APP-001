@@ -1,5 +1,5 @@
-import { HttpAdapter } from '@/lib/http/http-adapter';
-import type { ApiResponse } from '../types/orchestration';
+import { HttpAdapter } from "@/lib/http/http-adapter";
+import type { ApiResponse } from "../types/orchestration";
 import type {
   BriefResponse,
   ClassificationResponse,
@@ -19,11 +19,14 @@ import type {
   ServiceRequirementItem,
   ServiceTiming,
   WorkstreamItem,
-} from '../types/corporate-planning';
-import type { DependencyType, ServiceStatus } from '../types/orchestration';
+} from "../types/corporate-planning";
+import type { DependencyType, ServiceStatus } from "../types/orchestration";
 
-const unwrap = <T>(response: ApiResponse<T> | undefined, fallback: string): T => {
-  if (response?.status === 'success' && response.data) return response.data;
+const unwrap = <T>(
+  response: ApiResponse<T> | undefined,
+  fallback: string,
+): T => {
+  if (response?.status === "success" && response.data) return response.data;
   throw new Error(response?.message ?? fallback);
 };
 
@@ -36,10 +39,10 @@ export class CorporateEventPlanService {
     readonly eventId?: string;
   }): Promise<BriefResponse> {
     const response = await this.http.post<ApiResponse<BriefResponse>>(
-      '/api/v1/planning/briefs',
+      "/api/v1/planning/briefs",
       payload,
     );
-    return unwrap(response?.data, 'Unable to create planning brief.');
+    return unwrap(response?.data, "Unable to create planning brief.");
   }
 
   async extractBriefFile(file: File): Promise<{
@@ -48,13 +51,15 @@ export class CorporateEventPlanService {
     readonly text: string;
   }> {
     const form = new FormData();
-    form.append('file', file);
-    const response = await this.http.post<ApiResponse<{
-      readonly filename: string;
-      readonly extension: string;
-      readonly text: string;
-    }>>('/api/v1/planning/briefs/extract-file', form);
-    return unwrap(response?.data, 'Unable to extract file contents.');
+    form.append("file", file);
+    const response = await this.http.post<
+      ApiResponse<{
+        readonly filename: string;
+        readonly extension: string;
+        readonly text: string;
+      }>
+    >("/api/v1/planning/briefs/extract-file", form);
+    return unwrap(response?.data, "Unable to extract file contents.");
   }
 
   async runExtraction(briefId: string): Promise<ExtractionResponse> {
@@ -62,14 +67,14 @@ export class CorporateEventPlanService {
       `/api/v1/planning/briefs/${briefId}/extract`,
       {},
     );
-    return unwrap(response?.data, 'Unable to run extraction.');
+    return unwrap(response?.data, "Unable to run extraction.");
   }
 
   async getExtraction(briefId: string): Promise<ExtractionResponse> {
     const response = await this.http.get<ApiResponse<ExtractionResponse>>(
       `/api/v1/planning/briefs/${briefId}/extraction`,
     );
-    return unwrap(response?.data, 'Unable to get extraction result.');
+    return unwrap(response?.data, "Unable to get extraction result.");
   }
 
   async classifyBrief(briefId: string): Promise<ClassificationResponse> {
@@ -77,36 +82,37 @@ export class CorporateEventPlanService {
       `/api/v1/planning/briefs/${briefId}/classify`,
       {},
     );
-    return unwrap(response?.data, 'Unable to classify brief.');
+    return unwrap(response?.data, "Unable to classify brief.");
   }
 
   async normalizeBrief(briefId: string): Promise<CorporateEventNormalization> {
-    const response = await this.http.post<ApiResponse<CorporateEventNormalization>>(
-      `/api/v1/planning/briefs/${briefId}/normalize`,
-      {},
-    );
-    return unwrap(response?.data, 'Unable to normalize brief.');
+    const response = await this.http.post<
+      ApiResponse<CorporateEventNormalization>
+    >(`/api/v1/planning/briefs/${briefId}/normalize`, {});
+    return unwrap(response?.data, "Unable to normalize brief.");
   }
 
-  async getNormalization(briefId: string): Promise<CorporateEventNormalization> {
-    const response = await this.http.get<ApiResponse<CorporateEventNormalization>>(
-      `/api/v1/planning/briefs/${briefId}/normalization`,
-    );
-    return unwrap(response?.data, 'Unable to get normalization.');
+  async getNormalization(
+    briefId: string,
+  ): Promise<CorporateEventNormalization> {
+    const response = await this.http.get<
+      ApiResponse<CorporateEventNormalization>
+    >(`/api/v1/planning/briefs/${briefId}/normalization`);
+    return unwrap(response?.data, "Unable to get normalization.");
   }
 
   async getMissingFieldsByBrief(briefId: string): Promise<MissingFieldItem[]> {
     const response = await this.http.get<ApiResponse<MissingFieldItem[]>>(
       `/api/v1/planning/briefs/${briefId}/missing-fields`,
     );
-    return unwrap(response?.data, 'Unable to get missing fields.');
+    return unwrap(response?.data, "Unable to get missing fields.");
   }
 
   async getPlan(planId: string): Promise<CorporateEventPlanResponse> {
-    const response = await this.http.get<ApiResponse<CorporateEventPlanResponse>>(
-      `/api/v1/planning/plans/${planId}`,
-    );
-    return unwrap(response?.data, 'Unable to get plan.');
+    const response = await this.http.get<
+      ApiResponse<CorporateEventPlanResponse>
+    >(`/api/v1/planning/plans/${planId}`);
+    return unwrap(response?.data, "Unable to get plan.");
   }
 
   async generatePlan(planId: string): Promise<PlanningPlanGeneration> {
@@ -114,45 +120,55 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/${planId}/generate`,
       {},
     );
-    return unwrap(response?.data, 'Unable to generate plan.');
+    return unwrap(response?.data, "Unable to generate plan.");
   }
 
   async getGeneratedPlan(planId: string): Promise<PlanningPlanGeneration> {
     const response = await this.http.get<ApiResponse<PlanningPlanGeneration>>(
       `/api/v1/planning/plans/${planId}/generated`,
     );
-    return unwrap(response?.data, 'Unable to get generated plan.');
+    return unwrap(response?.data, "Unable to get generated plan.");
   }
 
-  async getDashboardSnapshotByPlan(planId: string): Promise<PlanningDashboardSnapshot> {
-    const response = await this.http.get<ApiResponse<PlanningDashboardSnapshot>>(
-      `/api/v1/planning/plans/${planId}/dashboard-snapshot`,
-    );
-    return unwrap(response?.data, 'Unable to get planning dashboard snapshot.');
+  async getDashboardSnapshotByPlan(
+    planId: string,
+  ): Promise<PlanningDashboardSnapshot> {
+    const response = await this.http.get<
+      ApiResponse<PlanningDashboardSnapshot>
+    >(`/api/v1/planning/plans/${planId}/dashboard-snapshot`);
+    return unwrap(response?.data, "Unable to get planning dashboard snapshot.");
   }
 
-  async getDashboardSnapshotByEvent(eventId: string): Promise<PlanningDashboardSnapshot> {
-    const response = await this.http.get<ApiResponse<PlanningDashboardSnapshot>>(
-      `/api/v1/planning/plans/events/${eventId}/dashboard-snapshot`,
-    );
-    return unwrap(response?.data, 'Unable to get planning dashboard snapshot.');
+  async getDashboardSnapshotByEvent(
+    eventId: string,
+  ): Promise<PlanningDashboardSnapshot> {
+    const response = await this.http.get<
+      ApiResponse<PlanningDashboardSnapshot>
+    >(`/api/v1/planning/plans/events/${eventId}/dashboard-snapshot`);
+    return unwrap(response?.data, "Unable to get planning dashboard snapshot.");
   }
 
-  async detectMissingFields(planId: string): Promise<MissingFieldDetectionResult> {
-    const response = await this.http.get<ApiResponse<MissingFieldDetectionResult>>(
-      `/api/v1/planning/plans/${planId}/missing-fields`,
-    );
-    return unwrap(response?.data, 'Unable to detect missing fields.');
+  async detectMissingFields(
+    planId: string,
+  ): Promise<MissingFieldDetectionResult> {
+    const response = await this.http.get<
+      ApiResponse<MissingFieldDetectionResult>
+    >(`/api/v1/planning/plans/${planId}/missing-fields`);
+    return unwrap(response?.data, "Unable to detect missing fields.");
   }
 
   async getReadiness(planId: string): Promise<ReadinessScoresDef> {
     const response = await this.http.get<ApiResponse<ReadinessScoresDef>>(
       `/api/v1/planning/plans/${planId}/readiness`,
     );
-    return unwrap(response?.data, 'Unable to get readiness scores.');
+    return unwrap(response?.data, "Unable to get readiness scores.");
   }
 
-  async updateField(planId: string, fieldPath: string, resolvedValue: string): Promise<void> {
+  async updateField(
+    planId: string,
+    fieldPath: string,
+    resolvedValue: string,
+  ): Promise<void> {
     await this.http.patch<ApiResponse<null>>(
       `/api/v1/planning/plans/${planId}/fields`,
       { fieldPath, resolvedValue },
@@ -160,25 +176,26 @@ export class CorporateEventPlanService {
   }
 
   async approvePlan(planId: string): Promise<CorporateEventPlanResponse> {
-    const response = await this.http.post<ApiResponse<CorporateEventPlanResponse>>(
-      `/api/v1/planning/plans/${planId}/approve`,
-      {},
-    );
-    return unwrap(response?.data, 'Unable to approve plan.');
+    const response = await this.http.post<
+      ApiResponse<CorporateEventPlanResponse>
+    >(`/api/v1/planning/plans/${planId}/approve`, {});
+    return unwrap(response?.data, "Unable to approve plan.");
   }
 
   async getWorkstreams(planId: string): Promise<WorkstreamItem[]> {
     const response = await this.http.get<ApiResponse<WorkstreamItem[]>>(
       `/api/v1/planning/plans/${planId}/workstreams`,
     );
-    return unwrap(response?.data, 'Unable to get workstreams.');
+    return unwrap(response?.data, "Unable to get workstreams.");
   }
 
-  async getServiceRequirements(planId: string): Promise<ServiceRequirementItem[]> {
+  async getServiceRequirements(
+    planId: string,
+  ): Promise<ServiceRequirementItem[]> {
     const response = await this.http.get<ApiResponse<ServiceRequirementItem[]>>(
       `/api/v1/planning/plans/${planId}/services`,
     );
-    return unwrap(response?.data, 'Unable to get service requirements.');
+    return unwrap(response?.data, "Unable to get service requirements.");
   }
 
   async updateServiceRequirement(
@@ -189,7 +206,7 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/services/${serviceRequirementId}`,
       fields,
     );
-    return unwrap(response?.data, 'Unable to update service requirement.');
+    return unwrap(response?.data, "Unable to update service requirement.");
   }
 
   async updateServiceRequirementTiming(
@@ -200,28 +217,30 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/services/${serviceRequirementId}/timing`,
       { timing },
     );
-    return unwrap(response?.data, 'Unable to update service timing.');
+    return unwrap(response?.data, "Unable to update service timing.");
   }
 
   async getDependencyEdges(planId: string): Promise<DependencyEdgeItem[]> {
     const response = await this.http.get<ApiResponse<DependencyEdgeItem[]>>(
       `/api/v1/planning/plans/${planId}/dependencies`,
     );
-    return unwrap(response?.data, 'Unable to get dependency edges.');
+    return unwrap(response?.data, "Unable to get dependency edges.");
   }
 
   async getRiskItems(planId: string): Promise<RiskItem[]> {
     const response = await this.http.get<ApiResponse<RiskItem[]>>(
       `/api/v1/planning/plans/${planId}/risks`,
     );
-    return unwrap(response?.data, 'Unable to get risk items.');
+    return unwrap(response?.data, "Unable to get risk items.");
   }
 
-  async getOpenPlanningIssues(eventId: string): Promise<readonly PlanningIssue[]> {
+  async getOpenPlanningIssues(
+    eventId: string,
+  ): Promise<readonly PlanningIssue[]> {
     const response = await this.http.get<ApiResponse<readonly PlanningIssue[]>>(
       `/api/v1/events/${eventId}/planning-issues/open`,
     );
-    return unwrap(response?.data, 'Unable to get planning issues.');
+    return unwrap(response?.data, "Unable to get planning issues.");
   }
 
   async resolvePlanningIssue(input: {
@@ -229,11 +248,13 @@ export class CorporateEventPlanService {
     readonly issueId: string;
     readonly answer: Record<string, unknown>;
   }): Promise<ResolvePlanningIssueResult> {
-    const response = await this.http.post<ApiResponse<ResolvePlanningIssueResult>>(
+    const response = await this.http.post<
+      ApiResponse<ResolvePlanningIssueResult>
+    >(
       `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/resolve`,
       { answer: input.answer },
     );
-    return unwrap(response?.data, 'Unable to resolve planning issue.');
+    return unwrap(response?.data, "Unable to resolve planning issue.");
   }
 
   async dismissPlanningIssue(input: {
@@ -244,7 +265,7 @@ export class CorporateEventPlanService {
       `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/dismiss`,
       {},
     );
-    return unwrap(response?.data, 'Unable to dismiss planning issue.');
+    return unwrap(response?.data, "Unable to dismiss planning issue.");
   }
 
   async addPlanningDependency(input: {
@@ -264,7 +285,7 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/${snapshot.overview.planId}/dependencies`,
       input.data,
     );
-    return unwrap(response?.data, 'Unable to create planning dependency.');
+    return unwrap(response?.data, "Unable to create planning dependency.");
   }
 
   async removePlanningDependency(input: {
@@ -293,32 +314,36 @@ export class CorporateEventPlanService {
     readonly acknowledgeBudgetOverride: boolean;
   }): Promise<CorporateEventPlanResponse> {
     if (!input.approval) {
-      throw new Error('Planner approval is required to lock the plan.');
+      throw new Error("Planner approval is required to lock the plan.");
     }
     const snapshot = await this.getDashboardSnapshotByEvent(input.eventId);
     return this.approvePlan(snapshot.overview.planId);
   }
 
-  async getPlanNormalization(planId: string): Promise<CorporateEventNormalization> {
-    const response = await this.http.get<ApiResponse<CorporateEventNormalization>>(
-      `/api/v1/planning/plans/${planId}/normalization`,
-    );
-    return unwrap(response?.data, 'Unable to get plan normalization.');
+  async getPlanNormalization(
+    planId: string,
+  ): Promise<CorporateEventNormalization> {
+    const response = await this.http.get<
+      ApiResponse<CorporateEventNormalization>
+    >(`/api/v1/planning/plans/${planId}/normalization`);
+    return unwrap(response?.data, "Unable to get plan normalization.");
   }
 }
 
-function toServiceRequirementStatus(status: ServiceStatus): ServiceRequirementStatus {
+function toServiceRequirementStatus(
+  status: ServiceStatus,
+): ServiceRequirementStatus {
   switch (status) {
-    case 'CONFIRMED':
-      return 'VALIDATED';
-    case 'IN_PROGRESS':
-    case 'COMPLETED':
-      return 'READY_FOR_COORDINATION';
-    case 'BLOCKED':
-      return 'NEEDS_REVIEW';
-    case 'ASSIGNED':
-    case 'NOT_ASSIGNED':
+    case "CONFIRMED":
+      return "VALIDATED";
+    case "IN_PROGRESS":
+    case "COMPLETED":
+      return "READY_FOR_COORDINATION";
+    case "BLOCKED":
+      return "NEEDS_REVIEW";
+    case "ASSIGNED":
+    case "NOT_ASSIGNED":
     default:
-      return 'REQUIRED';
+      return "REQUIRED";
   }
 }

@@ -15,7 +15,8 @@ interface PlanningServiceCardProperties {
 
 function serviceStatusVariant(status: PlanningServiceNode["status"]) {
   if (status === "MISSING" || status === "NEEDS_REVIEW") return "danger";
-  if (status === "READY_FOR_COORDINATION" || status === "VALIDATED") return "success";
+  if (status === "READY_FOR_COORDINATION" || status === "VALIDATED")
+    return "success";
   if (status === "CONFIRMED" || status === "REQUIRED" || status === "SCOPED") {
     return "info";
   }
@@ -23,7 +24,8 @@ function serviceStatusVariant(status: PlanningServiceNode["status"]) {
 }
 
 function readinessVariant(readiness: string | null | undefined) {
-  if (readiness === "READY" || readiness === "READY_WITH_MINOR_GAPS") return "success";
+  if (readiness === "READY" || readiness === "READY_WITH_MINOR_GAPS")
+    return "success";
   if (readiness === "PARTIALLY_READY") return "warning";
   if (readiness === "BLOCKED" || readiness === "NOT_READY") return "danger";
   return "outline";
@@ -39,11 +41,13 @@ export function PlanningServiceCard({
   service,
 }: PlanningServiceCardProperties) {
   const serviceHref = `/events/${eventId}/planning/services/${service.id}`;
-  const hasRisk = service.riskIfMissing !== null && service.riskIfMissing.length > 0;
+  const hasRisk =
+    service.riskIfMissing !== null && service.riskIfMissing.length > 0;
   const ownerRole = service.owner?.ownerRole ?? service.suggestedOwnerRole;
   const providerLabel =
     service.provider?.providerKnown === true
-      ? service.provider.providerName ?? formatEnumLabel(service.provider.providerType ?? "UNKNOWN")
+      ? (service.provider.providerName ??
+        formatEnumLabel(service.provider.providerType ?? "UNKNOWN"))
       : "Provider TBD";
   const planningReadiness = service.readiness?.planning ?? "NOT_READY";
 
@@ -109,7 +113,12 @@ export function PlanningServiceCard({
           </div>
         </Link>
 
-        <Button asChild className="mt-3 w-full justify-center" size="sm" variant="outline">
+        <Button
+          asChild
+          className="mt-3 w-full justify-center"
+          size="sm"
+          variant="outline"
+        >
           <Link href={serviceHref}>
             Review service
             <Icon name="ChevronRight" size={14} />

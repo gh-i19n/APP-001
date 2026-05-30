@@ -3,7 +3,7 @@ import { Card, CardContent } from '@eventorch/ui/components/card';
 import { cn, formatInitials } from '@eventorch/ui/lib/utils';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { StatusBadge } from './status-badge';
-import { formatCurrency } from '../_views/orchestration-dashboard/helpers';
+import { formatCurrency } from '../lib/setup/helpers';
 import type { OrchestratedService } from '../types/orchestration';
 
 interface ServiceCardProperties {

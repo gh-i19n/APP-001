@@ -601,6 +601,7 @@ export interface PlanningSnapshotOverview {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly approvedAt: string | null;
+  readonly planProgressPercent: number | null;
 }
 
 export interface PlanningSnapshotReadiness {
@@ -629,6 +630,9 @@ export interface PlanningWorkstreamNode {
   readonly ownerRole: string | null;
   readonly priority: string;
   readonly serviceIds: readonly string[];
+  readonly progressPercent: number | null;
+  readonly linkedRiskIds: readonly string[];
+  readonly maxRiskImpact: string | null;
 }
 
 export interface PlanningServiceGraph {
@@ -666,6 +670,7 @@ export interface PlanningServiceNode {
   readonly validationWarnings: readonly string[];
   readonly riskIfMissing: string | null;
   readonly suggestedOwnerRole: string | null;
+  readonly progressPercent: number | null;
 }
 
 export interface PlanningDependencyGraph {

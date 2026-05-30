@@ -1,6 +1,6 @@
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-import { formatDistanceToNow } from 'date-fns';
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import { formatDistanceToNow } from "date-fns";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -8,11 +8,11 @@ export function cn(...inputs: ClassValue[]) {
 
 export const formatTimestamp = (
   date?: Date | string | null,
-  fallback = '-'
+  fallback = "-",
 ): string => {
   if (!date) return fallback;
 
-  const timestampDate = typeof date === 'string' ? new Date(date) : date;
+  const timestampDate = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(timestampDate.getTime())) return fallback;
 
   // Check if it's a specific date (not recent)
@@ -22,12 +22,12 @@ export const formatTimestamp = (
 
   if (diffDays > 7) {
     return timestampDate
-      .toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
+      .toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
       })
-      .replace(/\//g, '-');
+      .replace(/\//g, "-");
   }
 
   return formatDistanceToNow(timestampDate, { addSuffix: true });
@@ -35,7 +35,7 @@ export const formatTimestamp = (
 
 export const calculateDaysBetween = (
   startDate: string,
-  endDate: string
+  endDate: string,
 ): number => {
   const start = new Date(startDate);
   const end = new Date(endDate);
@@ -45,7 +45,7 @@ export const calculateDaysBetween = (
 
 export function formatInitials(name: string, maxChars = 2): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '';
+  if (parts.length === 0) return "";
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
   const first = parts[0].charAt(0).toUpperCase();
   const last = parts[parts.length - 1].charAt(0).toUpperCase();
@@ -54,9 +54,9 @@ export function formatInitials(name: string, maxChars = 2): string {
 }
 
 export function isEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined || value === '') return true;
+  if (value === null || value === undefined || value === "") return true;
   if (Array.isArray(value)) return value.length === 0;
-  if (typeof value === 'object')
+  if (typeof value === "object")
     return Object.keys(value as Record<string, unknown>).length === 0;
   return false;
 }
@@ -69,7 +69,7 @@ export function capitalize(str: string): string {
 export function truncate(
   str: string,
   maxLength: number,
-  suffix = '...'
+  suffix = "...",
 ): string {
   if (str.length <= maxLength) return str;
   return str.slice(0, maxLength) + suffix;
@@ -78,43 +78,59 @@ export function truncate(
 export function slugify(str: string): string {
   return str
     .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[^\w\s-]/g, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 export function maskEmail(email: string): string {
   if (!email) return email;
-  const atIndex = email.indexOf('@');
+  const atIndex = email.indexOf("@");
   if (atIndex <= 0) return email;
   const localPart = email.slice(0, atIndex);
   const domain = email.slice(atIndex);
   if (localPart.length <= 1) return email;
   return (
     localPart[0] +
-    '*'.repeat(localPart.length - 2) +
+    "*".repeat(localPart.length - 2) +
     localPart[localPart.length - 1] +
     domain
   );
 }
 
 export function formatFileSize(bytes: number): string {
-  if (bytes <= 0 || Number.isNaN(bytes)) return '0 Bytes';
+  if (bytes <= 0 || Number.isNaN(bytes)) return "0 Bytes";
   const k = 1024;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+  const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
   const i = Math.min(
     Math.floor(Math.log(bytes) / Math.log(k)),
-    sizes.length - 1
+    sizes.length - 1,
   );
   const value = bytes / Math.pow(k, i);
   return `${Math.round(value * 100) / 100} ${sizes[i]}`;
 }
 
 export function formatCompactNumber(number: number): string {
-  if (Number.isNaN(number)) return '0';
-  return new Intl.NumberFormat('en', {
-    notation: 'compact',
+  if (Number.isNaN(number)) return "0";
+  return new Intl.NumberFormat("en", {
+    notation: "compact",
     maximumFractionDigits: 1,
   }).format(number);
+}
+
+export function formatDateRange(
+  start: string | null | undefined,
+  end: string | null | undefined,
+): string {
+  if (!start && !end) return "\u2014";
+  const fmt = (d: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(d + "T00:00:00Z"));
+  if (start && end && start !== end) return `${fmt(start)} - ${fmt(end)}`;
+  return fmt(start ?? end ?? "");
 }

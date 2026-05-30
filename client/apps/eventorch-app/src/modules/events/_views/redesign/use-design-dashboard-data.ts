@@ -24,6 +24,7 @@ import type {
   EventorchWorkstream,
 } from './design-types';
 import { initialsFromName, normaliseRiskLevel } from './design-utils';
+import { humanize } from '../../lib/humanize';
 
 const streamTones = ['green', 'brass', 'blue', 'copper', 'risk', 'ink'] as const;
 const nodePositions: ReadonlyArray<{ readonly left: string; readonly top: string }> = [
@@ -122,18 +123,13 @@ function serviceTone(service: PlanningServiceNode): EventorchTone {
 }
 
 function serviceReadiness(service: PlanningServiceNode) {
-  const readiness = service.readiness?.planning?.toLowerCase() ?? '';
-  if (readiness.includes('ready_with_minor')) return 78;
-  if (readiness.includes('ready')) return 88;
-  if (readiness.includes('partially')) return 58;
-  if (readiness.includes('blocked')) return 30;
-  if (serviceTone(service) === 'risk') return 42;
-  if (serviceTone(service) === 'warn') return 64;
-  return 72;
+  const raw = service.progressPercent;
+  if (raw === null || raw === undefined || Number.isNaN(raw)) return 0;
+  return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
 function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchService[] {
-  return snapshot.serviceGraph.nodes.map((service, index) => {
+  return snapshot.serviceGraph.nodes.map((service) => {
     const owner =
       service.owner?.ownerName ??
       service.owner?.ownerRole ??
@@ -153,10 +149,10 @@ function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchS
 
     return {
       id: service.id,
-      code: service.serviceCode ?? `S-${String(index + 1).padStart(3, '0')}`,
+      code: service.serviceCode ?? service.id.slice(0, 8).toUpperCase(),
       name: service.label,
-      scope: service.scope?.known[0] ?? service.description ?? 'Scope pending review',
-      category: service.category,
+      scope: service.scope?.known[0] ?? service.description ?? '',
+      category: humanize(service.category),
       workstreamId: service.workstreamId ?? 'unassigned',
       owner,
       ownerInitials: initialsFromName(owner),
@@ -164,7 +160,7 @@ function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchS
       tone: serviceTone(service),
       provider:
         service.provider?.providerName ??
-        (service.provider?.providerKnown === false ? 'Unassigned' : 'Pending'),
+        (service.provider?.providerKnown === false ? 'Unassigned' : '—'),
       risksCount: service.riskIds.length,
       requirements,
       deliverables,

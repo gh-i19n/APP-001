@@ -10,7 +10,7 @@ import {
 } from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { DesignShell } from './design-shell';
-import type { EventorchRisk } from './design-types';
+import type { EventorchData, EventorchRisk } from './design-types';
 import { pillClass } from './design-utils';
 
 function ScaleDots({ value }: { readonly value: number }) {

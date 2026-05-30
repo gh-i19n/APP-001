@@ -186,9 +186,9 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
           ) : null}
           <span className="text-[12px] text-ink-4">
             {isGenerating
-              ? "Generating\u2026"
+              ? "Generating \u2026"
               : isReadingFile
-                ? "Reading file\u2026"
+                ? "Reading file \u2026"
                 : "Shift+Enter for new line"}
           </span>
         </div>

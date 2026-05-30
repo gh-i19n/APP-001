@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@eventorch/ui/components/dropdown-menu';
+import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import {
   Table,
   TableBody,
@@ -15,12 +8,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@eventorch/ui/components/table';
+} from "@eventorch/ui/components/table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useState } from "react";
-import { useSession } from '@/lib/session';
-import { useLogout } from '../../auth/hooks/use-logout';
+import { useSession } from "@/lib/session";
+import { useLogout } from "@/modules/auth";
 import { DeleteEventDialog } from "../components/delete-event-dialog";
 import { PlanGenerationLoader } from "../components/plan-generation-loader";
 import { useEventList } from "../hooks/use-planner-event";
@@ -28,6 +21,7 @@ import { getEventLifecyclePath } from "../lib/event-routing";
 import { eventTypeOptions, type EventStatus } from "../types/orchestration";
 import type { PlanGenerationPhase } from "../types/plan-generation";
 import { EventPromptInput } from "./event-prompt-input";
+import { formatDateRange } from "@eventorch/ui/lib/utils";
 
 const PAGE_SIZE = 20;
 
@@ -53,9 +47,15 @@ export function EventListView() {
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<EventStatus | null>(null);
   const [page, setPage] = useState(0);
-  const [generationPhase, setGenerationPhase] = useState<PlanGenerationPhase | null>(null);
+  const [generationPhase, setGenerationPhase] =
+    useState<PlanGenerationPhase | null>(null);
 
-  const { data: paginated, isLoading, isError, error } = useEventList({
+  const {
+    data: paginated,
+    isLoading,
+    isError,
+    error,
+  } = useEventList({
     search: search || undefined,
     status: stageFilter ?? undefined,
     page,
@@ -67,56 +67,26 @@ export function EventListView() {
   const isGenerating = generationPhase !== null;
   const userName = session?.user?.employee?.fullName ?? "Planner";
   const userEmail = session?.user?.employee?.email;
-  const userInitials = userName
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("");
 
   return (
     <div className="min-h-dvh bg-paper flex flex-col">
       {/* Top spine header */}
-      <header className="sticky top-0 z-50 flex items-center justify-between h-[64px] px-6 border-b border-rule bg-paper/90 backdrop-blur-sm">
+      <header className="sticky top-0 z-50 flex items-center justify-between h-16 px-6 border-b border-rule bg-paper/90 backdrop-blur-sm">
         <Link className="inline-flex items-center gap-2.5" href="/events">
           <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
             e
           </span>
           <span className="font-serif text-[19px] italic font-medium tracking-[-0.015em] text-ink">
-            Event<span className="text-accent not-italic font-normal">orch</span>
+            Event
+            <span className="text-accent not-italic font-normal">orch</span>
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                aria-label="User menu"
-                className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold cursor-pointer hover:bg-accent-ink/10 transition-[background] duration-160"
-                title={userName}
-                type="button"
-              >
-                {userInitials}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-[13px] font-medium text-ink">{userName}</span>
-                  {userEmail ? (
-                    <span className="text-[11.5px] text-ink-4 font-normal">{userEmail}</span>
-                  ) : null}
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => logout()} className="text-risk cursor-pointer">
-                <Icon name="LogoutCurve" size={15} />
-                <span>Log out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <UserMenu email={userEmail} name={userName} onLogout={logout} />
         </div>
       </header>
 
-      <div className="flex-1 flex flex-col mx-auto w-full max-w-[1120px] px-6 py-8">
+      <div className="flex-1 flex flex-col mx-auto w-full max-w-280 px-6 py-8">
         {/* Page header */}
         <div className="mb-8">
           <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
@@ -125,7 +95,7 @@ export function EventListView() {
           <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink m-0">
             Events
           </h1>
-          <p className="text-ink-4 text-[13.5px] mt-1.5 max-w-[680px]">
+          <p className="text-ink-4 text-[13.5px] mt-1.5 max-w-170">
             Create a new event from a brief or browse existing ones.
           </p>
         </div>
@@ -147,7 +117,7 @@ export function EventListView() {
                 </p>
               </div>
               <Link
-                className="inline-flex items-center justify-center gap-2 h-[32px] px-3 rounded-[5px] text-[12.5px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
+                className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
                 href="/events/new"
               >
                 <Icon name="Plus" size={14} />
@@ -158,10 +128,17 @@ export function EventListView() {
             {/* Search + filter row */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-0 sm:w-72">
-                <Icon className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-4 pointer-events-none" name="Search" size={14} />
+                <Icon
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-4 pointer-events-none"
+                  name="Search"
+                  size={14}
+                />
                 <input
-                  className="w-full h-[34px] rounded-[5px] border border-rule bg-eo-card pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
-                  onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+                  className="w-full h-8.5 rounded-[5px] border border-rule bg-eo-card pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(0);
+                  }}
                   placeholder="Search events"
                   type="search"
                   value={search}
@@ -172,13 +149,16 @@ export function EventListView() {
                   const active = stageFilter === f.value;
                   return (
                     <button
-                      className={`inline-flex items-center h-[26px] px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                      className={`inline-flex items-center h-6.5 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
                         active
                           ? "bg-ink text-paper border border-ink"
                           : "bg-eo-card text-ink-4 border border-rule hover:border-ink-4 hover:text-ink"
                       }`}
                       key={f.value ?? "all"}
-                      onClick={() => { setStageFilter(f.value); setPage(0); }}
+                      onClick={() => {
+                        setStageFilter(f.value);
+                        setPage(0);
+                      }}
                       type="button"
                     >
                       {f.label}
@@ -201,10 +181,17 @@ export function EventListView() {
               </div>
             ) : items.length === 0 && !isLoading ? (
               <div className="flex flex-col items-center justify-center py-20 text-center rounded-lg border border-rule bg-eo-card">
-                <Icon className="text-ink-5/50 mb-4" name="Calendar" size={44} />
-                <h2 className="font-serif text-[22px] font-medium text-ink">No events yet</h2>
+                <Icon
+                  className="text-ink-5/50 mb-4"
+                  name="Calendar"
+                  size={44}
+                />
+                <h2 className="font-serif text-[22px] font-medium text-ink">
+                  No events yet
+                </h2>
                 <p className="mt-1.5 max-w-md text-[13px] text-ink-4">
-                  Describe the event below to create the event and generate its first service plan.
+                  Describe the event below to create the event and generate its
+                  first service plan.
                 </p>
               </div>
             ) : (
@@ -212,41 +199,68 @@ export function EventListView() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-paper-2 hover:bg-paper-2">
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Name</TableHead>
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Type</TableHead>
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Status</TableHead>
-                      <TableHead className="hidden md:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Dates</TableHead>
-                      <TableHead className="hidden sm:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Services</TableHead>
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                        Name
+                      </TableHead>
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                        Type
+                      </TableHead>
+                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                        Status
+                      </TableHead>
+                      <TableHead className="hidden md:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                        Dates
+                      </TableHead>
+                      <TableHead className="hidden sm:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                        Services
+                      </TableHead>
                       <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {items.map((item) => {
-                      const progress = item.totalServices > 0
-                        ? Math.round((item.completedServices / item.totalServices) * 100)
-                        : 0;
+                      const progress =
+                        item.totalServices > 0
+                          ? Math.round(
+                              (item.completedServices / item.totalServices) *
+                                100,
+                            )
+                          : 0;
                       return (
                         <TableRow key={item.id}>
                           <TableCell>
                             <Link
                               className="font-semibold text-[13.5px] text-ink hover:text-accent transition-colors duration-160"
-                              href={getEventLifecyclePath(item.id, item.status ?? "PLANNING")}
+                              href={getEventLifecyclePath(
+                                item.id,
+                                item.status ?? "PLANNING",
+                              )}
                             >
                               {item.name}
                             </Link>
                           </TableCell>
                           <TableCell className="text-ink-4">
                             {item.eventType
-                              ? (eventTypeOptions.find((o) => o.value === item.eventType)?.label ?? item.eventType)
+                              ? (eventTypeOptions.find(
+                                  (o) => o.value === item.eventType,
+                                )?.label ?? item.eventType)
                               : "\u2014"}
                           </TableCell>
                           <TableCell>
-                            <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}>
-                              {item.status === "PLANNING" ? "Planning" :
-                               item.status === "COORDINATION" ? "Coordination" :
-                               item.status === "EXECUTION" ? "Execution" :
-                               item.status === "COMPLETED" ? "Completed" :
-                               item.status === "CANCELLED" ? "Cancelled" : "\u2014"}
+                            <span
+                              className={`inline-flex items-center gap-1.5 h-5.5 px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}
+                            >
+                              {item.status === "PLANNING"
+                                ? "Planning"
+                                : item.status === "COORDINATION"
+                                  ? "Coordination"
+                                  : item.status === "EXECUTION"
+                                    ? "Execution"
+                                    : item.status === "COMPLETED"
+                                      ? "Completed"
+                                      : item.status === "CANCELLED"
+                                        ? "Cancelled"
+                                        : "\u2014"}
                             </span>
                           </TableCell>
                           <TableCell className="hidden md:table-cell text-ink-4 font-mono text-[12px]">
@@ -255,7 +269,10 @@ export function EventListView() {
                           <TableCell className="hidden sm:table-cell">
                             <div className="flex items-center gap-2.5">
                               <div className="h-1 rounded-full overflow-hidden bg-rule w-20">
-                                <span className="block h-full rounded-full bg-ink" style={{ width: `${progress}%` }} />
+                                <span
+                                  className="block h-full rounded-full bg-ink"
+                                  style={{ width: `${progress}%` }}
+                                />
                               </div>
                               <span className="font-mono tabular-nums text-[12px] text-ink-4">
                                 {item.completedServices}/{item.totalServices}
@@ -263,7 +280,11 @@ export function EventListView() {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <DeleteEventDialog eventId={item.id} eventName={item.name ?? ""} status={item.status ?? "PLANNING"} />
+                            <DeleteEventDialog
+                              eventId={item.id}
+                              eventName={item.name ?? ""}
+                              status={item.status ?? "PLANNING"}
+                            />
                           </TableCell>
                         </TableRow>
                       );
@@ -272,10 +293,12 @@ export function EventListView() {
                 </Table>
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-rule px-4 py-3">
-                    <span className="text-[12px] text-ink-4">Page {page + 1} of {totalPages}</span>
+                    <span className="text-[12px] text-ink-4">
+                      Page {page + 1} of {totalPages}
+                    </span>
                     <div className="flex gap-2">
                       <button
-                        className="inline-flex items-center justify-center gap-1.5 h-[28px] px-3 rounded-[5px] text-[12px] font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-[5px] text-[12px] font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
                         disabled={page <= 0}
                         onClick={() => setPage((p) => p - 1)}
                         type="button"
@@ -283,7 +306,7 @@ export function EventListView() {
                         <Icon name="ChevronLeft" size={12} /> Previous
                       </button>
                       <button
-                        className="inline-flex items-center justify-center gap-1.5 h-[28px] px-3 rounded-[5px] text-[12px] font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-[5px] text-[12px] font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
                         disabled={page >= totalPages - 1}
                         onClick={() => setPage((p) => p + 1)}
                         type="button"
@@ -305,13 +328,4 @@ export function EventListView() {
       </div>
     </div>
   );
-}
-
-function formatDateRange(start: string | null | undefined, end: string | null | undefined): string {
-  if (!start && !end) return "\u2014";
-  const fmt = (d: string) =>
-    new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
-      .format(new Date(d + "T00:00:00Z"));
-  if (start && end && start !== end) return `${fmt(start)} - ${fmt(end)}`;
-  return fmt(start ?? end ?? "");
 }
