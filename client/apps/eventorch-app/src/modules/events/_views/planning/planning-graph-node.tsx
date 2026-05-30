@@ -21,6 +21,7 @@ export interface PlanningGraphNodeData extends Record<string, unknown> {
   readonly worstRiskImpact: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | null;
   readonly progressPercent: number | null;
   readonly focus: GraphNodeFocus;
+  readonly orientation: "LR" | "TB";
 }
 
 export type PlanningGraphNode = Node<PlanningGraphNodeData, "service">;
@@ -66,6 +67,7 @@ function progressBarClass(percent: number) {
 
 export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode>) {
   const percent = Math.max(0, Math.min(100, data.progressPercent ?? 0));
+  const isVertical = data.orientation === "TB";
   return (
     <div
       className={cn(
@@ -75,7 +77,7 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
     >
       <Handle
         className="!size-2 !border-paper !bg-accent"
-        position={Position.Left}
+        position={isVertical ? Position.Top : Position.Left}
         type="target"
       />
 
@@ -144,7 +146,7 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
 
       <Handle
         className="!size-2 !border-paper !bg-accent"
-        position={Position.Right}
+        position={isVertical ? Position.Bottom : Position.Right}
         type="source"
       />
     </div>

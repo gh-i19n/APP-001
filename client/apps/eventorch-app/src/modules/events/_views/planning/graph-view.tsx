@@ -5,8 +5,15 @@ import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import {
+  ArrangementToggle,
+  OrientationToggle,
+  type GraphArrangement,
+  type GraphOrientation,
+} from "./graph-arrangement";
 import { PlanningGraph } from "./planning-graph";
 
 export function GraphView() {
@@ -14,6 +21,8 @@ export function GraphView() {
   const eventId = params.eventId;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const snapshot = snapshotQuery.data;
+  const [arrangement, setArrangement] = useState<GraphArrangement>("workstream");
+  const [orientation, setOrientation] = useState<GraphOrientation>("LR");
 
   return (
     <main className="flex h-svh flex-col overflow-hidden bg-paper text-ink md:h-screen">
@@ -34,7 +43,9 @@ export function GraphView() {
             </h1>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-3">
+          <ArrangementToggle onChange={setArrangement} value={arrangement} />
+          <OrientationToggle onChange={setOrientation} value={orientation} />
           {snapshot ? (
             <Badge variant="outline">
               {snapshot.serviceGraph.nodes.length} services ·{" "}
@@ -45,7 +56,7 @@ export function GraphView() {
       </header>
 
       <div className="relative flex min-h-0 flex-1">
-        <PlanningGraph eventId={eventId} />
+        <PlanningGraph arrangement={arrangement} eventId={eventId} orientation={orientation} />
       </div>
     </main>
   );
