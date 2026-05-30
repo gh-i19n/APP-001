@@ -63,8 +63,8 @@ const GRAPH_ORIENTATIONS: readonly {
   readonly label: string;
   readonly ariaLabel: string;
 }[] = [
-  { value: "LR", label: "Horizontal", ariaLabel: "Horizontal flow, lanes stacked in rows" },
-  { value: "TB", label: "Vertical", ariaLabel: "Vertical flow, lanes side by side in columns" },
+  { value: "LR", label: "Rows", ariaLabel: "Lanes stacked in rows (horizontal flow)" },
+  { value: "TB", label: "Columns", ariaLabel: "Lanes side by side in columns (vertical flow)" },
 ];
 
 export function OrientationToggle({
@@ -95,6 +95,51 @@ export function OrientationToggle({
           value={orientation.value}
         >
           <span className="text-[12px]">{orientation.label}</span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** Optional relationship layers drawn on top of the service layout. */
+export type GraphOverlay = "risks" | "blockers";
+
+const GRAPH_OVERLAYS: readonly {
+  readonly value: GraphOverlay;
+  readonly label: string;
+  readonly icon: AnyIconName;
+}[] = [
+  { value: "risks", label: "Risks", icon: "AlertTriangle" },
+  { value: "blockers", label: "Blockers", icon: "AlertCircle" },
+];
+
+export function OverlayToggle({
+  className,
+  onChange,
+  value,
+}: {
+  readonly className?: string;
+  readonly onChange: (value: GraphOverlay[]) => void;
+  readonly value: readonly GraphOverlay[];
+}) {
+  return (
+    <ToggleGroup
+      className={className}
+      onValueChange={(next) => onChange(next as GraphOverlay[])}
+      size="sm"
+      type="multiple"
+      value={[...value]}
+      variant="outline"
+    >
+      {GRAPH_OVERLAYS.map((overlay) => (
+        <ToggleGroupItem
+          aria-label={`Toggle ${overlay.label} overlay`}
+          className="px-3"
+          key={overlay.value}
+          value={overlay.value}
+        >
+          <Icon name={overlay.icon} size={13} />
+          <span className="text-[12px]">{overlay.label}</span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

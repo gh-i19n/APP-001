@@ -22,6 +22,10 @@ export interface PlanningGraphNodeData extends Record<string, unknown> {
   readonly progressPercent: number | null;
   readonly focus: GraphNodeFocus;
   readonly orientation: "LR" | "TB";
+  /** Set when the Blockers overlay is active and this service is not yet ready. */
+  readonly blocked: boolean;
+  /** Human-readable list of why the service is blocked (for the badge tooltip). */
+  readonly blockedReason: string | null;
 }
 
 export type PlanningGraphNode = Node<PlanningGraphNodeData, "service">;
@@ -84,7 +88,7 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {data.serviceCode ? (
-            <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-5 uppercase">
+            <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-5 lowercase">
               {data.serviceCode}
             </div>
           ) : null}
@@ -112,8 +116,18 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
         </span>
       </div>
 
-      {(data.missingFieldCount > 0 || data.riskCount > 0) && (
+      {(data.missingFieldCount > 0 || data.riskCount > 0 || data.blocked) && (
         <div className="mt-2 flex flex-wrap gap-1">
+          {data.blocked && (
+            <Badge
+              className="px-2 py-0.5 text-[0.65rem]"
+              title={data.blockedReason ?? undefined}
+              variant="warningOutline"
+            >
+              <Icon name="AlertCircle" size={10} />
+              Blocked
+            </Badge>
+          )}
           {data.missingFieldCount > 0 && (
             <Badge className="px-2 py-0.5 text-[0.65rem]" variant="warningOutline">
               <Icon name="AlertCircle" size={10} />

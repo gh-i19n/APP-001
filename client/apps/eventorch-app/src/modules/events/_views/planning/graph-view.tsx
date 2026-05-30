@@ -11,8 +11,10 @@ import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-p
 import {
   ArrangementToggle,
   OrientationToggle,
+  OverlayToggle,
   type GraphArrangement,
   type GraphOrientation,
+  type GraphOverlay,
 } from "./graph-arrangement";
 import { PlanningGraph } from "./planning-graph";
 
@@ -23,6 +25,7 @@ export function GraphView() {
   const snapshot = snapshotQuery.data;
   const [arrangement, setArrangement] = useState<GraphArrangement>("workstream");
   const [orientation, setOrientation] = useState<GraphOrientation>("LR");
+  const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
 
   return (
     <main className="flex h-svh flex-col overflow-hidden bg-paper text-ink md:h-screen">
@@ -46,6 +49,7 @@ export function GraphView() {
         <div className="flex shrink-0 items-center gap-3">
           <ArrangementToggle onChange={setArrangement} value={arrangement} />
           <OrientationToggle onChange={setOrientation} value={orientation} />
+          <OverlayToggle onChange={setOverlays} value={overlays} />
           {snapshot ? (
             <Badge variant="outline">
               {snapshot.serviceGraph.nodes.length} services ·{" "}
@@ -56,7 +60,12 @@ export function GraphView() {
       </header>
 
       <div className="relative flex min-h-0 flex-1">
-        <PlanningGraph arrangement={arrangement} eventId={eventId} orientation={orientation} />
+        <PlanningGraph
+          arrangement={arrangement}
+          eventId={eventId}
+          orientation={orientation}
+          overlays={overlays}
+        />
       </div>
     </main>
   );

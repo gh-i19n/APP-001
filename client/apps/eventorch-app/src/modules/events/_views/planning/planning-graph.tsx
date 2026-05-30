@@ -31,14 +31,25 @@ import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
   PlanningWorkstreamNode,
+  ServiceRequirementStatus,
   ServiceTiming,
 } from "../../types/corporate-planning";
-import type { GraphArrangement, GraphOrientation } from "./graph-arrangement";
+import type {
+  GraphArrangement,
+  GraphOrientation,
+  GraphOverlay,
+} from "./graph-arrangement";
 import {
   PlanningGraphNodeComponent,
   type GraphNodeFocus,
   type PlanningGraphNodeData,
 } from "./planning-graph-node";
+import {
+  OVERLAY_W,
+  OverlayNodeComponent,
+  type OverlayKind,
+  type OverlayNodeData,
+} from "./planning-overlay-node";
 
 const NODE_W = 256;
 const NODE_H = 116;
@@ -123,7 +134,12 @@ const riskOrder: Record<RiskImpact, number> = {
 function pickWorstImpact(values: readonly string[]): RiskImpact | null {
   let worst: RiskImpact | null = null;
   for (const value of values) {
-    if (value !== "LOW" && value !== "MEDIUM" && value !== "HIGH" && value !== "CRITICAL") {
+    if (
+      value !== "LOW" &&
+      value !== "MEDIUM" &&
+      value !== "HIGH" &&
+      value !== "CRITICAL"
+    ) {
       continue;
     }
     if (!worst || riskOrder[value] > riskOrder[worst]) worst = value;
@@ -131,18 +147,35 @@ function pickWorstImpact(values: readonly string[]): RiskImpact | null {
   return worst;
 }
 
-function resolveServiceEdges(snapshot: PlanningDashboardSnapshot) {
-  const services = snapshot.serviceGraph.nodes;
-  const serviceLookup = new Map<string, string>();
+/**
+ * Maps every id form the backend might use for a service — DB uuid, serviceCode
+ * (e.g. "SVC-001"), or label — to its canonical node id. Plan-generation links
+ * (dependencies, risks, missing fields) reference services by code/label, not by
+ * the uuid that is assigned at persist time, so they must be resolved through this.
+ */
+function buildServiceLookup(
+  services: readonly PlanningServiceNode[],
+): Map<string, string> {
+  const lookup = new Map<string, string>();
   services.forEach((service) => {
-    serviceLookup.set(service.id, service.id);
-    if (service.serviceCode) serviceLookup.set(service.serviceCode, service.id);
-    if (service.label) serviceLookup.set(service.label, service.id);
+    lookup.set(service.id, service.id);
+    if (service.serviceCode) lookup.set(service.serviceCode, service.id);
+    if (service.label) lookup.set(service.label, service.id);
   });
+  return lookup;
+}
 
-  const resolve = (idCandidate: string | null, nodeCandidate: string | null) => {
-    if (idCandidate && serviceLookup.has(idCandidate)) return serviceLookup.get(idCandidate)!;
-    if (nodeCandidate && serviceLookup.has(nodeCandidate)) return serviceLookup.get(nodeCandidate)!;
+function resolveServiceEdges(snapshot: PlanningDashboardSnapshot) {
+  const serviceLookup = buildServiceLookup(snapshot.serviceGraph.nodes);
+
+  const resolve = (
+    idCandidate: string | null,
+    nodeCandidate: string | null,
+  ) => {
+    if (idCandidate && serviceLookup.has(idCandidate))
+      return serviceLookup.get(idCandidate)!;
+    if (nodeCandidate && serviceLookup.has(nodeCandidate))
+      return serviceLookup.get(nodeCandidate)!;
     return null;
   };
 
@@ -162,7 +195,10 @@ function resolveServiceEdges(snapshot: PlanningDashboardSnapshot) {
 }
 
 /** Lanes for the "timeline" arrangement, ordered earliest-to-latest. */
-const TIMING_LANES: readonly { readonly key: ServiceTiming; readonly name: string }[] = [
+const TIMING_LANES: readonly {
+  readonly key: ServiceTiming;
+  readonly name: string;
+}[] = [
   { key: "PRE_EVENT", name: "Pre-event" },
   { key: "HYBRID", name: "Hybrid" },
   { key: "EVENT_DAY", name: "Event day" },
@@ -187,7 +223,10 @@ function workstreamGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
     workstreamKeys.add(ws.id);
     if (ws.code) workstreamKeys.add(ws.code);
   });
-  const matchesWorkstream = (service: PlanningServiceNode, workstream: PlanningWorkstreamNode) => {
+  const matchesWorkstream = (
+    service: PlanningServiceNode,
+    workstream: PlanningWorkstreamNode,
+  ) => {
     if (!service.workstreamId) return false;
     return (
       service.workstreamId === workstream.id ||
@@ -205,10 +244,16 @@ function workstreamGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
     .filter((group) => group.services.length > 0);
 
   const orphans = services.filter(
-    (service) => !service.workstreamId || !workstreamKeys.has(service.workstreamId),
+    (service) =>
+      !service.workstreamId || !workstreamKeys.has(service.workstreamId),
   );
   if (orphans.length > 0) {
-    groups.push({ id: "__unassigned__", name: "Unassigned", ownerRole: null, services: orphans });
+    groups.push({
+      id: "__unassigned__",
+      name: "Unassigned",
+      ownerRole: null,
+      services: orphans,
+    });
   }
   return groups;
 }
@@ -243,7 +288,9 @@ function layoutSwimlanes(
   const laneLayouts: LaneLayout[] = [];
 
   const sortByDepth = (group: LaneGroup) =>
-    [...group.services].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
+    [...group.services].sort(
+      (a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0),
+    );
 
   if (orientation === "TB") {
     // Lanes are vertical columns placed side by side; dependency depth flows
@@ -270,7 +317,8 @@ function layoutSwimlanes(
       });
 
       const maxDepth = Math.max(0, ...sorted.map((s) => depths.get(s.id) ?? 0));
-      const laneWidth = LANE_PAD_X * 2 + maxStack * NODE_W + (maxStack - 1) * ROW_GAP;
+      const laneWidth =
+        LANE_PAD_X * 2 + maxStack * NODE_W + (maxStack - 1) * ROW_GAP;
       const laneHeight = LANE_LABEL_H + LANE_PAD_Y + (maxDepth + 1) * depthStep;
 
       laneLayouts.push({
@@ -313,7 +361,8 @@ function layoutSwimlanes(
     });
 
     const maxDepth = Math.max(0, ...sorted.map((s) => depths.get(s.id) ?? 0));
-    const laneHeight = LANE_PAD_Y * 2 + maxStack * NODE_H + (maxStack - 1) * ROW_GAP;
+    const laneHeight =
+      LANE_PAD_Y * 2 + maxStack * NODE_H + (maxStack - 1) * ROW_GAP;
     const laneWidth = LANE_LABEL_W + LANE_PAD_X + (maxDepth + 1) * depthStep;
 
     laneLayouts.push({
@@ -346,7 +395,9 @@ function layoutCriticalPath(
 ) {
   const serviceLayouts: ServiceLayout[] = [];
   const columnStack = new Map<number, number>();
-  const sorted = [...services].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
+  const sorted = [...services].sort(
+    (a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0),
+  );
   const isVertical = orientation === "TB";
   sorted.forEach((service) => {
     const depth = depths.get(service.id) ?? 0;
@@ -367,7 +418,8 @@ function layoutCriticalPath(
   // sidesteps any cycles in the dependency data.
   const outgoing = new Map<string, ServiceEdge[]>();
   serviceEdges.forEach((edge) => {
-    if ((depths.get(edge.target) ?? 0) <= (depths.get(edge.source) ?? 0)) return;
+    if ((depths.get(edge.target) ?? 0) <= (depths.get(edge.source) ?? 0))
+      return;
     const list = outgoing.get(edge.source) ?? [];
     list.push(edge);
     outgoing.set(edge.source, list);
@@ -410,7 +462,12 @@ function layoutCriticalPath(
   // A single node with no edges is not a meaningful path to highlight.
   if (pathEdgeIds.size === 0) pathNodeIds.clear();
 
-  return { laneLayouts: [] as LaneLayout[], serviceLayouts, pathNodeIds, pathEdgeIds };
+  return {
+    laneLayouts: [] as LaneLayout[],
+    serviceLayouts,
+    pathNodeIds,
+    pathEdgeIds,
+  };
 }
 
 function buildArranged(
@@ -426,11 +483,16 @@ function buildArranged(
   );
 
   if (arrangement === "critical-path") {
-    return { ...layoutCriticalPath(services, serviceEdges, depths, orientation), serviceEdges };
+    return {
+      ...layoutCriticalPath(services, serviceEdges, depths, orientation),
+      serviceEdges,
+    };
   }
 
   const groups =
-    arrangement === "timeline" ? timingGroups(services) : workstreamGroups(snapshot);
+    arrangement === "timeline"
+      ? timingGroups(services)
+      : workstreamGroups(snapshot);
   return {
     ...layoutSwimlanes(groups, depths, orientation),
     serviceEdges,
@@ -444,6 +506,8 @@ function focusForService(
   selectedId: string | null,
   relatedIds: Set<string>,
   pathNodeIds: Set<string>,
+  blockedIds: Set<string>,
+  blockersActive: boolean,
 ): GraphNodeFocus {
   if (selectedId) {
     if (serviceId === selectedId) return "selected";
@@ -453,7 +517,29 @@ function focusForService(
   if (pathNodeIds.size > 0) {
     return pathNodeIds.has(serviceId) ? "related" : "dimmed";
   }
+  // Blockers lens: keep not-ready services lit, fade the rest. When everything is
+  // blocked (a fresh plan) nothing fades — the per-card "Blocked" badge carries it.
+  if (blockersActive && blockedIds.size > 0) {
+    return blockedIds.has(serviceId) ? "default" : "dimmed";
+  }
   return "default";
+}
+
+/** Statuses that mean a service has been scoped or further along. */
+const SCOPED_STATUSES = new Set<ServiceRequirementStatus>([
+  "SCOPED",
+  "VALIDATED",
+  "READY_FOR_COORDINATION",
+  "CONFIRMED",
+]);
+
+/** Readiness gaps that hold a service back, derived from fields that always exist. */
+function serviceBlockReasons(service: PlanningServiceNode): string[] {
+  const reasons: string[] = [];
+  if (!service.provider?.providerName) reasons.push("No provider");
+  if (!service.owner?.ownerName) reasons.push("No owner");
+  if (!SCOPED_STATUSES.has(service.status)) reasons.push("Not scoped");
+  return reasons;
 }
 
 interface LaneNodeData extends Record<string, unknown> {
@@ -471,12 +557,19 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
   const isVertical = data.orientation === "TB";
   return (
     <div
-      className="pointer-events-none rounded-lg border border-dashed border-rule bg-eo-card/40"
+      className="pointer-events-none rounded-lg border border-dashed border-rule bg-eo-card/70"
       style={{ width: data.width, height: data.height }}
     >
       <div
-        className={cn("flex flex-col gap-1 px-4 py-3", isVertical ? "" : "h-full")}
-        style={isVertical ? { height: LANE_LABEL_H } : { width: LANE_LABEL_W, height: "100%" }}
+        className={cn(
+          "flex flex-col gap-1 px-4 py-3",
+          isVertical ? "" : "h-full",
+        )}
+        style={
+          isVertical
+            ? { height: LANE_LABEL_H }
+            : { width: LANE_LABEL_W, height: "100%" }
+        }
       >
         <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
           {data.name}
@@ -484,7 +577,12 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
         {data.ownerRole ? (
           <p className="text-[10.5px] text-ink-5">{data.ownerRole}</p>
         ) : null}
-        <p className={cn("text-[10.5px] text-ink-5", isVertical ? "" : "mt-auto")}>
+        <p
+          className={cn(
+            "text-[10.5px] text-ink-5",
+            isVertical ? "" : "mt-auto",
+          )}
+        >
           {data.serviceCount} service{data.serviceCount === 1 ? "" : "s"}
         </p>
       </div>
@@ -495,7 +593,104 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
 const nodeTypes: NodeTypes = {
   service: PlanningGraphNodeComponent,
   lane: LaneNodeComponent,
+  overlay: OverlayNodeComponent,
 };
+
+const NO_OVERLAYS: readonly GraphOverlay[] = [];
+
+interface OverlayGroup {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly linkedServiceIds: readonly string[];
+}
+
+/**
+ * Places risk / blocker satellites near the centroid of the services they relate
+ * to, with dashed connectors to each one. Satellites stack sideways when several
+ * land on the same spot. Selection dims everything not tied to the active node.
+ */
+function buildOverlayLayer(
+  groups: readonly OverlayGroup[],
+  kind: OverlayKind,
+  servicePos: Map<string, { x: number; y: number }>,
+  selectedServiceId: string | null,
+): { nodes: Node[]; edges: Edge[] } {
+  const nodes: Node[] = [];
+  const edges: Edge[] = [];
+  const slots = new Map<string, number>();
+  const dy = kind === "risk" ? -170 : 170;
+  const color =
+    kind === "risk"
+      ? "var(--color-danger, #d24a4a)"
+      : "var(--color-warning, #b07a28)";
+
+  for (const group of groups) {
+    const positions = group.linkedServiceIds
+      .map((id) => servicePos.get(id))
+      .filter((position): position is { x: number; y: number } =>
+        Boolean(position),
+      );
+    if (positions.length === 0) continue;
+
+    const cx =
+      positions.reduce((sum, p) => sum + p.x + NODE_W / 2, 0) /
+      positions.length;
+    const cy =
+      positions.reduce((sum, p) => sum + p.y + NODE_H / 2, 0) /
+      positions.length;
+    const slotKey = `${Math.round(cx / 48)}:${Math.round((cy + dy) / 48)}`;
+    const slot = slots.get(slotKey) ?? 0;
+    slots.set(slotKey, slot + 1);
+
+    const nodeId = `${kind}-${group.id}`;
+    const dimmed =
+      selectedServiceId !== null &&
+      !group.linkedServiceIds.includes(selectedServiceId);
+
+    nodes.push({
+      id: nodeId,
+      type: "overlay",
+      position: { x: cx - OVERLAY_W / 2 + slot * (OVERLAY_W + 16), y: cy + dy },
+      draggable: false,
+      selectable: false,
+      zIndex: 5,
+      data: {
+        kind,
+        title: group.title,
+        subtitle: group.subtitle,
+        dimmed,
+      } satisfies OverlayNodeData,
+    });
+
+    for (const sid of group.linkedServiceIds) {
+      if (!servicePos.has(sid)) continue;
+      const edgeDimmed =
+        selectedServiceId !== null && sid !== selectedServiceId;
+      edges.push({
+        id: `${nodeId}--${sid}`,
+        source: nodeId,
+        target: sid,
+        type: "straight",
+        zIndex: 4,
+        style: {
+          stroke: color,
+          strokeWidth: 1.25,
+          strokeDasharray: "5 4",
+          opacity: edgeDimmed ? 0.12 : 0.5,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color,
+          width: 12,
+          height: 12,
+        },
+      });
+    }
+  }
+
+  return { nodes, edges };
+}
 
 function ServiceInspector({
   onClose,
@@ -519,7 +714,12 @@ function ServiceInspector({
             {service.label}
           </p>
         </div>
-        <Button aria-label="Close inspector" onClick={onClose} size="icon" variant="ghost">
+        <Button
+          aria-label="Close inspector"
+          onClick={onClose}
+          size="icon"
+          variant="ghost"
+        >
           <Icon name="X" size={16} />
         </Button>
       </header>
@@ -531,12 +731,28 @@ function ServiceInspector({
           )}
           <InspectorRow label="Status" value={humanize(service.status)} />
           <InspectorRow label="Priority" value={humanize(service.priority)} />
-          <InspectorRow label="Progress" value={`${service.progressPercent ?? 0}%`} mono />
-          <InspectorRow label="Workstream" value={workstream?.name ?? "Unassigned"} />
-          <InspectorRow label="Provider" value={service.provider?.providerName ?? "No provider"} />
-          <InspectorRow label="Owner" value={service.owner?.ownerName ?? "Unassigned"} />
+          <InspectorRow
+            label="Progress"
+            value={`${service.progressPercent ?? 0}%`}
+            mono
+          />
+          <InspectorRow
+            label="Workstream"
+            value={workstream?.name ?? "Unassigned"}
+          />
+          <InspectorRow
+            label="Provider"
+            value={service.provider?.providerName ?? "No provider"}
+          />
+          <InspectorRow
+            label="Owner"
+            value={service.owner?.ownerName ?? "Unassigned"}
+          />
           <InspectorRow label="Timing" value={humanize(service.timing)} />
-          <InspectorRow label="Required phase" value={humanize(service.requiredPhase)} />
+          <InspectorRow
+            label="Required phase"
+            value={humanize(service.requiredPhase)}
+          />
           <InspectorRow
             label="Missing requirements"
             value={String(service.missingFieldIds.length)}
@@ -576,7 +792,11 @@ function InspectorRow({
       <dt className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
         {label}
       </dt>
-      <dd className={mono ? "mt-1 font-mono tabular-nums text-ink" : "mt-1 text-ink"}>
+      <dd
+        className={
+          mono ? "mt-1 font-mono tabular-nums text-ink" : "mt-1 text-ink"
+        }
+      >
         {value}
       </dd>
     </div>
@@ -589,6 +809,8 @@ interface PlanningGraphProperties {
   readonly arrangement?: GraphArrangement;
   /** Direction of dependency flow / lane stacking. Defaults to "LR". */
   readonly orientation?: GraphOrientation;
+  /** Relationship layers (risks, blockers) drawn over the service layout. */
+  readonly overlays?: readonly GraphOverlay[];
   /** Optional fallback link target when there are no services in the plan yet. */
   readonly emptyHref?: string;
 }
@@ -598,9 +820,12 @@ export function PlanningGraph({
   emptyHref,
   eventId,
   orientation = "LR",
+  overlays = NO_OVERLAYS,
 }: PlanningGraphProperties) {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
+    null,
+  );
 
   // A node selected in one arrangement may sit somewhere unrelated in the next;
   // reset selection so the inspector + emphasis stay coherent.
@@ -616,136 +841,209 @@ export function PlanningGraph({
     selectedService,
     workstreamById,
   } = useMemo(() => {
-      if (!snapshot) {
-        return {
-          hasCriticalPath: false,
-          reactFlowNodes: [] as Node[],
-          reactFlowEdges: [] as Edge[],
-          selectedService: null as PlanningServiceNode | null,
-          workstreamById: new Map<string, PlanningWorkstreamNode>(),
-          riskNamesByService: new Map<string, readonly string[]>(),
-        };
-      }
-
-      const { laneLayouts, serviceLayouts, serviceEdges, pathNodeIds, pathEdgeIds } =
-        buildArranged(snapshot, arrangement, orientation);
-
-      const riskByService = new Map<
-        string,
-        { count: number; worst: RiskImpact | null; names: string[] }
-      >();
-      snapshot.riskGraph.nodes.forEach((risk) => {
-        risk.linkedServiceIds.forEach((sid) => {
-          const cur = riskByService.get(sid) ?? { count: 0, worst: null, names: [] };
-          cur.count += 1;
-          const worst = pickWorstImpact([...(cur.worst ? [cur.worst] : []), risk.impact]);
-          cur.worst = worst;
-          cur.names.push(risk.risk);
-          riskByService.set(sid, cur);
-        });
-      });
-
-      const workstreams = new Map<string, PlanningWorkstreamNode>();
-      snapshot.workstreams.forEach((ws) => workstreams.set(ws.id, ws));
-
-      const related = new Set<string>();
-      if (selectedServiceId) {
-        related.add(selectedServiceId);
-        serviceEdges.forEach((edge) => {
-          if (edge.source === selectedServiceId) related.add(edge.target);
-          if (edge.target === selectedServiceId) related.add(edge.source);
-        });
-      }
-
-      const laneNodes: Node[] = laneLayouts.map((lane) => ({
-        id: `lane-${lane.id}`,
-        type: "lane",
-        position: { x: lane.left, y: lane.top },
-        draggable: false,
-        selectable: false,
-        focusable: false,
-        zIndex: -1,
-        data: {
-          name: lane.name,
-          serviceCount: lane.serviceCount,
-          ownerRole: lane.ownerRole,
-          width: lane.width,
-          height: lane.height,
-          orientation,
-        } satisfies LaneNodeData,
-      }));
-
-      const serviceNodes: Node[] = serviceLayouts.map((layout) => {
-        const riskSummary = riskByService.get(layout.service.id);
-        return {
-          id: layout.service.id,
-          type: "service",
-          position: { x: layout.x, y: layout.y },
-          draggable: false,
-          data: {
-            serviceCode: layout.service.serviceCode,
-            label: layout.service.label,
-            status: layout.service.status,
-            providerName: layout.service.provider?.providerName ?? null,
-            ownerName: layout.service.owner?.ownerName ?? null,
-            missingFieldCount: layout.service.missingFieldIds.length,
-            riskCount: riskSummary?.count ?? 0,
-            worstRiskImpact: riskSummary?.worst ?? null,
-            progressPercent: layout.service.progressPercent,
-            focus: focusForService(layout.service.id, selectedServiceId, related, pathNodeIds),
-            orientation,
-          } satisfies PlanningGraphNodeData,
-        };
-      });
-
-      const hasPathEmphasis = pathEdgeIds.size > 0;
-      const edges: Edge[] = serviceEdges.map((edge) => {
-        const criticality = edge.criticality?.toUpperCase() ?? "";
-        const isCritical = criticality === "CRITICAL" || criticality === "HIGH";
-        const selectionHit =
-          !!selectedServiceId &&
-          (edge.source === selectedServiceId || edge.target === selectedServiceId);
-        const onPath = !selectedServiceId && pathEdgeIds.has(edge.id);
-        const isHighlighted = selectionHit || onPath;
-        const isDimmed =
-          (!!selectedServiceId && !selectionHit) ||
-          (!selectedServiceId && hasPathEmphasis && !onPath);
-        const stroke = isHighlighted
-          ? "var(--accent)"
-          : isCritical
-            ? "var(--danger, #d24a4a)"
-            : "var(--ink-5, #8e929b)";
-        return {
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          type: "smoothstep",
-          animated: isHighlighted && isCritical,
-          style: {
-            stroke,
-            strokeWidth: isHighlighted ? 2.5 : isCritical ? 2 : 1.5,
-            opacity: isDimmed ? 0.2 : 1,
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: stroke,
-          },
-        };
-      });
-
-      const namesByService = new Map<string, readonly string[]>();
-      riskByService.forEach((value, key) => namesByService.set(key, value.names));
-
+    if (!snapshot) {
       return {
-        hasCriticalPath: pathNodeIds.size > 0,
-        reactFlowNodes: [...laneNodes, ...serviceNodes],
-        reactFlowEdges: edges,
-        selectedService:
-          snapshot.serviceGraph.nodes.find((s) => s.id === selectedServiceId) ?? null,
-        workstreamById: workstreams,
-        riskNamesByService: namesByService,
+        hasCriticalPath: false,
+        reactFlowNodes: [] as Node[],
+        reactFlowEdges: [] as Edge[],
+        selectedService: null as PlanningServiceNode | null,
+        workstreamById: new Map<string, PlanningWorkstreamNode>(),
+        riskNamesByService: new Map<string, readonly string[]>(),
       };
-    }, [snapshot, selectedServiceId, arrangement, orientation]);
+    }
+
+    const {
+      laneLayouts,
+      serviceLayouts,
+      serviceEdges,
+      pathNodeIds,
+      pathEdgeIds,
+    } = buildArranged(snapshot, arrangement, orientation);
+
+    // Plan-generation links reference services by code/label; resolve to node ids.
+    const serviceLookup = buildServiceLookup(snapshot.serviceGraph.nodes);
+    const resolveServiceIds = (ids: readonly string[]): string[] =>
+      ids
+        .map((id) => serviceLookup.get(id))
+        .filter((id): id is string => Boolean(id));
+
+    const riskByService = new Map<
+      string,
+      { count: number; worst: RiskImpact | null; names: string[] }
+    >();
+    snapshot.riskGraph.nodes.forEach((risk) => {
+      resolveServiceIds(risk.linkedServiceIds).forEach((sid) => {
+        const cur = riskByService.get(sid) ?? {
+          count: 0,
+          worst: null,
+          names: [],
+        };
+        cur.count += 1;
+        const worst = pickWorstImpact([
+          ...(cur.worst ? [cur.worst] : []),
+          risk.impact,
+        ]);
+        cur.worst = worst;
+        cur.names.push(risk.risk);
+        riskByService.set(sid, cur);
+      });
+    });
+
+    const workstreams = new Map<string, PlanningWorkstreamNode>();
+    snapshot.workstreams.forEach((ws) => workstreams.set(ws.id, ws));
+
+    const related = new Set<string>();
+    if (selectedServiceId) {
+      related.add(selectedServiceId);
+      serviceEdges.forEach((edge) => {
+        if (edge.source === selectedServiceId) related.add(edge.target);
+        if (edge.target === selectedServiceId) related.add(edge.source);
+      });
+    }
+
+    // Blockers overlay: derive not-ready services from fields that always exist
+    // (provider, owner, scoping status) — no missing-field link data required.
+    const blockersActive = overlays.includes("blockers");
+    const blockedReasonById = new Map<string, string>();
+    if (blockersActive) {
+      snapshot.serviceGraph.nodes.forEach((service) => {
+        const reasons = serviceBlockReasons(service);
+        if (reasons.length > 0)
+          blockedReasonById.set(service.id, reasons.join(" · "));
+      });
+    }
+    const blockedIds = new Set(blockedReasonById.keys());
+
+    const laneNodes: Node[] = laneLayouts.map((lane) => ({
+      id: `lane-${lane.id}`,
+      type: "lane",
+      position: { x: lane.left, y: lane.top },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: -1,
+      data: {
+        name: lane.name,
+        serviceCount: lane.serviceCount,
+        ownerRole: lane.ownerRole,
+        width: lane.width,
+        height: lane.height,
+        orientation,
+      } satisfies LaneNodeData,
+    }));
+
+    const serviceNodes: Node[] = serviceLayouts.map((layout) => {
+      const riskSummary = riskByService.get(layout.service.id);
+      return {
+        id: layout.service.id,
+        type: "service",
+        position: { x: layout.x, y: layout.y },
+        draggable: false,
+        data: {
+          serviceCode: layout.service.serviceCode,
+          label: layout.service.label,
+          status: layout.service.status,
+          providerName: layout.service.provider?.providerName ?? null,
+          ownerName: layout.service.owner?.ownerName ?? null,
+          missingFieldCount: layout.service.missingFieldIds.length,
+          riskCount: riskSummary?.count ?? 0,
+          worstRiskImpact: riskSummary?.worst ?? null,
+          progressPercent: layout.service.progressPercent,
+          focus: focusForService(
+            layout.service.id,
+            selectedServiceId,
+            related,
+            pathNodeIds,
+            blockedIds,
+            blockersActive,
+          ),
+          orientation,
+          blocked: blockedReasonById.has(layout.service.id),
+          blockedReason: blockedReasonById.get(layout.service.id) ?? null,
+        } satisfies PlanningGraphNodeData,
+      };
+    });
+
+    const hasPathEmphasis = pathEdgeIds.size > 0;
+    const edges: Edge[] = serviceEdges.map((edge) => {
+      const criticality = edge.criticality?.toUpperCase() ?? "";
+      const isCritical = criticality === "CRITICAL" || criticality === "HIGH";
+      const selectionHit =
+        !!selectedServiceId &&
+        (edge.source === selectedServiceId ||
+          edge.target === selectedServiceId);
+      const onPath = !selectedServiceId && pathEdgeIds.has(edge.id);
+      const isHighlighted = selectionHit || onPath;
+      const isDimmed =
+        (!!selectedServiceId && !selectionHit) ||
+        (!selectedServiceId && hasPathEmphasis && !onPath);
+      const stroke = isHighlighted
+        ? "var(--accent)"
+        : isCritical
+          ? "var(--danger, #d24a4a)"
+          : "var(--ink-5, #8e929b)";
+      return {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: "smoothstep",
+        animated: isHighlighted && isCritical,
+        style: {
+          stroke,
+          strokeWidth: isHighlighted ? 2.5 : isCritical ? 2 : 1.5,
+          opacity: isDimmed ? 0.2 : 1,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: stroke,
+        },
+      };
+    });
+
+    const namesByService = new Map<string, readonly string[]>();
+    riskByService.forEach((value, key) => namesByService.set(key, value.names));
+
+    // Overlay layers reuse the resolved service positions to anchor satellites.
+    const servicePos = new Map<string, { x: number; y: number }>();
+    serviceLayouts.forEach((layout) =>
+      servicePos.set(layout.service.id, { x: layout.x, y: layout.y }),
+    );
+
+    const overlayNodes: Node[] = [];
+    const overlayEdges: Edge[] = [];
+
+    if (overlays.includes("risks")) {
+      const riskGroups: OverlayGroup[] = snapshot.riskGraph.nodes
+        .map((risk) => ({
+          id: risk.id,
+          title: risk.risk,
+          subtitle: `${humanize(risk.impact)} impact · ${humanize(risk.likelihood)} likelihood`,
+          linkedServiceIds: resolveServiceIds(risk.linkedServiceIds),
+        }))
+        .filter((group) => group.linkedServiceIds.length > 0);
+      const layer = buildOverlayLayer(
+        riskGroups,
+        "risk",
+        servicePos,
+        selectedServiceId,
+      );
+      overlayNodes.push(...layer.nodes);
+      overlayEdges.push(...layer.edges);
+    }
+    // Blockers are rendered as a per-card "Blocked" badge + readiness lens above,
+    // not as satellites, so there is nothing to add to the overlay node/edge sets.
+
+    return {
+      hasCriticalPath: pathNodeIds.size > 0,
+      reactFlowNodes: [...laneNodes, ...serviceNodes, ...overlayNodes],
+      reactFlowEdges: [...edges, ...overlayEdges],
+      selectedService:
+        snapshot.serviceGraph.nodes.find((s) => s.id === selectedServiceId) ??
+        null,
+      workstreamById: workstreams,
+      riskNamesByService: namesByService,
+    };
+  }, [snapshot, selectedServiceId, arrangement, orientation, overlays]);
 
   // Keep the last inspector payload mounted while the panel collapses so its
   // content does not blank out mid-transition.
@@ -759,7 +1057,7 @@ export function PlanningGraph({
       service: selectedService,
       riskNames: riskNamesByService.get(selectedService.id) ?? [],
       workstream: selectedService.workstreamId
-        ? workstreamById.get(selectedService.workstreamId) ?? null
+        ? (workstreamById.get(selectedService.workstreamId) ?? null)
         : null,
     };
   }
@@ -767,10 +1065,14 @@ export function PlanningGraph({
 
   if (snapshotQuery.isLoading) return <LoadingPanel />;
   if (snapshotQuery.isError || !snapshot) {
-    return <ErrorPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />;
+    return (
+      <ErrorPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />
+    );
   }
   if (snapshot.serviceGraph.nodes.length === 0) {
-    return <EmptyPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />;
+    return (
+      <EmptyPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />
+    );
   }
 
   return (
@@ -779,7 +1081,7 @@ export function PlanningGraph({
         <ReactFlow
           edges={reactFlowEdges}
           fitView
-          fitViewOptions={{ padding: 0.15 }}
+          fitViewOptions={{ maxZoom: 0.9, minZoom: 0.9, padding: 0.15 }}
           key={`${arrangement}-${orientation}`}
           maxZoom={1.4}
           minZoom={0.3}
@@ -789,7 +1091,9 @@ export function PlanningGraph({
           nodeTypes={nodeTypes}
           onNodeClick={(_event, node) => {
             if (node.type === "service") {
-              setSelectedServiceId(node.id === selectedServiceId ? null : node.id);
+              setSelectedServiceId(
+                node.id === selectedServiceId ? null : node.id,
+              );
             }
           }}
           onPaneClick={() => setSelectedServiceId(null)}
@@ -872,7 +1176,8 @@ function EmptyPanel({ fallbackHref }: { readonly fallbackHref: string }) {
         <EmptyHeader>
           <EmptyTitle>No services in this plan yet</EmptyTitle>
           <EmptyDescription>
-            Generate or add services to this plan before viewing the dependency graph.
+            Generate or add services to this plan before viewing the dependency
+            graph.
           </EmptyDescription>
         </EmptyHeader>
         <Button asChild variant="outline">

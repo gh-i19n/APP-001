@@ -509,8 +509,9 @@ public class CorporatePlanGenerationService {
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
             .map(r -> new PlanningPlanGeneration.RiskDef(
-                r.risk(), r.defaultLikelihood().name(),
-                r.defaultImpact().name(), r.defaultMitigation()))
+                r.slug(), r.risk(), r.defaultLikelihood().name(),
+                r.defaultImpact().name(), r.defaultMitigation(),
+                r.linkedServiceSlugs()))
             .toList();
 
         List<String> objectives = buildFallbackObjectives(normalization, plan);
