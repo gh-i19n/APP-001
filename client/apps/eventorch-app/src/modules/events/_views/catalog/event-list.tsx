@@ -14,12 +14,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
-import { DeleteEventDialog } from "../components/delete-event-dialog";
-import { PlanGenerationLoader } from "../components/plan-generation-loader";
-import { useEventList } from "../hooks/use-planner-event";
-import { getEventLifecyclePath } from "../lib/event-routing";
-import { eventTypeOptions, type EventStatus } from "../types/orchestration";
-import type { PlanGenerationPhase } from "../types/plan-generation";
+import { DeleteEventDialog } from "../../components/delete-event-dialog";
+import { PlanGenerationLoader } from "../../components/plan-generation-loader";
+import { useEventList } from "../../hooks/use-planner-event";
+import { getEventLifecyclePath } from "../../lib/event-routing";
+import { eventTypeOptions, type EventStatus } from "../../types/orchestration";
+import type { PlanGenerationPhase } from "../../types/plan-generation";
 import { EventPromptInput } from "./event-prompt-input";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
 

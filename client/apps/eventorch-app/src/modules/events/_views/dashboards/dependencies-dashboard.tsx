@@ -4,7 +4,7 @@ import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { PlanningGraph } from '../planning/planning-graph';
-import { DesignShell } from './design-shell';
+import { DesignShell } from './shared/design-shell';
 
 export function EventorchDependenciesDashboard() {
   const params = useParams<{ eventId: string }>();

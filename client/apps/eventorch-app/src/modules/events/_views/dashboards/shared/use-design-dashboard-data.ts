@@ -2,16 +2,16 @@
 
 import { useParams } from 'next/navigation';
 import { useMemo } from 'react';
-import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-plan';
-import { usePlannerEventBlueprint } from '../../hooks/use-planner-event';
-import { eventTypeOptions } from '../../types/orchestration';
+import { usePlanningDashboardSnapshotByEvent } from '../../../hooks/use-corporate-plan';
+import { usePlannerEventBlueprint } from '../../../hooks/use-planner-event';
+import { eventTypeOptions } from '../../../types/orchestration';
 import type {
   EventBlueprint,
-} from '../../types/orchestration';
+} from '../../../types/orchestration';
 import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
-} from '../../types/corporate-planning';
+} from '../../../types/corporate-planning';
 import type {
   EventorchData,
   EventorchDependencyEdge,
@@ -24,7 +24,7 @@ import type {
   EventorchWorkstream,
 } from './design-types';
 import { initialsFromName, normaliseRiskLevel } from './design-utils';
-import { humanize } from '../../lib/humanize';
+import { humanize } from '../../../lib/humanize';
 
 const streamTones = ['green', 'brass', 'blue', 'copper', 'risk', 'ink'] as const;
 const nodePositions: ReadonlyArray<{ readonly left: string; readonly top: string }> = [

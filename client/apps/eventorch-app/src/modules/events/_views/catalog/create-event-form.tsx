@@ -6,15 +6,15 @@ import { Button } from "@eventorch/ui/components/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useCreateEventMutation } from "../hooks/use-planner-event";
-import { createEventSchema, type CreateEventFormData } from "../schemas";
+import { useCreateEventMutation } from "../../hooks/use-planner-event";
+import { createEventSchema, type CreateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
   getSortedFields,
   resolveFieldType,
   resolveFieldOptions,
   isRequired,
-} from "../form-schemas";
+} from "../../form-schemas";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@eventorch/ui/lib/utils";

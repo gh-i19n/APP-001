@@ -9,8 +9,14 @@ import {
   DropdownMenuTrigger,
 } from './dropdown-menu';
 import { Moon, Sun } from 'lucide-react';
+import { cn } from '../lib/utils';
 
-export function ThemeSwitcher() {
+export interface ThemeSwitcherProperties {
+  /** Classes merged onto the trigger button (e.g. `size-8` to match a navbar). */
+  readonly className?: string;
+}
+
+export function ThemeSwitcher({ className }: ThemeSwitcherProperties = {}) {
   const { setTheme } = useTheme();
 
   return (
@@ -22,7 +28,7 @@ export function ThemeSwitcher() {
           type="button"
           variant="outline"
           size="icon"
-          className="relative size-10"
+          className={cn('relative size-10', className)}
         >
           <Sun
             aria-hidden="true"

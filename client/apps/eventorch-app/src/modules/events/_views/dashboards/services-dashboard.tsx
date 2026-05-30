@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@eventorch/ui/components/sheet';
+import {
   Table,
   TableBody,
   TableCell,
@@ -10,46 +16,48 @@ import {
 } from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useMemo, useState } from 'react';
-import { DesignShell } from './design-shell';
-import type { EventorchData, EventorchService, EventorchTone } from './design-types';
+import { DesignShell } from './shared/design-shell';
+import type { EventorchData, EventorchService, EventorchTone } from './shared/design-types';
 import {
   pillClass,
   readableStatus,
   streamClass,
   toneClass,
-} from './design-utils';
+} from './shared/design-utils';
 
 type ServiceFilter = 'all' | EventorchTone | string;
 
 function ServiceDrawer({
-  onClose,
+  open,
+  onOpenChange,
   service,
   data,
 }: {
-  readonly onClose: () => void;
-  readonly service: EventorchService;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly service: EventorchService | null;
   readonly data: EventorchData;
 }) {
-  const workstream = data.workstreams.find((item) => item.id === service.workstreamId);
-  const linkedRisks = data.risks.filter((risk) => risk.serviceCode === service.code);
+  const workstream = service
+    ? data.workstreams.find((item) => item.id === service.workstreamId)
+    : undefined;
+  const linkedRisks = service
+    ? data.risks.filter((risk) => risk.serviceCode === service.code)
+    : [];
 
   return (
-    <>
-      <div className="fixed inset-0 z-[70] bg-ink/18" onClick={onClose} />
-      <aside className="fixed top-0 right-0 bottom-0 z-[71] w-[520px] max-w-[100vw] bg-paper border-l border-rule overflow-y-auto shadow-sh-3">
-        <button
-          aria-label="Close service detail"
-          className="absolute top-[18px] right-[18px] grid place-items-center w-8 h-8 rounded-[5px] bg-eo-card border border-rule text-ink-3 hover:bg-paper-2 hover:text-ink transition-[background,color] duration-160"
-          onClick={onClose}
-          type="button"
-        >
-          <Icon name="X" size={14} />
-        </button>
-        <div className="p-[34px] pb-6 px-7 border-b border-rule">
-          <div className="text-ink-5 font-mono text-[11px] tracking-[0.08em] uppercase">{service.code} - {service.category}</div>
-          <h2 className="font-serif text-[30px] font-medium leading-[1.1] text-ink my-2">{service.name}</h2>
-          <div className="text-[13px] leading-[1.5] text-ink-4">{service.scope}</div>
-          <div className="flex flex-wrap gap-2 mt-3.5">
+    <Sheet onOpenChange={onOpenChange} open={open}>
+      <SheetContent
+        className="w-[520px] max-w-[100vw] sm:max-w-[520px] gap-0 overflow-y-auto bg-paper border-rule p-0 shadow-sh-3"
+        side="right"
+      >
+        {service ? (
+          <>
+            <div className="pt-[34px] pb-6 px-7 border-b border-rule">
+              <div className="text-ink-5 font-mono text-[11px] tracking-[0.08em] uppercase">{service.code} - {service.category}</div>
+              <SheetTitle className="font-serif text-[30px] font-medium leading-[1.1] text-ink my-2">{service.name}</SheetTitle>
+              <SheetDescription className="text-[13px] leading-[1.5] text-ink-4">{service.scope}</SheetDescription>
+              <div className="flex flex-wrap gap-2 mt-3.5">
             <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
               {readableStatus(service.tone)}
             </span>
@@ -129,9 +137,11 @@ function ServiceDrawer({
               <p className="text-ink-3 text-[13px]">No service dependencies are recorded for this service.</p>
             )}
           </div>
-        </div>
-      </aside>
-    </>
+            </div>
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -275,13 +285,14 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           </Table>
         </div>
       </div>
-      {selected ? (
-        <ServiceDrawer
-          data={data}
-          onClose={() => setSelected(null)}
-          service={selected}
-        />
-      ) : null}
+      <ServiceDrawer
+        data={data}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+        open={selected !== null}
+        service={selected}
+      />
     </>
   );
 }

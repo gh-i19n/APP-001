@@ -1,9 +1,9 @@
 'use client';
 
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { DesignShell } from './design-shell';
-import type { EventorchData } from './design-types';
-import { streamClass } from './design-utils';
+import { DesignShell } from './shared/design-shell';
+import type { EventorchData } from './shared/design-types';
+import { streamClass } from './shared/design-utils';
 
 const dayLabels = [
   ['Mon', '26'],

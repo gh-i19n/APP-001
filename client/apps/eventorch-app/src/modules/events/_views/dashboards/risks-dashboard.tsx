@@ -9,9 +9,9 @@ import {
   TableRow,
 } from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { DesignShell } from './design-shell';
-import type { EventorchData, EventorchRisk } from './design-types';
-import { pillClass } from './design-utils';
+import { DesignShell } from './shared/design-shell';
+import type { EventorchData, EventorchRisk } from './shared/design-types';
+import { pillClass } from './shared/design-utils';
 
 function ScaleDots({ value }: { readonly value: number }) {
   return (

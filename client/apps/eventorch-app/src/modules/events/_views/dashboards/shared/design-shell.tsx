@@ -3,13 +3,14 @@
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
+import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
-import { useEventList } from "../../hooks/use-planner-event";
-import { getEventLifecyclePath } from "../../lib/event-routing";
+import { useEventList } from "../../../hooks/use-planner-event";
+import { getEventLifecyclePath } from "../../../lib/event-routing";
 import { useEventorchDesignData } from "./use-design-dashboard-data";
 import { OrchestrationRail } from "./orchestration-rail";
 import type { EventorchData, EventorchSectionId } from "./design-types";
@@ -163,6 +164,7 @@ export function DesignShell({
           >
             <Icon name="Search" size={14} />
           </button>
+          <ThemeSwitcher className="size-8 rounded-[5px]" />
           <UserMenu email={userEmail} name={owner} onLogout={logout} />
         </div>
       </header>

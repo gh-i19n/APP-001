@@ -1,18 +1,22 @@
-export { EventListView } from "./_views/event-list";
-export { HomePageView } from "./_views/home-page";
-export { CreateEventFormView } from "./_views/create-event-form";
+/* Catalog views */
+export { EventListView } from "./_views/catalog/event-list";
+export { HomePageView } from "./_views/catalog/home-page";
+export { CreateEventFormView } from "./_views/catalog/create-event-form";
 
 /* Planning views */
-
 export { GraphView } from "./_views/planning/graph-view";
+
+/* Lifecycle dashboards */
 export {
   EventorchDependenciesDashboard,
   EventorchPlanDashboard,
   EventorchProgrammeDashboard,
   EventorchRisksDashboard,
   EventorchServicesDashboard,
-  ExternalBriefPage,
-} from "./_views/redesign";
+} from "./_views/dashboards";
+
+/* Public brief intake */
+export { ExternalBriefPage } from "./_views/brief/external-brief-page";
 
 /* Services */
 export { EventsService } from "./services/events.service";

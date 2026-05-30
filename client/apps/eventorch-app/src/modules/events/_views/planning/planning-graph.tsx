@@ -22,7 +22,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
 import { humanize } from "../../lib/humanize";
@@ -295,7 +295,7 @@ function ServiceInspector({
   readonly workstream: PlanningWorkstreamNode | null;
 }) {
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col bg-eo-card">
+    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-rule bg-eo-card">
       <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="min-w-0">
           <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
@@ -506,6 +506,24 @@ export function PlanningGraph({ eventId, emptyHref }: PlanningGraphProperties) {
       };
     }, [snapshot, selectedServiceId]);
 
+  // Keep the last inspector payload mounted while the panel collapses so its
+  // content does not blank out mid-transition.
+  const lastInspector = useRef<{
+    service: PlanningServiceNode;
+    riskNames: readonly string[];
+    workstream: PlanningWorkstreamNode | null;
+  } | null>(null);
+  if (selectedService) {
+    lastInspector.current = {
+      service: selectedService,
+      riskNames: riskNamesByService.get(selectedService.id) ?? [],
+      workstream: selectedService.workstreamId
+        ? workstreamById.get(selectedService.workstreamId) ?? null
+        : null,
+    };
+  }
+  const inspector = lastInspector.current;
+
   if (snapshotQuery.isLoading) return <LoadingPanel />;
   if (snapshotQuery.isError || !snapshot) {
     return <ErrorPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />;
@@ -516,12 +534,7 @@ export function PlanningGraph({ eventId, emptyHref }: PlanningGraphProperties) {
 
   return (
     <div className="flex h-full min-h-0 flex-1">
-      <div
-        className={cn(
-          "relative min-h-0 flex-1 bg-paper",
-          selectedServiceId ? "border-r border-rule" : "",
-        )}
-      >
+      <div className="relative min-h-0 flex-1 bg-paper">
         <ReactFlow
           edges={reactFlowEdges}
           fitView
@@ -548,18 +561,22 @@ export function PlanningGraph({ eventId, emptyHref }: PlanningGraphProperties) {
         </ReactFlow>
       </div>
 
-      {selectedService && (
-        <ServiceInspector
-          onClose={() => setSelectedServiceId(null)}
-          riskNames={riskNamesByService.get(selectedService.id) ?? []}
-          service={selectedService}
-          workstream={
-            selectedService.workstreamId
-              ? workstreamById.get(selectedService.workstreamId) ?? null
-              : null
-          }
-        />
-      )}
+      <div
+        aria-hidden={!selectedService}
+        className={cn(
+          "h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none",
+          selectedService ? "w-80" : "w-0",
+        )}
+      >
+        {inspector && (
+          <ServiceInspector
+            onClose={() => setSelectedServiceId(null)}
+            riskNames={inspector.riskNames}
+            service={inspector.service}
+            workstream={inspector.workstream}
+          />
+        )}
+      </div>
     </div>
   );
 }

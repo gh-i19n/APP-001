@@ -2,8 +2,8 @@
 
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useState } from 'react';
-import { PlanGenerationLoader } from '../components/plan-generation-loader';
-import type { PlanGenerationPhase } from '../types/plan-generation';
+import { PlanGenerationLoader } from '../../components/plan-generation-loader';
+import type { PlanGenerationPhase } from '../../types/plan-generation';
 import { EventPromptInput } from './event-prompt-input';
 
 export function HomePageView() {

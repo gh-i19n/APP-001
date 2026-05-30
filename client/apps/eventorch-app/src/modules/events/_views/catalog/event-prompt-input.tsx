@@ -10,9 +10,9 @@ import {
   useGeneratePlanMutation,
   useNormalizeBriefMutation,
   useRunExtractionMutation,
-} from "../hooks/use-corporate-plan";
-import { useCreateEventMutation } from "../hooks/use-planner-event";
-import type { PlanGenerationPhase } from "../types/plan-generation";
+} from "../../hooks/use-corporate-plan";
+import { useCreateEventMutation } from "../../hooks/use-planner-event";
+import type { PlanGenerationPhase } from "../../types/plan-generation";
 
 interface EventPromptInputProperties {
   readonly onPhaseChange?: (phase: PlanGenerationPhase | null) => void;

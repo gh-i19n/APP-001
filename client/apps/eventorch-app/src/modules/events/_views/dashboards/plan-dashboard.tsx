@@ -3,9 +3,9 @@
 import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
-import { DesignShell } from './design-shell';
-import type { EventorchData } from './design-types';
-import { streamClass, toneClass } from './design-utils';
+import { DesignShell } from './shared/design-shell';
+import type { EventorchData } from './shared/design-types';
+import { streamClass, toneClass } from './shared/design-utils';
 import { useState } from 'react';
 
 function Section({
