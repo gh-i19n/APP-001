@@ -1,3 +1,135 @@
+# Current Work: Gantt sidebar (left grid) design + functionality fix
+
+**Author**: Claude
+**Date**: 2026-05-31T20:10:00+01:00
+**Scope**: Frontend one-off task — `@eventorch/ui` Gantt sidebar
+
+## Prompt Intent
+
+"Fix the gantt sidebar properly, design and functionality wise." Screenshot showed a
+white sidebar with near-invisible faint service-name labels against a dark chart.
+
+## Status
+
+Complete. Uncommitted, staged for review (commit only when asked).
+
+## Root Cause
+
+The dhtmlx-gantt left grid (sidebar) was never skinned — only the chart/timeline side
+was. The grid fell back to stock white backgrounds, and the theme's light `--ink` text
+rendered invisible on white. Header cell was a hardcoded blank `' '`. The
+`laneColumnLabel`/`laneWidth`/`onLaneClick` props existed in the type but were ignored.
+
+## What Changed
+
+- `packages/ui/src/lib/gantt/gantt.tsx` — wired `laneColumnLabel` + `laneWidth`; custom
+  grid column template (tone dot + service title + workstream sub-label, `tree: false`);
+  added `eoLaneLabel` to the task shape via a `laneLabelById` map; added a
+  `grid_row_class` template to reflect selected/dimmed states in the sidebar.
+- `packages/ui/src/styles/utilities.css` — full sidebar skin: themed grid backgrounds
+  (`--eo-card` / `--paper` zebra), `--ink` text, right divider, header styling aligned
+  to the scale header, hover state, selection highlight, and per-tone dot colors.
+- `apps/eventorch-app/src/modules/events/_views/planning/graph-view.tsx` — passes
+  `laneColumnLabel="Service"`.
+
+## Verification
+
+- `pnpm --filter @eventorch/ui typecheck`: pass
+- `pnpm --filter eventorch typecheck`: pass
+- `pnpm --filter @eventorch/ui lint`: clean; app lint clean except pre-existing
+  `query-provider.tsx` warning
+- `pnpm --filter @eventorch/ui test`: 19/19 pass
+- NOT done: browser visual confirmation (needs running app + authenticated snapshot).
+
+## Open / Carry-Over
+
+- Visual confirmation of the sidebar in a running browser.
+- Working tree deletes `planning/timeline/page.tsx` + `timeline-view.tsx` and folds the
+  Gantt into `graph-view.tsx` behind a Graph/Timeline toggle — this partly reverts
+  committed `6cbec66` / `9df8dd9`. Decide route-vs-toggle before next commit.
+
+---
+
+# Previous Work: Reusable DHTMLX Gantt coordination timeline
+
+**Author**: Codex
+**Date**: 2026-05-31T19:10:00+01:00
+**Scope**: Frontend one-off task
+
+## Follow-up Fix
+
+**Updated**: 2026-05-31T19:10:00+01:00
+
+User rejected the Frappe implementation and requested DHTMLX Gantt. Replaced the
+reusable `@eventorch/ui` Gantt adapter with DHTMLX Gantt 9.1.4, removed Frappe from
+dependencies and source references, and deleted the stale Frappe ambient type files.
+The adapter keeps the existing schedule-engine API but intentionally parses no links
+and disables DHTMLX link rendering/dragging so no relationship arrows appear.
+
+The chart now uses DHTMLX's native top scale rail, hides the left package grid, and
+renders service name plus compact date/duration range inside each task bar. DHTMLX
+CSS is imported through the shared UI global stylesheet, with scoped token-backed
+Eventorch overrides in `utilities.css`.
+
+## Prompt Intent
+
+Create a reusable package-backed Gantt component, style it with the app color scheme,
+and wire the event coordination page to the existing scheduling engine.
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Added `dhtmlx-gantt` to `@eventorch/ui` and removed `frappe-gantt`.
+- Replaced the reusable `Gantt` internals with a DHTMLX-backed client wrapper that
+  keeps the existing lane/item API.
+- Deleted Frappe ambient module declarations from the app and UI package.
+- Added scoped Eventorch token-backed DHTMLX styles in shared UI CSS.
+- Kept the schedule engine wiring intact while suppressing dependency links/arrows
+  in the DHTMLX adapter.
+- Wired the coordination Programme dashboard to `buildSchedule(snapshot, new Date())`
+  instead of fixed prototype offsets.
+
+## Files Changed / Created
+
+Changed:
+- `client/packages/ui/package.json`
+- `client/pnpm-lock.yaml`
+- `client/packages/ui/src/lib/gantt/gantt.tsx`
+- `client/packages/ui/src/lib/gantt/gantt-types.ts`
+- `client/packages/ui/src/styles/utilities.css`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/programme-dashboard.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/design-types.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/use-design-dashboard-data.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/scheduling-engine.ts`
+
+Deleted:
+- `client/packages/ui/src/types/frappe-gantt.d.ts`
+- `client/apps/eventorch-app/src/types/frappe-gantt.d.ts`
+
+Pre-existing unrelated worktree changes were preserved.
+
+## Verification
+
+- `pnpm --filter eventorch test -- src/modules/events/_views/planning/scheduling-engine.test.ts`: 18 tests pass
+- `pnpm --filter @eventorch/ui typecheck`: pass
+- `pnpm --filter eventorch typecheck`: pass
+- Targeted ESLint for touched app/UI files: pass
+- `pnpm --filter eventorch build`: pass
+- Follow-up verification after screenshot fix: UI package ESLint, UI typecheck, app
+  typecheck, and app production build all pass
+- Second follow-up verification after removing relationships/date-label cleanup:
+  UI package ESLint, UI typecheck, app typecheck, and app production build all pass
+- DHTMLX replacement verification: scheduling-engine tests, `pnpm --filter
+  @eventorch/ui lint`, UI typecheck, app typecheck, and app production build all pass.
+- `curl -fsS http://localhost:3003/events/eacaf8d0-2836-43c9-899c-5437c465984d/coordination`: route returns HTML with the DHTMLX Gantt chunk.
+- Headless Chrome screenshot reached the login screen, so authenticated visual
+  verification of the coordination page was not possible in this session.
+
+---
+
 # Tasks 11-18: Catalog Hints, Deterministic Rewrite, Progress, DTO, ServiceIdsJson Drop, E2E
 
 **Author**: Codex (backend-implementer)
