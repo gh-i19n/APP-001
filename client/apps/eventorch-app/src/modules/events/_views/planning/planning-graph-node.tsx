@@ -63,12 +63,6 @@ function focusClass(focus: GraphNodeFocus) {
   return "border-rule";
 }
 
-function progressBarClass(percent: number) {
-  if (percent >= 75) return "bg-ok";
-  if (percent >= 40) return "bg-accent";
-  return "bg-warn";
-}
-
 export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode>) {
   const percent = Math.max(0, Math.min(100, data.progressPercent ?? 0));
   const isVertical = data.orientation === "TB";
@@ -97,7 +91,7 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
           </p>
         </div>
         <Badge
-          className="shrink-0 px-2 py-0.5 text-[0.65rem] uppercase tracking-wide"
+          className="shrink-0 px-1.5 py-0 text-[9px] lowercase tracking-wide"
           variant={statusVariant[data.status]}
         >
           {humanize(data.status)}
@@ -146,13 +140,7 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center gap-2">
-        <div className="h-1 flex-1 rounded-full bg-rule overflow-hidden">
-          <span
-            className={cn("block h-full rounded-full", progressBarClass(percent))}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+      <div className="mt-2.5 flex justify-end">
         <span className="font-mono text-[10.5px] tabular-nums text-ink-4">
           {percent}%
         </span>

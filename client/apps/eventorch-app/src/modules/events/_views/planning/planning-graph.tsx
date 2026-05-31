@@ -52,7 +52,10 @@ import {
 } from "./planning-overlay-node";
 
 const NODE_W = 256;
-const NODE_H = 116;
+// Cards size to their content (2-line code/title + provider/owner + optional risk
+// & blocked badges), so the layout grid must reserve the tallest realistic height
+// to keep nodes from overlapping or spilling out of their lane.
+const NODE_H = 172;
 const COL_GAP = 80;
 const ROW_GAP = 28;
 const LANE_LABEL_W = 220;
@@ -889,8 +892,15 @@ export function PlanningGraph({
       });
     });
 
+    // Key by both id and code: service.workstreamId may reference a workstream
+    // by either its UUID or its code/slug (see workstreamGroups matching), so a
+    // single-key lookup would miss code-referenced services and read as
+    // "Unassigned" in the inspector.
     const workstreams = new Map<string, PlanningWorkstreamNode>();
-    snapshot.workstreams.forEach((ws) => workstreams.set(ws.id, ws));
+    snapshot.workstreams.forEach((ws) => {
+      workstreams.set(ws.id, ws);
+      if (ws.code) workstreams.set(ws.code, ws);
+    });
 
     const related = new Set<string>();
     if (selectedServiceId) {
