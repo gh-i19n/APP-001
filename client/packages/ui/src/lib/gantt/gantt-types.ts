@@ -49,6 +49,8 @@ export interface GanttProps {
   /** API seam for future drag-to-reschedule. NOT implemented this pass. */
   readonly onItemMove?: (itemId: string, next: GanttRange) => void;
   readonly laneWidth?: number;
+  /** Heading for the lane label column. Defaults to "Workstream". */
+  readonly laneColumnLabel?: string;
   readonly rowHeight?: number;
   readonly emptyState?: ReactNode;
   readonly className?: string;

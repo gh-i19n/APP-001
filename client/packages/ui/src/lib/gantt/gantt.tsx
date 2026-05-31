@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 
 import { cn } from '../utils';
 import { axisTicks, barGeometry, fractionForDate } from './gantt-scale';
-import type { GanttProps, GanttTone } from './gantt-types';
+import type { GanttLane, GanttProps, GanttTone } from './gantt-types';
 
 const DEFAULT_LANE_WIDTH = 230;
 const DEFAULT_ROW_HEIGHT = 78;
@@ -18,6 +18,36 @@ const toneBarClass: Record<GanttTone, string> = {
   neutral: 'bg-paper border border-rule-2 text-ink-2',
 };
 
+function renderLaneLabel(lane: GanttLane, onLaneClick: ((lane: GanttLane) => void) | undefined) {
+  const inner = (
+    <>
+      <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
+        {lane.accent ? (
+          <span className={cn('inline-block flex-shrink-0 w-2 h-2 rounded-full', lane.accent)} />
+        ) : null}
+        {lane.label}
+      </div>
+      {lane.meta ? <div className="font-mono text-[11px] text-ink-4 mt-1">{lane.meta}</div> : null}
+      {typeof lane.progress === 'number' ? (
+        <div className="h-1 rounded-full overflow-hidden bg-rule mt-2">
+          <span className="block h-full rounded-full bg-ink" style={{ width: `${lane.progress}%` }} />
+        </div>
+      ) : null}
+    </>
+  );
+  return onLaneClick ? (
+    <button
+      type="button"
+      onClick={() => onLaneClick(lane)}
+      className="border-r border-rule p-[18px] px-4 text-left cursor-pointer hover:bg-paper-2"
+    >
+      {inner}
+    </button>
+  ) : (
+    <div className="border-r border-rule p-[18px] px-4 text-left">{inner}</div>
+  );
+}
+
 export function Gantt({
   range,
   lanes,
@@ -29,6 +59,7 @@ export function Gantt({
   onItemClick,
   onLaneClick,
   laneWidth = DEFAULT_LANE_WIDTH,
+  laneColumnLabel = 'Workstream',
   rowHeight = DEFAULT_ROW_HEIGHT,
   emptyState,
   className,
@@ -54,7 +85,7 @@ export function Gantt({
     <div className={cn('bg-eo-card border border-rule rounded-lg overflow-x-auto', className)}>
       <div className="grid" style={{ gridTemplateColumns: gridTemplate }}>
         <div className="bg-paper-2 border-b border-rule text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
-          <div className="border-r border-rule p-3 px-4">Workstream</div>
+          <div className="border-r border-rule p-3 px-4">{laneColumnLabel}</div>
         </div>
         <div className="flex border-b border-rule">
           {ticks.map((tick) => (
@@ -80,27 +111,7 @@ export function Gantt({
             className="grid border-t border-rule first:border-t-0"
             style={{ gridTemplateColumns: gridTemplate }}
           >
-            <button
-              type="button"
-              onClick={onLaneClick ? () => onLaneClick(lane) : undefined}
-              className={cn(
-                'border-r border-rule p-[18px] px-4 text-left',
-                onLaneClick && 'cursor-pointer hover:bg-paper-2',
-              )}
-            >
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
-                {lane.accent ? (
-                  <span className={cn('inline-block flex-shrink-0 w-2 h-2 rounded-full', lane.accent)} />
-                ) : null}
-                {lane.label}
-              </div>
-              {lane.meta ? <div className="font-mono text-[11px] text-ink-4 mt-1">{lane.meta}</div> : null}
-              {typeof lane.progress === 'number' ? (
-                <div className="h-1 rounded-full overflow-hidden bg-rule mt-2">
-                  <span className="block h-full rounded-full bg-ink" style={{ width: `${lane.progress}%` }} />
-                </div>
-              ) : null}
-            </button>
+            {renderLaneLabel(lane, onLaneClick)}
 
             <div
               className="relative"
@@ -118,26 +129,30 @@ export function Gantt({
                 const dimmed = selectedItemId !== null && selectedItemId !== item.id;
                 const style: CSSProperties = {
                   left: `${leftPct}%`,
-                  width: `calc(${widthPct}% - 4px)`,
+                  width: widthPct === 0 ? '0px' : `calc(${widthPct}% - 4px)`,
                   top: (item.row ?? 0) === 1 ? '46px' : '14px',
                 };
-                return (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={onItemClick ? () => onItemClick(item) : undefined}
-                    style={style}
-                    className={cn(
-                      'absolute flex items-center gap-1.5 h-6 px-2 rounded-md text-[11.5px] overflow-hidden text-ellipsis whitespace-nowrap transition-opacity',
-                      toneBarClass[item.tone ?? 'neutral'],
-                      onItemClick && 'cursor-pointer',
-                      dimmed && 'opacity-30',
-                      selectedItemId === item.id && 'ring-1 ring-accent',
-                    )}
-                  >
+                const barClass = cn(
+                  'absolute flex items-center gap-1.5 h-6 px-2 rounded-md text-[11.5px] overflow-hidden text-ellipsis whitespace-nowrap transition-opacity',
+                  toneBarClass[item.tone ?? 'neutral'],
+                  onItemClick && 'cursor-pointer',
+                  dimmed && 'opacity-30',
+                  selectedItemId === item.id && 'ring-1 ring-accent',
+                );
+                const barInner = (
+                  <>
                     <span className="flex-shrink-0 w-[5px] h-[5px] rounded-full bg-ink-5" />
                     {item.label}
+                  </>
+                );
+                return onItemClick ? (
+                  <button type="button" key={item.id} onClick={() => onItemClick(item)} style={style} className={barClass}>
+                    {barInner}
                   </button>
+                ) : (
+                  <div key={item.id} style={style} className={barClass}>
+                    {barInner}
+                  </div>
                 );
               })}
             </div>
