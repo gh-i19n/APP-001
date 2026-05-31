@@ -1,111 +1,63 @@
 'use client';
 
+import { Gantt, type GanttItem, type GanttLane } from '@eventorch/ui/lib/gantt';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { DesignShell } from './shared/design-shell';
 import type { EventorchData } from './shared/design-types';
 import { streamClass } from './shared/design-utils';
 
-const dayLabels = [
-  ['Mon', '26'],
-  ['Tue', '27'],
-  ['Wed', '28'],
-  ['Thu', '29'],
-  ['Fri', '30'],
-  ['Sat', '31'],
-  ['Sun', '01'],
-  ['Mon', '02'],
-  ['Tue', '03'],
-  ['Wed', '04'],
-  ['Thu', '05'],
-  ['Fri', '06'],
-] as const;
+// The prototype lays tasks on a fixed 12-day grid (column units 0–12). Anchor it
+// to a real reference window starting Mon 26 Jan 2026 (a Monday whose next 12 days
+// reproduce the prototype's exact header labels) so the look is unchanged. Real
+// snapshot dates replace this window in a later slice.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const GANTT_BASE = new Date(2026, 0, 26);
+const GANTT_RANGE = {
+  start: GANTT_BASE,
+  end: new Date(GANTT_BASE.getTime() + 12 * DAY_MS),
+};
+// Prototype now-marker sat at 37.5% → 4.5 / 12 days. Use ms math because
+// date-fns addDays truncates fractional amounts.
+const GANTT_NOW = new Date(GANTT_BASE.getTime() + 4.5 * DAY_MS);
 
 function ProgrammeFrame({ data }: { readonly data: EventorchData }) {
-  if (data.workstreams.length === 0 || data.programmeTasks.length === 0) {
-    return (
-      <div className="p-4 rounded-lg bg-eo-card border border-rule">
-        <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">No programme lanes available</h3>
-        <p className="text-ink-4 text-[12.5px] leading-[1.45] m-0">
-          The current server snapshot does not contain enough service timing
-          data to render the workstream programme.
-        </p>
-      </div>
-    );
-  }
+  const lanes: GanttLane[] = data.workstreams.map((workstream) => ({
+    id: workstream.id,
+    label: workstream.name,
+    accent: streamClass(workstream.tone),
+    meta: `${workstream.services} services - ${workstream.progress}% ready`,
+    progress: workstream.progress,
+  }));
 
-  const toneBgMap: Record<string, string> = {
-    ok: 'bg-ok-tint border-transparent',
-    warn: 'bg-warn-tint border-transparent',
-    risk: 'bg-risk-tint border-transparent',
-    accent: 'bg-accent-tint border-transparent',
-  };
+  const items: GanttItem[] = data.programmeTasks.map((task, index) => ({
+    id: `${task.lane}-${index}`,
+    laneId: task.lane,
+    label: task.label,
+    tone: task.tone ?? 'neutral',
+    row: task.row,
+    start: new Date(GANTT_BASE.getTime() + task.start * DAY_MS),
+    end: new Date(GANTT_BASE.getTime() + (task.start + task.span) * DAY_MS),
+  }));
 
   return (
-    <div className="bg-eo-card border border-rule rounded-lg overflow-x-auto">
-      <div className="grid grid-cols-[230px_minmax(760px,1fr)]">
-        <div className="bg-paper-2 border-b border-rule text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
-          <div className="border-r border-rule p-3 px-4">Workstream</div>
-        </div>
-        <div className="grid grid-cols-12 border-b border-rule text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
-          {dayLabels.map(([day, date], index) => (
-            <div
-              className={`border-r border-rule last:border-r-0 p-2 px-1.5 text-center ${index === 5 || index === 6 ? 'bg-paper-3/55' : ''}`}
-              key={`${day}-${date}`}
-            >
-              <span>{day}</span>
-              <span className="block font-serif text-[15px] font-medium text-ink">{date}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {data.workstreams.map((workstream) => {
-        const tasks = data.programmeTasks.filter((task) => task.lane === workstream.id);
-
-        return (
-          <div className="grid grid-cols-[230px_minmax(760px,1fr)] border-t border-rule first:border-t-0" key={workstream.id}>
-            <div className="border-r border-rule p-[18px] px-4">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
-                <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
-                {workstream.name}
-              </div>
-              <div className="font-mono text-[11px] text-ink-4 mt-1">
-                {workstream.services} services - {workstream.progress}% ready
-              </div>
-              <div className="h-1 rounded-full overflow-hidden bg-rule mt-2">
-                <span className={`block h-full rounded-full bg-ink`} style={{ width: `${workstream.progress}%` }} />
-              </div>
-            </div>
-            <div
-              className="relative min-h-[78px]"
-              style={{
-                backgroundImage: 'linear-gradient(to right, var(--rule) 1px, transparent 1px)',
-                backgroundSize: 'calc(100% / 12) 100%',
-              }}
-            >
-              <span className="absolute top-0 bottom-0 w-[1px] bg-accent" style={{ left: '37.5%' }} />
-              {tasks.map((task) => (
-                <span
-                  className={[
-                    'absolute flex items-center gap-1.5 h-6 px-2 rounded-md text-[11.5px] overflow-hidden text-ellipsis whitespace-nowrap',
-                    task.tone ? toneBgMap[task.tone] || 'bg-paper border border-rule-2 text-ink-2' : 'bg-paper border border-rule-2 text-ink-2',
-                  ].join(' ')}
-                  style={{
-                    left: `${(task.start / 12) * 100}%`,
-                    width: `calc(${(task.span / 12) * 100}% - 4px)`,
-                    top: task.row === 1 ? '46px' : '14px',
-                  }}
-                  key={`${workstream.id}-${task.label}`}
-                >
-                  <span className="flex-shrink-0 w-[5px] h-[5px] rounded-full bg-ink-5" />
-                  {task.label}
-                </span>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <Gantt
+      range={GANTT_RANGE}
+      lanes={lanes}
+      items={items}
+      nowMarker={GANTT_NOW}
+      granularity="day"
+      emptyState={
+        <>
+          <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
+            No programme lanes available
+          </h3>
+          <p className="text-ink-4 text-[12.5px] leading-[1.45] m-0">
+            The current server snapshot does not contain enough service timing data to render the
+            workstream programme.
+          </p>
+        </>
+      }
+    />
   );
 }
 
