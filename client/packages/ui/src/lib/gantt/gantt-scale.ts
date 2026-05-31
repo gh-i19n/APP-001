@@ -64,7 +64,7 @@ export function axisTicks(range: GanttRange, granularity: GanttGranularity): Axi
   }
 
   if (granularity === 'week') {
-    return eachWeekOfInterval(interval)
+    return eachWeekOfInterval(interval, { weekStartsOn: 1 })
       .filter(within)
       .map((date) => ({
         key: date.toISOString(),
