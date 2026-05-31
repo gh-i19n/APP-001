@@ -5,7 +5,6 @@ export { CreateEventFormView } from "./_views/catalog/create-event-form";
 
 /* Planning views */
 export { GraphView } from "./_views/planning/graph-view";
-export { TimelineView } from "./_views/planning/timeline-view";
 
 /* Lifecycle dashboards */
 export {

@@ -1,59 +1,43 @@
 'use client';
 
-import { Gantt, type GanttItem, type GanttLane } from '@eventorch/ui/lib/gantt';
+import { Gantt } from '@eventorch/ui/lib/gantt';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { DesignShell } from './shared/design-shell';
 import type { EventorchData } from './shared/design-types';
-import { streamClass } from './shared/design-utils';
-
-// The prototype lays tasks on a fixed 12-day grid (column units 0–12). Anchor it
-// to a real reference window starting Mon 26 Jan 2026 (a Monday whose next 12 days
-// reproduce the prototype's exact header labels) so the look is unchanged. Real
-// snapshot dates replace this window in a later slice.
-const DAY_MS = 24 * 60 * 60 * 1000;
-const GANTT_BASE = new Date(2026, 0, 26);
-const GANTT_RANGE = {
-  start: GANTT_BASE,
-  end: new Date(GANTT_BASE.getTime() + 12 * DAY_MS),
-};
-// Prototype now-marker sat at 37.5% → 4.5 / 12 days. Use ms math because
-// date-fns addDays truncates fractional amounts.
-const GANTT_NOW = new Date(GANTT_BASE.getTime() + 4.5 * DAY_MS);
 
 function ProgrammeFrame({ data }: { readonly data: EventorchData }) {
-  const lanes: GanttLane[] = data.workstreams.map((workstream) => ({
-    id: workstream.id,
-    label: workstream.name,
-    accent: streamClass(workstream.tone),
-    meta: `${workstream.services} services - ${workstream.progress}% ready`,
-    progress: workstream.progress,
-  }));
-
-  const items: GanttItem[] = data.programmeTasks.map((task, index) => ({
-    id: `${task.lane}-${index}`,
-    laneId: task.lane,
-    label: task.label,
-    tone: task.tone ?? 'neutral',
-    row: task.row,
-    start: new Date(GANTT_BASE.getTime() + task.start * DAY_MS),
-    end: new Date(GANTT_BASE.getTime() + (task.start + task.span) * DAY_MS),
-  }));
+  const schedule = data.schedule;
+  const emptyTitle =
+    !schedule && data.event.dates === null
+      ? "Event dates not set"
+      : !schedule
+        ? "Planning snapshot unavailable"
+        : schedule.lanes.length === 0
+          ? "No services to schedule yet"
+          : "No programme lanes available";
+  const emptyBody =
+    !schedule && data.event.dates === null
+      ? "Set the event start and end dates to position services on the calendar."
+      : !schedule
+        ? "The planning snapshot could not be loaded. The plan may not be generated yet."
+        : schedule.lanes.length === 0
+          ? "Generate or add services to this plan before viewing the timeline."
+          : "The current server snapshot does not contain enough service timing data to render the workstream programme.";
 
   return (
     <Gantt
-      range={GANTT_RANGE}
-      lanes={lanes}
-      items={items}
-      nowMarker={GANTT_NOW}
+      range={schedule?.range ?? { start: new Date(), end: new Date() }}
+      lanes={schedule?.lanes ?? []}
+      items={schedule?.items ?? []}
+      nowMarker={schedule?.nowMarker}
       granularity="day"
       emptyState={
         <>
           <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
-            No programme lanes available
+            {emptyTitle}
           </h3>
           <p className="text-ink-4 text-[12.5px] leading-[1.45] m-0">
-            The current server snapshot does not contain enough service timing data to render the
-            workstream programme.
+            {emptyBody}
           </p>
         </>
       }
@@ -106,7 +90,7 @@ export function EventorchProgrammeDashboard() {
                 <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">04 - Workstream timeline</div>
                 <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink mb-1.5 m-0">Programme</h1>
                 <p className="text-ink-4 text-[13.5px] max-w-[680px]">
-                  Service activities are arranged into workstream lanes from
+                  Service activities are arranged into schedule-engine workstream lanes from
                   the current server planning snapshot.
                 </p>
               </div>

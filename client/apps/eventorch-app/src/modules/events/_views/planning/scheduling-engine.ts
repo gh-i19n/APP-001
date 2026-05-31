@@ -125,6 +125,12 @@ export function buildSchedule(input: ScheduleInput, now: Date): Schedule | null 
 
   const edges = resolveServiceEdges(services, input.dependencyGraph.edges);
   const depths = computeDepths(services.map((service) => service.id), edges);
+  const dependencyIdsByService = new Map<string, string[]>();
+  edges.forEach((edge) => {
+    const dependencies = dependencyIdsByService.get(edge.target) ?? [];
+    dependencies.push(edge.source);
+    dependencyIdsByService.set(edge.target, dependencies);
+  });
 
   const rowCounter = new Map<string, number>();
   const items: GanttItem[] = services.map((service) => {
@@ -144,6 +150,8 @@ export function buildSchedule(input: ScheduleInput, now: Date): Schedule | null 
       start: new Date(startMs),
       end: new Date(endMs),
       tone: serviceTone(service),
+      progress: SCOPED_STATUSES.has(service.status) ? 100 : 0,
+      dependencyIds: dependencyIdsByService.get(service.id) ?? [],
       row: rowIndex % 2,
     };
   });

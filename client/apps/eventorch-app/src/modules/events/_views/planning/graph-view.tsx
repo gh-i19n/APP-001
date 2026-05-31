@@ -2,10 +2,12 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
+import { ToggleGroup, ToggleGroupItem } from "@eventorch/ui/components/toggle-group";
+import { Gantt } from "@eventorch/ui/lib/gantt";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
 import {
@@ -17,6 +19,9 @@ import {
   type GraphOverlay,
 } from "./graph-arrangement";
 import { PlanningGraph } from "./planning-graph";
+import { buildSchedule } from "./scheduling-engine";
+
+type ViewMode = "graph" | "gantt";
 
 export function GraphView() {
   const params = useParams<{ eventId: string }>();
@@ -26,6 +31,12 @@ export function GraphView() {
   const [arrangement, setArrangement] = useState<GraphArrangement>("workstream");
   const [orientation, setOrientation] = useState<GraphOrientation>("LR");
   const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
+  const [viewMode, setViewMode] = useState<ViewMode>("graph");
+
+  const schedule = useMemo(
+    () => (snapshot ? buildSchedule(snapshot, new Date()) : null),
+    [snapshot],
+  );
 
   return (
     <main className="flex h-svh flex-col overflow-hidden bg-paper text-ink md:h-screen">
@@ -47,9 +58,31 @@ export function GraphView() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <ArrangementToggle onChange={setArrangement} value={arrangement} />
-          <OrientationToggle onChange={setOrientation} value={orientation} />
-          <OverlayToggle onChange={setOverlays} value={overlays} />
+          <ToggleGroup
+            onValueChange={(next) => {
+              if (next) setViewMode(next as ViewMode);
+            }}
+            size="sm"
+            type="single"
+            value={viewMode}
+            variant="outline"
+          >
+            <ToggleGroupItem aria-label="Graph view" className="px-3" value="graph">
+              <Icon name="Diagram" size={13} />
+              <span className="text-[12px]">Graph</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem aria-label="Timeline view" className="px-3" value="gantt">
+              <Icon name="Calendar" size={13} />
+              <span className="text-[12px]">Timeline</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {viewMode === "graph" ? (
+            <>
+              <ArrangementToggle onChange={setArrangement} value={arrangement} />
+              <OrientationToggle onChange={setOrientation} value={orientation} />
+              <OverlayToggle onChange={setOverlays} value={overlays} />
+            </>
+          ) : null}
           {snapshot ? (
             <Badge variant="outline">
               {snapshot.serviceGraph.nodes.length} services ·{" "}
@@ -60,12 +93,34 @@ export function GraphView() {
       </header>
 
       <div className="relative flex min-h-0 flex-1">
-        <PlanningGraph
-          arrangement={arrangement}
-          eventId={eventId}
-          orientation={orientation}
-          overlays={overlays}
-        />
+        {viewMode === "gantt" && schedule ? (
+            <Gantt
+              className="absolute inset-0 !h-auto !min-h-0 rounded-none border-0"
+              range={schedule.range}
+            lanes={schedule.lanes}
+            items={schedule.items}
+            nowMarker={schedule.nowMarker}
+            granularity="day"
+            laneColumnLabel="Service"
+          />
+        ) : viewMode === "gantt" ? (
+          <div className="flex w-full items-center justify-center p-6">
+            <div className="p-4 rounded-lg bg-eo-card border border-rule text-center">
+              <p className="text-ink-4 text-[12.5px] leading-[1.45] m-0">
+                {!snapshot
+                  ? "Planning snapshot unavailable."
+                  : "Event dates not set — set the event start and end dates to view the timeline."}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <PlanningGraph
+            arrangement={arrangement}
+            eventId={eventId}
+            orientation={orientation}
+            overlays={overlays}
+          />
+        )}
       </div>
     </main>
   );

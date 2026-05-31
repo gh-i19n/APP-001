@@ -1,3 +1,5 @@
+import type { Schedule } from '../../planning/scheduling-engine';
+
 export type EventorchSectionId =
   | 'plan'
   | 'brief'
@@ -123,15 +125,6 @@ export interface EventorchDoDItem {
   readonly detail: string;
 }
 
-export interface EventorchProgrammeTask {
-  readonly lane: string;
-  readonly start: 0 | 1 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-  readonly span: 2 | 3 | 4 | 5 | 6 | 11;
-  readonly label: string;
-  readonly tone?: EventorchTone;
-  readonly row: 0 | 1;
-}
-
 export interface EventorchDependencyNode {
   readonly code: string;
   readonly name: string;
@@ -169,7 +162,7 @@ export interface EventorchData {
   readonly budget: EventorchBudget | null;
   readonly feed: readonly EventorchFeedItem[];
   readonly missingFields: readonly EventorchMissingField[];
-  readonly programmeTasks: readonly EventorchProgrammeTask[];
+  readonly schedule: Schedule | null;
   readonly dependencyNodes: readonly EventorchDependencyNode[];
   readonly dependencyEdges: readonly EventorchDependencyEdge[];
 }

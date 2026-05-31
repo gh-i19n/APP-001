@@ -17,7 +17,6 @@ import type {
   EventorchDependencyEdge,
   EventorchDependencyNode,
   EventorchDoDItem,
-  EventorchProgrammeTask,
   EventorchRisk,
   EventorchService,
   EventorchTone,
@@ -25,6 +24,7 @@ import type {
 } from './design-types';
 import { initialsFromName, normaliseRiskLevel } from './design-utils';
 import { humanize } from '../../../lib/humanize';
+import { buildSchedule } from '../../planning/scheduling-engine';
 
 const streamTones = ['green', 'brass', 'blue', 'copper', 'risk', 'ink'] as const;
 const nodePositions: ReadonlyArray<{ readonly left: string; readonly top: string }> = [
@@ -221,22 +221,6 @@ function buildRisks(snapshot: PlanningDashboardSnapshot): readonly EventorchRisk
   });
 }
 
-function buildProgrammeTasks(
-  services: readonly EventorchService[],
-): readonly EventorchProgrammeTask[] {
-  const starts = [0, 1, 3, 4, 5, 6, 7, 8, 9] as const;
-  const spans = [3, 5, 4, 2, 6] as const;
-
-  return services.slice(0, 18).map((service, index) => ({
-    lane: service.workstreamId,
-    start: starts[index % starts.length],
-    span: spans[index % spans.length],
-    label: service.name,
-    tone: service.tone,
-    row: index % 4 === 0 ? 1 : 0,
-  }));
-}
-
 function buildDependencyNodes(
   services: readonly EventorchService[],
 ): readonly EventorchDependencyNode[] {
@@ -332,7 +316,7 @@ function buildData(
       text: field.question ?? field.fieldPath,
       serviceCode: field.linkedServiceIds[0] ?? 'N/A',
     })),
-    programmeTasks: buildProgrammeTasks(services),
+    schedule: buildSchedule(snapshot, new Date()),
     dependencyNodes: buildDependencyNodes(services),
     dependencyEdges: buildDependencyEdges(snapshot),
   };
