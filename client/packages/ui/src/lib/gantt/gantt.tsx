@@ -1,69 +1,260 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import type { GanttStatic, Scale, Task } from 'dhtmlx-gantt';
 
 import { cn } from '../utils';
-import { axisTicks, barGeometry, fractionForDate } from './gantt-scale';
-import type { GanttLane, GanttProps, GanttTone } from './gantt-types';
+import type { GanttGranularity, GanttItem, GanttLane, GanttProps, GanttTone } from './gantt-types';
 
-const DEFAULT_LANE_WIDTH = 230;
-const DEFAULT_ROW_HEIGHT = 78;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_ROW_HEIGHT = 48;
+const BAR_HEIGHT = 28;
 
-const toneBarClass: Record<GanttTone, string> = {
-  ok: 'bg-ok-tint border-transparent text-ink-2',
-  warn: 'bg-warn-tint border-transparent text-ink-2',
-  risk: 'bg-risk-tint border-transparent text-ink-2',
-  info: 'bg-info-tint border-transparent text-ink-2',
-  accent: 'bg-accent-tint border-transparent text-ink-2',
-  neutral: 'bg-paper border border-rule-2 text-ink-2',
+type EventorchTask = Task & {
+  readonly eoLabel: string;
+  readonly eoLaneLabel: string;
+  readonly eoDateRange: string;
+  readonly eoTone: GanttTone;
+  readonly eoState: 'default' | 'selected' | 'dimmed';
 };
 
-function renderLaneLabel(lane: GanttLane, onLaneClick: ((lane: GanttLane) => void) | undefined) {
-  const inner = (
-    <>
-      <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
-        {lane.accent ? (
-          <span className={cn('inline-block flex-shrink-0 w-2 h-2 rounded-full', lane.accent)} />
-        ) : null}
-        {lane.label}
-      </div>
-      {lane.meta ? <div className="font-mono text-[11px] text-ink-4 mt-1">{lane.meta}</div> : null}
-      {typeof lane.progress === 'number' ? (
-        <div className="h-1 rounded-full overflow-hidden bg-rule mt-2">
-          <span className="block h-full rounded-full bg-ink" style={{ width: `${lane.progress}%` }} />
-        </div>
-      ) : null}
-    </>
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * DAY_MS);
+}
+
+function normaliseEndDate(start: Date, end: Date): Date {
+  return end.getTime() > start.getTime() ? end : addDays(start, 1);
+}
+
+function formatShortDate(date: Date): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+}
+
+function durationDays(start: Date, end: Date): number {
+  return Math.max(1, Math.ceil((normaliseEndDate(start, end).getTime() - start.getTime()) / DAY_MS));
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function sortedItems(lanes: readonly GanttLane[], items: readonly GanttItem[]): GanttItem[] {
+  const laneIndex = new Map(lanes.map((lane, index) => [lane.id, index]));
+  return [...items].sort((a, b) => {
+    const laneA = laneIndex.get(a.laneId) ?? lanes.length;
+    const laneB = laneIndex.get(b.laneId) ?? lanes.length;
+    if (laneA !== laneB) return laneA - laneB;
+    if ((a.row ?? 0) !== (b.row ?? 0)) return (a.row ?? 0) - (b.row ?? 0);
+    return a.start.getTime() - b.start.getTime();
+  });
+}
+
+function dateRangeLabel(item: GanttItem): string {
+  return `${formatShortDate(item.start)}-${formatShortDate(item.end)} · ${durationDays(item.start, item.end)}d`;
+}
+
+function taskState(selectedItemId: string | null, itemId: string): EventorchTask['eoState'] {
+  if (selectedItemId === null) return 'default';
+  return selectedItemId === itemId ? 'selected' : 'dimmed';
+}
+
+function gridCellTemplate(task: EventorchTask): string {
+  const sub = task.eoLaneLabel
+    ? `<span class="eo-dhtmlx-grid-sub">${escapeHtml(task.eoLaneLabel)}</span>`
+    : '';
+  return (
+    `<div class="eo-dhtmlx-grid-cell eo-dhtmlx-grid-cell-${task.eoState}">` +
+    `<span class="eo-dhtmlx-grid-dot eo-dhtmlx-grid-dot-${task.eoTone}"></span>` +
+    `<span class="eo-dhtmlx-grid-stack">` +
+    `<span class="eo-dhtmlx-grid-title">${escapeHtml(task.eoLabel)}</span>` +
+    sub +
+    `</span>` +
+    `</div>`
   );
-  return onLaneClick ? (
-    <button
-      type="button"
-      onClick={() => onLaneClick(lane)}
-      className="border-r border-rule p-[18px] px-4 text-left cursor-pointer hover:bg-paper-2"
-    >
-      {inner}
-    </button>
-  ) : (
-    <div className="border-r border-rule p-[18px] px-4 text-left">{inner}</div>
-  );
+}
+
+function scalesFor(granularity: GanttGranularity): [Scale, Scale] {
+  if (granularity === 'month') {
+    return [
+      { unit: 'year', step: 1, format: '%Y' },
+      { unit: 'month', step: 1, format: '%M' },
+    ];
+  }
+
+  if (granularity === 'week') {
+    return [
+      { unit: 'month', step: 1, format: '%F %Y' },
+      {
+        unit: 'week',
+        step: 1,
+        format: (date: Date) => `${formatShortDate(date)}-${formatShortDate(addDays(date, 6))}`,
+      },
+    ];
+  }
+
+  return [
+    { unit: 'month', step: 1, format: '%F %Y' },
+    { unit: 'day', step: 1, format: (date: Date) => String(date.getDate()).padStart(2, '0') },
+  ];
+}
+
+function configureGantt(
+  gantt: GanttStatic,
+  range: GanttProps['range'],
+  granularity: GanttGranularity,
+  rowHeight: number,
+  laneColumnLabel: string,
+  gridWidth: number,
+) {
+  gantt.plugins({ marker: true, tooltip: true });
+  gantt.config.readonly = true;
+  gantt.config.show_grid = true;
+  gantt.config.columns = [
+    {
+      name: 'text',
+      label: laneColumnLabel,
+      width: '*',
+      tree: false,
+      template: (task: Task) => gridCellTemplate(task as EventorchTask),
+    },
+  ];
+  gantt.config.grid_width = gridWidth;
+  gantt.config.show_links = false;
+  gantt.config.show_progress = true;
+  gantt.config.open_tree_initially = true;
+  gantt.config.drag_move = false;
+  gantt.config.drag_resize = false;
+  gantt.config.drag_progress = false;
+  gantt.config.drag_links = false;
+  gantt.config.details_on_dblclick = false;
+  gantt.config.details_on_create = false;
+  gantt.config.row_height = rowHeight;
+  gantt.config.bar_height = BAR_HEIGHT;
+  gantt.config.scale_height = 62;
+  gantt.config.min_column_width = granularity === 'day' ? 38 : granularity === 'week' ? 92 : 118;
+  gantt.config.start_date = range.start;
+  gantt.config.end_date = addDays(range.end, 1);
+  gantt.config.scales = scalesFor(granularity);
+
+  gantt.templates.task_class = (_start, _end, task) => {
+    const eventorchTask = task as EventorchTask;
+    return `eo-dhtmlx-task eo-dhtmlx-task-${eventorchTask.eoTone} eo-dhtmlx-task-${eventorchTask.eoState}`;
+  };
+  gantt.templates.grid_row_class = (_start, _end, task) => {
+    const eventorchTask = task as EventorchTask;
+    return `eo-dhtmlx-grid-row eo-dhtmlx-grid-row-${eventorchTask.eoState}`;
+  };
+  gantt.templates.task_text = (_start, _end, task) => {
+    const eventorchTask = task as EventorchTask;
+    return `<span class="eo-dhtmlx-task-title">${escapeHtml(eventorchTask.eoLabel)}</span><span class="eo-dhtmlx-task-range">${escapeHtml(eventorchTask.eoDateRange)}</span>`;
+  };
+  gantt.templates.rightside_text = () => '';
+  gantt.templates.leftside_text = () => '';
+  gantt.templates.tooltip_text = (_start, _end, task) => {
+    const eventorchTask = task as EventorchTask;
+    return `<b>${escapeHtml(eventorchTask.eoLabel)}</b><br/>${escapeHtml(eventorchTask.eoDateRange)}`;
+  };
 }
 
 export function Gantt({
   range,
   lanes,
   items,
-  milestones = [],
   nowMarker,
   granularity = 'day',
   selectedItemId = null,
   onItemClick,
-  onLaneClick,
-  laneWidth = DEFAULT_LANE_WIDTH,
-  laneColumnLabel = 'Workstream',
-  rowHeight = DEFAULT_ROW_HEIGHT,
   emptyState,
+  rowHeight = DEFAULT_ROW_HEIGHT,
+  laneColumnLabel = 'Workstream',
+  laneWidth = 260,
   className,
 }: GanttProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const ganttRef = useRef<GanttStatic | null>(null);
+  const orderedItems = useMemo(() => sortedItems(lanes, items), [lanes, items]);
+  const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const laneLabelById = useMemo(
+    () => new Map(lanes.map((lane) => [lane.id, lane.label])),
+    [lanes],
+  );
+
+  const tasks = useMemo(
+    () =>
+      orderedItems.map((item): EventorchTask => ({
+        id: item.id,
+        text: item.label,
+        start_date: item.start,
+        end_date: normaliseEndDate(item.start, item.end),
+        progress: (item.progress ?? 0) / 100,
+        readonly: true,
+        eoLabel: item.label,
+        eoLaneLabel: laneLabelById.get(item.laneId) ?? '',
+        eoDateRange: dateRangeLabel(item),
+        eoTone: item.tone ?? 'neutral',
+        eoState: taskState(selectedItemId, item.id),
+      })),
+    [orderedItems, selectedItemId, laneLabelById],
+  );
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element || tasks.length === 0) return;
+
+    let cancelled = false;
+
+    async function render() {
+      const { gantt } = await import('dhtmlx-gantt');
+      if (cancelled || !element) return;
+
+      element.replaceChildren();
+      ganttRef.current = gantt;
+
+      configureGantt(gantt, range, granularity, rowHeight, laneColumnLabel, laneWidth);
+      const clickEventId = gantt.attachEvent('onTaskClick', (id: string) => {
+        const item = itemById.get(String(id));
+        if (item) onItemClick?.(item);
+        return true;
+      });
+
+      gantt.init(element);
+      gantt.parse({ data: tasks, links: [] });
+
+      if (nowMarker) {
+        gantt.addMarker({
+          start_date: nowMarker,
+          css: 'eo-dhtmlx-now-marker',
+          text: 'Today',
+          title: 'Today',
+        });
+      }
+
+      return () => {
+        gantt.detachEvent(clickEventId);
+      };
+    }
+
+    let detach: (() => void) | undefined;
+    void render().then((cleanup) => {
+      detach = cleanup;
+    });
+
+    return () => {
+      cancelled = true;
+      detach?.();
+      ganttRef.current = null;
+      element.replaceChildren();
+    };
+  }, [granularity, itemById, laneColumnLabel, laneWidth, nowMarker, onItemClick, range, rowHeight, tasks]);
+
   if (lanes.length === 0 || items.length === 0) {
     return (
       <div className="p-4 rounded-lg bg-eo-card border border-rule">
@@ -76,109 +267,9 @@ export function Gantt({
     );
   }
 
-  const ticks = axisTicks(range, granularity);
-  const gridTemplate = `${laneWidth}px minmax(760px, 1fr)`;
-  const nowPct = nowMarker === undefined ? null : fractionForDate(nowMarker, range) * 100;
-  const cellCount = Math.max(ticks.length, 1);
-
   return (
-    <div className={cn('bg-eo-card border border-rule rounded-lg overflow-x-auto', className)}>
-      <div className="grid" style={{ gridTemplateColumns: gridTemplate }}>
-        <div className="bg-paper-2 border-b border-rule text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
-          <div className="border-r border-rule p-3 px-4">{laneColumnLabel}</div>
-        </div>
-        <div className="flex border-b border-rule">
-          {ticks.map((tick) => (
-            <div
-              key={tick.key}
-              className={cn(
-                'flex-1 border-r border-rule last:border-r-0 p-2 px-1.5 text-center text-ink-4 text-[10.5px] font-semibold uppercase tracking-[0.12em]',
-                tick.isWeekend && 'bg-paper-3/55',
-              )}
-            >
-              <span>{tick.label}</span>
-              <span className="block font-serif text-[15px] font-medium text-ink">{tick.sublabel}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {lanes.map((lane) => {
-        const laneItems = items.filter((item) => item.laneId === lane.id);
-        return (
-          <div
-            key={lane.id}
-            className="grid border-t border-rule first:border-t-0"
-            style={{ gridTemplateColumns: gridTemplate }}
-          >
-            {renderLaneLabel(lane, onLaneClick)}
-
-            <div
-              className="relative"
-              style={{
-                minHeight: rowHeight,
-                backgroundImage: 'linear-gradient(to right, var(--rule) 1px, transparent 1px)',
-                backgroundSize: `calc(100% / ${cellCount}) 100%`,
-              }}
-            >
-              {nowPct === null ? null : (
-                <span className="absolute top-0 bottom-0 w-[1px] bg-accent" style={{ left: `${nowPct}%` }} />
-              )}
-              {laneItems.map((item) => {
-                const { leftPct, widthPct } = barGeometry(item, range);
-                const dimmed = selectedItemId !== null && selectedItemId !== item.id;
-                const style: CSSProperties = {
-                  left: `${leftPct}%`,
-                  width: widthPct === 0 ? '0px' : `calc(${widthPct}% - 4px)`,
-                  top: (item.row ?? 0) === 1 ? '46px' : '14px',
-                };
-                const barClass = cn(
-                  'absolute flex items-center gap-1.5 h-6 px-2 rounded-md text-[11.5px] overflow-hidden text-ellipsis whitespace-nowrap transition-opacity',
-                  toneBarClass[item.tone ?? 'neutral'],
-                  onItemClick && 'cursor-pointer',
-                  dimmed && 'opacity-30',
-                  selectedItemId === item.id && 'ring-1 ring-accent',
-                );
-                const barInner = (
-                  <>
-                    <span className="flex-shrink-0 w-[5px] h-[5px] rounded-full bg-ink-5" />
-                    {item.label}
-                  </>
-                );
-                return onItemClick ? (
-                  <button type="button" key={item.id} onClick={() => onItemClick(item)} style={style} className={barClass}>
-                    {barInner}
-                  </button>
-                ) : (
-                  <div key={item.id} style={style} className={barClass}>
-                    {barInner}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-
-      {milestones.length > 0 ? (
-        <div className="grid border-t border-rule" style={{ gridTemplateColumns: gridTemplate }}>
-          <div className="border-r border-rule p-2 px-4 text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
-            Milestones
-          </div>
-          <div className="relative h-9">
-            {milestones.map((milestone) => (
-              <span
-                key={milestone.id}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-                style={{ left: `${fractionForDate(milestone.date, range) * 100}%` }}
-                title={milestone.label}
-              >
-                <span className="inline-block w-[10px] h-[10px] rotate-45 bg-accent" />
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
+    <div className={cn('eo-dhtmlx-gantt bg-eo-card border border-rule rounded-lg', className)}>
+      <div ref={containerRef} className="eo-dhtmlx-gantt__canvas" />
     </div>
   );
 }

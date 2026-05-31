@@ -25,6 +25,8 @@ export interface GanttItem {
   readonly end: Date;
   readonly label: string;
   readonly tone?: GanttTone;
+  readonly progress?: number;
+  readonly dependencyIds?: readonly string[];
   /** Vertical stacking row within the lane. 0 (default) or 1. */
   readonly row?: number;
 }
