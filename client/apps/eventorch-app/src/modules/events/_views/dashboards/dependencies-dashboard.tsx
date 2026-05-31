@@ -31,13 +31,22 @@ export function EventorchDependenciesDashboard() {
                 </p>
               </div>
               {eventId ? (
-                <Link
-                  className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160"
-                  href={`/events/${eventId}/planning/graph`}
-                >
-                  <Icon name="Diagram" size={12} />
-                  Open full screen
-                </Link>
+                <div className="flex items-center gap-2">
+                  <Link
+                    className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160"
+                    href={`/events/${eventId}/planning/timeline`}
+                  >
+                    <Icon name="Calendar" size={12} />
+                    Timeline
+                  </Link>
+                  <Link
+                    className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160"
+                    href={`/events/${eventId}/planning/graph`}
+                  >
+                    <Icon name="Diagram" size={12} />
+                    Open full screen
+                  </Link>
+                </div>
               ) : null}
             </div>
           </div>
