@@ -1,0 +1,87 @@
+import {
+  eachDayOfInterval,
+  eachMonthOfInterval,
+  eachWeekOfInterval,
+  format,
+  isWeekend,
+} from 'date-fns';
+
+import type { GanttGranularity, GanttItem, GanttRange } from './gantt-types';
+
+export function clampFraction(value: number): number {
+  if (Number.isNaN(value)) return 0;
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return value;
+}
+
+export function fractionForDate(date: Date, range: GanttRange): number {
+  const span = range.end.getTime() - range.start.getTime();
+  if (span <= 0) return 0;
+  return clampFraction((date.getTime() - range.start.getTime()) / span);
+}
+
+export interface BarGeometry {
+  readonly leftPct: number;
+  readonly widthPct: number;
+}
+
+export function barGeometry(item: GanttItem, range: GanttRange): BarGeometry {
+  const left = fractionForDate(item.start, range);
+  const right = fractionForDate(item.end, range);
+  return {
+    leftPct: left * 100,
+    widthPct: Math.max(0, (right - left) * 100),
+  };
+}
+
+export interface AxisTick {
+  readonly key: string;
+  readonly leftPct: number;
+  readonly label: string;
+  readonly sublabel: string;
+  readonly isWeekend: boolean;
+}
+
+export function axisTicks(range: GanttRange, granularity: GanttGranularity): AxisTick[] {
+  if (range.end.getTime() <= range.start.getTime()) return [];
+  const interval = { start: range.start, end: range.end };
+  // Exclusive end: a tick sits at the start of each cell; the cell at the very
+  // end boundary is not drawn (keeps N cells for an N-unit span).
+  const within = (date: Date) =>
+    date.getTime() >= range.start.getTime() && date.getTime() < range.end.getTime();
+
+  if (granularity === 'month') {
+    return eachMonthOfInterval(interval)
+      .filter(within)
+      .map((date) => ({
+        key: date.toISOString(),
+        leftPct: fractionForDate(date, range) * 100,
+        label: format(date, 'MMM'),
+        sublabel: format(date, 'yyyy'),
+        isWeekend: false,
+      }));
+  }
+
+  if (granularity === 'week') {
+    return eachWeekOfInterval(interval)
+      .filter(within)
+      .map((date) => ({
+        key: date.toISOString(),
+        leftPct: fractionForDate(date, range) * 100,
+        label: format(date, 'MMM'),
+        sublabel: format(date, 'dd'),
+        isWeekend: false,
+      }));
+  }
+
+  return eachDayOfInterval(interval)
+    .filter(within)
+    .map((date) => ({
+      key: date.toISOString(),
+      leftPct: fractionForDate(date, range) * 100,
+      label: format(date, 'EEE'),
+      sublabel: format(date, 'dd'),
+      isWeekend: isWeekend(date),
+    }));
+}

@@ -1,0 +1,55 @@
+import type { ReactNode } from 'react';
+
+export type GanttTone = 'ok' | 'warn' | 'risk' | 'info' | 'accent' | 'neutral';
+
+export type GanttGranularity = 'day' | 'week' | 'month';
+
+export interface GanttRange {
+  readonly start: Date;
+  readonly end: Date;
+}
+
+export interface GanttLane {
+  readonly id: string;
+  readonly label: string;
+  /** Tailwind background class for the lane dot (e.g. "bg-ok"). */
+  readonly accent?: string;
+  readonly meta?: ReactNode;
+  readonly progress?: number;
+}
+
+export interface GanttItem {
+  readonly id: string;
+  readonly laneId: string;
+  readonly start: Date;
+  readonly end: Date;
+  readonly label: string;
+  readonly tone?: GanttTone;
+  /** Vertical stacking row within the lane. 0 (default) or 1. */
+  readonly row?: number;
+}
+
+export interface GanttMilestone {
+  readonly id: string;
+  readonly date: Date;
+  readonly label: string;
+  readonly tone?: GanttTone;
+}
+
+export interface GanttProps {
+  readonly range: GanttRange;
+  readonly lanes: readonly GanttLane[];
+  readonly items: readonly GanttItem[];
+  readonly milestones?: readonly GanttMilestone[];
+  readonly nowMarker?: Date;
+  readonly granularity?: GanttGranularity;
+  readonly selectedItemId?: string | null;
+  readonly onItemClick?: (item: GanttItem) => void;
+  readonly onLaneClick?: (lane: GanttLane) => void;
+  /** API seam for future drag-to-reschedule. NOT implemented this pass. */
+  readonly onItemMove?: (itemId: string, next: GanttRange) => void;
+  readonly laneWidth?: number;
+  readonly rowHeight?: number;
+  readonly emptyState?: ReactNode;
+  readonly className?: string;
+}
