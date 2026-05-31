@@ -50,7 +50,6 @@ export function ComboBox({
   emptyMessage = "No options found.",
   disabled = false,
   readOnly = false,
-  triggerClassName,
   contentClassName,
   allowClear = true,
 }: ComboBoxProperties) {
