@@ -85,8 +85,8 @@ public record EventCatalogEntry(
 
 - [ ] **Step 2: Compile the server**
 
-Run: `cd server && ./mvnw -q compile`
-Expected: BUILD SUCCESS, no errors (all existing 11-arg call sites still resolve via the secondary constructor).
+Run: `cd server && ./gradlew compileJava -q`
+Expected: BUILD SUCCESSFUL, no errors (all existing 11-arg call sites still resolve via the secondary constructor).
 
 - [ ] **Step 3: Commit**
 
@@ -140,8 +140,8 @@ new EventCatalogEntry("av-production", "av-production-and-tech", "AV Production"
 
 - [ ] **Step 2: Compile**
 
-Run: `cd server && ./mvnw -q compile`
-Expected: BUILD SUCCESS.
+Run: `cd server && ./gradlew compileJava -q`
+Expected: BUILD SUCCESSFUL.
 
 - [ ] **Step 3: Commit**
 
@@ -224,8 +224,8 @@ private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(
 
 - [ ] **Step 5: Compile and run existing server tests**
 
-Run: `cd server && ./mvnw -q test`
-Expected: BUILD SUCCESS; existing snapshot/catalog tests still green (new fields are additive).
+Run: `cd server && ./gradlew test`
+Expected: BUILD SUCCESSFUL; existing snapshot/catalog tests still green (new fields are additive).
 
 - [ ] **Step 6: Commit**
 
@@ -855,8 +855,8 @@ Expected: all PASS.
 
 - [ ] **Step 2: Backend tests**
 
-Run: `cd server && ./mvnw -q test`
-Expected: BUILD SUCCESS.
+Run: `cd server && ./gradlew test`
+Expected: BUILD SUCCESSFUL.
 
 - [ ] **Step 3: Manual sanity (optional, requires running app)**
 
