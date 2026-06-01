@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.application.exception.CircularDependency
 import org.i19n.eventorch.modules.event.application.exception.DependencyNotFoundException;
 import org.i19n.eventorch.modules.event.application.exception.DuplicateDependencyException;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.application.exception.ServiceConfirmationNotReadyException;
 import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
 import org.i19n.eventorch.modules.event.domain.exception.CannotAcceptWithoutProviderException;
@@ -101,6 +102,20 @@ public class GlobalExceptionHandler {
                 .code("SERVICE_CONFIRMATION_REQUIREMENT")
                 .detail(requirement)
                 .path("service:" + exception.getServiceId())
+                .build())
+            .toList();
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);
+    }
+
+    @ExceptionHandler(PlanNotReadyForApprovalException.class)
+    public ResponseEntity<ErrorResponse> handlePlanNotReadyForApproval(
+        PlanNotReadyForApprovalException exception
+    ) {
+        List<ErrorResponse.ErrorDetail> details = exception.getIncompleteItems().stream()
+            .map(label -> ErrorResponse.ErrorDetail.builder()
+                .code("PLAN_NOT_READY")
+                .detail(label)
+                .path("plan")
                 .build())
             .toList();
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);

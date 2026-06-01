@@ -5,6 +5,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.ProgressCalculator;
+import org.i19n.eventorch.modules.event.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
@@ -47,6 +49,9 @@ public class CorporatePlanGenerationService {
     private final CorporateEventNormalizationService normalizationService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
+    private final PlanReadinessEvaluator planReadinessEvaluator;
+    private final DependencyGraphValidator dependencyGraphValidator;
+    private final ProgressCalculator progressCalculator;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -129,6 +134,20 @@ public class CorporatePlanGenerationService {
         if (plan.getStatus() != EventPlanStatus.PLANNING_READY) {
             throw new IllegalStateException(
                 "Plan must be in PLANNING_READY status to approve. Current: " + plan.getStatus());
+        }
+
+        var services = serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId);
+        var dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
+        var risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
+        var workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
+        var generatedPlan = getPlan(planId);
+        var graph = dependencyGraphValidator.validate(dependencies);
+        Integer progress = progressCalculator.planProgress(workstreams, services);
+
+        var doneItems = planReadinessEvaluator.evaluate(plan, generatedPlan, services, dependencies,
+            risks, graph.valid(), graph.issues(), progress);
+        if (!planReadinessEvaluator.canApprove(doneItems)) {
+            throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(doneItems));
         }
 
         plan.setStatus(EventPlanStatus.PLANNING_APPROVED);
