@@ -671,6 +671,8 @@ export interface PlanningServiceNode {
   readonly riskIfMissing: string | null;
   readonly suggestedOwnerRole: string | null;
   readonly progressPercent: number | null;
+  readonly durationDays: number | null;
+  readonly finishByOffsetDays: number | null;
 }
 
 export interface PlanningDependencyGraph {
