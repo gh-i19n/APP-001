@@ -1,22 +1,26 @@
 # Current Loop Status
 
 **Current Loop**: None (idle)
-**Last Completed**: gantt-sidebar-skin-fix
-**Feature**: Gantt sidebar (left grid) design + functionality fix
+**Last Completed**: catalog-driven-cpm-timeline
+**Feature**: Catalog-driven CPM timeline (Sub-project A)
 **Status**: Complete
-**Started**: 2026-05-31T20:00:00+01:00
-**Completed**: 2026-05-31T20:10:00+01:00
+**Started**: 2026-06-01T07:00:00+01:00
+**Completed**: 2026-06-01T07:32:00+01:00
 
 **Phase Gates (final):**
-- [x] Phase 0: Diagnose root cause (unstyled dhtmlx grid → white bg + invisible text)
-- [x] Phase 1: Component fix (laneColumnLabel/laneWidth wired, custom sidebar cell, row-state class)
-- [x] Phase 2: CSS skin (grid bg/text/divider/zebra/header/hover/selection)
-- [x] Phase 3: Consumer passes laneColumnLabel="Service"
-- [x] Phase 4: Verification (typecheck, lint, 19/19 ui tests)
-- [x] Phase 5: State updated
+- [x] T1: Catalog entry timing fields (prior session)
+- [x] T2: Annotate corporate baseline entries
+- [x] T3: Surface duration/offset on snapshot service node (no migration; slug resolution)
+- [x] T4: Frontend PlanningServiceNode fields
+- [x] T5: CPM types + failing tests (TDD)
+- [x] T6: Deadline-driven CPM engine (ALAP positioning, float, critical, cycle guard)
+- [x] T7: Gantt critical accent + float tooltip (adapted to dhtmlx)
+- [x] T8: Graph critical-path lens consumes engine output
+- [x] T9: Verification (20 eventorch + 19 ui tests, typecheck, backend BUILD SUCCESSFUL)
 
 **Open (not started):**
-- [ ] Visual confirmation of sidebar fix in a running browser
-- [ ] Decide timeline-route vs graph-view-toggle (working tree partly reverts 6cbec66/9df8dd9)
+- [ ] Browser visual confirmation (venue ~T-90, critical ring, graph lens matches timeline)
+- [ ] Sub-project B: editable graph workspace (the other half of the planning rework)
+- [ ] Carry-over: timeline-route vs graph-view-toggle architecture decision
 
-**Next Step**: Idle — awaiting new instructions. All implementation tasks complete; changes uncommitted pending review.
+**Next Step**: Idle — Sub-project A complete and committed on `dev`. Awaiting new instructions.
