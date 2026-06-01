@@ -1,50 +1,40 @@
 # Current Feature Context
 
-**Feature Name**: Planning Forms Schema/Input Refactor
+**Feature Name**: Planner Status UX Labels
 **Status**: Complete
 
 ## Current Task
 
-Refactor newly created planning forms to use `packages/ui/src/lib/inputs`
-app input components and dynamic schema-driven rendering instead of raw shadcn
-inputs or static field markup.
+Reduce planning service status choices to planner-facing options and add
+user-readable labels/helper copy while preserving backend enum values.
 
-**Started**: 2026-06-01T13:59:31+01:00
-**Completed**: 2026-06-01T14:10:00+01:00
+**Started**: 2026-06-01T15:17:48+01:00
+**Completed**: 2026-06-01T15:21:00+01:00
 
 ## Outcome
 
-- `ServiceEditForm` now uses React Hook Form + Zod and renders fields from
-  `buildServiceEditFormSchema(...)` through `FormField`.
-- `OpenItemsPanel` now renders each item answer form from
-  `buildOpenItemFormSchema(...)` through `FormField`.
-- Removed direct `Input`, `Label`, native `<select>`, and local select styling
-  from the planning forms created in Slice A.
-- Added explicit UI package exports for `@eventorch/ui/lib/inputs` and
-  `@eventorch/ui/lib/icons/*` so the app can consume the proper public UI
-  input library under Vitest/package resolution.
-- Updated shared select triggers so select buttons use `bg-card` in light theme,
-  including `FormField` select rendering and `MultiSelect`.
+- Limited the plan-phase service decision select to:
+  `REQUIRED`, `OPTIONAL`, `NOT_APPLICABLE`, `SCOPED`, and `NEEDS_REVIEW`.
+- Renamed the client field label from "Status" to "Planning decision".
+- Replaced technical enum labels with planner-facing labels:
+  Required, Optional, Not needed, Details added, Needs review.
+- Added selected-decision helper text under the field so planners understand
+  the intent of each choice.
+- Preserved backend enum values in submitted payloads.
+- Normalized non-planner statuses such as `IDENTIFIED` to `NEEDS_REVIEW` when
+  opening the form, so system/internal states do not leak into the planner UI.
 
 ## Verification
 
-- `pnpm --filter eventorch test -- src/modules/events/_views/planning/service-edit-form.test.tsx src/modules/events/_views/planning/open-items-panel.test.tsx`: PASS — app suite 32 tests
+- `pnpm --filter eventorch test -- src/modules/events/_views/planning/service-edit-form.test.tsx`: PASS — app suite 33 tests
 - `pnpm --filter eventorch typecheck`: PASS
-- `pnpm --filter @eventorch/ui typecheck`: PASS
-- Targeted ESLint for touched app form files: PASS
-- `pnpm --filter @eventorch/ui lint`: PASS
+- Targeted ESLint for touched service edit form files: PASS
 
 ## Files Changed / Created
 
 Changed:
 - `client/apps/eventorch-app/src/modules/events/_views/planning/service-edit-form.tsx`
 - `client/apps/eventorch-app/src/modules/events/_views/planning/service-edit-form.test.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/open-items-panel.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/open-items-panel.test.tsx`
-- `client/packages/ui/package.json`
-- `client/packages/ui/src/components/select.tsx`
-- `client/packages/ui/src/lib/inputs/form-field.tsx`
-- `client/packages/ui/src/lib/inputs/multi-select.tsx`
 - `.ai/state/current-feature.md`
 - `.ai/state/last-output.md`
 - `.ai/state/loop-status.md`

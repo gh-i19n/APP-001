@@ -31,6 +31,18 @@ describe('ServiceEditForm', () => {
       'workstreamId',
       'ownerRole',
     ]);
+    expect(schema.find((field) => field.name === 'status')).toEqual(
+      expect.objectContaining({
+        label: 'Planning decision',
+        options: [
+          { value: 'REQUIRED', label: 'Required' },
+          { value: 'OPTIONAL', label: 'Optional' },
+          { value: 'NOT_APPLICABLE', label: 'Not needed' },
+          { value: 'SCOPED', label: 'Details added' },
+          { value: 'NEEDS_REVIEW', label: 'Needs review' },
+        ],
+      }),
+    );
     expect(schema.find((field) => field.name === 'workstreamId')?.options).toContainEqual({
       value: 'ws2',
       label: 'Venue',
@@ -57,12 +69,31 @@ describe('ServiceEditForm', () => {
         expect.objectContaining({ ownerRole: 'Ops Lead' }),
       );
     });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'NEEDS_REVIEW' }),
+    );
+  });
+
+  it('explains the selected planning decision in plain language', () => {
+    render(
+      <ServiceEditForm
+        values={{ ...base, status: 'SCOPED' }}
+        workstreams={workstreams}
+        saving={false}
+        onSave={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+    expect(
+      screen.getByText('The service requirements are clear enough for plan review.'),
+    ).toBeInTheDocument();
   });
 
   it('maps the empty workstream option back to null', () => {
     expect(
       toServiceEditValues({
         ...base,
+        status: 'NEEDS_REVIEW',
         workstreamId: UNASSIGNED_WORKSTREAM_VALUE,
       }),
     ).toEqual(expect.objectContaining({ workstreamId: null }));

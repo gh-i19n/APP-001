@@ -51,18 +51,58 @@ interface ServiceEditFormProps {
   readonly onCancel: () => void;
 }
 
-const STATUS_OPTIONS = [
-  'IDENTIFIED',
+const PLANNER_STATUS_OPTIONS = [
+  {
+    value: 'REQUIRED',
+    label: 'Required',
+    description: 'This service must be part of the plan.',
+  },
+  {
+    value: 'OPTIONAL',
+    label: 'Optional',
+    description: 'Useful for this event, but not required for plan approval.',
+  },
+  {
+    value: 'NOT_APPLICABLE',
+    label: 'Not needed',
+    description: 'This service does not apply to this event.',
+  },
+  {
+    value: 'SCOPED',
+    label: 'Details added',
+    description: 'The service requirements are clear enough for plan review.',
+  },
+  {
+    value: 'NEEDS_REVIEW',
+    label: 'Needs review',
+    description: 'Someone should check this service before approval.',
+  },
+] as const satisfies readonly {
+  readonly value: ServiceRequirementStatus;
+  readonly label: string;
+  readonly description: string;
+}[];
+
+const PLANNER_STATUS_VALUES = PLANNER_STATUS_OPTIONS.map(
+  (option) => option.value,
+) as [
   'REQUIRED',
   'OPTIONAL',
   'NOT_APPLICABLE',
   'SCOPED',
-  'VALIDATED',
-  'READY_FOR_COORDINATION',
-  'CONFIRMED',
-  'MISSING',
   'NEEDS_REVIEW',
-] as const satisfies readonly ServiceRequirementStatus[];
+];
+
+type PlannerStatus = (typeof PLANNER_STATUS_VALUES)[number];
+
+const PLANNER_STATUS_HELP: Record<PlannerStatus, string> =
+  PLANNER_STATUS_OPTIONS.reduce(
+    (accumulator, option) => ({
+      ...accumulator,
+      [option.value]: option.description,
+    }),
+    {} as Record<PlannerStatus, string>,
+  );
 
 const PRIORITY_OPTIONS = [
   'LOW',
@@ -79,7 +119,7 @@ const TIMING_OPTIONS = [
 ] as const satisfies readonly ServiceTiming[];
 
 const serviceEditSchema = z.object({
-  status: z.enum(STATUS_OPTIONS),
+  status: z.enum(PLANNER_STATUS_VALUES),
   priority: z.enum(PRIORITY_OPTIONS),
   timing: z.enum(TIMING_OPTIONS),
   workstreamId: z.string(),
@@ -100,11 +140,18 @@ const humanize = (value: string): string =>
 const toOptions = (values: readonly string[]): Option[] =>
   values.map((value) => ({ value, label: humanize(value) }));
 
+const isPlannerStatus = (status: ServiceRequirementStatus): status is PlannerStatus =>
+  PLANNER_STATUS_VALUES.includes(status as PlannerStatus);
+
+const toPlannerStatus = (status: ServiceRequirementStatus): PlannerStatus =>
+  isPlannerStatus(status) ? status : 'NEEDS_REVIEW';
+
 export function toServiceEditFormValues(
   values: ServiceEditValues,
 ): ServiceEditFormValues {
   return {
     ...values,
+    status: toPlannerStatus(values.status),
     workstreamId: values.workstreamId ?? UNASSIGNED_WORKSTREAM_VALUE,
   };
 }
@@ -127,9 +174,12 @@ export function buildServiceEditFormSchema(
   return [
     {
       name: 'status',
-      label: 'Status',
+      label: 'Planning decision',
       type: 'select',
-      options: toOptions(STATUS_OPTIONS),
+      options: PLANNER_STATUS_OPTIONS.map((option) => ({
+        value: option.value,
+        label: option.label,
+      })),
     },
     {
       name: 'priority',
@@ -175,6 +225,7 @@ export function ServiceEditForm({
     defaultValues: toServiceEditFormValues(values),
   });
   const formSchema = buildServiceEditFormSchema(workstreams);
+  const selectedStatus = methods.watch('status');
 
   useEffect(() => {
     methods.reset(toServiceEditFormValues(values));
@@ -188,14 +239,20 @@ export function ServiceEditForm({
     <FormProvider {...methods}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {formSchema.map((field) => (
-          <FormField
-            key={field.name}
-            name={field.name}
-            label={field.label}
-            type={field.type}
-            options={field.options ? [...field.options] : undefined}
-            disabled={saving}
-          />
+          <div key={field.name} className="flex flex-col gap-1">
+            <FormField
+              name={field.name}
+              label={field.label}
+              type={field.type}
+              options={field.options ? [...field.options] : undefined}
+              disabled={saving}
+            />
+            {field.name === 'status' ? (
+              <p className="m-0 text-[12px] leading-[1.4] text-ink-4">
+                {PLANNER_STATUS_HELP[selectedStatus]}
+              </p>
+            ) : null}
+          </div>
         ))}
 
         <div className="flex justify-end gap-2">

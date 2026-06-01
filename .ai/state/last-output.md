@@ -1,13 +1,13 @@
-# Current Work: Planning Forms Schema/Input Refactor
+# Current Work: Planner Status UX Labels
 
 **Author**: Codex
-**Date**: 2026-06-01T14:10:00+01:00
-**Scope**: Frontend form refactor for Slice A planning forms
+**Date**: 2026-06-01T15:21:00+01:00
+**Scope**: Frontend UX refinement for planning service edit form
 
 ## Prompt Intent
 
-User asked to refactor the newly created forms away from raw shadcn/static fields
-and use `packages/ui/src/lib/inputs` with dynamic form schemas.
+User approved a smaller plan-phase status set and asked for a better UX so
+planners understand the meaning/intent without seeing technical terminology.
 
 ## Status
 
@@ -15,35 +15,24 @@ Complete. Changes are ready in the working tree and committed after verification
 
 ## What Changed
 
-- Converted `ServiceEditForm` to React Hook Form + Zod with schema-driven field
-  rendering via `FormField`.
-- Converted `OpenItemsPanel` answer rows to per-item schema-driven RHF forms via
-  `FormField`.
-- Added schema helper tests for both forms.
-- Exported `@eventorch/ui/lib/inputs` and nested icon paths from `@eventorch/ui`
-  so the app can use the proper input library as a public package API.
-- Updated select button backgrounds to `bg-card` in light theme across the shared
-  `SelectTrigger`, `FormField` select rendering, and `MultiSelect`.
+- Limited the planning decision select to Required, Optional, Not needed,
+  Details added, and Needs review.
+- Kept backend enum values unchanged in the form payload.
+- Added helper text under the selected planning decision.
+- Mapped internal/non-planner statuses to Needs review when the form opens.
+- Updated tests for schema labels, helper text, and normalization behavior.
 
 ## Verification
 
-- `pnpm --filter eventorch test -- src/modules/events/_views/planning/service-edit-form.test.tsx src/modules/events/_views/planning/open-items-panel.test.tsx`: PASS — 32 tests
+- `pnpm --filter eventorch test -- src/modules/events/_views/planning/service-edit-form.test.tsx`: PASS — 33 tests
 - `pnpm --filter eventorch typecheck`: PASS
-- `pnpm --filter @eventorch/ui typecheck`: PASS
-- Targeted ESLint for touched app form files: PASS
-- `pnpm --filter @eventorch/ui lint`: PASS
+- Targeted ESLint for touched service edit form files: PASS
 
 ## Files Changed / Created
 
 Changed:
 - `client/apps/eventorch-app/src/modules/events/_views/planning/service-edit-form.tsx`
 - `client/apps/eventorch-app/src/modules/events/_views/planning/service-edit-form.test.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/open-items-panel.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/open-items-panel.test.tsx`
-- `client/packages/ui/package.json`
-- `client/packages/ui/src/components/select.tsx`
-- `client/packages/ui/src/lib/inputs/form-field.tsx`
-- `client/packages/ui/src/lib/inputs/multi-select.tsx`
 - `.ai/state/current-feature.md`
 - `.ai/state/last-output.md`
 - `.ai/state/loop-status.md`
