@@ -1,14 +1,20 @@
 'use client';
 
 import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
+import { Button } from '@eventorch/ui/components/button';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { getApiErrorMessage } from '@/lib/tools/api-error-message';
 import { DesignShell } from './shared/design-shell';
 import type { EventorchData } from './shared/design-types';
 import { streamClass, toneClass } from './shared/design-utils';
+import {
+  buildPlanningIssueAnswer,
+  isApprovedPlanStatus,
+} from './plan-dashboard-helpers';
 import { useState } from 'react';
 import {
+  useApprovePlanMutation,
   useDismissPlanningIssueMutation,
   useOpenPlanningIssues,
   usePlanningDashboardSnapshotByEvent,
@@ -201,11 +207,22 @@ function OpenItems() {
   const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
+  const approved = isApprovedPlanStatus(snapshotQuery.data?.overview.status ?? '');
 
   const issuesQuery = useOpenPlanningIssues(eventId);
   const resolveField = useResolveMissingFieldMutation(planId, eventId);
   const resolveIssue = useResolvePlanningIssueMutation(eventId);
   const dismissIssue = useDismissPlanningIssueMutation(eventId);
+
+  if (approved) {
+    return (
+      <div className="bg-eo-card border border-rule rounded-lg px-5 py-6 text-center">
+        <p className="text-ink-4 text-[13px] m-0">
+          Plan approved — open items are locked for this planning phase.
+        </p>
+      </div>
+    );
+  }
 
   const openItems: OpenItem[] = [
     ...(snapshotQuery.data?.missingFields ?? [])
@@ -232,9 +249,66 @@ function OpenItems() {
         resolveField.isPending || resolveIssue.isPending || dismissIssue.isPending
       }
       onResolveField={(input) => resolveField.mutate(input)}
-      onResolveIssue={(input) => resolveIssue.mutate(input)}
+      onResolveIssue={(input) =>
+        resolveIssue.mutate({
+          issueId: input.issueId,
+          answer: buildPlanningIssueAnswer(input.answer),
+        })}
       onDismissIssue={(input) => dismissIssue.mutate(input)}
     />
+  );
+}
+
+function ApprovePlanControl() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const snapshot = snapshotQuery.data;
+  const approvePlan = useApprovePlanMutation(eventId);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const approved = isApprovedPlanStatus(snapshot?.overview.status ?? '');
+  const canApprove = snapshot?.definitionOfDone.canApprove ?? false;
+  const planId = snapshot?.overview.planId;
+
+  if (approved) {
+    return (
+      <div className="inline-flex items-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-ok-tint text-ok">
+        <Icon name="Check" size={14} />
+        Plan approved.
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <Button
+        type="button"
+        variant="primary"
+        size="sm"
+        disabled={!planId || !canApprove || approvePlan.isPending}
+        onClick={() => {
+          if (!planId) return;
+          setErrorMessage(null);
+          approvePlan.mutate(planId, {
+            onError: (error) =>
+              setErrorMessage(
+                getApiErrorMessage(error, 'Plan is not ready for approval.'),
+              ),
+          });
+        }}
+      >
+        {approvePlan.isPending ? 'Approving...' : 'Approve plan'}
+      </Button>
+      {errorMessage ? (
+        <p className="max-w-[280px] text-right text-[12px] leading-[1.4] text-danger m-0">
+          {errorMessage}
+        </p>
+      ) : (
+        <p className="max-w-[280px] text-right text-[12px] leading-[1.4] text-inverse-muted m-0">
+          {canApprove ? 'Checklist complete.' : 'Complete the checklist first.'}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -302,10 +376,7 @@ export function EventorchPlanDashboard() {
                     Review open fields, service scope, dependency reasons, and risk mitigations.
                   </div>
                 </div>
-                <Link className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-accent border-accent text-paper hover:bg-accent-2 hover:border-accent-2 transition-[background,border-color,transform] duration-160" href="/events">
-                  <Icon name="Check" size={14} />
-                  Review events
-                </Link>
+                <ApprovePlanControl />
               </div>
             </article>
             {suggestions.length > 0 ? (

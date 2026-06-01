@@ -148,15 +148,16 @@ export function useCorporateDependencies(planId?: string) {
   );
 }
 
-export function useApprovePlanMutation() {
+export function useApprovePlanMutation(eventId?: string) {
   return useServiceMutation(
     (service, planId: string) => service.approvePlan(planId),
     {
       invalidateQueries: (_, planId) => [
         queryKeyRegistry.corporate.detail(planId),
         queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
         queryKeyRegistry.corporate.all,
-      ],
+      ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }
