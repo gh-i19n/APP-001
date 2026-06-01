@@ -40,6 +40,8 @@ export interface SchedulableService {
   readonly workstreamId: string | null;
   readonly riskIds: readonly string[];
   readonly readiness: { readonly planning: string | null } | null;
+  readonly durationDays?: number | null;
+  readonly finishByOffsetDays?: number | null;
 }
 
 /** Structural input — PlanningDashboardSnapshot satisfies this, so the snapshot flows in directly. */
@@ -50,11 +52,19 @@ export interface ScheduleInput {
   readonly dependencyGraph: { readonly edges: readonly DependencyEdgeFields[] };
 }
 
+export interface ScheduledItem extends GanttItem {
+  /** Total float in whole days. 0 = on the critical path. Negative = over-constrained. */
+  readonly floatDays: number;
+  readonly critical: boolean;
+}
+
 export interface Schedule {
   readonly range: GanttRange;
   readonly lanes: GanttLane[];
-  readonly items: GanttItem[];
+  readonly items: ScheduledItem[];
   readonly nowMarker: Date;
+  readonly criticalServiceIds: ReadonlySet<string>;
+  readonly criticalEdgeIds: ReadonlySet<string>;
 }
 
 function parseEventDate(value: string | null): Date | null {

@@ -4,7 +4,9 @@ import { buildSchedule, type ScheduleInput, type SchedulableService } from './sc
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const service = (over: Partial<SchedulableService> & Pick<SchedulableService, 'id'>): SchedulableService => ({
+const service = (
+  over: Partial<SchedulableService> & Pick<SchedulableService, 'id'>,
+): SchedulableService => ({
   serviceCode: null,
   label: over.id,
   status: 'IDENTIFIED',
@@ -12,16 +14,12 @@ const service = (over: Partial<SchedulableService> & Pick<SchedulableService, 'i
   workstreamId: 'ws1',
   riskIds: [],
   readiness: null,
+  durationDays: null,
+  finishByOffsetDays: null,
   ...over,
 });
 
-const ws1 = {
-  id: 'ws1',
-  code: 'WS-1',
-  name: 'Venue',
-  ownerRole: 'Ops',
-  progressPercent: 40,
-};
+const ws1 = { id: 'ws1', code: 'WS-1', name: 'Venue', ownerRole: 'Ops', progressPercent: 40 };
 
 const input = (over: Partial<ScheduleInput> = {}): ScheduleInput => ({
   overview: { startDate: '2026-06-15', endDate: '2026-06-16' },
@@ -32,6 +30,7 @@ const input = (over: Partial<ScheduleInput> = {}): ScheduleInput => ({
 });
 
 const NOW = new Date(2026, 5, 1);
+const eventDay = () => new Date(2026, 5, 15);
 
 describe('buildSchedule', () => {
   it('returns null when the event has no start date', () => {
@@ -40,47 +39,122 @@ describe('buildSchedule', () => {
 
   it('anchors the range to pre/post windows around the event', () => {
     const schedule = buildSchedule(input(), NOW)!;
-    const eventStart = new Date(2026, 5, 15).getTime();
-    const eventEnd = new Date(2026, 5, 16).getTime();
-    expect(schedule.range.start.getTime()).toBe(eventStart - 30 * DAY);
-    expect(schedule.range.end.getTime()).toBe(eventEnd + 14 * DAY);
+    expect(schedule.range.start.getTime()).toBe(new Date(2026, 5, 15).getTime() - 30 * DAY);
+    expect(schedule.range.end.getTime()).toBe(new Date(2026, 5, 16).getTime() + 14 * DAY);
   });
 
   it('passes the injected now through as the marker', () => {
     expect(buildSchedule(input(), NOW)!.nowMarker).toBe(NOW);
   });
 
-  it('places a PRE_EVENT depth-0 service at the start of the pre-event region', () => {
-    const schedule = buildSchedule(input(), NOW)!;
-    const item = schedule.items.find((i) => i.id === 's1')!;
-    expect(item.start.getTime()).toBe(schedule.range.start.getTime());
-  });
-
-  it('staggers a dependent service later than its prerequisite', () => {
+  it('finishes a service with a finish-by offset by eventDay minus offset', () => {
     const schedule = buildSchedule(
       input({
-        serviceGraph: { nodes: [service({ id: 's1' }), service({ id: 's2' })] },
+        serviceGraph: {
+          nodes: [service({ id: 's1', durationDays: 5, finishByOffsetDays: 90 })],
+        },
+      }),
+      NOW,
+    )!;
+    const item = schedule.items.find((i) => i.id === 's1')!;
+    // late finish = eventDay - 90d; with no successors it sits at its deadline
+    expect(item.end.getTime()).toBe(eventDay().getTime() - 90 * DAY);
+    expect(item.start.getTime()).toBe(eventDay().getTime() - 90 * DAY - 5 * DAY);
+  });
+
+  it('uses bucket duration fallback when durationDays is null', () => {
+    const schedule = buildSchedule(
+      input({
+        serviceGraph: { nodes: [service({ id: 's1', timing: 'EVENT_DAY' })] },
+      }),
+      NOW,
+    )!;
+    const item = schedule.items.find((i) => i.id === 's1')!;
+    // EVENT_DAY bucket duration = 1 day
+    expect(item.end.getTime() - item.start.getTime()).toBe(1 * DAY);
+  });
+
+  it('orders a dependent service to start at or after its prerequisite finishes', () => {
+    const schedule = buildSchedule(
+      input({
+        serviceGraph: {
+          nodes: [
+            service({ id: 'a', durationDays: 3, finishByOffsetDays: 20 }),
+            service({ id: 'b', durationDays: 3, finishByOffsetDays: 5 }),
+          ],
+        },
+        dependencyGraph: {
+          edges: [{ id: 'e', fromId: 'a', fromNode: 'a', toId: 'b', toNode: 'b', criticality: 'HIGH' }],
+        },
+      }),
+      NOW,
+    )!;
+    const a = schedule.items.find((i) => i.id === 'a')!;
+    const b = schedule.items.find((i) => i.id === 'b')!;
+    expect(b.start.getTime()).toBeGreaterThanOrEqual(a.end.getTime());
+  });
+
+  it('marks the zero-float chain critical and gives slack to off-chain work', () => {
+    // a -> b is the chain feeding b's tight deadline (critical); c is loose (positive float)
+    const schedule = buildSchedule(
+      input({
+        serviceGraph: {
+          nodes: [
+            service({ id: 'a', durationDays: 5, finishByOffsetDays: 10 }),
+            service({ id: 'b', durationDays: 5, finishByOffsetDays: 0 }),
+            service({ id: 'c', durationDays: 1, finishByOffsetDays: 30 }),
+          ],
+        },
+        dependencyGraph: {
+          edges: [{ id: 'e', fromId: 'a', fromNode: 'a', toId: 'b', toNode: 'b', criticality: 'HIGH' }],
+        },
+      }),
+      NOW,
+    )!;
+    expect(schedule.criticalServiceIds.has('b')).toBe(true);
+    expect(schedule.criticalEdgeIds.has('e')).toBe(true);
+    const c = schedule.items.find((i) => i.id === 'c')!;
+    expect(c.floatDays).toBeGreaterThan(0);
+    expect(c.critical).toBe(false);
+  });
+
+  it('emits negative float for an over-constrained chain', () => {
+    // a (10d) must finish before b, but b must finish 2 days after event start window —
+    // the chain cannot fit, so float goes negative.
+    const schedule = buildSchedule(
+      input({
+        serviceGraph: {
+          nodes: [
+            service({ id: 'a', durationDays: 40, finishByOffsetDays: 5 }),
+            service({ id: 'b', durationDays: 5, finishByOffsetDays: 1 }),
+          ],
+        },
+        dependencyGraph: {
+          edges: [{ id: 'e', fromId: 'a', fromNode: 'a', toId: 'b', toNode: 'b', criticality: 'HIGH' }],
+        },
+      }),
+      NOW,
+    )!;
+    const a = schedule.items.find((i) => i.id === 'a')!;
+    expect(a.floatDays).toBeLessThan(0);
+  });
+
+  it('ignores back-edges in a cycle without hanging', () => {
+    const schedule = buildSchedule(
+      input({
+        serviceGraph: {
+          nodes: [service({ id: 'a', durationDays: 2 }), service({ id: 'b', durationDays: 2 })],
+        },
         dependencyGraph: {
           edges: [
-            { id: 'e', fromId: 's1', fromNode: 's1', toId: 's2', toNode: 's2', criticality: 'HIGH' },
+            { id: 'e1', fromId: 'a', fromNode: 'a', toId: 'b', toNode: 'b', criticality: 'HIGH' },
+            { id: 'e2', fromId: 'b', fromNode: 'b', toId: 'a', toNode: 'a', criticality: 'HIGH' },
           ],
         },
       }),
       NOW,
     )!;
-    const a = schedule.items.find((i) => i.id === 's1')!;
-    const b = schedule.items.find((i) => i.id === 's2')!;
-    expect(b.start.getTime()).toBeGreaterThan(a.start.getTime());
-  });
-
-  it('places an EVENT_DAY service within the event window', () => {
-    const schedule = buildSchedule(
-      input({ serviceGraph: { nodes: [service({ id: 's1', timing: 'EVENT_DAY' })] } }),
-      NOW,
-    )!;
-    const item = schedule.items.find((i) => i.id === 's1')!;
-    expect(item.start.getTime()).toBeGreaterThanOrEqual(new Date(2026, 5, 15).getTime());
-    expect(item.end.getTime()).toBeLessThanOrEqual(new Date(2026, 5, 16).getTime());
+    expect(schedule.items).toHaveLength(2);
   });
 
   it('derives tone from readiness, risk, and status', () => {
@@ -102,15 +176,6 @@ describe('buildSchedule', () => {
     expect(toneOf('risky')).toBe('warn');
     expect(toneOf('scoped')).toBe('ok');
     expect(toneOf('plain')).toBe('neutral');
-  });
-
-  it('alternates rows for same-lane, same-depth services', () => {
-    const schedule = buildSchedule(
-      input({ serviceGraph: { nodes: [service({ id: 's1' }), service({ id: 's2' })] } }),
-      NOW,
-    )!;
-    const rows = ['s1', 's2'].map((id) => schedule.items.find((i) => i.id === id)!.row);
-    expect(rows).toEqual([0, 1]);
   });
 
   it('builds one lane per populated workstream', () => {
