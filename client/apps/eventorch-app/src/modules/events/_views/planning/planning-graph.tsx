@@ -681,7 +681,7 @@ function ServiceInspector({
   useEffect(() => setEditing(false), [selectedServiceId]);
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-rule bg-eo-card">
+    <aside className="flex h-full w-[420px] shrink-0 flex-col border-l border-rule bg-eo-card">
       <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="min-w-0">
           <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
