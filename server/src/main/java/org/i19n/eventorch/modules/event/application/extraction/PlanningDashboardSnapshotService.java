@@ -1,7 +1,11 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.ProgressCalculator;
+import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
@@ -55,6 +59,7 @@ public class PlanningDashboardSnapshotService {
     private final CorporatePlanGenerationService planGenerationService;
     private final EventRepository eventRepository;
     private final ProgressCalculator progressCalculator;
+    private final EventPlanningCatalogRegistry catalogRegistry;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -83,6 +88,8 @@ public class PlanningDashboardSnapshotService {
         List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         List<MissingField> missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
         List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
+
+        Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
 
         GraphValidation graphValidation = validateDependencyGraph(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
@@ -120,7 +127,7 @@ public class PlanningDashboardSnapshotService {
             new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
             workstreams.stream().map(w -> toWorkstreamNode(w, services, risks)).toList(),
             new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
-                services.stream().map(this::toServiceNode).toList()),
+                services.stream().map(service -> toServiceNode(service, catalogBySlug)).toList()),
             new PlanningDashboardSnapshotResponse.PlanningDependencyGraph(
                 graphValidation.valid(), graphValidation.issues(),
                 dependencies.stream().map(this::toDependencyEdgeItem).toList()),
@@ -324,7 +331,26 @@ public class PlanningDashboardSnapshotService {
         catch (IllegalArgumentException e) { return null; }
     }
 
-    private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(ServiceRequirement service) {
+    /** Index the corporate catalog by slug, tolerating absence so non-corporate or
+     *  unregistered plans degrade to all-null timing fields. */
+    private Map<String, EventCatalogEntry> resolveCatalogBySlug(CorporateEventPlan plan) {
+        try {
+            EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
+            String subtype = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+            return catalog.requiredServices(subtype).stream()
+                .collect(Collectors.toMap(EventCatalogEntry::slug, entry -> entry, (a, b) -> a));
+        } catch (RuntimeException ignored) {
+            return Map.of();
+        }
+    }
+
+    private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(
+        ServiceRequirement service,
+        Map<String, EventCatalogEntry> catalogBySlug
+    ) {
+        EventCatalogEntry catalogEntry = service.getServiceCode() == null
+            ? null
+            : catalogBySlug.get(service.getServiceCode());
         PlanningPlanGeneration.ServiceDependenciesDef serviceDependencies =
             deserializeObject(
                 service.getDependenciesJson(),
@@ -373,7 +399,9 @@ public class PlanningDashboardSnapshotService {
             deserializeStringList(service.getValidationWarningsJson()),
             service.getRiskIfMissing(),
             service.getSuggestedOwnerRole(),
-            progressCalculator.serviceProgress(service)
+            progressCalculator.serviceProgress(service),
+            catalogEntry != null ? catalogEntry.durationDays() : null,
+            catalogEntry != null ? catalogEntry.finishByOffsetDays() : null
         );
     }
 

@@ -125,7 +125,9 @@ public record PlanningDashboardSnapshotResponse(
         List<String> validationWarnings,
         String riskIfMissing,
         String suggestedOwnerRole,
-        Integer progressPercent
+        Integer progressPercent,
+        Integer durationDays,
+        Integer finishByOffsetDays
     ) {}
 
     public record PlanningDependencyGraph(

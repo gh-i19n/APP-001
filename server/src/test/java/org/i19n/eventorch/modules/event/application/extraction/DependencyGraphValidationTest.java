@@ -10,7 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DependencyGraphValidationTest {
 
     private final PlanningDashboardSnapshotService service =
-        new PlanningDashboardSnapshotService(null, null, null, null, null, null, null, null, null, null);
+        new PlanningDashboardSnapshotService(
+            null, null, null, null, null, null, null, null, null, null, null);
 
     @Test
     void acceptsEmptyGraph() {
