@@ -16,7 +16,25 @@ type EventorchTask = Task & {
   readonly eoDateRange: string;
   readonly eoTone: GanttTone;
   readonly eoState: 'default' | 'selected' | 'dimmed';
+  readonly eoCritical: boolean;
+  readonly eoFloatDays: number | undefined;
 };
+
+/** Critical-path / float emphasis class for a bar, or '' when there is nothing to flag. */
+function floatClass(task: EventorchTask): string {
+  if (task.eoFloatDays === undefined) return '';
+  if (task.eoFloatDays < 0) return ' eo-dhtmlx-task-overconstrained';
+  if (task.eoCritical) return ' eo-dhtmlx-task-critical';
+  return '';
+}
+
+/** Human-readable float summary for the tooltip, or '' when there is nothing to add. */
+function floatTooltip(task: EventorchTask): string {
+  if (task.eoFloatDays === undefined) return '';
+  if (task.eoFloatDays < 0) return `Over-constrained by ${Math.abs(task.eoFloatDays)}d`;
+  if (task.eoCritical) return 'On the critical path';
+  return `Float: ${task.eoFloatDays}d`;
+}
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
@@ -146,7 +164,7 @@ function configureGantt(
 
   gantt.templates.task_class = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
-    return `eo-dhtmlx-task eo-dhtmlx-task-${eventorchTask.eoTone} eo-dhtmlx-task-${eventorchTask.eoState}`;
+    return `eo-dhtmlx-task eo-dhtmlx-task-${eventorchTask.eoTone} eo-dhtmlx-task-${eventorchTask.eoState}${floatClass(eventorchTask)}`;
   };
   gantt.templates.grid_row_class = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
@@ -160,7 +178,11 @@ function configureGantt(
   gantt.templates.leftside_text = () => '';
   gantt.templates.tooltip_text = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
-    return `<b>${escapeHtml(eventorchTask.eoLabel)}</b><br/>${escapeHtml(eventorchTask.eoDateRange)}`;
+    const floatLine = floatTooltip(eventorchTask);
+    return (
+      `<b>${escapeHtml(eventorchTask.eoLabel)}</b><br/>${escapeHtml(eventorchTask.eoDateRange)}` +
+      (floatLine ? `<br/>${escapeHtml(floatLine)}` : '')
+    );
   };
 }
 
@@ -201,6 +223,8 @@ export function Gantt({
         eoDateRange: dateRangeLabel(item),
         eoTone: item.tone ?? 'neutral',
         eoState: taskState(selectedItemId, item.id),
+        eoCritical: item.critical ?? false,
+        eoFloatDays: item.floatDays,
       })),
     [orderedItems, selectedItemId, laneLabelById],
   );

@@ -372,6 +372,16 @@ select {
     opacity: 0.34;
 }
 
+.eo-dhtmlx-gantt .eo-dhtmlx-task-critical {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-overconstrained {
+    border-color: var(--risk);
+    box-shadow: 0 0 0 2px var(--risk);
+}
+
 .eo-dhtmlx-gantt .gantt_task_link,
 .eo-dhtmlx-gantt .gantt_link_control,
 .eo-dhtmlx-gantt .gantt_link_arrow,

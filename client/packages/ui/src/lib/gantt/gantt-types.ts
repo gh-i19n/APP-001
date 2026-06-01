@@ -29,6 +29,10 @@ export interface GanttItem {
   readonly dependencyIds?: readonly string[];
   /** Vertical stacking row within the lane. 0 (default) or 1. */
   readonly row?: number;
+  /** On the critical path (zero float). Rendered with an accent ring. */
+  readonly critical?: boolean;
+  /** Total float in days; negative means over-constrained. Shown in the bar tooltip. */
+  readonly floatDays?: number;
 }
 
 export interface GanttMilestone {
