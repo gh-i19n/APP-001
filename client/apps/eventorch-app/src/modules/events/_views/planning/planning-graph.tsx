@@ -50,6 +50,7 @@ import {
   type OverlayKind,
   type OverlayNodeData,
 } from "./planning-overlay-node";
+import { buildSchedule } from "./scheduling-engine";
 
 const NODE_W = 256;
 // Cards size to their content (2-line code/title + provider/owner + optional risk
@@ -207,17 +208,6 @@ const TIMING_LANES: readonly {
   { key: "EVENT_DAY", name: "Event day" },
   { key: "POST_EVENT", name: "Post-event" },
 ];
-
-const CRITICALITY_WEIGHT: Record<string, number> = {
-  CRITICAL: 3,
-  HIGH: 2,
-  MEDIUM: 1.2,
-  LOW: 1,
-};
-
-function edgeWeight(criticality: string | null | undefined): number {
-  return CRITICALITY_WEIGHT[(criticality ?? "").toUpperCase()] ?? 1;
-}
 
 function workstreamGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
   const services = snapshot.serviceGraph.nodes;
@@ -386,13 +376,12 @@ function layoutSwimlanes(
 }
 
 /**
- * Lays services into topological columns (no lanes) and resolves the longest
- * chain of dependencies, weighted toward higher-criticality edges. The chain is
- * the "critical path" — the sequence most likely to delay the event if it slips.
+ * Lays services into topological columns (no lanes). The highlighted critical
+ * chain itself is supplied by the CPM scheduling engine (see buildArranged), so
+ * this function is purely about node placement.
  */
 function layoutCriticalPath(
   services: readonly PlanningServiceNode[],
-  serviceEdges: readonly ServiceEdge[],
   depths: Map<string, number>,
   orientation: GraphOrientation,
 ) {
@@ -417,66 +406,15 @@ function layoutCriticalPath(
     });
   });
 
-  // Longest weighted path over forward edges (depth strictly increases), which
-  // sidesteps any cycles in the dependency data.
-  const outgoing = new Map<string, ServiceEdge[]>();
-  serviceEdges.forEach((edge) => {
-    if ((depths.get(edge.target) ?? 0) <= (depths.get(edge.source) ?? 0))
-      return;
-    const list = outgoing.get(edge.source) ?? [];
-    list.push(edge);
-    outgoing.set(edge.source, list);
-  });
-
-  const order = sorted.map((service) => service.id);
-  const dist = new Map<string, number>();
-  const pred = new Map<string, { from: string; edgeId: string }>();
-  services.forEach((service) => dist.set(service.id, 0));
-  for (const id of order) {
-    const base = dist.get(id) ?? 0;
-    for (const edge of outgoing.get(id) ?? []) {
-      const candidate = base + edgeWeight(edge.criticality);
-      if (candidate > (dist.get(edge.target) ?? 0)) {
-        dist.set(edge.target, candidate);
-        pred.set(edge.target, { from: id, edgeId: edge.id });
-      }
-    }
-  }
-
-  let endId: string | null = null;
-  let best = -1;
-  dist.forEach((value, id) => {
-    if (value > best) {
-      best = value;
-      endId = id;
-    }
-  });
-
-  const pathNodeIds = new Set<string>();
-  const pathEdgeIds = new Set<string>();
-  let cursor: string | null = endId;
-  while (cursor) {
-    pathNodeIds.add(cursor);
-    const step = pred.get(cursor);
-    if (!step) break;
-    pathEdgeIds.add(step.edgeId);
-    cursor = step.from;
-  }
-  // A single node with no edges is not a meaningful path to highlight.
-  if (pathEdgeIds.size === 0) pathNodeIds.clear();
-
-  return {
-    laneLayouts: [] as LaneLayout[],
-    serviceLayouts,
-    pathNodeIds,
-    pathEdgeIds,
-  };
+  return { serviceLayouts };
 }
 
 function buildArranged(
   snapshot: PlanningDashboardSnapshot,
   arrangement: GraphArrangement,
   orientation: GraphOrientation,
+  criticalServiceIds: ReadonlySet<string>,
+  criticalEdgeIds: ReadonlySet<string>,
 ) {
   const services = snapshot.serviceGraph.nodes;
   const serviceEdges = resolveServiceEdges(snapshot);
@@ -486,9 +424,19 @@ function buildArranged(
   );
 
   if (arrangement === "critical-path") {
+    const { serviceLayouts } = layoutCriticalPath(
+      services,
+      depths,
+      orientation,
+    );
+    // The highlighted path is the CPM engine's zero-float chain, so the graph and
+    // the timeline share one definition of "critical".
     return {
-      ...layoutCriticalPath(services, serviceEdges, depths, orientation),
+      laneLayouts: [] as LaneLayout[],
+      serviceLayouts,
       serviceEdges,
+      pathNodeIds: new Set<string>(criticalServiceIds),
+      pathEdgeIds: new Set<string>(criticalEdgeIds),
     };
   }
 
@@ -855,13 +803,23 @@ export function PlanningGraph({
       };
     }
 
+    const schedule = buildSchedule(snapshot, new Date());
+    const criticalServiceIds = schedule?.criticalServiceIds ?? new Set<string>();
+    const criticalEdgeIds = schedule?.criticalEdgeIds ?? new Set<string>();
+
     const {
       laneLayouts,
       serviceLayouts,
       serviceEdges,
       pathNodeIds,
       pathEdgeIds,
-    } = buildArranged(snapshot, arrangement, orientation);
+    } = buildArranged(
+      snapshot,
+      arrangement,
+      orientation,
+      criticalServiceIds,
+      criticalEdgeIds,
+    );
 
     // Plan-generation links reference services by code/label; resolve to node ids.
     const serviceLookup = buildServiceLookup(snapshot.serviceGraph.nodes);
