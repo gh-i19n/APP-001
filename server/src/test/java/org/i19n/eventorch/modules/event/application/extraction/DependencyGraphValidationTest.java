@@ -9,13 +9,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class DependencyGraphValidationTest {
 
-    private final PlanningDashboardSnapshotService service =
-        new PlanningDashboardSnapshotService(
-            null, null, null, null, null, null, null, null, null, null, null);
+    private final DependencyGraphValidator validator = new DependencyGraphValidator();
 
     @Test
     void acceptsEmptyGraph() {
-        var result = service.validateDependencyGraph(List.of());
+        var result = validator.validate(List.of());
         assertThat(result.valid()).isTrue();
         assertThat(result.issues()).isEmpty();
     }
@@ -27,7 +25,7 @@ class DependencyGraphValidationTest {
             edge("B", "C"),
             edge("C", "D")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
 
@@ -39,7 +37,7 @@ class DependencyGraphValidationTest {
             edge("B", "D"),
             edge("C", "D")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
 
@@ -50,7 +48,7 @@ class DependencyGraphValidationTest {
             edge("B", "C"),
             edge("C", "A")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isFalse();
         assertThat(result.issues()).anyMatch(issue -> issue.contains("cycle"));
     }
@@ -60,7 +58,7 @@ class DependencyGraphValidationTest {
         var edges = List.of(
             edge("A", "A")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isFalse();
     }
 
@@ -70,7 +68,7 @@ class DependencyGraphValidationTest {
             edge("A", "B"),
             edge("C", "D")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
 
@@ -79,7 +77,7 @@ class DependencyGraphValidationTest {
         var edge = new DependencyEdge();
         edge.setFromNode(null);
         edge.setToNode("B");
-        var result = service.validateDependencyGraph(List.of(edge));
+        var result = validator.validate(List.of(edge));
         assertThat(result.valid()).isFalse();
         assertThat(result.issues()).anyMatch(issue -> issue.contains("source and target nodes"));
     }
@@ -93,7 +91,7 @@ class DependencyGraphValidationTest {
             edge("D", "E"),
             edge("E", "B")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isFalse();
         assertThat(result.issues()).anyMatch(issue -> issue.contains("cycle"));
     }
@@ -105,7 +103,7 @@ class DependencyGraphValidationTest {
             edge("B", "C"),
             edge("C", "D")
         );
-        var result = service.validateDependencyGraph(edges);
+        var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
 

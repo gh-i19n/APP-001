@@ -33,10 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,6 +56,7 @@ public class PlanningDashboardSnapshotService {
     private final EventRepository eventRepository;
     private final ProgressCalculator progressCalculator;
     private final EventPlanningCatalogRegistry catalogRegistry;
+    private final DependencyGraphValidator dependencyGraphValidator;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -91,7 +88,7 @@ public class PlanningDashboardSnapshotService {
 
         Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
 
-        GraphValidation graphValidation = validateDependencyGraph(dependencies);
+        DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
             buildDefinitionOfDone(plan, generatedPlan, services, dependencies, risks,
@@ -163,7 +160,7 @@ public class PlanningDashboardSnapshotService {
         List<ServiceRequirement> services,
         List<DependencyEdge> dependencies,
         List<RiskItem> risks,
-        GraphValidation graphValidation,
+        DependencyGraphValidator.GraphValidation graphValidation,
         Integer planProgressPercent
     ) {
         boolean hasGeneratedPlan = generatedPlan != null;
@@ -230,61 +227,6 @@ public class PlanningDashboardSnapshotService {
         String detail
     ) {
         return new PlanningDashboardSnapshotResponse.DefinitionOfDoneItem(code, label, complete, detail);
-    }
-
-    GraphValidation validateDependencyGraph(List<DependencyEdge> dependencies) {
-        List<String> issues = new ArrayList<>();
-        Map<String, List<String>> adjacency = new HashMap<>();
-        Set<String> nodes = new HashSet<>();
-
-        for (DependencyEdge edge : dependencies) {
-            if (edge.getFromNode() == null || edge.getFromNode().isBlank()
-                || edge.getToNode() == null || edge.getToNode().isBlank()) {
-                issues.add("Dependency edges must include both source and target nodes.");
-                continue;
-            }
-            adjacency.computeIfAbsent(edge.getFromNode(), ignored -> new ArrayList<>()).add(edge.getToNode());
-            nodes.add(edge.getFromNode());
-            nodes.add(edge.getToNode());
-        }
-
-        Set<String> visiting = new HashSet<>();
-        Set<String> visited = new HashSet<>();
-        ArrayDeque<String> path = new ArrayDeque<>();
-        for (String node : nodes) {
-            if (detectCycle(node, adjacency, visiting, visited, path)) {
-                issues.add("Dependency graph contains a cycle involving " + String.join(" -> ", path) + ".");
-                break;
-            }
-        }
-
-        return new GraphValidation(issues.isEmpty(), List.copyOf(issues));
-    }
-
-    boolean detectCycle(
-        String node,
-        Map<String, List<String>> adjacency,
-        Set<String> visiting,
-        Set<String> visited,
-        ArrayDeque<String> path
-    ) {
-        if (visited.contains(node)) return false;
-        if (visiting.contains(node)) {
-            path.addLast(node);
-            return true;
-        }
-
-        visiting.add(node);
-        path.addLast(node);
-        for (String next : adjacency.getOrDefault(node, List.of())) {
-            if (detectCycle(next, adjacency, visiting, visited, path)) {
-                return true;
-            }
-        }
-        visiting.remove(node);
-        visited.add(node);
-        path.removeLast();
-        return false;
     }
 
     private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(
@@ -505,6 +447,4 @@ public class PlanningDashboardSnapshotService {
         if (score < 90) return ReadinessStatus.READY_WITH_MINOR_GAPS;
         return ReadinessStatus.READY;
     }
-
-    record GraphValidation(boolean valid, List<String> issues) {}
 }
