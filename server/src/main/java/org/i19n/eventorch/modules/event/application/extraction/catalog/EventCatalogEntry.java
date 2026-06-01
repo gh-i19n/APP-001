@@ -19,9 +19,30 @@ public record EventCatalogEntry(
     PhaseScope requiredPhase,
     String defaultOwnerRole,
     String riskIfMissing,
-    List<String> dependsOnSlugs
+    List<String> dependsOnSlugs,
+    Integer durationDays,
+    Integer finishByOffsetDays
 ) {
     public EventCatalogEntry {
         dependsOnSlugs = dependsOnSlugs == null ? List.of() : List.copyOf(dependsOnSlugs);
+    }
+
+    /** Back-compat constructor for entries without timing annotations. */
+    public EventCatalogEntry(
+        String slug,
+        String workstreamSlug,
+        String displayName,
+        ServiceCategory category,
+        Priority defaultPriority,
+        ServiceTiming defaultTiming,
+        ServiceRequirementStatus defaultStatus,
+        PhaseScope requiredPhase,
+        String defaultOwnerRole,
+        String riskIfMissing,
+        List<String> dependsOnSlugs
+    ) {
+        this(slug, workstreamSlug, displayName, category, defaultPriority, defaultTiming,
+            defaultStatus, requiredPhase, defaultOwnerRole, riskIfMissing, dependsOnSlugs,
+            null, null);
     }
 }
