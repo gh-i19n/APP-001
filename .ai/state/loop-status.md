@@ -1,26 +1,33 @@
 # Current Loop Status
 
 **Current Loop**: None (idle)
-**Last Completed**: catalog-driven-cpm-timeline
-**Feature**: Catalog-driven CPM timeline (Sub-project A)
+**Last Completed**: editable-planning-workspace-slice-a
+**Feature**: Editable Planning Workspace — Slice A
 **Status**: Complete
-**Started**: 2026-06-01T07:00:00+01:00
-**Completed**: 2026-06-01T07:32:00+01:00
+**Started**: 2026-06-01T13:44:48+01:00
+**Completed**: 2026-06-01T13:56:00+01:00
 
 **Phase Gates (final):**
-- [x] T1: Catalog entry timing fields (prior session)
-- [x] T2: Annotate corporate baseline entries
-- [x] T3: Surface duration/offset on snapshot service node (no migration; slug resolution)
-- [x] T4: Frontend PlanningServiceNode fields
-- [x] T5: CPM types + failing tests (TDD)
-- [x] T6: Deadline-driven CPM engine (ALAP positioning, float, critical, cycle guard)
-- [x] T7: Gantt critical accent + float tooltip (adapted to dhtmlx)
-- [x] T8: Graph critical-path lens consumes engine output
-- [x] T9: Verification (20 eventorch + 19 ui tests, typecheck, backend BUILD SUCCESSFUL)
+- [x] T1: Extract `DependencyGraphValidator`
+- [x] T2: Extract `PlanReadinessEvaluator`
+- [x] T3: Gate backend plan approval on readiness checklist
+- [x] T4: Add open-items query key and resolve/dismiss hooks
+- [x] T5: Add shared `ServiceEditForm`
+- [x] T6: Enable service editing from Services-tab sheet
+- [x] T7: Enable service editing from graph node inspector
+- [x] T8: Add Open Items panel and fix issue answer mapping contract
+- [x] T9: Add readiness-gated Approve action and approved-plan lock state
+- [x] T10: Verification and state update
 
-**Open (not started):**
-- [ ] Browser visual confirmation (venue ~T-90, critical ring, graph lens matches timeline)
-- [ ] Sub-project B: editable graph workspace (the other half of the planning rework)
-- [ ] Carry-over: timeline-route vs graph-view-toggle architecture decision
+**Verification:**
+- [x] `pnpm --filter eventorch test`
+- [x] `pnpm --filter eventorch typecheck`
+- [x] `pnpm --filter @eventorch/ui test`
+- [x] Targeted ESLint for touched files
+- [x] `cd server && ./gradlew test`
 
-**Next Step**: Idle — Sub-project A complete and committed on `dev`. Awaiting new instructions.
+**Known Caveat:**
+- `pnpm --filter eventorch lint` still exits non-zero only for the pre-existing
+  `query-provider.tsx` unused `ReactQueryDevtools` warning.
+
+**Next Step**: Idle — await manual browser sanity or the next requested slice.
