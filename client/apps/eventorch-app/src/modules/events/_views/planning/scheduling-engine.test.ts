@@ -95,14 +95,16 @@ describe('buildSchedule', () => {
   });
 
   it('marks the zero-float chain critical and gives slack to off-chain work', () => {
-    // a -> b is the chain feeding b's tight deadline (critical); c is loose (positive float)
+    // a -> b (5d + 5d) exactly fills the 30-day pre-window: a starts at range.start and
+    // b finishes at its T-20 deadline, so the chain has zero float and is critical.
+    // c is a 1-day task due only at T-5, so it carries plenty of slack (positive float).
     const schedule = buildSchedule(
       input({
         serviceGraph: {
           nodes: [
-            service({ id: 'a', durationDays: 5, finishByOffsetDays: 10 }),
-            service({ id: 'b', durationDays: 5, finishByOffsetDays: 0 }),
-            service({ id: 'c', durationDays: 1, finishByOffsetDays: 30 }),
+            service({ id: 'a', durationDays: 5, finishByOffsetDays: 25 }),
+            service({ id: 'b', durationDays: 5, finishByOffsetDays: 20 }),
+            service({ id: 'c', durationDays: 1, finishByOffsetDays: 5 }),
           ],
         },
         dependencyGraph: {

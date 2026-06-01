@@ -14,7 +14,6 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRE_WINDOW_DAYS = 30;
 const POST_WINDOW_DAYS = 14;
-const STAGGER_DAYS = 3;
 const HYBRID_LEAD_DAYS = 5;
 const BUCKET_DURATION_DAYS: Record<ServiceTiming, number> = {
   PRE_EVENT: 7,
@@ -77,10 +76,6 @@ function parseEventDate(value: string | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function clamp(value: number, lo: number, hi: number): number {
-  return Math.min(Math.max(value, lo), hi);
-}
-
 function serviceTone(service: SchedulableService): GanttTone {
   const planning = service.readiness?.planning ?? null;
   if (planning === 'BLOCKED' || planning === 'NOT_READY') return 'risk';
@@ -133,38 +128,104 @@ export function buildSchedule(input: ScheduleInput, now: Date): Schedule | null 
   const laneOf = new Map<string, string>();
   groups.forEach((group) => group.serviceIds.forEach((id) => laneOf.set(id, group.id)));
 
-  const edges = resolveServiceEdges(services, input.dependencyGraph.edges);
-  const depths = computeDepths(services.map((service) => service.id), edges);
-  const dependencyIdsByService = new Map<string, string[]>();
-  edges.forEach((edge) => {
-    const dependencies = dependencyIdsByService.get(edge.target) ?? [];
-    dependencies.push(edge.source);
-    dependencyIdsByService.set(edge.target, dependencies);
+  // Resolve edges to canonical ids, then keep only forward edges (target deeper than
+  // source) so any cycle in the dependency data is broken — same guard the graph uses.
+  const allEdges = resolveServiceEdges(services, input.dependencyGraph.edges);
+  const depths = computeDepths(
+    services.map((s) => s.id),
+    allEdges.map((e) => ({ source: e.source, target: e.target })),
+  );
+  const edges = allEdges.filter((e) => (depths.get(e.target) ?? 0) > (depths.get(e.source) ?? 0));
+
+  const byId = new Map<string, SchedulableService>();
+  services.forEach((s) => byId.set(s.id, s));
+  const predecessors = new Map<string, string[]>();
+  const successors = new Map<string, string[]>();
+  edges.forEach((e) => {
+    (predecessors.get(e.target) ?? predecessors.set(e.target, []).get(e.target)!).push(e.source);
+    (successors.get(e.source) ?? successors.set(e.source, []).get(e.source)!).push(e.target);
   });
 
+  const durationMs = (s: SchedulableService): number =>
+    (s.durationDays ?? BUCKET_DURATION_DAYS[s.timing] ?? BUCKET_DURATION_DAYS.PRE_EVENT) * DAY_MS;
+
+  const deadlineMs = (s: SchedulableService): number => {
+    if (s.finishByOffsetDays != null) return eventStart.getTime() - s.finishByOffsetDays * DAY_MS;
+    const [, regionEnd] = regionFor(s.timing, eventStart, eventEnd, range);
+    return regionEnd;
+  };
+
+  // Process order: ascending depth (topological over forward edges).
+  const order = [...services].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
+
+  // Forward pass — earliest start/finish.
+  const earlyStart = new Map<string, number>();
+  const earlyFinish = new Map<string, number>();
+  for (const s of order) {
+    const preds = predecessors.get(s.id) ?? [];
+    const start =
+      preds.length === 0
+        ? range.start.getTime()
+        : Math.max(...preds.map((p) => earlyFinish.get(p) ?? range.start.getTime()));
+    earlyStart.set(s.id, start);
+    earlyFinish.set(s.id, start + durationMs(byId.get(s.id)!));
+  }
+
+  // Backward pass — latest finish/start, anchored on each service's own deadline.
+  const lateFinish = new Map<string, number>();
+  const lateStart = new Map<string, number>();
+  for (const s of [...order].reverse()) {
+    const succs = successors.get(s.id) ?? [];
+    const ownDeadline = deadlineMs(byId.get(s.id)!);
+    const finish =
+      succs.length === 0
+        ? ownDeadline
+        : Math.min(ownDeadline, ...succs.map((c) => lateStart.get(c) ?? ownDeadline));
+    lateFinish.set(s.id, finish);
+    lateStart.set(s.id, finish - durationMs(byId.get(s.id)!));
+  }
+
+  const criticalServiceIds = new Set<string>();
   const rowCounter = new Map<string, number>();
-  const items: GanttItem[] = services.map((service) => {
-    const depth = depths.get(service.id) ?? 0;
-    const [regionStart, regionEnd] = regionFor(service.timing, eventStart, eventEnd, range);
-    const startMs = clamp(regionStart + depth * STAGGER_DAYS * DAY_MS, regionStart, regionEnd);
-    const durationDays = BUCKET_DURATION_DAYS[service.timing] ?? BUCKET_DURATION_DAYS.PRE_EVENT;
-    const endMs = clamp(startMs + durationDays * DAY_MS, startMs, regionEnd);
+  const items: ScheduledItem[] = services.map((service) => {
+    // Deadline-driven schedule: bars sit at the As-Late-As-Possible position
+    // (lateStart→lateFinish). Float measures slack against the earliest the work
+    // could begin (earlyStart), so zero float means the work is pinned to its deadline.
+    const es = earlyStart.get(service.id) ?? range.start.getTime();
+    const ls = lateStart.get(service.id) ?? es;
+    const lf = lateFinish.get(service.id) ?? ls;
+    const floatDays = Math.round((ls - es) / DAY_MS);
+    const critical = Math.abs(floatDays) < 1;
+    if (critical) criticalServiceIds.add(service.id);
+
     const laneId = laneOf.get(service.id) ?? UNASSIGNED_LANE_ID;
+    const depth = depths.get(service.id) ?? 0;
     const rowKey = `${laneId}:${depth}`;
     const rowIndex = rowCounter.get(rowKey) ?? 0;
     rowCounter.set(rowKey, rowIndex + 1);
+
     return {
       id: service.id,
       laneId,
       label: service.label,
-      start: new Date(startMs),
-      end: new Date(endMs),
+      start: new Date(ls),
+      end: new Date(lf),
       tone: serviceTone(service),
       progress: SCOPED_STATUSES.has(service.status) ? 100 : 0,
-      dependencyIds: dependencyIdsByService.get(service.id) ?? [],
+      dependencyIds: (predecessors.get(service.id) ?? []).slice(),
       row: rowIndex % 2,
+      floatDays,
+      critical,
     };
   });
 
-  return { range, lanes, items, nowMarker: now };
+  // Critical edges: forward edges whose both endpoints are critical.
+  const criticalEdgeIds = new Set<string>();
+  edges.forEach((e) => {
+    if (criticalServiceIds.has(e.source) && criticalServiceIds.has(e.target)) {
+      criticalEdgeIds.add(e.id);
+    }
+  });
+
+  return { range, lanes, items, nowMarker: now, criticalServiceIds, criticalEdgeIds };
 }
