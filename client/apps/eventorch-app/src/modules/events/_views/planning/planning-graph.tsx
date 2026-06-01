@@ -25,7 +25,10 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import {
+  usePlanningDashboardSnapshotByEvent,
+  useUpdateServiceRequirementMutation,
+} from "../../hooks/use-corporate-plan";
 import { humanize } from "../../lib/humanize";
 import type {
   PlanningDashboardSnapshot,
@@ -51,6 +54,11 @@ import {
   type OverlayNodeData,
 } from "./planning-overlay-node";
 import { buildSchedule } from "./scheduling-engine";
+import {
+  ServiceEditForm,
+  type Priority,
+  type WorkstreamOption,
+} from "./service-edit-form";
 
 const NODE_W = 256;
 // Cards size to their content (2-line code/title + provider/owner + optional risk
@@ -644,16 +652,34 @@ function buildOverlayLayer(
 }
 
 function ServiceInspector({
+  approved,
+  eventId,
   onClose,
+  planId,
   riskNames,
+  selectedServiceId,
   service,
   workstream,
+  workstreamOptions,
 }: {
+  readonly approved: boolean;
+  readonly eventId: string;
   readonly onClose: () => void;
+  readonly planId: string | undefined;
   readonly riskNames: readonly string[];
+  readonly selectedServiceId: string | null;
   readonly service: PlanningServiceNode;
   readonly workstream: PlanningWorkstreamNode | null;
+  readonly workstreamOptions: readonly WorkstreamOption[];
 }) {
+  const [editing, setEditing] = useState(false);
+  const updateService = useUpdateServiceRequirementMutation(eventId, planId);
+  const canEdit = !approved;
+
+  // Selecting a different service node must drop any in-flight edit so the form
+  // never persists one service's draft against another's id.
+  useEffect(() => setEditing(false), [selectedServiceId]);
+
   return (
     <aside className="flex h-full w-80 shrink-0 flex-col border-l border-rule bg-eo-card">
       <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
@@ -676,6 +702,41 @@ function ServiceInspector({
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-3 text-[12.5px]">
+        {editing ? (
+          <ServiceEditForm
+            values={{
+              status: service.status,
+              priority: service.priority as Priority,
+              timing: service.timing,
+              workstreamId: service.workstreamId,
+              ownerRole: service.owner?.ownerRole ?? "",
+            }}
+            workstreams={workstreamOptions}
+            saving={updateService.isPending}
+            onCancel={() => setEditing(false)}
+            onSave={(values) => {
+              updateService.mutate(
+                {
+                  serviceRequirementId: service.id,
+                  fields: {
+                    status: values.status,
+                    priority: values.priority,
+                    timing: values.timing,
+                    workstreamId: values.workstreamId,
+                    // Backend replaces the owner JSON wholesale → preserve the
+                    // other owner fields while updating the role.
+                    owner: {
+                      ...(service.owner ?? {}),
+                      ownerRole: values.ownerRole,
+                    },
+                  },
+                },
+                { onSuccess: () => setEditing(false) },
+              );
+            }}
+          />
+        ) : (
+          <>
         <dl className="space-y-3 text-ink-3">
           {service.serviceCode && (
             <InspectorRow label="Code" value={service.serviceCode} mono />
@@ -724,6 +785,19 @@ function ServiceInspector({
             <InspectorRow label="Description" value={service.description} />
           )}
         </dl>
+            {canEdit && (
+              <div className="mt-4 flex justify-end">
+                <Button
+                  type="button"
+                  variant="primaryOutline"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </Button>
+              </div>
+            )}
+          </>
+        )}
       </div>
     </aside>
   );
@@ -1031,6 +1105,20 @@ export function PlanningGraph({
   }
   const inspector = lastInspector.current;
 
+  // Editing is locked once the plan is approved; the persisted node.workstreamId
+  // is a workstream code, so the edit options must key on `code` (not the uuid)
+  // for the select to round-trip the selected value back to the server's id space.
+  const approved = snapshot?.overview.status === "PLANNING_APPROVED";
+  const planId = snapshot?.overview.planId;
+  const workstreamOptions = useMemo<readonly WorkstreamOption[]>(
+    () =>
+      (snapshot?.workstreams ?? []).map((workstream) => ({
+        id: workstream.code ?? workstream.id,
+        label: workstream.name,
+      })),
+    [snapshot],
+  );
+
   if (snapshotQuery.isLoading) return <LoadingPanel />;
   if (snapshotQuery.isError || !snapshot) {
     return (
@@ -1094,10 +1182,15 @@ export function PlanningGraph({
       >
         {inspector && (
           <ServiceInspector
+            approved={approved}
+            eventId={eventId}
             onClose={() => setSelectedServiceId(null)}
+            planId={planId}
             riskNames={inspector.riskNames}
+            selectedServiceId={selectedServiceId}
             service={inspector.service}
             workstream={inspector.workstream}
+            workstreamOptions={workstreamOptions}
           />
         )}
       </div>
