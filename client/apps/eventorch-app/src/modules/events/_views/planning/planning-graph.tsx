@@ -1177,7 +1177,7 @@ export function PlanningGraph({
         aria-hidden={!selectedService}
         className={cn(
           "h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none",
-          selectedService ? "w-80" : "w-0",
+          selectedService ? "w-[420px]" : "w-0",
         )}
       >
         {inspector && (
