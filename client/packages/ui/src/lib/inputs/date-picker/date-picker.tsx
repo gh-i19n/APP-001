@@ -52,7 +52,7 @@ export function DatePicker({
           disabled={disabled}
           type="button"
           className={cn(
-            'flex h-12 w-full items-center gap-2 rounded-md border border-input bg-background',
+            'flex h-12 w-full items-center gap-2 rounded-md border border-input bg-card dark:bg-gray-200',
             'px-3 py-2 text-sm transition-colors',
             'hover:bg-accent/50',
             'disabled:cursor-not-allowed disabled:opacity-50',
