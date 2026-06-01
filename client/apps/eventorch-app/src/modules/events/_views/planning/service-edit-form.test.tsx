@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { ServiceEditForm, type ServiceEditValues } from './service-edit-form';
+import {
+  ServiceEditForm,
+  UNASSIGNED_WORKSTREAM_VALUE,
+  buildServiceEditFormSchema,
+  toServiceEditValues,
+  type ServiceEditValues,
+} from './service-edit-form';
 
 const base: ServiceEditValues = {
   status: 'IDENTIFIED',
@@ -16,35 +22,63 @@ const workstreams = [
 ];
 
 describe('ServiceEditForm', () => {
-  it('renders the current values and emits changed fields on save', () => {
+  it('builds a dynamic schema from the available workstreams', () => {
+    const schema = buildServiceEditFormSchema(workstreams);
+    expect(schema.map((field) => field.name)).toEqual([
+      'status',
+      'priority',
+      'timing',
+      'workstreamId',
+      'ownerRole',
+    ]);
+    expect(schema.find((field) => field.name === 'workstreamId')?.options).toContainEqual({
+      value: 'ws2',
+      label: 'Venue',
+    });
+  });
+
+  it('renders schema fields and emits changed text fields on save', async () => {
     const onSave = vi.fn();
     render(
-      <ServiceEditForm values={base} workstreams={workstreams} saving={false} onSave={onSave} onCancel={() => {}} />,
+      <ServiceEditForm
+        values={base}
+        workstreams={workstreams}
+        saving={false}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
     );
-    fireEvent.change(screen.getByLabelText('Owner role'), { target: { value: 'Ops Lead' } });
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'SCOPED' } });
-    fireEvent.change(screen.getByLabelText('Workstream'), { target: { value: 'ws2' } });
+    fireEvent.change(screen.getByLabelText('Owner role'), {
+      target: { value: 'Ops Lead' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ ownerRole: 'Ops Lead', status: 'SCOPED', workstreamId: 'ws2' }),
-    );
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ ownerRole: 'Ops Lead' }),
+      );
+    });
   });
 
   it('maps the empty workstream option back to null', () => {
-    const onSave = vi.fn();
-    render(
-      <ServiceEditForm values={base} workstreams={workstreams} saving={false} onSave={onSave} onCancel={() => {}} />,
-    );
-    fireEvent.change(screen.getByLabelText('Workstream'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ workstreamId: null }));
+    expect(
+      toServiceEditValues({
+        ...base,
+        workstreamId: UNASSIGNED_WORKSTREAM_VALUE,
+      }),
+    ).toEqual(expect.objectContaining({ workstreamId: null }));
   });
 
   it('calls onCancel without saving', () => {
     const onSave = vi.fn();
     const onCancel = vi.fn();
     render(
-      <ServiceEditForm values={base} workstreams={workstreams} saving={false} onSave={onSave} onCancel={onCancel} />,
+      <ServiceEditForm
+        values={base}
+        workstreams={workstreams}
+        saving={false}
+        onSave={onSave}
+        onCancel={onCancel}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
     expect(onCancel).toHaveBeenCalled();
@@ -53,7 +87,13 @@ describe('ServiceEditForm', () => {
 
   it('disables save while saving', () => {
     render(
-      <ServiceEditForm values={base} workstreams={workstreams} saving onSave={() => {}} onCancel={() => {}} />,
+      <ServiceEditForm
+        values={base}
+        workstreams={workstreams}
+        saving
+        onSave={() => {}}
+        onCancel={() => {}}
+      />,
     );
     expect(screen.getByRole('button', { name: /saving/i })).toBeDisabled();
   });

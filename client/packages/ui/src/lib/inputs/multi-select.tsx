@@ -78,7 +78,7 @@ export function MultiSelect({
             <>
               <Select>
                 <SelectTrigger
-                  className={cn(error && 'border-destructive', className)}
+                  className={cn('bg-card', error && 'border-destructive', className)}
                   disabled={disabled || readOnly}
                 >
                   <SelectValue placeholder={triggerText} />

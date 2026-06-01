@@ -141,6 +141,7 @@ export function FormField({
                       className={cn(
                         inputBase,
                         "w-full transition-colors hover:bg-accent/50",
+                        "bg-card",
                         readOnly && "pointer-events-none opacity-100",
                       )}
                     >

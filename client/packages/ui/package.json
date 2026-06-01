@@ -11,6 +11,16 @@
       "./src/lib/*.ts",
       "./src/lib/*.tsx"
     ],
+    "./lib/inputs": "./src/lib/inputs/index.tsx",
+    "./lib/inputs/*": [
+      "./src/lib/inputs/*.ts",
+      "./src/lib/inputs/*.tsx"
+    ],
+    "./lib/icons/icon": "./src/lib/icons/icon.tsx",
+    "./lib/icons/*": [
+      "./src/lib/icons/*.ts",
+      "./src/lib/icons/*.tsx"
+    ],
     "./components/*": "./src/components/*.tsx",
     "./hooks": "./src/hooks/index.ts",
     "./hooks/*": "./src/hooks/*.ts",

@@ -1,61 +1,54 @@
-# Current Work: Editable Planning Workspace — Slice A completion
+# Current Work: Planning Forms Schema/Input Refactor
 
 **Author**: Codex
-**Date**: 2026-06-01T13:56:00+01:00
-**Scope**: Frontend continuation from Claude handoff; final verification
+**Date**: 2026-06-01T14:10:00+01:00
+**Scope**: Frontend form refactor for Slice A planning forms
 
 ## Prompt Intent
 
-User asked to continue where Claude stopped after Task 8 of the Editable Planning
-Workspace plan.
+User asked to refactor the newly created forms away from raw shadcn/static fields
+and use `packages/ui/src/lib/inputs` with dynamic form schemas.
 
 ## Status
 
-Complete. Code changes committed on `dev` as:
-
-```
-740a0f9 fix(planning): map open issue answers to patch contract
-```
+Complete. Changes are ready in the working tree and committed after verification.
 
 ## What Changed
 
-- Fixed the Open Items planning-issue payload mismatch. The reusable
-  `OpenItemsPanel` still emits `{ response }`; `plan-dashboard.tsx` now maps that
-  to `{ required: true, details }` before calling `resolvePlanningIssue`, matching
-  `PlanningIssuePatchGenerator`.
-- Added `plan-dashboard-helpers.ts` and a focused test for the mapping and
-  `PLANNING_APPROVED` read-only status.
-- Added the gated Approve action in the final-review panel. It disables until the
-  checklist can approve, shows backend readiness errors, and switches to "Plan
-  approved." after approval.
-- Approval mutation now accepts optional `eventId` and invalidates the event-keyed
-  dashboard snapshot so the route-level dashboard data refreshes.
-- Open Items renders a locked state for approved plans.
+- Converted `ServiceEditForm` to React Hook Form + Zod with schema-driven field
+  rendering via `FormField`.
+- Converted `OpenItemsPanel` answer rows to per-item schema-driven RHF forms via
+  `FormField`.
+- Added schema helper tests for both forms.
+- Exported `@eventorch/ui/lib/inputs` and nested icon paths from `@eventorch/ui`
+  so the app can use the proper input library as a public package API.
+- Updated select button backgrounds to `bg-card` in light theme across the shared
+  `SelectTrigger`, `FormField` select rendering, and `MultiSelect`.
 
 ## Verification
 
-- `pnpm --filter eventorch test`: PASS — 30 tests
+- `pnpm --filter eventorch test -- src/modules/events/_views/planning/service-edit-form.test.tsx src/modules/events/_views/planning/open-items-panel.test.tsx`: PASS — 32 tests
 - `pnpm --filter eventorch typecheck`: PASS
-- `pnpm --filter @eventorch/ui test`: PASS — 19 tests
-- Targeted ESLint for touched app files: PASS
-- `pnpm --filter eventorch lint`: non-zero only because of the known
-  `src/lib/react-query/query-provider.tsx` unused `ReactQueryDevtools` warning.
-- `cd server && ./gradlew test`: BUILD SUCCESSFUL
+- `pnpm --filter @eventorch/ui typecheck`: PASS
+- Targeted ESLint for touched app form files: PASS
+- `pnpm --filter @eventorch/ui lint`: PASS
 
 ## Files Changed / Created
 
-Created:
-- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard-helpers.ts`
-- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard.test.tsx`
-
 Changed:
-- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard.tsx`
-- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/service-edit-form.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/service-edit-form.test.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/open-items-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/open-items-panel.test.tsx`
+- `client/packages/ui/package.json`
+- `client/packages/ui/src/components/select.tsx`
+- `client/packages/ui/src/lib/inputs/form-field.tsx`
+- `client/packages/ui/src/lib/inputs/multi-select.tsx`
 - `.ai/state/current-feature.md`
 - `.ai/state/last-output.md`
 - `.ai/state/loop-status.md`
 
 ## Open / Carry-Over
 
-- Authenticated browser sanity was not run.
-- Full app lint warning in `query-provider.tsx` remains pre-existing.
+- Full app lint remains blocked by the known pre-existing `query-provider.tsx`
+  unused `ReactQueryDevtools` warning.
