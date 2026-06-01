@@ -200,3 +200,63 @@ export function useCorporateRisks(planId?: string) {
     { staleTime: 60_000, enabled: !!planId },
   );
 }
+
+export function useOpenPlanningIssues(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.planningIssues(eventId ?? 'none'),
+    (service) => service.getOpenPlanningIssues(eventId!),
+    { staleTime: 30_000, enabled: !!eventId },
+  );
+}
+
+export function useResolvePlanningIssueMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly issueId: string; readonly answer: Record<string, unknown> },
+    ) =>
+      service.resolvePlanningIssue({
+        eventId: eventId!,
+        issueId: input.issueId,
+        answer: input.answer,
+      }),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useDismissPlanningIssueMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly issueId: string }) =>
+      service.dismissPlanningIssue({ eventId: eventId!, issueId: input.issueId }),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useResolveMissingFieldMutation(planId?: string, eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly fieldPath: string; readonly resolvedValue: string },
+    ) => service.updateField(planId!, input.fieldPath, input.resolvedValue),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.missingFields(planId) : null,
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}

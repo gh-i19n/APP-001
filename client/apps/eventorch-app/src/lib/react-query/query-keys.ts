@@ -98,6 +98,8 @@ export const queryKeyRegistry = {
       ['corporate-planning', 'risks', planId] as const,
     missingFields: (planId: string) =>
       ['corporate-planning', 'missing-fields', planId] as const,
+    planningIssues: (eventId: string) =>
+      ['corporate-planning', 'planning-issues', eventId] as const,
   },
 
   organizations: {
