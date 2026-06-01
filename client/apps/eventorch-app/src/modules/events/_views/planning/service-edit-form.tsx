@@ -26,7 +26,7 @@ export interface ServiceEditValues {
   readonly ownerRole: string;
 }
 
-interface WorkstreamOption {
+export interface WorkstreamOption {
   readonly id: string;
   readonly label: string;
 }

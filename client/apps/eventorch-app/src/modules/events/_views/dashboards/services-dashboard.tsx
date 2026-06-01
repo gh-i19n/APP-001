@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@eventorch/ui/components/button';
 import {
   Sheet,
   SheetContent,
@@ -15,7 +16,18 @@ import {
   TableRow,
 } from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { useMemo, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  usePlanningDashboardSnapshotByEvent,
+  useUpdateServiceRequirementMutation,
+} from '../../hooks/use-corporate-plan';
+import type { PlanningServiceNode } from '../../types/corporate-planning';
+import {
+  ServiceEditForm,
+  type Priority,
+  type WorkstreamOption,
+} from '../planning/service-edit-form';
 import { DesignShell } from './shared/design-shell';
 import type { EventorchData, EventorchService, EventorchTone } from './shared/design-types';
 import {
@@ -32,18 +44,38 @@ function ServiceDrawer({
   onOpenChange,
   service,
   data,
+  rawService,
+  workstreamOptions,
+  approved,
+  eventId,
+  planId,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly service: EventorchService | null;
   readonly data: EventorchData;
+  readonly rawService: PlanningServiceNode | undefined;
+  readonly workstreamOptions: readonly WorkstreamOption[];
+  readonly approved: boolean;
+  readonly eventId: string | undefined;
+  readonly planId: string | undefined;
 }) {
+  const [editing, setEditing] = useState(false);
+  const updateService = useUpdateServiceRequirementMutation(eventId, planId);
+
+  // Drop back to read mode whenever a different service is selected (or the
+  // sheet is reused for another row) so a stale edit form never carries over.
+  useEffect(() => {
+    setEditing(false);
+  }, [service?.id]);
+
   const workstream = service
     ? data.workstreams.find((item) => item.id === service.workstreamId)
     : undefined;
   const linkedRisks = service
     ? data.risks.filter((risk) => risk.serviceCode === service.code)
     : [];
+  const canEdit = !approved && rawService !== undefined;
 
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
@@ -71,6 +103,42 @@ function ServiceDrawer({
           </div>
         </div>
         <div className="p-6 px-7 pb-[34px]">
+          {editing && rawService ? (
+            <ServiceEditForm
+              values={{
+                status: rawService.status,
+                priority: rawService.priority as Priority,
+                timing: rawService.timing,
+                workstreamId: rawService.workstreamId,
+                ownerRole: rawService.owner?.ownerRole ?? '',
+              }}
+              workstreams={workstreamOptions}
+              saving={updateService.isPending}
+              onCancel={() => setEditing(false)}
+              onSave={(values) => {
+                updateService.mutate(
+                  {
+                    serviceRequirementId: rawService.id,
+                    fields: {
+                      status: values.status,
+                      priority: values.priority,
+                      timing: values.timing,
+                      workstreamId: values.workstreamId,
+                      // The backend replaces the owner JSON wholesale, so the
+                      // existing owner fields are preserved and only the role
+                      // is overridden.
+                      owner: {
+                        ...(rawService.owner ?? {}),
+                        ownerRole: values.ownerRole,
+                      },
+                    },
+                  },
+                  { onSuccess: () => setEditing(false) },
+                );
+              }}
+            />
+          ) : (
+          <>
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-md bg-eo-card border border-rule">
               <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">Owner</div>
@@ -89,6 +157,18 @@ function ServiceDrawer({
               <div className="text-[13.5px] font-medium text-ink">{linkedRisks.length} open</div>
             </div>
           </div>
+
+          {canEdit ? (
+            <div className="mt-4 flex justify-end">
+              <Button
+                type="button"
+                variant="primaryOutline"
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </Button>
+            </div>
+          ) : null}
 
           <div className="mt-6">
             <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Requirements</h4>
@@ -137,6 +217,8 @@ function ServiceDrawer({
               <p className="text-ink-3 text-[13px]">No service dependencies are recorded for this service.</p>
             )}
           </div>
+          </>
+          )}
             </div>
           </>
         ) : null}
@@ -146,6 +228,15 @@ function ServiceDrawer({
 }
 
 function ServiceRows({ data }: { readonly data: EventorchData }) {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  // Same query key as DesignShell, so React Query serves the cached snapshot
+  // (no extra request). The raw nodes carry the editable fields the projected
+  // EventorchService shape drops.
+  const snapshot = usePlanningDashboardSnapshotByEvent(eventId).data;
+  const planId = snapshot?.overview.planId;
+  const approved = snapshot?.overview.status === 'PLANNING_APPROVED';
+
   const [filter, setFilter] = useState<ServiceFilter>('all');
   const [selected, setSelected] = useState<EventorchService | null>(null);
   const filtered = useMemo(() => {
@@ -155,6 +246,26 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     }
     return data.services.filter((service) => service.workstreamId === filter);
   }, [data.services, filter]);
+
+  const rawServiceById = useMemo(() => {
+    const map = new Map<string, PlanningServiceNode>();
+    for (const node of snapshot?.serviceGraph.nodes ?? []) {
+      map.set(node.id, node);
+    }
+    return map;
+  }, [snapshot]);
+
+  // Workstream edit options key on the workstream code (slug). Persisted
+  // service.workstreamId equals a workstream code, so the select round-trips
+  // the selected value back to the same id space the server stores.
+  const workstreamOptions = useMemo<readonly WorkstreamOption[]>(
+    () =>
+      (snapshot?.workstreams ?? []).map((workstream) => ({
+        id: workstream.code ?? workstream.id,
+        label: workstream.name,
+      })),
+    [snapshot],
+  );
 
   return (
     <>
@@ -286,12 +397,17 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         </div>
       </div>
       <ServiceDrawer
+        approved={approved}
         data={data}
+        eventId={eventId}
         onOpenChange={(open) => {
           if (!open) setSelected(null);
         }}
         open={selected !== null}
+        planId={planId}
+        rawService={selected ? rawServiceById.get(selected.id) : undefined}
         service={selected}
+        workstreamOptions={workstreamOptions}
       />
     </>
   );
