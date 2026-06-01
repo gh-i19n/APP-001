@@ -3,10 +3,19 @@
 import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { DesignShell } from './shared/design-shell';
 import type { EventorchData } from './shared/design-types';
 import { streamClass, toneClass } from './shared/design-utils';
 import { useState } from 'react';
+import {
+  useDismissPlanningIssueMutation,
+  useOpenPlanningIssues,
+  usePlanningDashboardSnapshotByEvent,
+  useResolveMissingFieldMutation,
+  useResolvePlanningIssueMutation,
+} from '../../hooks/use-corporate-plan';
+import { OpenItemsPanel, type OpenItem } from '../planning/open-items-panel';
 
 function Section({
   children,
@@ -169,6 +178,66 @@ function DefinitionOfDone({ data }: { readonly data: EventorchData }) {
   );
 }
 
+const ISSUE_SEVERITIES: ReadonlySet<OpenItem['severity']> = new Set([
+  'LOW',
+  'MEDIUM',
+  'HIGH',
+  'CRITICAL',
+]);
+
+function toIssueSeverity(severity: string): OpenItem['severity'] {
+  const upper = severity.toUpperCase() as OpenItem['severity'];
+  return ISSUE_SEVERITIES.has(upper) ? upper : 'MEDIUM';
+}
+
+/**
+ * Connected Open Items section. The {@link DesignShell} render prop only hands
+ * back the projected `EventorchData`, so this reads the raw planning snapshot
+ * and Task 4 hooks directly (keyed on the route `eventId`) to drive the
+ * presentational {@link OpenItemsPanel}.
+ */
+function OpenItems() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const planId = snapshotQuery.data?.overview.planId;
+
+  const issuesQuery = useOpenPlanningIssues(eventId);
+  const resolveField = useResolveMissingFieldMutation(planId, eventId);
+  const resolveIssue = useResolvePlanningIssueMutation(eventId);
+  const dismissIssue = useDismissPlanningIssueMutation(eventId);
+
+  const openItems: OpenItem[] = [
+    ...(snapshotQuery.data?.missingFields ?? [])
+      .filter((field) => field.status === 'OPEN')
+      .map((field): OpenItem => ({
+        kind: 'missing-field',
+        id: field.id,
+        label: field.question ?? field.fieldPath,
+        severity: field.severity,
+        fieldPath: field.fieldPath,
+      })),
+    ...(issuesQuery.data ?? []).map((issue): OpenItem => ({
+      kind: 'issue',
+      id: issue.id,
+      label: issue.question,
+      severity: toIssueSeverity(issue.severity),
+    })),
+  ];
+
+  return (
+    <OpenItemsPanel
+      items={openItems}
+      saving={
+        resolveField.isPending || resolveIssue.isPending || dismissIssue.isPending
+      }
+      onResolveField={(input) => resolveField.mutate(input)}
+      onResolveIssue={(input) => resolveIssue.mutate(input)}
+      onDismissIssue={(input) => dismissIssue.mutate(input)}
+    />
+  );
+}
+
 export function EventorchPlanDashboard() {
   return (
     <DesignShell active="plan">
@@ -213,6 +282,14 @@ export function EventorchPlanDashboard() {
 
               <Section num="03" title="Plan checklist">
                 <DefinitionOfDone data={data} />
+              </Section>
+
+              <Section num="04" title="Open items">
+                <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
+                  Resolve open missing fields and planning issues to clear what is
+                  blocking the plan.
+                </p>
+                <OpenItems />
               </Section>
 
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
