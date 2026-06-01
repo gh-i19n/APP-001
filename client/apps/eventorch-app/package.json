@@ -38,6 +38,8 @@
     "@svgr/webpack": "^8.1.0",
     "@eventorch/eslint-config": "workspace:*",
     "@eventorch/test-utils": "workspace:*",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
     "@eventorch/typescript-config": "workspace:*",
     "@tailwindcss/postcss": "^4.1.0",
     "tailwindcss": "^4.1.0",
