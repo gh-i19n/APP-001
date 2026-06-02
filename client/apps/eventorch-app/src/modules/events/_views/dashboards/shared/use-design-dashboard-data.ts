@@ -97,28 +97,16 @@ function buildVenueDisplay(venueName: string | null | undefined, venueAddress: s
   return venueName ?? venueAddress ?? null;
 }
 
-function serviceTone(service: PlanningServiceNode): EventorchTone {
-  const status = [
-    service.status,
-    service.readiness?.planning,
-    ...service.validationWarnings,
-  ].join(' ').toLowerCase();
-
-  if (
-    status.includes('blocked') ||
-    status.includes('not_ready') ||
-    status.includes('missing') ||
-    status.includes('needs_review')
-  ) {
-    return 'risk';
-  }
-  if (
-    status.includes('partially') ||
-    status.includes('identified') ||
-    status.includes('required')
-  ) {
-    return 'warn';
-  }
+/**
+ * Tone tracks the live readiness the progress bar shows, using the same bands as the backend's
+ * statusFromScore. Deriving both from one signal means the chip and the % can never contradict —
+ * e.g. a 100% service is never "at risk", and a freshly-added (low-%) service reads consistently.
+ * (Previously the tone scanned stale generation-time `validationWarnings`/`readiness.planning`,
+ * which left fully-progressed services frozen on their original AI assessment.)
+ */
+function serviceTone(readiness: number): EventorchTone {
+  if (readiness < 40) return 'risk';
+  if (readiness < 70) return 'warn';
   return 'ok';
 }
 
@@ -135,17 +123,18 @@ function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchS
       service.owner?.ownerRole ??
       service.suggestedOwnerRole ??
       'Unassigned';
-    const requirements = service.requirements
+    const requirements = (service.requirements ?? [])
       .map((item) => item.description)
       .filter((item): item is string => Boolean(item));
-    const deliverables = service.deliverables
+    const deliverables = (service.deliverables ?? [])
       .map((item) => item.name)
       .filter((item): item is string => Boolean(item));
-    const dependencyReasons = service.serviceDependencies?.dependsOn
+    const dependencyReasons = (service.serviceDependencies?.dependsOn ?? [])
       .map((item) => item.reason ?? item.serviceId)
-      .filter((item): item is string => Boolean(item)) ?? [];
+      .filter((item): item is string => Boolean(item));
     const dependencies =
-      dependencyReasons.length > 0 ? dependencyReasons : service.dependencies;
+      dependencyReasons.length > 0 ? dependencyReasons : (service.dependencies ?? []);
+    const readiness = serviceReadiness(service);
 
     return {
       id: service.id,
@@ -156,12 +145,12 @@ function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchS
       workstreamId: service.workstreamId ?? 'unassigned',
       owner,
       ownerInitials: initialsFromName(owner),
-      readiness: serviceReadiness(service),
-      tone: serviceTone(service),
+      readiness,
+      tone: serviceTone(readiness),
       provider:
         service.provider?.providerName ??
         (service.provider?.providerKnown === false ? 'Unassigned' : '—'),
-      risksCount: service.riskIds.length,
+      risksCount: (service.riskIds ?? []).length,
       requirements,
       deliverables,
       dependencies,

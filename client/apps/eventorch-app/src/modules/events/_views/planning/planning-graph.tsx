@@ -26,12 +26,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  useAddPlanningDependencyMutation,
   usePlanningDashboardSnapshotByEvent,
+  useRemovePlanningDependencyMutation,
   useUpdateServiceRequirementMutation,
 } from "../../hooks/use-corporate-plan";
 import { humanize } from "../../lib/humanize";
 import type {
   PlanningDashboardSnapshot,
+  PlanningDependencyEdge,
   PlanningServiceNode,
   PlanningWorkstreamNode,
   ServiceRequirementStatus,
@@ -56,7 +59,10 @@ import {
 import { buildSchedule } from "./scheduling-engine";
 import {
   ServiceEditForm,
+  toServiceUpdateFields,
+  type DependencyType,
   type Priority,
+  type ServiceOption,
   type WorkstreamOption,
 } from "./service-edit-form";
 
@@ -653,28 +659,39 @@ function buildOverlayLayer(
 
 function ServiceInspector({
   approved,
+  dependencyEdges,
   eventId,
   onClose,
   planId,
   riskNames,
   selectedServiceId,
   service,
+  serviceOptions,
   workstream,
   workstreamOptions,
 }: {
   readonly approved: boolean;
+  readonly dependencyEdges: readonly PlanningDependencyEdge[];
   readonly eventId: string;
   readonly onClose: () => void;
   readonly planId: string | undefined;
   readonly riskNames: readonly string[];
   readonly selectedServiceId: string | null;
   readonly service: PlanningServiceNode;
+  readonly serviceOptions: readonly ServiceOption[];
   readonly workstream: PlanningWorkstreamNode | null;
   readonly workstreamOptions: readonly WorkstreamOption[];
 }) {
   const [editing, setEditing] = useState(false);
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
+  const addDependency = useAddPlanningDependencyMutation(eventId, planId);
+  const removeDependency = useRemovePlanningDependencyMutation(eventId, planId);
   const canEdit = !approved;
+  const saving =
+    updateService.isPending || addDependency.isPending || removeDependency.isPending;
+  const inboundDependencies = dependencyEdges.filter(
+    (edge) => edge.toId === service.id,
+  );
 
   // Selecting a different service node must drop any in-flight edit so the form
   // never persists one service's draft against another's id.
@@ -705,33 +722,59 @@ function ServiceInspector({
         {editing ? (
           <ServiceEditForm
             values={{
+              serviceName: service.label,
+              category: service.category,
+              description: service.description ?? "",
+              riskIfMissing: service.riskIfMissing ?? "",
               status: service.status,
               priority: service.priority as Priority,
               timing: service.timing,
               workstreamId: service.workstreamId,
-              ownerRole: service.owner?.ownerRole ?? "",
+              owner: service.owner,
+              provider: service.provider,
+              scope: service.scope,
+              requirements: service.requirements,
+              deliverables: service.deliverables,
+              timingDetails: service.timingDetails,
+              serviceDependencies: service.serviceDependencies,
+              newDependency: null,
             }}
+            services={serviceOptions}
             workstreams={workstreamOptions}
-            saving={updateService.isPending}
+            saving={saving}
             onCancel={() => setEditing(false)}
             onSave={(values) => {
               updateService.mutate(
                 {
                   serviceRequirementId: service.id,
-                  fields: {
-                    status: values.status,
-                    priority: values.priority,
-                    timing: values.timing,
-                    workstreamId: values.workstreamId,
-                    // Backend replaces the owner JSON wholesale → preserve the
-                    // other owner fields while updating the role.
-                    owner: {
-                      ...(service.owner ?? {}),
-                      ownerRole: values.ownerRole,
-                    },
+                  fields: toServiceUpdateFields(values),
+                },
+                {
+                  onSuccess: () => {
+                    if (!values.newDependency) {
+                      setEditing(false);
+                      return;
+                    }
+                    addDependency.mutate(
+                      {
+                        eventId,
+                        data: {
+                          upstreamServiceId: values.newDependency.upstreamServiceId,
+                          downstreamServiceId: service.id,
+                          dependencyType:
+                            values.newDependency.dependencyType as DependencyType,
+                          isBlocking:
+                            values.newDependency.criticality !== "MEDIUM",
+                          lagDays: 0,
+                          critical:
+                            values.newDependency.criticality === "CRITICAL",
+                          reason: values.newDependency.reason,
+                        },
+                      },
+                      { onSuccess: () => setEditing(false) },
+                    );
                   },
                 },
-                { onSuccess: () => setEditing(false) },
               );
             }}
           />
@@ -785,6 +828,58 @@ function ServiceInspector({
             <InspectorRow label="Description" value={service.description} />
           )}
         </dl>
+            <div className="mt-5 border-t border-rule pt-4">
+              <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+                Dependencies
+              </p>
+              {inboundDependencies.length > 0 ? (
+                <div className="mt-2 space-y-2">
+                  {inboundDependencies.map((edge) => (
+                    <div
+                      key={edge.id}
+                      className="rounded-md border border-rule bg-paper-2 p-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[12.5px] font-medium text-ink">
+                            Depends on {edge.fromNode}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-ink-4">
+                            {edge.dependencyType} · {humanize(edge.criticality)}
+                          </p>
+                        </div>
+                        {canEdit ? (
+                          <Button
+                            aria-label={`Remove dependency on ${edge.fromNode}`}
+                            disabled={saving}
+                            onClick={() =>
+                              removeDependency.mutate({
+                                eventId,
+                                dependencyId: edge.id,
+                              })
+                            }
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
+                      </div>
+                      {edge.reason ? (
+                        <p className="mt-1 text-[11.5px] leading-[1.4] text-ink-3">
+                          {edge.reason}
+                        </p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[12px] text-ink-4">
+                  No service dependencies are connected yet.
+                </p>
+              )}
+            </div>
             {canEdit && (
               <div className="mt-4 flex justify-end">
                 <Button
@@ -1118,6 +1213,16 @@ export function PlanningGraph({
       })),
     [snapshot],
   );
+  const serviceOptions = useMemo<readonly ServiceOption[]>(
+    () =>
+      (snapshot?.serviceGraph.nodes ?? [])
+        .filter((service) => service.id !== selectedServiceId)
+        .map((service) => ({
+          id: service.id,
+          label: service.label,
+        })),
+    [snapshot, selectedServiceId],
+  );
 
   if (snapshotQuery.isLoading) return <LoadingPanel />;
   if (snapshotQuery.isError || !snapshot) {
@@ -1183,12 +1288,14 @@ export function PlanningGraph({
         {inspector && (
           <ServiceInspector
             approved={approved}
+            dependencyEdges={snapshot?.dependencyGraph.edges ?? []}
             eventId={eventId}
             onClose={() => setSelectedServiceId(null)}
             planId={planId}
             riskNames={inspector.riskNames}
             selectedServiceId={selectedServiceId}
             service={inspector.service}
+            serviceOptions={serviceOptions}
             workstream={inspector.workstream}
             workstreamOptions={workstreamOptions}
           />

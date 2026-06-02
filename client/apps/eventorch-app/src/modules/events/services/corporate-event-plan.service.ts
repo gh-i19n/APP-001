@@ -198,6 +198,21 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to get service requirements.");
   }
 
+  async createServiceRequirement(
+    planId: string,
+    input: {
+      readonly serviceName: string;
+      readonly workstreamId: string | null;
+      readonly priority: string;
+    },
+  ): Promise<ServiceRequirementItem> {
+    const response = await this.http.post<ApiResponse<ServiceRequirementItem>>(
+      `/api/v1/planning/plans/${planId}/services`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to add service.");
+  }
+
   async updateServiceRequirement(
     serviceRequirementId: string,
     fields: Record<string, unknown>,

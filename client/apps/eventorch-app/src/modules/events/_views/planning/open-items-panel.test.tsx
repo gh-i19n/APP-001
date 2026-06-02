@@ -43,6 +43,7 @@ describe('OpenItemsPanel', () => {
         onResolveField={() => {}}
         onResolveIssue={() => {}}
         onDismissIssue={() => {}}
+        onAddService={() => {}}
       />,
     );
     expect(screen.getByText('Expected attendance?')).toBeInTheDocument();
@@ -58,6 +59,7 @@ describe('OpenItemsPanel', () => {
         onResolveField={onResolveField}
         onResolveIssue={() => {}}
         onDismissIssue={() => {}}
+        onAddService={() => {}}
       />,
     );
     fireEvent.change(screen.getByLabelText('Answer for Expected attendance?'), {
@@ -81,6 +83,7 @@ describe('OpenItemsPanel', () => {
         onResolveField={() => {}}
         onResolveIssue={onResolveIssue}
         onDismissIssue={() => {}}
+        onAddService={() => {}}
       />,
     );
     fireEvent.change(screen.getByLabelText('Answer for Why does AV depend on Venue?'), {
@@ -95,6 +98,32 @@ describe('OpenItemsPanel', () => {
     });
   });
 
+  it('renders an empty-workstream gap with an Add service action', () => {
+    const onAddService = vi.fn();
+    render(
+      <OpenItemsPanel
+        items={[
+          {
+            kind: 'empty-workstream',
+            id: 'ws-budget',
+            label: 'Workstream “Budget & Financial Control” has no scoped services',
+            severity: 'LOW',
+            workstreamId: 'budget-financial-control',
+          },
+        ]}
+        saving={false}
+        onResolveField={() => {}}
+        onResolveIssue={() => {}}
+        onDismissIssue={() => {}}
+        onAddService={onAddService}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'add-service-ws-budget' }));
+    expect(onAddService).toHaveBeenCalledWith({
+      workstreamId: 'budget-financial-control',
+    });
+  });
+
   it('shows an empty state when there are no items', () => {
     render(
       <OpenItemsPanel
@@ -103,6 +132,7 @@ describe('OpenItemsPanel', () => {
         onResolveField={() => {}}
         onResolveIssue={() => {}}
         onDismissIssue={() => {}}
+        onAddService={() => {}}
       />,
     );
     expect(screen.getByText(/no open items/i)).toBeInTheDocument();

@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPla
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.shared.dto.ApiResponse;
@@ -171,6 +172,17 @@ public class CorporateEventPlanController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             planGenerationService.updateServiceRequirementFields(serviceRequirementId, fields)));
+    }
+
+    @Operation(summary = "Add a service requirement to a workstream")
+    @PostMapping("/{planId}/services")
+    public ResponseEntity<ApiResponse<ServiceRequirement>> createServiceRequirement(
+        @PathVariable UUID planId,
+        @Valid @RequestBody CreateServiceRequirementRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.createServiceRequirement(
+                planId, request.serviceName(), request.workstreamId(), request.priority())));
     }
 
     @Operation(summary = "Get dependency edges for the plan")

@@ -7,31 +7,59 @@ import {
   type Option,
 } from '@eventorch/ui/lib/inputs';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useFieldArray, useForm, type Control } from 'react-hook-form';
 import { useEffect } from 'react';
 import { z } from 'zod';
 
 import type {
+  ServiceDeliverableDef,
+  ServiceDependenciesDef,
+  ServiceDependencyRefDef,
+  ServiceOwnerDef,
+  ServiceProviderDef,
+  ServiceRequirementDef,
   ServiceRequirementStatus,
+  ServiceScopeDef,
   ServiceTiming,
+  ServiceTimingDef,
 } from '../../types/corporate-planning';
 
-/**
- * Priority is not exported as a named union from the planning types (the
- * `priority` field is typed as a plain string there), so the closed set the
- * editor offers is declared locally.
- */
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
+export type DependencyCriticality = 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface ServiceDependencyDraft {
+  readonly upstreamServiceId: string;
+  readonly dependencyType: DependencyType;
+  readonly criticality: DependencyCriticality;
+  readonly reason: string;
+}
 
 export interface ServiceEditValues {
+  readonly serviceName: string;
+  readonly category: string;
+  readonly description: string;
+  readonly riskIfMissing: string;
   readonly status: ServiceRequirementStatus;
   readonly priority: Priority;
   readonly timing: ServiceTiming;
   readonly workstreamId: string | null;
-  readonly ownerRole: string;
+  readonly owner: ServiceOwnerDef | null;
+  readonly provider: ServiceProviderDef | null;
+  readonly scope: ServiceScopeDef | null;
+  readonly requirements: readonly ServiceRequirementDef[];
+  readonly deliverables: readonly ServiceDeliverableDef[];
+  readonly timingDetails: ServiceTimingDef | null;
+  readonly serviceDependencies: ServiceDependenciesDef | null;
+  readonly newDependency: ServiceDependencyDraft | null;
 }
 
 export interface WorkstreamOption {
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface ServiceOption {
   readonly id: string;
   readonly label: string;
 }
@@ -41,14 +69,28 @@ export interface ServiceEditFormField {
   readonly label: string;
   readonly type: FieldType;
   readonly options?: readonly Option[];
+  readonly helper?: string;
+  readonly placeholder?: string;
+}
+
+export interface ServiceEditFormSection {
+  readonly title: string;
+  readonly description?: string;
+  readonly fields: readonly ServiceEditFormField[];
 }
 
 interface ServiceEditFormProps {
   readonly values: ServiceEditValues;
+  /** Reserved: the workstream and dependency UIs are hidden for now (call sites still pass these). */
   readonly workstreams: readonly WorkstreamOption[];
+  readonly services: readonly ServiceOption[];
   readonly saving: boolean;
   readonly onSave: (values: ServiceEditValues) => void;
   readonly onCancel: () => void;
+  /** When set, the <form> gets this id so an external submit button can target it via `form=`. */
+  readonly formId?: string;
+  /** Hide the built-in Cancel/Save bar (e.g. when the host renders them in a fixed footer). */
+  readonly hideActions?: boolean;
 }
 
 const PLANNER_STATUS_OPTIONS = [
@@ -69,8 +111,8 @@ const PLANNER_STATUS_OPTIONS = [
   },
   {
     value: 'SCOPED',
-    label: 'Details added',
-    description: 'The service requirements are clear enough for plan review.',
+    label: 'Definition complete',
+    description: 'The planner has filled enough detail for coordination handoff.',
   },
   {
     value: 'NEEDS_REVIEW',
@@ -118,17 +160,47 @@ const TIMING_OPTIONS = [
   'POST_EVENT',
 ] as const satisfies readonly ServiceTiming[];
 
+const DEPENDENCY_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
+const DEPENDENCY_CRITICALITIES = ['MEDIUM', 'HIGH', 'CRITICAL'] as const;
+
 const serviceEditSchema = z.object({
+  // serviceName and category are no longer edited in the form (shown read-only in the
+  // detail view); their seeded values round-trip unchanged, so no user-facing validation.
+  serviceName: z.string(),
+  category: z.string(),
+  description: z.string(),
+  riskIfMissing: z.string(),
   status: z.enum(PLANNER_STATUS_VALUES),
   priority: z.enum(PRIORITY_OPTIONS),
   timing: z.enum(TIMING_OPTIONS),
   workstreamId: z.string(),
   ownerRole: z.string(),
+  ownerName: z.string(),
+  responsibleTeam: z.string(),
+  providerName: z.string(),
+  scopeKnown: z.string(),
+  scopeUnknown: z.string(),
+  scopeExcluded: z.string(),
+  scopeOpenQuestions: z.string(),
+  requirements: z.array(z.object({ value: z.string() })),
+  deliverables: z.array(z.object({ value: z.string() })),
+  planningStartDate: z.string(),
+  requiredByDate: z.string(),
+  executionStart: z.string(),
+  executionEnd: z.string(),
+  dependencyServiceId: z.string(),
+  dependencyType: z.enum(DEPENDENCY_TYPES),
+  dependencyCriticality: z.enum(DEPENDENCY_CRITICALITIES),
+  dependencyReason: z.string(),
 });
 
 export type ServiceEditFormValues = z.infer<typeof serviceEditSchema>;
 
+/** One row in a repeatable single-line list (requirements / deliverables). */
+type FieldItem = { value: string };
+
 export const UNASSIGNED_WORKSTREAM_VALUE = '__UNASSIGNED__';
+export const NO_DEPENDENCY_VALUE = '__NO_DEPENDENCY__';
 
 const humanize = (value: string): string =>
   value
@@ -140,6 +212,59 @@ const humanize = (value: string): string =>
 const toOptions = (values: readonly string[]): Option[] =>
   values.map((value) => ({ value, label: humanize(value) }));
 
+const linesToText = (values: readonly (string | null | undefined)[]): string =>
+  values.filter((value): value is string => Boolean(value?.trim())).join('\n');
+
+const textToLines = (value: string): string[] =>
+  value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+// Requirements and deliverables are edited as repeatable single-line inputs. The form models
+// each as an array of `{ value }` rows (react-hook-form's useFieldArray needs object items).
+const requirementsToItems = (
+  requirements: readonly ServiceRequirementDef[],
+): FieldItem[] => requirements.map((item) => ({ value: item.description ?? '' }));
+
+const deliverablesToItems = (
+  deliverables: readonly ServiceDeliverableDef[],
+): FieldItem[] => deliverables.map((item) => ({ value: item.name ?? '' }));
+
+const itemsToRequirements = (
+  items: readonly FieldItem[],
+  existing: readonly ServiceRequirementDef[],
+): ServiceRequirementDef[] =>
+  items
+    .map((item) => item.value.trim())
+    .filter(Boolean)
+    .map((description, index) => ({
+      id: existing[index]?.id ?? null,
+      type: existing[index]?.type ?? 'PLANNING',
+      description,
+      source: existing[index]?.source ?? 'planner',
+      priority: existing[index]?.priority ?? 'MEDIUM',
+      needsHumanReview: false,
+    }));
+
+const itemsToDeliverables = (
+  items: readonly FieldItem[],
+  existing: readonly ServiceDeliverableDef[],
+): ServiceDeliverableDef[] =>
+  items
+    .map((item) => item.value.trim())
+    .filter(Boolean)
+    .map((name, index) => ({
+      id: existing[index]?.id ?? null,
+      serviceId: existing[index]?.serviceId ?? null,
+      name,
+      description: existing[index]?.description ?? null,
+      dueDate: existing[index]?.dueDate ?? null,
+      status: existing[index]?.status ?? 'PLANNED',
+      phase: existing[index]?.phase ?? 'PLANNING',
+      dependsOn: existing[index]?.dependsOn ?? [],
+    }));
+
 const isPlannerStatus = (status: ServiceRequirementStatus): status is PlannerStatus =>
   PLANNER_STATUS_VALUES.includes(status as PlannerStatus);
 
@@ -150,81 +275,299 @@ export function toServiceEditFormValues(
   values: ServiceEditValues,
 ): ServiceEditFormValues {
   return {
-    ...values,
+    serviceName: values.serviceName,
+    category: values.category,
+    description: values.description,
+    riskIfMissing: values.riskIfMissing,
     status: toPlannerStatus(values.status),
+    priority: values.priority,
+    timing: values.timing,
     workstreamId: values.workstreamId ?? UNASSIGNED_WORKSTREAM_VALUE,
+    ownerRole: values.owner?.ownerRole ?? '',
+    ownerName: values.owner?.ownerName ?? '',
+    responsibleTeam: values.owner?.responsibleTeam ?? '',
+    providerName: values.provider?.providerName ?? '',
+    scopeKnown: linesToText(values.scope?.known ?? []),
+    scopeUnknown: linesToText(values.scope?.unknown ?? []),
+    scopeExcluded: linesToText(values.scope?.excluded ?? []),
+    scopeOpenQuestions: linesToText(values.scope?.openQuestions ?? []),
+    requirements: requirementsToItems(values.requirements),
+    deliverables: deliverablesToItems(values.deliverables),
+    planningStartDate: values.timingDetails?.planningStartDate ?? '',
+    requiredByDate: values.timingDetails?.requiredByDate ?? '',
+    executionStart: values.timingDetails?.executionWindow?.start ?? '',
+    executionEnd: values.timingDetails?.executionWindow?.end ?? '',
+    dependencyServiceId:
+      values.newDependency?.upstreamServiceId ?? NO_DEPENDENCY_VALUE,
+    dependencyType: values.newDependency?.dependencyType ?? 'FS',
+    dependencyCriticality: values.newDependency?.criticality ?? 'HIGH',
+    dependencyReason: values.newDependency?.reason ?? '',
   };
 }
 
 export function toServiceEditValues(
-  values: ServiceEditFormValues,
+  formValues: ServiceEditFormValues,
+  current?: ServiceEditValues,
 ): ServiceEditValues {
+  const existing = current ?? {
+    serviceName: '',
+    category: '',
+    description: '',
+    riskIfMissing: '',
+    status: 'NEEDS_REVIEW' as ServiceRequirementStatus,
+    priority: 'MEDIUM' as Priority,
+    timing: 'PRE_EVENT' as ServiceTiming,
+    workstreamId: null,
+    owner: null,
+    provider: null,
+    scope: null,
+    requirements: [],
+    deliverables: [],
+    timingDetails: null,
+    serviceDependencies: null,
+    newDependency: null,
+  };
+  const dependencySelected =
+    formValues.dependencyServiceId !== NO_DEPENDENCY_VALUE;
+  const dependencyReason = formValues.dependencyReason.trim();
+  const newDependency: ServiceDependencyDraft | null = dependencySelected
+    ? {
+        upstreamServiceId: formValues.dependencyServiceId,
+        dependencyType: formValues.dependencyType,
+        criticality: formValues.dependencyCriticality,
+        reason: dependencyReason,
+      }
+    : null;
   return {
-    ...values,
+    serviceName: formValues.serviceName.trim(),
+    category: formValues.category.trim(),
+    description: formValues.description.trim(),
+    riskIfMissing: formValues.riskIfMissing.trim(),
+    status: formValues.status,
+    priority: formValues.priority,
+    timing: formValues.timing,
     workstreamId:
-      values.workstreamId === UNASSIGNED_WORKSTREAM_VALUE
+      formValues.workstreamId === UNASSIGNED_WORKSTREAM_VALUE
         ? null
-        : values.workstreamId,
+        : formValues.workstreamId,
+    owner: {
+      ...(existing.owner ?? {}),
+      ownerRole: formValues.ownerRole.trim() || null,
+      stakeholderId: existing.owner?.stakeholderId ?? null,
+      ownerName: formValues.ownerName.trim() || null,
+      responsibleTeam: formValues.responsibleTeam.trim() || null,
+    },
+    provider: {
+      ...(existing.provider ?? {}),
+      providerKnown: existing.provider?.providerKnown ?? null,
+      providerName: formValues.providerName.trim() || null,
+      providerType: existing.provider?.providerType ?? null,
+      contractStatus: existing.provider?.contractStatus ?? null,
+      contactName: existing.provider?.contactName ?? null,
+      contactEmail: existing.provider?.contactEmail ?? null,
+      needsHumanReview: existing.provider?.needsHumanReview ?? null,
+    },
+    scope: {
+      known: textToLines(formValues.scopeKnown),
+      unknown: textToLines(formValues.scopeUnknown),
+      excluded: textToLines(formValues.scopeExcluded),
+      openQuestions: textToLines(formValues.scopeOpenQuestions),
+    },
+    requirements: itemsToRequirements(
+      formValues.requirements,
+      existing.requirements,
+    ),
+    deliverables: itemsToDeliverables(
+      formValues.deliverables,
+      existing.deliverables,
+    ),
+    timingDetails: {
+      ...(existing.timingDetails ?? {}),
+      planningStartDate: formValues.planningStartDate.trim() || null,
+      requiredByDate: formValues.requiredByDate.trim() || null,
+      executionWindow: {
+        start: formValues.executionStart.trim() || null,
+        end: formValues.executionEnd.trim() || null,
+      },
+      milestones: existing.timingDetails?.milestones ?? [],
+    },
+    serviceDependencies: appendServiceDependency(
+      existing.serviceDependencies,
+      newDependency,
+    ),
+    newDependency,
   };
 }
 
-export function buildServiceEditFormSchema(
-  workstreams: readonly WorkstreamOption[],
-): readonly ServiceEditFormField[] {
+function appendServiceDependency(
+  current: ServiceDependenciesDef | null,
+  draft: ServiceDependencyDraft | null,
+): ServiceDependenciesDef | null {
+  if (!draft) return current;
+  const dependsOn = current?.dependsOn ?? [];
+  const duplicate = dependsOn.some(
+    (item) => item.serviceId === draft.upstreamServiceId,
+  );
+  const nextDependency: ServiceDependencyRefDef = {
+    serviceId: draft.upstreamServiceId,
+    dependencyType: draft.dependencyType,
+    criticality: draft.criticality,
+    reason: draft.reason || null,
+  };
+  return {
+    dependsOn: duplicate ? dependsOn : [...dependsOn, nextDependency],
+    blocks: current?.blocks ?? [],
+  };
+}
+
+// Workstream assignment and the add-dependency UI are intentionally hidden from the planner
+// form, so the schema needs no workstream/service inputs.
+export function buildServiceEditFormSchema(): readonly ServiceEditFormSection[] {
   return [
     {
-      name: 'status',
-      label: 'Planning decision',
-      type: 'select',
-      options: PLANNER_STATUS_OPTIONS.map((option) => ({
-        value: option.value,
-        label: option.label,
-      })),
-    },
-    {
-      name: 'priority',
-      label: 'Priority',
-      type: 'select',
-      options: toOptions(PRIORITY_OPTIONS),
-    },
-    {
-      name: 'timing',
-      label: 'Timing',
-      type: 'select',
-      options: toOptions(TIMING_OPTIONS),
-    },
-    {
-      name: 'workstreamId',
-      label: 'Workstream',
-      type: 'select',
-      options: [
-        { value: UNASSIGNED_WORKSTREAM_VALUE, label: 'Unassigned' },
-        ...workstreams.map((workstream) => ({
-          value: workstream.id,
-          label: workstream.label,
-        })),
+      title: 'Decision',
+      fields: [
+        {
+          name: 'status',
+          label: 'Planning decision',
+          type: 'select',
+          options: PLANNER_STATUS_OPTIONS.map((option) => ({
+            value: option.value,
+            label: option.label,
+          })),
+        },
+        {
+          name: 'priority',
+          label: 'Priority',
+          type: 'select',
+          options: toOptions(PRIORITY_OPTIONS),
+        },
       ],
     },
     {
-      name: 'ownerRole',
-      label: 'Owner role',
-      type: 'text',
+      title: 'Ownership',
+      fields: [
+        // TODO: replace this free-text field with a team-planner dropdown once the
+        // EventOrch users/team feature ships (it will then set a planner reference).
+        {
+          name: 'ownerName',
+          label: 'Owner',
+          type: 'text',
+          placeholder: 'Planner name',
+        },
+      ],
+    },
+    {
+      title: 'Timing',
+      fields: [
+        {
+          name: 'timing',
+          label: 'Timing bucket',
+          type: 'select',
+          options: toOptions(TIMING_OPTIONS),
+        },
+      ],
     },
   ];
 }
 
+export function toServiceUpdateFields(
+  values: ServiceEditValues,
+): Record<string, unknown> {
+  return {
+    serviceName: values.serviceName,
+    category: values.category,
+    description: values.description || null,
+    riskIfMissing: values.riskIfMissing || null,
+    status: values.status,
+    priority: values.priority,
+    timing: values.timing,
+    workstreamId: values.workstreamId,
+    owner: values.owner,
+    provider: values.provider,
+    scope: values.scope,
+    requirements: values.requirements,
+    deliverables: values.deliverables,
+    timingDetails: values.timingDetails,
+    serviceDependencies: values.serviceDependencies,
+  };
+}
+
+/**
+ * A repeatable single-line input list bound to a react-hook-form field array. Renders one text
+ * input per row with a Remove control, plus an Add button that appends an empty row.
+ */
+function RepeatableInputList({
+  control,
+  name,
+  label,
+  addLabel,
+  placeholder,
+  disabled,
+}: {
+  readonly control: Control<ServiceEditFormValues>;
+  readonly name: 'requirements' | 'deliverables';
+  readonly label: string;
+  readonly addLabel: string;
+  readonly placeholder: string;
+  readonly disabled: boolean;
+}) {
+  const { fields, append, remove } = useFieldArray({ control, name });
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-[12px] font-semibold text-ink">{label}</h3>
+      {fields.length === 0 ? (
+        <p className="m-0 text-[12px] leading-[1.4] text-ink-4">None yet.</p>
+      ) : null}
+      {fields.map((field, index) => (
+        <div key={field.id} className="flex items-start gap-2">
+          <div className="flex-1">
+            <FormField
+              name={`${name}.${index}.value`}
+              type="text"
+              placeholder={placeholder}
+              disabled={disabled}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="primaryOutline"
+            aria-label={`Remove ${label} ${index + 1}`}
+            disabled={disabled}
+            onClick={() => remove(index)}
+          >
+            Remove
+          </Button>
+        </div>
+      ))}
+      <div>
+        <Button
+          type="button"
+          variant="primaryOutline"
+          disabled={disabled}
+          onClick={() => append({ value: '' })}
+        >
+          {addLabel}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function ServiceEditForm({
   values,
-  workstreams,
   saving,
   onSave,
   onCancel,
+  formId,
+  hideActions = false,
 }: ServiceEditFormProps) {
   const methods = useForm<ServiceEditFormValues>({
     resolver: zodResolver(serviceEditSchema),
     defaultValues: toServiceEditFormValues(values),
   });
-  const formSchema = buildServiceEditFormSchema(workstreams);
+  const formSchema = buildServiceEditFormSchema();
   const selectedStatus = methods.watch('status');
 
   useEffect(() => {
@@ -232,42 +575,81 @@ export function ServiceEditForm({
   }, [methods, values]);
 
   const handleSubmit = methods.handleSubmit((formValues) =>
-    onSave(toServiceEditValues(formValues)),
+    onSave(toServiceEditValues(formValues, values)),
   );
 
   return (
     <FormProvider {...methods}>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        {formSchema.map((field) => (
-          <div key={field.name} className="flex flex-col gap-1">
-            <FormField
-              name={field.name}
-              label={field.label}
-              type={field.type}
-              options={field.options ? [...field.options] : undefined}
-              disabled={saving}
-            />
-            {field.name === 'status' ? (
-              <p className="m-0 text-[12px] leading-[1.4] text-ink-4">
-                {PLANNER_STATUS_HELP[selectedStatus]}
-              </p>
-            ) : null}
-          </div>
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-5">
+        {formSchema.map((section) => (
+          <section key={section.title} className="flex flex-col gap-3">
+            <div>
+              <h3 className="text-[12px] font-semibold text-ink">
+                {section.title}
+              </h3>
+              {section.description ? (
+                <p className="mt-0.5 text-[11px] leading-[1.4] text-ink-4">
+                  {section.description}
+                </p>
+              ) : null}
+            </div>
+            {section.fields.map((field) => (
+              <div key={field.name} className="flex flex-col gap-1">
+                <FormField
+                  name={field.name}
+                  label={field.label}
+                  type={field.type}
+                  options={field.options ? [...field.options] : undefined}
+                  placeholder={field.placeholder}
+                  disabled={saving}
+                />
+                {field.name === 'status' ? (
+                  <p className="m-0 text-[12px] leading-[1.4] text-ink-4">
+                    {PLANNER_STATUS_HELP[selectedStatus]}
+                  </p>
+                ) : null}
+                {field.helper ? (
+                  <p className="m-0 text-[12px] leading-[1.4] text-ink-4">
+                    {field.helper}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </section>
         ))}
 
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="primaryOutline"
-            onClick={onCancel}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={saving}>
-            {saving ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
+        <RepeatableInputList
+          control={methods.control}
+          name="requirements"
+          label="Requirements"
+          addLabel="Add requirement"
+          placeholder="Describe one requirement"
+          disabled={saving}
+        />
+        <RepeatableInputList
+          control={methods.control}
+          name="deliverables"
+          label="Deliverables"
+          addLabel="Add deliverable"
+          placeholder="Describe one deliverable"
+          disabled={saving}
+        />
+
+        {hideActions ? null : (
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="primaryOutline"
+              onClick={onCancel}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? 'Saving…' : 'Save definition'}
+            </Button>
+          </div>
+        )}
       </form>
     </FormProvider>
   );

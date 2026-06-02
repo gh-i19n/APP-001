@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import {
   useApprovePlanMutation,
+  useCreateServiceRequirementMutation,
   useDismissPlanningIssueMutation,
   useOpenPlanningIssues,
   usePlanningDashboardSnapshotByEvent,
@@ -22,6 +23,8 @@ import {
   useResolvePlanningIssueMutation,
 } from '../../hooks/use-corporate-plan';
 import { OpenItemsPanel, type OpenItem } from '../planning/open-items-panel';
+import { AddServiceForm } from '../planning/add-service-form';
+import type { WorkstreamOption } from '../planning/service-edit-form';
 
 function Section({
   children,
@@ -213,6 +216,16 @@ function OpenItems() {
   const resolveField = useResolveMissingFieldMutation(planId, eventId);
   const resolveIssue = useResolvePlanningIssueMutation(eventId);
   const dismissIssue = useDismissPlanningIssueMutation(eventId);
+  const createService = useCreateServiceRequirementMutation(planId, eventId);
+
+  // Which workstream a planner is adding a service to (set from an empty-workstream gap CTA).
+  const [addTarget, setAddTarget] = useState<string | null>(null);
+
+  const workstreams = snapshotQuery.data?.workstreams ?? [];
+  const workstreamOptions: WorkstreamOption[] = workstreams.map((workstream) => ({
+    id: workstream.code ?? workstream.id,
+    label: workstream.name,
+  }));
 
   if (approved) {
     return (
@@ -240,22 +253,57 @@ function OpenItems() {
       label: issue.question,
       severity: toIssueSeverity(issue.severity),
     })),
+    ...workstreams
+      .filter((workstream) => workstream.serviceIds.length === 0)
+      .map((workstream): OpenItem => ({
+        kind: 'empty-workstream',
+        id: `ws-${workstream.id}`,
+        label: `Workstream “${workstream.name}” has no scoped services`,
+        severity: 'LOW',
+        workstreamId: workstream.code ?? workstream.id,
+      })),
   ];
 
   return (
-    <OpenItemsPanel
-      items={openItems}
-      saving={
-        resolveField.isPending || resolveIssue.isPending || dismissIssue.isPending
-      }
-      onResolveField={(input) => resolveField.mutate(input)}
-      onResolveIssue={(input) =>
-        resolveIssue.mutate({
-          issueId: input.issueId,
-          answer: buildPlanningIssueAnswer(input.answer),
-        })}
-      onDismissIssue={(input) => dismissIssue.mutate(input)}
-    />
+    <div className="flex flex-col gap-3">
+      {addTarget !== null ? (
+        <div className="bg-eo-card border border-rule rounded-lg px-5 py-4">
+          <h4 className="text-[13px] font-semibold text-ink m-0 mb-3">Add service</h4>
+          <AddServiceForm
+            workstreams={workstreamOptions}
+            defaultWorkstreamId={addTarget}
+            saving={createService.isPending}
+            onCancel={() => setAddTarget(null)}
+            onSubmit={(values) =>
+              createService.mutate(
+                {
+                  serviceName: values.serviceName,
+                  workstreamId: values.workstreamId,
+                  priority: values.priority,
+                },
+                { onSuccess: () => setAddTarget(null) },
+              )}
+          />
+        </div>
+      ) : null}
+      <OpenItemsPanel
+        items={openItems}
+        saving={
+          resolveField.isPending ||
+          resolveIssue.isPending ||
+          dismissIssue.isPending ||
+          createService.isPending
+        }
+        onResolveField={(input) => resolveField.mutate(input)}
+        onResolveIssue={(input) =>
+          resolveIssue.mutate({
+            issueId: input.issueId,
+            answer: buildPlanningIssueAnswer(input.answer),
+          })}
+        onDismissIssue={(input) => dismissIssue.mutate(input)}
+        onAddService={(input) => setAddTarget(input.workstreamId)}
+      />
+    </div>
   );
 }
 

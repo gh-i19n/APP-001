@@ -194,6 +194,70 @@ export function useUpdateServiceRequirementMutation(eventId?: string, planId?: s
   );
 }
 
+export function useCreateServiceRequirementMutation(planId?: string, eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly serviceName: string;
+        readonly workstreamId: string | null;
+        readonly priority: string;
+      },
+    ) => service.createServiceRequirement(planId!, input),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId ? queryKeyRegistry.corporate.services(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useAddPlanningDependencyMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly eventId: string;
+        readonly data: {
+          readonly upstreamServiceId: string;
+          readonly downstreamServiceId: string;
+          readonly dependencyType: 'FS' | 'SS' | 'FF' | 'SF';
+          readonly isBlocking: boolean;
+          readonly lagDays: number;
+          readonly critical: boolean;
+          readonly reason: string;
+        };
+      },
+    ) => service.addPlanningDependency(input),
+    {
+      invalidateQueries: (_, input) => [
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(input.eventId),
+        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+        planId ? queryKeyRegistry.corporate.dependencies(planId) : null,
+      ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useRemovePlanningDependencyMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly eventId: string; readonly dependencyId: string },
+    ) => service.removePlanningDependency(input),
+    {
+      invalidateQueries: (_, input) => [
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(input.eventId),
+        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+        planId ? queryKeyRegistry.corporate.dependencies(planId) : null,
+      ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useCorporateRisks(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.risks(planId ?? 'none'),

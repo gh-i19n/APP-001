@@ -1,20 +1,21 @@
 # Current Loop Status
 
 **Current Loop**: None (idle)
-**Last Completed**: planning-graph-sidebar-width
-**Feature**: Planning Graph Sidebar Width
+**Last Completed**: service-progress-completion-guard
+**Feature**: Service Progress Completion Guard
 **Status**: Complete
-**Started**: 2026-06-01T15:23:00+01:00
-**Completed**: 2026-06-01T15:24:00+01:00
+**Started**: 2026-06-01T16:29:11+01:00
+**Completed**: 2026-06-01T16:30:12+01:00
 
 **Phase Gates (final):**
-- [x] Locate graph inspector sidebar width
-- [x] Increase sidebar width
-- [x] Verify TypeScript
+- [x] Diagnose why generated services showed 100%
+- [x] Cap required/optional progress before explicit planner completion
+- [x] Add regression test
+- [x] Verify backend progress test
 - [x] Update shared state
 
 **Known Caveat:**
-- `pnpm --filter eventorch lint` still exits non-zero only for the pre-existing
-  `query-provider.tsx` unused `ReactQueryDevtools` warning.
+- Planner must still mark a service as `Definition complete` to allow full
+  planner-side completion.
 
 **Next Step**: Idle — await next instruction.

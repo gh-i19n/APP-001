@@ -213,10 +213,10 @@ public class CorporatePlanGenerationService {
             switch (entry.getKey()) {
                 case "serviceName" -> setIfString(sr::setServiceName, entry.getValue());
                 case "category" -> setIfString(sr::setCategory, entry.getValue());
-                case "description" -> setIfString(sr::setDescription, entry.getValue());
-                case "workstreamId" -> setIfString(sr::setWorkstreamId, entry.getValue());
-                case "riskIfMissing" -> setIfString(sr::setRiskIfMissing, entry.getValue());
-                case "suggestedOwnerRole" -> setIfString(sr::setSuggestedOwnerRole, entry.getValue());
+                case "description" -> setNullableString(sr::setDescription, entry.getValue());
+                case "workstreamId" -> setNullableString(sr::setWorkstreamId, entry.getValue());
+                case "riskIfMissing" -> setNullableString(sr::setRiskIfMissing, entry.getValue());
+                case "suggestedOwnerRole" -> setNullableString(sr::setSuggestedOwnerRole, entry.getValue());
                 case "status" -> setIfEnum(sr::setStatus, entry.getValue(), ServiceRequirementStatus.class);
                 case "priority" -> setIfEnum(sr::setPriority, entry.getValue(), Priority.class);
                 case "requiredPhase" -> setIfEnum(sr::setRequiredPhase, entry.getValue(), PhaseScope.class);
@@ -226,6 +226,9 @@ public class CorporatePlanGenerationService {
                 case "provider" -> sr.setProviderJson(serialize(entry.getValue()));
                 case "requirements" -> sr.setRequirementsJson(serialize(entry.getValue()));
                 case "deliverables" -> sr.setDeliverablesJson(serialize(entry.getValue()));
+                case "timingDetails" -> sr.setTimingDetailsJson(serialize(entry.getValue()));
+                case "serviceDependencies" -> sr.setDependenciesJson(serialize(entry.getValue()));
+                case "programmeItemIds" -> sr.setProgrammeItemIdsJson(serialize(entry.getValue()));
                 case "constraints" -> sr.setConstraintsJson(serialize(entry.getValue()));
                 default -> log.warn("Unknown service requirement field: {}", entry.getKey());
             }
@@ -233,6 +236,43 @@ public class CorporatePlanGenerationService {
 
         sr.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(sr);
+    }
+
+    /**
+     * Adds a planner-created service requirement to a workstream. Only the planner's minimal
+     * decisions (name, workstream, priority) are supplied; the rest default — status NEEDS_REVIEW so
+     * the planner reviews it, PLANNING phase, PRE_EVENT timing, and a generic category. The planner
+     * refines the remaining detail through the edit form afterwards.
+     */
+    @Transactional
+    public ServiceRequirement createServiceRequirement(
+        UUID planId, String serviceName, String workstreamId, Priority priority
+    ) {
+        planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+
+        ServiceRequirement sr = new ServiceRequirement();
+        sr.setId(UUID.randomUUID());
+        sr.setPlanId(planId);
+        sr.setServiceName(serviceName);
+        sr.setServiceCode(slugify(serviceName));
+        sr.setCategory("General");
+        sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
+        sr.setPriority(priority != null ? priority : Priority.MEDIUM);
+        sr.setRequiredPhase(PhaseScope.PLANNING);
+        sr.setTiming(ServiceTiming.PRE_EVENT);
+        sr.setWorkstreamId(workstreamId);
+        sr.setCreatedAt(Instant.now());
+        sr.setUpdatedAt(Instant.now());
+        return serviceRequirementRepository.save(sr);
+    }
+
+    private static String slugify(String value) {
+        if (value == null) return "service";
+        String slug = value.toLowerCase().trim()
+            .replaceAll("[^a-z0-9]+", "-")
+            .replaceAll("(^-|-$)", "");
+        return slug.isBlank() ? "service" : slug;
     }
 
     @SuppressWarnings("unchecked")
@@ -250,6 +290,14 @@ public class CorporatePlanGenerationService {
     private void setIfString(java.util.function.Consumer<String> setter, Object value) {
         if (value instanceof String s) {
             setter.accept(s);
+        }
+    }
+
+    private void setNullableString(java.util.function.Consumer<String> setter, Object value) {
+        if (value == null) {
+            setter.accept(null);
+        } else if (value instanceof String s) {
+            setter.accept(s.isBlank() ? null : s);
         }
     }
 

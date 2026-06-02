@@ -1,35 +1,34 @@
-# Current Work: Planning Graph Sidebar Width
+# Current Work: Mega Plan Shape Snapshot Lookup
 
 **Author**: Codex
-**Date**: 2026-06-01T15:24:00+01:00
-**Scope**: Frontend layout adjustment
+**Date**: 2026-06-01T20:27:24+01:00
+**Scope**: Read-only lookup
 
 ## Prompt Intent
 
-User asked to increase the planning graph sidebar width.
+User asked to see the mega plan object JSON shape snapshot.
 
 ## Status
 
 Complete.
 
-## What Changed
+## Notes
 
-- Increased the planning graph service inspector sidebar width from `w-80` to
-  `w-[420px]`.
+- Prior loop status was idle and the previous feature was complete.
+- Located the Planning Dashboard Snapshot API shape in backend DTO and frontend
+  TypeScript contract.
+- Also located the underlying generated planning object shape,
+  `PlanningPlanGeneration`, in case "mega plan" refers to the persisted
+  generated plan payload rather than the dashboard snapshot.
 
 ## Verification
 
-- `pnpm --filter eventorch typecheck`: PASS
+- Read-only source inspection; no tests needed.
 
 ## Files Changed / Created
 
 Changed:
-- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-graph.tsx`
-- `.ai/state/current-feature.md`
 - `.ai/state/last-output.md`
-- `.ai/state/loop-status.md`
 
-## Open / Carry-Over
-
-- Full app lint remains blocked by the known pre-existing `query-provider.tsx`
-  unused `ReactQueryDevtools` warning.
+Created:
+- None

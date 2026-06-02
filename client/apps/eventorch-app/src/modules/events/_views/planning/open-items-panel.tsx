@@ -7,11 +7,14 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 export interface OpenItem {
-  readonly kind: 'missing-field' | 'issue';
+  readonly kind: 'missing-field' | 'issue' | 'empty-workstream';
   readonly id: string;
   readonly label: string;
   readonly severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  /** present for missing-field items */
   readonly fieldPath?: string;
+  /** present for empty-workstream items — the workstream a new service would be added to */
+  readonly workstreamId?: string;
 }
 
 export interface OpenItemFormField {
@@ -27,6 +30,7 @@ interface OpenItemsPanelProps {
   readonly onResolveField: (input: { fieldPath: string; resolvedValue: string }) => void;
   readonly onResolveIssue: (input: { issueId: string; answer: Record<string, unknown> }) => void;
   readonly onDismissIssue: (input: { issueId: string }) => void;
+  readonly onAddService: (input: { workstreamId: string }) => void;
 }
 
 const SEVERITY_TONE: Record<OpenItem['severity'], string> = {
@@ -128,6 +132,7 @@ export function OpenItemsPanel({
   onResolveField,
   onResolveIssue,
   onDismissIssue,
+  onAddService,
 }: OpenItemsPanelProps) {
   if (items.length === 0) {
     return (
@@ -154,13 +159,28 @@ export function OpenItemsPanel({
             </span>
             <span className="text-[13.5px] leading-[1.5] text-ink">{item.label}</span>
           </div>
-          <OpenItemResolutionForm
-            item={item}
-            saving={saving}
-            onResolveField={onResolveField}
-            onResolveIssue={onResolveIssue}
-            onDismissIssue={onDismissIssue}
-          />
+          {item.kind === 'empty-workstream' ? (
+            <div className="flex justify-start">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                aria-label={`add-service-${item.id}`}
+                disabled={saving}
+                onClick={() => onAddService({ workstreamId: item.workstreamId! })}
+              >
+                Add service
+              </Button>
+            </div>
+          ) : (
+            <OpenItemResolutionForm
+              item={item}
+              saving={saving}
+              onResolveField={onResolveField}
+              onResolveIssue={onResolveIssue}
+              onDismissIssue={onDismissIssue}
+            />
+          )}
         </li>
       ))}
     </ul>

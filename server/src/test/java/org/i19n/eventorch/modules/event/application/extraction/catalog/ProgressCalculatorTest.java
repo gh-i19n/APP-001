@@ -17,12 +17,42 @@ class ProgressCalculatorTest {
     @Test
     void statusProgressMappings() {
         assertEquals(0, calc.serviceProgress(serviceWith(ServiceRequirementStatus.IDENTIFIED, Priority.MEDIUM)));
-        assertEquals(25, calc.serviceProgress(serviceWith(ServiceRequirementStatus.SCOPED, Priority.MEDIUM)));
-        assertEquals(50, calc.serviceProgress(serviceWith(ServiceRequirementStatus.VALIDATED, Priority.MEDIUM)));
-        assertEquals(75, calc.serviceProgress(serviceWith(ServiceRequirementStatus.READY_FOR_COORDINATION, Priority.MEDIUM)));
+        assertEquals(80, calc.serviceProgress(serviceWith(ServiceRequirementStatus.SCOPED, Priority.MEDIUM)));
+        assertEquals(100, calc.serviceProgress(serviceWith(ServiceRequirementStatus.VALIDATED, Priority.MEDIUM)));
+        assertEquals(100, calc.serviceProgress(serviceWith(ServiceRequirementStatus.READY_FOR_COORDINATION, Priority.MEDIUM)));
         assertEquals(100, calc.serviceProgress(serviceWith(ServiceRequirementStatus.CONFIRMED, Priority.MEDIUM)));
         assertEquals(10, calc.serviceProgress(serviceWith(ServiceRequirementStatus.NEEDS_REVIEW, Priority.MEDIUM)));
         assertEquals(0, calc.serviceProgress(serviceWith(ServiceRequirementStatus.NOT_APPLICABLE, Priority.MEDIUM)));
+    }
+
+    @Test
+    void plannerDefinitionFieldsCanCompleteServiceProgress() {
+        ServiceRequirement scoped = serviceWith(ServiceRequirementStatus.SCOPED, Priority.MEDIUM);
+        scoped.setServiceName("Catering");
+        scoped.setCategory("Hospitality");
+        scoped.setTiming(org.i19n.eventorch.modules.event.domain.enums.ServiceTiming.EVENT_DAY);
+        scoped.setWorkstreamId("hospitality");
+        scoped.setDescription("Meals and service stations");
+        scoped.setScopeJson("{\"known\":[\"Lunch\"]}");
+        scoped.setTimingDetailsJson("{\"executionWindow\":{\"start\":\"10:00\",\"end\":\"14:00\"}}");
+        scoped.setDependenciesJson("{\"dependsOn\":[],\"blocks\":[]}");
+
+        assertEquals(100, calc.serviceProgress(scoped));
+    }
+
+    @Test
+    void generatedDetailsDoNotCompleteServiceBeforePlannerMarksDefinitionComplete() {
+        ServiceRequirement required = serviceWith(ServiceRequirementStatus.REQUIRED, Priority.MEDIUM);
+        required.setServiceName("Catering");
+        required.setCategory("Hospitality");
+        required.setTiming(org.i19n.eventorch.modules.event.domain.enums.ServiceTiming.EVENT_DAY);
+        required.setWorkstreamId("hospitality");
+        required.setDescription("Meals and service stations");
+        required.setScopeJson("{\"known\":[\"Lunch\"]}");
+        required.setTimingDetailsJson("{\"executionWindow\":{\"start\":\"10:00\",\"end\":\"14:00\"}}");
+        required.setDependenciesJson("{\"dependsOn\":[],\"blocks\":[]}");
+
+        assertEquals(60, calc.serviceProgress(required));
     }
 
     @Test

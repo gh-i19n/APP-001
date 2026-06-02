@@ -1,33 +1,41 @@
 # Current Feature Context
 
-**Feature Name**: Planning Graph Sidebar Width
+**Feature Name**: Service Progress Completion Guard
 **Status**: Complete
 
 ## Current Task
 
-Increase the planning graph inspector/sidebar width so the edit form has more room.
+Fix the progress calculation so generated service details do not make every
+service appear 100% complete before the planner explicitly marks the definition
+complete.
 
-**Started**: 2026-06-01T15:23:00+01:00
-**Completed**: 2026-06-01T15:24:00+01:00
+**Started**: 2026-06-01T16:29:11+01:00
+**Completed**: 2026-06-01T16:30:12+01:00
 
 ## Outcome
 
-- Increased the planning graph service inspector sidebar from `w-80` to
-  `w-[420px]`.
+- Capped `REQUIRED` and `OPTIONAL` service progress at 60%, even when generated
+  service details satisfy the definition-completeness buckets.
+- Kept 100% available only for `SCOPED` / definition-complete services with full
+  planning definition detail, or later lifecycle states.
+- Added regression coverage so generated details cannot silently mark a required
+  service complete.
 
 ## Verification
 
-- `pnpm --filter eventorch typecheck`: PASS
+- `./gradlew test --tests org.i19n.eventorch.modules.event.application.extraction.catalog.ProgressCalculatorTest`: PASS
 
 ## Files Changed / Created
 
 Changed:
-- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-graph.tsx`
+- `server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/catalog/ProgressCalculator.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/application/extraction/catalog/ProgressCalculatorTest.java`
 - `.ai/state/current-feature.md`
-- `.ai/state/last-output.md`
-- `.ai/state/loop-status.md`
+
+Created:
+- None
 
 ## Open / Carry-Over
 
-- Full app lint still has the known pre-existing `query-provider.tsx`
-  `ReactQueryDevtools` unused import warning.
+- Root cause: generated service fields satisfy the field-completeness buckets,
+  so status must gate 100% completion.

@@ -19,13 +19,17 @@ import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  useAddPlanningDependencyMutation,
   usePlanningDashboardSnapshotByEvent,
   useUpdateServiceRequirementMutation,
 } from '../../hooks/use-corporate-plan';
 import type { PlanningServiceNode } from '../../types/corporate-planning';
 import {
   ServiceEditForm,
+  toServiceUpdateFields,
+  type DependencyType,
   type Priority,
+  type ServiceOption,
   type WorkstreamOption,
 } from '../planning/service-edit-form';
 import { DesignShell } from './shared/design-shell';
@@ -62,6 +66,14 @@ function ServiceDrawer({
 }) {
   const [editing, setEditing] = useState(false);
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
+  const addDependency = useAddPlanningDependencyMutation(eventId, planId);
+  const serviceOptions = useMemo<readonly ServiceOption[]>(
+    () =>
+      data.services
+        .filter((item) => item.id !== rawService?.id)
+        .map((item) => ({ id: item.id, label: item.name })),
+    [data.services, rawService?.id],
+  );
 
   // Drop back to read mode whenever a different service is selected (or the
   // sheet is reused for another row) so a stale edit form never carries over.
@@ -106,34 +118,60 @@ function ServiceDrawer({
           {editing && rawService ? (
             <ServiceEditForm
               values={{
+                serviceName: rawService.label,
+                category: rawService.category,
+                description: rawService.description ?? '',
+                riskIfMissing: rawService.riskIfMissing ?? '',
                 status: rawService.status,
                 priority: rawService.priority as Priority,
                 timing: rawService.timing,
                 workstreamId: rawService.workstreamId,
-                ownerRole: rawService.owner?.ownerRole ?? '',
+                owner: rawService.owner,
+                provider: rawService.provider,
+                scope: rawService.scope,
+                requirements: rawService.requirements,
+                deliverables: rawService.deliverables,
+                timingDetails: rawService.timingDetails,
+                serviceDependencies: rawService.serviceDependencies,
+                newDependency: null,
               }}
+              services={serviceOptions}
               workstreams={workstreamOptions}
-              saving={updateService.isPending}
+              saving={updateService.isPending || addDependency.isPending}
               onCancel={() => setEditing(false)}
               onSave={(values) => {
+                if (!eventId) return;
                 updateService.mutate(
                   {
                     serviceRequirementId: rawService.id,
-                    fields: {
-                      status: values.status,
-                      priority: values.priority,
-                      timing: values.timing,
-                      workstreamId: values.workstreamId,
-                      // The backend replaces the owner JSON wholesale, so the
-                      // existing owner fields are preserved and only the role
-                      // is overridden.
-                      owner: {
-                        ...(rawService.owner ?? {}),
-                        ownerRole: values.ownerRole,
-                      },
+                    fields: toServiceUpdateFields(values),
+                  },
+                  {
+                    onSuccess: () => {
+                      if (!values.newDependency) {
+                        setEditing(false);
+                        return;
+                      }
+                      addDependency.mutate(
+                        {
+                          eventId,
+                          data: {
+                            upstreamServiceId: values.newDependency.upstreamServiceId,
+                            downstreamServiceId: rawService.id,
+                            dependencyType:
+                              values.newDependency.dependencyType as DependencyType,
+                            isBlocking:
+                              values.newDependency.criticality !== 'MEDIUM',
+                            lagDays: 0,
+                            critical:
+                              values.newDependency.criticality === 'CRITICAL',
+                            reason: values.newDependency.reason,
+                          },
+                        },
+                        { onSuccess: () => setEditing(false) },
+                      );
                     },
                   },
-                  { onSuccess: () => setEditing(false) },
                 );
               }}
             />
@@ -238,7 +276,13 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   const approved = snapshot?.overview.status === 'PLANNING_APPROVED';
 
   const [filter, setFilter] = useState<ServiceFilter>('all');
-  const [selected, setSelected] = useState<EventorchService | null>(null);
+  // Track the selection by id and re-derive the service from the live snapshot data, so an edit
+  // saved in the drawer is reflected immediately on refetch (storing the object by value would
+  // leave the read-only view stale until the drawer is reopened).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId
+    ? (data.services.find((service) => service.id === selectedId) ?? null)
+    : null;
   const filtered = useMemo(() => {
     if (filter === 'all') return data.services;
     if (filter === 'risk' || filter === 'warn' || filter === 'ok') {
@@ -345,7 +389,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                     <TableRow
                       className="cursor-pointer hover:bg-paper transition-[background] duration-160"
                       key={service.id}
-                      onClick={() => setSelected(service)}
+                      onClick={() => setSelectedId(service.id)}
                     >
                       <TableCell className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{service.code}</TableCell>
                       <TableCell>
@@ -401,11 +445,11 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         data={data}
         eventId={eventId}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open) setSelectedId(null);
         }}
         open={selected !== null}
         planId={planId}
-        rawService={selected ? rawServiceById.get(selected.id) : undefined}
+        rawService={selectedId ? rawServiceById.get(selectedId) : undefined}
         service={selected}
         workstreamOptions={workstreamOptions}
       />
