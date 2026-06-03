@@ -57,6 +57,29 @@ class OrganizationRegistrationControllerIntegrationTest {
         }
 
         @Test
+        @DisplayName("ignores stale bearer token on registration")
+        void shouldIgnoreStaleBearerTokenOnRegistration() throws Exception {
+            String requestBody = """
+                {
+                    "email": "stale-register@example.com",
+                    "password": "password123",
+                    "firstName": "Stale",
+                    "lastName": "Register",
+                    "organizationName": "Stale Register Corp"
+                }
+                """;
+
+            mockMvc.perform(post("/api/v1/authentication/register")
+                    .header("Authorization", "Bearer definitely-invalid")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.data.refreshToken", notNullValue()))
+                .andExpect(jsonPath("$.data.user.email").value("stale-register@example.com"));
+        }
+
+        @Test
         @DisplayName("rejects duplicate email")
         void shouldRejectDuplicateEmail() throws Exception {
             String requestBody = """
@@ -168,6 +191,40 @@ class OrganizationRegistrationControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.accessToken", notNullValue()))
                 .andExpect(jsonPath("$.data.refreshToken", notNullValue()))
                 .andExpect(jsonPath("$.data.user.email").value("login-test@example.com"));
+        }
+
+        @Test
+        @DisplayName("ignores stale bearer token on login")
+        void shouldIgnoreStaleBearerTokenOnLogin() throws Exception {
+            String registerBody = """
+                {
+                    "email": "stale-login@example.com",
+                    "password": "password123",
+                    "firstName": "Stale",
+                    "lastName": "Login",
+                    "organizationName": "Stale Login Ltd"
+                }
+                """;
+            mockMvc.perform(post("/api/v1/authentication/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(registerBody))
+                .andExpect(status().isCreated());
+
+            String loginBody = """
+                {
+                    "email": "stale-login@example.com",
+                    "password": "password123"
+                }
+                """;
+
+            mockMvc.perform(post("/api/v1/authentication/login")
+                    .header("Authorization", "Bearer definitely-invalid")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(loginBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.data.refreshToken", notNullValue()))
+                .andExpect(jsonPath("$.data.user.email").value("stale-login@example.com"));
         }
 
         @Test

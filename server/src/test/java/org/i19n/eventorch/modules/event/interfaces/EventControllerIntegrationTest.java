@@ -52,6 +52,30 @@ class EventControllerIntegrationTest {
             .claim("email", TEST_EMAIL));
     }
 
+    private String registerAndReturnAccessToken() throws Exception {
+        String email = "events-token-%s@example.com".formatted(UUID.randomUUID());
+        String body = """
+            {
+                "email": "%s",
+                "password": "password123",
+                "firstName": "Events",
+                "lastName": "Token",
+                "organizationName": "Events Token Org"
+            }
+            """.formatted(email);
+
+        String response = mockMvc.perform(post("/api/v1/authentication/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.accessToken", notNullValue()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        return response.replaceAll(".*\"accessToken\":\"([^\"]+)\".*", "$1");
+    }
+
     @Nested
     @DisplayName("Create Event")
     class CreateEvent {
@@ -150,6 +174,20 @@ class EventControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.content", notNullValue()))
                 .andExpect(jsonPath("$.data.page").value(0))
                 .andExpect(jsonPath("$.data.size").value(10));
+        }
+
+        @Test
+        @DisplayName("accepts access token issued by registration")
+        void shouldListEventsWithIssuedAccessToken() throws Exception {
+            String accessToken = registerAndReturnAccessToken();
+
+            mockMvc.perform(get("/api/v1/events")
+                    .header("Authorization", "Bearer " + accessToken)
+                    .param("page", "0")
+                    .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.data.content", notNullValue()));
         }
 
         @Test

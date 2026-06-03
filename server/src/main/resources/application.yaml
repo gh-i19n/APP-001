@@ -35,6 +35,9 @@ spring:
 server:
   port: 8080
 
+cors:
+  allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://localhost:3003}
+
 jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
   access-token-duration: PT15M

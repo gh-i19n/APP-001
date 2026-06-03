@@ -7,6 +7,7 @@ import axios, {
 import { tokenManager } from './token-manager';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
+const AUTHENTICATION_ENDPOINT_PREFIX = '/api/v1/authentication/';
 
 const http = axios.create({
   baseURL: BASE_URL,
@@ -21,11 +22,18 @@ const redirectToLogin = () => {
   }
 };
 
+const isAuthenticationEndpoint = (url?: string): boolean => {
+  if (!url) return false;
+  return url.startsWith(AUTHENTICATION_ENDPOINT_PREFIX);
+};
+
 http.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const accessToken = await tokenManager.getAccessToken();
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
+    if (!isAuthenticationEndpoint(config.url)) {
+      const accessToken = await tokenManager.getAccessToken();
+      if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`;
+      }
     }
     // Let the browser set Content-Type (with boundary) for multipart requests
     if (config.data instanceof FormData) {
