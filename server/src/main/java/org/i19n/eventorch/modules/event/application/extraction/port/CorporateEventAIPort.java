@@ -1,9 +1,12 @@
 package org.i19n.eventorch.modules.event.application.extraction.port;
 
+import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
+
+import java.util.List;
 
 public interface CorporateEventAIPort {
 
@@ -18,6 +21,8 @@ public interface CorporateEventAIPort {
     CorporateEventNormalization normalize(NormalizationPrompt prompt);
 
     MissingFieldDetection detectMissingFields(MissingFieldPrompt prompt);
+
+    BigIdea generateBigIdea(BigIdeaPrompt prompt);
 
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 
@@ -34,5 +39,26 @@ public interface CorporateEventAIPort {
 
     record MissingFieldPrompt(
         CorporateEventNormalization normalization
+    ) {}
+
+    record BigIdeaPrompt(
+        String eventName,
+        String hostOrganisation,
+        String eventSubtype,
+        String primaryObjective,
+        List<String> secondaryObjectives,
+        String successCriteria,
+        String audienceProfile,
+        Integer expectedAttendance,
+        String demographics,
+        String venueName,
+        String venueCity,
+        String venueCountry,
+        Double budgetTotal,
+        String budgetCurrency,
+        String budgetNotes,
+        String programmeFormat,
+        String agendaSummary,
+        List<String> sessions
     ) {}
 }

@@ -1,8 +1,14 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.hslf.usermodel.HSLFSlideShow;
 import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.hwpf.extractor.WordExtractor;
+import org.apache.poi.sl.extractor.SlideShowExtractor;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.stereotype.Service;
@@ -18,8 +24,8 @@ import java.util.Set;
 @Slf4j
 public class BriefFileExtractionService {
 
-    private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("txt", "docx", "doc");
-    private static final long MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
+    private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("txt", "doc", "docx", "ppt", "pptx", "pdf");
+    private static final long MAX_FILE_SIZE_BYTES = 50L * 1024L * 1024L;
 
     public ExtractedFile extract(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -34,7 +40,7 @@ public class BriefFileExtractionService {
         String extension = extension(originalName);
         if (!SUPPORTED_EXTENSIONS.contains(extension)) {
             throw new UnsupportedBriefFileException(
-                "Only .txt, .doc, and .docx files are supported.");
+                "Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.");
         }
 
         try (InputStream stream = file.getInputStream()) {
@@ -42,6 +48,9 @@ public class BriefFileExtractionService {
                 case "txt" -> new String(stream.readAllBytes(), StandardCharsets.UTF_8);
                 case "docx" -> extractDocx(stream);
                 case "doc" -> extractDoc(stream);
+                case "pptx" -> extractPptx(stream);
+                case "ppt" -> extractPpt(stream);
+                case "pdf" -> extractPdf(stream);
                 default -> throw new UnsupportedBriefFileException(
                     "Unsupported extension: " + extension);
             };
@@ -64,6 +73,26 @@ public class BriefFileExtractionService {
         try (HWPFDocument document = new HWPFDocument(stream);
              WordExtractor extractor = new WordExtractor(document)) {
             return extractor.getText();
+        }
+    }
+
+    private String extractPptx(InputStream stream) throws IOException {
+        try (XMLSlideShow ppt = new XMLSlideShow(stream);
+             SlideShowExtractor<?, ?> extractor = new SlideShowExtractor<>(ppt)) {
+            return extractor.getText();
+        }
+    }
+
+    private String extractPpt(InputStream stream) throws IOException {
+        try (HSLFSlideShow ppt = new HSLFSlideShow(stream);
+             SlideShowExtractor<?, ?> extractor = new SlideShowExtractor<>(ppt)) {
+            return extractor.getText();
+        }
+    }
+
+    private String extractPdf(InputStream stream) throws IOException {
+        try (PDDocument document = Loader.loadPDF(stream.readAllBytes())) {
+            return new PDFTextStripper().getText(document);
         }
     }
 

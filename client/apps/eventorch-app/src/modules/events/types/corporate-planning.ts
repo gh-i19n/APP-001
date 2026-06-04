@@ -727,3 +727,22 @@ export interface PlanningAssumptionItem {
   readonly basis: string | null;
   readonly needsReview: boolean;
 }
+
+export interface EventBigIdeaApplicationGuide {
+  readonly openingKeynote: string | null;
+  readonly agenda: string | null;
+  readonly workshops: string | null;
+  readonly networking: string | null;
+  readonly awards: string | null;
+  readonly visualDesign: string | null;
+  readonly postEvent: string | null;
+}
+
+export interface EventBigIdea {
+  readonly businessObjective: string | null;
+  readonly bigIdea: string | null;
+  readonly theme: string | null;
+  readonly tagline: string | null;
+  readonly rationale: string | null;
+  readonly applicationGuide: EventBigIdeaApplicationGuide | null;
+}

@@ -25,6 +25,7 @@ import {
 import { OpenItemsPanel, type OpenItem } from '../planning/open-items-panel';
 import { AddServiceForm } from '../planning/add-service-form';
 import type { WorkstreamOption } from '../planning/service-edit-form';
+import { BigIdeaSection } from '../planning/big-idea-section';
 
 function Section({
   children,
@@ -392,6 +393,7 @@ export function EventorchPlanDashboard() {
 
               <Section num="01" title="Strategic objectives">
                 <Objectives data={data} />
+                <BigIdeaSection />
               </Section>
 
               <Section num="02" title="Workstreams">

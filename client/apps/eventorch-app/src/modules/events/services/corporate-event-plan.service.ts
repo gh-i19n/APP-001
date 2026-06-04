@@ -6,6 +6,7 @@ import type {
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   DependencyEdgeItem,
+  EventBigIdea,
   ExtractionResponse,
   MissingFieldDetectionResult,
   MissingFieldItem,
@@ -342,6 +343,24 @@ export class CorporateEventPlanService {
       ApiResponse<CorporateEventNormalization>
     >(`/api/v1/planning/plans/${planId}/normalization`);
     return unwrap(response?.data, "Unable to get plan normalization.");
+  }
+
+  async generateBigIdea(planId: string): Promise<EventBigIdea> {
+    const response = await this.http.post<ApiResponse<EventBigIdea>>(
+      `/api/v1/planning/plans/${planId}/big-idea/generate`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to generate Big Idea.");
+  }
+
+  async getBigIdea(planId: string): Promise<EventBigIdea | null> {
+    const response = await this.http.get<ApiResponse<EventBigIdea>>(
+      `/api/v1/planning/plans/${planId}/big-idea`,
+    );
+    if (response?.data?.status === "success" && response.data.data) {
+      return response.data.data;
+    }
+    return null;
   }
 }
 

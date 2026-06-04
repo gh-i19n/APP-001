@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.infrastructure;
 
+import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
@@ -44,5 +45,10 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort {
     @Override
     public MissingFieldDetection detectMissingFields(MissingFieldPrompt prompt) {
         return MissingFieldDetection.empty();
+    }
+
+    @Override
+    public BigIdea generateBigIdea(BigIdeaPrompt prompt) {
+        return null;
     }
 }

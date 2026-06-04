@@ -325,3 +325,21 @@ export function useResolveMissingFieldMutation(planId?: string, eventId?: string
     },
   );
 }
+
+export function useBigIdea(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.bigIdea(planId ?? 'none'),
+    (service) => service.getBigIdea(planId!),
+    { staleTime: Infinity, enabled: !!planId },
+  );
+}
+
+export function useGenerateBigIdeaMutation(planId?: string) {
+  return useServiceMutation(
+    (service, _: void) => service.generateBigIdea(planId!),
+    {
+      invalidateQueries: () =>
+        planId ? [queryKeyRegistry.corporate.bigIdea(planId)] : [],
+    },
+  );
+}

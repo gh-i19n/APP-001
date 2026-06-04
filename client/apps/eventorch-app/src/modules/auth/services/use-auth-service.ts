@@ -41,7 +41,7 @@ export function useRegisterMutation() {
         await establishSession(response);
         setUser(response.user);
         await refresh();
-        router.push('/events');
+        router.push('/setup');
       },
     }
   );

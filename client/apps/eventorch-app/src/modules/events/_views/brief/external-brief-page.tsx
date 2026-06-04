@@ -283,12 +283,11 @@ export function ExternalBriefPage() {
                       Choose a brief document
                     </strong>
                     <span className="block text-ink-4 text-[12.5px] mt-1.5">
-                      PDF, Word, or text files supported by the server
-                      extractor.
+                      PDF, PowerPoint, Word, or plain text files.
                     </span>
                   </label>
                   <input
-                    accept=".pdf,.txt,.doc,.docx"
+                    accept=".pdf,.txt,.doc,.docx,.ppt,.pptx"
                     className="hidden"
                     id="brief-file-input"
                     onChange={handleFile}

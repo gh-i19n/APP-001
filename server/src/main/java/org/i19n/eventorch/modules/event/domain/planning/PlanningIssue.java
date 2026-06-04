@@ -41,6 +41,34 @@ public class PlanningIssue extends BaseEntity {
     @Column(nullable = false, length = 24)
     private PlanningIssueSource source = PlanningIssueSource.AI_INFERRED;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "owner_role", nullable = false, length = 16)
+    private PlanningIssueOwnerRole ownerRole = PlanningIssueOwnerRole.PLANNER;
+
+    @Column(name = "client_visible", nullable = false)
+    private boolean clientVisible = false;
+
+    @Column(name = "related_entity_type", length = 32)
+    private String relatedEntityType;
+
+    @Column(name = "related_entity_id", length = 255)
+    private String relatedEntityId;
+
+    @Column(name = "next_action", nullable = false, columnDefinition = "TEXT")
+    private String nextAction = "Planner review required.";
+
+    @Column(name = "resolution_outcome", nullable = false, length = 32)
+    private String resolutionOutcome = "UNRESOLVED";
+
+    @Column(name = "client_decision_json", columnDefinition = "TEXT")
+    private String clientDecisionJson;
+
+    @Column(name = "client_decided_at")
+    private Instant clientDecidedAt;
+
+    @Column(name = "planner_reviewed_at")
+    private Instant plannerReviewedAt;
+
     @Column(name = "expected_answer_type", nullable = false, length = 32)
     private String expectedAnswerType = "FREE_TEXT_CONFIRMATION";
 
@@ -70,7 +98,17 @@ public class PlanningIssue extends BaseEntity {
 
     public enum PlanningIssueSeverity { LOW, MEDIUM, HIGH, CRITICAL }
 
-    public enum PlanningIssueStatus { OPEN, ANSWERED, RESOLVED, DISMISSED, ESCALATED, REOPENED }
+    public enum PlanningIssueStatus {
+        OPEN,
+        ANSWERED,
+        RESOLVED,
+        DISMISSED,
+        ESCALATED,
+        REOPENED,
+        CONVERTED_TO_SERVICE
+    }
 
     public enum PlanningIssueSource { AI_INFERRED, SYSTEM_RULE, USER_CREATED, IMPORTED_FROM_TEMPLATE }
+
+    public enum PlanningIssueOwnerRole { SYSTEM, PLANNER, CLIENT, PROVIDER }
 }

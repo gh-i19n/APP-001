@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.interfaces;
 
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporateEventNormalizationService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
@@ -9,6 +10,8 @@ import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEv
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.planning.*;
+import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
@@ -31,6 +34,7 @@ public class CorporateEventPlanController {
     private final CorporatePlanGenerationService planGenerationService;
     private final CorporateEventNormalizationService normalizationService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
+    private final BigIdeaGenerationService bigIdeaGenerationService;
 
     @Operation(summary = "Get generated Planning Phase plan")
     @GetMapping("/{planId}")
@@ -239,5 +243,26 @@ public class CorporateEventPlanController {
         CorporateEventNormalization result = normalizationService.getNormalization(planId);
         return ResponseEntity.ok(ApiResponse.success(result != null
             ? result : CorporateEventNormalization.empty()));
+    }
+
+    @Operation(summary = "Generate or regenerate the Big Idea for the plan")
+    @PostMapping("/{planId}/big-idea/generate")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> generateBigIdea(
+        @PathVariable UUID planId
+    ) {
+        BigIdea bigIdea = bigIdeaGenerationService.generateBigIdea(planId);
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdea)));
+    }
+
+    @Operation(summary = "Get the stored Big Idea for the plan")
+    @GetMapping("/{planId}/big-idea")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> getBigIdea(
+        @PathVariable UUID planId
+    ) {
+        BigIdea bigIdea = bigIdeaGenerationService.getBigIdea(planId);
+        if (bigIdea == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdea)));
     }
 }

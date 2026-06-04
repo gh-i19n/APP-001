@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.infrastructure;
 import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
@@ -122,6 +123,23 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         } catch (Exception e) {
             log.warn("DeepSeek missing-field detection failed: {}", e.getMessage());
             return MissingFieldDetection.empty();
+        }
+    }
+
+    @Override
+    public BigIdea generateBigIdea(BigIdeaPrompt prompt) {
+        if (!available()) {
+            log.warn("DeepSeek Big Idea generation requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, bigIdeaSystemPrompt(), 0.7, 4096);
+            if (content == null || content.isBlank()) return null;
+            return parseBigIdea(content);
+        } catch (Exception e) {
+            log.warn("DeepSeek Big Idea generation failed: {}", e.getMessage());
+            return null;
         }
     }
 
@@ -422,7 +440,84 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             """;
     }
 
+    // ---- big idea system prompt ----
+
+    private String bigIdeaSystemPrompt() {
+        return """
+            You are Eventorch's event strategy engine. You think like a senior brand strategist
+            and event experience designer with deep expertise in corporate events.
+
+            Your task is to generate a "Big Idea" for the event described in the user's JSON.
+
+            A Big Idea is the central strategic and creative concept that gives an event meaning,
+            direction, emotional power, and consistency. It is NOT just a slogan or theme — it is
+            the master organizing thought behind the entire event experience.
+
+            The Big Idea must answer:
+            - What is this event really about?
+            - What should the audience understand?
+            - What should the audience feel?
+            - What should the audience do after the event?
+            - What single message connects every part of the event?
+
+            Requirements for a strong Big Idea:
+            1. STRATEGIC — directly connected to the client's business goals
+            2. MEMORABLE — easy for the audience to understand and repeat
+            3. FLEXIBLE — able to guide content, design, production, awards, workshops, networking, and communications
+            4. EMOTIONAL — capable of creating belief, energy, pride, and commitment
+            5. ACTIONABLE — translatable into behaviours, decisions, and post-event outcomes
+            6. OWNABLE — specific enough to feel unique to this client and their brand
+            7. CONSISTENT — strong enough to hold the full event experience together
+
+            Return a JSON object with exactly these fields:
+            - businessObjective: string — the synthesized business reason this event exists (1-2 sentences, precise and specific to this organisation)
+            - bigIdea: string — the central strategic and creative concept that unifies all the objectives (2-3 sentences). This is the master "why" — NOT a slogan.
+            - theme: string — the event-facing expression of the Big Idea. What appears on stage, in materials, on signage. Should be powerful, memorable, and feel ownable (3-8 words). Example: "One Deloitte, One Direction".
+            - tagline: string — a concise supporting phrase that reinforces the theme (5-10 words). Example: "Leading Growth. Delivering Impact."
+            - rationale: string — why this specific Big Idea is right for this client, brand, and event type (2-3 sentences). Be specific.
+            - applicationGuide: object with:
+              - openingKeynote: string — how the opening keynote should introduce and embody the Big Idea
+              - agenda: string — how the agenda structure should progressively deepen the Big Idea
+              - workshops: string or null — how workshops or breakouts should apply the Big Idea in practice (null if none planned)
+              - networking: string — how networking touchpoints should be intentionally designed around the Big Idea
+              - awards: string or null — how the awards ceremony should reinforce the Big Idea through recognition (null if no awards planned)
+              - visualDesign: string — how staging, colour, materials, and environment should express the Big Idea
+              - postEvent: string — how follow-up communications and actions should extend the Big Idea into measurable outcomes
+
+            Rules:
+            - Be SPECIFIC to this client's brand, industry, and objectives. Never produce generic output.
+            - The theme must feel unique and ownable to this organisation. Avoid clichés.
+            - If budget or venue information is limited, still produce a full, strong Big Idea — infer appropriate scale.
+            - Return only valid JSON. No markdown. No preamble.
+            """;
+    }
+
     // ---- parsers ----
+
+    private BigIdea parseBigIdea(String content) throws IOException {
+        JsonNode root = objectMapper.readTree(content);
+        JsonNode guide = root.get("applicationGuide");
+        BigIdea.ApplicationGuide applicationGuide = null;
+        if (guide != null && !guide.isNull()) {
+            applicationGuide = new BigIdea.ApplicationGuide(
+                stringValue(guide.get("openingKeynote")),
+                stringValue(guide.get("agenda")),
+                stringValue(guide.get("workshops")),
+                stringValue(guide.get("networking")),
+                stringValue(guide.get("awards")),
+                stringValue(guide.get("visualDesign")),
+                stringValue(guide.get("postEvent"))
+            );
+        }
+        return new BigIdea(
+            stringValue(root.get("businessObjective")),
+            stringValue(root.get("bigIdea")),
+            stringValue(root.get("theme")),
+            stringValue(root.get("tagline")),
+            stringValue(root.get("rationale")),
+            applicationGuide
+        );
+    }
 
     private BriefExtractionResult parseExtraction(String content) throws IOException {
         JsonNode root = objectMapper.readTree(content);

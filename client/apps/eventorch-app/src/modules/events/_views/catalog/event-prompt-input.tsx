@@ -113,8 +113,8 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
     if (!file) return;
 
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!["txt", "doc", "docx"].includes(extension)) {
-      setError("Only .txt, .doc, and .docx files are supported.");
+    if (!["txt", "doc", "docx", "ppt", "pptx", "pdf"].includes(extension)) {
+      setError("Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -166,7 +166,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
             <Icon name={isReadingFile ? "LucideSparkles" : "Upload"} size={15} />
           </button>
           <input
-            accept=".txt,.doc,.docx"
+            accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
             className="hidden"
             id="brief-file-input"
             onChange={handleFile}
