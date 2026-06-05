@@ -24,12 +24,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class EventService {
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("name", "startDate", "updatedAt", "createdAt");
+    private static final Pattern UUID_PATTERN =
+        Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
     private final EventRepository eventRepository;
     private final BlueprintReviewItemRepository blueprintReviewItemRepository;
@@ -54,6 +57,11 @@ public class EventService {
         event.setPlanningBudget(command.getPlanningBudget());
         event.setCreatedBy(tenantContext.getUserId());
 
+        // Pre-assign the UUID so slug/code can be derived before the first save.
+        UUID newId = UUID.randomUUID();
+        event.setId(newId);
+        event.setSlug(generateSlug(event.getName(), newId));
+        event.setEventCode(generateEventCode(event.getName(), newId));
         return eventRepository.save(event);
     }
 
@@ -61,6 +69,16 @@ public class EventService {
     public Event findEventById(UUID eventId) {
         return eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
+    }
+
+    /** Resolves an event by UUID string or slug — used by controllers whose URL param accepts both. */
+    @Transactional(readOnly = true)
+    public Event findEventByIdOrSlug(String idOrSlug) {
+        if (UUID_PATTERN.matcher(idOrSlug).matches()) {
+            return findEventById(UUID.fromString(idOrSlug));
+        }
+        return eventRepository.findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
+            .orElseThrow(() -> new EventNotFoundException("No event found for identifier: " + idOrSlug));
     }
 
     @Transactional(readOnly = true)
@@ -92,6 +110,8 @@ public class EventService {
 
         if (command.getName() != null) {
             event.setName(command.getName());
+            event.setSlug(generateSlug(command.getName(), event.getId()));
+            event.setEventCode(generateEventCode(command.getName(), event.getId()));
         }
         if (command.getDescription() != null) {
             event.setDescription(command.getDescription());
@@ -146,6 +166,32 @@ public class EventService {
 
         event.transitionStatus(target, eventLifecycleStateMachine);
         return eventRepository.save(event);
+    }
+
+    // ---- slug / code generation ----
+
+    /** Builds a URL-safe slug from the event name with a 6-char UUID suffix for uniqueness. */
+    static String generateSlug(String name, UUID id) {
+        String base = name.toLowerCase()
+            .replaceAll("[^a-z0-9\\s-]", "")
+            .trim()
+            .replaceAll("\\s+", "-")
+            .replaceAll("-+", "-")
+            .replaceAll("^-|-$", "");
+        if (base.isEmpty()) base = "event";
+        if (base.length() > 80) base = base.substring(0, 80).replaceAll("-$", "");
+        String suffix = id.toString().replace("-", "").substring(0, 6).toLowerCase();
+        return base + "-" + suffix;
+    }
+
+    /** Builds a short display code — 4 alpha chars from the name + dash + 4 UUID hex chars. */
+    static String generateEventCode(String name, UUID id) {
+        String alpha = name.toUpperCase().replaceAll("[^A-Z]", "");
+        String prefix = alpha.isEmpty() ? "EVNT"
+            : alpha.length() >= 4 ? alpha.substring(0, 4)
+            : (alpha + "XXXX").substring(0, 4);
+        String idHex = id.toString().replace("-", "").toUpperCase();
+        return prefix + "-" + idHex.substring(0, 4);
     }
 
 }

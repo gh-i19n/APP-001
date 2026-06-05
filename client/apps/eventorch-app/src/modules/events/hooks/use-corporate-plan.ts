@@ -361,3 +361,22 @@ export function useRegenerateBigIdeaSectionMutation(planId?: string) {
     },
   );
 }
+
+export function useApproveBigIdeaMutation(planId?: string, eventId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service) => service.approveBigIdea(planId!),
+    {
+      onSuccess: (approved) => {
+        if (planId && approved) {
+          queryClient.setQueryData(queryKeyRegistry.corporate.bigIdea(planId), approved);
+        }
+        if (eventId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+          });
+        }
+      },
+    },
+  );
+}

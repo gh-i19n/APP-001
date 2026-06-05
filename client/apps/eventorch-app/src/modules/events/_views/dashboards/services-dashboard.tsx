@@ -16,7 +16,7 @@ import {
   TableRow,
 } from '@eventorch/ui/components/table';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   useAddPlanningDependencyMutation,
@@ -275,11 +275,14 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   const planId = snapshot?.overview.planId;
   const approved = snapshot?.overview.status === 'PLANNING_APPROVED';
 
+  const searchParams = useSearchParams();
   const [filter, setFilter] = useState<ServiceFilter>('all');
   // Track the selection by id and re-derive the service from the live snapshot data, so an edit
   // saved in the drawer is reflected immediately on refetch (storing the object by value would
   // leave the read-only view stale until the drawer is reopened).
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => searchParams.get('service'),
+  );
   const selected = selectedId
     ? (data.services.find((service) => service.id === selectedId) ?? null)
     : null;

@@ -68,8 +68,8 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}")
-    public ResponseEntity<ApiResponse<EventResponse>> getById(@PathVariable UUID eventId) {
-        Event event = eventService.findEventById(eventId);
+    public ResponseEntity<ApiResponse<EventResponse>> getById(@PathVariable String eventId) {
+        Event event = eventService.findEventByIdOrSlug(eventId);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 

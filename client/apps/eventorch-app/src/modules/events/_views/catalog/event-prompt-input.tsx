@@ -85,7 +85,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
 
       reportPhase("finalizing");
       reportPhase("done");
-      router.push(`/events/${event.id}/planning`);
+      router.push(`/events/${event.slug ?? event.id}/planning`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to generate plan");
       setIsGenerating(false);

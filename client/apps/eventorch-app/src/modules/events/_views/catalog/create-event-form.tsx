@@ -55,7 +55,7 @@ export function CreateEventFormView() {
               err instanceof Error ? err.message : "Failed to create event.",
           }),
         onSuccess: (data) => {
-          router.push(`/events/${data.id}/planning`);
+          router.push(`/events/${data.slug ?? data.id}/planning`);
         },
       },
     );

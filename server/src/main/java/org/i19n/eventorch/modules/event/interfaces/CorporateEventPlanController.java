@@ -2,10 +2,12 @@ package org.i19n.eventorch.modules.event.interfaces;
 
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporateEventNormalizationService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
@@ -35,6 +37,7 @@ public class CorporateEventPlanController {
     private final CorporateEventNormalizationService normalizationService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final BigIdeaGenerationService bigIdeaGenerationService;
+    private final EventService eventService;
 
     @Operation(summary = "Get generated Planning Phase plan")
     @GetMapping("/{planId}")
@@ -78,13 +81,14 @@ public class CorporateEventPlanController {
             dashboardSnapshotService.getByPlanId(planId)));
     }
 
-    @Operation(summary = "Get Planning Phase dashboard snapshot for an event")
+    @Operation(summary = "Get Planning Phase dashboard snapshot for an event (UUID or slug)")
     @GetMapping("/events/{eventId}/dashboard-snapshot")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshotByEvent(
-        @PathVariable UUID eventId
+        @PathVariable String eventId
     ) {
+        Event event = eventService.findEventByIdOrSlug(eventId);
         return ResponseEntity.ok(ApiResponse.success(
-            dashboardSnapshotService.getByEventId(eventId)));
+            dashboardSnapshotService.getByEventId(event.getId())));
     }
 
     @Operation(summary = "Return missing field report with detection")
@@ -274,5 +278,14 @@ public class CorporateEventPlanController {
     ) {
         BigIdea updated = bigIdeaGenerationService.regenerateSection(planId, sectionKey);
         return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(updated)));
+    }
+
+    @Operation(summary = "Approve the Big Idea blueprint — advances it to APPROVED status")
+    @PostMapping("/{planId}/big-idea/approve")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> approveBigIdea(
+        @PathVariable UUID planId
+    ) {
+        BigIdea approved = bigIdeaGenerationService.approveBigIdea(planId);
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(approved)));
     }
 }

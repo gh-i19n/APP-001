@@ -13,6 +13,7 @@ import {
   useBigIdea,
   useGenerateBigIdeaMutation,
   useRegenerateBigIdeaSectionMutation,
+  useApproveBigIdeaMutation,
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan';
 
@@ -96,56 +97,51 @@ function CollapsibleSection({
   return (
     <div className="border-t border-rule">
       {/* header row */}
-      <div className="flex items-center">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex-1 flex items-center justify-between px-6 py-3.5 text-left hover:bg-paper-2 transition-colors"
-        >
-          <span className="text-[12px] font-medium tracking-[0.1em] uppercase text-ink-4">
-            {title}
-          </span>
-          <Icon
-            name={open ? 'ChevronUp' : 'ChevronRight'}
-            size={14}
-            className="text-ink-4"
-          />
-        </button>
-
-        {sectionKey && planId && (
-          <button
-            type="button"
-            title="Regenerate this section"
-            disabled={isPending}
-            onClick={(e) => {
-              e.stopPropagation();
-              regenMutation.mutate(sectionKey);
-            }}
-            className={[
-              'flex items-center gap-1.5 px-3 py-1.5 mr-3 rounded-md text-[11px] font-medium transition-colors',
-              isPending
-                ? 'text-ink-4 cursor-not-allowed'
-                : isError
-                  ? 'text-danger hover:bg-danger/8'
-                  : 'text-ink-4 hover:text-ink hover:bg-paper-3',
-            ].join(' ')}
-          >
-            {isPending ? (
-              <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-            ) : isError ? (
-              <Icon name="AlertTriangle" size={12} />
-            ) : (
-              <Icon name="RefreshCw" size={12} />
-            )}
-            {isPending ? 'Regenerating…' : isError ? 'Failed — retry' : 'Regenerate'}
-          </button>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-6 py-3.5 text-left hover:bg-paper-2 transition-colors"
+      >
+        <span className="text-[12px] font-medium tracking-[0.1em] uppercase text-ink-4">
+          {title}
+        </span>
+        <Icon
+          name={open ? 'ChevronUp' : 'ChevronRight'}
+          size={14}
+          className="text-ink-4"
+        />
+      </button>
 
       {/* body */}
       {open && (
         <div className={`px-6 pb-5 ${isPending ? 'opacity-50 pointer-events-none' : ''}`}>
           {children}
+          {sectionKey && planId && (
+            <div className="mt-4 pt-3.5 border-t border-rule">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => regenMutation.mutate(sectionKey)}
+                className={[
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11px] font-medium transition-colors',
+                  isPending
+                    ? 'text-ink-4 cursor-not-allowed'
+                    : isError
+                      ? 'text-danger hover:bg-danger/8'
+                      : 'text-ink-4 hover:text-ink hover:bg-paper-3',
+                ].join(' ')}
+              >
+                {isPending ? (
+                  <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                ) : isError ? (
+                  <Icon name="AlertTriangle" size={12} />
+                ) : (
+                  <Icon name="RefreshCw" size={12} />
+                )}
+                {isPending ? 'Regenerating…' : isError ? 'Failed — retry' : 'Regenerate section'}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -564,9 +560,13 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
 function BigIdeaBlueprintCard({
   bigIdea,
   planId,
+  onRegenerate,
+  isRegenerating,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
+  readonly onRegenerate?: () => void;
+  readonly isRegenerating?: boolean;
 }) {
   return (
     <div className="mt-5 border border-rule rounded-xl overflow-hidden">
@@ -577,6 +577,23 @@ function BigIdeaBlueprintCard({
       <ApplicationGuideSection bigIdea={bigIdea} planId={planId} />
       <VisualDirectionSection bigIdea={bigIdea} planId={planId} />
       <AiMetadataSection bigIdea={bigIdea} />
+      {onRegenerate ? (
+        <div className="flex items-center gap-3 px-6 py-4 border-t border-rule bg-paper-2">
+          <button
+            type="button"
+            disabled={!planId || isRegenerating}
+            onClick={onRegenerate}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-ink-4 hover:text-ink hover:bg-paper-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isRegenerating ? (
+              <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <Icon name="RefreshCw" size={12} />
+            )}
+            {isRegenerating ? 'Regenerating…' : 'Regenerate Blueprint'}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -591,6 +608,7 @@ export function BigIdeaSection() {
 
   const bigIdeaQuery = useBigIdea(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
+  const approveMutation = useApproveBigIdeaMutation(planId, eventId);
   const [error, setError] = useState<string | null>(null);
 
   const bigIdea = bigIdeaQuery.data;
@@ -601,6 +619,13 @@ export function BigIdeaSection() {
     setError(null);
     generateMutation.mutate(undefined, {
       onError: () => setError('Failed to generate the Big Idea. Check AI configuration.'),
+    });
+  }
+
+  function handleApprove() {
+    setError(null);
+    approveMutation.mutate(undefined, {
+      onError: () => setError('Failed to approve the Big Idea.'),
     });
   }
 
@@ -628,6 +653,7 @@ export function BigIdeaSection() {
 
   const hasBlueprintContent = !!(bigIdea?.bigIdea || bigIdea?.businessObjective || bigIdea?.theme);
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent;
+  const isApproved = bigIdea?.status === 'APPROVED';
 
   if (!bigIdea || !hasBlueprintContent) {
     return (
@@ -676,22 +702,38 @@ export function BigIdeaSection() {
 
   return (
     <div className="flex flex-col gap-3">
-      <BigIdeaBlueprintCard bigIdea={bigIdea} planId={planId} />
-      <div className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!planId || isGenerating}
-          onClick={handleGenerate}
-        >
-          <Icon name="RefreshCw" size={13} />
-          Regenerate Blueprint
-        </Button>
-        {error ? (
-          <p className="text-[12px] text-danger m-0">{error}</p>
-        ) : null}
-      </div>
+      <BigIdeaBlueprintCard
+        bigIdea={bigIdea}
+        planId={planId}
+        onRegenerate={handleGenerate}
+        isRegenerating={isGenerating}
+      />
+      {!isApproved ? (
+        <div className="flex items-center justify-between p-4 rounded-lg bg-accent-tint border border-accent/20">
+          <div>
+            <div className="text-[12.5px] font-medium text-ink">Approve The Big Idea</div>
+            <p className="text-[12px] text-ink-3 m-0 mt-0.5">
+              Approving advances this blueprint to approved status — required before the plan can move to coordination.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={!planId || approveMutation.isPending}
+            onClick={handleApprove}
+          >
+            <Icon name="Check" size={13} />
+            {approveMutation.isPending ? 'Approving…' : 'Approve Blueprint'}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-[12.5px]">
+          <Icon name="Check" size={14} />
+          Big Idea Blueprint approved — plan readiness check satisfied.
+        </div>
+      )}
+      {error ? <p className="text-[12px] text-danger m-0">{error}</p> : null}
     </div>
   );
 }

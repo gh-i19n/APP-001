@@ -152,18 +152,11 @@ export function DesignShell({
             onSelect={(id) => {
               const ev = (eventList?.content ?? []).find((e) => e.id === id);
               if (ev) {
-                router.push(getEventLifecyclePath(ev.id, ev.status ?? "PLANNING"));
+                router.push(getEventLifecyclePath(ev.id, ev.status ?? "PLANNING", ev.slug));
               }
             }}
             sublabel={eventName}
           />
-          <button
-            aria-label="Search"
-            className="grid place-items-center w-8 h-8 rounded-[5px] bg-eo-card border border-rule text-ink-3 hover:bg-paper-2 hover:text-ink transition-[background,color] duration-160"
-            type="button"
-          >
-            <Icon name="Search" size={14} />
-          </button>
           <ThemeSwitcher className="size-8 rounded-[5px]" />
           <UserMenu email={userEmail} name={owner} onLogout={logout} />
         </div>
@@ -180,14 +173,14 @@ export function DesignShell({
             </span>
             <span>{eventCode}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
-            <span className="text-ink-5 font-sans text-[9.5px] uppercase tracking-[0.08em]">
-              Section
+          {designData?.event.createdByName ? (
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
+              <span className="text-ink-5 font-sans text-[9.5px] uppercase tracking-[0.08em]">
+                Created by
+              </span>
+              <span>{designData.event.createdByName}</span>
             </span>
-            <span>
-              {activeSection.num} - {activeSection.label}
-            </span>
-          </span>
+          ) : null}
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
             <span className="text-ink-5 font-sans text-[9.5px] uppercase tracking-[0.08em]">
               Status
@@ -196,18 +189,23 @@ export function DesignShell({
               {isFetching
                 ? "Refreshing"
                 : isError
-                  ? "Snapshot unavailable"
+                  ? "Unavailable"
                   : isEmpty
                     ? "No event selected"
-                    : "Live snapshot"}
+                    : "Live"}
             </span>
           </span>
         </div>
         {designData && designData.event.dates ? (
-          <div className="inline-flex items-center gap-1.5 ml-auto h-7.5 px-2.5 rounded-[5px] bg-eo-card border border-rule text-ink-4 text-[12px]">
+          <div className={`inline-flex items-center gap-1.5 ml-auto h-7.5 px-2.5 rounded-[5px] border text-[12px] ${
+            designData.event.isDatePast
+              ? "bg-danger/8 border-danger/20 text-danger"
+              : "bg-eo-card border-rule text-ink-4"
+          }`}>
             <Icon name="Calendar" size={12} />
-            <span className="text-ink text-[12px]">
+            <span className="text-[12px]">
               {designData.event.dates}
+              {designData.event.isDatePast ? " · Past" : ""}
             </span>
           </div>
         ) : null}

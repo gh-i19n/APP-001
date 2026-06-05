@@ -26,8 +26,11 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemReposi
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.WorkstreamRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
+import org.i19n.eventorch.modules.organization.domain.model.User;
+import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -50,6 +53,7 @@ public class PlanningDashboardSnapshotService {
     private final PlannerAssumptionRepository assumptionRepository;
     private final CorporatePlanGenerationService planGenerationService;
     private final EventRepository eventRepository;
+    private final UserRepository userRepository;
     private final ProgressCalculator progressCalculator;
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final DependencyGraphValidator dependencyGraphValidator;
@@ -87,15 +91,21 @@ public class PlanningDashboardSnapshotService {
 
         DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
+        boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
             planReadinessEvaluator.evaluate(plan, generatedPlan, services, dependencies, risks,
-                graphValidation.valid(), graphValidation.issues(), planProgressPercent);
+                graphValidation.valid(), graphValidation.issues(), planProgressPercent, bigIdeaApproved);
         boolean canApprove = planReadinessEvaluator.canApprove(doneItems);
+
+        String createdByName = resolveCreatorName(event);
 
         return new PlanningDashboardSnapshotResponse(
             new PlanningDashboardSnapshotResponse.PlanOverview(
                 plan.getId(),
                 eventId,
+                event != null ? event.getSlug() : null,
+                event != null ? event.getEventCode() : null,
+                createdByName,
                 plan.getBriefId(),
                 plan.getEventName(),
                 plan.getCategory(),
@@ -191,6 +201,23 @@ public class PlanningDashboardSnapshotService {
     private UUID safeUuid(String value) {
         try { return UUID.fromString(value); }
         catch (IllegalArgumentException e) { return null; }
+    }
+
+    private boolean isBigIdeaApproved(String bigIdeaJson) {
+        if (bigIdeaJson == null || bigIdeaJson.isBlank()) return false;
+        try {
+            JsonNode node = objectMapper.readTree(bigIdeaJson);
+            return "APPROVED".equals(node.path("status").asText());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String resolveCreatorName(Event event) {
+        if (event == null || event.getCreatedBy() == null) return null;
+        return userRepository.findById(event.getCreatedBy())
+            .map(user -> user.getFirstName() + " " + user.getLastName())
+            .orElse(null);
     }
 
     /** Index the corporate catalog by slug, tolerating absence so non-corporate or

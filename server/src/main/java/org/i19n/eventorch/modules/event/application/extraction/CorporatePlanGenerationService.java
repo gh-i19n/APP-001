@@ -144,8 +144,9 @@ public class CorporatePlanGenerationService {
         var graph = dependencyGraphValidator.validate(dependencies);
         Integer progress = progressCalculator.planProgress(workstreams, services);
 
+        boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         var doneItems = planReadinessEvaluator.evaluate(plan, generatedPlan, services, dependencies,
-            risks, graph.valid(), graph.issues(), progress);
+            risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
         if (!planReadinessEvaluator.canApprove(doneItems)) {
             throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(doneItems));
         }
@@ -757,5 +758,11 @@ public class CorporatePlanGenerationService {
             return objectMapper.readValue(json,
                 objectMapper.getTypeFactory().constructCollectionType(List.class, elementClass));
         } catch (Exception e) { return List.of(); }
+    }
+
+    private static boolean isBigIdeaApproved(String bigIdeaJson) {
+        if (bigIdeaJson == null || bigIdeaJson.isBlank()) return false;
+        return bigIdeaJson.contains("\"status\":\"APPROVED\"")
+            || bigIdeaJson.contains("\"status\": \"APPROVED\"");
     }
 }

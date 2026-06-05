@@ -55,4 +55,6 @@ export {
   LayoutDashboard,
   GripVertical,
   Palette,
+  ExternalLink,
+  Filter,
 } from 'lucide-react';

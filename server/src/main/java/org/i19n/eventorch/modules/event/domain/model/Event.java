@@ -90,6 +90,12 @@ public class Event extends TenantAwareEntity {
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
+    @Column(nullable = false, length = 150)
+    private String slug;
+
+    @Column(name = "event_code", nullable = false, length = 14)
+    private String eventCode;
+
     @Version
     private Long version;
 
@@ -125,7 +131,11 @@ public class Event extends TenantAwareEntity {
         if (rawText != null && !rawText.isBlank()) {
             this.brief = EventBrief.fromRawText(rawText);
         }
-        if (eventName != null && !eventName.isBlank()) this.name = eventName.trim();
+        if (eventName != null && !eventName.isBlank()) {
+            this.name = eventName.trim();
+            this.slug = generateSlug(this.name, this.getId());
+            this.eventCode = generateEventCode(this.name, this.getId());
+        }
         if (eventType != null) this.eventType = eventType;
         if (startDate != null) this.startDate = startDate;
         if (endDate != null) this.endDate = endDate;
@@ -162,6 +172,28 @@ public class Event extends TenantAwareEntity {
                     "Service schedule end (" + scheduleEnd + ") must be within event dates (" + range + ").");
             }
         }
+    }
+
+    private static String generateSlug(String name, UUID id) {
+        String base = name.toLowerCase()
+            .replaceAll("[^a-z0-9\\s-]", "")
+            .trim()
+            .replaceAll("\\s+", "-")
+            .replaceAll("-+", "-")
+            .replaceAll("^-|-$", "");
+        if (base.isEmpty()) base = "event";
+        if (base.length() > 80) base = base.substring(0, 80).replaceAll("-$", "");
+        String suffix = id.toString().replace("-", "").substring(0, 6).toLowerCase();
+        return base + "-" + suffix;
+    }
+
+    private static String generateEventCode(String name, UUID id) {
+        String alpha = name.toUpperCase().replaceAll("[^A-Z]", "");
+        String prefix = alpha.isEmpty() ? "EVNT"
+            : alpha.length() >= 4 ? alpha.substring(0, 4)
+            : (alpha + "XXXX").substring(0, 4);
+        String idHex = id.toString().replace("-", "").toUpperCase();
+        return prefix + "-" + idHex.substring(0, 4);
     }
 
 }

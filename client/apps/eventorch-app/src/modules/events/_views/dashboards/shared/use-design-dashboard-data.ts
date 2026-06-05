@@ -250,8 +250,14 @@ function buildData(
       client: blueprint?.organizer && !blueprint.fallbackFields.includes('organizer')
         ? blueprint.organizer
         : categoryLabel,
-      code: snapshot.overview.eventId?.slice(0, 8).toUpperCase()
+      code: snapshot.overview.eventCode
+        ?? snapshot.overview.eventId?.slice(0, 8).toUpperCase()
         ?? snapshot.overview.planId.slice(0, 8).toUpperCase(),
+      slug: snapshot.overview.eventSlug ?? null,
+      createdByName: snapshot.overview.createdByName ?? null,
+      isDatePast: snapshot.overview.startDate
+        ? new Date(snapshot.overview.startDate + 'T00:00:00Z') < new Date()
+        : false,
       venue: buildVenueDisplay(snapshot.overview.venueName, snapshot.overview.venueAddress)
         ?? (blueprint?.venue && !blueprint.fallbackFields.includes('venue') ? blueprint.venue : null),
       venueAddress: snapshot.overview.venueAddress

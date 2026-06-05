@@ -29,8 +29,8 @@ describe('OpenItemsPanel', () => {
       {
         name: 'response_mf1',
         label: 'Answer for Expected attendance?',
-        type: 'text',
-        placeholder: 'Enter resolution details',
+        type: 'number',
+        placeholder: 'Enter expected number',
       },
     ]);
   });
@@ -62,6 +62,9 @@ describe('OpenItemsPanel', () => {
         onAddService={() => {}}
       />,
     );
+    // two-step flow: open the resolve form first
+    const resolveButtons = screen.getAllByRole('button', { name: /^resolve$/i });
+    fireEvent.click(resolveButtons[0]);
     fireEvent.change(screen.getByLabelText('Answer for Expected attendance?'), {
       target: { value: '250' },
     });
@@ -86,6 +89,9 @@ describe('OpenItemsPanel', () => {
         onAddService={() => {}}
       />,
     );
+    // open the resolve form for the second item
+    const resolveButtons = screen.getAllByRole('button', { name: /^resolve$/i });
+    fireEvent.click(resolveButtons[1]);
     fireEvent.change(screen.getByLabelText('Answer for Why does AV depend on Venue?'), {
       target: { value: 'Power + rigging' },
     });

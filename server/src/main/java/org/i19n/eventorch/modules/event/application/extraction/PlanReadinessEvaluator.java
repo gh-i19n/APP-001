@@ -26,7 +26,8 @@ public class PlanReadinessEvaluator {
         List<RiskItem> risks,
         boolean graphValid,
         List<String> graphIssues,
-        Integer planProgressPercent
+        Integer planProgressPercent,
+        boolean bigIdeaApproved
     ) {
         boolean hasGeneratedPlan = generatedPlan != null;
         List<ServiceRequirement> criticalServices = services.stream()
@@ -44,6 +45,8 @@ public class PlanReadinessEvaluator {
             .filter(risk -> risk.getImpact() == Priority.HIGH || risk.getImpact() == Priority.CRITICAL)
             .allMatch(risk -> risk.getMitigation() != null && !risk.getMitigation().isBlank());
         int progress = planProgressPercent != null ? planProgressPercent : 0;
+
+        boolean hasBigIdeaJson = plan.getBigIdeaJson() != null && !plan.getBigIdeaJson().isBlank();
 
         return List.of(
             item("PLAN_GENERATED", "Plan generated", hasGeneratedPlan,
@@ -66,6 +69,13 @@ public class PlanReadinessEvaluator {
             item("SEVERE_RISKS_MITIGATED", "Severe risks mitigated", severeRisksMitigated,
                 severeRisksMitigated ? "High and critical planning risks have mitigations."
                     : "Add mitigations for high and critical planning risks."),
+            item("BIG_IDEA_APPROVED", "The Big Idea approved",
+                bigIdeaApproved,
+                bigIdeaApproved
+                    ? "The Big Idea blueprint has been reviewed and approved."
+                    : hasBigIdeaJson
+                        ? "The Big Idea blueprint is generated but not yet approved. Review and approve it before advancing."
+                        : "Generate and approve the Big Idea blueprint before advancing to coordination."),
             item("PLANNING_PROGRESS_THRESHOLD", "Planning progress threshold met",
                 progress >= PLANNING_APPROVAL_THRESHOLD,
                 "Planning progress is " + progress + "%. Target is "

@@ -584,6 +584,9 @@ export interface ResolvePlanningIssueResult {
 export interface PlanningSnapshotOverview {
   readonly planId: string;
   readonly eventId: string | null;
+  readonly eventSlug: string | null;
+  readonly eventCode: string | null;
+  readonly createdByName: string | null;
   readonly briefId: string;
   readonly eventName: string | null;
   readonly category: string;

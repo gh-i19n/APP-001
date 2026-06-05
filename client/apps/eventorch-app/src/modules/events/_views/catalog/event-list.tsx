@@ -236,6 +236,7 @@ export function EventListView() {
                               href={getEventLifecyclePath(
                                 item.id,
                                 item.status ?? "PLANNING",
+                                item.slug,
                               )}
                             >
                               {item.name}

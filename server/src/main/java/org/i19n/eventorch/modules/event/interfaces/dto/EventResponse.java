@@ -12,6 +12,8 @@ import java.util.UUID;
 
 public record EventResponse(
     UUID id,
+    String slug,
+    String eventCode,
     String name,
     String description,
     String briefRawText,
@@ -38,6 +40,8 @@ public record EventResponse(
     public static EventResponse from(Event event) {
         return new EventResponse(
             event.getId(),
+            event.getSlug(),
+            event.getEventCode(),
             event.getName(),
             event.getDescription(),
             event.getBrief() == null ? null : event.getBrief().getRawText(),

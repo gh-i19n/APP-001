@@ -23,6 +23,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -950,6 +951,20 @@ export function PlanningGraph({
   // A node selected in one arrangement may sit somewhere unrelated in the next;
   // reset selection so the inspector + emphasis stay coherent.
   useEffect(() => setSelectedServiceId(null), [arrangement]);
+
+  // Auto-select a node when arriving via ?node=<serviceCode> deep-link.
+  const searchParams = useSearchParams();
+  const deepLinkCode = searchParams?.get('node') ?? null;
+  const deepLinkApplied = useRef(false);
+  useEffect(() => {
+    if (deepLinkApplied.current || !deepLinkCode || !snapshotQuery.data) return;
+    const lookup = buildServiceLookup(snapshotQuery.data.serviceGraph.nodes);
+    const id = lookup.get(deepLinkCode);
+    if (id) {
+      setSelectedServiceId(id);
+      deepLinkApplied.current = true;
+    }
+  }, [deepLinkCode, snapshotQuery.data]);
 
   const snapshot = snapshotQuery.data;
 

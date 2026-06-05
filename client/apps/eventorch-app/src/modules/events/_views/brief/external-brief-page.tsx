@@ -126,7 +126,7 @@ export function ExternalBriefPage() {
 
       setPhase("generating");
       await generatePlan.mutateAsync(classification.planId ?? createdBrief.id);
-      router.push(`/events/${event.id}/planning`);
+      router.push(`/events/${event.slug ?? event.id}/planning`);
     } catch (generationError) {
       setError(
         generationError instanceof Error

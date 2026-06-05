@@ -370,6 +370,14 @@ export class CorporateEventPlanService {
     );
     return unwrap(response?.data, "Unable to regenerate section.");
   }
+
+  async approveBigIdea(planId: string): Promise<EventBigIdea> {
+    const response = await this.http.post<ApiResponse<EventBigIdea>>(
+      `/api/v1/planning/plans/${planId}/big-idea/approve`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to approve Big Idea.");
+  }
 }
 
 function toServiceRequirementStatus(

@@ -11,4 +11,7 @@ public interface EventRepository extends JpaRepository<Event, UUID>, JpaSpecific
 
     /** Tenant-scoped fetch by composite key — used for GET / PUT / DELETE / PATCH. */
     Optional<Event> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    /** Tenant-scoped slug lookup — used when URL param is a slug rather than a UUID. */
+    Optional<Event> findBySlugAndOrganizationId(String slug, UUID organizationId);
 }

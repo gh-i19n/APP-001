@@ -22,6 +22,9 @@ export interface EventorchEventSummary {
   readonly name: string;
   readonly client: string;
   readonly code: string;
+  readonly slug: string | null;
+  readonly createdByName: string | null;
+  readonly isDatePast: boolean;
   readonly venue: string | null;
   readonly venueAddress: string | null;
   readonly dates: string | null;

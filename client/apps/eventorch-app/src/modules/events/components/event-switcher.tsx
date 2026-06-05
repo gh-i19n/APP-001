@@ -54,7 +54,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
     : `${blueprint.dateRange} · ${blueprint.totalServices} services`;
 
   const switchEvent = (event: EventApiListItem) => {
-    router.push(getEventLifecyclePath(event.id, event.status));
+    router.push(getEventLifecyclePath(event.id, event.status, event.slug));
   };
 
   return (

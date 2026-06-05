@@ -92,6 +92,8 @@ export interface PaginatedResponse<TItem> {
 
 export interface EventApiListItem {
   readonly id: string;
+  readonly slug: string | null;
+  readonly eventCode: string | null;
   readonly name: string | null;
   readonly eventType: EventType | null;
   readonly status: EventStatus | null;

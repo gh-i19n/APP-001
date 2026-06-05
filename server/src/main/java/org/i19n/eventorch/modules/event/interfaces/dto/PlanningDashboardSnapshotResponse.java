@@ -33,6 +33,9 @@ public record PlanningDashboardSnapshotResponse(
     public record PlanOverview(
         UUID planId,
         UUID eventId,
+        String eventSlug,
+        String eventCode,
+        String createdByName,
         UUID briefId,
         String eventName,
         String category,

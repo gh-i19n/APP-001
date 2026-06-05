@@ -14,6 +14,8 @@ import java.util.UUID;
  */
 public record EventListResponse(
     UUID id,
+    String slug,
+    String eventCode,
     String name,
     EventType eventType,
     EventStatus status,
@@ -29,6 +31,8 @@ public record EventListResponse(
     public static EventListResponse from(Event event) {
         return new EventListResponse(
             event.getId(),
+            event.getSlug(),
+            event.getEventCode(),
             event.getName(),
             event.getEventType(),
             event.getStatus(),

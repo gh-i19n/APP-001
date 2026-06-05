@@ -243,6 +243,33 @@ public class BigIdeaGenerationService {
         }
     }
 
+    @Transactional
+    public BigIdea approveBigIdea(UUID planId) {
+        BigIdea existing = getBigIdea(planId);
+        if (existing == null) {
+            throw new NoSuchElementException("No Big Idea found for plan: " + planId);
+        }
+        BigIdea approved = new BigIdea(
+            "APPROVED", existing.version(), existing.generatedAt(), existing.lockedSections(),
+            existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+            existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+            existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+            existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+            existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+            existing.audienceTransformation(), existing.experiencePrinciples(),
+            existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+        );
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        try {
+            plan.setBigIdeaJson(objectMapper.writeValueAsString(approved));
+            planRepository.save(plan);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to persist Big Idea approval", e);
+        }
+        return approved;
+    }
+
     private CorporateEventAIPort.BigIdeaPrompt buildPrompt(
             CorporateEventPlan plan, CorporateEventNormalization norm) {
         String eventName = null;

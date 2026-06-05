@@ -3,6 +3,7 @@
 import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
 import { Button } from '@eventorch/ui/components/button';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { getApiErrorMessage } from '@/lib/tools/api-error-message';
 import { DesignShell } from './shared/design-shell';
@@ -61,14 +62,20 @@ function computeDayCount(dateRange: string | null): string | null {
 function EventMeta({ data }: { readonly data: EventorchData }) {
   const dayCount = computeDayCount(data.event.dates);
   const meta = [
-    { label: 'Venue', value: data.event.venue ?? 'Not captured', sub: data.event.venue ? (data.event.venueAddress ?? 'Not in brief') : 'Not in brief' },
-    { label: 'Dates', value: data.event.dates ?? 'Not captured', sub: dayCount ?? (data.event.dates ? null : 'No dates set') },
+    { label: 'Venue', value: data.event.venue ?? 'Not captured', sub: data.event.venue ? (data.event.venueAddress ?? 'Not in brief') : 'Not in brief', isPast: false },
     {
-      label: 'Delegates',
-      value: data.event.attendees === null ? 'Not captured' : String(data.event.attendees),
-      sub: data.event.attendees !== null ? 'Audience' : 'Not specified',
+      label: 'Dates',
+      value: data.event.dates ?? 'Not captured',
+      sub: dayCount ?? (data.event.dates ? null : 'No dates set'),
+      isPast: data.event.isDatePast,
     },
-    { label: 'Budget', value: data.event.budgetLabel ?? 'Not captured', sub: data.event.budgetLabel ? 'Planning budget' : 'Not specified' },
+    {
+      label: 'Audience',
+      value: data.event.attendees === null ? 'Not captured' : String(data.event.attendees),
+      sub: data.event.attendees !== null ? 'Expected attendance' : 'Not specified',
+      isPast: false,
+    },
+    { label: 'Budget', value: data.event.budgetLabel ?? 'Not captured', sub: data.event.budgetLabel ? 'Planning budget' : 'Not specified', isPast: false },
   ];
 
   return (
@@ -76,7 +83,10 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
       {meta.map((item) => (
         <div key={item.label}>
           <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">{item.label}</div>
-          <div className="font-serif text-[18px] text-ink">{item.value}</div>
+          <div className={`font-serif text-[18px] ${item.isPast ? 'text-danger' : 'text-ink'}`}>
+            {item.value}
+            {item.isPast ? <span className="ml-2 text-[11px] font-sans font-medium bg-danger/10 text-danger px-1.5 py-0.5 rounded-full">Past</span> : null}
+          </div>
           {item.sub ? <div className="text-ink-4 text-[12px] mt-0.5">{item.sub}</div> : null}
         </div>
       ))}
@@ -86,16 +96,15 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
 
 function Objectives({ data }: { readonly data: EventorchData }) {
   if (data.objectives.length === 0) {
-    return <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">No objectives are present in the server snapshot.</p>;
+    return <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">No objectives are present in the current plan.</p>;
   }
 
   return (
     <ol className="grid border-t border-b border-rule m-0 p-0">
       {data.objectives.map((objective, index) => (
-        <li className="grid grid-cols-[54px_minmax(0,1fr)_minmax(150px,0.34fr)] gap-[18px] items-start py-4 border-t border-rule first:border-t-0" key={`${objective.text}-${index}`}>
+        <li className="grid grid-cols-[54px_minmax(0,1fr)] gap-[18px] items-start py-4 border-t border-rule first:border-t-0" key={`${objective.text}-${index}`}>
           <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">1.{index + 1}</span>
           <span className="text-[15px] leading-[1.5] text-ink-2">{objective.text}</span>
-          <span className="font-serif text-[15px] text-accent text-right">{objective.metric ?? 'Snapshot'}</span>
         </li>
       ))}
     </ol>
@@ -361,6 +370,39 @@ function ApprovePlanControl() {
   );
 }
 
+
+function RiskSignalsPanel({ data }: { readonly data: EventorchData }) {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+
+  if (!data.risks.length) return null;
+
+  return (
+    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden mb-[22px]">
+      <div className="px-5 py-3 border-b border-rule">
+        <h3 className="text-[11px] font-medium tracking-[0.14em] uppercase text-ink-4 m-0">Risk signals</h3>
+      </div>
+      <div className="divide-y divide-rule">
+        {data.risks.slice(0, 5).map((risk) => (
+          <div key={risk.code} className="flex items-start gap-3 px-5 py-3.5">
+            <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[7px] rounded-full ${risk.level === 'crit' ? 'bg-warn' : 'bg-accent'}`} />
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] leading-[1.5] text-ink-2 m-0">{risk.note}</p>
+            </div>
+            <Link
+              href={eventId ? `/events/${eventId}/execution` : '#'}
+              className="flex-shrink-0 text-[11px] text-ink-4 hover:text-accent transition-colors"
+              title="View risk in graph"
+            >
+              <Icon name="ExternalLink" size={12} />
+            </Link>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function EventorchPlanDashboard() {
   return (
     <DesignShell active="plan">
@@ -376,17 +418,17 @@ export function EventorchPlanDashboard() {
           <>
             <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
-                <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Plan - live server snapshot</span>
+                <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Understanding of the brief</span>
                 <span className="flex-1 h-[1px] bg-rule" />
                 <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{data.event.code}</span>
               </div>
-              <h1 className="font-serif text-[52px] font-normal tracking-[-0.02em] leading-[1.05] text-ink mb-3 text-balance m-0">
-                {data.event.name} <em className="text-accent italic">{data.event.classification}</em>
+              <h1 className={`font-serif text-[52px] font-normal tracking-[-0.02em] leading-[1.05] mb-3 text-balance m-0 ${data.event.isDatePast ? 'text-danger' : 'text-ink'}`}>
+                {data.event.name} <em className={`italic ${data.event.isDatePast ? 'text-danger/70' : 'text-accent'}`}>{data.event.classification}</em>
               </h1>
               <p className="font-serif text-[19px] leading-[1.55] text-ink-3 mb-8 max-w-[640px] text-pretty">
-                {data.services.length} services, {data.workstreams.length} workstreams,{' '}
-                {data.risks.length} risks, and {data.missingFields.length} open planning
-                fields are currently represented in the server planning snapshot.
+                {data.services.length} services across {data.workstreams.length} workstreams,{' '}
+                {data.risks.length} risk signal{data.risks.length !== 1 ? 's' : ''}, and {data.missingFields.length} open planning
+                field{data.missingFields.length !== 1 ? 's' : ''} are in the current plan.
               </p>
 
               <EventMeta data={data} />
@@ -398,8 +440,7 @@ export function EventorchPlanDashboard() {
 
               <Section num="02" title="Workstreams">
                 <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
-                  Workstream readiness is calculated from the services currently
-                  present in the server planning snapshot.
+                  Workstream readiness is calculated from the services currently in the plan.
                 </p>
                 <Workstreams data={data} onSelect={selectWorkstream} />
               </Section>
@@ -416,14 +457,21 @@ export function EventorchPlanDashboard() {
                 <OpenItems />
               </Section>
 
+              <Section num="05" title="Risk signals">
+                <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
+                  Active risk signals identified in the planning snapshot — each linked to the risk graph.
+                </p>
+                <RiskSignalsPanel data={data} />
+              </Section>
+
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
                 <div>
                   <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Final review</div>
                   <p className="text-inverse-ink font-serif text-[24px] italic tracking-[-0.01em] leading-[1.3] m-0 mt-2">
-                    The plan can move forward when the plan checklist is complete.
+                    The plan can move forward when the checklist is complete and The Big Idea is approved.
                   </p>
                   <div className="text-inverse-muted text-[13px] mt-2">
-                    Review open fields, service scope, dependency reasons, and risk mitigations.
+                    Review open fields, service scope, dependency reasons, risk mitigations, and approve The Big Idea.
                   </div>
                 </div>
                 <ApprovePlanControl />

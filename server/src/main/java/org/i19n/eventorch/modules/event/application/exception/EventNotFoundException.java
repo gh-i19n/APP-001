@@ -7,4 +7,8 @@ public class EventNotFoundException extends RuntimeException {
     public EventNotFoundException(UUID eventId) {
         super("Event not found: " + eventId);
     }
+
+    public EventNotFoundException(String message) {
+        super(message);
+    }
 }
