@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -35,10 +36,43 @@ public class BigIdeaGenerationService {
         CorporateEventNormalization norm = normalizationService.getNormalization(planId);
         CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm);
 
-        BigIdea bigIdea = aiPort.generateBigIdea(prompt);
-        if (bigIdea == null) {
+        BigIdea generated = aiPort.generateBigIdea(prompt);
+        if (generated == null) {
             throw new IllegalStateException("AI provider returned no Big Idea. Check configuration.");
         }
+        if (generated.bigIdea() == null && generated.businessObjective() == null && generated.theme() == null) {
+            throw new IllegalStateException(
+                "AI returned an empty Big Idea — all critical fields are null. " +
+                "Check that the event brief has sufficient content and the AI provider is responsive.");
+        }
+
+        BigIdea bigIdea = new BigIdea(
+            "GENERATED",
+            1,
+            Instant.now().toString(),
+            generated.lockedSections(),
+            generated.businessObjective(),
+            generated.businessContext(),
+            generated.strategicPriority(),
+            generated.primaryAudience(),
+            generated.currentAudienceState(),
+            generated.desiredAudienceState(),
+            generated.strategicTension(),
+            generated.audienceInsight(),
+            generated.singleMindedProposition(),
+            generated.bigIdea(),
+            generated.theme(),
+            generated.tagline(),
+            generated.keyMessage(),
+            generated.rationale(),
+            generated.organizationalRelevance(),
+            generated.distinctiveness(),
+            generated.audienceTransformation(),
+            generated.experiencePrinciples(),
+            generated.applicationGuide(),
+            generated.visualDirection(),
+            generated.aiMetadata()
+        );
 
         try {
             plan.setBigIdeaJson(objectMapper.writeValueAsString(bigIdea));
@@ -48,6 +82,151 @@ public class BigIdeaGenerationService {
         }
         planRepository.save(plan);
         return bigIdea;
+    }
+
+    @Transactional
+    public BigIdea regenerateSection(UUID planId, String sectionKey) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+
+        BigIdea existing = getBigIdea(planId);
+        if (existing == null) {
+            throw new IllegalStateException("No Big Idea found for plan: " + planId);
+        }
+
+        CorporateEventNormalization norm = normalizationService.getNormalization(planId);
+        CorporateEventAIPort.BigIdeaPrompt context = buildPrompt(plan, norm);
+
+        String existingJson;
+        try {
+            existingJson = objectMapper.writeValueAsString(existing);
+        } catch (Exception e) {
+            log.warn("Failed to serialise existing Big Idea for plan {}: {}", planId, e.getMessage());
+            existingJson = null;
+        }
+
+        CorporateEventAIPort.BigIdeaSectionPrompt sectionPrompt =
+            new CorporateEventAIPort.BigIdeaSectionPrompt(sectionKey, context, existingJson, null);
+
+        BigIdea partial = aiPort.regenerateBigIdeaSection(sectionPrompt);
+        if (partial == null) {
+            throw new IllegalStateException("AI provider returned no partial Big Idea for section: " + sectionKey);
+        }
+
+        BigIdea merged = mergeSection(existing, partial, sectionKey);
+        int newVersion = existing.version() != null ? existing.version() + 1 : 2;
+        BigIdea updated = new BigIdea(
+            merged.status(),
+            newVersion,
+            merged.generatedAt(),
+            merged.lockedSections(),
+            merged.businessObjective(),
+            merged.businessContext(),
+            merged.strategicPriority(),
+            merged.primaryAudience(),
+            merged.currentAudienceState(),
+            merged.desiredAudienceState(),
+            merged.strategicTension(),
+            merged.audienceInsight(),
+            merged.singleMindedProposition(),
+            merged.bigIdea(),
+            merged.theme(),
+            merged.tagline(),
+            merged.keyMessage(),
+            merged.rationale(),
+            merged.organizationalRelevance(),
+            merged.distinctiveness(),
+            merged.audienceTransformation(),
+            merged.experiencePrinciples(),
+            merged.applicationGuide(),
+            merged.visualDirection(),
+            merged.aiMetadata()
+        );
+
+        try {
+            plan.setBigIdeaJson(objectMapper.writeValueAsString(updated));
+        } catch (Exception e) {
+            log.warn("Failed to serialise updated Big Idea for plan {}: {}", planId, e.getMessage());
+            throw new IllegalStateException("Failed to store updated Big Idea.", e);
+        }
+        planRepository.save(plan);
+        return updated;
+    }
+
+    private BigIdea mergeSection(BigIdea existing, BigIdea partial, String sectionKey) {
+        return switch (sectionKey) {
+            case "strategic-foundation" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+                partial.strategicTension(), partial.audienceInsight(), partial.singleMindedProposition(),
+                existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+                existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+                existing.audienceTransformation(), existing.experiencePrinciples(),
+                existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+            );
+            case "big-idea" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+                existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+                partial.bigIdea(), partial.theme(), partial.tagline(), partial.keyMessage(),
+                existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+                existing.audienceTransformation(), existing.experiencePrinciples(),
+                existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+            );
+            case "rationale" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+                existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+                existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+                partial.rationale(), partial.organizationalRelevance(), partial.distinctiveness(),
+                existing.audienceTransformation(), existing.experiencePrinciples(),
+                existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+            );
+            case "audience" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                partial.primaryAudience(), partial.currentAudienceState(), partial.desiredAudienceState(),
+                existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+                existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+                existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+                partial.audienceTransformation(), existing.experiencePrinciples(),
+                existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+            );
+            case "experience-principles" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+                existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+                existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+                existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+                existing.audienceTransformation(), partial.experiencePrinciples(),
+                existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+            );
+            case "application-guide" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+                existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+                existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+                existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+                existing.audienceTransformation(), existing.experiencePrinciples(),
+                partial.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+            );
+            case "visual-direction" -> new BigIdea(
+                existing.status(), existing.version(), existing.generatedAt(), existing.lockedSections(),
+                existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+                existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+                existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+                existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+                existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+                existing.audienceTransformation(), existing.experiencePrinciples(),
+                existing.applicationGuide(), partial.visualDirection(), existing.aiMetadata()
+            );
+            default -> throw new IllegalArgumentException("Unknown section key: " + sectionKey);
+        };
     }
 
     public BigIdea getBigIdea(UUID planId) {

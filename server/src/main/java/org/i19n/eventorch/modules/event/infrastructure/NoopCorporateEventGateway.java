@@ -51,4 +51,9 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort {
     public BigIdea generateBigIdea(BigIdeaPrompt prompt) {
         return null;
     }
+
+    @Override
+    public BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt) {
+        return null;
+    }
 }

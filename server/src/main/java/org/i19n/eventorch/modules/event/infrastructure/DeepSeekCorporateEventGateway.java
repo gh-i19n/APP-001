@@ -134,13 +134,220 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
         }
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(inputJson, bigIdeaSystemPrompt(), 0.7, 4096);
+            String content = sendRequest(inputJson, bigIdeaSystemPrompt(), 0.7, 8192);
+            log.info("DeepSeek Big Idea raw response ({} chars): {}",
+                content == null ? 0 : content.length(),
+                content == null ? "null" : content.substring(0, Math.min(500, content.length())));
             if (content == null || content.isBlank()) return null;
             return parseBigIdea(content);
         } catch (Exception e) {
             log.warn("DeepSeek Big Idea generation failed: {}", e.getMessage());
             return null;
         }
+    }
+
+    @Override
+    public BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt) {
+        if (!available()) {
+            log.warn("DeepSeek Big Idea section regeneration requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String systemPrompt = buildSectionRegenerationSystemPrompt(prompt.sectionKey());
+            String userContent = buildSectionRegenerationUserContent(prompt);
+            String content = sendRequest(userContent, systemPrompt, 0.7, 4096);
+            if (content == null || content.isBlank()) return null;
+            return parseBigIdeaSection(content, prompt.sectionKey());
+        } catch (Exception e) {
+            log.warn("DeepSeek Big Idea section regeneration failed for section {}: {}",
+                prompt.sectionKey(), e.getMessage());
+            return null;
+        }
+    }
+
+    private String buildSectionRegenerationSystemPrompt(String sectionKey) {
+        String fieldSpec = switch (sectionKey) {
+            case "strategic-foundation" -> """
+                Return ONLY this JSON structure:
+                { "strategicTension": "the core business/audience tension this event resolves",
+                  "audienceInsight": "the key human truth about this audience",
+                  "singleMindedProposition": "one sentence connecting strategy to experience" }
+                """;
+            case "big-idea" -> """
+                Return ONLY this JSON structure:
+                { "bigIdea": "2-3 sentences: the master organising thought — the WHY, not a slogan",
+                  "theme": "3-8 words: the ownable event-facing expression",
+                  "tagline": "5-10 words: supporting phrase",
+                  "keyMessage": "one sentence: the single message every event element must reinforce" }
+                """;
+            case "rationale" -> """
+                Return ONLY this JSON structure:
+                { "rationale": "2-3 sentences: why this Big Idea is right for this client and event",
+                  "organizationalRelevance": "1-2 sentences: why right for this organisation right now",
+                  "distinctiveness": "1-2 sentences: what makes this ownable vs generic" }
+                """;
+            case "audience" -> """
+                Return ONLY this JSON structure:
+                { "primaryAudience": "who they are (role, seniority, relationship to org)",
+                  "currentAudienceState": "what they currently think/feel/do",
+                  "desiredAudienceState": "what they should think/feel/do after",
+                  "audienceTransformation": {
+                    "thinkBefore": "what they think before", "thinkAfter": "what they think after",
+                    "feelBefore": "what they feel before", "feelAfter": "what they feel after",
+                    "doBefore": "what they do before", "doAfter": "what they do after" } }
+                """;
+            case "experience-principles" -> """
+                Return ONLY this JSON structure:
+                { "experiencePrinciples": [
+                    { "title": "3-5 word principle name", "description": "what it means for this event", "planningImplication": "what planners must do" }
+                  ] }
+                Include 3 to 5 principles.
+                """;
+            case "application-guide" -> """
+                Return ONLY this JSON structure:
+                { "applicationGuide": {
+                    "openingKeynote": "...", "agenda": "...", "workshops": "... or null",
+                    "networking": "...", "awards": "... or null", "visualDesign": "...",
+                    "postEvent": "...", "preEventCommunication": "...", "arrivalMoment": "...",
+                    "leadershipContent": "...", "closingMoment": "...", "clientCommitment": "..." } }
+                """;
+            case "visual-direction" -> """
+                Return ONLY this JSON structure:
+                { "visualDirection": {
+                    "toneOfVoice": "verbal tone and style",
+                    "keyWords": ["word1", "word2", "word3", "word4", "word5"],
+                    "visualMetaphors": ["metaphor1", "metaphor2", "metaphor3"],
+                    "stageDirection": "how stage and physical environment should look and feel",
+                    "thingsToAvoid": ["avoid1", "avoid2", "avoid3"],
+                    "brandGuardrails": "how creative must stay within brand parameters" } }
+                """;
+            default -> "Return only valid JSON for the requested section. No markdown. No preamble.";
+        };
+
+        return """
+            You are Eventorch's corporate event strategy engine.
+
+            You are regenerating one section of an existing Big Idea blueprint.
+            Study the event context and the existing Big Idea JSON carefully.
+            Your output must be consistent with the rest of the blueprint.
+            Be SPECIFIC to this client's brand, industry, and objectives.
+
+            %s
+
+            Rules:
+            - Populate every field with substantive, specific content.
+            - Return ONLY the JSON object shown above. No markdown. No preamble. No explanation.
+            """.formatted(fieldSpec);
+    }
+
+    private String buildSectionRegenerationUserContent(BigIdeaSectionPrompt prompt) {
+        try {
+            String contextJson = objectMapper.writeValueAsString(prompt.context());
+            return """
+                {
+                  "sectionToRegenerate": "%s",
+                  "eventContext": %s,
+                  "currentBigIdea": %s,
+                  "plannerInstructions": %s
+                }
+                """.formatted(
+                prompt.sectionKey(),
+                contextJson,
+                prompt.currentBigIdeaJson() != null ? prompt.currentBigIdeaJson() : "null",
+                prompt.plannerInstructions() != null
+                    ? "\"" + prompt.plannerInstructions().replace("\"", "\\\"") + "\""
+                    : "null"
+            );
+        } catch (Exception e) {
+            log.warn("Failed to build section regeneration user content: {}", e.getMessage());
+            return "{}";
+        }
+    }
+
+    private BigIdea parseBigIdeaSection(String content, String sectionKey) throws IOException {
+        JsonNode root = objectMapper.readTree(content);
+        return switch (sectionKey) {
+            case "strategic-foundation" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                stringValue(root.get("strategicTension")),
+                stringValue(root.get("audienceInsight")),
+                stringValue(root.get("singleMindedProposition")),
+                null, null, null, null,
+                null, null, null,
+                null, null, null, null, null
+            );
+            case "big-idea" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null,
+                stringValue(root.get("bigIdea")),
+                stringValue(root.get("theme")),
+                stringValue(root.get("tagline")),
+                stringValue(root.get("keyMessage")),
+                null, null, null,
+                null, null, null, null, null
+            );
+            case "rationale" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null, null,
+                stringValue(root.get("rationale")),
+                stringValue(root.get("organizationalRelevance")),
+                stringValue(root.get("distinctiveness")),
+                null, null, null, null, null
+            );
+            case "audience" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                stringValue(root.get("primaryAudience")),
+                stringValue(root.get("currentAudienceState")),
+                stringValue(root.get("desiredAudienceState")),
+                null, null, null,
+                null, null, null, null,
+                null, null, null,
+                parseAudienceTransformation(root.get("audienceTransformation")),
+                null, null, null, null
+            );
+            case "experience-principles" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null, null,
+                null, null, null,
+                null,
+                parseExperiencePrinciples(root.get("experiencePrinciples")),
+                null, null, null
+            );
+            case "application-guide" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null, null,
+                null, null, null,
+                null, null,
+                parseApplicationGuide(root.get("applicationGuide")),
+                null, null
+            );
+            case "visual-direction" -> new BigIdea(
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null,
+                null, null, null, null,
+                null, null, null,
+                null, null, null,
+                parseVisualDirection(root.get("visualDirection")),
+                null
+            );
+            default -> throw new IllegalArgumentException("Unknown section key: " + sectionKey);
+        };
     }
 
     private static final int MAX_CONTINUATIONS = 3;
@@ -223,6 +430,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
             maxTokens
         );
         String body = objectMapper.writeValueAsString(request);
+        log.debug("DeepSeek request body (first 300 chars): {}", body.substring(0, Math.min(300, body.length())));
         HttpRequest httpRequest = HttpRequest.newBuilder()
             .uri(URI.create(baseUrl + "/chat/completions"))
             .timeout(Duration.ofSeconds(90))
@@ -444,51 +652,74 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private String bigIdeaSystemPrompt() {
         return """
-            You are Eventorch's event strategy engine. You think like a senior brand strategist
-            and event experience designer with deep expertise in corporate events.
+            You are Eventorch's corporate event strategy engine. You think like a senior brand strategist with deep expertise in corporate events.
 
-            Your task is to generate a "Big Idea" for the event described in the user's JSON.
+            Generate a Corporate Event Big Idea Blueprint from the event context provided. The Big Idea is the master organising thought that gives the event strategic direction, emotional power, and consistency across every element.
 
-            A Big Idea is the central strategic and creative concept that gives an event meaning,
-            direction, emotional power, and consistency. It is NOT just a slogan or theme — it is
-            the master organizing thought behind the entire event experience.
+            Return ONLY a valid JSON object — no markdown, no preamble, no explanation. Populate every field with specific, substantive content derived from the event context. Never return null for businessObjective, bigIdea, theme, tagline, or rationale.
 
-            The Big Idea must answer:
-            - What is this event really about?
-            - What should the audience understand?
-            - What should the audience feel?
-            - What should the audience do after the event?
-            - What single message connects every part of the event?
+            JSON structure:
 
-            Requirements for a strong Big Idea:
-            1. STRATEGIC — directly connected to the client's business goals
-            2. MEMORABLE — easy for the audience to understand and repeat
-            3. FLEXIBLE — able to guide content, design, production, awards, workshops, networking, and communications
-            4. EMOTIONAL — capable of creating belief, energy, pride, and commitment
-            5. ACTIONABLE — translatable into behaviours, decisions, and post-event outcomes
-            6. OWNABLE — specific enough to feel unique to this client and their brand
-            7. CONSISTENT — strong enough to hold the full event experience together
-
-            Return a JSON object with exactly these fields:
-            - businessObjective: string — the synthesized business reason this event exists (1-2 sentences, precise and specific to this organisation)
-            - bigIdea: string — the central strategic and creative concept that unifies all the objectives (2-3 sentences). This is the master "why" — NOT a slogan.
-            - theme: string — the event-facing expression of the Big Idea. What appears on stage, in materials, on signage. Should be powerful, memorable, and feel ownable (3-8 words). Example: "One Deloitte, One Direction".
-            - tagline: string — a concise supporting phrase that reinforces the theme (5-10 words). Example: "Leading Growth. Delivering Impact."
-            - rationale: string — why this specific Big Idea is right for this client, brand, and event type (2-3 sentences). Be specific.
-            - applicationGuide: object with:
-              - openingKeynote: string — how the opening keynote should introduce and embody the Big Idea
-              - agenda: string — how the agenda structure should progressively deepen the Big Idea
-              - workshops: string or null — how workshops or breakouts should apply the Big Idea in practice (null if none planned)
-              - networking: string — how networking touchpoints should be intentionally designed around the Big Idea
-              - awards: string or null — how the awards ceremony should reinforce the Big Idea through recognition (null if no awards planned)
-              - visualDesign: string — how staging, colour, materials, and environment should express the Big Idea
-              - postEvent: string — how follow-up communications and actions should extend the Big Idea into measurable outcomes
+            {
+              "businessObjective": "1-2 sentences: the specific business reason this event exists",
+              "businessContext": "1-2 sentences: the broader organisational context",
+              "strategicPriority": "one sentence: the single priority this event must serve",
+              "primaryAudience": "who the primary audience is (role, seniority, relationship to org)",
+              "currentAudienceState": "what they currently think/feel/do before attending",
+              "desiredAudienceState": "what they should think/feel/do after the event",
+              "strategicTension": "1-2 sentences: the core business/audience tension this event resolves",
+              "audienceInsight": "1-2 sentences: the key human truth about this audience",
+              "singleMindedProposition": "one sentence connecting strategy to experience",
+              "bigIdea": "2-3 sentences: the master organising thought — the WHY, not a slogan",
+              "theme": "3-8 words: the event-facing expression on stage and materials. Must be ownable.",
+              "tagline": "5-10 words: a supporting phrase reinforcing the theme",
+              "keyMessage": "one sentence: the single message every event element must reinforce",
+              "rationale": "2-3 sentences: why this Big Idea is right for this client, brand, and event",
+              "organizationalRelevance": "1-2 sentences: why this is right for this organisation right now",
+              "distinctiveness": "1-2 sentences: what makes this ownable vs generic alternatives",
+              "audienceTransformation": {
+                "thinkBefore": "what they think before", "thinkAfter": "what they think after",
+                "feelBefore": "what they feel before", "feelAfter": "what they feel after",
+                "doBefore": "what they do before", "doAfter": "what they do after"
+              },
+              "experiencePrinciples": [
+                { "title": "3-5 word principle name", "description": "what it means for this event", "planningImplication": "what planners must do" }
+              ],
+              "applicationGuide": {
+                "openingKeynote": "how the opening keynote embodies the Big Idea",
+                "agenda": "how agenda structure deepens the Big Idea",
+                "workshops": "how workshops apply the Big Idea (or null if not applicable)",
+                "networking": "how networking is designed around the Big Idea",
+                "awards": "how awards reinforce the Big Idea (or null if not applicable)",
+                "visualDesign": "how staging, colour, and environment express the Big Idea",
+                "postEvent": "how follow-up extends the Big Idea into outcomes",
+                "preEventCommunication": "how pre-event comms build anticipation",
+                "arrivalMoment": "how arrival/registration sets the tone",
+                "leadershipContent": "how leadership speakers embody the Big Idea",
+                "closingMoment": "how the event closes to leave a lasting impression",
+                "clientCommitment": "the specific call-to-action or commitment the event generates"
+              },
+              "visualDirection": {
+                "toneOfVoice": "verbal tone and style for all communications",
+                "keyWords": ["word1", "word2", "word3", "word4", "word5"],
+                "visualMetaphors": ["metaphor1", "metaphor2", "metaphor3"],
+                "stageDirection": "how the stage and physical environment should look and feel",
+                "thingsToAvoid": ["avoid1", "avoid2", "avoid3"],
+                "brandGuardrails": "how creative must stay within brand parameters"
+              },
+              "aiMetadata": {
+                "confidenceScore": 85,
+                "assumptions": ["assumption1 if any missing context"],
+                "warnings": ["any risk or concern with this direction"],
+                "missingInputs": ["inputs that would improve this if provided"]
+              }
+            }
 
             Rules:
-            - Be SPECIFIC to this client's brand, industry, and objectives. Never produce generic output.
-            - The theme must feel unique and ownable to this organisation. Avoid clichés.
-            - If budget or venue information is limited, still produce a full, strong Big Idea — infer appropriate scale.
-            - Return only valid JSON. No markdown. No preamble.
+            - Be SPECIFIC to this client, industry, and objectives. Never produce generic output.
+            - The theme must feel ownable to this organisation. Avoid clichés.
+            - Include 3 to 5 experience principles.
+            - Return only valid JSON. No markdown. No preamble. No trailing text.
             """;
     }
 
@@ -496,26 +727,91 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private BigIdea parseBigIdea(String content) throws IOException {
         JsonNode root = objectMapper.readTree(content);
-        JsonNode guide = root.get("applicationGuide");
-        BigIdea.ApplicationGuide applicationGuide = null;
-        if (guide != null && !guide.isNull()) {
-            applicationGuide = new BigIdea.ApplicationGuide(
-                stringValue(guide.get("openingKeynote")),
-                stringValue(guide.get("agenda")),
-                stringValue(guide.get("workshops")),
-                stringValue(guide.get("networking")),
-                stringValue(guide.get("awards")),
-                stringValue(guide.get("visualDesign")),
-                stringValue(guide.get("postEvent"))
-            );
-        }
         return new BigIdea(
+            null, null, null, null,
             stringValue(root.get("businessObjective")),
+            stringValue(root.get("businessContext")),
+            stringValue(root.get("strategicPriority")),
+            stringValue(root.get("primaryAudience")),
+            stringValue(root.get("currentAudienceState")),
+            stringValue(root.get("desiredAudienceState")),
+            stringValue(root.get("strategicTension")),
+            stringValue(root.get("audienceInsight")),
+            stringValue(root.get("singleMindedProposition")),
             stringValue(root.get("bigIdea")),
             stringValue(root.get("theme")),
             stringValue(root.get("tagline")),
+            stringValue(root.get("keyMessage")),
             stringValue(root.get("rationale")),
-            applicationGuide
+            stringValue(root.get("organizationalRelevance")),
+            stringValue(root.get("distinctiveness")),
+            parseAudienceTransformation(root.get("audienceTransformation")),
+            parseExperiencePrinciples(root.get("experiencePrinciples")),
+            parseApplicationGuide(root.get("applicationGuide")),
+            parseVisualDirection(root.get("visualDirection")),
+            parseAiMetadata(root.get("aiMetadata"))
+        );
+    }
+
+    private BigIdea.AudienceTransformation parseAudienceTransformation(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new BigIdea.AudienceTransformation(
+            stringValue(n.get("thinkBefore")), stringValue(n.get("thinkAfter")),
+            stringValue(n.get("feelBefore")), stringValue(n.get("feelAfter")),
+            stringValue(n.get("doBefore")), stringValue(n.get("doAfter"))
+        );
+    }
+
+    private List<BigIdea.ExperiencePrinciple> parseExperiencePrinciples(JsonNode n) {
+        if (n == null || !n.isArray()) return null;
+        List<BigIdea.ExperiencePrinciple> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new BigIdea.ExperiencePrinciple(
+                stringValue(item.get("title")),
+                stringValue(item.get("description")),
+                stringValue(item.get("planningImplication"))
+            ));
+        }
+        return List.copyOf(list);
+    }
+
+    private BigIdea.ApplicationGuide parseApplicationGuide(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new BigIdea.ApplicationGuide(
+            stringValue(n.get("openingKeynote")),
+            stringValue(n.get("agenda")),
+            stringValue(n.get("workshops")),
+            stringValue(n.get("networking")),
+            stringValue(n.get("awards")),
+            stringValue(n.get("visualDesign")),
+            stringValue(n.get("postEvent")),
+            stringValue(n.get("preEventCommunication")),
+            stringValue(n.get("arrivalMoment")),
+            stringValue(n.get("leadershipContent")),
+            stringValue(n.get("closingMoment")),
+            stringValue(n.get("clientCommitment"))
+        );
+    }
+
+    private BigIdea.VisualDirection parseVisualDirection(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new BigIdea.VisualDirection(
+            stringValue(n.get("toneOfVoice")),
+            stringList(n.get("keyWords")),
+            stringList(n.get("visualMetaphors")),
+            stringValue(n.get("stageDirection")),
+            stringList(n.get("thingsToAvoid")),
+            stringValue(n.get("brandGuardrails"))
+        );
+    }
+
+    private BigIdea.AiMetadata parseAiMetadata(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new BigIdea.AiMetadata(
+            intValue(n.get("confidenceScore")),
+            stringList(n.get("assumptions")),
+            stringList(n.get("warnings")),
+            stringList(n.get("missingInputs"))
         );
     }
 

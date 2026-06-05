@@ -362,6 +362,14 @@ export class CorporateEventPlanService {
     }
     return null;
   }
+
+  async regenerateBigIdeaSection(planId: string, sectionKey: string): Promise<EventBigIdea> {
+    const response = await this.http.post<ApiResponse<EventBigIdea>>(
+      `/api/v1/planning/plans/${planId}/big-idea/sections/${sectionKey}/regenerate`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to regenerate section.");
+  }
 }
 
 function toServiceRequirementStatus(

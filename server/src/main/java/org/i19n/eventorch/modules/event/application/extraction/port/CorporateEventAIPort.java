@@ -24,6 +24,8 @@ public interface CorporateEventAIPort {
 
     BigIdea generateBigIdea(BigIdeaPrompt prompt);
 
+    BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt);
+
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 
     record ClassificationPrompt(
@@ -60,5 +62,12 @@ public interface CorporateEventAIPort {
         String programmeFormat,
         String agendaSummary,
         List<String> sessions
+    ) {}
+
+    record BigIdeaSectionPrompt(
+        String sectionKey,
+        BigIdeaPrompt context,
+        String currentBigIdeaJson,
+        String plannerInstructions
     ) {}
 }

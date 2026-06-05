@@ -265,4 +265,14 @@ public class CorporateEventPlanController {
         }
         return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdea)));
     }
+
+    @Operation(summary = "Regenerate a specific section of the Big Idea")
+    @PostMapping("/{planId}/big-idea/sections/{sectionKey}/regenerate")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> regenerateBigIdeaSection(
+        @PathVariable UUID planId,
+        @PathVariable String sectionKey
+    ) {
+        BigIdea updated = bigIdeaGenerationService.regenerateSection(planId, sectionKey);
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(updated)));
+    }
 }

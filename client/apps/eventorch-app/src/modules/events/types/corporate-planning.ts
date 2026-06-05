@@ -736,13 +736,76 @@ export interface EventBigIdeaApplicationGuide {
   readonly awards: string | null;
   readonly visualDesign: string | null;
   readonly postEvent: string | null;
+  readonly preEventCommunication: string | null;
+  readonly arrivalMoment: string | null;
+  readonly leadershipContent: string | null;
+  readonly closingMoment: string | null;
+  readonly clientCommitment: string | null;
 }
 
+export interface EventBigIdeaAudienceTransformation {
+  readonly thinkBefore: string | null;
+  readonly thinkAfter: string | null;
+  readonly feelBefore: string | null;
+  readonly feelAfter: string | null;
+  readonly doBefore: string | null;
+  readonly doAfter: string | null;
+}
+
+export interface EventBigIdeaExperiencePrinciple {
+  readonly title: string;
+  readonly description: string | null;
+  readonly planningImplication: string | null;
+}
+
+export interface EventBigIdeaVisualDirection {
+  readonly toneOfVoice: string | null;
+  readonly keyWords: readonly string[];
+  readonly visualMetaphors: readonly string[];
+  readonly stageDirection: string | null;
+  readonly thingsToAvoid: readonly string[];
+  readonly brandGuardrails: string | null;
+}
+
+export interface EventBigIdeaAiMetadata {
+  readonly confidenceScore: number | null;
+  readonly assumptions: readonly string[];
+  readonly warnings: readonly string[];
+  readonly missingInputs: readonly string[];
+}
+
+export type BigIdeaStatus = 'GENERATED' | 'UNDER_REVIEW' | 'APPROVED';
+
 export interface EventBigIdea {
+  readonly status: BigIdeaStatus | null;
+  readonly version: number | null;
+  readonly generatedAt: string | null;
+  readonly lockedSections: readonly string[];
+
   readonly businessObjective: string | null;
+  readonly businessContext: string | null;
+  readonly strategicPriority: string | null;
+
+  readonly primaryAudience: string | null;
+  readonly currentAudienceState: string | null;
+  readonly desiredAudienceState: string | null;
+
+  readonly strategicTension: string | null;
+  readonly audienceInsight: string | null;
+  readonly singleMindedProposition: string | null;
   readonly bigIdea: string | null;
+
   readonly theme: string | null;
   readonly tagline: string | null;
+  readonly keyMessage: string | null;
+
   readonly rationale: string | null;
+  readonly organizationalRelevance: string | null;
+  readonly distinctiveness: string | null;
+
+  readonly audienceTransformation: EventBigIdeaAudienceTransformation | null;
+  readonly experiencePrinciples: readonly EventBigIdeaExperiencePrinciple[];
   readonly applicationGuide: EventBigIdeaApplicationGuide | null;
+  readonly visualDirection: EventBigIdeaVisualDirection | null;
+  readonly aiMetadata: EventBigIdeaAiMetadata | null;
 }

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { queryKeyRegistry } from '@/lib/react-query/query-keys';
 import { createServiceHooks } from '@/lib/react-query/use-service-query';
 import { dependencies } from '@/lib/tools/dependencies';
@@ -340,6 +341,23 @@ export function useGenerateBigIdeaMutation(planId?: string) {
     {
       invalidateQueries: () =>
         planId ? [queryKeyRegistry.corporate.bigIdea(planId)] : [],
+    },
+  );
+}
+
+export function useRegenerateBigIdeaSectionMutation(planId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, sectionKey: string) => service.regenerateBigIdeaSection(planId!, sectionKey),
+    {
+      onSuccess: (updatedBigIdea) => {
+        if (planId && updatedBigIdea) {
+          queryClient.setQueryData(
+            queryKeyRegistry.corporate.bigIdea(planId),
+            updatedBigIdea,
+          );
+        }
+      },
     },
   );
 }
