@@ -821,6 +821,7 @@ export interface WorkstreamCatalogEntry {
   readonly ownerRole: string;
   readonly riskIfMissing: string | null;
   readonly active: boolean;
+  readonly custom: boolean;
 }
 
 export interface WorkstreamCatalogResult {

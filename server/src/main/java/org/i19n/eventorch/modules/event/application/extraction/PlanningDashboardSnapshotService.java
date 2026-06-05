@@ -81,7 +81,8 @@ public class PlanningDashboardSnapshotService {
         PlanningPlanGeneration generatedPlan = planGenerationService.getPlan(planId);
         List<Workstream> workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
         List<ServiceRequirement> services =
-            serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId);
+            serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
+                .stream().filter(ServiceRequirement::isActive).toList();
         List<DependencyEdge> dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
         List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         List<MissingField> missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);

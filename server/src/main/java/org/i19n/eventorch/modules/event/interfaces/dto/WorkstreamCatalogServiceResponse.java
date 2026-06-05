@@ -7,5 +7,6 @@ public record WorkstreamCatalogServiceResponse(
     String priority,
     String ownerRole,
     String riskIfMissing,
-    boolean active
+    boolean active,
+    boolean custom
 ) {}

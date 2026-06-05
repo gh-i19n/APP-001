@@ -116,4 +116,7 @@ public class ServiceRequirement extends BaseEntity {
 
     @Column(name = "is_subtype_specific", nullable = false)
     private boolean subtypeSpecific;
+
+    @Column(nullable = false)
+    private boolean active = true;
 }

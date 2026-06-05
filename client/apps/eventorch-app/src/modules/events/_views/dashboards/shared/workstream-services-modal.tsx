@@ -17,6 +17,7 @@ export interface WorkstreamServiceOption {
   readonly ownerRole: string;
   readonly riskIfMissing?: string | null;
   readonly active: boolean;
+  readonly custom: boolean;
 }
 
 interface WorkstreamServicesModalProperties {
@@ -74,20 +75,29 @@ function ServiceTile({
   readonly isToggling?: boolean;
   readonly onToggle?: (slug: string, currentlyActive: boolean) => void;
 }) {
-  const { active } = service;
+  const { active, custom } = service;
+
+  // Custom services are always active — clicking removes them.
+  // Catalog-inactive services have no toggle state issue: clicking adds them.
+  const clickLabel = custom
+    ? 'Click to remove'
+    : active
+      ? 'Click to deactivate'
+      : 'Click to activate';
 
   return (
     <button
       type="button"
       disabled={isToggling}
       onClick={() => onToggle?.(service.slug, active)}
+      title={clickLabel}
       aria-pressed={active}
       className={[
         'group relative flex flex-col p-4 text-left aspect-square transition-all duration-150',
         'border-r border-b focus:outline-none focus-visible:ring-2 focus-visible:ring-inset',
         'disabled:cursor-wait',
         active
-          ? 'bg-accent-tint/25 border-r-accent/20 hover:bg-accent-tint/40 focus-visible:ring-accent/50'
+          ? 'bg-accent-tint/20 border-r-accent/20 hover:bg-risk-tint/20 hover:border-r-risk/20 focus-visible:ring-accent/50'
           : 'bg-eo-card border-r-rule hover:bg-rule/40 focus-visible:ring-accent/40',
       ].join(' ')}
     >
@@ -103,14 +113,15 @@ function ServiceTile({
         </span>
       ) : null}
 
-      {/* Active indicator — top-right corner */}
+      {/* Status indicator — top-right corner */}
       <span className={[
         'absolute top-2 right-2 flex items-center justify-center w-5 h-5 rounded-full border transition-all',
         active
-          ? 'bg-ok border-ok/60 text-paper'
+          ? 'bg-ok/10 border-ok/40 text-ok group-hover:bg-risk/10 group-hover:border-risk/40 group-hover:text-risk'
           : 'bg-paper border-rule text-ink-5 group-hover:border-accent/50 group-hover:text-accent',
       ].join(' ')}>
         <Icon name={active ? 'Check' : 'Plus'} size={10} />
+        {/* On hover for active tiles, overlay a removal cue via the border/bg color change above */}
       </span>
 
       {/* Category icon */}
@@ -149,10 +160,13 @@ function ServiceTile({
         <span className="mt-1.5 text-[10px] text-ink-5 truncate">{service.ownerRole}</span>
       ) : null}
 
-      {/* Active label bottom */}
+      {/* Bottom-right badge */}
       {active ? (
-        <span className="absolute bottom-2 right-2 text-[9px] font-semibold uppercase tracking-wider text-ok/70">
-          Active
+        <span className={[
+          'absolute bottom-2 right-2 text-[9px] font-semibold uppercase tracking-wider transition-colors',
+          custom ? 'text-accent/60 group-hover:text-risk/60' : 'text-ok/70 group-hover:text-risk/60',
+        ].join(' ')}>
+          {custom ? 'Custom' : 'Active'}
         </span>
       ) : null}
     </button>

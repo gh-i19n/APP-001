@@ -1,0 +1,2 @@
+ALTER TABLE service_requirements
+    ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE;

@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -184,40 +185,73 @@ public class CorporatePlanGenerationService {
             .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
 
-        // workstreamSlug arrives as the normalizer code ("workstream-budget-financial-control").
-        // Catalog entries use the raw catalog slug ("budget-financial-control").
-        // Strip the normalizer prefix to compare against catalog.
+        // workstreamSlug is the normalizer code, e.g. "workstream-budget-financial-control".
+        // Catalog entries use the raw slug, e.g. "budget-financial-control".
         String catalogSlug = workstreamSlug.startsWith("workstream-")
             ? workstreamSlug.substring("workstream-".length())
             : workstreamSlug;
 
+        // ── Catalog entries for this workstream ─────────────────────────────────────────
         var catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
-        var allEntries = catalog.requiredServices(subtypeName);
+        var catalogEntries = catalog.requiredServices(subtypeName).stream()
+            .filter(e -> catalogSlug.equals(e.workstreamSlug()))
+            .toList();
 
-        // Build the set of catalog slugs already active on this workstream.
-        // Plan-generated services get a "service-" prefix from the normalizer (e.g. "service-budget-tracking"),
-        // but catalog entry slugs are raw (e.g. "budget-tracking"). Strip the prefix so both paths match.
-        Set<String> activeCodes = new HashSet<>();
-        for (ServiceRequirement s : serviceRequirementRepository
-            .findByPlanIdOrderByCategoryAscServiceNameAsc(planId)) {
-            if (workstreamSlug.equals(s.getWorkstreamId()) && s.getServiceCode() != null) {
-                String code = s.getServiceCode();
-                activeCodes.add(code);
-                if (code.startsWith("service-")) {
-                    activeCodes.add(code.substring("service-".length()));
-                }
+        Set<String> catalogSlugs = catalogEntries.stream()
+            .map(org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry::slug)
+            .collect(java.util.stream.Collectors.toSet());
+
+        // ── All DB service requirements for this workstream ─────────────────────────────
+        List<ServiceRequirement> wsDbServices = serviceRequirementRepository
+            .findByPlanIdOrderByCategoryAscServiceNameAsc(planId).stream()
+            .filter(s -> workstreamSlug.equals(s.getWorkstreamId()) && s.getServiceCode() != null)
+            .toList();
+
+        // Match each DB service to a catalog slug.
+        // Plan-generated services store serviceCode with "service-" prefix; catalog-added use raw slug.
+        // Track: which catalog slugs are active, and which DB rows were matched to the catalog.
+        Map<String, Boolean> catalogSlugActiveState = new HashMap<>();
+        Set<java.util.UUID> matchedDbIds = new HashSet<>();
+        for (ServiceRequirement s : wsDbServices) {
+            String code = s.getServiceCode();
+            String raw  = code.startsWith("service-") ? code.substring("service-".length()) : code;
+            String matchedSlug = catalogSlugs.contains(code) ? code
+                               : catalogSlugs.contains(raw)  ? raw
+                               : null;
+            if (matchedSlug != null) {
+                // If multiple DB rows match the same catalog slug, active wins over inactive.
+                catalogSlugActiveState.merge(matchedSlug, s.isActive(), Boolean::logicalOr);
+                matchedDbIds.add(s.getId());
             }
         }
 
-        var services = allEntries.stream()
-            .filter(e -> catalogSlug.equals(e.workstreamSlug()))
-            .map(e -> new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogServiceResponse(
+        // ── Build unified response ───────────────────────────────────────────────────────
+        var responseServices = new java.util.ArrayList<
+            org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogServiceResponse>();
+
+        // 1. Catalog entries — active state comes from DB row if one exists, else inactive.
+        for (var e : catalogEntries) {
+            boolean active = catalogSlugActiveState.getOrDefault(e.slug(), false);
+            responseServices.add(new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogServiceResponse(
                 e.slug(), e.displayName(), e.category().name(),
                 e.defaultPriority().name(), e.defaultOwnerRole(), e.riskIfMissing(),
-                activeCodes.contains(e.slug())))
-            .toList();
+                active, false));
+        }
 
-        return new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogResponse(services);
+        // 2. Non-catalog DB services (plan-generated or user-created).
+        //    Show with their actual active flag so the toggle persists across modal opens.
+        for (ServiceRequirement s : wsDbServices) {
+            if (!matchedDbIds.contains(s.getId())) {
+                responseServices.add(new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogServiceResponse(
+                    s.getServiceCode(), s.getServiceName(),
+                    s.getCategory() != null ? s.getCategory() : "OTHER",
+                    s.getPriority() != null ? s.getPriority().name() : "MEDIUM",
+                    s.getSuggestedOwnerRole(), s.getRiskIfMissing(),
+                    s.isActive(), true));
+            }
+        }
+
+        return new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogResponse(responseServices);
     }
 
     /**
@@ -234,6 +268,15 @@ public class CorporatePlanGenerationService {
         String catalogSlug = workstreamSlug.startsWith("workstream-")
             ? workstreamSlug.substring("workstream-".length())
             : workstreamSlug;
+
+        // If a row already exists (e.g. previously deactivated), just flip it back on.
+        Optional<ServiceRequirement> existing = findBySlugBothForms(planId, workstreamSlug, serviceSlug);
+        if (existing.isPresent()) {
+            ServiceRequirement sr = existing.get();
+            sr.setActive(true);
+            sr.setUpdatedAt(Instant.now());
+            return serviceRequirementRepository.save(sr);
+        }
 
         EventCatalogEntry entry = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
             .requiredServices(subtypeName).stream()
@@ -255,6 +298,7 @@ public class CorporatePlanGenerationService {
         sr.setWorkstreamId(workstreamSlug);
         sr.setSuggestedOwnerRole(entry.defaultOwnerRole());
         sr.setRiskIfMissing(entry.riskIfMissing());
+        sr.setActive(true);
         sr.setCreatedAt(Instant.now());
         sr.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(sr);
@@ -262,9 +306,24 @@ public class CorporatePlanGenerationService {
 
     @Transactional
     public void removeCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
-        serviceRequirementRepository
-            .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, serviceSlug)
-            .ifPresent(serviceRequirementRepository::delete);
+        // Set active=false so the service stays visible in the modal as inactive (never delete).
+        findBySlugBothForms(planId, workstreamSlug, serviceSlug).ifPresent(sr -> {
+            sr.setActive(false);
+            sr.setUpdatedAt(Instant.now());
+            serviceRequirementRepository.save(sr);
+        });
+    }
+
+    private Optional<ServiceRequirement> findBySlugBothForms(
+        UUID planId, String workstreamSlug, String serviceSlug
+    ) {
+        Optional<ServiceRequirement> sr = serviceRequirementRepository
+            .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, serviceSlug);
+        if (sr.isEmpty()) {
+            sr = serviceRequirementRepository
+                .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, "service-" + serviceSlug);
+        }
+        return sr;
     }
 
     public List<Workstream> getWorkstreams(UUID planId) {
@@ -272,7 +331,8 @@ public class CorporatePlanGenerationService {
     }
 
     public List<ServiceRequirement> getServiceRequirements(UUID planId) {
-        return serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId);
+        return serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
+            .stream().filter(ServiceRequirement::isActive).toList();
     }
 
     private void syncEventServiceCount(UUID eventId, int serviceCount) {
@@ -357,6 +417,7 @@ public class CorporatePlanGenerationService {
         sr.setWorkstreamId(workstreamId);
         sr.setDescription(description);
         sr.setSuggestedOwnerRole(suggestedOwnerRole);
+        sr.setActive(true);
         sr.setCreatedAt(Instant.now());
         sr.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(sr);
