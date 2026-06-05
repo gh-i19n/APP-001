@@ -457,13 +457,6 @@ export function EventorchPlanDashboard() {
                 <OpenItems />
               </Section>
 
-              <Section num="05" title="Risk signals">
-                <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
-                  Active risk signals identified in the planning snapshot — each linked to the risk graph.
-                </p>
-                <RiskSignalsPanel data={data} />
-              </Section>
-
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
                 <div>
                   <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Final review</div>

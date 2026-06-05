@@ -953,17 +953,14 @@ export function PlanningGraph({
   useEffect(() => setSelectedServiceId(null), [arrangement]);
 
   // Auto-select a node when arriving via ?node=<serviceCode> deep-link.
+  // Runs whenever the param changes so each rail risk link highlights the correct node.
   const searchParams = useSearchParams();
   const deepLinkCode = searchParams?.get('node') ?? null;
-  const deepLinkApplied = useRef(false);
   useEffect(() => {
-    if (deepLinkApplied.current || !deepLinkCode || !snapshotQuery.data) return;
+    if (!deepLinkCode || !snapshotQuery.data) return;
     const lookup = buildServiceLookup(snapshotQuery.data.serviceGraph.nodes);
     const id = lookup.get(deepLinkCode);
-    if (id) {
-      setSelectedServiceId(id);
-      deepLinkApplied.current = true;
-    }
+    if (id) setSelectedServiceId(id);
   }, [deepLinkCode, snapshotQuery.data]);
 
   const snapshot = snapshotQuery.data;

@@ -33,7 +33,7 @@ public class BriefFileExtractionService {
         }
         if (file.getSize() > MAX_FILE_SIZE_BYTES) {
             throw new UnsupportedBriefFileException(
-                "File exceeds the 10MB limit.");
+                "File exceeds the 50MB limit.");
         }
 
         String originalName = file.getOriginalFilename();

@@ -6,7 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@eventorch/ui/components/toggle-gr
 import { Gantt } from "@eventorch/ui/lib/gantt";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
@@ -30,7 +30,10 @@ export function GraphView() {
   const snapshot = snapshotQuery.data;
   const [arrangement, setArrangement] = useState<GraphArrangement>("workstream");
   const [orientation, setOrientation] = useState<GraphOrientation>("LR");
-  const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
+  const searchParams = useSearchParams();
+  const [overlays, setOverlays] = useState<GraphOverlay[]>(() =>
+    searchParams?.get('node') ? ['risks'] : [],
+  );
   const [viewMode, setViewMode] = useState<ViewMode>("graph");
 
   const schedule = useMemo(

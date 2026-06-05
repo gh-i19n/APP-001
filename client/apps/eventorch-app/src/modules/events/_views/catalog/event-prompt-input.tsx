@@ -11,7 +11,7 @@ import {
   useNormalizeBriefMutation,
   useRunExtractionMutation,
 } from "../../hooks/use-corporate-plan";
-import { useCreateEventMutation } from "../../hooks/use-planner-event";
+import { useCreateEventMutation, useDeleteEventMutation } from "../../hooks/use-planner-event";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
 
 interface EventPromptInputProperties {
@@ -26,6 +26,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
   const normalize = useNormalizeBriefMutation();
   const generatePlan = useGeneratePlanMutation();
   const createEvent = useCreateEventMutation();
+  const deleteEvent = useDeleteEventMutation();
   const extractBriefFile = useExtractBriefFileMutation();
   const [brief, setBrief] = useState("");
   const [uploadedFile, setUploadedFile] = useState<{ name: string; content: string } | null>(null);
@@ -49,12 +50,14 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
     setError(null);
     setIsGenerating(true);
 
+    let createdEventId: string | null = null;
     try {
       reportPhase("creating-event");
       const event = await createEvent.mutateAsync({
         name: "Drafting event\u2026",
         eventType: "CORPORATE_EVENT",
       });
+      createdEventId = event.id;
 
       reportPhase("saving-brief");
       const created = await createBrief.mutateAsync({
@@ -70,6 +73,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
       const clsResult = await classify.mutateAsync(created.id);
 
       if (!clsResult.isCorporateEvent) {
+        await deleteEvent.mutateAsync(event.id).catch(() => {});
         setError(clsResult.rejectionMessage ?? "This brief does not describe a corporate event.");
         setIsGenerating(false);
         reportPhase(null);
@@ -85,8 +89,9 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
 
       reportPhase("finalizing");
       reportPhase("done");
-      router.push(`/events/${event.slug ?? event.id}/planning`);
+      router.push(`/events/${event.id}/planning`);
     } catch (e) {
+      if (createdEventId) await deleteEvent.mutateAsync(createdEventId).catch(() => {});
       setError(e instanceof Error ? e.message : "Failed to generate plan");
       setIsGenerating(false);
       reportPhase(null);
@@ -117,8 +122,8 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
       setError("Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("File exceeds the 10MB limit.");
+    if (file.size > 50 * 1024 * 1024) {
+      setError("File exceeds the 50MB limit.");
       return;
     }
 

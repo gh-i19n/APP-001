@@ -12,7 +12,7 @@ import {
   useNormalizeBriefMutation,
   useRunExtractionMutation,
 } from "../../hooks/use-corporate-plan";
-import { useCreateEventMutation } from "../../hooks/use-planner-event";
+import { useCreateEventMutation, useDeleteEventMutation } from "../../hooks/use-planner-event";
 
 type IntakePhase =
   | "idle"
@@ -43,6 +43,7 @@ function phaseIndex(phase: IntakePhase) {
 export function ExternalBriefPage() {
   const router = useRouter();
   const createEvent = useCreateEventMutation();
+  const deleteEvent = useDeleteEventMutation();
   const createBrief = useCreateBriefMutation();
   const extractBriefFile = useExtractBriefFileMutation();
   const runExtraction = useRunExtractionMutation();
@@ -93,12 +94,14 @@ export function ExternalBriefPage() {
     if (!combinedBrief.trim() || isBusy) return;
 
     setError(null);
+    let createdEventId: string | null = null;
     try {
       setPhase("creating-event");
       const event = await createEvent.mutateAsync({
         name: "Planning brief intake",
         eventType: "CORPORATE_EVENT",
       });
+      createdEventId = event.id;
 
       setPhase("saving-brief");
       const createdBrief = await createBrief.mutateAsync({
@@ -113,6 +116,7 @@ export function ExternalBriefPage() {
       setPhase("classifying");
       const classification = await classify.mutateAsync(createdBrief.id);
       if (!classification.isCorporateEvent) {
+        await deleteEvent.mutateAsync(event.id).catch(() => {});
         setError(
           classification.rejectionMessage ??
             "This brief was not classified as a corporate event.",
@@ -126,8 +130,9 @@ export function ExternalBriefPage() {
 
       setPhase("generating");
       await generatePlan.mutateAsync(classification.planId ?? createdBrief.id);
-      router.push(`/events/${event.slug ?? event.id}/planning`);
+      router.push(`/events/${event.id}/planning`);
     } catch (generationError) {
+      if (createdEventId) await deleteEvent.mutateAsync(createdEventId).catch(() => {});
       setError(
         generationError instanceof Error
           ? generationError.message
