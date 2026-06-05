@@ -199,11 +199,7 @@ export function useCreateServiceRequirementMutation(planId?: string, eventId?: s
   return useServiceMutation(
     (
       service,
-      input: {
-        readonly serviceName: string;
-        readonly workstreamId: string | null;
-        readonly priority: string;
-      },
+      input: Parameters<typeof service.createServiceRequirement>[1],
     ) => service.createServiceRequirement(planId!, input),
     {
       invalidateQueries: () =>
@@ -358,6 +354,56 @@ export function useRegenerateBigIdeaSectionMutation(planId?: string) {
           );
         }
       },
+    },
+  );
+}
+
+export function useWorkstreamCatalog(planId?: string, workstreamSlug?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.workstreamCatalog(planId ?? 'none', workstreamSlug ?? 'none'),
+    (service) => service.getWorkstreamCatalog(planId!, workstreamSlug!),
+    { staleTime: 60_000, enabled: !!planId && !!workstreamSlug },
+  );
+}
+
+export function useAddCatalogServiceMutation(
+  planId?: string,
+  workstreamSlug?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (service, serviceSlug: string) =>
+      service.addCatalogService(planId!, workstreamSlug!, serviceSlug),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId && workstreamSlug
+            ? queryKeyRegistry.corporate.workstreamCatalog(planId, workstreamSlug)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useRemoveCatalogServiceMutation(
+  planId?: string,
+  workstreamSlug?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (service, serviceSlug: string) =>
+      service.removeCatalogService(planId!, workstreamSlug!, serviceSlug),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId && workstreamSlug
+            ? queryKeyRegistry.corporate.workstreamCatalog(planId, workstreamSlug)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }

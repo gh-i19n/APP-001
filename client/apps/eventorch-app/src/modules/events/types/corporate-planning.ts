@@ -812,3 +812,17 @@ export interface EventBigIdea {
   readonly visualDirection: EventBigIdeaVisualDirection | null;
   readonly aiMetadata: EventBigIdeaAiMetadata | null;
 }
+
+export interface WorkstreamCatalogEntry {
+  readonly slug: string;
+  readonly name: string;
+  readonly category: string;
+  readonly priority: string;
+  readonly ownerRole: string;
+  readonly riskIfMissing: string | null;
+  readonly active: boolean;
+}
+
+export interface WorkstreamCatalogResult {
+  readonly services: readonly WorkstreamCatalogEntry[];
+}

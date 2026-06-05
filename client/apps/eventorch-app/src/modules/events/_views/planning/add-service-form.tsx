@@ -8,12 +8,39 @@ import { z } from 'zod';
 
 import type { Priority, WorkstreamOption } from './service-edit-form';
 
-const PRIORITY_OPTIONS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+const PRIORITY_OPTIONS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+const TIMING_OPTIONS = ['PRE_EVENT', 'EVENT_DAY', 'HYBRID', 'POST_EVENT'] as const;
+const CATEGORY_OPTIONS = [
+  { value: 'VENUE_AND_SPACE', label: 'Venue & Space' },
+  { value: 'PROGRAMME_AND_CONTENT', label: 'Programme & Content' },
+  { value: 'SPEAKER_MANAGEMENT', label: 'Speaker Management' },
+  { value: 'REGISTRATION_AND_DELEGATE_MANAGEMENT', label: 'Registration & Delegate Management' },
+  { value: 'CATERING_AND_HOSPITALITY', label: 'Catering & Hospitality' },
+  { value: 'ACCOMMODATION', label: 'Accommodation' },
+  { value: 'TRANSPORT_AND_LOGISTICS', label: 'Transport & Logistics' },
+  { value: 'AV_AND_PRODUCTION', label: 'AV & Production' },
+  { value: 'EVENT_TECHNOLOGY', label: 'Event Technology' },
+  { value: 'BRANDING_AND_SIGNAGE', label: 'Branding & Signage' },
+  { value: 'COMMUNICATIONS_AND_MARKETING', label: 'Communications & Marketing' },
+  { value: 'SECURITY_AND_ACCESS_CONTROL', label: 'Security & Access Control' },
+  { value: 'ACCESSIBILITY_AND_INCLUSION', label: 'Accessibility & Inclusion' },
+  { value: 'SUSTAINABILITY_AND_ESG', label: 'Sustainability & ESG' },
+  { value: 'LEGAL_COMPLIANCE_AND_INSURANCE', label: 'Legal, Compliance & Insurance' },
+  { value: 'AWARDS_AND_ENTERTAINMENT', label: 'Awards & Entertainment' },
+  { value: 'MEDIA_PHOTO_VIDEO', label: 'Media, Photo & Video' },
+  { value: 'FINANCE_AND_PROCUREMENT', label: 'Finance & Procurement' },
+  { value: 'GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT', label: 'Governance & Stakeholder Management' },
+  { value: 'OTHER', label: 'Other' },
+] as const;
 
 const addServiceSchema = z.object({
   serviceName: z.string().min(1, 'Service name is required.'),
   workstreamId: z.string(),
   priority: z.enum(PRIORITY_OPTIONS),
+  category: z.string(),
+  timing: z.enum(TIMING_OPTIONS),
+  description: z.string().optional(),
+  ownerRole: z.string().optional(),
 });
 
 export type AddServiceFormValues = z.infer<typeof addServiceSchema>;
@@ -22,6 +49,10 @@ export interface AddServiceSubmit {
   readonly serviceName: string;
   readonly workstreamId: string | null;
   readonly priority: Priority;
+  readonly category: string;
+  readonly timing: string;
+  readonly description: string | null;
+  readonly ownerRole: string | null;
 }
 
 interface AddServiceFormProps {
@@ -33,13 +64,11 @@ interface AddServiceFormProps {
 }
 
 const humanize = (value: string): string =>
-  value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+  value
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
-/**
- * Minimal create form for a planner adding a service to a workstream: name, workstream
- * (preselected to the gap's lane), and priority. Everything else defaults server-side and is
- * refined later through the edit form.
- */
 export function AddServiceForm({
   workstreams,
   defaultWorkstreamId,
@@ -53,6 +82,10 @@ export function AddServiceForm({
       serviceName: '',
       workstreamId: defaultWorkstreamId ?? workstreams[0]?.id ?? '',
       priority: 'MEDIUM',
+      category: 'OTHER',
+      timing: 'PRE_EVENT',
+      description: '',
+      ownerRole: '',
     },
   });
 
@@ -61,6 +94,10 @@ export function AddServiceForm({
       serviceName: values.serviceName.trim(),
       workstreamId: values.workstreamId || null,
       priority: values.priority,
+      category: values.category,
+      timing: values.timing,
+      description: values.description?.trim() || null,
+      ownerRole: values.ownerRole?.trim() || null,
     }),
   );
 
@@ -71,30 +108,57 @@ export function AddServiceForm({
           name="serviceName"
           label="Service name"
           type="text"
-          placeholder="Name this service"
+          placeholder="e.g. AV Setup & Teardown"
+          disabled={saving}
+          required
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            name="workstreamId"
+            label="Workstream"
+            type="select"
+            options={workstreams.map((ws) => ({ value: ws.id, label: ws.label }))}
+            disabled={saving}
+          />
+          <FormField
+            name="category"
+            label="Category"
+            type="select"
+            options={CATEGORY_OPTIONS.map((c) => ({ value: c.value, label: c.label }))}
+            disabled={saving}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            name="priority"
+            label="Priority"
+            type="select"
+            options={PRIORITY_OPTIONS.map((p) => ({ value: p, label: humanize(p) }))}
+            disabled={saving}
+          />
+          <FormField
+            name="timing"
+            label="Timing"
+            type="select"
+            options={TIMING_OPTIONS.map((t) => ({ value: t, label: humanize(t) }))}
+            disabled={saving}
+          />
+        </div>
+        <FormField
+          name="ownerRole"
+          label="Suggested owner role"
+          type="text"
+          placeholder="e.g. Production Manager"
           disabled={saving}
         />
         <FormField
-          name="workstreamId"
-          label="Workstream"
-          type="select"
-          options={workstreams.map((workstream) => ({
-            value: workstream.id,
-            label: workstream.label,
-          }))}
+          name="description"
+          label="Description"
+          type="textarea"
+          placeholder="Brief description of what this service covers…"
           disabled={saving}
         />
-        <FormField
-          name="priority"
-          label="Priority"
-          type="select"
-          options={PRIORITY_OPTIONS.map((priority) => ({
-            value: priority,
-            label: humanize(priority),
-          }))}
-          disabled={saving}
-        />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 pt-1">
           <Button
             type="button"
             variant="primaryOutline"

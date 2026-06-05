@@ -143,6 +143,40 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(CorporateEventPlanResponse.from(plan)));
     }
 
+    @Operation(summary = "Get available catalog services for a workstream (excludes already-added)")
+    @GetMapping("/{planId}/catalog/workstream/{workstreamSlug}")
+    public ResponseEntity<ApiResponse<org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogResponse>>
+    getAvailableWorkstreamServices(
+        @PathVariable UUID planId,
+        @PathVariable String workstreamSlug
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.getAvailableWorkstreamServices(planId, workstreamSlug)));
+    }
+
+    @Operation(summary = "Add a catalog service to a workstream")
+    @PostMapping("/{planId}/catalog/workstream/{workstreamSlug}/add/{serviceSlug}")
+    public ResponseEntity<ApiResponse<org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement>>
+    addCatalogService(
+        @PathVariable UUID planId,
+        @PathVariable String workstreamSlug,
+        @PathVariable String serviceSlug
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.addCatalogService(planId, workstreamSlug, serviceSlug)));
+    }
+
+    @Operation(summary = "Remove a catalog service from a workstream")
+    @DeleteMapping("/{planId}/catalog/workstream/{workstreamSlug}/remove/{serviceSlug}")
+    public ResponseEntity<Void> removeCatalogService(
+        @PathVariable UUID planId,
+        @PathVariable String workstreamSlug,
+        @PathVariable String serviceSlug
+    ) {
+        planGenerationService.removeCatalogService(planId, workstreamSlug, serviceSlug);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Get workstreams for the plan")
     @GetMapping("/{planId}/workstreams")
     public ResponseEntity<ApiResponse<List<Workstream>>> getWorkstreams(
@@ -190,7 +224,8 @@ public class CorporateEventPlanController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             planGenerationService.createServiceRequirement(
-                planId, request.serviceName(), request.workstreamId(), request.priority())));
+                planId, request.serviceName(), request.workstreamId(), request.priority(),
+                request.category(), request.timing(), request.description(), request.ownerRole())));
     }
 
     @Operation(summary = "Get dependency edges for the plan")

@@ -178,6 +178,95 @@ public class CorporatePlanGenerationService {
         return planRepository.findById(planId).orElse(null);
     }
 
+    public org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogResponse
+    getAvailableWorkstreamServices(UUID planId, String workstreamSlug) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+
+        // workstreamSlug arrives as the normalizer code ("workstream-budget-financial-control").
+        // Catalog entries use the raw catalog slug ("budget-financial-control").
+        // Strip the normalizer prefix to compare against catalog.
+        String catalogSlug = workstreamSlug.startsWith("workstream-")
+            ? workstreamSlug.substring("workstream-".length())
+            : workstreamSlug;
+
+        var catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
+        var allEntries = catalog.requiredServices(subtypeName);
+
+        // Build the set of catalog slugs already active on this workstream.
+        // Plan-generated services get a "service-" prefix from the normalizer (e.g. "service-budget-tracking"),
+        // but catalog entry slugs are raw (e.g. "budget-tracking"). Strip the prefix so both paths match.
+        Set<String> activeCodes = new HashSet<>();
+        for (ServiceRequirement s : serviceRequirementRepository
+            .findByPlanIdOrderByCategoryAscServiceNameAsc(planId)) {
+            if (workstreamSlug.equals(s.getWorkstreamId()) && s.getServiceCode() != null) {
+                String code = s.getServiceCode();
+                activeCodes.add(code);
+                if (code.startsWith("service-")) {
+                    activeCodes.add(code.substring("service-".length()));
+                }
+            }
+        }
+
+        var services = allEntries.stream()
+            .filter(e -> catalogSlug.equals(e.workstreamSlug()))
+            .map(e -> new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogServiceResponse(
+                e.slug(), e.displayName(), e.category().name(),
+                e.defaultPriority().name(), e.defaultOwnerRole(), e.riskIfMissing(),
+                activeCodes.contains(e.slug())))
+            .toList();
+
+        return new org.i19n.eventorch.modules.event.interfaces.dto.WorkstreamCatalogResponse(services);
+    }
+
+    /**
+     * Adds a single catalog service to a workstream. Uses all catalog defaults so the service is
+     * immediately meaningful rather than a blank skeleton. Status starts as NEEDS_REVIEW so the
+     * planner knows it needs scoping.
+     */
+    @Transactional
+    public ServiceRequirement addCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+
+        String catalogSlug = workstreamSlug.startsWith("workstream-")
+            ? workstreamSlug.substring("workstream-".length())
+            : workstreamSlug;
+
+        EventCatalogEntry entry = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
+            .requiredServices(subtypeName).stream()
+            .filter(e -> serviceSlug.equals(e.slug()) && catalogSlug.equals(e.workstreamSlug()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Catalog entry not found: " + serviceSlug + " in workstream " + catalogSlug));
+
+        ServiceRequirement sr = new ServiceRequirement();
+        sr.setId(UUID.randomUUID());
+        sr.setPlanId(planId);
+        sr.setServiceName(entry.displayName());
+        sr.setServiceCode(entry.slug());
+        sr.setCategory(entry.category().name());
+        sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
+        sr.setPriority(entry.defaultPriority());
+        sr.setRequiredPhase(entry.requiredPhase());
+        sr.setTiming(entry.defaultTiming());
+        sr.setWorkstreamId(workstreamSlug);
+        sr.setSuggestedOwnerRole(entry.defaultOwnerRole());
+        sr.setRiskIfMissing(entry.riskIfMissing());
+        sr.setCreatedAt(Instant.now());
+        sr.setUpdatedAt(Instant.now());
+        return serviceRequirementRepository.save(sr);
+    }
+
+    @Transactional
+    public void removeCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
+        serviceRequirementRepository
+            .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, serviceSlug)
+            .ifPresent(serviceRequirementRepository::delete);
+    }
+
     public List<Workstream> getWorkstreams(UUID planId) {
         return workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
     }
@@ -249,7 +338,8 @@ public class CorporatePlanGenerationService {
      */
     @Transactional
     public ServiceRequirement createServiceRequirement(
-        UUID planId, String serviceName, String workstreamId, Priority priority
+        UUID planId, String serviceName, String workstreamId, Priority priority,
+        String category, ServiceTiming timing, String description, String suggestedOwnerRole
     ) {
         planRepository.findById(planId)
             .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
@@ -259,12 +349,14 @@ public class CorporatePlanGenerationService {
         sr.setPlanId(planId);
         sr.setServiceName(serviceName);
         sr.setServiceCode(slugify(serviceName));
-        sr.setCategory("General");
+        sr.setCategory(category != null && !category.isBlank() ? category : "OTHER");
         sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
         sr.setPriority(priority != null ? priority : Priority.MEDIUM);
         sr.setRequiredPhase(PhaseScope.PLANNING);
-        sr.setTiming(ServiceTiming.PRE_EVENT);
+        sr.setTiming(timing != null ? timing : ServiceTiming.PRE_EVENT);
         sr.setWorkstreamId(workstreamId);
+        sr.setDescription(description);
+        sr.setSuggestedOwnerRole(suggestedOwnerRole);
         sr.setCreatedAt(Instant.now());
         sr.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(sr);

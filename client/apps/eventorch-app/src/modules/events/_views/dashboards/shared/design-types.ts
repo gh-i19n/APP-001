@@ -144,6 +144,7 @@ export interface EventorchDependencyEdge {
 }
 
 export interface EventorchData {
+  readonly planId: string;
   readonly event: EventorchEventSummary;
   readonly readiness: {
     readonly overall: number;

@@ -2,9 +2,17 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import type { EventorchData, EventorchSectionId } from './design-types';
 import { streamClass, toneClass } from './design-utils';
+import { WorkstreamServicesModal } from './workstream-services-modal';
+import { CreateServiceModal } from './create-service-modal';
+import {
+  useAddCatalogServiceMutation,
+  useRemoveCatalogServiceMutation,
+  useWorkstreamCatalog,
+} from '../../../hooks/use-corporate-plan';
 
 function MiniCalendar() {
   const today = new Date();
@@ -51,6 +59,8 @@ interface OrchestrationRailProperties {
 export function OrchestrationRail({ active, data, selectedWorkstreamId }: OrchestrationRailProperties) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId = typeof params.eventId === 'string' ? params.eventId : '';
+  const [servicesModalOpen, setServicesModalOpen] = useState(false);
+  const [createServiceModalOpen, setCreateServiceModalOpen] = useState(false);
 
   const dodItems = data.definitionOfDone.items;
   const completedItems = dodItems.filter((item) => item.complete).length;
@@ -71,6 +81,20 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
   const selectedWorkstream = selectedWorkstreamId
     ? data.workstreams.find((w) => w.id === selectedWorkstreamId) ?? null
     : null;
+
+  const catalogQuery = useWorkstreamCatalog(
+    servicesModalOpen ? data.planId : undefined,
+    servicesModalOpen ? (selectedWorkstream?.id ?? undefined) : undefined,
+  );
+  const addCatalogService = useAddCatalogServiceMutation(data.planId, selectedWorkstream?.id, eventId);
+  const removeCatalogService = useRemoveCatalogServiceMutation(data.planId, selectedWorkstream?.id, eventId);
+  const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
+
+  function handleToggleService(serviceSlug: string, currentlyActive: boolean) {
+    setTogglingSlug(serviceSlug);
+    const mutation = currentlyActive ? removeCatalogService : addCatalogService;
+    mutation.mutate(serviceSlug, { onSettled: () => setTogglingSlug(null) });
+  }
   const workstreamServices = selectedWorkstream
     ? data.services
         .filter((s) => selectedWorkstream.serviceIds.includes(s.id))
@@ -181,18 +205,9 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
         </div>
         <div className="flex flex-col gap-2">
           {!workstreamServices.length ? (
-            <div className="flex flex-col gap-2">
-              <p className="text-ink-4 text-[12px] px-1">
-                No services mapped to this workstream.
-              </p>
-              <Link
-                href={`/events/${eventId}/planning/services/new?workstream=${selectedWorkstream.id}`}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-dashed border-accent/40 text-accent text-[12px] font-medium hover:bg-accent-tint/40 transition-colors no-underline"
-              >
-                <Icon name="Plus" size={12} />
-                Add services
-              </Link>
-            </div>
+            <p className="text-ink-4 text-[12px] px-1">
+              No services mapped to this workstream.
+            </p>
           ) : (
             workstreamServices.map((svc) => (
               <Link
@@ -239,6 +254,14 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
               </Link>
             ))
           )}
+          <button
+            type="button"
+            onClick={() => setServicesModalOpen(true)}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-dashed border-accent/40 text-accent text-[12px] font-medium hover:bg-accent-tint/40 transition-colors mt-1"
+          >
+            <Icon name="Plus" size={12} />
+            {workstreamServices.length ? 'Add more services' : 'Add services'}
+          </button>
         </div>
       </section>
       ) : null}
@@ -293,6 +316,25 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
         </div>
       </section>
       ) : null}
+
+      <WorkstreamServicesModal
+        open={servicesModalOpen}
+        onOpenChange={setServicesModalOpen}
+        workstreamName={selectedWorkstream?.name ?? ''}
+        services={catalogQuery.data?.services ?? []}
+        isLoading={catalogQuery.isLoading}
+        togglingSlug={togglingSlug}
+        onToggle={handleToggleService}
+        onCreateService={() => setCreateServiceModalOpen(true)}
+      />
+      <CreateServiceModal
+        open={createServiceModalOpen}
+        onOpenChange={setCreateServiceModalOpen}
+        planId={data.planId}
+        eventId={eventId}
+        defaultWorkstreamId={selectedWorkstream?.id ?? null}
+        workstreams={data.workstreams.map((ws) => ({ id: ws.id, label: ws.name }))}
+      />
 
     </aside>
   );

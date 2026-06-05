@@ -290,6 +290,10 @@ function OpenItems() {
                   serviceName: values.serviceName,
                   workstreamId: values.workstreamId,
                   priority: values.priority,
+                  category: values.category,
+                  timing: values.timing,
+                  description: values.description,
+                  ownerRole: values.ownerRole,
                 },
                 { onSuccess: () => setAddTarget(null) },
               )}

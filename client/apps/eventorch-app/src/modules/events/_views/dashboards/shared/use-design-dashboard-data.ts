@@ -245,6 +245,7 @@ function buildData(
   )?.label ?? snapshot.overview.category.replaceAll('_', ' ');
 
   return {
+    planId: snapshot.overview.planId,
     event: {
       name: snapshot.overview.eventName ?? blueprint?.name ?? 'Untitled event',
       client: blueprint?.organizer && !blueprint.fallbackFields.includes('organizer')

@@ -19,6 +19,8 @@ import type {
   ServiceRequirementStatus,
   ServiceRequirementItem,
   ServiceTiming,
+  WorkstreamCatalogEntry,
+  WorkstreamCatalogResult,
   WorkstreamItem,
 } from "../types/corporate-planning";
 import type { DependencyType, ServiceStatus } from "../types/orchestration";
@@ -205,6 +207,10 @@ export class CorporateEventPlanService {
       readonly serviceName: string;
       readonly workstreamId: string | null;
       readonly priority: string;
+      readonly category?: string | null;
+      readonly timing?: string | null;
+      readonly description?: string | null;
+      readonly ownerRole?: string | null;
     },
   ): Promise<ServiceRequirementItem> {
     const response = await this.http.post<ApiResponse<ServiceRequirementItem>>(
@@ -377,6 +383,37 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to approve Big Idea.");
+  }
+
+  async getWorkstreamCatalog(
+    planId: string,
+    workstreamSlug: string,
+  ): Promise<WorkstreamCatalogResult> {
+    const response = await this.http.get<ApiResponse<WorkstreamCatalogResult>>(
+      `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}`,
+    );
+    return unwrap(response?.data, "Unable to load workstream catalog.");
+  }
+
+  async addCatalogService(
+    planId: string,
+    workstreamSlug: string,
+    serviceSlug: string,
+  ): Promise<void> {
+    await this.http.post(
+      `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}/add/${serviceSlug}`,
+      {},
+    );
+  }
+
+  async removeCatalogService(
+    planId: string,
+    workstreamSlug: string,
+    serviceSlug: string,
+  ): Promise<void> {
+    await this.http.delete(
+      `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}/remove/${serviceSlug}`,
+    );
   }
 }
 
