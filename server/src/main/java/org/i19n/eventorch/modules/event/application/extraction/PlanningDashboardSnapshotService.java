@@ -93,8 +93,9 @@ public class PlanningDashboardSnapshotService {
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
-            planReadinessEvaluator.evaluate(plan, generatedPlan, services, dependencies, risks,
-                graphValidation.valid(), graphValidation.issues(), planProgressPercent, bigIdeaApproved);
+            planReadinessEvaluator.evaluate(plan, generatedPlan, services, workstreams, missingFields,
+                dependencies, risks, graphValidation.valid(), graphValidation.issues(),
+                planProgressPercent, bigIdeaApproved);
         boolean canApprove = planReadinessEvaluator.canApprove(doneItems);
 
         String createdByName = resolveCreatorName(event);
@@ -125,7 +126,7 @@ public class PlanningDashboardSnapshotService {
                 plan.getApprovedAt(),
                 planProgressPercent
             ),
-            buildReadiness(plan, generatedPlan, planProgressPercent),
+            buildReadiness(planProgressPercent, canApprove),
             new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
             workstreams.stream().map(w -> toWorkstreamNode(w, services, risks)).toList(),
             new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
@@ -141,14 +142,14 @@ public class PlanningDashboardSnapshotService {
     }
 
     private PlanningDashboardSnapshotResponse.Readiness buildReadiness(
-        CorporateEventPlan plan,
-        PlanningPlanGeneration generatedPlan,
-        Integer planProgressPercent
+        Integer planProgressPercent,
+        boolean canApprove
     ) {
-        // Planning readiness is the live derived progress (service lifecycle), not a
-        // generation-time heuristic. Coordination/execution are future phases and stay
-        // honestly NOT_READY until their own work begins.
-        int progress = planProgressPercent != null ? planProgressPercent : 0;
+        // Service lifecycle progress drives the dial, but cannot reach 100% until every DoD
+        // criterion is satisfied — prevents a misleading "100%" when big idea is unapproved,
+        // workstreams lack services, or open items are unresolved.
+        int rawProgress = planProgressPercent != null ? planProgressPercent : 0;
+        int progress = canApprove ? rawProgress : Math.min(rawProgress, 99);
         return new PlanningDashboardSnapshotResponse.Readiness(
             new PlanningDashboardSnapshotResponse.PhaseReadiness(
                 progress, statusFromScore(progress), List.of()),

@@ -6,8 +6,10 @@ import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
+import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +24,8 @@ public class PlanReadinessEvaluator {
         CorporateEventPlan plan,
         PlanningPlanGeneration generatedPlan,
         List<ServiceRequirement> services,
+        List<Workstream> workstreams,
+        List<MissingField> missingFields,
         List<DependencyEdge> dependencies,
         List<RiskItem> risks,
         boolean graphValid,
@@ -48,6 +52,22 @@ public class PlanReadinessEvaluator {
 
         boolean hasBigIdeaJson = plan.getBigIdeaJson() != null && !plan.getBigIdeaJson().isBlank();
 
+        // Every workstream must have at least one active (non-NA) service mapped to it
+        List<String> emptyWorkstreamNames = workstreams.stream()
+            .filter(w -> services.stream().noneMatch(s ->
+                w.getWorkstreamCode() != null
+                && w.getWorkstreamCode().equals(s.getWorkstreamId())
+                && s.getStatus() != ServiceRequirementStatus.NOT_APPLICABLE))
+            .map(Workstream::getName)
+            .toList();
+        boolean allWorkstreamsServiced = emptyWorkstreamNames.isEmpty();
+
+        // All open planning items (missing fields) must be resolved
+        long openItemCount = missingFields.stream()
+            .filter(f -> f.getStatus() == MissingField.MissingFieldStatus.OPEN)
+            .count();
+        boolean openItemsResolved = openItemCount == 0;
+
         return List.of(
             item("PLAN_GENERATED", "Plan generated", hasGeneratedPlan,
                 hasGeneratedPlan ? "Workstreams, services, dependencies, and risks are available."
@@ -60,6 +80,11 @@ public class PlanReadinessEvaluator {
             item("SERVICES_DEFINED", "Required services defined", !services.isEmpty(),
                 !services.isEmpty() ? services.size() + " planning service requirements defined."
                     : "Add at least one Planning Phase service requirement."),
+            item("WORKSTREAMS_SERVICED", "All workstreams have services", allWorkstreamsServiced,
+                allWorkstreamsServiced
+                    ? "Every workstream has at least one service mapped."
+                    : emptyWorkstreamNames.size() + " workstream(s) have no services: "
+                        + String.join(", ", emptyWorkstreamNames) + "."),
             item("DEPENDENCY_GRAPH_VALID", "Dependency graph valid", graphValid,
                 graphValid ? "No cycles or malformed planning dependencies detected."
                     : String.join("; ", graphIssues)),
@@ -69,6 +94,10 @@ public class PlanReadinessEvaluator {
             item("SEVERE_RISKS_MITIGATED", "Severe risks mitigated", severeRisksMitigated,
                 severeRisksMitigated ? "High and critical planning risks have mitigations."
                     : "Add mitigations for high and critical planning risks."),
+            item("OPEN_ITEMS_RESOLVED", "Open planning items resolved", openItemsResolved,
+                openItemsResolved
+                    ? "All planning gaps and missing fields have been resolved."
+                    : openItemCount + " open planning item(s) need resolution before advancing."),
             item("BIG_IDEA_APPROVED", "The Big Idea approved",
                 bigIdeaApproved,
                 bigIdeaApproved

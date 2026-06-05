@@ -70,3 +70,12 @@ Flag any deviation to the Architect.
   **Rule**: Once a versioned Flyway migration may have been applied to any local/shared database, preserve its bytes. Add a new versioned migration for follow-up schema changes or repair local schema history only as an explicit operator action.
   **Source**: V17 checksum mismatch during structured service model work.
   **Date**: 2026-05-25T11:16:24+01:00
+
+- **Pattern**: All frontend components must be reusable and grounded in `@eventorch/ui`.
+  **Applies To**: ALL frontend work — pages, views, feature modules, dashboards, shared components. All blackbox personas: frontend, backend, fullstack.
+  **Rule** (LAW — non-negotiable):
+    1. NEVER create a non-reusable, hardcoded component tightly coupled to a single view. Every component must accept props, be generic enough for reuse, and live in `packages/ui/src/components` (or `packages/ui/src/lib`) if it has no domain-specific data dependency.
+    2. NEVER build a component without first checking `packages/ui/src/components` and `packages/ui/src/lib` for an existing base. All new components must compose from or extend a shadcn/ui primitive from `@eventorch/ui` — unless the user explicitly states otherwise.
+    3. If any existing view is found violating either of the above rules, FLAG IT to the user before proceeding with unrelated work.
+  **Source**: User directive 2026-06-05: "NEVER EVER CREATE NON REUSABLE HARDCODED COMPONENT, ALL COMPONENT MUST BE REUSABLE AND NOT TIGHTLY COUPLED TO THE VIEW. NEVER EVER CREATE COMPONENT WITHOUT USING THE PACKAGE/UI OR PACKAGE/UI/LIB COMPONENT BANK."
+  **Date**: 2026-06-05T00:00:00+01:00

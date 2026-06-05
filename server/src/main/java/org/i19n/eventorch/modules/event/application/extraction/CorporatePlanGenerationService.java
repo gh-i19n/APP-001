@@ -45,6 +45,7 @@ public class CorporatePlanGenerationService {
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
+    private final MissingFieldRepository missingFieldRepository;
     private final EventRepository eventRepository;
     private final CorporateEventNormalizationService normalizationService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
@@ -140,13 +141,14 @@ public class CorporatePlanGenerationService {
         var dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
         var risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         var workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
+        var missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
         var generatedPlan = getPlan(planId);
         var graph = dependencyGraphValidator.validate(dependencies);
         Integer progress = progressCalculator.planProgress(workstreams, services);
 
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
-        var doneItems = planReadinessEvaluator.evaluate(plan, generatedPlan, services, dependencies,
-            risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
+        var doneItems = planReadinessEvaluator.evaluate(plan, generatedPlan, services, workstreams,
+            missingFields, dependencies, risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
         if (!planReadinessEvaluator.canApprove(doneItems)) {
             throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(doneItems));
         }

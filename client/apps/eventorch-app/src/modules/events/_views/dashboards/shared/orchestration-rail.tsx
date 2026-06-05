@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { Icon } from '@eventorch/ui/lib/icons/icon';
 import type { EventorchData, EventorchSectionId } from './design-types';
 import { streamClass, toneClass } from './design-utils';
 
@@ -29,7 +30,9 @@ function dodItemHref(code: string, eventId: string): string {
     case 'PLAN_GENERATED': return `/events/${eventId}/planning`;
     case 'BIG_IDEA_APPROVED': return `/events/${eventId}/planning`;
     case 'CRITICAL_SERVICES_SCOPED':
-    case 'SERVICES_DEFINED': return `/events/${eventId}/planning/services`;
+    case 'SERVICES_DEFINED':
+    case 'WORKSTREAMS_SERVICED': return `/events/${eventId}/planning/services`;
+    case 'OPEN_ITEMS_RESOLVED': return `/events/${eventId}/planning`;
     case 'DEPENDENCY_GRAPH_VALID':
     case 'DEPENDENCY_REASONS_COMPLETE': return `/events/${eventId}/dependencies`;
     case 'SEVERE_RISKS_MITIGATED': return `/events/${eventId}/planning/graph`;
@@ -177,7 +180,20 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          {workstreamServices.length ? (
+          {!workstreamServices.length ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-ink-4 text-[12px] px-1">
+                No services mapped to this workstream.
+              </p>
+              <Link
+                href={`/events/${eventId}/planning/services/new?workstream=${selectedWorkstream.id}`}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-dashed border-accent/40 text-accent text-[12px] font-medium hover:bg-accent-tint/40 transition-colors no-underline"
+              >
+                <Icon name="Plus" size={12} />
+                Add services
+              </Link>
+            </div>
+          ) : (
             workstreamServices.map((svc) => (
               <Link
                 className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 hover:border-accent/40 hover:bg-accent-tint/30 transition-colors no-underline"
@@ -222,10 +238,6 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
                 </span>
               </Link>
             ))
-          ) : (
-            <p className="text-ink-4 text-[12px] px-1">
-              No services mapped to this workstream.
-            </p>
           )}
         </div>
       </section>
