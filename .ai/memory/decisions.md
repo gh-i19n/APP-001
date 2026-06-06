@@ -57,19 +57,19 @@ Format:
 
 - **Title**: [ADR-004] Wrap Plan Engine templates in Event Type Definitions
 - **Date**: 2026-05-20
-- **Status**: Accepted
+- **Status**: Superseded 2026-06-06
 - **Context**: Plan Engine templates were deterministic but exposed only as raw service and dependency lists, making event-type planning expectations hard to test or show to planners.
 - **Options Considered**: Keep templates as raw catalog methods; move templates directly to persistence; introduce an application-level definition abstraction first.
 - **Decision**: Introduce `EventTypeDefinition` as the application-level source for required services, default dependencies, default assumptions, and planner-facing readiness expectations. Keep persistence for a later configurable catalog phase.
-- **Consequences**: Plan generation now consumes event type definitions, and Planning Snapshot can expose planner-facing expectations without leaking internal template structure. Phase 5 can still replace the in-code catalog with tenant-safe persisted definitions.
+- **Consequences**: Superseded because the implementation was never connected to runtime generation or snapshot APIs. The inactive definition/form model was deleted; active planning uses the corporate catalog, normalized plan, and PlanningIssue contracts.
 
 - **Title**: [ADR-005] Evaluate service readiness through explicit definition rules
 - **Date**: 2026-05-20
-- **Status**: Accepted
+- **Status**: Superseded 2026-06-06
 - **Context**: Service readiness was inferred from status plus hardcoded snapshot checks, so planners could not see every missing requirement as first-class snapshot data.
 - **Options Considered**: Keep hardcoded snapshot checks; move readiness fully to database rules; add explicit rule definitions to the in-code event type definition layer.
 - **Decision**: Add `ServiceReadinessRequirement` rules to `EventTypeDefinition` and evaluate each service against those rules in Planning Snapshot. Expose each requirement's status, missing message, and action through the snapshot contract.
-- **Consequences**: The planner UI can show missing requirements from authoritative snapshot data. The same rule abstraction can later move into the configurable catalog without changing the frontend contract shape.
+- **Consequences**: Superseded with ADR-004. Readiness remains implemented by the active corporate planning evaluator and snapshot service rather than the unused definition-rule model.
 
 - **Title**: [ADR-006] Treat Plan Agent AI as structured interpreter, not execution authority
 - **Date**: 2026-05-22
@@ -83,7 +83,7 @@ Format:
 
 - **Title**: [ADR-007] Split planning, coordination, and execution into distinct phase contexts
 - **Date**: 2026-05-23
-- **Status**: Accepted
+- **Status**: Superseded 2026-06-06
 - **Context**: User feedback after speaking to a working event planner surfaced that Eventorch's Plan Phase is doing the jobs of all three phases at once. Concrete evidence:
   - `PlanningSnapshotService` computes provider-assignment status, vendor confirmation gates, blocker chains, and execution status (`IN_PROGRESS`, `COMPLETED`) inside the same read that returns the plan blueprint (`server/.../snapshot/PlanningSnapshotService.java:354-503`).
   - `ServiceReadinessRequirementType` (in the `plan/` package) lists `PROVIDER_ASSIGNED`, `SCHEDULE_SET`, `DELIVERABLES_ADDED`, `DEPENDENCIES_SATISFIED`, `SERVICE_CONFIRMED` — five rules, none of them planning concerns. The Plan cannot be locked until every service satisfies all five, which forces the planner to do coordination work inside the planning UI.
@@ -134,7 +134,7 @@ Format:
 
 - **Title**: [ADR-008] PlannedService aggregate with ID sharing
 - **Date**: 2026-05-23
-- **Status**: Accepted
+- **Status**: Superseded 2026-06-06
 - **Context**: Plan Engine output needs a planning-context-only record that carries no coordination/execution concerns. The existing `Service` entity has provider, status, and delivery fields that belong to later phases. A new aggregate is needed, but maintaining parallel IDs across two tables requires a strategy.
 - **Options Considered**: 1. Separate UUID for `PlannedService`, plus an ID mapping table — full decoupling but extra join. 2. Same UUID as `Service` — simpler, no mapping table, but ID space is coupled. 3. Use `Service.id` as a foreign key on `PlannedService` — adds FK constraint and requires Service to exist first.
 - **Decision**: Use the same UUID for `PlannedService.id` as the corresponding `Service.id`. Pre-set the ID before persist (JPA's `@PrePersist` only generates when null). Both tables use independent sequences/auto-generation, so no collision. Dual-write inside the same `@Transactional`.
@@ -144,7 +144,7 @@ Format:
 
 - **Title**: [ADR-009] LockPlanRequest carries transient override flag
 - **Date**: 2026-05-23
-- **Status**: Accepted
+- **Status**: Superseded 2026-06-06
 - **Context**: The BUDGET_WITHIN_PLAN lock-readiness rule requires the planner to explicitly acknowledge when planned services exceed the planning budget. The acknowledgement must be part of the lock request itself, not a pre-existing database field — it's a transient consent gesture scoped to a single lock attempt.
 - **Options Considered**: 1. `boolean acknowledgeBudgetOverride` primitive — Jackson defaults `false` when omitted. 2. `Boolean acknowledgeBudgetOverride` with `@NotNull` — distinguishes absent from explicit false, but adds binding-time validation that's overly strict (the field is only relevant when over-budget).
 - **Decision**: Use `boolean acknowledgeBudgetOverride` (primitive). The rule `overBudget && !acknowledgeBudgetOverride` safely rejects when the field is absent (defaults `false`). After lock succeeds, persist the override to `Event.planningBudgetOverrideAcknowledged`. Snapshot reads do NOT use the override — they show the raw budget status.

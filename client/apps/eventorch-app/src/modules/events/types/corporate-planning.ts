@@ -48,8 +48,6 @@ export type ServiceRequirementStatus =
   | 'MISSING'
   | 'NEEDS_REVIEW';
 
-export type FieldConfidence = 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
-
 export type MissingFieldSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type PhaseScope = 'PLANNING' | 'COORDINATION' | 'EXECUTION';
@@ -558,6 +556,33 @@ export interface PlanningIssue {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
+
+export type PlanningIssueAnswerValueType =
+  | 'BOOLEAN'
+  | 'STRING'
+  | 'NUMBER'
+  | 'INTEGER'
+  | 'MONEY'
+  | 'DATE'
+  | 'EMAIL'
+  | 'PHONE'
+  | 'URL'
+  | 'TEXT'
+  | 'LONG_TEXT';
+
+export type PlanningIssueAnswerControl =
+  | 'RADIO_GROUP'
+  | 'SELECT'
+  | 'MULTI_SELECT'
+  | 'NUMBER_INPUT'
+  | 'CURRENCY_INPUT'
+  | 'DATE_PICKER'
+  | 'DATE_INPUT'
+  | 'EMAIL_INPUT'
+  | 'PHONE_INPUT'
+  | 'URL_INPUT'
+  | 'TEXT_INPUT'
+  | 'TEXTAREA';
 
 export interface PlanPatch {
   readonly id: string;

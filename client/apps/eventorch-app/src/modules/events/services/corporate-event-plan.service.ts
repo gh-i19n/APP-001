@@ -19,7 +19,6 @@ import type {
   ServiceRequirementStatus,
   ServiceRequirementItem,
   ServiceTiming,
-  WorkstreamCatalogEntry,
   WorkstreamCatalogResult,
   WorkstreamItem,
 } from "../types/corporate-planning";
@@ -256,11 +255,11 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to get risk items.");
   }
 
-  async getOpenPlanningIssues(
+  async getPlanningIssues(
     eventId: string,
   ): Promise<readonly PlanningIssue[]> {
     const response = await this.http.get<ApiResponse<readonly PlanningIssue[]>>(
-      `/api/v1/events/${eventId}/planning-issues/open`,
+      `/api/v1/events/${eventId}/planning-issues`,
     );
     return unwrap(response?.data, "Unable to get planning issues.");
   }

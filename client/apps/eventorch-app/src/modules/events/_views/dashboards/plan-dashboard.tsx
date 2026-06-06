@@ -3,7 +3,6 @@
 import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
 import { Button } from '@eventorch/ui/components/button';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { getApiErrorMessage } from '@/lib/tools/api-error-message';
 import { DesignShell } from './shared/design-shell';
@@ -17,13 +16,12 @@ import { useState } from 'react';
 import {
   useApprovePlanMutation,
   useCreateServiceRequirementMutation,
-  useDismissPlanningIssueMutation,
-  useOpenPlanningIssues,
+  usePlanningIssues,
   usePlanningDashboardSnapshotByEvent,
   useResolveMissingFieldMutation,
   useResolvePlanningIssueMutation,
 } from '../../hooks/use-corporate-plan';
-import { OpenItemsPanel, type OpenItem } from '../planning/open-items-panel';
+import { ResolutionEngine, type OpenItem } from '../planning/open-items-panel';
 import { AddServiceForm } from '../planning/add-service-form';
 import type { WorkstreamOption } from '../planning/service-edit-form';
 import { BigIdeaSection } from '../planning/big-idea-section';
@@ -213,7 +211,7 @@ function toIssueSeverity(severity: string): OpenItem['severity'] {
  * Connected Open Items section. The {@link DesignShell} render prop only hands
  * back the projected `EventorchData`, so this reads the raw planning snapshot
  * and Task 4 hooks directly (keyed on the route `eventId`) to drive the
- * presentational {@link OpenItemsPanel}.
+ * presentational {@link ResolutionEngine}.
  */
 function OpenItems() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -222,10 +220,9 @@ function OpenItems() {
   const planId = snapshotQuery.data?.overview.planId;
   const approved = isApprovedPlanStatus(snapshotQuery.data?.overview.status ?? '');
 
-  const issuesQuery = useOpenPlanningIssues(eventId);
+  const issuesQuery = usePlanningIssues(eventId);
   const resolveField = useResolveMissingFieldMutation(planId, eventId);
   const resolveIssue = useResolvePlanningIssueMutation(eventId);
-  const dismissIssue = useDismissPlanningIssueMutation(eventId);
   const createService = useCreateServiceRequirementMutation(planId, eventId);
 
   // Which workstream a planner is adding a service to (set from an empty-workstream gap CTA).
@@ -248,20 +245,31 @@ function OpenItems() {
   }
 
   const openItems: OpenItem[] = [
-    ...(snapshotQuery.data?.missingFields ?? [])
-      .filter((field) => field.status === 'OPEN')
-      .map((field): OpenItem => ({
+    ...(snapshotQuery.data?.missingFields ?? []).map((field): OpenItem => ({
         kind: 'missing-field',
         id: field.id,
         label: field.question ?? field.fieldPath,
         severity: field.severity,
+        status: field.status,
+        source: 'SYSTEM_RULE',
+        readinessWeight: field.severity === 'CRITICAL' ? 10 : field.severity === 'HIGH' ? 7 : 4,
+        answerJson: field.resolvedValue
+          ? JSON.stringify({ value: field.resolvedValue })
+          : null,
         fieldPath: field.fieldPath,
       })),
     ...(issuesQuery.data ?? []).map((issue): OpenItem => ({
       kind: 'issue',
       id: issue.id,
       label: issue.question,
+      reason: issue.reason,
       severity: toIssueSeverity(issue.severity),
+      status: issue.status,
+      source: issue.source,
+      readinessWeight: issue.readinessWeight,
+      answerJson: issue.answerJson,
+      resolvedAt: issue.resolvedAt,
+      answerSchemaJson: issue.answerSchemaJson,
     })),
     ...workstreams
       .filter((workstream) => workstream.serviceIds.length === 0)
@@ -270,6 +278,9 @@ function OpenItems() {
         id: `ws-${workstream.id}`,
         label: `Workstream “${workstream.name}” has no scoped services`,
         severity: 'LOW',
+        status: 'OPEN',
+        source: 'SYSTEM_RULE',
+        readinessWeight: 3,
         workstreamId: workstream.code ?? workstream.id,
       })),
   ];
@@ -300,21 +311,19 @@ function OpenItems() {
           />
         </div>
       ) : null}
-      <OpenItemsPanel
+      <ResolutionEngine
         items={openItems}
         saving={
           resolveField.isPending ||
           resolveIssue.isPending ||
-          dismissIssue.isPending ||
           createService.isPending
         }
-        onResolveField={(input) => resolveField.mutate(input)}
+        onResolveField={(input) => resolveField.mutateAsync(input)}
         onResolveIssue={(input) =>
-          resolveIssue.mutate({
+          resolveIssue.mutateAsync({
             issueId: input.issueId,
             answer: buildPlanningIssueAnswer(input.answer),
           })}
-        onDismissIssue={(input) => dismissIssue.mutate(input)}
         onAddService={(input) => setAddTarget(input.workstreamId)}
       />
     </div>
@@ -370,39 +379,6 @@ function ApprovePlanControl() {
           {canApprove ? 'Checklist complete.' : 'Complete the checklist first.'}
         </p>
       )}
-    </div>
-  );
-}
-
-
-function RiskSignalsPanel({ data }: { readonly data: EventorchData }) {
-  const params = useParams<{ readonly eventId?: string }>();
-  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
-
-  if (!data.risks.length) return null;
-
-  return (
-    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden mb-[22px]">
-      <div className="px-5 py-3 border-b border-rule">
-        <h3 className="text-[11px] font-medium tracking-[0.14em] uppercase text-ink-4 m-0">Risk signals</h3>
-      </div>
-      <div className="divide-y divide-rule">
-        {data.risks.slice(0, 5).map((risk) => (
-          <div key={risk.code} className="flex items-start gap-3 px-5 py-3.5">
-            <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[7px] rounded-full ${risk.level === 'crit' ? 'bg-warn' : 'bg-accent'}`} />
-            <div className="flex-1 min-w-0">
-              <p className="text-[13px] leading-[1.5] text-ink-2 m-0">{risk.note}</p>
-            </div>
-            <Link
-              href={eventId ? `/events/${eventId}/execution` : '#'}
-              className="flex-shrink-0 text-[11px] text-ink-4 hover:text-accent transition-colors"
-              title="View risk in graph"
-            >
-              <Icon name="ExternalLink" size={12} />
-            </Link>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

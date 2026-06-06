@@ -3,7 +3,6 @@ package org.i19n.eventorch.modules.event.interfaces.dto;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 public record PlanningIssueResponse(
@@ -14,15 +13,6 @@ public record PlanningIssueResponse(
     String severity,
     String status,
     String source,
-    String ownerRole,
-    boolean clientVisible,
-    String relatedEntityType,
-    String relatedEntityId,
-    String nextAction,
-    String resolutionOutcome,
-    String clientDecisionJson,
-    Instant clientDecidedAt,
-    Instant plannerReviewedAt,
     String expectedAnswerType,
     String answerSchemaJson,
     String affectedObjectsJson,
@@ -40,11 +30,7 @@ public record PlanningIssueResponse(
             issue.getId(), issue.getEventId(),
             issue.getQuestion(), issue.getReason(),
             issue.getSeverity().name(), issue.getStatus().name(),
-            issue.getSource().name(), issue.getOwnerRole().name(),
-            issue.isClientVisible(), issue.getRelatedEntityType(),
-            issue.getRelatedEntityId(), issue.getNextAction(),
-            issue.getResolutionOutcome(), issue.getClientDecisionJson(),
-            issue.getClientDecidedAt(), issue.getPlannerReviewedAt(),
+            issue.getSource().name(),
             issue.getExpectedAnswerType(),
             issue.getAnswerSchemaJson(), issue.getAffectedObjectsJson(),
             issue.getReadinessWeight(), issue.getResolutionStrategy(),

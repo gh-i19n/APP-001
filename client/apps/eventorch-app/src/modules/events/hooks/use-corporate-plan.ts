@@ -263,10 +263,10 @@ export function useCorporateRisks(planId?: string) {
   );
 }
 
-export function useOpenPlanningIssues(eventId?: string) {
+export function usePlanningIssues(eventId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.planningIssues(eventId ?? 'none'),
-    (service) => service.getOpenPlanningIssues(eventId!),
+    (service) => service.getPlanningIssues(eventId!),
     { staleTime: 30_000, enabled: !!eventId },
   );
 }
@@ -333,7 +333,7 @@ export function useBigIdea(planId?: string) {
 
 export function useGenerateBigIdeaMutation(planId?: string) {
   return useServiceMutation(
-    (service, _: void) => service.generateBigIdea(planId!),
+    (service) => service.generateBigIdea(planId!),
     {
       invalidateQueries: () =>
         planId ? [queryKeyRegistry.corporate.bigIdea(planId)] : [],

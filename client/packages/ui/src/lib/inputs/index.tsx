@@ -8,6 +8,11 @@ export { MultiSelect } from './multi-select';
 export type { MultiSelectProps, MultiSelectOption } from './multi-select';
 export { SwitchField } from './switch-field';
 export type { SwitchFieldProps } from './switch-field';
+export { RadioGroupField } from './radio-group-field';
+export type {
+  RadioGroupFieldOption,
+  RadioGroupFieldProps,
+} from './radio-group-field';
 export { PasswordValidation } from './password-validation';
 export type { PasswordValidationProps } from './password-validation';
 export { CompanyDomainHint } from './domain-hint';

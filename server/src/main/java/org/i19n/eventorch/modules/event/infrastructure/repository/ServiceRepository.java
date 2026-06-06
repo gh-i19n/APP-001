@@ -16,11 +16,9 @@ public interface ServiceRepository extends JpaRepository<Service, UUID> {
 
     Optional<Service> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
-    //    TODO:Bad practice
     @Query("SELECT COUNT(s) FROM Service s WHERE s.eventId = :eventId")
     long countByEventId(@Param("eventId") UUID eventId);
 
-    //    TODO:Bad practice
     @Query("SELECT COUNT(s) FROM Service s WHERE s.eventId = :eventId AND s.status = :status")
     long countByEventIdAndStatus(@Param("eventId") UUID eventId, @Param("status") ServiceStatus status);
 }

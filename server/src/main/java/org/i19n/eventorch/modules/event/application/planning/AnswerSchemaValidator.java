@@ -6,9 +6,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Component
 @Slf4j
@@ -21,57 +25,47 @@ public class AnswerSchemaValidator {
         if (answerSchemaJson == null || answerSchemaJson.isBlank()) return errors;
 
         try {
-            JsonNode schema = objectMapper.readTree(answerSchemaJson);
-            JsonNode required = schema.get("required");
-            JsonNode fields = schema.get("fields");
+            JsonNode field = objectMapper.readTree(answerSchemaJson).get("field");
+            if (field == null || !field.isObject()) {
+                errors.add("Answer schema is invalid.");
+                return errors;
+            }
 
-            if (fields == null || !fields.isArray()) return errors;
+            String key = field.get("key").asText();
+            String valueType = field.get("valueType").asText();
+            boolean required = field.get("required").asBoolean();
+            Object value = answer.get(key);
+            boolean hasValue = value != null && !(value instanceof String string && string.isBlank());
 
-            for (JsonNode field : fields) {
-                String key = field.get("key").asText();
-                String type = field.get("type").asText();
-                boolean isRequired = containsString(required, key);
+            if (required && !hasValue) {
+                errors.add("'" + key + "' is required.");
+                return errors;
+            }
+            if (!hasValue) return errors;
 
-                Object value = answer.get(key);
-                boolean hasValue = value != null && !(value instanceof String s && s.isBlank());
-
-                if (isRequired && !hasValue) {
-                    errors.add("'" + key + "' is required.");
-                    continue;
+            switch (valueType) {
+                case "BOOLEAN" -> {
+                    if (!(value instanceof Boolean)) errors.add("'" + key + "' must be a boolean.");
                 }
-                if (!hasValue) continue;
-
-                switch (type) {
-                    case "boolean" -> {
-                        if (!(value instanceof Boolean))
-                            errors.add("'" + key + "' must be a boolean.");
-                    }
-                    case "number", "currency" -> {
-                        if (!(value instanceof Number))
-                            errors.add("'" + key + "' must be a number.");
-                    }
-                    case "select" -> {
-                        JsonNode options = field.get("options");
-                        if (options != null && options.isArray() && !containsText(options, value.toString()))
-                            errors.add("'" + key + "' has an invalid option: " + value);
-                    }
-                    case "multi_select" -> {
-                        if (!(value instanceof List<?> list)) {
-                            errors.add("'" + key + "' must be a list.");
-                        } else {
-                            JsonNode options = field.get("options");
-                            if (options != null && options.isArray()) {
-                                for (Object item : list) {
-                                    if (!containsText(options, item.toString()))
-                                        errors.add("'" + key + "' has an invalid option: " + item);
-                                }
-                            }
-                        }
-                    }
-                    default -> { /* text, text_area, date free-form */ }
+                case "INTEGER" -> validateInteger(key, value, field, errors);
+                case "NUMBER", "MONEY" -> validateNumber(key, value, field, errors);
+                case "DATE" -> {
+                    validateDate(key, value, errors);
+                    validateTextConstraints(key, value.toString(), field, errors);
                 }
-
-                checkConditionalRequired(fields, field, answer, errors);
+                case "EMAIL" -> {
+                    if (!value.toString().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                        errors.add("'" + key + "' must be a valid email address.");
+                    }
+                    validateTextConstraints(key, value.toString(), field, errors);
+                }
+                case "URL" -> {
+                    if (!value.toString().matches("^https?://.+")) {
+                        errors.add("'" + key + "' must be a valid HTTP(S) URL.");
+                    }
+                    validateTextConstraints(key, value.toString(), field, errors);
+                }
+                default -> validateTextConstraints(key, value.toString(), field, errors);
             }
         } catch (Exception e) {
             log.warn("Answer schema validation error: {}", e.getMessage());
@@ -80,37 +74,100 @@ public class AnswerSchemaValidator {
         return errors;
     }
 
-    private void checkConditionalRequired(JsonNode fields, JsonNode field, Map<String, Object> answer, List<String> errors) {
-        JsonNode visibleWhen = field.get("visibleWhen");
-        if (visibleWhen == null || visibleWhen.isNull()) return;
-        var props = visibleWhen.properties();
-        for (var prop : props) {
-            String conditionKey = prop.getKey();
-            Object conditionValue = answer.get(conditionKey);
-            JsonNode expected = prop.getValue();
-            if (conditionValue != null && conditionValue.equals(expected.asBoolean())) {
-                String key = field.get("key").asText();
-                Object value = answer.get(key);
-                if (value == null || (value instanceof String s && s.isBlank())) {
-                    errors.add("'" + key + "' is required when '" + conditionKey + "' is " + expected.asBoolean());
+    private void validateInteger(String key, Object value, JsonNode field, List<String> errors) {
+        try {
+            BigDecimal number = decimal(value);
+            if (number.stripTrailingZeros().scale() > 0) {
+                errors.add("'" + key + "' must be a whole number.");
+                return;
+            }
+            checkNumericConstraints(field, key, number, errors);
+        } catch (NumberFormatException exception) {
+            errors.add("'" + key + "' must be a whole number.");
+        }
+    }
+
+    private void validateNumber(String key, Object value, JsonNode field, List<String> errors) {
+        try {
+            checkNumericConstraints(field, key, decimal(value), errors);
+        } catch (NumberFormatException exception) {
+            errors.add("'" + key + "' must be a number.");
+        }
+    }
+
+    private BigDecimal decimal(Object value) {
+        if (value instanceof Number number) return new BigDecimal(number.toString());
+        return new BigDecimal(value.toString().trim());
+    }
+
+    private void checkNumericConstraints(
+        JsonNode field,
+        String key,
+        BigDecimal actual,
+        List<String> errors
+    ) {
+        JsonNode constraints = field.get("constraints");
+        if (constraints == null || !constraints.isObject()) return;
+        try {
+            JsonNode minimumNode = constraints.has("min")
+                ? constraints.get("min")
+                : constraints.get("minimum");
+            if (minimumNode != null) {
+                BigDecimal minimum = new BigDecimal(minimumNode.asText());
+                if (actual.compareTo(minimum) < 0) {
+                    errors.add("'" + key + "' must be at least " + minimum + ".");
                 }
+            }
+            JsonNode maximumNode = constraints.has("max")
+                ? constraints.get("max")
+                : constraints.get("maximum");
+            if (maximumNode != null) {
+                BigDecimal maximum = new BigDecimal(maximumNode.asText());
+                if (actual.compareTo(maximum) > 0) {
+                    errors.add("'" + key + "' must be at most " + maximum + ".");
+                }
+            }
+        } catch (Exception exception) {
+            errors.add("'" + key + "' has an invalid numeric constraint.");
+        }
+    }
+
+    private void validateDate(String key, Object value, List<String> errors) {
+        String date = value.toString();
+        try {
+            Instant.parse(date);
+        } catch (Exception instantException) {
+            try {
+                LocalDate.parse(date);
+            } catch (Exception dateException) {
+                errors.add("'" + key + "' must be a valid ISO date.");
             }
         }
     }
 
-    private boolean containsString(JsonNode arr, String value) {
-        if (arr == null || !arr.isArray()) return false;
-        for (JsonNode n : arr) {
-            if (n.asText().equals(value)) return true;
+    private void validateTextConstraints(
+        String key,
+        String value,
+        JsonNode field,
+        List<String> errors
+    ) {
+        JsonNode constraints = field.get("constraints");
+        if (constraints == null || !constraints.isObject()) return;
+        if (constraints.has("minLength") && value.length() < constraints.get("minLength").asInt()) {
+            errors.add("'" + key + "' is shorter than the allowed minimum.");
         }
-        return false;
+        if (constraints.has("maxLength") && value.length() > constraints.get("maxLength").asInt()) {
+            errors.add("'" + key + "' exceeds the allowed maximum length.");
+        }
+        if (constraints.has("pattern")) {
+            try {
+                if (!Pattern.compile(constraints.get("pattern").asText()).matcher(value).find()) {
+                    errors.add("'" + key + "' does not match the required format.");
+                }
+            } catch (Exception exception) {
+                errors.add("'" + key + "' has an invalid pattern constraint.");
+            }
+        }
     }
 
-    private boolean containsText(JsonNode arr, String value) {
-        if (arr == null || !arr.isArray()) return false;
-        for (JsonNode n : arr) {
-            if (n.asText().equalsIgnoreCase(value)) return true;
-        }
-        return false;
-    }
 }

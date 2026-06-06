@@ -21,8 +21,7 @@ import java.nio.file.StandardOpenOption;
  * so the developer can simulate the provider accepting or declining.
  *
  * <p>Writes a JSONL line to {@code var/dev-messages.jsonl} in the project working
- * directory. Active by default; swap to WhatsApp by setting
- * {@code eventorch.messaging.gateway=whatsapp}.
+ * directory.
  */
 @Component
 @ConditionalOnProperty(name = "eventorch.messaging.gateway", havingValue = "logging", matchIfMissing = true)
