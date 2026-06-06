@@ -67,6 +67,7 @@ public class EventController {
             request.leadPlannerName(),
             request.leadPlannerId(),
             request.planningTeamJson(),
+            request.clientContactsJson(),
             request.planningDeadline(),
             request.planningCurrency()
         ));
@@ -99,6 +100,7 @@ public class EventController {
             request.leadPlannerName(),
             request.leadPlannerId(),
             request.planningTeamJson(),
+            request.clientContactsJson(),
             request.planningDeadline(),
             request.planningCurrency()
         ));

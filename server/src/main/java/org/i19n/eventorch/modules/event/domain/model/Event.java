@@ -99,6 +99,9 @@ public class Event extends TenantAwareEntity {
     @Column(name = "planning_team_json", columnDefinition = "TEXT")
     private String planningTeamJson;
 
+    @Column(name = "client_contacts_json", columnDefinition = "TEXT")
+    private String clientContactsJson;
+
     @Column(name = "planning_deadline")
     private LocalDate planningDeadline;
 

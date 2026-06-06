@@ -49,8 +49,8 @@ The handover must give the coordination team enough information to begin procure
 | US-003 | Assign lead planner | ✅ | `leadPlannerId` (UUID) + `leadPlannerName` on Event. Select from org members via `GET /api/v1/organization/members`. Names resolve from user list. |
 | US-004 | Invite planning team | 🟠 | `PlanningTeamPicker` component: multi-select from org members with role assignment, stored in `planningTeamJson`. No email invite flow — uses existing org members only. |
 | US-005 | Planning roles & permissions | 🟠 | 9 planning roles defined in team picker. No method-level auth enforcement — role is advisory/display. |
-| US-006 | Invite client | ❌ | No client invitation or external collaborator model |
-| US-007 | Configure client access | ❌ | No access-scoping for read-only stakeholders |
+| US-006 | Invite client | 🟠 | `ClientContactPicker` — inline name/email/role inputs, stored as `client_contacts_json` on event. No actual invite/notification flow. |
+| US-007 | Configure client access | 🟠 | Deferred — requires client auth model. Access intent documented in `clientContactsJson` per-contact. |
 
 ## Epic 2: Capture & manage the event brief
 
@@ -316,7 +316,7 @@ The handover must give the coordination team enough information to begin procure
 
 | Epic | Total | ✅ Done | 🟡 Foundation | 🟠 Minimal | ❌ Not started | ⏸ Deferred |
 |---|---|---|---|---|---|
-| 1. Event workspace | 7 | 2 | 0 | 2 | 3 | 0 |
+| 1. Event workspace | 7 | 2 | 0 | 4 | 1 | 0 |
 | 2. Event brief | 10 | 3 | 3 | 0 | 3 | 0 |
 | 3. Objectives & direction | 8 | 1 | 3 | 1 | 3 | 0 |
 | 4. Open items | 14 | 3 | 1 | 4 | 5 | 1 |
@@ -335,6 +335,6 @@ The handover must give the coordination team enough information to begin procure
 | 17. Progress & readiness | 8 | 6 | 2 | 0 | 0 | 0 |
 | 18. Review & approve | 6 | 1 | 1 | 0 | 4 | 0 |
 | 19. Handover | 12 | 0 | 5 | 0 | 7 | 0 |
-| **Totals** | **175** | **30** | **42** | **21** | **70** | **6** |
+| **Totals** | **175** | **30** | **41** | **23** | **69** | **6** |
 
 **28 of 175 fully done (16%).** Deferred stories (6) are skipped.

@@ -140,6 +140,7 @@ export interface EventMutationPayload {
   readonly leadPlannerName?: string;
   readonly leadPlannerId?: string;
   readonly planningTeamJson?: string;
+  readonly clientContactsJson?: string;
   readonly planningDeadline?: string;
   readonly planningCurrency?: string;
 }

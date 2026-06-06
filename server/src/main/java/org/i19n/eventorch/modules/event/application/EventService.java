@@ -66,6 +66,7 @@ public class EventService {
         event.setLeadPlannerName(command.getLeadPlannerName());
         event.setLeadPlannerId(command.getLeadPlannerId());
         event.setPlanningTeamJson(command.getPlanningTeamJson());
+        event.setClientContactsJson(command.getClientContactsJson());
         event.setPlanningDeadline(command.getPlanningDeadline());
         event.setPlanningCurrency(command.getPlanningCurrency());
         event.setCreatedBy(tenantContext.getUserId());
@@ -184,6 +185,9 @@ public class EventService {
         }
         if (command.getPlanningTeamJson() != null) {
             event.setPlanningTeamJson(command.getPlanningTeamJson());
+        }
+        if (command.getClientContactsJson() != null) {
+            event.setClientContactsJson(command.getClientContactsJson());
         }
         if (command.getPlanningDeadline() != null) {
             event.setPlanningDeadline(command.getPlanningDeadline());

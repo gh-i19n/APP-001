@@ -631,6 +631,7 @@ export interface PlanningSnapshotOverview {
   readonly leadPlannerName: string | null;
   readonly leadPlannerId: string | null;
   readonly planningTeamJson: string | null;
+  readonly clientContactsJson: string | null;
   readonly planningDeadline: string | null;
   readonly planningCurrency: string | null;
   readonly createdAt: string;

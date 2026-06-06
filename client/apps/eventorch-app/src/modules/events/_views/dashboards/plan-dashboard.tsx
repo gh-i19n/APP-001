@@ -301,6 +301,7 @@ export function EventorchPlanDashboard() {
                   leadPlannerName: overview.leadPlannerName,
                   leadPlannerId: overview.leadPlannerId,
                   planningTeamJson: overview.planningTeamJson,
+                  clientContactsJson: overview.clientContactsJson,
                   planningDeadline: overview.planningDeadline,
                   planningCurrency: overview.planningCurrency,
                 }}

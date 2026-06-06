@@ -14,6 +14,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useUpdateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
 import { PlanningTeamPicker, type PlanningTeamMember } from "../../components/planning-team-picker";
+import { ClientContactPicker, type ClientContact } from "../../components/client-contact-picker";
 import { useState } from "react";
 import { updateEventSchema, type UpdateEventFormData } from "../../schemas";
 import {
@@ -42,6 +43,7 @@ export interface EditEventFormProps {
     readonly leadPlannerName: string | null;
     readonly leadPlannerId: string | null;
     readonly planningTeamJson: string | null;
+    readonly clientContactsJson: string | null;
     readonly planningDeadline: string | null;
     readonly planningCurrency: string | null;
   };
@@ -54,6 +56,14 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
     if (!defaults.planningTeamJson) return [];
     try {
       return JSON.parse(defaults.planningTeamJson) as PlanningTeamMember[];
+    } catch {
+      return [];
+    }
+  });
+  const [clientContacts, setClientContacts] = useState<ClientContact[]>(() => {
+    if (!defaults.clientContactsJson) return [];
+    try {
+      return JSON.parse(defaults.clientContactsJson) as ClientContact[];
     } catch {
       return [];
     }
@@ -105,6 +115,7 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
           leadPlannerName: plannerName,
           leadPlannerId: payload.leadPlannerId || undefined,
           planningTeamJson: team.length > 0 ? JSON.stringify(team) : undefined,
+          clientContactsJson: clientContacts.length > 0 ? JSON.stringify(clientContacts) : undefined,
           planningDeadline: payload.planningDeadline || undefined,
           planningCurrency: payload.planningCurrency?.trim() || undefined,
         },
@@ -160,6 +171,14 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
                 members={members ?? []}
                 onChange={setTeam}
                 value={team}
+              />
+            </div>
+
+            <div className="border-t border-rule pt-4 space-y-3">
+              <p className="text-sm font-medium">Client contacts</p>
+              <ClientContactPicker
+                onChange={setClientContacts}
+                value={clientContacts}
               />
             </div>
 

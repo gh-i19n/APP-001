@@ -8,6 +8,7 @@ import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useCreateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
 import { PlanningTeamPicker, type PlanningTeamMember } from "../../components/planning-team-picker";
+import { ClientContactPicker, type ClientContact } from "../../components/client-contact-picker";
 import { useState } from "react";
 import { createEventSchema, type CreateEventFormData } from "../../schemas";
 import {
@@ -26,6 +27,7 @@ export function CreateEventFormView() {
   const mutation = useCreateEventMutation();
   const { data: members } = useOrganizationMembers();
   const [team, setTeam] = useState<PlanningTeamMember[]>([]);
+  const [clientContacts, setClientContacts] = useState<ClientContact[]>([]);
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -70,6 +72,7 @@ export function CreateEventFormView() {
         leadPlannerName: plannerName,
         leadPlannerId: payload.leadPlannerId || undefined,
         planningTeamJson: team.length > 0 ? JSON.stringify(team) : undefined,
+        clientContactsJson: clientContacts.length > 0 ? JSON.stringify(clientContacts) : undefined,
         planningDeadline: payload.planningDeadline || undefined,
         planningCurrency: payload.planningCurrency?.trim() || undefined,
       },
@@ -135,11 +138,19 @@ export function CreateEventFormView() {
               </section>
 
               <div className="border-t border-rule pt-5 space-y-3">
-                <p className="text-sm font-medium text-foreground">Planning team</p>
+                <p className="text-sm font-medium">Planning team</p>
                 <PlanningTeamPicker
                   members={members ?? []}
                   onChange={setTeam}
                   value={team}
+                />
+              </div>
+
+              <div className="border-t border-rule pt-5 space-y-3">
+                <p className="text-sm font-medium">Client contacts</p>
+                <ClientContactPicker
+                  onChange={setClientContacts}
+                  value={clientContacts}
                 />
               </div>
 

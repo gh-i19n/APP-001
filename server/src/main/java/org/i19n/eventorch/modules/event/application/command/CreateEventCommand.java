@@ -26,6 +26,7 @@ public class CreateEventCommand {
     private final String leadPlannerName;
     private final UUID leadPlannerId;
     private final String planningTeamJson;
+    private final String clientContactsJson;
     private final LocalDate planningDeadline;
     private final String planningCurrency;
 }

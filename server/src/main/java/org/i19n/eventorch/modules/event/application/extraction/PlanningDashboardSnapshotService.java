@@ -127,6 +127,7 @@ public class PlanningDashboardSnapshotService {
                 event != null ? event.getLeadPlannerName() : null,
                 event != null ? event.getLeadPlannerId() : null,
                 event != null ? event.getPlanningTeamJson() : null,
+                event != null ? event.getClientContactsJson() : null,
                 event != null ? event.getPlanningDeadline() : null,
                 event != null ? event.getPlanningCurrency() : null,
                 plan.getCreatedAt(),

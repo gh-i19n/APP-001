@@ -24,6 +24,7 @@ public record UpdateEventRequest(
     String leadPlannerName,
     UUID leadPlannerId,
     String planningTeamJson,
+    String clientContactsJson,
     LocalDate planningDeadline,
     String planningCurrency
 ) {}
