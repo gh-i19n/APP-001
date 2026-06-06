@@ -7,6 +7,7 @@ import type {
   EventApiListItem,
   EventBlueprint,
   EventStatus,
+  OrganizationMember,
   PaginatedResponse,
   UpdateEventPayload,
 } from "../types/orchestration";
@@ -95,6 +96,11 @@ export class EventsService {
 
   async deleteEvent(eventId: string): Promise<void> {
     await this.http.delete<void>(`/api/v1/events/${eventId}`);
+  }
+
+  async getOrganizationMembers(): Promise<OrganizationMember[]> {
+    const response = await this.http.get<ApiResponse<OrganizationMember[]>>('/api/v1/organization/members');
+    return unwrapApiResponse(response?.data, "Unable to load organization members.");
   }
 
   async changeEventStatus({

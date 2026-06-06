@@ -28,12 +28,17 @@ export interface EventorchEventSummary {
   readonly venue: string | null;
   readonly venueAddress: string | null;
   readonly dates: string | null;
+  readonly timezone: string | null;
   readonly daysToGo: number | null;
   readonly attendees: number | null;
   readonly budgetLabel: string | null;
   readonly classification: string;
   readonly owner: string;
   readonly ownerRole: string;
+  readonly corporateClient: string | null;
+  readonly leadPlannerName: string | null;
+  readonly planningDeadline: string | null;
+  readonly planningCurrency: string | null;
 }
 
 export interface EventorchMetric {

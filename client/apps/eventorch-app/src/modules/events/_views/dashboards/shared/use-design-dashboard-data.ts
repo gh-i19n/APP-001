@@ -55,11 +55,12 @@ const edgePaths = [
   'M 150 590 Q 640 650 930 320',
 ] as const;
 
-function formatBudget(amount: number | null): string | null {
+function formatBudget(amount: number | null, currency: string | null): string | null {
   if (amount === null || amount === undefined) return null;
+  const code = currency?.trim() || 'USD';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'USD',
+    currency: code,
     maximumFractionDigits: 0,
   }).format(amount);
 }
@@ -265,21 +266,26 @@ function buildData(
         ?? (blueprint?.venue && blueprint.venue.includes('—') ? blueprint.venue.split('—')[1]?.trim() : null),
       dates: formatDateRange(snapshot.overview.startDate, snapshot.overview.endDate)
         ?? (blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange') ? blueprint.dateRange : null),
+      timezone: snapshot.overview.timezone ?? null,
       daysToGo: computeDaysToGo(snapshot.overview.startDate)
         ?? (blueprint?.dateRange && !blueprint.fallbackFields.includes('dateRange')
           ? computeDaysToGoLegacy(blueprint.dateRange) : null),
       attendees: snapshot.overview.attendeeCount !== null ? snapshot.overview.attendeeCount
         : (blueprint?.expectedAttendance && !blueprint.fallbackFields.includes('expectedAttendance')
           ? blueprint.expectedAttendance : null),
-      budgetLabel: snapshot.overview.planningBudget !== null ? formatBudget(Number(snapshot.overview.planningBudget))
+      budgetLabel: snapshot.overview.planningBudget !== null ? formatBudget(Number(snapshot.overview.planningBudget), snapshot.overview.planningCurrency)
         : (blueprint?.budget && !blueprint.fallbackFields.includes('budget')
-          ? formatBudget(blueprint.budget) : null),
+          ? formatBudget(blueprint.budget, null) : null),
       classification: snapshot.overview.primarySubtype?.replaceAll('_', ' ')
         ?? snapshot.overview.category,
       owner: blueprint?.organizer && !blueprint.fallbackFields.includes('organizer')
         ? blueprint.organizer
         : 'Planner',
       ownerRole: 'Planning owner',
+      corporateClient: snapshot.overview.corporateClient ?? null,
+      leadPlannerName: snapshot.overview.leadPlannerName ?? null,
+      planningDeadline: snapshot.overview.planningDeadline ?? null,
+      planningCurrency: snapshot.overview.planningCurrency ?? null,
     },
     readiness: {
       overall: snapshot.readiness.planning.score,

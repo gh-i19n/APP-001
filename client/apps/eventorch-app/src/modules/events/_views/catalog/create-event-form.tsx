@@ -6,7 +6,7 @@ import { Button } from "@eventorch/ui/components/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useCreateEventMutation } from "../../hooks/use-planner-event";
+import { useCreateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
 import { createEventSchema, type CreateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
@@ -22,6 +22,11 @@ import { cn } from "@eventorch/ui/lib/utils";
 export function CreateEventFormView() {
   const router = useRouter();
   const mutation = useCreateEventMutation();
+  const { data: members } = useOrganizationMembers();
+  const memberOptions = (members ?? []).map((m) => ({
+    label: `${m.firstName} ${m.lastName}`,
+    value: m.id,
+  }));
 
   const form = useForm<CreateEventFormData>({
     resolver: zodResolver(createEventSchema),
@@ -34,10 +39,18 @@ export function CreateEventFormView() {
       startDate: "",
       endDate: "",
       description: "",
+      attendeeCount: undefined,
+      planningBudget: undefined,
+      corporateClient: "",
+      leadPlannerId: "",
+      planningDeadline: "",
+      planningCurrency: "",
     },
   });
 
   const submitForm = form.handleSubmit((payload) => {
+    const selectedMember = members?.find((m) => m.id === payload.leadPlannerId);
+    const plannerName = selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : undefined;
     mutation.mutate(
       {
         name: payload.name.trim(),
@@ -46,7 +59,15 @@ export function CreateEventFormView() {
         startDate: payload.startDate,
         endDate: payload.endDate || undefined,
         venueName: payload.venueName?.trim() || undefined,
+        venueAddress: payload.venueAddress?.trim() || undefined,
         timezone: payload.timezone || undefined,
+        attendeeCount: payload.attendeeCount ?? undefined,
+        planningBudget: payload.planningBudget ?? undefined,
+        corporateClient: payload.corporateClient?.trim() || undefined,
+        leadPlannerName: plannerName,
+        leadPlannerId: payload.leadPlannerId || undefined,
+        planningDeadline: payload.planningDeadline || undefined,
+        planningCurrency: payload.planningCurrency?.trim() || undefined,
       },
       {
         onError: (err) =>
@@ -54,8 +75,8 @@ export function CreateEventFormView() {
             message:
               err instanceof Error ? err.message : "Failed to create event.",
           }),
-        onSuccess: (data) => {
-          router.push(`/events/${data.slug ?? data.id}/planning`);
+        onSuccess: () => {
+          router.push("/events");
         },
       },
     );
@@ -78,8 +99,8 @@ export function CreateEventFormView() {
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Create event</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Create a new event blueprint. You will be taken to the planning
-          workspace after creation.
+          Create a new event blueprint. You can then open it and run the
+          Plan Agent to generate a full plan from a brief.
         </p>
       </div>
 
@@ -103,7 +124,7 @@ export function CreateEventFormView() {
                     type={resolveFieldType(fieldSchema["x-source"], name)}
                     placeholder={fieldSchema["x-description"]}
                     required={isRequired(CreateEventFormSchema, name)}
-                    options={resolveFieldOptions(fieldSchema["x-source"])}
+                    options={name === 'leadPlannerId' ? memberOptions : resolveFieldOptions(fieldSchema["x-source"])}
                     className={cn(name === `description` && `col-span-2`)}
                   />
                 ))}

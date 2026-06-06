@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Getter
 @RequiredArgsConstructor
@@ -21,4 +22,10 @@ public class UpdateEventCommand {
     private final LocalDate endDate;
     private final Integer attendeeCount;
     private final BigDecimal planningBudget;
+    private final String corporateClient;
+    private final String leadPlannerName;
+    private final UUID leadPlannerId;
+    private final String planningTeamJson;
+    private final LocalDate planningDeadline;
+    private final String planningCurrency;
 }

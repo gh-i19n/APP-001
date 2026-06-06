@@ -116,7 +116,6 @@ export function EventListView() {
                   Open a previous event blueprint or manage its lifecycle stage.
                 </p>
               </div>
-              {/* Manual create — hidden for now, restore when ready
               <Link
                 className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
                 href="/events/new"
@@ -124,7 +123,6 @@ export function EventListView() {
                 <Icon name="Plus" size={14} />
                 Manual create
               </Link>
-              */}
             </div>
 
             {/* Search + filter row */}

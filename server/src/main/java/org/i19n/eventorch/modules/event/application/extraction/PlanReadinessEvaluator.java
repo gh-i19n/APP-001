@@ -42,10 +42,10 @@ public class PlanReadinessEvaluator {
             .filter(s -> !isScopedOrBetter(s.getStatus()))
             .map(ServiceRequirement::getServiceName)
             .toList();
-        boolean criticalServicesScoped = unscopedCritical.isEmpty();
-        boolean dependencyReasonsComplete = dependencies.stream()
+        boolean criticalServicesScoped = !criticalServices.isEmpty() && unscopedCritical.isEmpty();
+        boolean dependencyReasonsComplete = !dependencies.isEmpty() && dependencies.stream()
             .allMatch(edge -> edge.getReason() != null && !edge.getReason().isBlank());
-        boolean severeRisksMitigated = risks.stream()
+        boolean severeRisksMitigated = !risks.isEmpty() && risks.stream()
             .filter(risk -> risk.getImpact() == Priority.HIGH || risk.getImpact() == Priority.CRITICAL)
             .allMatch(risk -> risk.getMitigation() != null && !risk.getMitigation().isBlank());
         int progress = planProgressPercent != null ? planProgressPercent : 0;
@@ -60,7 +60,7 @@ public class PlanReadinessEvaluator {
                 && s.getStatus() != ServiceRequirementStatus.NOT_APPLICABLE))
             .map(Workstream::getName)
             .toList();
-        boolean allWorkstreamsServiced = emptyWorkstreamNames.isEmpty();
+        boolean allWorkstreamsServiced = !workstreams.isEmpty() && emptyWorkstreamNames.isEmpty();
 
         // All open planning items (missing fields) must be resolved
         long openItemCount = missingFields.stream()
@@ -85,7 +85,8 @@ public class PlanReadinessEvaluator {
                     ? "Every workstream has at least one service mapped."
                     : emptyWorkstreamNames.size() + " workstream(s) have no services: "
                         + String.join(", ", emptyWorkstreamNames) + "."),
-            item("DEPENDENCY_GRAPH_VALID", "Dependency graph valid", graphValid,
+            item("DEPENDENCY_GRAPH_VALID", "Dependency graph valid",
+                !dependencies.isEmpty() && graphValid,
                 graphValid ? "No cycles or malformed planning dependencies detected."
                     : String.join("; ", graphIssues)),
             item("DEPENDENCY_REASONS_COMPLETE", "Dependency reasons complete", dependencyReasonsComplete,

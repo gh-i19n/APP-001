@@ -114,6 +114,12 @@ export interface EventApiDetail extends EventApiListItem {
   readonly venueName: string | null;
   readonly venueAddress: string | null;
   readonly timezone: string | null;
+  readonly corporateClient: string | null;
+  readonly leadPlannerName: string | null;
+  readonly leadPlannerId: string | null;
+  readonly planningTeamJson: string | null;
+  readonly planningDeadline: string | null;
+  readonly planningCurrency: string | null;
   readonly createdBy: string | null;
   readonly updatedAt: string | null;
   readonly organizationId: string | null;
@@ -130,6 +136,12 @@ export interface EventMutationPayload {
   readonly endDate?: string;
   readonly attendeeCount?: number;
   readonly planningBudget?: number;
+  readonly corporateClient?: string;
+  readonly leadPlannerName?: string;
+  readonly leadPlannerId?: string;
+  readonly planningTeamJson?: string;
+  readonly planningDeadline?: string;
+  readonly planningCurrency?: string;
 }
 
 export interface CreateEventPayload extends EventMutationPayload {
@@ -319,3 +331,10 @@ export const eventTypeOptions: ReadonlyArray<{
   { value: 'INTERNAL_OPS', label: 'Internal operations' },
   { value: 'OTHER', label: 'Other event' },
 ];
+
+export interface OrganizationMember {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly email: string;
+}

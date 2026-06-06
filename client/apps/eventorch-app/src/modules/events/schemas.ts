@@ -64,9 +64,20 @@ export const createEventSchema = z.object({
   startDate: z.string().min(1, 'Start date is required.'),
   endDate: z.string().optional(),
   description: z.string().optional(),
+  attendeeCount: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  planningBudget: z.coerce.number().min(0).optional(),
+  corporateClient: z.string().optional(),
+  leadPlannerName: z.string().optional(),
+  leadPlannerId: z.string().optional(),
+  planningDeadline: z.string().optional(),
+  planningCurrency: z.string().max(3, 'Use ISO 4217 code, e.g. USD').optional(),
 });
 
 export type CreateEventFormData = z.infer<typeof createEventSchema>;
+
+export const updateEventSchema = createEventSchema.partial();
+
+export type UpdateEventFormData = z.infer<typeof updateEventSchema>;
 
 export const quickAddProviderSchema = z.object({
   name: z.string().trim().min(1, 'Provider name is required.'),

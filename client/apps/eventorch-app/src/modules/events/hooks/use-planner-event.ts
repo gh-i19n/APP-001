@@ -8,6 +8,7 @@ import {
 import type {
   ChangeEventStatusPayload,
   CreateEventPayload,
+  OrganizationMember,
   UpdateEventPayload,
 } from "../types/orchestration";
 
@@ -17,6 +18,7 @@ const { useServiceMutation, useServiceQuery } =
 const eventQueriesToRefresh = () => [
   queryKeyRegistry.events.all,
   queryKeyRegistry.events.plannerBlueprint(),
+  queryKeyRegistry.corporate.all,
 ];
 
 export function usePlannerEventBlueprint(eventId?: string) {
@@ -76,5 +78,13 @@ export function useChangeEventStatusMutation() {
     {
       invalidateQueries: eventQueriesToRefresh,
     },
+  );
+}
+
+export function useOrganizationMembers() {
+  return useServiceQuery(
+    queryKeyRegistry.organizations.users('current'),
+    (service) => service.getOrganizationMembers(),
+    { staleTime: 60_000 },
   );
 }

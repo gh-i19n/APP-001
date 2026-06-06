@@ -624,8 +624,14 @@ export interface PlanningSnapshotOverview {
   readonly venueAddress: string | null;
   readonly startDate: string | null;
   readonly endDate: string | null;
+  readonly timezone: string | null;
   readonly attendeeCount: number | null;
   readonly planningBudget: number | null;
+  readonly corporateClient: string | null;
+  readonly leadPlannerName: string | null;
+  readonly leadPlannerId: string | null;
+  readonly planningDeadline: string | null;
+  readonly planningCurrency: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly approvedAt: string | null;

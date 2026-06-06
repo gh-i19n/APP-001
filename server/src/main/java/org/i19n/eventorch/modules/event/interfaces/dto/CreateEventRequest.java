@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.domain.enums.EventType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record CreateEventRequest(
     @NotBlank String name,
@@ -19,5 +20,11 @@ public record CreateEventRequest(
     LocalDate startDate,
     LocalDate endDate,
     @Min(1) @Max(1_000_000) Integer attendeeCount,
-    @DecimalMin("0.00") BigDecimal planningBudget
+    @DecimalMin("0.00") BigDecimal planningBudget,
+    String corporateClient,
+    String leadPlannerName,
+    UUID leadPlannerId,
+    String planningTeamJson,
+    LocalDate planningDeadline,
+    String planningCurrency
 ) {}

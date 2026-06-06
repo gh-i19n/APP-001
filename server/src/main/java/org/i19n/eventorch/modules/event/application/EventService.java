@@ -5,13 +5,18 @@ import org.i19n.eventorch.modules.event.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.domain.enums.BlockPropagation;
+import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.domain.planning.PlanningBrief;
 import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BlueprintReviewItemRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningBriefRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventSpecification;
 import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
@@ -38,6 +43,8 @@ public class EventService {
     private final BlueprintReviewItemRepository blueprintReviewItemRepository;
     private final EventLifecycleStateMachine eventLifecycleStateMachine;
     private final TenantContext tenantContext;
+    private final PlanningBriefRepository planningBriefRepository;
+    private final CorporateEventPlanRepository corporateEventPlanRepository;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -55,6 +62,12 @@ public class EventService {
         event.setEndDate(command.getEndDate());
         event.setAttendeeCount(command.getAttendeeCount());
         event.setPlanningBudget(command.getPlanningBudget());
+        event.setCorporateClient(command.getCorporateClient());
+        event.setLeadPlannerName(command.getLeadPlannerName());
+        event.setLeadPlannerId(command.getLeadPlannerId());
+        event.setPlanningTeamJson(command.getPlanningTeamJson());
+        event.setPlanningDeadline(command.getPlanningDeadline());
+        event.setPlanningCurrency(command.getPlanningCurrency());
         event.setCreatedBy(tenantContext.getUserId());
 
         // Pre-assign the UUID so slug/code can be derived before the first save.
@@ -62,7 +75,27 @@ public class EventService {
         event.setId(newId);
         event.setSlug(generateSlug(event.getName(), newId));
         event.setEventCode(generateEventCode(event.getName(), newId));
-        return eventRepository.save(event);
+        Event saved = eventRepository.save(event);
+
+        PlanningBrief brief = new PlanningBrief();
+        brief.setOrganizationId(tenantContext.getOrganizationId());
+        brief.setEventId(saved.getId());
+        brief.setSourceType("PROPOSAL");
+        brief.setStatus(EventPlanStatus.DRAFT);
+        brief.setCreatedBy(tenantContext.getUserId());
+        PlanningBrief savedBrief = planningBriefRepository.save(brief);
+
+        CorporateEventPlan plan = new CorporateEventPlan();
+        plan.setId(UUID.randomUUID());
+        plan.setBriefId(savedBrief.getId());
+        plan.setEventId(saved.getId());
+        plan.setEventName(saved.getName());
+        plan.setCategory(saved.getEventType().name());
+        plan.setStatus(EventPlanStatus.DRAFT);
+        plan.setCreatedBy(tenantContext.getUserId());
+        corporateEventPlanRepository.save(plan);
+
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -139,6 +172,24 @@ public class EventService {
         }
         if (command.getPlanningBudget() != null) {
             event.setPlanningBudget(command.getPlanningBudget());
+        }
+        if (command.getCorporateClient() != null) {
+            event.setCorporateClient(command.getCorporateClient());
+        }
+        if (command.getLeadPlannerName() != null) {
+            event.setLeadPlannerName(command.getLeadPlannerName());
+        }
+        if (command.getLeadPlannerId() != null) {
+            event.setLeadPlannerId(command.getLeadPlannerId());
+        }
+        if (command.getPlanningTeamJson() != null) {
+            event.setPlanningTeamJson(command.getPlanningTeamJson());
+        }
+        if (command.getPlanningDeadline() != null) {
+            event.setPlanningDeadline(command.getPlanningDeadline());
+        }
+        if (command.getPlanningCurrency() != null) {
+            event.setPlanningCurrency(command.getPlanningCurrency());
         }
 
         return eventRepository.save(event);

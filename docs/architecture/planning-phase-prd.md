@@ -14,13 +14,13 @@
 
 | Metric | Count |
 |---|---|
-| Stories completed | 28 / 175 |
+| Stories completed | 30 / 175 |
 | Deferred (⏸) | 6 |
-| Remaining to build | 141 |
+| Remaining to build | 139 |
 
 | | | |
 |---|---|---|
-| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 16% |
+| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 17% |
 
 ---
 
@@ -44,9 +44,9 @@ The handover must give the coordination team enough information to begin procure
 
 | ID | Story | Status | Notes |
 |---|---|---|---|
-| US-001 | Create an event | 🟡 | Event CRUD, Plan Agent intake. Missing: planning deadline, planning currency fields |
+| US-001 | Create an event | ✅ | Event CRUD + Plan Agent + new `/events/new` form. Fields: name, corporateClient, eventType, leadPlannerName, startDate/endDate, venueName/address, timezone, attendeeCount, planningBudget, planningDeadline, planningCurrency. Manual create button uncommented on event list. |
 | US-002 | Select corporate event type | ✅ | 18 subtypes in catalog, `primarySubtype` on event, classification shown in dashboard |
-| US-003 | Assign lead planner | 🟡 | `createdBy` tracks creating user. No explicit lead planner assignment field |
+| US-003 | Assign lead planner | ✅ | `leadPlannerId` (UUID) + `leadPlannerName` on Event. Select from org members via `GET /api/v1/organization/members`. Names resolve from user list. |
 | US-004 | Invite planning team | ❌ | Provider invitation module exists but not planning-team invitations |
 | US-005 | Planning roles & permissions | ❌ | No method-level auth (`known-issues.md`); no workspace role model |
 | US-006 | Invite client | ❌ | No client invitation or external collaborator model |
@@ -316,7 +316,7 @@ The handover must give the coordination team enough information to begin procure
 
 | Epic | Total | ✅ Done | 🟡 Foundation | 🟠 Minimal | ❌ Not started | ⏸ Deferred |
 |---|---|---|---|---|---|
-| 1. Event workspace | 7 | 0 | 2 | 0 | 4 | 0 |
+| 1. Event workspace | 7 | 2 | 1 | 0 | 3 | 0 |
 | 2. Event brief | 10 | 3 | 3 | 0 | 3 | 0 |
 | 3. Objectives & direction | 8 | 1 | 3 | 1 | 3 | 0 |
 | 4. Open items | 14 | 3 | 1 | 4 | 5 | 1 |
@@ -335,6 +335,6 @@ The handover must give the coordination team enough information to begin procure
 | 17. Progress & readiness | 8 | 6 | 2 | 0 | 0 | 0 |
 | 18. Review & approve | 6 | 1 | 1 | 0 | 4 | 0 |
 | 19. Handover | 12 | 0 | 5 | 0 | 7 | 0 |
-| **Totals** | **175** | **28** | **45** | **19** | **71** | **6** |
+| **Totals** | **175** | **30** | **43** | **19** | **71** | **6** |
 
 **28 of 175 fully done (16%).** Deferred stories (6) are skipped.

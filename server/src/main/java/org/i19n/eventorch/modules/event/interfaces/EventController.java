@@ -62,7 +62,13 @@ public class EventController {
             request.startDate(),
             request.endDate(),
             request.attendeeCount(),
-            request.planningBudget()
+            request.planningBudget(),
+            request.corporateClient(),
+            request.leadPlannerName(),
+            request.leadPlannerId(),
+            request.planningTeamJson(),
+            request.planningDeadline(),
+            request.planningCurrency()
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(EventResponse.from(event)));
     }
@@ -88,7 +94,13 @@ public class EventController {
             request.startDate(),
             request.endDate(),
             request.attendeeCount(),
-            request.planningBudget()
+            request.planningBudget(),
+            request.corporateClient(),
+            request.leadPlannerName(),
+            request.leadPlannerId(),
+            request.planningTeamJson(),
+            request.planningDeadline(),
+            request.planningCurrency()
         ));
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }

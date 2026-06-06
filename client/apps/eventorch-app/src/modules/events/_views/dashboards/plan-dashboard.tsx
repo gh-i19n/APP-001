@@ -14,6 +14,7 @@ import {
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan';
 import { BigIdeaSection } from '../planning/big-idea-section';
+import { EditEventForm } from '../catalog/edit-event-form';
 
 function Section({
   children,
@@ -48,6 +49,12 @@ function computeDayCount(dateRange: string | null): string | null {
 
 function EventMeta({ data }: { readonly data: EventorchData }) {
   const dayCount = computeDayCount(data.event.dates);
+  const formatDeadline = (d: string | null) => {
+    if (!d) return null;
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(d + 'T00:00:00Z'));
+  };
+  const deadlineStr = formatDeadline(data.event.planningDeadline);
   const meta = [
     { label: 'Venue', value: data.event.venue ?? 'Not captured', sub: data.event.venue ? (data.event.venueAddress ?? 'Not in brief') : 'Not in brief', isPast: false },
     {
@@ -63,6 +70,10 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
       isPast: false,
     },
     { label: 'Budget', value: data.event.budgetLabel ?? 'Not captured', sub: data.event.budgetLabel ? 'Planning budget' : 'Not specified', isPast: false },
+    { label: 'Timezone', value: data.event.timezone ?? 'Not set', sub: 'Event time zone', isPast: false },
+    { label: 'Client', value: data.event.corporateClient ?? 'Not captured', sub: data.event.corporateClient ? 'Corporate client' : 'Not specified', isPast: false },
+    { label: 'Lead planner', value: data.event.leadPlannerName ?? 'Not captured', sub: data.event.leadPlannerName ? 'Planning owner' : 'Not assigned', isPast: false },
+    { label: 'Planning deadline', value: deadlineStr ?? 'Not set', sub: deadlineStr ? 'Target completion' : 'No deadline', isPast: false },
   ];
 
   return (
@@ -258,16 +269,54 @@ function ApprovePlanControl() {
 }
 
 export function EventorchPlanDashboard() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const [editOpen, setEditOpen] = useState(false);
+
   return (
     <DesignShell active="plan">
       {(data, actions) => {
         const selectWorkstream = actions?.selectWorkstream ?? (() => {});
+        const overview = snapshotQuery.data?.overview;
         return (
           <>
+            {overview && eventId ? (
+              <EditEventForm
+                open={editOpen}
+                onOpenChange={setEditOpen}
+                eventId={overview.eventId ?? eventId}
+                defaults={{
+                  name: overview.eventName ?? "",
+                  eventType: overview.category ?? null,
+                  venueName: overview.venueName,
+                  venueAddress: overview.venueAddress,
+                  timezone: overview.timezone ?? null,
+                  startDate: overview.startDate,
+                  endDate: overview.endDate,
+                  description: null,
+                  attendeeCount: overview.attendeeCount,
+                  planningBudget: overview.planningBudget != null ? Number(overview.planningBudget) : null,
+                  corporateClient: overview.corporateClient,
+                  leadPlannerName: overview.leadPlannerName,
+                  leadPlannerId: overview.leadPlannerId,
+                  planningDeadline: overview.planningDeadline,
+                  planningCurrency: overview.planningCurrency,
+                }}
+              />
+            ) : null}
             <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
                 <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Understanding of the brief</span>
                 <span className="flex-1 h-[1px] bg-rule" />
+                <button
+                  className="inline-flex items-center gap-1.5 text-[10.5px] text-ink-4 hover:text-ink transition-colors"
+                  onClick={() => setEditOpen(true)}
+                  type="button"
+                >
+                  <Icon name="Edit" size={13} />
+                  Edit
+                </button>
                 <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{data.event.code}</span>
               </div>
               <h1 className={`font-serif text-[52px] font-normal tracking-[-0.02em] leading-[1.05] mb-3 text-balance m-0 ${data.event.isDatePast ? 'text-danger' : 'text-ink'}`}>
