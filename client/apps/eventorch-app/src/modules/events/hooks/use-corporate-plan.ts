@@ -426,3 +426,9 @@ export function useApproveBigIdeaMutation(planId?: string, eventId?: string) {
     },
   );
 }
+
+export function useExportBigIdeaMutation(planId?: string) {
+  return useServiceMutation(
+    (service, format: 'pdf' | 'docx') => service.exportBigIdea(planId!, format),
+  );
+}

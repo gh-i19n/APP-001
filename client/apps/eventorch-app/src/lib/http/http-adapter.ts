@@ -65,6 +65,13 @@ export class HttpAdapter {
   ): Promise<HttpResponse<T> | undefined> {
     return this.handleRequest<T>(() => http.delete(url, { data, headers }));
   }
+
+  async getBlob(endpoint: string, query: QueryParameters = {}): Promise<Blob> {
+    const queryString = this.buildQueryString(query);
+    const url = queryString ? `${endpoint}?${queryString}` : endpoint;
+    const response = await http.get(url, { responseType: 'blob' });
+    return response.data as Blob;
+  }
 }
 
 export const httpClient = new HttpAdapter();

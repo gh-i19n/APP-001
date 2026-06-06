@@ -515,10 +515,10 @@ function RepeatableInputList({
   const { fields, append, remove } = useFieldArray({ control, name });
 
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-[12px] font-semibold text-ink">{label}</h3>
+    <section className="flex flex-col gap-2">
+      <h3 className="text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-4">{label}</h3>
       {fields.length === 0 ? (
-        <p className="m-0 text-[12px] leading-[1.4] text-ink-4">None yet.</p>
+        <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">None yet.</p>
       ) : null}
       {fields.map((field, index) => (
         <div key={field.id} className="flex items-start gap-2">
@@ -533,6 +533,7 @@ function RepeatableInputList({
           <Button
             type="button"
             variant="primaryOutline"
+            size="sm"
             aria-label={`Remove ${label} ${index + 1}`}
             disabled={disabled}
             onClick={() => remove(index)}
@@ -545,6 +546,7 @@ function RepeatableInputList({
         <Button
           type="button"
           variant="primaryOutline"
+          size="sm"
           disabled={disabled}
           onClick={() => append({ value: '' })}
         >
@@ -580,15 +582,25 @@ export function ServiceEditForm({
 
   return (
     <FormProvider {...methods}>
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form
+        id={formId}
+        onSubmit={handleSubmit}
+        className={[
+          "flex flex-col gap-4",
+          "[&_input]:h-8! [&_input]:text-[11px]! [&_input]:shadow-none! [&_input]:px-2.5!",
+          "[&_textarea]:text-[11px]! [&_textarea]:min-h-[52px]! [&_textarea]:shadow-none! [&_textarea]:px-2.5!",
+          "[&_button[role=combobox]]:h-8! [&_button[role=combobox]]:text-[11px]! [&_button[role=combobox]]:shadow-none! [&_button[role=combobox]]:px-2.5!",
+          "[&_label]:text-[9.5px]! [&_label]:font-medium! [&_label]:leading-none!",
+        ].join(" ")}
+      >
         {formSchema.map((section) => (
-          <section key={section.title} className="flex flex-col gap-3">
+          <section key={section.title} className="flex flex-col gap-2">
             <div>
-              <h3 className="text-[12px] font-semibold text-ink">
+              <h3 className="text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-4">
                 {section.title}
               </h3>
               {section.description ? (
-                <p className="mt-0.5 text-[11px] leading-[1.4] text-ink-4">
+                <p className="mt-0.5 text-[9.5px] leading-[1.4] text-ink-4">
                   {section.description}
                 </p>
               ) : null}
@@ -604,12 +616,12 @@ export function ServiceEditForm({
                   disabled={saving}
                 />
                 {field.name === 'status' ? (
-                  <p className="m-0 text-[12px] leading-[1.4] text-ink-4">
+                  <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">
                     {PLANNER_STATUS_HELP[selectedStatus]}
                   </p>
                 ) : null}
                 {field.helper ? (
-                  <p className="m-0 text-[12px] leading-[1.4] text-ink-4">
+                  <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">
                     {field.helper}
                   </p>
                 ) : null}
@@ -640,12 +652,13 @@ export function ServiceEditForm({
             <Button
               type="button"
               variant="primaryOutline"
+              size="sm"
               onClick={onCancel}
               disabled={saving}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>
               {saving ? 'Saving…' : 'Save definition'}
             </Button>
           </div>

@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGeneration
 import org.i19n.eventorch.modules.event.application.extraction.CorporateEventNormalizationService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
+import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
@@ -21,6 +22,8 @@ import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshot
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,6 +40,7 @@ public class CorporateEventPlanController {
     private final CorporateEventNormalizationService normalizationService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final BigIdeaGenerationService bigIdeaGenerationService;
+    private final BigIdeaExportService bigIdeaExportService;
     private final EventService eventService;
 
     @Operation(summary = "Get generated Planning Phase plan")
@@ -322,5 +326,22 @@ public class CorporateEventPlanController {
     ) {
         BigIdea approved = bigIdeaGenerationService.approveBigIdea(planId);
         return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(approved)));
+    }
+
+    @Operation(summary = "Export the Big Idea Blueprint as a formatted PDF or DOCX document")
+    @GetMapping("/{planId}/big-idea/export")
+    public ResponseEntity<byte[]> exportBigIdea(
+        @PathVariable UUID planId,
+        @RequestParam(defaultValue = "pdf") String format
+    ) {
+        byte[] content = bigIdeaExportService.export(planId, format);
+        String filename = bigIdeaExportService.getFilename(planId, format);
+        String contentType = "docx".equalsIgnoreCase(format)
+            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            : "application/pdf";
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(contentType))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+            .body(content);
     }
 }

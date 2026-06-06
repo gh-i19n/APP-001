@@ -28,12 +28,10 @@ export function GraphView() {
   const eventId = params.eventId;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const snapshot = snapshotQuery.data;
-  const [arrangement, setArrangement] = useState<GraphArrangement>("workstream");
-  const [orientation, setOrientation] = useState<GraphOrientation>("LR");
+  const [arrangement, setArrangement] = useState<GraphArrangement>("critical-path");
+  const [orientation, setOrientation] = useState<GraphOrientation>("TB");
   const searchParams = useSearchParams();
-  const [overlays, setOverlays] = useState<GraphOverlay[]>(() =>
-    searchParams?.get('node') ? ['risks'] : [],
-  );
+  const [overlays, setOverlays] = useState<GraphOverlay[]>(['risks', 'blockers']);
   const [viewMode, setViewMode] = useState<ViewMode>("graph");
 
   const schedule = useMemo(

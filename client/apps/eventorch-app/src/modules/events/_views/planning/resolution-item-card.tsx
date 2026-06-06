@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useState } from 'react';
@@ -168,24 +168,26 @@ export function ResolutionItemCard({
           <form onSubmit={resolve} className="flex flex-col gap-2 pl-[18px]">
             <ResolutionField field={field} disabled={saving} />
             <div className="flex gap-1.5">
-              <Button
+              <MainButton
                 type="submit"
                 variant="primary"
                 size="sm"
-                aria-label={`resolve-${item.id}`}
-                disabled={saving}
+                className="h-6 px-2.5 text-xs"
+                ariaLabel={`resolve-${item.id}`}
+                isDisabled={saving}
               >
                 Confirm
-              </Button>
-              <Button
+              </MainButton>
+              <MainButton
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={saving}
+                className="h-6 px-2 text-xs"
+                isDisabled={saving}
                 onClick={() => setMode('idle')}
               >
                 Cancel
-              </Button>
+              </MainButton>
             </div>
           </form>
         </FormProvider>

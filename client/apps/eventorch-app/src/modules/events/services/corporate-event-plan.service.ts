@@ -384,6 +384,13 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to approve Big Idea.");
   }
 
+  async exportBigIdea(planId: string, format: 'pdf' | 'docx'): Promise<Blob> {
+    return this.http.getBlob(
+      `/api/v1/planning/plans/${planId}/big-idea/export`,
+      { format },
+    );
+  }
+
   async getWorkstreamCatalog(
     planId: string,
     workstreamSlug: string,

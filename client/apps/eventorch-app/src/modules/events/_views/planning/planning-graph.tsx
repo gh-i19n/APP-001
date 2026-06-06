@@ -719,7 +719,7 @@ function ServiceInspector({
         </Button>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 text-[12.5px]">
+      <div className="flex-1 overflow-y-auto px-4 py-3 text-[11px]">
         {editing ? (
           <ServiceEditForm
             values={{
@@ -842,10 +842,10 @@ function ServiceInspector({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-[12.5px] font-medium text-ink">
+                          <p className="truncate text-[11px] font-medium text-ink">
                             Depends on {edge.fromNode}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-ink-4">
+                          <p className="mt-0.5 text-[9.5px] text-ink-4">
                             {edge.dependencyType} · {humanize(edge.criticality)}
                           </p>
                         </div>
@@ -868,7 +868,7 @@ function ServiceInspector({
                         ) : null}
                       </div>
                       {edge.reason ? (
-                        <p className="mt-1 text-[11.5px] leading-[1.4] text-ink-3">
+                        <p className="mt-1 text-[9.5px] leading-[1.4] text-ink-3">
                           {edge.reason}
                         </p>
                       ) : null}
@@ -876,7 +876,7 @@ function ServiceInspector({
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-[12px] text-ink-4">
+                <p className="mt-1 text-[9.5px] text-ink-4">
                   No service dependencies are connected yet.
                 </p>
               )}
@@ -886,6 +886,7 @@ function ServiceInspector({
                 <Button
                   type="button"
                   variant="primaryOutline"
+                  size="sm"
                   onClick={() => setEditing(true)}
                 >
                   Edit

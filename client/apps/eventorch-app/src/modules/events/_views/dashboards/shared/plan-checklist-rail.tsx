@@ -32,20 +32,20 @@ export function PlanChecklistRail({ data }: { readonly data: EventorchData }) {
   return (
     <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto border-r border-rule bg-paper px-5 py-7 pb-10">
       <div className="mb-5">
-        <p className="m-0 text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-4">
+        <p className="m-0 text-xs font-medium uppercase tracking-[0.14em] text-ink-4">
           Plan checklist
         </p>
         <div className="mt-3 rounded-lg border border-rule bg-eo-card p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="m-0 text-[13px] font-semibold text-ink">
+              <p className="m-0 text-sm font-semibold text-ink">
                 {data.definitionOfDone.canApprove ? 'Ready to approve' : 'Planning in progress'}
               </p>
-              <p className="mt-1 mb-0 text-[11.5px] text-ink-4">
+              <p className="mt-1 mb-0 text-xs text-ink-4">
                 {completed} of {items.length} checks complete
               </p>
             </div>
-            <span className="font-mono text-[15px] font-medium text-ink">{progress}%</span>
+            <span className="font-mono text-base font-medium text-ink">{progress}%</span>
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-rule">
             <span
@@ -77,10 +77,10 @@ export function PlanChecklistRail({ data }: { readonly data: EventorchData }) {
               <Icon name={item.complete ? 'Check' : 'Clock'} size={12} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-medium leading-snug text-ink">
+              <span className="block text-sm font-medium leading-snug text-ink">
                 {item.label}
               </span>
-              <span className="mt-1 block text-[11px] leading-[1.4] text-ink-4">
+              <span className="mt-1 block text-xs leading-[1.4] text-ink-4">
                 {item.detail}
               </span>
             </span>

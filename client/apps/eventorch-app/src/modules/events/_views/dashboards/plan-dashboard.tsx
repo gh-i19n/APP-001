@@ -126,13 +126,13 @@ function Workstreams({ data, onSelect }: { readonly data: EventorchData; readonl
         {actionCount > 0 ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-risk-tint text-risk border border-risk/20">
             <span className="w-[5px] h-[5px] rounded-full bg-risk flex-shrink-0" />
-            {actionCount} action needed
+            {actionCount} unscoped
           </span>
         ) : null}
         {warnCount > 0 ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-warn-tint text-warn border border-warn/20">
             <span className="w-[5px] h-[5px] rounded-full bg-warn flex-shrink-0" />
-            {warnCount} at risk
+            {warnCount} in progress
           </span>
         ) : null}
         {okCount > 0 ? (

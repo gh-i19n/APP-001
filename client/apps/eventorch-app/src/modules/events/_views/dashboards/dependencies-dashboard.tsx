@@ -44,7 +44,14 @@ export function EventorchDependenciesDashboard() {
 
           <div className="px-10 pb-10 pt-6">
             <div className="h-[calc(100svh-260px)] min-h-[480px] rounded-lg border border-rule bg-eo-card overflow-hidden">
-              {eventId ? <PlanningGraph eventId={eventId} /> : null}
+              {eventId ? (
+                <PlanningGraph
+                  eventId={eventId}
+                  arrangement="critical-path"
+                  orientation="TB"
+                  overlays={["risks", "blockers"]}
+                />
+              ) : null}
             </div>
           </div>
         </div>

@@ -14,6 +14,7 @@ import {
   useGenerateBigIdeaMutation,
   useRegenerateBigIdeaSectionMutation,
   useApproveBigIdeaMutation,
+  useExportBigIdeaMutation,
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan';
 
@@ -562,11 +563,15 @@ function BigIdeaBlueprintCard({
   planId,
   onRegenerate,
   isRegenerating,
+  onExport,
+  isExporting,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
   readonly onRegenerate?: () => void;
   readonly isRegenerating?: boolean;
+  readonly onExport?: (format: 'pdf' | 'docx') => void;
+  readonly isExporting?: boolean;
 }) {
   return (
     <div className="mt-5 border border-rule rounded-xl overflow-hidden">
@@ -577,8 +582,8 @@ function BigIdeaBlueprintCard({
       <ApplicationGuideSection bigIdea={bigIdea} planId={planId} />
       <VisualDirectionSection bigIdea={bigIdea} planId={planId} />
       <AiMetadataSection bigIdea={bigIdea} />
-      {onRegenerate ? (
-        <div className="flex items-center gap-3 px-6 py-4 border-t border-rule bg-paper-2">
+      <div className="flex items-center gap-2 px-6 py-4 border-t border-rule bg-paper-2">
+        {onRegenerate ? (
           <button
             type="button"
             disabled={!planId || isRegenerating}
@@ -592,8 +597,35 @@ function BigIdeaBlueprintCard({
             )}
             {isRegenerating ? 'Regenerating…' : 'Regenerate Blueprint'}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+        {onExport ? (
+          <>
+            <div className="flex-1" />
+            <button
+              type="button"
+              disabled={!planId || isExporting}
+              onClick={() => onExport('pdf')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-ink-4 hover:text-ink hover:bg-paper-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isExporting ? (
+                <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Icon name="Download" size={12} />
+              )}
+              Export PDF
+            </button>
+            <button
+              type="button"
+              disabled={!planId || isExporting}
+              onClick={() => onExport('docx')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-ink-4 hover:text-ink hover:bg-paper-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Icon name="FileText" size={12} />
+              Export DOCX
+            </button>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -609,6 +641,7 @@ export function BigIdeaSection() {
   const bigIdeaQuery = useBigIdea(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const approveMutation = useApproveBigIdeaMutation(planId, eventId);
+  const exportMutation = useExportBigIdeaMutation(planId);
   const [error, setError] = useState<string | null>(null);
 
   const bigIdea = bigIdeaQuery.data;
@@ -627,6 +660,23 @@ export function BigIdeaSection() {
     approveMutation.mutate(undefined, {
       onError: () => setError('Failed to approve the Big Idea.'),
     });
+  }
+
+  async function handleExport(format: 'pdf' | 'docx') {
+    setError(null);
+    try {
+      const blob = await exportMutation.mutateAsync(format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `big-idea-blueprint.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Export failed. Please try again.');
+    }
   }
 
   if (isLoading) {
@@ -707,6 +757,8 @@ export function BigIdeaSection() {
         planId={planId}
         onRegenerate={handleGenerate}
         isRegenerating={isGenerating}
+        onExport={handleExport}
+        isExporting={exportMutation.isPending}
       />
       {!isApproved ? (
         <div className="flex items-center justify-between p-4 rounded-lg bg-accent-tint border border-accent/20">

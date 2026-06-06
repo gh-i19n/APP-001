@@ -23,11 +23,11 @@ function MiniCalendar() {
   return (
     <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1">
       <div className="bg-accent text-paper text-center py-2.5">
-        <div className="text-[9.5px] uppercase tracking-[0.14em] font-semibold">{month}</div>
+        <div className="text-xs uppercase tracking-[0.14em] font-semibold">{month}</div>
         <div className="font-serif text-[34px] font-medium leading-none mt-1">{day}</div>
       </div>
       <div className="py-2 text-center">
-        <div className="text-[9.5px] text-ink-4 font-medium">{dayName}</div>
+        <div className="text-xs text-ink-4 font-medium">{dayName}</div>
       </div>
     </div>
   );
@@ -87,7 +87,82 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
   return (
     <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto hide-scrollbar bg-paper border-l border-rule p-7 pb-10">
 
-      {/* ── Plan readiness + checklist — always at top ── */}
+      {active === 'plan' && selectedWorkstream ? (
+      <section className="mb-7">
+        <div className="flex items-center justify-between mb-3.5">
+          <div>
+            <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase">
+              Workstream services
+            </h2>
+            <p className="text-ink text-xs font-medium mt-1">
+              {selectedWorkstream.name}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          {!workstreamServices.length ? (
+            <p className="text-ink-4 text-xs px-1">
+              No services mapped to this workstream.
+            </p>
+          ) : (
+            workstreamServices.map((svc) => (
+              <Link
+                className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 hover:border-accent/40 hover:bg-accent-tint/30 transition-colors no-underline"
+                href={`/events/${eventId}/planning/services?service=${svc.id}`}
+                key={svc.id}
+              >
+                <span
+                  className={`flex-shrink-0 w-[6px] h-[6px] mt-[6px] rounded-full ${
+                    svc.tone === 'ok' ? 'bg-ok' : svc.tone === 'warn' ? 'bg-warn' : 'bg-risk'
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-medium text-ink truncate">{svc.name}</div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-xs text-ink-4 font-mono">{svc.code}</span>
+                    <span className="text-xs text-ink-5">{svc.category?.replaceAll('_', ' ').toLowerCase()}</span>
+                  </div>
+                  {svc.owner && svc.owner !== 'Unassigned' ? (
+                    <div className="text-xs text-ink-4 mt-1">
+                      {svc.ownerInitials ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="grid place-items-center w-[18px] h-[18px] rounded-full bg-accent-tint text-accent-ink text-xs font-semibold">
+                            {svc.ownerInitials}
+                          </span>
+                          {svc.owner}
+                        </span>
+                      ) : (
+                        svc.owner
+                      )}
+                    </div>
+                  ) : null}
+                  {svc.risksCount > 0 ? (
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <span className="text-xs text-risk font-medium">
+                        {svc.risksCount} risk{svc.risksCount > 1 ? 's' : ''}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+                <span className="text-ink-4 text-xs font-mono tabular-nums shrink-0 pt-0.5">
+                  {svc.readiness}%
+                </span>
+              </Link>
+            ))
+          )}
+          <button
+            type="button"
+            onClick={() => setServicesModalOpen(true)}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-dashed border-accent/40 text-accent text-xs font-medium hover:bg-accent-tint/40 transition-colors mt-1"
+          >
+            <Icon name="Plus" size={12} />
+            {workstreamServices.length ? 'Add more services' : 'Add services'}
+          </button>
+        </div>
+      </section>
+      ) : null}
+
+      {/* ── Plan readiness + checklist ── */}
       <section className="mb-7">
         {/* Summary card: dial + title + unscoped services */}
         <div className="grid grid-cols-[auto_1fr] gap-3.5 p-3.5 bg-eo-card border border-rule rounded-lg mb-3">
@@ -96,18 +171,18 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
             style={{ background: `conic-gradient(var(--accent) ${planningProgress}%, var(--rule) 0)` }}
           >
             <span className="absolute inset-[4px] bg-eo-card rounded-full" />
-            <span className="relative z-[1] font-serif text-[9.5px] font-medium text-ink">{planningProgress}</span>
+            <span className="relative z-[1] font-serif text-xs font-medium text-ink">{planningProgress}</span>
           </div>
           <div className="min-w-0">
-            <div className="text-[9.5px] font-semibold text-ink">
+            <div className="text-xs font-semibold text-ink">
               {data.definitionOfDone.canApprove ? 'Ready to approve' : 'Planning in progress'}
             </div>
-            <div className="text-ink-4 text-[9.5px] mt-0.5">
+            <div className="text-ink-4 text-xs mt-0.5">
               {planningProgress}% scoped · {completedItems}/{totalItems} checks passed
             </div>
             {unscopedNames.length > 0 ? (
               <div className="mt-2">
-                <div className="text-[9.5px] font-semibold text-warn uppercase tracking-[0.1em] mb-1.5">
+                <div className="text-xs font-semibold text-warn uppercase tracking-[0.1em] mb-1.5">
                   {unscopedNames.length} critical service{unscopedNames.length > 1 ? 's' : ''} unscoped
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -115,7 +190,7 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
                     <Link
                       key={name}
                       href={`/events/${eventId}/planning/services`}
-                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-warn/8 border border-warn/20 text-[9.5px] text-warn hover:bg-warn/15 transition-colors no-underline leading-snug"
+                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-warn/8 border border-warn/20 text-xs text-warn hover:bg-warn/15 transition-colors no-underline leading-snug"
                     >
                       {name}
                     </Link>
@@ -139,17 +214,17 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
                 <Icon name={item.complete ? 'Check' : 'Clock'} size={9} />
               </span>
               <div className="min-w-0 flex-1">
-                <div className={`text-[9.5px] font-medium leading-snug ${item.complete ? 'text-ink-4' : 'text-ink'}`}>
+                <div className={`text-xs font-medium leading-snug ${item.complete ? 'text-ink-4' : 'text-ink'}`}>
                   {item.label}
                 </div>
                 {item.detail ? (
-                  <p className="text-[9.5px] text-ink-4 leading-snug mt-0.5 m-0">{item.detail}</p>
+                  <p className="text-xs text-ink-4 leading-snug mt-0.5 m-0">{item.detail}</p>
                 ) : null}
               </div>
             </div>
           ))}
           <div className="mt-0.5 px-1">
-            <span className="text-[9.5px] text-ink-5">
+            <span className="text-xs text-ink-5">
               {completedItems} of {totalItems} checks passed
             </span>
           </div>
@@ -159,7 +234,7 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
       {active !== 'plan' ? (
       <section className="mb-7">
         <MiniCalendar />
-        <div className="mt-2 text-center text-[9.5px] text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
+        <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
           {data.event.daysToGo !== null
             ? `${data.event.daysToGo} days to go`
             : data.event.dates?.split(' - ')[0] ?? 'Dates pending'}
@@ -167,88 +242,13 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
       </section>
       ) : null}
 
-      {active === 'plan' && selectedWorkstream ? (
-      <section className="mb-7">
-        <div className="flex items-center justify-between mb-3.5">
-          <div>
-            <h2 className="text-ink-4 text-[9.5px] font-medium tracking-[0.14em] uppercase">
-              Workstream services
-            </h2>
-            <p className="text-ink text-[9.5px] font-medium mt-1">
-              {selectedWorkstream.name}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2">
-          {!workstreamServices.length ? (
-            <p className="text-ink-4 text-[9.5px] px-1">
-              No services mapped to this workstream.
-            </p>
-          ) : (
-            workstreamServices.map((svc) => (
-              <Link
-                className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 hover:border-accent/40 hover:bg-accent-tint/30 transition-colors no-underline"
-                href={`/events/${eventId}/planning/services?service=${svc.id}`}
-                key={svc.id}
-              >
-                <span
-                  className={`flex-shrink-0 w-[6px] h-[6px] mt-[6px] rounded-full ${
-                    svc.tone === 'ok' ? 'bg-ok' : svc.tone === 'warn' ? 'bg-warn' : 'bg-risk'
-                  }`}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[9.5px] font-medium text-ink truncate">{svc.name}</div>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[9.5px] text-ink-4 font-mono">{svc.code}</span>
-                    <span className="text-[9.5px] text-ink-5">{svc.category?.replaceAll('_', ' ').toLowerCase()}</span>
-                  </div>
-                  {svc.owner && svc.owner !== 'Unassigned' ? (
-                    <div className="text-[9.5px] text-ink-4 mt-1">
-                      {svc.ownerInitials ? (
-                        <span className="inline-flex items-center gap-1">
-                          <span className="grid place-items-center w-[18px] h-[18px] rounded-full bg-accent-tint text-accent-ink text-[9.5px] font-semibold">
-                            {svc.ownerInitials}
-                          </span>
-                          {svc.owner}
-                        </span>
-                      ) : (
-                        svc.owner
-                      )}
-                    </div>
-                  ) : null}
-                  {svc.risksCount > 0 ? (
-                    <div className="flex items-center gap-1.5 mt-1.5">
-                      <span className="text-[9.5px] text-risk font-medium">
-                        {svc.risksCount} risk{svc.risksCount > 1 ? 's' : ''}
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
-                <span className="text-ink-4 text-[9.5px] font-mono tabular-nums shrink-0 pt-0.5">
-                  {svc.readiness}%
-                </span>
-              </Link>
-            ))
-          )}
-          <button
-            type="button"
-            onClick={() => setServicesModalOpen(true)}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-dashed border-accent/40 text-accent text-[9.5px] font-medium hover:bg-accent-tint/40 transition-colors mt-1"
-          >
-            <Icon name="Plus" size={12} />
-            {workstreamServices.length ? 'Add more services' : 'Add services'}
-          </button>
-        </div>
-      </section>
-      ) : null}
-
       {active !== 'plan' ? (
       <section className="mb-7">
-        <h2 className="text-ink-4 text-[9.5px] font-medium tracking-[0.14em] uppercase mb-3.5">Workstreams</h2>
+        <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase mb-3.5">Workstreams</h2>
         <div className="flex flex-col gap-2.5">
           {data.workstreams.length ? (
             data.workstreams.map((ws) => (
-              <div className="text-[9.5px]" key={ws.id}>
+              <div className="text-xs" key={ws.id}>
                 <div className="flex items-center gap-2 mb-1">
                   <span className={`inline-block flex-shrink-0 w-[3px] h-4 rounded-full ${streamClass(ws.tone)}`} />
                   <span className="font-medium text-ink flex-1 truncate">{ws.name}</span>
@@ -260,7 +260,7 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
               </div>
             ))
           ) : (
-            <p className="text-ink-4 text-[9.5px]">No workstreams in the current snapshot.</p>
+            <p className="text-ink-4 text-xs">No workstreams in the current snapshot.</p>
           )}
         </div>
       </section>
@@ -269,7 +269,7 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
       {/* ── Risk signals — link to graph highlighting the related service node ── */}
       {data.risks.length > 0 ? (
       <section className="mb-7">
-        <h2 className="text-ink-4 text-[9.5px] font-medium tracking-[0.14em] uppercase mb-3.5">Risk signals</h2>
+        <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase mb-3.5">Risk signals</h2>
         <div className="flex flex-col gap-1.5">
           {data.risks.slice(0, 5).map((risk) => (
             <Link
@@ -279,9 +279,9 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
             >
               <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${risk.level === 'crit' || risk.level === 'high' ? 'bg-warn' : 'bg-accent'}`} />
               <div className="min-w-0 flex-1">
-                <p className="text-[9.5px] text-ink-3 leading-snug m-0 line-clamp-2">{risk.note || risk.title}</p>
+                <p className="text-xs text-ink-3 leading-snug m-0 line-clamp-2">{risk.note || risk.title}</p>
                 {risk.serviceCode ? (
-                  <span className="text-[9.5px] font-mono text-ink-5 mt-0.5 block">{risk.serviceCode}</span>
+                  <span className="text-xs font-mono text-ink-5 mt-0.5 block">{risk.serviceCode}</span>
                 ) : null}
               </div>
               <svg className="flex-shrink-0 w-3 h-3 mt-[3px] text-ink-5 group-hover:text-risk transition-colors" viewBox="0 0 12 12" fill="none">

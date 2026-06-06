@@ -36,11 +36,11 @@ function MiniCalendar() {
   return (
     <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1">
       <div className="bg-accent text-paper text-center py-2.5">
-        <div className="text-[10.5px] uppercase tracking-[0.14em] font-semibold">{month}</div>
+        <div className="text-xs uppercase tracking-[0.14em] font-semibold">{month}</div>
         <div className="font-serif text-[34px] font-medium leading-none mt-1">{day}</div>
       </div>
       <div className="py-2 text-center">
-        <div className="text-[10.5px] text-ink-4 font-medium">{dayName}</div>
+        <div className="text-xs text-ink-4 font-medium">{dayName}</div>
       </div>
     </div>
   );
@@ -69,7 +69,7 @@ function OpenItemsContent() {
   if (approved) {
     return (
       <div className="bg-eo-card border border-rule rounded-lg px-4 py-5 text-center">
-        <p className="text-ink-4 text-[11px] m-0">
+        <p className="text-ink-4 text-xs m-0">
           Plan approved — open items are locked.
         </p>
       </div>
@@ -121,7 +121,7 @@ function OpenItemsContent() {
     <div className="flex flex-col gap-3">
       {addTarget !== null ? (
         <div className="bg-eo-card border border-rule rounded-lg px-4 py-3">
-          <h4 className="text-[11.5px] font-semibold text-ink m-0 mb-3">Add service</h4>
+          <h4 className="text-xs font-semibold text-ink m-0 mb-3">Add service</h4>
           <AddServiceForm
             workstreams={workstreamOptions}
             defaultWorkstreamId={addTarget}
@@ -169,7 +169,7 @@ export function PlanOpenItemsRail({ data }: { readonly data: EventorchData }) {
     <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto hide-scrollbar bg-paper border-r border-rule p-7 pb-10">
       <section className="mb-6">
         <MiniCalendar />
-        <div className="mt-2 text-center text-[10.5px] text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
+        <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
           {data.event.daysToGo !== null
             ? `${data.event.daysToGo} days to go`
             : data.event.dates?.split(' - ')[0] ?? 'Dates pending'}
@@ -177,7 +177,7 @@ export function PlanOpenItemsRail({ data }: { readonly data: EventorchData }) {
       </section>
 
       <section>
-        <h2 className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-3.5">
+        <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase mb-3.5">
           Open items
         </h2>
         <OpenItemsContent />
