@@ -13,6 +13,7 @@ import { useEventList } from "../../../hooks/use-planner-event";
 import { getEventLifecyclePath } from "../../../lib/event-routing";
 import { useEventorchDesignData } from "./use-design-dashboard-data";
 import { OrchestrationRail } from "./orchestration-rail";
+import { PlanOpenItemsRail } from "./plan-open-items-rail";
 import type { EventorchData, EventorchSectionId } from "./design-types";
 
 const sections: ReadonlyArray<{
@@ -211,25 +212,21 @@ export function DesignShell({
         ) : null}
       </div>
       <div
-        className={`grid bg-paper ${useRail ? "grid-cols-[minmax(0,1fr)_340px]" : "grid-cols-[minmax(0,1fr)]"}`}
+        className={`grid bg-paper ${
+          active === "plan" && useRail
+            ? "grid-cols-[391px_minmax(0,1fr)_391px]"
+            : useRail
+            ? "grid-cols-[minmax(0,1fr)_391px]"
+            : "grid-cols-[minmax(0,1fr)]"
+        }`}
       >
+        {active === "plan" && useRail && designData ? (
+          <PlanOpenItemsRail data={designData} />
+        ) : null}
         <main className="min-w-0 overflow-hidden flex">
           {designData ? (
             <div className="flex w-full">
-              {active === "plan" ? (
-                <div className="fixed top-40.5 left-6 z-40 flex flex-col items-center w-45">
-                  <MiniCalendar />
-                  <div className="mt-2 w-full text-center text-[11px] text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
-                    {designData.event.daysToGo !== null
-                      ? `${designData.event.daysToGo} days to go`
-                      : (designData.event.dates?.split(" - ")[0] ??
-                        "Dates pending")}
-                  </div>
-                </div>
-              ) : null}
-              <div
-                className={`flex-1 min-w-0 ${active === "plan" ? "ml-51" : ""}`}
-              >
+              <div className="flex-1 min-w-0">
                 {children(designData, {
                   selectWorkstream: setSelectedWorkstreamId,
                 })}

@@ -1,6 +1,5 @@
 'use client';
 
-import { SuggestionBadge } from '@eventorch/ui/components/suggestion-badge';
 import { Button } from '@eventorch/ui/components/button';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useParams } from 'next/navigation';
@@ -8,22 +7,12 @@ import { getApiErrorMessage } from '@/lib/tools/api-error-message';
 import { DesignShell } from './shared/design-shell';
 import type { EventorchData } from './shared/design-types';
 import { streamClass, toneClass } from './shared/design-utils';
-import {
-  buildPlanningIssueAnswer,
-  isApprovedPlanStatus,
-} from './plan-dashboard-helpers';
+import { isApprovedPlanStatus } from './plan-dashboard-helpers';
 import { useState } from 'react';
 import {
   useApprovePlanMutation,
-  useCreateServiceRequirementMutation,
-  usePlanningIssues,
   usePlanningDashboardSnapshotByEvent,
-  useResolveMissingFieldMutation,
-  useResolvePlanningIssueMutation,
 } from '../../hooks/use-corporate-plan';
-import { ResolutionEngine, type OpenItem } from '../planning/open-items-panel';
-import { AddServiceForm } from '../planning/add-service-form';
-import type { WorkstreamOption } from '../planning/service-edit-form';
 import { BigIdeaSection } from '../planning/big-idea-section';
 
 function Section({
@@ -109,223 +98,108 @@ function Objectives({ data }: { readonly data: EventorchData }) {
   );
 }
 
+const STATUS_ORDER: Record<string, number> = { risk: 0, warn: 1, ok: 2, info: 3, accent: 4 };
+const VISIBLE_DEFAULT = 6;
+
 function Workstreams({ data, onSelect }: { readonly data: EventorchData; readonly onSelect: (id: string | null) => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   if (data.workstreams.length === 0) {
     return <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">No workstreams are present in the server snapshot.</p>;
   }
 
-  return (
-    <div className="bg-eo-card border border-rule rounded-lg py-1 px-[18px]">
-      {data.workstreams.map((workstream) => {
-        const isSelected = selectedId === workstream.id;
-        return (
-        <div
-          className={`grid grid-cols-[8px_minmax(190px,0.44fr)_minmax(120px,1fr)_42px] gap-3.5 items-center py-3.5 border-t border-rule first:border-t-0 cursor-pointer transition-colors duration-150 ${
-            isSelected ? 'bg-accent-tint/30' : 'hover:bg-paper-2'
-          }`}
-          key={workstream.id}
-          onClick={() => {
-            const nextId = isSelected ? null : workstream.id;
-            setSelectedId(nextId);
-            onSelect(nextId);
-          }}
-        >
-          <span className={`inline-block flex-shrink-0 w-[4px] h-6 rounded-full ${streamClass(workstream.tone)}`} />
-          <div>
-            <div className="text-[13.5px] font-semibold text-ink">{workstream.name}</div>
-            <div className="font-mono text-[11px] text-ink-4">{workstream.services} services</div>
-          </div>
-          <div className="h-1 rounded-full overflow-hidden bg-rule">
-            <span className={`block h-full rounded-full ${toneClass(workstream.status)}`} style={{ width: `${workstream.progress}%` }} />
-          </div>
-          <div className="font-mono tabular-nums">{workstream.progress}%</div>
-        </div>
-        );
-      })}
-    </div>
+  const sorted = [...data.workstreams].sort(
+    (a, b) => (STATUS_ORDER[a.status] ?? 5) - (STATUS_ORDER[b.status] ?? 5),
   );
-}
+  const visible = showAll ? sorted : sorted.slice(0, VISIBLE_DEFAULT);
+  const hiddenCount = sorted.length - VISIBLE_DEFAULT;
 
-function DefinitionOfDone({ data }: { readonly data: EventorchData }) {
-  const items = data.definitionOfDone.items;
-  const completed = items.filter((item) => item.complete).length;
-  const total = items.length;
+  const actionCount = data.workstreams.filter((w) => w.status === 'risk').length;
+  const warnCount = data.workstreams.filter((w) => w.status === 'warn').length;
+  const okCount = data.workstreams.filter((w) => w.status === 'ok').length;
 
   return (
-    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
-      <div className="grid gap-0">
-        {items.map((item) => (
-          <div
-            className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 items-start px-5 py-3.5 border-b border-rule last:border-b-0"
-            key={item.code}
-          >
-            <span
-              className={`flex-shrink-0 w-5 h-5 rounded-full grid place-items-center mt-0.5 ${
-                item.complete
-                  ? 'bg-ok-tint text-ok'
-                  : 'bg-warn-tint text-warn'
+    <div>
+      {/* Status summary — instant situational awareness */}
+      <div className="flex flex-wrap gap-2 mb-4">
+        {actionCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-risk-tint text-risk border border-risk/20">
+            <span className="w-[5px] h-[5px] rounded-full bg-risk flex-shrink-0" />
+            {actionCount} action needed
+          </span>
+        ) : null}
+        {warnCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-warn-tint text-warn border border-warn/20">
+            <span className="w-[5px] h-[5px] rounded-full bg-warn flex-shrink-0" />
+            {warnCount} at risk
+          </span>
+        ) : null}
+        {okCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-ok-tint text-ok border border-ok/20">
+            <span className="w-[5px] h-[5px] rounded-full bg-ok flex-shrink-0" />
+            {okCount} on track
+          </span>
+        ) : null}
+      </div>
+
+      {/* Compact 2-col grid */}
+      <div className="grid grid-cols-2 gap-2">
+        {visible.map((workstream) => {
+          const isSelected = selectedId === workstream.id;
+          return (
+            <div
+              key={workstream.id}
+              className={`group cursor-pointer rounded-lg border p-3 transition-colors ${
+                isSelected
+                  ? 'border-accent/40 bg-accent-tint/20'
+                  : 'border-rule bg-eo-card hover:bg-paper-2 hover:border-ink-5/30'
               }`}
+              onClick={() => {
+                const nextId = isSelected ? null : workstream.id;
+                setSelectedId(nextId);
+                onSelect(nextId);
+              }}
             >
-              <Icon name={item.complete ? 'Check' : 'Clock'} size={12} />
-            </span>
-            <div>
-              <div className={`text-[13.5px] font-medium ${item.complete ? 'text-ink' : 'text-ink'}`}>
-                {item.label}
+              <div className="flex items-start justify-between gap-1.5 mb-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className={`flex-shrink-0 w-[6px] h-[6px] rounded-full mt-[2px] ${toneClass(workstream.status)}`} />
+                  <span className="text-[12px] font-medium text-ink leading-snug truncate">{workstream.name}</span>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums text-ink-4 flex-shrink-0">{workstream.progress}%</span>
               </div>
-              <div className="text-[12px] text-ink-4 mt-0.5">{item.detail}</div>
+              <div className="h-[3px] rounded-full overflow-hidden bg-rule">
+                <span
+                  className={`block h-full rounded-full ${toneClass(workstream.status)}`}
+                  style={{ width: `${workstream.progress}%` }}
+                />
+              </div>
+              <div className="mt-1.5 text-[10px] font-mono text-ink-5 tabular-nums">
+                {workstream.services} service{workstream.services !== 1 ? 's' : ''}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      <div className="flex items-center justify-between px-5 py-3 bg-paper-2 border-t border-rule">
-        <span className="text-[12px] text-ink-4">
-          {completed} of {total} items complete
-        </span>
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.1em] ${
-          data.definitionOfDone.canApprove
-            ? 'bg-ok-tint text-ok'
-            : 'bg-warn-tint text-warn'
-        }`}>
-          {data.definitionOfDone.canApprove ? 'Ready to approve' : 'Not ready'}
-        </span>
-      </div>
-    </div>
-  );
-}
 
-const ISSUE_SEVERITIES: ReadonlySet<OpenItem['severity']> = new Set([
-  'LOW',
-  'MEDIUM',
-  'HIGH',
-  'CRITICAL',
-]);
-
-function toIssueSeverity(severity: string): OpenItem['severity'] {
-  const upper = severity.toUpperCase() as OpenItem['severity'];
-  return ISSUE_SEVERITIES.has(upper) ? upper : 'MEDIUM';
-}
-
-/**
- * Connected Open Items section. The {@link DesignShell} render prop only hands
- * back the projected `EventorchData`, so this reads the raw planning snapshot
- * and Task 4 hooks directly (keyed on the route `eventId`) to drive the
- * presentational {@link ResolutionEngine}.
- */
-function OpenItems() {
-  const params = useParams<{ readonly eventId?: string }>();
-  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const planId = snapshotQuery.data?.overview.planId;
-  const approved = isApprovedPlanStatus(snapshotQuery.data?.overview.status ?? '');
-
-  const issuesQuery = usePlanningIssues(eventId);
-  const resolveField = useResolveMissingFieldMutation(planId, eventId);
-  const resolveIssue = useResolvePlanningIssueMutation(eventId);
-  const createService = useCreateServiceRequirementMutation(planId, eventId);
-
-  // Which workstream a planner is adding a service to (set from an empty-workstream gap CTA).
-  const [addTarget, setAddTarget] = useState<string | null>(null);
-
-  const workstreams = snapshotQuery.data?.workstreams ?? [];
-  const workstreamOptions: WorkstreamOption[] = workstreams.map((workstream) => ({
-    id: workstream.code ?? workstream.id,
-    label: workstream.name,
-  }));
-
-  if (approved) {
-    return (
-      <div className="bg-eo-card border border-rule rounded-lg px-5 py-6 text-center">
-        <p className="text-ink-4 text-[13px] m-0">
-          Plan approved — open items are locked for this planning phase.
-        </p>
-      </div>
-    );
-  }
-
-  const openItems: OpenItem[] = [
-    ...(snapshotQuery.data?.missingFields ?? []).map((field): OpenItem => ({
-        kind: 'missing-field',
-        id: field.id,
-        label: field.question ?? field.fieldPath,
-        severity: field.severity,
-        status: field.status,
-        source: 'SYSTEM_RULE',
-        readinessWeight: field.severity === 'CRITICAL' ? 10 : field.severity === 'HIGH' ? 7 : 4,
-        answerJson: field.resolvedValue
-          ? JSON.stringify({ value: field.resolvedValue })
-          : null,
-        fieldPath: field.fieldPath,
-      })),
-    ...(issuesQuery.data ?? []).map((issue): OpenItem => ({
-      kind: 'issue',
-      id: issue.id,
-      label: issue.question,
-      reason: issue.reason,
-      severity: toIssueSeverity(issue.severity),
-      status: issue.status,
-      source: issue.source,
-      readinessWeight: issue.readinessWeight,
-      answerJson: issue.answerJson,
-      resolvedAt: issue.resolvedAt,
-      answerSchemaJson: issue.answerSchemaJson,
-    })),
-    ...workstreams
-      .filter((workstream) => workstream.serviceIds.length === 0)
-      .map((workstream): OpenItem => ({
-        kind: 'empty-workstream',
-        id: `ws-${workstream.id}`,
-        label: `Workstream “${workstream.name}” has no scoped services`,
-        severity: 'LOW',
-        status: 'OPEN',
-        source: 'SYSTEM_RULE',
-        readinessWeight: 3,
-        workstreamId: workstream.code ?? workstream.id,
-      })),
-  ];
-
-  return (
-    <div className="flex flex-col gap-3">
-      {addTarget !== null ? (
-        <div className="bg-eo-card border border-rule rounded-lg px-5 py-4">
-          <h4 className="text-[13px] font-semibold text-ink m-0 mb-3">Add service</h4>
-          <AddServiceForm
-            workstreams={workstreamOptions}
-            defaultWorkstreamId={addTarget}
-            saving={createService.isPending}
-            onCancel={() => setAddTarget(null)}
-            onSubmit={(values) =>
-              createService.mutate(
-                {
-                  serviceName: values.serviceName,
-                  workstreamId: values.workstreamId,
-                  priority: values.priority,
-                  category: values.category,
-                  timing: values.timing,
-                  description: values.description,
-                  ownerRole: values.ownerRole,
-                },
-                { onSuccess: () => setAddTarget(null) },
-              )}
-          />
-        </div>
+      {/* Collapse / expand tail */}
+      {hiddenCount > 0 && !showAll ? (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="mt-3 w-full py-2 rounded-lg border border-dashed border-rule text-[11px] text-ink-4 hover:text-ink hover:border-ink-5/40 transition-colors"
+        >
+          + {hiddenCount} more workstream{hiddenCount !== 1 ? 's' : ''}
+        </button>
+      ) : showAll && sorted.length > VISIBLE_DEFAULT ? (
+        <button
+          type="button"
+          onClick={() => setShowAll(false)}
+          className="mt-3 w-full py-2 text-[11px] text-ink-5 hover:text-ink-4 transition-colors"
+        >
+          Show less
+        </button>
       ) : null}
-      <ResolutionEngine
-        items={openItems}
-        saving={
-          resolveField.isPending ||
-          resolveIssue.isPending ||
-          createService.isPending
-        }
-        onResolveField={(input) => resolveField.mutateAsync(input)}
-        onResolveIssue={(input) =>
-          resolveIssue.mutateAsync({
-            issueId: input.issueId,
-            answer: buildPlanningIssueAnswer(input.answer),
-          })}
-        onAddService={(input) => setAddTarget(input.workstreamId)}
-      />
     </div>
   );
 }
@@ -388,12 +262,6 @@ export function EventorchPlanDashboard() {
     <DesignShell active="plan">
       {(data, actions) => {
         const selectWorkstream = actions?.selectWorkstream ?? (() => {});
-        const suggestions = data.missingFields.map((field) => ({
-          id: `${field.serviceCode}-${field.text}`,
-          text: field.text,
-          meta: field.serviceCode !== 'N/A' ? `Linked to ${field.serviceCode}` : 'Planning field',
-        }));
-
         return (
           <>
             <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
@@ -419,22 +287,7 @@ export function EventorchPlanDashboard() {
               </Section>
 
               <Section num="02" title="Workstreams">
-                <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
-                  Workstream readiness is calculated from the services currently in the plan.
-                </p>
                 <Workstreams data={data} onSelect={selectWorkstream} />
-              </Section>
-
-              <Section num="03" title="Plan checklist">
-                <DefinitionOfDone data={data} />
-              </Section>
-
-              <Section num="04" title="Open items">
-                <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
-                  Resolve open missing fields and planning issues to clear what is
-                  blocking the plan.
-                </p>
-                <OpenItems />
               </Section>
 
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
@@ -450,11 +303,6 @@ export function EventorchPlanDashboard() {
                 <ApprovePlanControl />
               </div>
             </article>
-            {suggestions.length > 0 ? (
-              <div className="fixed bottom-6 left-6 z-40 w-80 max-w-[calc(100vw-2rem)]">
-                <SuggestionBadge label="Planning suggestion" suggestions={suggestions} />
-              </div>
-            ) : null}
           </>
         );
       }}

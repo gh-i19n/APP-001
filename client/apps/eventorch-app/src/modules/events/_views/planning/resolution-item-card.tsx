@@ -1,7 +1,7 @@
 'use client';
 
-import { Badge } from '@eventorch/ui/components/badge';
 import { Button } from '@eventorch/ui/components/button';
+import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useState } from 'react';
 import type {
@@ -20,12 +20,26 @@ import {
   validateResolutionValue,
 } from './resolution-schema';
 
-const SEVERITY_VARIANT = {
-  LOW: 'secondary',
-  MEDIUM: 'warning',
-  HIGH: 'warning',
-  CRITICAL: 'danger',
-} as const;
+const SEVERITY_DOT: Record<OpenItem['severity'], string> = {
+  LOW: 'bg-ink-5',
+  MEDIUM: 'bg-warn',
+  HIGH: 'bg-warn',
+  CRITICAL: 'bg-risk',
+};
+
+const SEVERITY_HOVER: Record<OpenItem['severity'], string> = {
+  LOW: 'hover:border-ink-5/30 hover:bg-paper-2',
+  MEDIUM: 'hover:border-warn/40 hover:bg-warn-tint/20',
+  HIGH: 'hover:border-warn/40 hover:bg-warn-tint/20',
+  CRITICAL: 'hover:border-risk/30 hover:bg-risk-tint/20',
+};
+
+const SEVERITY_ACTIVE: Record<OpenItem['severity'], string> = {
+  LOW: 'border-ink-5/30 bg-paper-2',
+  MEDIUM: 'border-warn/40 bg-warn-tint/20',
+  HIGH: 'border-warn/40 bg-warn-tint/20',
+  CRITICAL: 'border-risk/30 bg-risk-tint/20',
+};
 
 export function resolutionFieldFor(item: ResolvableOpenItem): ResolutionFieldSchema {
   if (item.kind === 'missing-field') {
@@ -97,40 +111,63 @@ export function ResolutionItemCard({
     setMode('idle');
   });
 
+  if (resolved) {
+    return (
+      <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
+        <span className="flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full bg-ok" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-medium text-ink-4 leading-snug line-through decoration-ink-5">
+            {item.label}
+          </div>
+          {item.resolvedAt ? (
+            <span className="text-[9.5px] text-ink-5 mt-0.5 block font-mono">
+              resolved
+            </span>
+          ) : null}
+        </div>
+        <Icon name="Check" size={11} className="flex-shrink-0 text-ok mt-[3px]" />
+      </li>
+    );
+  }
+
   if (item.kind === 'empty-workstream') {
     return (
-      <li className="rounded-lg border border-rule bg-eo-card p-4">
-        <CardHeader item={item} />
-        <Button
+      <li className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}>
+        <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${SEVERITY_DOT[item.severity]}`} />
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+        </div>
+        <button
           type="button"
-          variant="primary"
-          size="sm"
-          className="mt-3"
           disabled={saving}
           onClick={() => onAddService({ workstreamId: item.workstreamId! })}
+          className="flex-shrink-0 flex items-center gap-1 text-[9.5px] font-semibold text-accent hover:text-accent-ink transition-colors mt-0.5"
         >
-          Add service
-        </Button>
+          <Icon name="Plus" size={10} />
+          Add
+        </button>
       </li>
     );
   }
 
   if (!field) return null;
 
-  return (
-    <li className="rounded-lg border border-rule bg-eo-card p-4">
-      <CardHeader item={item} />
-      {resolved ? (
-        <FormProvider {...methods}>
-          <div className="mt-4">
-            <ResolutionField field={field} disabled />
+  if (mode === 'resolve') {
+    return (
+      <li className={`bg-eo-card border rounded-md p-2.5 flex flex-col gap-2.5 ${SEVERITY_ACTIVE[item.severity]}`}>
+        <div className="flex items-start gap-2.5">
+          <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${SEVERITY_DOT[item.severity]}`} />
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+            {item.reason ? (
+              <p className="text-[10px] text-ink-4 leading-snug mt-0.5 m-0">{item.reason}</p>
+            ) : null}
           </div>
-        </FormProvider>
-      ) : mode === 'resolve' ? (
+        </div>
         <FormProvider {...methods}>
-          <form onSubmit={resolve} className="mt-4 flex flex-col gap-3">
+          <form onSubmit={resolve} className="flex flex-col gap-2 pl-[18px]">
             <ResolutionField field={field} disabled={saving} />
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <Button
                 type="submit"
                 variant="primary"
@@ -138,7 +175,7 @@ export function ResolutionItemCard({
                 aria-label={`resolve-${item.id}`}
                 disabled={saving}
               >
-                Confirm resolution
+                Confirm
               </Button>
               <Button
                 type="button"
@@ -152,59 +189,35 @@ export function ResolutionItemCard({
             </div>
           </form>
         </FormProvider>
-      ) : (
-        <div className="mt-4 flex gap-2">
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            disabled={saving}
-            onClick={() => setMode('resolve')}
-          >
-            Resolve
-          </Button>
-        </div>
-      )}
-    </li>
-  );
-}
+      </li>
+    );
+  }
 
-function CardHeader({ item }: { readonly item: OpenItem }) {
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge
-          variant={SEVERITY_VARIANT[item.severity]}
-          className="px-2 py-0.5 text-[10px] uppercase tracking-wide"
-        >
-          {item.severity}
-        </Badge>
-        {item.source ? (
-          <Badge variant="outline" className="px-2 py-0.5 text-[10px] uppercase tracking-wide">
-            {item.source}
-          </Badge>
+    <li
+      className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors cursor-pointer ${SEVERITY_HOVER[item.severity]}`}
+      onClick={() => setMode('resolve')}
+    >
+      <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${SEVERITY_DOT[item.severity]}`} />
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+        {item.reason ? (
+          <p className="text-[10px] text-ink-4 leading-snug mt-0.5 m-0 line-clamp-2">{item.reason}</p>
         ) : null}
-        <Badge
-          variant={isResolvedItem(item) ? 'success' : 'primary'}
-          className="px-2 py-0.5 text-[10px] uppercase tracking-wide"
-        >
-          {isResolvedItem(item) ? 'RESOLVED' : 'OPEN'}
-        </Badge>
-        <span className="text-xs text-ink-4">
-          Weight {item.readinessWeight ?? 1}
-        </span>
       </div>
-      <h4 className="mt-2 mb-0 text-sm font-semibold leading-relaxed text-ink">
-        {item.label}
-      </h4>
-      {item.reason ? (
-        <p className="mt-1 mb-0 text-sm leading-relaxed text-ink-4">{item.reason}</p>
-      ) : null}
-      {item.resolvedAt ? (
-        <p className="mt-2 mb-0 text-xs text-ink-4">
-          Resolved <time dateTime={item.resolvedAt}>{item.resolvedAt}</time>
-        </p>
-      ) : null}
-    </div>
+      <svg
+        className="flex-shrink-0 w-3 h-3 mt-[3px] text-ink-5 group-hover:text-accent transition-colors"
+        viewBox="0 0 12 12"
+        fill="none"
+      >
+        <path
+          d="M2.5 6h7M6.5 3l3 3-3 3"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </li>
   );
 }

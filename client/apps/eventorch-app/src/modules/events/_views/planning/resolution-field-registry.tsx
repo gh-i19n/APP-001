@@ -1,6 +1,5 @@
 'use client';
 
-import { Label } from '@eventorch/ui/components/label';
 import {
   FormField,
   RadioGroupField,
@@ -22,7 +21,7 @@ const optionStrings = (field: ResolutionFieldSchema) =>
 const textInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="text"
     placeholder={field.placeholder ?? undefined}
     required={field.required}
@@ -34,7 +33,7 @@ const textInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const textarea = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="textarea"
     placeholder={field.placeholder ?? undefined}
     required={field.required}
@@ -46,7 +45,7 @@ const textarea = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const numberInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="number"
     placeholder={field.placeholder ?? undefined}
     required={field.required}
@@ -58,7 +57,7 @@ const numberInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const dateInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="date"
     placeholder={field.placeholder ?? undefined}
     required={field.required}
@@ -70,7 +69,7 @@ const dateInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const emailInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="email"
     placeholder={field.placeholder ?? undefined}
     required={field.required}
@@ -82,7 +81,7 @@ const emailInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const phoneInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="tel"
     placeholder={field.placeholder ?? undefined}
     required={field.required}
@@ -94,7 +93,7 @@ const phoneInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const selectInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
     name={field.key}
-    label={field.label}
+
     type="select"
     placeholder={field.placeholder ?? undefined}
     options={optionStrings(field)}
@@ -107,7 +106,7 @@ const selectInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
 const radioGroup = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <RadioGroupField
     name={field.key}
-    label={field.label}
+
     options={optionStrings(field)}
     required={field.required}
     disabled={disabled}
@@ -138,7 +137,6 @@ export function ResolutionField({
   if (Renderer) return <Renderer field={field} disabled={disabled} />;
   return (
     <div className="space-y-2" role="group" aria-label={field.label}>
-      <Label>{field.label}</Label>
       <p className="m-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink-4">
         Unsupported input control: {field.control}
       </p>

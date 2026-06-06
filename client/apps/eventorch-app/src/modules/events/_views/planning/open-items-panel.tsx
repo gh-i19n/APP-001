@@ -1,7 +1,5 @@
 'use client';
 
-import { Button } from '@eventorch/ui/components/button';
-import { Progress } from '@eventorch/ui/components/progress';
 import { useMemo, useState } from 'react';
 import {
   ResolutionAnswerLog,
@@ -73,42 +71,51 @@ export function ResolutionEngine({
   };
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Resolution queue">
-      <div className="rounded-lg border border-rule bg-eo-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="m-0 text-sm font-semibold text-ink">Resolution readiness</h3>
-            <p className="mt-1 mb-0 text-xs text-ink-4">
-              {resolvedWeight} of {totalWeight} weighted points resolved
-            </p>
-          </div>
-          <strong className="text-sm text-ink">{readiness}%</strong>
+    <section className="flex flex-col gap-3" aria-label="Resolution queue">
+      {/* Readiness summary — dial style matching the right rail */}
+      <div className="grid grid-cols-[auto_1fr] gap-3 p-3 bg-eo-card border border-rule rounded-lg">
+        <div
+          className="relative grid place-items-center w-10 h-10 rounded-full flex-shrink-0 self-start"
+          style={{ background: `conic-gradient(var(--ok) ${readiness}%, var(--rule) 0)` }}
+        >
+          <span className="absolute inset-[3px] bg-eo-card rounded-full" />
+          <span className="relative z-[1] font-serif text-[10.5px] font-medium text-ink">{readiness}</span>
         </div>
-        <Progress value={readiness} className="mt-3" aria-label="Resolution readiness" />
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Resolution status filters">
-          {(['ALL', 'OPEN', 'RESOLVED'] as const).map((status) => (
-            <Button
-              key={status}
-              type="button"
-              size="sm"
-              variant={filter === status ? 'primary' : 'primaryOutline'}
-              aria-pressed={filter === status}
-              onClick={() => setFilter(status)}
-            >
-              {status}
-            </Button>
-          ))}
+        <div>
+          <div className="text-[11.5px] font-semibold text-ink">
+            {readiness === 100 ? 'All items resolved' : 'Resolution readiness'}
+          </div>
+          <div className="text-ink-4 text-[10px] mt-0.5">
+            {resolvedWeight} of {totalWeight} weighted points
+          </div>
+          <div className="flex gap-1 mt-2.5">
+            {(['ALL', 'OPEN', 'RESOLVED'] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={filter === status}
+                onClick={() => setFilter(status)}
+                className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold uppercase tracking-[0.08em] transition-colors ${
+                  filter === status
+                    ? 'bg-accent text-paper'
+                    : 'text-ink-4 hover:text-ink'
+                }`}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="rounded-lg border border-rule bg-eo-card px-5 py-6 text-center">
-          <p className="m-0 text-sm text-ink-4">
+        <div className="px-2.5 py-4 text-center">
+          <p className="m-0 text-[10px] text-ink-5">
             No {filter === 'ALL' ? '' : `${filter.toLowerCase()} `}items.
           </p>
         </div>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {visibleItems.map((item) => (
             <ResolutionItemCard
               key={item.id}
