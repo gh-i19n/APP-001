@@ -7,6 +7,8 @@ import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useCreateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
+import { PlanningTeamPicker, type PlanningTeamMember } from "../../components/planning-team-picker";
+import { useState } from "react";
 import { createEventSchema, type CreateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
@@ -23,6 +25,7 @@ export function CreateEventFormView() {
   const router = useRouter();
   const mutation = useCreateEventMutation();
   const { data: members } = useOrganizationMembers();
+  const [team, setTeam] = useState<PlanningTeamMember[]>([]);
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -66,6 +69,7 @@ export function CreateEventFormView() {
         corporateClient: payload.corporateClient?.trim() || undefined,
         leadPlannerName: plannerName,
         leadPlannerId: payload.leadPlannerId || undefined,
+        planningTeamJson: team.length > 0 ? JSON.stringify(team) : undefined,
         planningDeadline: payload.planningDeadline || undefined,
         planningCurrency: payload.planningCurrency?.trim() || undefined,
       },
@@ -129,6 +133,15 @@ export function CreateEventFormView() {
                   />
                 ))}
               </section>
+
+              <div className="border-t border-rule pt-5 space-y-3">
+                <p className="text-sm font-medium text-foreground">Planning team</p>
+                <PlanningTeamPicker
+                  members={members ?? []}
+                  onChange={setTeam}
+                  value={team}
+                />
+              </div>
 
               <div className="flex justify-end gap-3 pt-2">
                 <Link href="/events">

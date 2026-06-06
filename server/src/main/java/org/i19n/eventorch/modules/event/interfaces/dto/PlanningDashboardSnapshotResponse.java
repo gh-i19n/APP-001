@@ -54,6 +54,7 @@ public record PlanningDashboardSnapshotResponse(
         String corporateClient,
         String leadPlannerName,
         UUID leadPlannerId,
+        String planningTeamJson,
         LocalDate planningDeadline,
         String planningCurrency,
         Instant createdAt,

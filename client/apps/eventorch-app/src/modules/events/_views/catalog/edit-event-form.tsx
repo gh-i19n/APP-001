@@ -13,6 +13,8 @@ import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useUpdateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
+import { PlanningTeamPicker, type PlanningTeamMember } from "../../components/planning-team-picker";
+import { useState } from "react";
 import { updateEventSchema, type UpdateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
@@ -39,6 +41,7 @@ export interface EditEventFormProps {
     readonly corporateClient: string | null;
     readonly leadPlannerName: string | null;
     readonly leadPlannerId: string | null;
+    readonly planningTeamJson: string | null;
     readonly planningDeadline: string | null;
     readonly planningCurrency: string | null;
   };
@@ -47,6 +50,14 @@ export interface EditEventFormProps {
 export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEventFormProps) {
   const mutation = useUpdateEventMutation();
   const { data: members } = useOrganizationMembers();
+  const [team, setTeam] = useState<PlanningTeamMember[]>(() => {
+    if (!defaults.planningTeamJson) return [];
+    try {
+      return JSON.parse(defaults.planningTeamJson) as PlanningTeamMember[];
+    } catch {
+      return [];
+    }
+  });
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -93,6 +104,7 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
           corporateClient: payload.corporateClient?.trim() || undefined,
           leadPlannerName: plannerName,
           leadPlannerId: payload.leadPlannerId || undefined,
+          planningTeamJson: team.length > 0 ? JSON.stringify(team) : undefined,
           planningDeadline: payload.planningDeadline || undefined,
           planningCurrency: payload.planningCurrency?.trim() || undefined,
         },
@@ -141,6 +153,15 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
                 className={cn(name === "description" && "col-span-2")}
               />
             ))}
+
+            <div className="border-t border-rule pt-4 space-y-3">
+              <p className="text-sm font-medium">Planning team</p>
+              <PlanningTeamPicker
+                members={members ?? []}
+                onChange={setTeam}
+                value={team}
+              />
+            </div>
 
             <div className="shrink-0 flex justify-end gap-3 pt-2 pb-2 border-t border-rule mt-4 -mx-7 px-7 sticky bottom-0 bg-paper pt-4">
               <Button

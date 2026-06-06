@@ -103,6 +103,11 @@ export class EventsService {
     return unwrapApiResponse(response?.data, "Unable to load organization members.");
   }
 
+  async addOrganizationMember(payload: { firstName: string; lastName: string; email: string; role: string }): Promise<OrganizationMember> {
+    const response = await this.http.post<ApiResponse<OrganizationMember>>('/api/v1/organization/members', payload);
+    return unwrapApiResponse(response?.data, "Unable to add organization member.");
+  }
+
   async changeEventStatus({
     eventId,
     newStatus,

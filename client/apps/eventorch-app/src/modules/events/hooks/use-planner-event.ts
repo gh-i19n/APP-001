@@ -88,3 +88,13 @@ export function useOrganizationMembers() {
     { staleTime: 60_000 },
   );
 }
+
+export function useAddOrganizationMemberMutation() {
+  return useServiceMutation(
+    (service, payload: { firstName: string; lastName: string; email: string; role: string }) =>
+      service.addOrganizationMember(payload),
+    {
+      invalidateQueries: () => [queryKeyRegistry.organizations.users('current')],
+    },
+  );
+}
