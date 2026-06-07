@@ -41,14 +41,13 @@ import tools.jackson.databind.json.JsonMapper;
 public class CorporatePlanGenerationService {
 
     private final CorporateEventPlanRepository planRepository;
-    private final PlanningBriefRepository briefRepository;
     private final WorkstreamRepository workstreamRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
     private final MissingFieldRepository missingFieldRepository;
     private final EventRepository eventRepository;
-    private final CorporateEventNormalizationService normalizationService;
+    private final BriefAnalysisService briefAnalysisService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final PlanReadinessEvaluator planReadinessEvaluator;
@@ -62,7 +61,7 @@ public class CorporatePlanGenerationService {
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
-        CorporateEventNormalization normalization = normalizationService.getNormalization(planId);
+        CorporateEventNormalization normalization = briefAnalysisService.getNormalization(planId);
         CorporateEventClassification classification = new CorporateEventClassification(
             plan.getCategory(),
             plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,
@@ -104,7 +103,7 @@ public class CorporatePlanGenerationService {
         persistRiskItems(planId, generatedPlan.risks());
         syncEventServiceCount(plan.getEventId(), generatedPlan.effectiveServices().size());
 
-        plan.setGeneratedPlanJson(serialize(generatedPlan));
+        plan.setEventSummary(generatedPlan.eventSummary());
         if (plan.getAudienceProfile() == null && generatedPlan.audienceProfile() != null) {
             plan.setAudienceProfile(generatedPlan.audienceProfile());
         }
@@ -122,13 +121,6 @@ public class CorporatePlanGenerationService {
         plan.setStatus(EventPlanStatus.PLANNING_READY);
         plan.setUpdatedAt(Instant.now());
         planRepository.save(plan);
-
-        PlanningBrief brief = briefRepository.findById(plan.getBriefId()).orElse(null);
-        if (brief != null) {
-            brief.setStatus(EventPlanStatus.PLANNING_READY);
-            brief.setUpdatedAt(Instant.now());
-            briefRepository.save(brief);
-        }
 
         return generatedPlan;
     }
@@ -148,12 +140,11 @@ public class CorporatePlanGenerationService {
         var risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         var workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
         var missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
-        var generatedPlan = getPlan(planId);
         var graph = dependencyGraphValidator.validate(dependencies);
         Integer progress = progressCalculator.planProgress(workstreams, services);
 
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
-        var doneItems = planReadinessEvaluator.evaluate(plan, generatedPlan, services, workstreams,
+        var doneItems = planReadinessEvaluator.evaluate(plan, services, workstreams,
             missingFields, dependencies, risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
         if (!planReadinessEvaluator.canApprove(doneItems)) {
             throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(doneItems));
@@ -164,20 +155,7 @@ public class CorporatePlanGenerationService {
         plan.setUpdatedAt(Instant.now());
         planRepository.save(plan);
 
-        PlanningBrief brief = briefRepository.findById(plan.getBriefId()).orElse(null);
-        if (brief != null) {
-            brief.setStatus(EventPlanStatus.PLANNING_APPROVED);
-            brief.setUpdatedAt(Instant.now());
-            briefRepository.save(brief);
-        }
-
         return plan;
-    }
-
-    public PlanningPlanGeneration getPlan(UUID planId) {
-        CorporateEventPlan plan = planRepository.findById(planId).orElse(null);
-        if (plan == null || plan.getGeneratedPlanJson() == null) return null;
-        return deserialize(plan.getGeneratedPlanJson(), PlanningPlanGeneration.class);
     }
 
     public CorporateEventPlan getPlanEntity(UUID planId) {
@@ -922,11 +900,6 @@ public class CorporatePlanGenerationService {
     private String serialize(Object obj) {
         try { return objectMapper.writeValueAsString(obj); }
         catch (Exception e) { return "[]"; }
-    }
-
-    private <T> T deserialize(String json, Class<T> clazz) {
-        try { return objectMapper.readValue(json, clazz); }
-        catch (Exception e) { return null; }
     }
 
     @SuppressWarnings("unchecked")

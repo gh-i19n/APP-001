@@ -305,48 +305,8 @@ export interface GeneratedRiskDef {
 
 /* ---- API response types ---- */
 
-export interface BriefResponse {
-  readonly id: string;
-  readonly eventId: string | null;
-  readonly sourceType: string;
-  readonly status: EventPlanStatus;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly rawTextPreview: string | null;
-}
-
-export interface ExtractedFieldDto {
-  readonly fieldPath: string;
-  readonly value: string | null;
-  readonly confidence: number | null;
-  readonly sourceSection: string | null;
-  readonly sourceText: string | null;
-  readonly isInferred: boolean;
-  readonly needsHumanReview: boolean;
-  readonly phaseRequirement: string | null;
-  readonly question: string | null;
-}
-
-export interface ExtractionResponse {
-  readonly status: EventPlanStatus;
-  readonly overallConfidence: number | null;
-  readonly fields: readonly ExtractedFieldDto[];
-}
-
-export interface ClassificationResponse {
-  readonly category: string;
-  readonly primarySubtype: string | null;
-  readonly secondarySubtypes: readonly string[];
-  readonly confidence: number | null;
-  readonly reason: string | null;
-  readonly isCorporateEvent: boolean;
-  readonly rejectionMessage: string | null;
-  readonly planId: string | null;
-}
-
 export interface CorporateEventPlanResponse {
   readonly id: string;
-  readonly briefId: string;
   readonly eventId: string | null;
   readonly eventName: string | null;
   readonly category: string;
@@ -612,7 +572,6 @@ export interface PlanningSnapshotOverview {
   readonly eventSlug: string | null;
   readonly eventCode: string | null;
   readonly createdByName: string | null;
-  readonly briefId: string;
   readonly eventName: string | null;
   readonly category: string;
   readonly primarySubtype: CorporateEventSubtype | null;
@@ -873,4 +832,10 @@ export interface WorkstreamCatalogEntry {
 
 export interface WorkstreamCatalogResult {
   readonly services: readonly WorkstreamCatalogEntry[];
+}
+
+export interface BriefIngestionResponse {
+  readonly planId: string;
+  readonly documentId: string;
+  readonly versionNumber: number;
 }

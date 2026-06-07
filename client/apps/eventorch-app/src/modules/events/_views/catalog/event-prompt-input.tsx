@@ -4,12 +4,9 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
-  useClassifyBriefMutation,
-  useCreateBriefMutation,
   useExtractBriefFileMutation,
   useGeneratePlanMutation,
-  useNormalizeBriefMutation,
-  useRunExtractionMutation,
+  useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
 import { useCreateEventMutation, useDeleteEventMutation } from "../../hooks/use-planner-event";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
@@ -20,10 +17,7 @@ interface EventPromptInputProperties {
 
 export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties = {}) {
   const router = useRouter();
-  const createBrief = useCreateBriefMutation();
-  const runExtraction = useRunExtractionMutation();
-  const classify = useClassifyBriefMutation();
-  const normalize = useNormalizeBriefMutation();
+  const submitBrief = useSubmitBriefMutation();
   const generatePlan = useGeneratePlanMutation();
   const createEvent = useCreateEventMutation();
   const deleteEvent = useDeleteEventMutation();
@@ -59,35 +53,16 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
       });
       createdEventId = event.id;
 
-      reportPhase("saving-brief");
-      const created = await createBrief.mutateAsync({
-        rawText: combinedBrief.trim(),
-        sourceType: uploadedFile ? "UPLOADED" : "PASTED",
+      reportPhase("analyzing");
+      const ingestion = await submitBrief.mutateAsync({
         eventId: event.id,
+        rawText: combinedBrief.trim(),
+        source: uploadedFile ? "UPLOADED" : "PASTED",
       });
 
-      reportPhase("extracting");
-      await runExtraction.mutateAsync(created.id);
-
-      reportPhase("classifying");
-      const clsResult = await classify.mutateAsync(created.id);
-
-      if (!clsResult.isCorporateEvent) {
-        await deleteEvent.mutateAsync(event.id).catch(() => {});
-        setError(clsResult.rejectionMessage ?? "This brief does not describe a corporate event.");
-        setIsGenerating(false);
-        reportPhase(null);
-        return;
-      }
-
-      reportPhase("normalizing");
-      await normalize.mutateAsync(created.id);
-
       reportPhase("generating");
-      const planId = clsResult.planId ?? created.id;
-      await generatePlan.mutateAsync(planId);
+      await generatePlan.mutateAsync(ingestion.planId);
 
-      reportPhase("finalizing");
       reportPhase("done");
       router.push(`/events/${event.id}/planning`);
     } catch (e) {

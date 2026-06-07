@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGenerationService;
-import org.i19n.eventorch.modules.event.application.extraction.CorporateEventNormalizationService;
+import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
@@ -45,7 +45,7 @@ import java.util.UUID;
 public class CorporateEventPlanController {
 
     private final CorporatePlanGenerationService planGenerationService;
-    private final CorporateEventNormalizationService normalizationService;
+    private final BriefAnalysisService briefAnalysisService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final BigIdeaExportService bigIdeaExportService;
@@ -75,18 +75,6 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    @Operation(summary = "Get generated plan with full details")
-    @GetMapping("/{planId}/generated")
-    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> getGeneratedPlan(
-        @PathVariable UUID planId
-    ) {
-        PlanningPlanGeneration result = planGenerationService.getPlan(planId);
-        if (result == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(ApiResponse.success(result));
-    }
-
     @Operation(summary = "Get Planning Phase dashboard snapshot")
     @GetMapping("/{planId}/dashboard-snapshot")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(
@@ -111,7 +99,7 @@ public class CorporateEventPlanController {
     public ResponseEntity<ApiResponse<MissingFieldDetection>> getMissingFields(
         @PathVariable UUID planId
     ) {
-        MissingFieldDetection result = normalizationService.detectMissingFields(planId);
+        MissingFieldDetection result = briefAnalysisService.detectMissingFields(planId);
         return ResponseEntity.ok(ApiResponse.success(
             result.missingFields().isEmpty()
                 ? MissingFieldDetection.empty()
@@ -124,19 +112,31 @@ public class CorporateEventPlanController {
     public ResponseEntity<ApiResponse<PlanningPlanGeneration.ReadinessScoresDef>> getReadiness(
         @PathVariable UUID planId
     ) {
-        PlanningPlanGeneration plan = planGenerationService.getPlan(planId);
-        if (plan == null || plan.readinessScores() == null) {
-            return ResponseEntity.ok(ApiResponse.success(
-                new PlanningPlanGeneration.ReadinessScoresDef(
-                    new PlanningPlanGeneration.PhaseScoreDef(
-                        0, "NOT_READY", List.of("planNotGenerated")),
-                    new PlanningPlanGeneration.PhaseScoreDef(
-                        0, "NOT_READY", List.of("planNotGenerated")),
-                    new PlanningPlanGeneration.PhaseScoreDef(
-                        0, "NOT_READY", List.of("planNotGenerated"))
-                )));
+        org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan plan =
+            planRepository.findById(planId).orElse(null);
+        if (plan == null) {
+            return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(ApiResponse.success(plan.readinessScores()));
+        return ResponseEntity.ok(ApiResponse.success(
+            new PlanningPlanGeneration.ReadinessScoresDef(
+                new PlanningPlanGeneration.PhaseScoreDef(
+                    plan.getPlanningReadinessScore() != null ? plan.getPlanningReadinessScore() : 0,
+                    scoreLabel(plan.getPlanningReadinessScore()), List.of()),
+                new PlanningPlanGeneration.PhaseScoreDef(
+                    plan.getCoordinationReadinessScore() != null ? plan.getCoordinationReadinessScore() : 0,
+                    scoreLabel(plan.getCoordinationReadinessScore()), List.of()),
+                new PlanningPlanGeneration.PhaseScoreDef(
+                    plan.getExecutionReadinessScore() != null ? plan.getExecutionReadinessScore() : 0,
+                    scoreLabel(plan.getExecutionReadinessScore()), List.of())
+            )
+        ));
+    }
+
+    private String scoreLabel(Integer score) {
+        if (score == null || score < 40) return "NOT_READY";
+        if (score < 70) return "PARTIALLY_READY";
+        if (score < 90) return "READY_WITH_MINOR_GAPS";
+        return "READY";
     }
 
     @Operation(summary = "Planner updates extracted/normalized fields")
@@ -145,7 +145,7 @@ public class CorporateEventPlanController {
         @PathVariable UUID planId,
         @RequestBody org.i19n.eventorch.modules.event.interfaces.dto.UpdateFieldRequest request
     ) {
-        normalizationService.updateField(planId, request.fieldPath(), request.resolvedValue());
+        briefAnalysisService.updateField(planId, request.fieldPath(), request.resolvedValue());
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -294,7 +294,7 @@ public class CorporateEventPlanController {
     public ResponseEntity<ApiResponse<CorporateEventNormalization>> getNormalization(
         @PathVariable UUID planId
     ) {
-        CorporateEventNormalization result = normalizationService.getNormalization(planId);
+        CorporateEventNormalization result = briefAnalysisService.getNormalization(planId);
         return ResponseEntity.ok(ApiResponse.success(result != null
             ? result : CorporateEventNormalization.empty()));
     }

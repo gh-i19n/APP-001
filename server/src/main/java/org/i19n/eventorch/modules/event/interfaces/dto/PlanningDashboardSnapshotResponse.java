@@ -36,7 +36,6 @@ public record PlanningDashboardSnapshotResponse(
         String eventSlug,
         String eventCode,
         String createdByName,
-        UUID briefId,
         String eventName,
         String category,
         CorporateEventSubtype primarySubtype,

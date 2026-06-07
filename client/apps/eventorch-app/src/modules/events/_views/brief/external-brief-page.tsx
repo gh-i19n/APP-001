@@ -5,12 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, useState } from "react";
 import {
-  useClassifyBriefMutation,
-  useCreateBriefMutation,
   useExtractBriefFileMutation,
   useGeneratePlanMutation,
-  useNormalizeBriefMutation,
-  useRunExtractionMutation,
+  useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
 import { useCreateEventMutation, useDeleteEventMutation } from "../../hooks/use-planner-event";
 
@@ -18,10 +15,7 @@ type IntakePhase =
   | "idle"
   | "reading"
   | "creating-event"
-  | "saving-brief"
-  | "extracting"
-  | "classifying"
-  | "normalizing"
+  | "analyzing"
   | "generating";
 
 const steps: ReadonlyArray<{
@@ -29,10 +23,7 @@ const steps: ReadonlyArray<{
   readonly label: string;
 }> = [
   { phase: "creating-event", label: "Create event shell" },
-  { phase: "saving-brief", label: "Save professional brief" },
-  { phase: "extracting", label: "Extract planning facts" },
-  { phase: "classifying", label: "Classify event type" },
-  { phase: "normalizing", label: "Normalize planning fields" },
+  { phase: "analyzing", label: "Analyse brief" },
   { phase: "generating", label: "Generate planning snapshot" },
 ];
 
@@ -44,11 +35,8 @@ export function ExternalBriefPage() {
   const router = useRouter();
   const createEvent = useCreateEventMutation();
   const deleteEvent = useDeleteEventMutation();
-  const createBrief = useCreateBriefMutation();
+  const submitBrief = useSubmitBriefMutation();
   const extractBriefFile = useExtractBriefFileMutation();
-  const runExtraction = useRunExtractionMutation();
-  const classify = useClassifyBriefMutation();
-  const normalize = useNormalizeBriefMutation();
   const generatePlan = useGeneratePlanMutation();
   const [brief, setBrief] = useState("");
   const [uploadedFile, setUploadedFile] = useState<{
@@ -103,33 +91,15 @@ export function ExternalBriefPage() {
       });
       createdEventId = event.id;
 
-      setPhase("saving-brief");
-      const createdBrief = await createBrief.mutateAsync({
-        rawText: combinedBrief.trim(),
-        sourceType: uploadedFile ? "UPLOADED" : "PASTED",
+      setPhase("analyzing");
+      const ingestion = await submitBrief.mutateAsync({
         eventId: event.id,
+        rawText: combinedBrief.trim(),
+        source: uploadedFile ? "UPLOADED" : "PASTED",
       });
 
-      setPhase("extracting");
-      await runExtraction.mutateAsync(createdBrief.id);
-
-      setPhase("classifying");
-      const classification = await classify.mutateAsync(createdBrief.id);
-      if (!classification.isCorporateEvent) {
-        await deleteEvent.mutateAsync(event.id).catch(() => {});
-        setError(
-          classification.rejectionMessage ??
-            "This brief was not classified as a corporate event.",
-        );
-        setPhase("idle");
-        return;
-      }
-
-      setPhase("normalizing");
-      await normalize.mutateAsync(createdBrief.id);
-
       setPhase("generating");
-      await generatePlan.mutateAsync(classification.planId ?? createdBrief.id);
+      await generatePlan.mutateAsync(ingestion.planId);
       router.push(`/events/${event.id}/planning`);
     } catch (generationError) {
       if (createdEventId) await deleteEvent.mutateAsync(createdEventId).catch(() => {});

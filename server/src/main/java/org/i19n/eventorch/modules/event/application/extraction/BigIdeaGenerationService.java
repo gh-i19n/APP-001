@@ -24,7 +24,7 @@ public class BigIdeaGenerationService {
 
     private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
-    private final CorporateEventNormalizationService normalizationService;
+    private final BriefAnalysisService briefAnalysisService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -33,7 +33,7 @@ public class BigIdeaGenerationService {
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
 
-        CorporateEventNormalization norm = normalizationService.getNormalization(planId);
+        CorporateEventNormalization norm = briefAnalysisService.getNormalization(planId);
         CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm);
 
         BigIdea generated = aiPort.generateBigIdea(prompt);
@@ -94,7 +94,7 @@ public class BigIdeaGenerationService {
             throw new IllegalStateException("No Big Idea found for plan: " + planId);
         }
 
-        CorporateEventNormalization norm = normalizationService.getNormalization(planId);
+        CorporateEventNormalization norm = briefAnalysisService.getNormalization(planId);
         CorporateEventAIPort.BigIdeaPrompt context = buildPrompt(plan, norm);
 
         String existingJson;

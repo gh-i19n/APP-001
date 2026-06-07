@@ -8,79 +8,27 @@ import type { AudienceDto, ServiceTiming, ObjectiveDto } from '../types/corporat
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks<CorporateEventPlanService>(dependencies.CORPORATE_EVENT_PLAN_SERVICE);
 
-export function useExtraction(briefId?: string) {
-  return useServiceQuery(
-    queryKeyRegistry.corporate.extraction(briefId ?? 'none'),
-    (service) => service.getExtraction(briefId!),
-    { staleTime: 10_000, enabled: !!briefId },
-  );
-}
-
 export function useExtractBriefFileMutation() {
   return useServiceMutation(
     (service, file: File) => service.extractBriefFile(file),
   );
 }
 
-export function useCreateBriefMutation() {
+export function useSubmitBriefMutation(eventId?: string) {
   return useServiceMutation(
-    (service, payload: Parameters<CorporateEventPlanService['createBrief']>[0]) =>
-      service.createBrief(payload),
+    (
+      service,
+      input: { readonly eventId?: string; readonly rawText: string; readonly source?: 'PASTED' | 'UPLOADED' },
+    ) => service.submitBrief(input.eventId ?? eventId!, input.rawText, input.source ?? 'PASTED'),
     {
-      invalidateQueries: () => [queryKeyRegistry.corporate.all],
+      invalidateQueries: (_, input) => {
+        const id = input.eventId ?? eventId;
+        return [
+          id ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(id) : null,
+          queryKeyRegistry.corporate.all,
+        ].filter((key): key is NonNullable<typeof key> => key !== null);
+      },
     },
-  );
-}
-
-export function useRunExtractionMutation() {
-  return useServiceMutation(
-    (service, briefId: string) => service.runExtraction(briefId),
-    {
-      invalidateQueries: (_, briefId) => [
-        queryKeyRegistry.corporate.extraction(briefId),
-        queryKeyRegistry.corporate.briefs(briefId),
-      ],
-    },
-  );
-}
-
-export function useClassifyBriefMutation() {
-  return useServiceMutation(
-    (service, briefId: string) => service.classifyBrief(briefId),
-    {
-      invalidateQueries: (_, briefId) => [
-        queryKeyRegistry.corporate.classification(briefId),
-        queryKeyRegistry.corporate.all,
-      ],
-    },
-  );
-}
-
-export function useNormalization(briefId?: string) {
-  return useServiceQuery(
-    queryKeyRegistry.corporate.normalization(briefId ?? 'none'),
-    (service) => service.getNormalization(briefId!),
-    { staleTime: 30_000, enabled: !!briefId },
-  );
-}
-
-export function useNormalizeBriefMutation() {
-  return useServiceMutation(
-    (service, briefId: string) => service.normalizeBrief(briefId),
-    {
-      invalidateQueries: (_, briefId) => [
-        queryKeyRegistry.corporate.normalization(briefId),
-        queryKeyRegistry.corporate.all,
-      ],
-    },
-  );
-}
-
-export function useGeneratedPlan(planId?: string) {
-  return useServiceQuery(
-    queryKeyRegistry.corporate.generatedPlan(planId ?? 'none'),
-    (service) => service.getGeneratedPlan(planId!),
-    { staleTime: 30_000, enabled: !!planId },
   );
 }
 
@@ -114,14 +62,6 @@ export function useGeneratePlanMutation() {
         queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
       ],
     },
-  );
-}
-
-export function useReadiness(planId?: string) {
-  return useServiceQuery(
-    queryKeyRegistry.corporate.readiness(planId ?? 'none'),
-    (service) => service.getReadiness(planId!),
-    { staleTime: 15_000, enabled: !!planId },
   );
 }
 

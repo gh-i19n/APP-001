@@ -70,14 +70,6 @@ export const queryKeyRegistry = {
 
   corporate: {
     all: ['corporate-planning'] as const,
-    briefs: (briefId: string) =>
-      ['corporate-planning', 'briefs', briefId] as const,
-    extraction: (briefId: string) =>
-      ['corporate-planning', 'extraction', briefId] as const,
-    classification: (briefId: string) =>
-      ['corporate-planning', 'classification', briefId] as const,
-    normalization: (briefId: string) =>
-      ['corporate-planning', 'normalization', briefId] as const,
     detail: (planId: string) =>
       ['corporate-planning', 'plan', planId] as const,
     generatedPlan: (planId: string) =>

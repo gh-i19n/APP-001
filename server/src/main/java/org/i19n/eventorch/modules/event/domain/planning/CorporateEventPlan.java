@@ -23,9 +23,6 @@ import java.util.UUID;
 @NoArgsConstructor
 public class CorporateEventPlan extends BaseEntity {
 
-    @Column(name = "brief_id", nullable = false)
-    private UUID briefId;
-
     @Column(name = "event_id")
     private UUID eventId;
 
@@ -61,11 +58,11 @@ public class CorporateEventPlan extends BaseEntity {
     @Column(name = "execution_readiness_score")
     private Integer executionReadinessScore;
 
-    @Column(name = "normalized_schema_json", columnDefinition = "TEXT")
-    private String normalizedSchemaJson;
+    @Column(name = "analysis_id")
+    private UUID analysisId;
 
-    @Column(name = "generated_plan_json", columnDefinition = "TEXT")
-    private String generatedPlanJson;
+    @Column(name = "event_summary", columnDefinition = "TEXT")
+    private String eventSummary;
 
     @Column(name = "approved_at")
     private Instant approvedAt;

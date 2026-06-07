@@ -8,7 +8,6 @@ import org.i19n.eventorch.modules.event.domain.enums.BlockPropagation;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.domain.planning.PlanningBrief;
 import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
@@ -16,7 +15,6 @@ import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionExcept
 import org.i19n.eventorch.modules.event.infrastructure.repository.BlueprintReviewItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningBriefRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventSpecification;
 import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
@@ -43,7 +41,6 @@ public class EventService {
     private final BlueprintReviewItemRepository blueprintReviewItemRepository;
     private final EventLifecycleStateMachine eventLifecycleStateMachine;
     private final TenantContext tenantContext;
-    private final PlanningBriefRepository planningBriefRepository;
     private final CorporateEventPlanRepository corporateEventPlanRepository;
 
     @Transactional
@@ -78,17 +75,8 @@ public class EventService {
         event.setEventCode(generateEventCode(event.getName(), newId));
         Event saved = eventRepository.save(event);
 
-        PlanningBrief brief = new PlanningBrief();
-        brief.setOrganizationId(tenantContext.getOrganizationId());
-        brief.setEventId(saved.getId());
-        brief.setSourceType("PROPOSAL");
-        brief.setStatus(EventPlanStatus.DRAFT);
-        brief.setCreatedBy(tenantContext.getUserId());
-        PlanningBrief savedBrief = planningBriefRepository.save(brief);
-
         CorporateEventPlan plan = new CorporateEventPlan();
         plan.setId(UUID.randomUUID());
-        plan.setBriefId(savedBrief.getId());
         plan.setEventId(saved.getId());
         plan.setEventName(saved.getName());
         plan.setCategory(saved.getEventType().name());

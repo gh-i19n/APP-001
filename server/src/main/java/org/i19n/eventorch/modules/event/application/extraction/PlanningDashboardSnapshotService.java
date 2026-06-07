@@ -53,7 +53,6 @@ public class PlanningDashboardSnapshotService {
     private final RiskItemRepository riskItemRepository;
     private final MissingFieldRepository missingFieldRepository;
     private final PlannerAssumptionRepository assumptionRepository;
-    private final CorporatePlanGenerationService planGenerationService;
     private final EventRepository eventRepository;
     private final UserRepository userRepository;
     private final ProgressCalculator progressCalculator;
@@ -81,7 +80,6 @@ public class PlanningDashboardSnapshotService {
         UUID planId = plan.getId();
         UUID eventId = plan.getEventId();
         Event event = eventId != null ? eventRepository.findById(eventId).orElse(null) : null;
-        PlanningPlanGeneration generatedPlan = planGenerationService.getPlan(planId);
         List<Workstream> workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
         List<ServiceRequirement> services =
             serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
@@ -98,7 +96,7 @@ public class PlanningDashboardSnapshotService {
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
-            planReadinessEvaluator.evaluate(plan, generatedPlan, services, workstreams, missingFields,
+            planReadinessEvaluator.evaluate(plan, services, workstreams, missingFields,
                 dependencies, risks, graphValidation.valid(), graphValidation.issues(),
                 planProgressPercent, bigIdeaApproved);
         boolean canApprove = planReadinessEvaluator.canApprove(doneItems);
@@ -112,15 +110,13 @@ public class PlanningDashboardSnapshotService {
                 event != null ? event.getSlug() : null,
                 event != null ? event.getEventCode() : null,
                 createdByName,
-                plan.getBriefId(),
                 plan.getEventName(),
                 plan.getCategory(),
                 plan.getPrimarySubtype(),
                 plan.getStatus(),
-                generatedPlan != null ? generatedPlan.eventSummary() : null,
+                plan.getEventSummary(),
                 objectives.stream().map(PlanObjective::getText).toList(),
-                plan.getAudienceProfile() != null ? plan.getAudienceProfile()
-                    : (generatedPlan != null ? generatedPlan.audienceProfile() : null),
+                plan.getAudienceProfile(),
                 deserializeStringList(plan.getAudienceSegmentsJson()),
                 event != null ? event.getVenueName() : null,
                 event != null ? event.getVenueAddress() : null,

@@ -2,20 +2,17 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   AudienceDto,
-  BriefResponse,
-  ClassificationResponse,
+  BriefIngestionResponse,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   DependencyEdgeItem,
   EventBigIdea,
-  ExtractionResponse,
   MissingFieldDetectionResult,
   MissingFieldItem,
   ObjectiveDto,
   PlanningIssue,
   PlanningDashboardSnapshot,
   PlanningPlanGeneration,
-  ReadinessScoresDef,
   ResolvePlanningIssueResult,
   RiskItem,
   ServiceRequirementStatus,
@@ -37,16 +34,16 @@ const unwrap = <T>(
 export class CorporateEventPlanService {
   constructor(private readonly http: HttpAdapter) {}
 
-  async createBrief(payload: {
-    readonly rawText: string;
-    readonly sourceType?: string;
-    readonly eventId?: string;
-  }): Promise<BriefResponse> {
-    const response = await this.http.post<ApiResponse<BriefResponse>>(
-      "/api/v1/planning/briefs",
-      payload,
+  async submitBrief(
+    eventId: string,
+    rawText: string,
+    source: "PASTED" | "UPLOADED" = "PASTED",
+  ): Promise<BriefIngestionResponse> {
+    const response = await this.http.post<ApiResponse<BriefIngestionResponse>>(
+      `/api/v1/events/${eventId}/briefs`,
+      { rawText, source },
     );
-    return unwrap(response?.data, "Unable to create planning brief.");
+    return unwrap(response?.data, "Unable to submit brief.");
   }
 
   async extractBriefFile(file: File): Promise<{
@@ -66,52 +63,6 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to extract file contents.");
   }
 
-  async runExtraction(briefId: string): Promise<ExtractionResponse> {
-    const response = await this.http.post<ApiResponse<ExtractionResponse>>(
-      `/api/v1/planning/briefs/${briefId}/extract`,
-      {},
-    );
-    return unwrap(response?.data, "Unable to run extraction.");
-  }
-
-  async getExtraction(briefId: string): Promise<ExtractionResponse> {
-    const response = await this.http.get<ApiResponse<ExtractionResponse>>(
-      `/api/v1/planning/briefs/${briefId}/extraction`,
-    );
-    return unwrap(response?.data, "Unable to get extraction result.");
-  }
-
-  async classifyBrief(briefId: string): Promise<ClassificationResponse> {
-    const response = await this.http.post<ApiResponse<ClassificationResponse>>(
-      `/api/v1/planning/briefs/${briefId}/classify`,
-      {},
-    );
-    return unwrap(response?.data, "Unable to classify brief.");
-  }
-
-  async normalizeBrief(briefId: string): Promise<CorporateEventNormalization> {
-    const response = await this.http.post<
-      ApiResponse<CorporateEventNormalization>
-    >(`/api/v1/planning/briefs/${briefId}/normalize`, {});
-    return unwrap(response?.data, "Unable to normalize brief.");
-  }
-
-  async getNormalization(
-    briefId: string,
-  ): Promise<CorporateEventNormalization> {
-    const response = await this.http.get<
-      ApiResponse<CorporateEventNormalization>
-    >(`/api/v1/planning/briefs/${briefId}/normalization`);
-    return unwrap(response?.data, "Unable to get normalization.");
-  }
-
-  async getMissingFieldsByBrief(briefId: string): Promise<MissingFieldItem[]> {
-    const response = await this.http.get<ApiResponse<MissingFieldItem[]>>(
-      `/api/v1/planning/briefs/${briefId}/missing-fields`,
-    );
-    return unwrap(response?.data, "Unable to get missing fields.");
-  }
-
   async getPlan(planId: string): Promise<CorporateEventPlanResponse> {
     const response = await this.http.get<
       ApiResponse<CorporateEventPlanResponse>
@@ -125,13 +76,6 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to generate plan.");
-  }
-
-  async getGeneratedPlan(planId: string): Promise<PlanningPlanGeneration> {
-    const response = await this.http.get<ApiResponse<PlanningPlanGeneration>>(
-      `/api/v1/planning/plans/${planId}/generated`,
-    );
-    return unwrap(response?.data, "Unable to get generated plan.");
   }
 
   async getDashboardSnapshotByPlan(
@@ -159,13 +103,6 @@ export class CorporateEventPlanService {
       ApiResponse<MissingFieldDetectionResult>
     >(`/api/v1/planning/plans/${planId}/missing-fields`);
     return unwrap(response?.data, "Unable to detect missing fields.");
-  }
-
-  async getReadiness(planId: string): Promise<ReadinessScoresDef> {
-    const response = await this.http.get<ApiResponse<ReadinessScoresDef>>(
-      `/api/v1/planning/plans/${planId}/readiness`,
-    );
-    return unwrap(response?.data, "Unable to get readiness scores.");
   }
 
   async updateField(

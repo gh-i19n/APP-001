@@ -8,7 +8,5 @@ import java.util.UUID;
 
 public interface CorporateEventPlanRepository extends JpaRepository<CorporateEventPlan, UUID> {
 
-    Optional<CorporateEventPlan> findByBriefId(UUID briefId);
-
     Optional<CorporateEventPlan> findFirstByEventIdOrderByCreatedAtDesc(UUID eventId);
 }

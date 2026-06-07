@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtrac
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
+import org.i19n.eventorch.modules.event.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,7 +31,7 @@ import java.util.List;
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "eventorch.plan-agent.ai.provider", havingValue = "deepseek")
-public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
+public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, BriefAnalysisPipeline {
 
     private final ObjectMapper objectMapper = JsonMapper.builder()
         .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
@@ -57,6 +58,22 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
     @Override
     public boolean available() {
         return apiKey != null && !apiKey.isBlank();
+    }
+
+    // BriefAnalysisPipeline — runs extract → classify → normalize in one call
+    @Override
+    public BriefAnalysisResult analyze(BriefAnalysisRequest request) {
+        BriefExtractionResult extraction = extract(new ExtractionPrompt(request.rawText(), request.sourceType()));
+        CorporateEventClassification classification = classify(new ClassificationPrompt(request.rawText(), extraction));
+        if (!classification.isCorporateEvent()) {
+            return new BriefAnalysisResult(classification, CorporateEventNormalization.empty(), List.of(), List.of());
+        }
+        CorporateEventNormalization normalization = normalize(new NormalizationPrompt(request.rawText(), extraction, classification));
+        List<CorporateEventNormalization.AssumptionItem> assumptions =
+            normalization.assumptions() != null ? normalization.assumptions() : List.of();
+        List<CorporateEventNormalization.MissingFieldItem> missingFields =
+            normalization.missingFields() != null ? normalization.missingFields() : List.of();
+        return new BriefAnalysisResult(classification, normalization, assumptions, missingFields);
     }
 
     @Override

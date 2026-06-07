@@ -1,6 +1,5 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
-import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
@@ -22,7 +21,6 @@ public class PlanReadinessEvaluator {
 
     public List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> evaluate(
         CorporateEventPlan plan,
-        PlanningPlanGeneration generatedPlan,
         List<ServiceRequirement> services,
         List<Workstream> workstreams,
         List<MissingField> missingFields,
@@ -33,7 +31,7 @@ public class PlanReadinessEvaluator {
         Integer planProgressPercent,
         boolean bigIdeaApproved
     ) {
-        boolean hasGeneratedPlan = generatedPlan != null;
+        boolean hasGeneratedPlan = !workstreams.isEmpty();
         List<ServiceRequirement> criticalServices = services.stream()
             .filter(s -> s.getPriority() == Priority.HIGH || s.getPriority() == Priority.CRITICAL)
             .filter(s -> s.getStatus() != ServiceRequirementStatus.NOT_APPLICABLE)

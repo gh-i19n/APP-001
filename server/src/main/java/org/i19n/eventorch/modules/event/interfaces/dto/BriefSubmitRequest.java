@@ -2,11 +2,8 @@ package org.i19n.eventorch.modules.event.interfaces.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-public record CreateBriefRequest(
+public record BriefSubmitRequest(
     @NotBlank(message = "Brief text is required")
     String rawText,
-
-    String sourceType,
-
-    java.util.UUID eventId
+    String source
 ) {}

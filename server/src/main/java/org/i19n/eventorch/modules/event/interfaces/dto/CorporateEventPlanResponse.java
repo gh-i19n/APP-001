@@ -8,7 +8,6 @@ import java.util.UUID;
 
 public record CorporateEventPlanResponse(
     UUID id,
-    UUID briefId,
     UUID eventId,
     String eventName,
     String category,
@@ -25,7 +24,7 @@ public record CorporateEventPlanResponse(
     public static CorporateEventPlanResponse from(
         org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan plan) {
         return new CorporateEventPlanResponse(
-            plan.getId(), plan.getBriefId(), plan.getEventId(),
+            plan.getId(), plan.getEventId(),
             plan.getEventName(), plan.getCategory(), plan.getPrimarySubtype(),
             plan.getStatus(),
             plan.getPlanningReadinessScore(),

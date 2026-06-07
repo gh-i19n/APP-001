@@ -1,11 +1,7 @@
 export type PlanGenerationPhase =
   | "creating-event"
-  | "saving-brief"
-  | "extracting"
-  | "classifying"
-  | "normalizing"
+  | "analyzing"
   | "generating"
-  | "finalizing"
   | "done";
 
 export interface PlanGenerationPhaseMeta {
@@ -21,34 +17,14 @@ export const planGenerationPhases: readonly PlanGenerationPhaseMeta[] = [
     detail: "Reserving a slot in your workspace.",
   },
   {
-    key: "saving-brief",
-    label: "Saving your brief",
-    detail: "Storing the source text for traceability.",
-  },
-  {
-    key: "extracting",
-    label: "Extracting key facts",
-    detail: "Reading the brief and pulling out structured fields.",
-  },
-  {
-    key: "classifying",
-    label: "Classifying event type",
-    detail: "Matching the brief to a corporate event category.",
-  },
-  {
-    key: "normalizing",
-    label: "Normalizing the schema",
-    detail: "Resolving venue, audience, budget, and timing.",
+    key: "analyzing",
+    label: "Analysing your brief",
+    detail: "Classifying, extracting, and normalising the brief in one pass.",
   },
   {
     key: "generating",
     label: "Generating the plan",
     detail: "Assembling workstreams, services, dependencies, and risks.",
-  },
-  {
-    key: "finalizing",
-    label: "Finalizing your workspace",
-    detail: "Wiring the plan into the planning dashboard.",
   },
 ];
 

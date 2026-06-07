@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtrac
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
+import org.i19n.eventorch.modules.event.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
     havingValue = "deterministic",
     matchIfMissing = true
 )
-public class NoopCorporateEventGateway implements CorporateEventAIPort {
+public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAnalysisPipeline {
 
     @Override
     public String providerName() {
@@ -55,5 +56,15 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort {
     @Override
     public BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt) {
         return null;
+    }
+
+    @Override
+    public BriefAnalysisResult analyze(BriefAnalysisRequest request) {
+        return new BriefAnalysisResult(
+            CorporateEventClassification.empty(),
+            CorporateEventNormalization.empty(),
+            java.util.List.of(),
+            java.util.List.of()
+        );
     }
 }
