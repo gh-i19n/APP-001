@@ -583,6 +583,10 @@ export type OpenItemServiceConversionMode =
   | 'NEW_SERVICE'
   | 'EXISTING_SERVICE';
 
+export type OpenItemConversionTargetType =
+  | 'SERVICE_REQUIREMENT'
+  | 'CONSTRAINT';
+
 export interface ConvertOpenItemToServiceInput {
   readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
   readonly sourceId: string;
@@ -598,13 +602,24 @@ export interface ConvertOpenItemToServiceInput {
   readonly requirementText: string;
 }
 
+export interface ConvertOpenItemToConstraintInput {
+  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceId: string;
+  readonly targetServiceId: string;
+  readonly constraintDescription: string;
+  readonly constraintType: string;
+  readonly constraintSeverity: string;
+}
+
 export interface OpenItemServiceConversionResult {
   readonly conversionId: string;
   readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
   readonly sourceId: string;
   readonly mode: OpenItemServiceConversionMode;
+  readonly targetType: OpenItemConversionTargetType;
   readonly serviceRequirementId: string;
   readonly serviceName: string;
+  readonly constraintEntryId: string | null;
   readonly convertedAt: string;
 }
 

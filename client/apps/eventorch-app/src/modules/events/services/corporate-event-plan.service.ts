@@ -5,6 +5,7 @@ import type {
   BriefIngestionResponse,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
+  ConvertOpenItemToConstraintInput,
   ConvertOpenItemToServiceInput,
   DependencyEdgeItem,
   EventBigIdea,
@@ -202,6 +203,24 @@ export class CorporateEventPlanService {
       },
     );
     return unwrap(response?.data, "Unable to convert open item.");
+  }
+
+  async convertOpenItemToConstraint(
+    planId: string,
+    input: ConvertOpenItemToConstraintInput,
+  ): Promise<OpenItemServiceConversionResult> {
+    const response = await this.http.post<
+      ApiResponse<OpenItemServiceConversionResult>
+    >(
+      `/api/v1/planning/plans/${planId}/open-items/${input.sourceType}/${input.sourceId}/convert-to-constraint`,
+      {
+        targetServiceId: input.targetServiceId,
+        constraintDescription: input.constraintDescription,
+        constraintType: input.constraintType,
+        constraintSeverity: input.constraintSeverity,
+      },
+    );
+    return unwrap(response?.data, "Unable to convert open item to constraint.");
   }
 
   async getOpenItemServiceConversions(

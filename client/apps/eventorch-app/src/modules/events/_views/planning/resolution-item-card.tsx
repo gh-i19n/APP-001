@@ -90,10 +90,14 @@ function OpenItemActions({
                           resolved,
                           disabled,
                           canConvert,
+                          canConvertToConstraint,
                           convertedServiceName,
+                          convertedTargetType,
+                          convertedConstraintServiceName,
                           onAssign,
                           onEscalate,
                           onConvert,
+                          onConvertToConstraint,
                         }: {
   readonly assigned: boolean;
   readonly escalated: boolean;
@@ -102,11 +106,22 @@ function OpenItemActions({
   readonly resolved: boolean;
   readonly disabled: boolean;
   readonly canConvert: boolean;
+  readonly canConvertToConstraint: boolean;
   readonly convertedServiceName?: string | null;
+  readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | null;
+  readonly convertedConstraintServiceName?: string | null;
   readonly onAssign: () => void;
   readonly onEscalate: () => void;
   readonly onConvert: () => void;
+  readonly onConvertToConstraint: () => void;
 }) {
+  const alreadyConverted = Boolean(convertedServiceName ?? convertedConstraintServiceName);
+  const convertedLabel = convertedTargetType === 'CONSTRAINT'
+    ? `Added as constraint to ${convertedConstraintServiceName ?? 'service'}`
+    : convertedServiceName
+      ? `Added to ${convertedServiceName}`
+      : null;
+
   return (
     <div onClick={(event) => event.stopPropagation()}>
       <DropdownMenu>
@@ -140,21 +155,32 @@ function OpenItemActions({
               {escalated ? 'Resend to client' : 'Escalate to client'}
             </DropdownMenuItem>
           ) : null}
-          {convertedServiceName ? (
+          {alreadyConverted ? (
             <DropdownMenuItem disabled className="text-xs">
               <Icon name="Check" size={14}/>
-              Added to {convertedServiceName}
+              {convertedLabel}
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem
-              disabled={!canConvert || disabled}
-              className="cursor-pointer text-xs"
-              onSelect={onConvert}
-            >
-              <Icon name="Plus" size={14}/>
-              Convert to service requirement
-              {!resolved ? <span className="ml-auto text-ink-5">Resolve first</span> : null}
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem
+                disabled={!canConvert || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvert}
+              >
+                <Icon name="Plus" size={14}/>
+                Convert to service requirement
+                {!resolved ? <span className="ml-auto text-ink-5">Resolve first</span> : null}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!canConvertToConstraint || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvertToConstraint}
+              >
+                <Icon name="AlertTriangle" size={14}/>
+                Convert to constraint
+                {!resolved ? <span className="ml-auto text-ink-5">Resolve first</span> : null}
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -173,6 +199,7 @@ export function ResolutionItemCard({
                                      internalAssignees = [],
                                      onAssignIssue,
                                      onConvertToService,
+                                     onConvertToConstraint,
                                      onResolved,
                                    }: {
   readonly item: OpenItem;
@@ -185,6 +212,7 @@ export function ResolutionItemCard({
   readonly internalAssignees?: ResolutionEngineProps['internalAssignees'];
   readonly onAssignIssue?: ResolutionEngineProps['onAssignIssue'];
   readonly onConvertToService?: ResolutionEngineProps['onConvertToService'];
+  readonly onConvertToConstraint?: ResolutionEngineProps['onConvertToConstraint'];
   readonly onResolved: (
     item: ResolvableOpenItem,
     answer: Readonly<Record<string, unknown>>,
@@ -218,6 +246,10 @@ export function ResolutionItemCard({
       onClose={() => setMode('idle')}
     />
   ) : null;
+  const alreadyConverted = Boolean(
+    item.kind !== 'empty-workstream' &&
+    (item.convertedServiceName ?? item.convertedConstraintServiceName),
+  );
   const actions = item.kind !== 'empty-workstream' ? (
     <OpenItemActions
       assigned={Boolean(item.assignedTo)}
@@ -228,13 +260,21 @@ export function ResolutionItemCard({
       disabled={saving || escSaving}
       canConvert={
         item.status === 'RESOLVED' &&
-        !item.convertedServiceRequirementId &&
+        !alreadyConverted &&
         Boolean(onConvertToService)
       }
+      canConvertToConstraint={
+        item.status === 'RESOLVED' &&
+        !alreadyConverted &&
+        Boolean(onConvertToConstraint)
+      }
       convertedServiceName={item.convertedServiceName}
+      convertedTargetType={item.convertedTargetType}
+      convertedConstraintServiceName={item.convertedConstraintServiceName}
       onAssign={() => setMode('assign')}
       onEscalate={() => setMode('escalate')}
       onConvert={() => onConvertToService?.(item)}
+      onConvertToConstraint={() => onConvertToConstraint?.(item)}
     />
   ) : null;
 
@@ -296,7 +336,11 @@ export function ResolutionItemCard({
           <div className="text-xs font-medium text-ink-4 leading-snug line-through decoration-ink-5">
             {item.label}
           </div>
-          {item.convertedServiceName ? (
+          {item.convertedTargetType === 'CONSTRAINT' && item.convertedConstraintServiceName ? (
+            <span className="mt-0.5 block text-xs font-medium text-ok">
+              Added as constraint to {item.convertedConstraintServiceName}
+            </span>
+          ) : item.convertedServiceName ? (
             <span className="mt-0.5 block text-xs font-medium text-ok">
               Added to {item.convertedServiceName}
             </span>

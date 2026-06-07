@@ -24,6 +24,7 @@ export function ResolutionEngine({
   internalAssignees,
   onAssignIssue,
   onConvertToService,
+  onConvertToConstraint,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>('ALL');
   const [resolvedOverrides, setResolvedOverrides] = useState<
@@ -121,6 +122,7 @@ export function ResolutionEngine({
               internalAssignees={internalAssignees}
               onAssignIssue={onAssignIssue}
               onConvertToService={onConvertToService}
+              onConvertToConstraint={onConvertToConstraint}
               onResolved={markResolved}
             />
           ))}

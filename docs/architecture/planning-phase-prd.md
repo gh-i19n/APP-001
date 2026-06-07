@@ -91,7 +91,7 @@ The handover must give the coordination team enough information to begin procure
 | US-030 | Assign internally | ✅ | Tenant-safe assignment for planning issues and missing fields, with assignee metadata, APIs, mutations, and a toggleable full-width Open Items selector |
 | US-031 | Convert to service requirement | ✅ | Resolved issues and missing fields can create a new service or append a structured requirement to an existing service, with tenant validation and an auditable conversion record |
 | US-032 | Convert to task | ⏸ | Tasks are coordination-phase per catalog spec |
-| US-033 | Convert to constraint | ❌ | No conversion path from answer → service constraint |
+| US-033 | Convert to constraint | ✅ | Resolved items can be appended as constraints to an existing service; V57 generalizes the conversion audit table with target_type + constraint_entry_id |
 | US-034 | Convert to risk | ❌ | No conversion path from uncertainty → risk register entry |
 | US-035 | Accept or absolve | 🟡 | `DISMISSED` status exists. No reason/absolver/consequences recording |
 | US-036 | Request clarification | ❌ | No follow-up question thread on resolved answers |

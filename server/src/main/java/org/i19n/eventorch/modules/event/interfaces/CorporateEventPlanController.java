@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisServ
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.application.planning.MissingFieldAssignmentService;
+import org.i19n.eventorch.modules.event.application.planning.OpenItemConstraintConversionService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemServiceConversionService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
 import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
@@ -26,6 +27,7 @@ import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanRespons
 import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToConstraintRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToServiceRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EscalateMissingFieldRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.AssignPlanningIssueRequest;
@@ -68,6 +70,7 @@ public class CorporateEventPlanController {
     private final PlanningIssueEscalationService escalationService;
     private final MissingFieldAssignmentService missingFieldAssignmentService;
     private final OpenItemServiceConversionService openItemServiceConversionService;
+    private final OpenItemConstraintConversionService openItemConstraintConversionService;
     private final PlanObjectiveRepository objectiveRepository;
     private final CorporateEventPlanRepository planRepository;
     private final org.i19n.eventorch.shared.infrastructure.TenantContext tenantContext;
@@ -271,6 +274,24 @@ public class CorporateEventPlanController {
         @RequestBody ConvertOpenItemToServiceRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(openItemServiceConversionService.convert(
+            planId,
+            sourceType,
+            sourceId,
+            request,
+            tenantContext.getOrganizationId(),
+            tenantContext.getUserId()
+        )));
+    }
+
+    @Operation(summary = "Convert a resolved open item into a constraint on an existing service")
+    @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-constraint")
+    public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToConstraint(
+        @PathVariable UUID planId,
+        @PathVariable OpenItemServiceConversion.SourceType sourceType,
+        @PathVariable UUID sourceId,
+        @RequestBody ConvertOpenItemToConstraintRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(openItemConstraintConversionService.convert(
             planId,
             sourceType,
             sourceId,

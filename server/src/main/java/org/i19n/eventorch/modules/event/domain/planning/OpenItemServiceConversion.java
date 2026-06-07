@@ -42,6 +42,13 @@ public class OpenItemServiceConversion extends BaseEntity {
     @Column(name = "service_requirement_id", nullable = false)
     private UUID serviceRequirementId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_type", nullable = false, length = 32)
+    private TargetType targetType = TargetType.SERVICE_REQUIREMENT;
+
+    @Column(name = "constraint_entry_id")
+    private UUID constraintEntryId;
+
     @Column(name = "converted_by", nullable = false)
     private UUID convertedBy;
 
@@ -53,5 +60,10 @@ public class OpenItemServiceConversion extends BaseEntity {
     public enum ConversionMode {
         NEW_SERVICE,
         EXISTING_SERVICE
+    }
+
+    public enum TargetType {
+        SERVICE_REQUIREMENT,
+        CONSTRAINT
     }
 }

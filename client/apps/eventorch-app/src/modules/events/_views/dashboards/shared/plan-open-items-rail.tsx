@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ResolutionEngine, type OpenItem } from '../../planning/open-items-panel';
 import type { ResolvableOpenItem } from '../../planning/resolution-engine-types';
 import type { WorkstreamOption } from '../../planning/service-edit-form';
+import { ConvertOpenItemToConstraintModal } from '../../planning/convert-open-item-to-constraint-modal';
 import { ConvertOpenItemToServiceModal } from '../../planning/convert-open-item-to-service-modal';
 import { WorkstreamServicesModal } from './workstream-services-modal';
 import { CreateServiceModal } from './create-service-modal';
@@ -13,6 +14,7 @@ import {
   useAddCatalogServiceMutation,
   useAssignMissingFieldMutation,
   useAssignPlanningIssueMutation,
+  useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToServiceMutation,
   useEscalateMissingFieldMutation,
   useEscalatePlanningIssueMutation,
@@ -75,6 +77,7 @@ function OpenItemsContent() {
   const assignIssue = useAssignPlanningIssueMutation(eventId);
   const assignMissingField = useAssignMissingFieldMutation(planId, eventId);
   const convertOpenItem = useConvertOpenItemToServiceMutation(planId, eventId);
+  const convertToConstraint = useConvertOpenItemToConstraintMutation(planId, eventId);
   const conversionsQuery = useOpenItemServiceConversions(planId);
   const membersQuery = useOrganizationMembers();
 
@@ -83,6 +86,7 @@ function OpenItemsContent() {
   const [catalogTarget, setCatalogTarget] = useState<{ readonly slug: string; readonly name: string } | null>(null);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
   const [conversionItem, setConversionItem] = useState<ResolvableOpenItem | null>(null);
+  const [constraintItem, setConstraintItem] = useState<ResolvableOpenItem | null>(null);
 
   const catalogQuery = useWorkstreamCatalog(
     catalogTarget ? planId : undefined,
@@ -94,6 +98,12 @@ function OpenItemsContent() {
     ? getApiErrorMessage(
         convertOpenItem.error,
         'This requirement could not be added. Check the selected service and requirement text, then try again.',
+      )
+    : null;
+  const constraintError = convertToConstraint.error
+    ? getApiErrorMessage(
+        convertToConstraint.error,
+        'This constraint could not be added. Check the selected service and description, then try again.',
       )
     : null;
   const conversionsBySource = new Map(
@@ -129,9 +139,12 @@ function OpenItemsContent() {
     ...(snapshotQuery.data?.missingFields ?? []).map((field): OpenItem => ({
       ...(() => {
         const conversion = conversionsBySource.get(`MISSING_FIELD:${field.id}`);
+        const isConstraint = conversion?.targetType === 'CONSTRAINT';
         return {
           convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-          convertedServiceName: conversion?.serviceName ?? null,
+          convertedServiceName: isConstraint ? null : (conversion?.serviceName ?? null),
+          convertedTargetType: conversion?.targetType ?? null,
+          convertedConstraintServiceName: isConstraint ? (conversion?.serviceName ?? null) : null,
         };
       })(),
       kind: 'missing-field',
@@ -150,9 +163,12 @@ function OpenItemsContent() {
     ...(issuesQuery.data ?? []).map((issue): OpenItem => ({
       ...(() => {
         const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
+        const isConstraint = conversion?.targetType === 'CONSTRAINT';
         return {
           convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-          convertedServiceName: conversion?.serviceName ?? null,
+          convertedServiceName: isConstraint ? null : (conversion?.serviceName ?? null),
+          convertedTargetType: conversion?.targetType ?? null,
+          convertedConstraintServiceName: isConstraint ? (conversion?.serviceName ?? null) : null,
         };
       })(),
       kind: 'issue',
@@ -193,7 +209,8 @@ function OpenItemsContent() {
           resolveIssue.isPending ||
           assignIssue.isPending ||
           assignMissingField.isPending ||
-          convertOpenItem.isPending
+          convertOpenItem.isPending ||
+          convertToConstraint.isPending
         }
         onResolveField={(input) => resolveField.mutateAsync(input)}
         onResolveIssue={(input) =>
@@ -232,6 +249,7 @@ function OpenItemsContent() {
               })
         }
         onConvertToService={setConversionItem}
+        onConvertToConstraint={setConstraintItem}
       />
       <ConvertOpenItemToServiceModal
         item={conversionItem}
@@ -249,6 +267,24 @@ function OpenItemsContent() {
         onSubmit={(input) =>
           convertOpenItem.mutate(input, {
             onSuccess: () => setConversionItem(null),
+          })
+        }
+      />
+      <ConvertOpenItemToConstraintModal
+        item={constraintItem}
+        open={constraintItem !== null}
+        services={snapshotQuery.data?.serviceGraph.nodes ?? []}
+        saving={convertToConstraint.isPending}
+        error={constraintError}
+        onOpenChange={(open) => {
+          if (!open) {
+            convertToConstraint.reset();
+            setConstraintItem(null);
+          }
+        }}
+        onSubmit={(input) =>
+          convertToConstraint.mutate(input, {
+            onSuccess: () => setConstraintItem(null),
           })
         }
       />

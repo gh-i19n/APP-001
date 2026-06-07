@@ -29,11 +29,28 @@
 - Focused backend test execution remains blocked by existing stale tests that
   import the removed `PlanningBrief` and `PlanningBriefRepository` types.
 
-## Current Task
+## Last Completed — US-033 Convert to Constraint ✅
 
-Improve the US-031 conversion modal field contrast. The modal uses a
-`bg-paper` body while shared textareas default to `bg-transparent`, making the
-form controls difficult to distinguish from the modal surface.
+- V57 migration generalizes `open_item_service_conversions` with `target_type`
+  (DEFAULT `SERVICE_REQUIREMENT`) and `constraint_entry_id` columns.
+- `OpenItemServiceConversion` entity gains `TargetType` enum + two new mapped columns.
+- `OpenItemServiceConversionResponse` gains `targetType` + `constraintEntryId`.
+- `ConvertOpenItemToConstraintRequest` DTO: `targetServiceId`, `constraintDescription`,
+  `constraintType`, `constraintSeverity`.
+- `OpenItemConstraintConversionService`: tenant check, duplicate-conversion guard,
+  resolved-source guard, plan-scoped service guard, append to `constraintsJson`, save audit.
+- `CorporateEventPlanController` wires the new POST endpoint.
+- `OpenItemConstraintConversionServiceTest`: 8 tests covering authorization, append,
+  description override, existing JSON preservation, missing-field source, unresolved guard,
+  duplicate guard, wrong-plan service guard, malformed JSON guard, missing target guard.
+- Frontend: `ConvertOpenItemToConstraintInput` + updated `OpenItemServiceConversionResult`
+  types; service method + `useConvertOpenItemToConstraintMutation` hook;
+  `convert-open-item-to-constraint-modal.tsx` (existing-service only, type/severity selects);
+  `resolution-item-card.tsx` gets "Convert to constraint" menu item, `convertedTargetType`
+  display, separate `convertedConstraintServiceName` label;
+  `plan-open-items-rail.tsx` wired with modal, mutation, error, and `constraintItem` state.
+- Backend compiles cleanly; TypeScript clean; production Next.js build passes.
+- Focused backend tests blocked by pre-existing stale imports (unchanged from prior state).
 
 ## Outcome
 

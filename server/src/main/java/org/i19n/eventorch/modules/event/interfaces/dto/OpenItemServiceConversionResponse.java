@@ -11,8 +11,10 @@ public record OpenItemServiceConversionResponse(
     OpenItemServiceConversion.SourceType sourceType,
     UUID sourceId,
     OpenItemServiceConversion.ConversionMode mode,
+    OpenItemServiceConversion.TargetType targetType,
     UUID serviceRequirementId,
     String serviceName,
+    UUID constraintEntryId,
     Instant convertedAt
 ) {
     public static OpenItemServiceConversionResponse from(
@@ -24,8 +26,12 @@ public record OpenItemServiceConversionResponse(
             conversion.getSourceType(),
             conversion.getSourceId(),
             conversion.getConversionMode(),
+            conversion.getTargetType() != null
+                ? conversion.getTargetType()
+                : OpenItemServiceConversion.TargetType.SERVICE_REQUIREMENT,
             service.getId(),
             service.getServiceName(),
+            conversion.getConstraintEntryId(),
             conversion.getCreatedAt()
         );
     }
