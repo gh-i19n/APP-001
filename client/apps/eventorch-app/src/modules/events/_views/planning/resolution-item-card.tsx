@@ -91,13 +91,16 @@ function OpenItemActions({
                           disabled,
                           canConvert,
                           canConvertToConstraint,
+                          canConvertToRisk,
                           convertedServiceName,
                           convertedTargetType,
                           convertedConstraintServiceName,
+                          convertedRiskDescription,
                           onAssign,
                           onEscalate,
                           onConvert,
                           onConvertToConstraint,
+                          onConvertToRisk,
                         }: {
   readonly assigned: boolean;
   readonly escalated: boolean;
@@ -107,20 +110,28 @@ function OpenItemActions({
   readonly disabled: boolean;
   readonly canConvert: boolean;
   readonly canConvertToConstraint: boolean;
+  readonly canConvertToRisk: boolean;
   readonly convertedServiceName?: string | null;
-  readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | null;
+  readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | 'RISK' | null;
   readonly convertedConstraintServiceName?: string | null;
+  readonly convertedRiskDescription?: string | null;
   readonly onAssign: () => void;
   readonly onEscalate: () => void;
   readonly onConvert: () => void;
   readonly onConvertToConstraint: () => void;
+  readonly onConvertToRisk: () => void;
 }) {
-  const alreadyConverted = Boolean(convertedServiceName ?? convertedConstraintServiceName);
-  const convertedLabel = convertedTargetType === 'CONSTRAINT'
-    ? `Added as constraint to ${convertedConstraintServiceName ?? 'service'}`
-    : convertedServiceName
-      ? `Added to ${convertedServiceName}`
-      : null;
+  const alreadyConverted = Boolean(
+    convertedServiceName ?? convertedConstraintServiceName ?? convertedRiskDescription,
+  );
+  const convertedLabel =
+    convertedTargetType === 'CONSTRAINT'
+      ? `Added as constraint to ${convertedConstraintServiceName ?? 'service'}`
+      : convertedTargetType === 'RISK'
+        ? 'Added to risk graph'
+        : convertedServiceName
+          ? `Added to ${convertedServiceName}`
+          : null;
 
   return (
     <div onClick={(event) => event.stopPropagation()}>
@@ -180,6 +191,15 @@ function OpenItemActions({
                 Convert to constraint
                 {!resolved ? <span className="ml-auto text-ink-5">Resolve first</span> : null}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!canConvertToRisk || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvertToRisk}
+              >
+                <Icon name="Flame" size={14}/>
+                Convert to risk
+                {!resolved ? <span className="ml-auto text-ink-5">Resolve first</span> : null}
+              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -200,6 +220,7 @@ export function ResolutionItemCard({
                                      onAssignIssue,
                                      onConvertToService,
                                      onConvertToConstraint,
+                                     onConvertToRisk,
                                      onResolved,
                                    }: {
   readonly item: OpenItem;
@@ -213,6 +234,7 @@ export function ResolutionItemCard({
   readonly onAssignIssue?: ResolutionEngineProps['onAssignIssue'];
   readonly onConvertToService?: ResolutionEngineProps['onConvertToService'];
   readonly onConvertToConstraint?: ResolutionEngineProps['onConvertToConstraint'];
+  readonly onConvertToRisk?: ResolutionEngineProps['onConvertToRisk'];
   readonly onResolved: (
     item: ResolvableOpenItem,
     answer: Readonly<Record<string, unknown>>,
@@ -248,7 +270,7 @@ export function ResolutionItemCard({
   ) : null;
   const alreadyConverted = Boolean(
     item.kind !== 'empty-workstream' &&
-    (item.convertedServiceName ?? item.convertedConstraintServiceName),
+    (item.convertedServiceName ?? item.convertedConstraintServiceName ?? item.convertedRiskId),
   );
   const actions = item.kind !== 'empty-workstream' ? (
     <OpenItemActions
@@ -268,13 +290,20 @@ export function ResolutionItemCard({
         !alreadyConverted &&
         Boolean(onConvertToConstraint)
       }
+      canConvertToRisk={
+        item.status === 'RESOLVED' &&
+        !alreadyConverted &&
+        Boolean(onConvertToRisk)
+      }
       convertedServiceName={item.convertedServiceName}
       convertedTargetType={item.convertedTargetType}
       convertedConstraintServiceName={item.convertedConstraintServiceName}
+      convertedRiskDescription={item.convertedRiskDescription}
       onAssign={() => setMode('assign')}
       onEscalate={() => setMode('escalate')}
       onConvert={() => onConvertToService?.(item)}
       onConvertToConstraint={() => onConvertToConstraint?.(item)}
+      onConvertToRisk={() => onConvertToRisk?.(item)}
     />
   ) : null;
 
@@ -339,6 +368,10 @@ export function ResolutionItemCard({
           {item.convertedTargetType === 'CONSTRAINT' && item.convertedConstraintServiceName ? (
             <span className="mt-0.5 block text-xs font-medium text-ok">
               Added as constraint to {item.convertedConstraintServiceName}
+            </span>
+          ) : item.convertedTargetType === 'RISK' ? (
+            <span className="mt-0.5 block text-xs font-medium text-ok">
+              Added to risk graph
             </span>
           ) : item.convertedServiceName ? (
             <span className="mt-0.5 block text-xs font-medium text-ok">

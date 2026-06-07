@@ -57,4 +57,5 @@ export {
   Palette,
   ExternalLink,
   Filter,
+  Flame,
 } from 'lucide-react';

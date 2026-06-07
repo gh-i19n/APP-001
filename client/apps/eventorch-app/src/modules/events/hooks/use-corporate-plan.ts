@@ -202,6 +202,31 @@ export function useConvertOpenItemToConstraintMutation(
   );
 }
 
+export function useConvertOpenItemToRiskMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: Parameters<typeof service.convertOpenItemToRisk>[1],
+    ) => service.convertOpenItemToRisk(planId!, input),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId ? queryKeyRegistry.corporate.services(planId) : null,
+          planId ? queryKeyRegistry.corporate.readiness(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.openItemServiceConversions(planId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useOpenItemServiceConversions(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.openItemServiceConversions(planId ?? 'none'),

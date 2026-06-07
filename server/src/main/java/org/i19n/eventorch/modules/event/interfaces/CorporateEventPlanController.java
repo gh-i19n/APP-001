@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGene
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.application.planning.MissingFieldAssignmentService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemConstraintConversionService;
+import org.i19n.eventorch.modules.event.application.planning.OpenItemRiskConversionService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemServiceConversionService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
 import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
@@ -28,6 +29,7 @@ import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalati
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToConstraintRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToRiskRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToServiceRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EscalateMissingFieldRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.AssignPlanningIssueRequest;
@@ -71,6 +73,7 @@ public class CorporateEventPlanController {
     private final MissingFieldAssignmentService missingFieldAssignmentService;
     private final OpenItemServiceConversionService openItemServiceConversionService;
     private final OpenItemConstraintConversionService openItemConstraintConversionService;
+    private final OpenItemRiskConversionService openItemRiskConversionService;
     private final PlanObjectiveRepository objectiveRepository;
     private final CorporateEventPlanRepository planRepository;
     private final org.i19n.eventorch.shared.infrastructure.TenantContext tenantContext;
@@ -292,6 +295,24 @@ public class CorporateEventPlanController {
         @RequestBody ConvertOpenItemToConstraintRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(openItemConstraintConversionService.convert(
+            planId,
+            sourceType,
+            sourceId,
+            request,
+            tenantContext.getOrganizationId(),
+            tenantContext.getUserId()
+        )));
+    }
+
+    @Operation(summary = "Convert a resolved open item into a risk in the risk graph")
+    @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-risk")
+    public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToRisk(
+        @PathVariable UUID planId,
+        @PathVariable OpenItemServiceConversion.SourceType sourceType,
+        @PathVariable UUID sourceId,
+        @RequestBody ConvertOpenItemToRiskRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(openItemRiskConversionService.convert(
             planId,
             sourceType,
             sourceId,

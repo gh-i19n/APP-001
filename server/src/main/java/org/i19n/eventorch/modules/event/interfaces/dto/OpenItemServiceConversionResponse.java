@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.domain.planning.OpenItemServiceConversion;
+import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
 
 import java.time.Instant;
@@ -15,6 +16,8 @@ public record OpenItemServiceConversionResponse(
     UUID serviceRequirementId,
     String serviceName,
     UUID constraintEntryId,
+    UUID riskItemId,
+    String riskDescription,
     Instant convertedAt
 ) {
     public static OpenItemServiceConversionResponse from(
@@ -32,6 +35,27 @@ public record OpenItemServiceConversionResponse(
             service.getId(),
             service.getServiceName(),
             conversion.getConstraintEntryId(),
+            null,
+            null,
+            conversion.getCreatedAt()
+        );
+    }
+
+    public static OpenItemServiceConversionResponse fromRisk(
+        OpenItemServiceConversion conversion,
+        RiskItem risk
+    ) {
+        return new OpenItemServiceConversionResponse(
+            conversion.getId(),
+            conversion.getSourceType(),
+            conversion.getSourceId(),
+            null,
+            OpenItemServiceConversion.TargetType.RISK,
+            null,
+            null,
+            null,
+            risk.getId(),
+            risk.getRisk(),
             conversion.getCreatedAt()
         );
     }

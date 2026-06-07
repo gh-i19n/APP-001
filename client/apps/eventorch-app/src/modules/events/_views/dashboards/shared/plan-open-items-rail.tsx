@@ -7,6 +7,7 @@ import { ResolutionEngine, type OpenItem } from '../../planning/open-items-panel
 import type { ResolvableOpenItem } from '../../planning/resolution-engine-types';
 import type { WorkstreamOption } from '../../planning/service-edit-form';
 import { ConvertOpenItemToConstraintModal } from '../../planning/convert-open-item-to-constraint-modal';
+import { ConvertOpenItemToRiskModal } from '../../planning/convert-open-item-to-risk-modal';
 import { ConvertOpenItemToServiceModal } from '../../planning/convert-open-item-to-service-modal';
 import { WorkstreamServicesModal } from './workstream-services-modal';
 import { CreateServiceModal } from './create-service-modal';
@@ -15,6 +16,7 @@ import {
   useAssignMissingFieldMutation,
   useAssignPlanningIssueMutation,
   useConvertOpenItemToConstraintMutation,
+  useConvertOpenItemToRiskMutation,
   useConvertOpenItemToServiceMutation,
   useEscalateMissingFieldMutation,
   useEscalatePlanningIssueMutation,
@@ -78,6 +80,7 @@ function OpenItemsContent() {
   const assignMissingField = useAssignMissingFieldMutation(planId, eventId);
   const convertOpenItem = useConvertOpenItemToServiceMutation(planId, eventId);
   const convertToConstraint = useConvertOpenItemToConstraintMutation(planId, eventId);
+  const convertToRisk = useConvertOpenItemToRiskMutation(planId, eventId);
   const conversionsQuery = useOpenItemServiceConversions(planId);
   const membersQuery = useOrganizationMembers();
 
@@ -87,6 +90,7 @@ function OpenItemsContent() {
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
   const [conversionItem, setConversionItem] = useState<ResolvableOpenItem | null>(null);
   const [constraintItem, setConstraintItem] = useState<ResolvableOpenItem | null>(null);
+  const [riskItem, setRiskItem] = useState<ResolvableOpenItem | null>(null);
 
   const catalogQuery = useWorkstreamCatalog(
     catalogTarget ? planId : undefined,
@@ -104,6 +108,12 @@ function OpenItemsContent() {
     ? getApiErrorMessage(
         convertToConstraint.error,
         'This constraint could not be added. Check the selected service and description, then try again.',
+      )
+    : null;
+  const riskError = convertToRisk.error
+    ? getApiErrorMessage(
+        convertToRisk.error,
+        'This risk could not be added. Check the description and try again.',
       )
     : null;
   const conversionsBySource = new Map(
@@ -140,11 +150,14 @@ function OpenItemsContent() {
       ...(() => {
         const conversion = conversionsBySource.get(`MISSING_FIELD:${field.id}`);
         const isConstraint = conversion?.targetType === 'CONSTRAINT';
+        const isRisk = conversion?.targetType === 'RISK';
         return {
           convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-          convertedServiceName: isConstraint ? null : (conversion?.serviceName ?? null),
+          convertedServiceName: isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
           convertedTargetType: conversion?.targetType ?? null,
           convertedConstraintServiceName: isConstraint ? (conversion?.serviceName ?? null) : null,
+          convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
+          convertedRiskDescription: isRisk ? (conversion?.riskDescription ?? null) : null,
         };
       })(),
       kind: 'missing-field',
@@ -164,11 +177,14 @@ function OpenItemsContent() {
       ...(() => {
         const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
         const isConstraint = conversion?.targetType === 'CONSTRAINT';
+        const isRisk = conversion?.targetType === 'RISK';
         return {
           convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-          convertedServiceName: isConstraint ? null : (conversion?.serviceName ?? null),
+          convertedServiceName: isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
           convertedTargetType: conversion?.targetType ?? null,
           convertedConstraintServiceName: isConstraint ? (conversion?.serviceName ?? null) : null,
+          convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
+          convertedRiskDescription: isRisk ? (conversion?.riskDescription ?? null) : null,
         };
       })(),
       kind: 'issue',
@@ -210,7 +226,8 @@ function OpenItemsContent() {
           assignIssue.isPending ||
           assignMissingField.isPending ||
           convertOpenItem.isPending ||
-          convertToConstraint.isPending
+          convertToConstraint.isPending ||
+          convertToRisk.isPending
         }
         onResolveField={(input) => resolveField.mutateAsync(input)}
         onResolveIssue={(input) =>
@@ -250,6 +267,7 @@ function OpenItemsContent() {
         }
         onConvertToService={setConversionItem}
         onConvertToConstraint={setConstraintItem}
+        onConvertToRisk={setRiskItem}
       />
       <ConvertOpenItemToServiceModal
         item={conversionItem}
@@ -285,6 +303,24 @@ function OpenItemsContent() {
         onSubmit={(input) =>
           convertToConstraint.mutate(input, {
             onSuccess: () => setConstraintItem(null),
+          })
+        }
+      />
+      <ConvertOpenItemToRiskModal
+        item={riskItem}
+        open={riskItem !== null}
+        services={snapshotQuery.data?.serviceGraph.nodes ?? []}
+        saving={convertToRisk.isPending}
+        error={riskError}
+        onOpenChange={(open) => {
+          if (!open) {
+            convertToRisk.reset();
+            setRiskItem(null);
+          }
+        }}
+        onSubmit={(input) =>
+          convertToRisk.mutate(input, {
+            onSuccess: () => setRiskItem(null),
           })
         }
       />

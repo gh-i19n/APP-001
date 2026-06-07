@@ -13,8 +13,10 @@ interface OpenItemBase {
   readonly assignedTo?: string | null;
   readonly convertedServiceRequirementId?: string | null;
   readonly convertedServiceName?: string | null;
-  readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | null;
+  readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | 'RISK' | null;
   readonly convertedConstraintServiceName?: string | null;
+  readonly convertedRiskId?: string | null;
+  readonly convertedRiskDescription?: string | null;
 }
 
 export interface InternalAssignee {
@@ -71,6 +73,7 @@ export interface ResolutionEngineProps {
   }) => void | Promise<unknown>;
   readonly onConvertToService?: (item: ResolvableOpenItem) => void;
   readonly onConvertToConstraint?: (item: ResolvableOpenItem) => void;
+  readonly onConvertToRisk?: (item: ResolvableOpenItem) => void;
 }
 
 export function isResolvedItem(item: OpenItem): boolean {

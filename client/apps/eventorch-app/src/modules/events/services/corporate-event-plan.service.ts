@@ -6,6 +6,7 @@ import type {
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   ConvertOpenItemToConstraintInput,
+  ConvertOpenItemToRiskInput,
   ConvertOpenItemToServiceInput,
   DependencyEdgeItem,
   EventBigIdea,
@@ -221,6 +222,25 @@ export class CorporateEventPlanService {
       },
     );
     return unwrap(response?.data, "Unable to convert open item to constraint.");
+  }
+
+  async convertOpenItemToRisk(
+    planId: string,
+    input: ConvertOpenItemToRiskInput,
+  ): Promise<OpenItemServiceConversionResult> {
+    const response = await this.http.post<
+      ApiResponse<OpenItemServiceConversionResult>
+    >(
+      `/api/v1/planning/plans/${planId}/open-items/${input.sourceType}/${input.sourceId}/convert-to-risk`,
+      {
+        riskDescription: input.riskDescription ?? null,
+        likelihood: input.likelihood,
+        impact: input.impact,
+        mitigation: input.mitigation ?? null,
+        linkedServiceIds: input.linkedServiceIds ?? null,
+      },
+    );
+    return unwrap(response?.data, "Unable to convert open item to risk.");
   }
 
   async getOpenItemServiceConversions(

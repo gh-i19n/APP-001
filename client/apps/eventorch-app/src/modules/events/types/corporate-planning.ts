@@ -585,7 +585,8 @@ export type OpenItemServiceConversionMode =
 
 export type OpenItemConversionTargetType =
   | 'SERVICE_REQUIREMENT'
-  | 'CONSTRAINT';
+  | 'CONSTRAINT'
+  | 'RISK';
 
 export interface ConvertOpenItemToServiceInput {
   readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
@@ -611,15 +612,27 @@ export interface ConvertOpenItemToConstraintInput {
   readonly constraintSeverity: string;
 }
 
+export interface ConvertOpenItemToRiskInput {
+  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceId: string;
+  readonly riskDescription?: string | null;
+  readonly likelihood: string;
+  readonly impact: string;
+  readonly mitigation?: string | null;
+  readonly linkedServiceIds?: string[] | null;
+}
+
 export interface OpenItemServiceConversionResult {
   readonly conversionId: string;
   readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
   readonly sourceId: string;
-  readonly mode: OpenItemServiceConversionMode;
+  readonly mode: OpenItemServiceConversionMode | null;
   readonly targetType: OpenItemConversionTargetType;
-  readonly serviceRequirementId: string;
-  readonly serviceName: string;
+  readonly serviceRequirementId: string | null;
+  readonly serviceName: string | null;
   readonly constraintEntryId: string | null;
+  readonly riskItemId: string | null;
+  readonly riskDescription: string | null;
   readonly convertedAt: string;
 }
 

@@ -29,6 +29,27 @@
 - Focused backend test execution remains blocked by existing stale tests that
   import the removed `PlanningBrief` and `PlanningBriefRepository` types.
 
+## Last Completed — US-034 Convert to Risk ✅
+
+- V58 migration: service_requirement_id nullable, conversion_mode nullable,
+  risk_item_id UUID FK → risk_items, target_type CHECK adds RISK, cross-field ref check.
+- `OpenItemServiceConversion.java`: serviceRequirementId nullable, riskItemId field, RISK in TargetType.
+- `ConvertOpenItemToRiskRequest` DTO: riskDescription, likelihood, impact, mitigation, linkedServiceIds.
+- `OpenItemServiceConversionResponse.fromRisk()` factory added; riskItemId + riskDescription fields.
+- `OpenItemRiskConversionService`: tenant check, duplicate guard, resolved-source guard,
+  creates RiskItem (planId, risk, likelihood/impact as Priority, optional mitigation,
+  optional linkedServiceIdsJson, phase=PLANNING), writes audit with targetType=RISK.
+- `CorporateEventPlanController`: OpenItemRiskConversionService injected; POST convert-to-risk endpoint.
+- `OpenItemRiskConversionServiceTest`: 8 tests (create, description override, missing-field source,
+  optional mitigation/linkedServices, default priority, unresolved guard, duplicate guard, auth guard).
+- Frontend: ConvertOpenItemToRiskInput type; convertOpenItemToRisk() service;
+  useConvertOpenItemToRiskMutation hook; convert-open-item-to-risk-modal.tsx (description, likelihood,
+  impact, optional mitigation, optional service checkboxes via ScrollArea+Checkbox);
+  resolution-engine-types: convertedRiskId/convertedRiskDescription + onConvertToRisk;
+  resolution-item-card: "Convert to risk" item (Flame icon added to registry), RISK converted state;
+  plan-open-items-rail: riskItem state, riskError, ConvertOpenItemToRiskModal, saving + mapping for RISK.
+- Backend compileJava clean; TypeScript clean; production Next.js build passes.
+
 ## Last Completed — US-033 Convert to Constraint ✅
 
 - V57 migration generalizes `open_item_service_conversions` with `target_type`

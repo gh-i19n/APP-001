@@ -14,6 +14,7 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepositor
 import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.OpenItemServiceConversionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToServiceRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.OpenItemServiceConversionResponse;
@@ -38,6 +39,7 @@ public class OpenItemServiceConversionService {
     private final MissingFieldRepository missingFieldRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final OpenItemServiceConversionRepository conversionRepository;
+    private final RiskItemRepository riskItemRepository;
     private final CorporatePlanGenerationService planGenerationService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -49,6 +51,12 @@ public class OpenItemServiceConversionService {
         requireOwnedPlan(planId, organizationId);
         return conversionRepository.findAllByPlanIdOrderByCreatedAtDesc(planId).stream()
             .map(conversion -> {
+                if (conversion.getTargetType() == OpenItemServiceConversion.TargetType.RISK) {
+                    var risk = riskItemRepository.findById(conversion.getRiskItemId())
+                        .orElseThrow(() -> new IllegalStateException(
+                            "Converted risk item no longer exists."));
+                    return OpenItemServiceConversionResponse.fromRisk(conversion, risk);
+                }
                 ServiceRequirement service = serviceRequirementRepository
                     .findById(conversion.getServiceRequirementId())
                     .orElseThrow(() -> new IllegalStateException(
