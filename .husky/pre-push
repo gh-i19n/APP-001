@@ -1,13 +1,15 @@
-git pull origin main
+git fetch origin main
+
+cd client || exit 1
 
 # shellcheck disable=SC2102
-pnpm turbo run typecheck --filter=[origin/main...HEAD] || {
-  echo "Type checking failed — run 'pnpm typecheck' locally to see full output"
+pnpm turbo run typecheck --filter='[origin/main...HEAD]' || {
+  echo "Type checking failed — run 'cd client && pnpm typecheck' locally to see full output"
   exit 1
 }
 
 # shellcheck disable=SC2102
-pnpm turbo run build --filter=[origin/main...HEAD] || {
-  echo "Build failed — run 'pnpm build' locally to see full output"
+pnpm turbo run build --filter='[origin/main...HEAD]' || {
+  echo "Build failed — run 'cd client && pnpm build' locally to see full output"
   exit 1
 }
