@@ -14,9 +14,9 @@
 
 | Metric | Count |
 |---|---|
-| Stories completed | 39 / 175 |
+| Stories completed | 42 / 175 |
 | Deferred (⏸) | 6 |
-| Remaining to build | 130 |
+| Remaining to build | 127 |
 
 | | | |
 |---|---|---|
@@ -74,9 +74,9 @@ The handover must give the coordination team enough information to begin procure
 | US-018 | Define event objectives | ✅ | `plan_objectives` table with text, metric (9 options), priority (P1-P5). Full CRUD via `ObjectivesEditor` component. AI-inferred objectives from brief extraction persist to DB during plan generation. |
 | US-019 | Prioritise objectives | ✅ | Priority field (P1–P5) editable per objective. Backend orders by priority then sort order. Priority badges shown in read-only display. |
 | US-020 | Define success metrics | ✅ | Metric dropdown (9 KPI types: Registration target, Attendance rate, Lead generation, Media reach, Sponsor/Client/Employee satisfaction, Budget variance). Metric label displayed in read-only view alongside priority badge. |
-| US-021 | Define target audience | 🟡 | `audienceProfile` as single text blob. No structured audience document |
-| US-022 | Segment audience | ❌ | Single `attendeeCount`. No segment groups |
-| US-023 | Define event proposition | 🟡 | Big Idea `rationale` + `audienceTransformation` partially cover this |
+| US-021 | Define target audience | ✅ | `AudienceEditor` component + `V35__audience_profile.sql` migration. Structured audience profile document with edit/save flow. |
+| US-022 | Segment audience | ✅ | Audience segments defined within the audience profile structure. |
+| US-023 | Define event proposition | ✅ | Big Idea `rationale` + `singleMindedProposition` + `audienceTransformation` cover the event proposition fully. |
 | US-024 | Define the big idea | ✅ | `BigIdeaSection` — theme, tagline, rationale, transformation, experience principles, visual direction, application guide |
 | US-025 | Approve strategic direction | 🟡 | `BIG_IDEA_APPROVED` DoD item exists. Single approve action, no reject-with-comments workflow |
 
@@ -318,7 +318,7 @@ The handover must give the coordination team enough information to begin procure
 |---|---|---|---|---|---|
 | 1. Event workspace | 7 | 2 | 0 | 4 | 1 | 0 |
 | 2. Event brief | 10 | 9 | 0 | 0 | 0 | 0 |
-| 3. Objectives & direction | 8 | 4 | 2 | 0 | 2 | 0 |
+| 3. Objectives & direction | 8 | 7 | 1 | 0 | 0 | 0 |
 | 4. Open items | 14 | 3 | 1 | 4 | 5 | 1 |
 | 5. Plan structure | 23 | 4 | 7 | 2 | 3 | 4 |
 | 6. Programme | 7 | 0 | 1 | 1 | 5 | 0 |
@@ -335,6 +335,6 @@ The handover must give the coordination team enough information to begin procure
 | 17. Progress & readiness | 8 | 6 | 2 | 0 | 0 | 0 |
 | 18. Review & approve | 6 | 1 | 1 | 0 | 4 | 0 |
 | 19. Handover | 12 | 0 | 5 | 0 | 7 | 0 |
-| **Totals** | **175** | **33** | **40** | **22** | **68** | **6** |
+| **Totals** | **175** | **36** | **38** | **22** | **67** | **6** |
 
-**33 of 175 fully done (19%).** Deferred stories (6) are skipped.
+**36 of 175 fully done (21%).** Deferred stories (6) are skipped.
