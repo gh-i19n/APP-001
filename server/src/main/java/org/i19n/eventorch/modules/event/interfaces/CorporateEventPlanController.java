@@ -20,6 +20,7 @@ import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyR
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
+import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,6 +44,7 @@ public class CorporateEventPlanController {
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final BigIdeaExportService bigIdeaExportService;
     private final EventService eventService;
+    private final PlanObjectiveRepository objectiveRepository;
 
     @Operation(summary = "Get generated Planning Phase plan")
     @GetMapping("/{planId}")
@@ -344,4 +347,42 @@ public class CorporateEventPlanController {
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
             .body(content);
     }
+
+    // ---- plan objectives ----
+
+    @GetMapping("/{planId}/objectives")
+    public ResponseEntity<ApiResponse<List<ObjectiveDto>>> getObjectives(@PathVariable UUID planId) {
+        List<ObjectiveDto> list = objectiveRepository.findByPlanIdOrderBySortOrderAsc(planId)
+            .stream()
+            .map(o -> new ObjectiveDto(o.getId(), o.getSortOrder(), o.getText(), o.getMetric(), o.getPriority()))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(list));
+    }
+
+    @PutMapping("/{planId}/objectives")
+    public ResponseEntity<ApiResponse<List<ObjectiveDto>>> saveObjectives(
+        @PathVariable UUID planId,
+        @Valid @RequestBody List<ObjectiveDto> items
+    ) {
+        objectiveRepository.deleteByPlanId(planId);
+        List<PlanObjective> saved = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            ObjectiveDto dto = items.get(i);
+            PlanObjective obj = new PlanObjective();
+            obj.setId(UUID.randomUUID());
+            obj.setPlanId(planId);
+            obj.setSortOrder(i);
+            obj.setText(dto.text() != null ? dto.text() : "");
+            obj.setMetric(dto.metric());
+            obj.setPriority(dto.priority() > 0 ? dto.priority() : 3);
+            saved.add(objectiveRepository.save(obj));
+        }
+        List<ObjectiveDto> result = saved.stream()
+            .map(o -> new ObjectiveDto(o.getId(), o.getSortOrder(), o.getText(), o.getMetric(), o.getPriority()))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    public record ObjectiveDto(UUID id, int sortOrder, String text, String metric, int priority) {}
+
 }

@@ -98,3 +98,11 @@ export function useAddOrganizationMemberMutation() {
     },
   );
 }
+
+export function useBriefVersions(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.events.detail(`brief-versions-${eventId ?? 'none'}`),
+    (service) => service.getBriefVersions(eventId!),
+    { staleTime: 30_000, enabled: !!eventId },
+  );
+}

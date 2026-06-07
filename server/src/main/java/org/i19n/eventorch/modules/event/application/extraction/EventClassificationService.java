@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
@@ -53,7 +54,12 @@ public class EventClassificationService {
         }
 
         CorporateEventPlan plan = planRepository.findByBriefId(briefId)
+            .or(() -> brief.getEventId() != null
+                ? planRepository.findFirstByEventIdOrderByCreatedAtDesc(brief.getEventId())
+                : Optional.empty())
             .orElseGet(() -> createPlan(brief, classification));
+
+        plan.setBriefId(brief.getId());
 
         plan.setCategory(classification.category());
         if (classification.primarySubtype() != null) {

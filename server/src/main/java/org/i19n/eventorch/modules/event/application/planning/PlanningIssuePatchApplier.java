@@ -112,7 +112,7 @@ public class PlanningIssuePatchApplier {
     }
 
     private CorporateEventPlan findPlan(UUID eventId) {
-        return planRepository.findByEventId(eventId)
+        return planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)
             .orElseThrow(() -> new IllegalArgumentException("Planning plan not found for event: " + eventId));
     }
 

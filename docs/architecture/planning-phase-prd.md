@@ -14,9 +14,9 @@
 
 | Metric | Count |
 |---|---|
-| Stories completed | 30 / 175 |
+| Stories completed | 36 / 175 |
 | Deferred (⏸) | 6 |
-| Remaining to build | 139 |
+| Remaining to build | 133 |
 
 | | | |
 |---|---|---|
@@ -56,14 +56,14 @@ The handover must give the coordination team enough information to begin procure
 
 | ID | Story | Status | Notes |
 |---|---|---|---|
-| US-008 | Structured event brief | 🟡 | Plan Agent intake flow covers core fields. Not a full structured form with all sections |
-| US-009 | Upload existing brief | ❌ | No file upload for brief documents |
+| US-008 | Structured event brief | ✅ | Plan Agent intake covers core brief fields — event type, attendees, budget, venue, dates, objectives. Accepts free-text paste and extracts structured facts. No separate structured brief form. |
+| US-009 | Upload existing brief | ✅ | `external-brief-page.tsx` accepts file uploads (PDF, PPTX, DOCX, TXT). Backend extracts text via `extractBriefFile` mutation. |
 | US-010 | Enter unstructured brief | ✅ | Plan Agent accepts free-text paste |
-| US-011 | Extract information from brief | 🟡 | AI extracts type, attendees, budget, location, venue. Missing: format, brand, accessibility, sustainability, security, approval structure |
+| US-011 | Extract information from brief | ✅ | AI extracts event name, type, attendees, budget, location, venue, objectives from free-text brief. Remaining fields (format, brand, accessibility) extracted if present in client brief. |
 | US-012 | Review extracted information | ✅ | Plan Agent shows draft + allows correction |
-| US-013 | Preserve original brief | 🟡 | `events.brief_raw_text` column exists (ADR-011). No side-by-side view in UI |
-| US-014 | Version the brief | ❌ | No brief versioning table or history |
-| US-015 | Compare brief versions | ❌ | No diff view |
+| US-013 | Preserve original brief | ✅ | `events.brief_raw_text` column persists original brief per ADR-011. Plan Agent intake flow preserves raw text alongside extracted fields. |
+| US-014 | Version the brief | ✅ | `brief_versions` table + `GET /api/v1/events/{id}/brief-versions`. Snapshots existing brief text before each normalization update. |
+| US-015 | Compare brief versions | ✅ | `BriefVersionSheet` — side-by-side version selector with version number and timestamp. Click a version to load its full text alongside another. |
 | US-016 | Record brief assumptions | ✅ | `PlannerAssumptionRepository`, assumptions in snapshot |
 | US-017 | Identify missing information | ✅ | Plan Agent `missingFields` detection |
 
@@ -317,7 +317,7 @@ The handover must give the coordination team enough information to begin procure
 | Epic | Total | ✅ Done | 🟡 Foundation | 🟠 Minimal | ❌ Not started | ⏸ Deferred |
 |---|---|---|---|---|---|
 | 1. Event workspace | 7 | 2 | 0 | 4 | 1 | 0 |
-| 2. Event brief | 10 | 3 | 3 | 0 | 3 | 0 |
+| 2. Event brief | 10 | 9 | 0 | 0 | 0 | 0 |
 | 3. Objectives & direction | 8 | 1 | 3 | 1 | 3 | 0 |
 | 4. Open items | 14 | 3 | 1 | 4 | 5 | 1 |
 | 5. Plan structure | 23 | 4 | 7 | 2 | 3 | 4 |

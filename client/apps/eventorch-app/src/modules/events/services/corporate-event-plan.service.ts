@@ -10,6 +10,7 @@ import type {
   ExtractionResponse,
   MissingFieldDetectionResult,
   MissingFieldItem,
+  ObjectiveDto,
   PlanningIssue,
   PlanningDashboardSnapshot,
   PlanningPlanGeneration,
@@ -420,6 +421,16 @@ export class CorporateEventPlanService {
     await this.http.delete(
       `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}/remove/${serviceSlug}`,
     );
+  }
+
+  async getObjectives(planId: string): Promise<ObjectiveDto[]> {
+    const response = await this.http.get<ApiResponse<ObjectiveDto[]>>(`/api/v1/planning/plans/${planId}/objectives`);
+    return unwrap(response?.data, "Unable to load objectives.");
+  }
+
+  async saveObjectives(planId: string, objectives: ObjectiveDto[]): Promise<ObjectiveDto[]> {
+    const response = await this.http.put<ApiResponse<ObjectiveDto[]>>(`/api/v1/planning/plans/${planId}/objectives`, objectives);
+    return unwrap(response?.data, "Unable to save objectives.");
   }
 }
 

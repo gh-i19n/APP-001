@@ -15,6 +15,8 @@ import {
 } from '../../hooks/use-corporate-plan';
 import { BigIdeaSection } from '../planning/big-idea-section';
 import { EditEventForm } from '../catalog/edit-event-form';
+import { BriefVersionSheet } from '../../components/brief-version-sheet';
+import { ObjectivesEditor } from './objectives-editor';
 
 function Section({
   children,
@@ -91,24 +93,6 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
     </div>
   );
 }
-
-function Objectives({ data }: { readonly data: EventorchData }) {
-  if (data.objectives.length === 0) {
-    return <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">No objectives are present in the current plan.</p>;
-  }
-
-  return (
-    <ol className="grid border-t border-b border-rule m-0 p-0">
-      {data.objectives.map((objective, index) => (
-        <li className="grid grid-cols-[54px_minmax(0,1fr)] gap-[18px] items-start py-4 border-t border-rule first:border-t-0" key={`${objective.text}-${index}`}>
-          <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">1.{index + 1}</span>
-          <span className="text-[15px] leading-[1.5] text-ink-2">{objective.text}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 const STATUS_ORDER: Record<string, number> = { risk: 0, warn: 1, ok: 2, info: 3, accent: 4 };
 const VISIBLE_DEFAULT = 6;
 
@@ -273,6 +257,7 @@ export function EventorchPlanDashboard() {
   const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const [editOpen, setEditOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
 
   return (
     <DesignShell active="plan">
@@ -282,9 +267,10 @@ export function EventorchPlanDashboard() {
         return (
           <>
             {overview && eventId ? (
-              <EditEventForm
-                open={editOpen}
-                onOpenChange={setEditOpen}
+              <>
+                <EditEventForm
+                  open={editOpen}
+                  onOpenChange={setEditOpen}
                 eventId={overview.eventId ?? eventId}
                 defaults={{
                   name: overview.eventName ?? "",
@@ -306,11 +292,24 @@ export function EventorchPlanDashboard() {
                   planningCurrency: overview.planningCurrency,
                 }}
               />
+              <BriefVersionSheet
+                eventId={overview.eventId ?? eventId}
+                onOpenChange={setVersionsOpen}
+                open={versionsOpen}
+              />
+              </>
             ) : null}
             <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
                 <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Understanding of the brief</span>
                 <span className="flex-1 h-[1px] bg-rule" />
+                <button
+                  className="inline-flex items-center gap-1.5 text-[10.5px] text-ink-4 hover:text-ink transition-colors"
+                  onClick={() => setVersionsOpen(true)}
+                  type="button"
+                >
+                  Versions
+                </button>
                 <button
                   className="inline-flex items-center gap-1.5 text-[10.5px] text-ink-4 hover:text-ink transition-colors"
                   onClick={() => setEditOpen(true)}
@@ -333,7 +332,7 @@ export function EventorchPlanDashboard() {
               <EventMeta data={data} />
 
               <Section num="01" title="Strategic objectives">
-                <Objectives data={data} />
+                <ObjectivesEditor planId={data.planId} eventId={eventId} />
                 <BigIdeaSection />
               </Section>
 

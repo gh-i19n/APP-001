@@ -12,6 +12,7 @@ import org.i19n.eventorch.modules.event.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.domain.planning.MissingField;
+import org.i19n.eventorch.modules.event.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
@@ -22,6 +23,7 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.DependencyEdge
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.WorkstreamRepository;
@@ -58,6 +60,7 @@ public class PlanningDashboardSnapshotService {
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final DependencyGraphValidator dependencyGraphValidator;
     private final PlanReadinessEvaluator planReadinessEvaluator;
+    private final PlanObjectiveRepository objectiveRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -69,7 +72,7 @@ public class PlanningDashboardSnapshotService {
 
     @Transactional(readOnly = true)
     public PlanningDashboardSnapshotResponse getByEventId(UUID eventId) {
-        CorporateEventPlan plan = planRepository.findByEventId(eventId)
+        CorporateEventPlan plan = planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)
             .orElseThrow(() -> new IllegalArgumentException("Planning plan not found for event: " + eventId));
         return buildSnapshot(plan);
     }
@@ -87,6 +90,7 @@ public class PlanningDashboardSnapshotService {
         List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         List<MissingField> missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
         List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
+        List<PlanObjective> objectives = objectiveRepository.findByPlanIdOrderBySortOrderAsc(planId);
 
         Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
 
@@ -114,7 +118,7 @@ public class PlanningDashboardSnapshotService {
                 plan.getPrimarySubtype(),
                 plan.getStatus(),
                 generatedPlan != null ? generatedPlan.eventSummary() : null,
-                generatedPlan != null ? generatedPlan.objectives() : List.of(),
+                objectives.stream().map(PlanObjective::getText).toList(),
                 generatedPlan != null ? generatedPlan.audienceProfile() : null,
                 event != null ? event.getVenueName() : null,
                 event != null ? event.getVenueAddress() : null,

@@ -11,16 +11,19 @@ import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
+import org.i19n.eventorch.modules.event.domain.model.BriefVersion;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningBrief;
+import org.i19n.eventorch.modules.event.infrastructure.repository.BriefVersionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningBriefRepository;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +53,8 @@ public class CorporateEventNormalizationService {
     private final PlannerAssumptionRepository assumptionRepository;
     private final BriefExtractionService extractionService;
     private final EventClassificationService classificationService;
+    private final BriefVersionRepository briefVersionRepository;
+    private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -118,6 +123,23 @@ public class CorporateEventNormalizationService {
         List<LocalDate> parsedDates = parseDates(identity != null ? identity.dates() : null);
         LocalDate startDate = parsedDates.isEmpty() ? null : parsedDates.getFirst();
         LocalDate endDate = parsedDates.size() > 1 ? parsedDates.getLast() : null;
+
+        UUID eventId = event.getId();
+        String newRawText = brief.getRawText();
+        String existingText = event.getBrief() != null ? event.getBrief().getRawText() : null;
+
+        // Snapshot existing brief text before overwriting
+        if (existingText != null && !existingText.isBlank()
+            && (newRawText == null || !newRawText.equals(existingText))) {
+            int nextVersion = briefVersionRepository.countByEventId(eventId) + 1;
+            BriefVersion version = new BriefVersion();
+            version.setId(UUID.randomUUID());
+            version.setEventId(eventId);
+            version.setVersionNumber(nextVersion);
+            version.setRawText(existingText);
+            version.setCreatedBy(tenantContext.getUserId());
+            briefVersionRepository.save(version);
+        }
 
         event.applyBrief(
             brief.getRawText(),

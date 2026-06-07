@@ -658,6 +658,14 @@ export interface PlanningDefinitionOfDoneItem {
   readonly detail: string;
 }
 
+export interface ObjectiveDto {
+  readonly id: string;
+  readonly sortOrder: number;
+  readonly text: string;
+  readonly metric: string | null;
+  readonly priority: number;
+}
+
 export interface PlanningWorkstreamNode {
   readonly id: string;
   readonly code: string | null;

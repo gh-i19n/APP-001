@@ -10,5 +10,5 @@ public interface CorporateEventPlanRepository extends JpaRepository<CorporateEve
 
     Optional<CorporateEventPlan> findByBriefId(UUID briefId);
 
-    Optional<CorporateEventPlan> findByEventId(UUID eventId);
+    Optional<CorporateEventPlan> findFirstByEventIdOrderByCreatedAtDesc(UUID eventId);
 }

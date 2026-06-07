@@ -54,6 +54,7 @@ public class CorporatePlanGenerationService {
     private final PlanReadinessEvaluator planReadinessEvaluator;
     private final DependencyGraphValidator dependencyGraphValidator;
     private final ProgressCalculator progressCalculator;
+    private final PlanObjectiveRepository objectiveRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -84,6 +85,7 @@ public class CorporatePlanGenerationService {
             deterministicPlanGeneration(plan, classification, normalization);
 
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
+        persistObjectives(planId, generatedPlan.objectives());
         // Merge the catalog first — while workstream and service slugs are still raw — then run a
         // single normalize pass. Canonicalizing services and workstreams together lets each
         // service's workstreamId resolve against the workstream identities, so the persisted
@@ -578,6 +580,23 @@ public class CorporatePlanGenerationService {
             w.setCreatedAt(Instant.now());
             w.setUpdatedAt(Instant.now());
             workstreamRepository.save(w);
+        }
+    }
+
+    private void persistObjectives(UUID planId, List<String> objectiveTexts) {
+        objectiveRepository.deleteByPlanId(planId);
+        if (objectiveTexts == null || objectiveTexts.isEmpty()) return;
+        for (int i = 0; i < objectiveTexts.size(); i++) {
+            PlanObjective obj = new PlanObjective();
+            obj.setId(UUID.randomUUID());
+            obj.setPlanId(planId);
+            obj.setSortOrder(i);
+            obj.setText(objectiveTexts.get(i));
+            obj.setMetric(null);
+            obj.setPriority(3);
+            obj.setCreatedAt(Instant.now());
+            obj.setUpdatedAt(Instant.now());
+            objectiveRepository.save(obj);
         }
     }
 

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.application.command.UpdateEventCommand;
+import org.i19n.eventorch.modules.event.domain.model.BriefVersion;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeEventStatusRequest;
@@ -12,6 +13,7 @@ import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventListResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateEventRequest;
+import org.i19n.eventorch.modules.event.infrastructure.repository.BriefVersionRepository;
 import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -35,6 +38,7 @@ import java.util.UUID;
 public class EventController {
 
     private final EventService eventService;
+    private final BriefVersionRepository briefVersionRepository;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<EventListResponse>>> list(
@@ -121,6 +125,17 @@ public class EventController {
         Event event = eventService.changeStatusOfAnEvent(eventId, request.newStatus());
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
+
+    @GetMapping("/{eventId}/brief-versions")
+    public ResponseEntity<ApiResponse<List<BriefVersionDto>>> briefVersions(@PathVariable UUID eventId) {
+        List<BriefVersionDto> versions = briefVersionRepository.findByEventIdOrderByVersionNumberDesc(eventId)
+            .stream()
+            .map(v -> new BriefVersionDto(v.getId(), v.getVersionNumber(), v.getRawText(), v.getCreatedAt()))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(versions));
+    }
+
+    public record BriefVersionDto(java.util.UUID id, int versionNumber, String rawText, java.time.Instant createdAt) {}
 
     private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {
         return new PaginatedResponse<>(

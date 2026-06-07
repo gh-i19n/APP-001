@@ -333,6 +333,13 @@ export const eventTypeOptions: ReadonlyArray<{
   { value: 'OTHER', label: 'Other event' },
 ];
 
+export interface BriefVersionDto {
+  readonly id: string;
+  readonly versionNumber: number;
+  readonly rawText: string | null;
+  readonly createdAt: string;
+}
+
 export interface OrganizationMember {
   readonly id: string;
   readonly firstName: string;
