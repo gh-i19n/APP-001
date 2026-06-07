@@ -81,3 +81,20 @@ API.
 ## Files Changed / Created
 
 Changed and created files are listed in `current-feature.md`.
+
+## 2026-06-07 Conversion Modal UI Correction
+
+- Added visible token-backed form surfaces and borders to the conversion modal.
+- Replaced the plain conversion error line with the shared destructive alert.
+- Parsed Spring API error responses with `getApiErrorMessage`, preventing raw
+  Axios messages such as `Request failed with status code 400`.
+- Added an actionable fallback when the backend does not return a reason.
+- Passed targeted ESLint, TypeScript typecheck, and `git diff --check`.
+- Added a conversion guidance mini-banner and durable converted-item status.
+- Converted resolved items now show their destination service and cannot be
+  converted twice, including after a page refresh.
+- Backend production compilation passes.
+- Focused backend tests remain blocked by stale tests importing removed
+  `PlanningBrief` types.
+- Open Items Vitest: 20 passed; 9 existing assertions still target the removed
+  direct Resolve button and old percentage label.

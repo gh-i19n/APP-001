@@ -10,6 +10,16 @@ interface OpenItemBase {
   readonly readinessWeight?: number;
   readonly answerJson?: string | null;
   readonly resolvedAt?: string | null;
+  readonly assignedTo?: string | null;
+  readonly convertedServiceRequirementId?: string | null;
+  readonly convertedServiceName?: string | null;
+}
+
+export interface InternalAssignee {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly email: string;
 }
 
 export type OpenItem =
@@ -35,6 +45,7 @@ export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
   readonly clientContactsJson?: string | null;
+  readonly internalAssignees?: readonly InternalAssignee[];
   readonly onResolveField: (input: {
     fieldPath: string;
     resolvedValue: string;
@@ -51,6 +62,12 @@ export interface ResolutionEngineProps {
     clientName: string;
     answerSchemaJson?: string | null;
   }) => void | Promise<unknown>;
+  readonly onAssignIssue?: (input: {
+    issueId: string;
+    kind: 'issue' | 'missing-field';
+    assigneeId: string | null;
+  }) => void | Promise<unknown>;
+  readonly onConvertToService?: (item: ResolvableOpenItem) => void;
 }
 
 export function isResolvedItem(item: OpenItem): boolean {

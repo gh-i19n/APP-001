@@ -184,7 +184,10 @@ public record PlanningDashboardSnapshotResponse(
         String question,
         List<String> linkedServiceIds,
         MissingField.MissingFieldStatus status,
-        String resolvedValue
+        String resolvedValue,
+        UUID assignedTo,
+        UUID assignedBy,
+        Instant assignedAt
     ) {}
 
     public record PlannerAssumptionItem(

@@ -18,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
@@ -83,6 +85,10 @@ public class BriefAnalysisService {
     }
 
     private void refreshMissingFields(UUID planId, MissingFieldDetection detection) {
+        Map<String, MissingField> existingByPath = new HashMap<>();
+        for (MissingField field : missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId)) {
+            existingByPath.putIfAbsent(field.getFieldPath(), field);
+        }
         missingFieldRepository.deleteByPlanId(planId);
         for (MissingFieldDetection.MissingFieldEntry entry : detection.missingFields()) {
             MissingField mf = new MissingField();
@@ -93,10 +99,18 @@ public class BriefAnalysisService {
             mf.setSeverity(parseSeverity(entry.severity()));
             mf.setQuestion(entry.question());
             mf.setStatus(MissingField.MissingFieldStatus.OPEN);
+            copyAssignment(existingByPath.get(entry.fieldPath()), mf);
             mf.setCreatedAt(Instant.now());
             mf.setUpdatedAt(Instant.now());
             missingFieldRepository.save(mf);
         }
+    }
+
+    private void copyAssignment(MissingField source, MissingField target) {
+        if (source == null) return;
+        target.setAssignedTo(source.getAssignedTo());
+        target.setAssignedBy(source.getAssignedBy());
+        target.setAssignedAt(source.getAssignedAt());
     }
 
     private PhaseScope parsePhase(String phase) {

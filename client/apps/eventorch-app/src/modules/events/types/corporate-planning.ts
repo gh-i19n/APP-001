@@ -513,6 +513,9 @@ export interface PlanningIssue {
   readonly appliedPatchesJson: string | null;
   readonly resolvedBy: string | null;
   readonly resolvedAt: string | null;
+  readonly assignedTo: string | null;
+  readonly assignedBy: string | null;
+  readonly assignedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -574,6 +577,35 @@ export interface ResolvePlanningIssueResult {
   readonly appliedPatches: readonly PlanPatch[];
   readonly remainingOpenIssues: number;
   readonly message: string;
+}
+
+export type OpenItemServiceConversionMode =
+  | 'NEW_SERVICE'
+  | 'EXISTING_SERVICE';
+
+export interface ConvertOpenItemToServiceInput {
+  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceId: string;
+  readonly mode: OpenItemServiceConversionMode;
+  readonly targetServiceId?: string | null;
+  readonly serviceName?: string | null;
+  readonly workstreamId?: string | null;
+  readonly priority?: string | null;
+  readonly category?: string | null;
+  readonly timing?: string | null;
+  readonly description?: string | null;
+  readonly ownerRole?: string | null;
+  readonly requirementText: string;
+}
+
+export interface OpenItemServiceConversionResult {
+  readonly conversionId: string;
+  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceId: string;
+  readonly mode: OpenItemServiceConversionMode;
+  readonly serviceRequirementId: string;
+  readonly serviceName: string;
+  readonly convertedAt: string;
 }
 
 export interface PlanningSnapshotOverview {
@@ -736,8 +768,11 @@ export interface PlanningMissingFieldItem {
   readonly severity: MissingFieldSeverity;
   readonly question: string | null;
   readonly linkedServiceIds: readonly string[];
-  readonly status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
+  readonly status: 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ESCALATED';
   readonly resolvedValue: string | null;
+  readonly assignedTo: string | null;
+  readonly assignedBy: string | null;
+  readonly assignedAt: string | null;
 }
 
 export interface PlanningAssumptionItem {

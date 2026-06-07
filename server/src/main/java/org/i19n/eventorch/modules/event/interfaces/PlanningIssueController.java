@@ -4,8 +4,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.planning.PlanningIssueResolutionService;
+import org.i19n.eventorch.modules.event.application.planning.PlanningIssueAssignmentService;
 import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
 import org.i19n.eventorch.modules.event.interfaces.dto.EscalateIssueRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.AssignPlanningIssueRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanPatchResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResolutionResponse;
@@ -15,8 +17,10 @@ import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +34,7 @@ import java.util.UUID;
 public class PlanningIssueController {
 
     private final PlanningIssueResolutionService resolutionService;
+    private final PlanningIssueAssignmentService assignmentService;
     private final PlanningIssueEscalationService escalationService;
     private final EventService eventService;
     private final TenantContext tenantContext;
@@ -110,5 +115,32 @@ public class PlanningIssueController {
         @PathVariable UUID issueId
     ) {
         return ResponseEntity.ok(ApiResponse.success(escalationService.getLatestEscalation(issueId)));
+    }
+
+    @PutMapping("/{issueId}/assignee")
+    @Operation(summary = "Assign a planning issue to an organization member")
+    public ResponseEntity<ApiResponse<PlanningIssueResponse>> assignIssue(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId,
+        @RequestBody AssignPlanningIssueRequest request
+    ) {
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        return ResponseEntity.ok(ApiResponse.success(assignmentService.assign(
+            id,
+            issueId,
+            request.assigneeId(),
+            tenantContext.getOrganizationId(),
+            tenantContext.getUserId()
+        )));
+    }
+
+    @DeleteMapping("/{issueId}/assignee")
+    @Operation(summary = "Remove the internal assignee from a planning issue")
+    public ResponseEntity<ApiResponse<PlanningIssueResponse>> unassignIssue(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId
+    ) {
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        return ResponseEntity.ok(ApiResponse.success(assignmentService.unassign(id, issueId)));
     }
 }

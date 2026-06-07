@@ -19,6 +19,8 @@
 ## Styling
 
 - Never use raw style values. Route all style values through the established CSS variables / design tokens and token-backed Tailwind utilities.
+- When using Tailwind, never use arbitrary direct values in `px`, `rem`, `em`, or other units (for example, `text-[10px]` or `text-[10rem]`). Always use the established token-backed utilities such as `text-xs` or `text-sm`, unless the user explicitly states otherwise.
+- If an inspected or edited file violates this Tailwind rule, correct the violation immediately as part of the current work. The user has granted standing permission for these corrections; do not leave or reproduce arbitrary direct values.
 
 ---
 

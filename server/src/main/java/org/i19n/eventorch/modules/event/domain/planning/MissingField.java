@@ -12,6 +12,7 @@ import org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
 import org.i19n.eventorch.shared.domain.BaseEntity;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -47,6 +48,15 @@ public class MissingField extends BaseEntity {
 
     @Column(name = "resolved_value", columnDefinition = "TEXT")
     private String resolvedValue;
+
+    @Column(name = "assigned_to")
+    private UUID assignedTo;
+
+    @Column(name = "assigned_by")
+    private UUID assignedBy;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
 
     public enum MissingFieldStatus {
         OPEN,

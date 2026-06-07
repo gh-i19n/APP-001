@@ -22,6 +22,9 @@ public record PlanningIssueResponse(
     String appliedPatchesJson,
     String resolvedBy,
     Instant resolvedAt,
+    UUID assignedTo,
+    UUID assignedBy,
+    Instant assignedAt,
     Instant createdAt,
     Instant updatedAt
 ) {
@@ -36,6 +39,7 @@ public record PlanningIssueResponse(
             issue.getReadinessWeight(), issue.getResolutionStrategy(),
             issue.getAnswerJson(), issue.getAppliedPatchesJson(),
             issue.getResolvedBy(), issue.getResolvedAt(),
+            issue.getAssignedTo(), issue.getAssignedBy(), issue.getAssignedAt(),
             issue.getCreatedAt(), issue.getUpdatedAt()
         );
     }

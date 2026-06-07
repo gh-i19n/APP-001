@@ -29,7 +29,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -243,6 +245,10 @@ public class BriefIngestionService {
 
     private void persistMissingFields(UUID planId,
                                       List<CorporateEventNormalization.MissingFieldItem> items) {
+        Map<String, MissingField> existingByPath = new HashMap<>();
+        for (MissingField field : missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId)) {
+            existingByPath.putIfAbsent(field.getFieldPath(), field);
+        }
         missingFieldRepository.deleteByPlanId(planId);
         for (CorporateEventNormalization.MissingFieldItem item : items) {
             MissingField mf = new MissingField();
@@ -253,10 +259,18 @@ public class BriefIngestionService {
             mf.setSeverity(parseSeverity(item.severity()));
             mf.setQuestion(item.question());
             mf.setStatus(MissingField.MissingFieldStatus.OPEN);
+            copyAssignment(existingByPath.get(item.fieldPath()), mf);
             mf.setCreatedAt(Instant.now());
             mf.setUpdatedAt(Instant.now());
             missingFieldRepository.save(mf);
         }
+    }
+
+    private void copyAssignment(MissingField source, MissingField target) {
+        if (source == null) return;
+        target.setAssignedTo(source.getAssignedTo());
+        target.setAssignedBy(source.getAssignedBy());
+        target.setAssignedAt(source.getAssignedAt());
     }
 
     private PhaseScope parsePhase(String phase) {

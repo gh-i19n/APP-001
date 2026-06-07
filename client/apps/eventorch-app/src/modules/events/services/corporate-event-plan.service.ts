@@ -5,10 +5,12 @@ import type {
   BriefIngestionResponse,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
+  ConvertOpenItemToServiceInput,
   DependencyEdgeItem,
   EventBigIdea,
   MissingFieldDetectionResult,
   ObjectiveDto,
+  OpenItemServiceConversionResult,
   PlanningIssue,
   PlanningIssueEscalationStatus,
   PlanningDashboardSnapshot,
@@ -116,6 +118,26 @@ export class CorporateEventPlanService {
     );
   }
 
+  async assignMissingField(input: {
+    readonly planId: string;
+    readonly fieldId: string;
+    readonly assigneeId: string;
+  }): Promise<void> {
+    await this.http.put(
+      `/api/v1/planning/plans/${input.planId}/missing-fields/${input.fieldId}/assignee`,
+      { assigneeId: input.assigneeId },
+    );
+  }
+
+  async unassignMissingField(input: {
+    readonly planId: string;
+    readonly fieldId: string;
+  }): Promise<void> {
+    await this.http.delete(
+      `/api/v1/planning/plans/${input.planId}/missing-fields/${input.fieldId}/assignee`,
+    );
+  }
+
   async approvePlan(planId: string): Promise<CorporateEventPlanResponse> {
     const response = await this.http.post<
       ApiResponse<CorporateEventPlanResponse>
@@ -156,6 +178,39 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to add service.");
+  }
+
+  async convertOpenItemToService(
+    planId: string,
+    input: ConvertOpenItemToServiceInput,
+  ): Promise<OpenItemServiceConversionResult> {
+    const response = await this.http.post<
+      ApiResponse<OpenItemServiceConversionResult>
+    >(
+      `/api/v1/planning/plans/${planId}/open-items/${input.sourceType}/${input.sourceId}/convert-to-service`,
+      {
+        mode: input.mode,
+        targetServiceId: input.targetServiceId,
+        serviceName: input.serviceName,
+        workstreamId: input.workstreamId,
+        priority: input.priority,
+        category: input.category,
+        timing: input.timing,
+        description: input.description,
+        ownerRole: input.ownerRole,
+        requirementText: input.requirementText,
+      },
+    );
+    return unwrap(response?.data, "Unable to convert open item.");
+  }
+
+  async getOpenItemServiceConversions(
+    planId: string,
+  ): Promise<OpenItemServiceConversionResult[]> {
+    const response = await this.http.get<
+      ApiResponse<OpenItemServiceConversionResult[]>
+    >(`/api/v1/planning/plans/${planId}/open-item-service-conversions`);
+    return unwrap(response?.data, "Unable to load converted open items.");
   }
 
   async updateServiceRequirement(
@@ -226,6 +281,28 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to dismiss planning issue.");
+  }
+
+  async assignPlanningIssue(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+    readonly assigneeId: string;
+  }): Promise<PlanningIssue> {
+    const response = await this.http.put<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/assignee`,
+      { assigneeId: input.assigneeId },
+    );
+    return unwrap(response?.data, "Unable to assign planning issue.");
+  }
+
+  async unassignPlanningIssue(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<PlanningIssue> {
+    const response = await this.http.delete<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/assignee`,
+    );
+    return unwrap(response?.data, "Unable to remove planning issue assignee.");
   }
 
   async addPlanningDependency(input: {

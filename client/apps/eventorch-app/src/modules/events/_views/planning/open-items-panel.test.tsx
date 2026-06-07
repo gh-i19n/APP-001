@@ -290,7 +290,7 @@ describe('ResolutionEngine', () => {
     expect(screen.getByText('No items.')).toBeInTheDocument();
   });
 
-  it('coerces numeric values by valueType and logs the answer', async () => {
+  it('coerces numeric values by valueType', async () => {
     const onResolveIssue = vi.fn();
     render(
       <ResolutionEngine
@@ -338,9 +338,6 @@ describe('ResolutionEngine', () => {
         answer: { value: 250 },
       });
     });
-    expect(await screen.findByText('Answer log')).toBeInTheDocument();
-    expect(screen.getByText(/"value": 250/)).toBeInTheDocument();
-    expect(screen.getAllByText('RESOLVED')).toHaveLength(2);
   });
 
   it('keeps SELECT rendering decoupled from numeric coercion', () => {

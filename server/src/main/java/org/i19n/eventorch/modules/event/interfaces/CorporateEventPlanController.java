@@ -7,6 +7,8 @@ import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGeneration
 import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
+import org.i19n.eventorch.modules.event.application.planning.MissingFieldAssignmentService;
+import org.i19n.eventorch.modules.event.application.planning.OpenItemServiceConversionService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
 import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
@@ -24,7 +26,11 @@ import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanRespons
 import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToServiceRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EscalateMissingFieldRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.AssignPlanningIssueRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.MissingFieldAssignmentResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.OpenItemServiceConversionResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
@@ -60,6 +66,8 @@ public class CorporateEventPlanController {
     private final BigIdeaReviewService bigIdeaReviewService;
     private final EventService eventService;
     private final PlanningIssueEscalationService escalationService;
+    private final MissingFieldAssignmentService missingFieldAssignmentService;
+    private final OpenItemServiceConversionService openItemServiceConversionService;
     private final PlanObjectiveRepository objectiveRepository;
     private final CorporateEventPlanRepository planRepository;
     private final org.i19n.eventorch.shared.infrastructure.TenantContext tenantContext;
@@ -254,6 +262,36 @@ public class CorporateEventPlanController {
                 request.category(), request.timing(), request.description(), request.ownerRole())));
     }
 
+    @Operation(summary = "Convert a resolved open item into a service requirement")
+    @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-service")
+    public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToService(
+        @PathVariable UUID planId,
+        @PathVariable OpenItemServiceConversion.SourceType sourceType,
+        @PathVariable UUID sourceId,
+        @RequestBody ConvertOpenItemToServiceRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(openItemServiceConversionService.convert(
+            planId,
+            sourceType,
+            sourceId,
+            request,
+            tenantContext.getOrganizationId(),
+            tenantContext.getUserId()
+        )));
+    }
+
+    @Operation(summary = "List open items already converted to service requirements")
+    @GetMapping("/{planId}/open-item-service-conversions")
+    public ResponseEntity<ApiResponse<List<OpenItemServiceConversionResponse>>> listOpenItemServiceConversions(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            openItemServiceConversionService.list(
+                planId,
+                tenantContext.getOrganizationId()
+            )));
+    }
+
     @Operation(summary = "Get dependency edges for the plan")
     @GetMapping("/{planId}/dependencies")
     public ResponseEntity<ApiResponse<List<DependencyEdge>>> getDependencies(
@@ -417,6 +455,35 @@ public class CorporateEventPlanController {
             request.answerSchemaJson()
         );
         return ResponseEntity.ok(ApiResponse.success(status));
+    }
+
+    @Operation(summary = "Assign a missing field to an organization member")
+    @PutMapping("/{planId}/missing-fields/{fieldId}/assignee")
+    public ResponseEntity<ApiResponse<MissingFieldAssignmentResponse>> assignMissingField(
+        @PathVariable UUID planId,
+        @PathVariable UUID fieldId,
+        @RequestBody AssignPlanningIssueRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(missingFieldAssignmentService.assign(
+            planId,
+            fieldId,
+            request.assigneeId(),
+            tenantContext.getOrganizationId(),
+            tenantContext.getUserId()
+        )));
+    }
+
+    @Operation(summary = "Remove the internal assignee from a missing field")
+    @DeleteMapping("/{planId}/missing-fields/{fieldId}/assignee")
+    public ResponseEntity<ApiResponse<MissingFieldAssignmentResponse>> unassignMissingField(
+        @PathVariable UUID planId,
+        @PathVariable UUID fieldId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(missingFieldAssignmentService.unassign(
+            planId,
+            fieldId,
+            tenantContext.getOrganizationId()
+        )));
     }
 
     // ---- plan objectives ----

@@ -8,19 +8,19 @@
 
 ## Current Epic
 
-**Epic 3: Objectives & strategic direction** (stories 018–025)
+**Epic 4: Open items & planning questions** (stories 026–039)
 
 ## Progress
 
 | Metric | Count |
 |---|---|
-| Stories completed | 42 / 175 |
+| Stories completed | 44 / 175 |
 | Deferred (⏸) | 6 |
-| Remaining to build | 127 |
+| Remaining to build | 125 |
 
 | | | |
 |---|---|---|
-| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 22% |
+| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 25% |
 
 ---
 
@@ -87,9 +87,9 @@ The handover must give the coordination team enough information to begin procure
 | US-026 | Generate dynamic planning questions | ✅ | `PlanningIssue` generation from AI + system rules |
 | US-027 | View all open items | ✅ | `ResolutionEngine` — ALL/OPEN/RESOLVED filters, severity, readiness weight, answer log |
 | US-028 | Resolve an open item directly | ✅ | Schema-driven inline resolution with validation |
-| US-029 | Escalate to client | 🟠 | `PlanningIssueStatus.ESCALATED` enum exists. No escalation workflow or client notification |
-| US-030 | Assign internally | 🟠 | `resolvedBy` records who resolved. No `assignee` field for active items |
-| US-031 | Convert to service requirement | 🟡 | Empty-workstream items show inline `AddServiceForm`. No conversion from answer to service scope/requirements |
+| US-029 | Escalate to client | ✅ | Escalation workflow and client notification implemented |
+| US-030 | Assign internally | ✅ | Tenant-safe assignment for planning issues and missing fields, with assignee metadata, APIs, mutations, and a toggleable full-width Open Items selector |
+| US-031 | Convert to service requirement | ✅ | Resolved issues and missing fields can create a new service or append a structured requirement to an existing service, with tenant validation and an auditable conversion record |
 | US-032 | Convert to task | ⏸ | Tasks are coordination-phase per catalog spec |
 | US-033 | Convert to constraint | ❌ | No conversion path from answer → service constraint |
 | US-034 | Convert to risk | ❌ | No conversion path from uncertainty → risk register entry |

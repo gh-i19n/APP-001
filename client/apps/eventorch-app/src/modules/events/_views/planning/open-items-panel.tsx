@@ -2,10 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import {
-  ResolutionAnswerLog,
-  type ResolutionLogEntry,
-} from './resolution-answer-log';
-import {
   isResolvedItem,
   type OpenItem,
   type ResolutionEngineProps,
@@ -25,12 +21,14 @@ export function ResolutionEngine({
   onResolveIssue,
   onAddService,
   onEscalateIssue,
+  internalAssignees,
+  onAssignIssue,
+  onConvertToService,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>('ALL');
   const [resolvedOverrides, setResolvedOverrides] = useState<
     Readonly<Record<string, { answerJson: string; resolvedAt: string }>>
   >({});
-  const [answerLog, setAnswerLog] = useState<readonly ResolutionLogEntry[]>([]);
 
   const queue = useMemo(
     () =>
@@ -67,27 +65,19 @@ export function ResolutionEngine({
       ...current,
       [item.id]: { answerJson: JSON.stringify(answer), resolvedAt },
     }));
-    if (Object.keys(answer).length > 0) {
-      setAnswerLog((current) => [...current, { id: item.id, answerJson: answer, resolvedAt }]);
-    }
   };
 
   return (
     <section className="flex flex-col gap-3" aria-label="Resolution queue">
-      {/* Readiness summary — dial style matching the right rail */}
-      <div className="grid grid-cols-[auto_1fr] gap-3 p-3 bg-eo-card border border-rule rounded-lg">
-        <div
-          className="relative grid place-items-center w-10 h-10 rounded-full flex-shrink-0 self-start"
-          style={{ background: `conic-gradient(var(--ok) ${readiness}%, var(--rule) 0)` }}
-        >
-          <span className="absolute inset-[3px] bg-eo-card rounded-full" />
-          <span className="relative z-[1] font-serif text-[10.5px] font-medium text-ink">{readiness}</span>
+      <div className="flex gap-3 rounded-lg border border-rule bg-eo-card p-3">
+        <div className="grid size-10 flex-shrink-0 place-items-center self-start rounded-full bg-ok-tint">
+          <span className="font-serif text-sm font-medium text-ok">{readiness}</span>
         </div>
-        <div>
-          <div className="text-[11.5px] font-semibold text-ink">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold text-ink">
             {readiness === 100 ? 'All items resolved' : 'Resolution readiness'}
           </div>
-          <div className="text-ink-4 text-[10px] mt-0.5">
+          <div className="mt-0.5 text-xs text-ink-4">
             {resolvedWeight} of {totalWeight} weighted points
           </div>
           <div className="flex gap-1 mt-2.5">
@@ -97,7 +87,7 @@ export function ResolutionEngine({
                 type="button"
                 aria-pressed={filter === status}
                 onClick={() => setFilter(status)}
-                className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold uppercase tracking-[0.08em] transition-colors ${
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
                   filter === status
                     ? 'bg-accent text-paper'
                     : 'text-ink-4 hover:text-ink'
@@ -112,7 +102,7 @@ export function ResolutionEngine({
 
       {visibleItems.length === 0 ? (
         <div className="px-2.5 py-4 text-center">
-          <p className="m-0 text-[10px] text-ink-5">
+          <p className="m-0 text-xs text-ink-5">
             No {filter === 'ALL' ? '' : `${filter.toLowerCase()} `}items.
           </p>
         </div>
@@ -128,13 +118,14 @@ export function ResolutionEngine({
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}
+              internalAssignees={internalAssignees}
+              onAssignIssue={onAssignIssue}
+              onConvertToService={onConvertToService}
               onResolved={markResolved}
             />
           ))}
         </ul>
       )}
-
-      <ResolutionAnswerLog entries={answerLog} />
     </section>
   );
 }

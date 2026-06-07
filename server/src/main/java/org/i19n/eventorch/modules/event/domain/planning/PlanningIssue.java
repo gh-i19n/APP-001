@@ -68,6 +68,15 @@ public class PlanningIssue extends BaseEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @Column(name = "assigned_to")
+    private UUID assignedTo;
+
+    @Column(name = "assigned_by")
+    private UUID assignedBy;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
+
     public enum PlanningIssueSeverity { LOW, MEDIUM, HIGH, CRITICAL }
 
     public enum PlanningIssueStatus {

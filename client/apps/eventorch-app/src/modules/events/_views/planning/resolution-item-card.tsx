@@ -1,8 +1,14 @@
 'use client';
 
-import {MainButton} from '@eventorch/ui/lib/button';
+import {Button} from '@eventorch/ui/components/button';
 import {Icon} from '@eventorch/ui/lib/icons/icon';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@eventorch/ui/components/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu';
 import {FormProvider, useForm} from 'react-hook-form';
 import {useState} from 'react';
 import type {
@@ -20,6 +26,7 @@ import {
   type ResolutionFieldSchema,
   validateResolutionValue,
 } from './resolution-schema';
+import {IssueAssigneeControl} from './issue-assignee-control';
 
 const SEVERITY_DOT: Record<OpenItem['severity'], string> = {
   LOW: 'bg-ink-5',
@@ -75,6 +82,86 @@ function parseClientContacts(json?: string | null): ClientContact[] {
   }
 }
 
+function OpenItemActions({
+                          assigned,
+                          escalated,
+                          canAssign,
+                          canEscalate,
+                          resolved,
+                          disabled,
+                          canConvert,
+                          convertedServiceName,
+                          onAssign,
+                          onEscalate,
+                          onConvert,
+                        }: {
+  readonly assigned: boolean;
+  readonly escalated: boolean;
+  readonly canAssign: boolean;
+  readonly canEscalate: boolean;
+  readonly resolved: boolean;
+  readonly disabled: boolean;
+  readonly canConvert: boolean;
+  readonly convertedServiceName?: string | null;
+  readonly onAssign: () => void;
+  readonly onEscalate: () => void;
+  readonly onConvert: () => void;
+}) {
+  return (
+    <div onClick={(event) => event.stopPropagation()}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Open item actions"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
+          >
+            <Icon name="MoreHorizontal" size={15}/>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52 border-rule bg-paper">
+          {canAssign ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onAssign}
+            >
+              <Icon name="User" size={14}/>
+              {assigned ? 'Change assignment' : 'Assign internally'}
+            </DropdownMenuItem>
+          ) : null}
+          {canEscalate ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onEscalate}
+            >
+              <Icon name="ExternalLink" size={14}/>
+              {escalated ? 'Resend to client' : 'Escalate to client'}
+            </DropdownMenuItem>
+          ) : null}
+          {convertedServiceName ? (
+            <DropdownMenuItem disabled className="text-xs">
+              <Icon name="Check" size={14}/>
+              Added to {convertedServiceName}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              disabled={!canConvert || disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onConvert}
+            >
+              <Icon name="Plus" size={14}/>
+              Convert to service requirement
+              {!resolved ? <span className="ml-auto text-ink-5">Resolve first</span> : null}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export function ResolutionItemCard({
                                      item,
                                      saving,
@@ -83,6 +170,9 @@ export function ResolutionItemCard({
                                      onResolveIssue,
                                      onAddService,
                                      onEscalateIssue,
+                                     internalAssignees = [],
+                                     onAssignIssue,
+                                     onConvertToService,
                                      onResolved,
                                    }: {
   readonly item: OpenItem;
@@ -92,6 +182,9 @@ export function ResolutionItemCard({
   readonly onResolveIssue: ResolutionEngineProps['onResolveIssue'];
   readonly onAddService: ResolutionEngineProps['onAddService'];
   readonly onEscalateIssue?: ResolutionEngineProps['onEscalateIssue'];
+  readonly internalAssignees?: ResolutionEngineProps['internalAssignees'];
+  readonly onAssignIssue?: ResolutionEngineProps['onAssignIssue'];
+  readonly onConvertToService?: ResolutionEngineProps['onConvertToService'];
   readonly onResolved: (
     item: ResolvableOpenItem,
     answer: Readonly<Record<string, unknown>>,
@@ -99,7 +192,7 @@ export function ResolutionItemCard({
   ) => void;
 }) {
   const resolved = isResolvedItem(item);
-  const [mode, setMode] = useState<'idle' | 'resolve' | 'escalate'>('idle');
+  const [mode, setMode] = useState<'idle' | 'resolve' | 'assign' | 'escalate'>('idle');
   const [localEscalated, setLocalEscalated] = useState(false);
   const isEscalated = item.status === 'ESCALATED' || localEscalated;
   const [selectedContactEmail, setSelectedContactEmail] = useState('');
@@ -114,6 +207,36 @@ export function ResolutionItemCard({
         : '',
     },
   });
+  const assigneeControl = item.kind !== 'empty-workstream' && onAssignIssue ? (
+    <IssueAssigneeControl
+      assignees={internalAssignees}
+      value={item.assignedTo}
+      disabled={saving}
+      onValueChange={(assigneeId) => {
+        void onAssignIssue({issueId: item.id, kind: item.kind, assigneeId});
+      }}
+      onClose={() => setMode('idle')}
+    />
+  ) : null;
+  const actions = item.kind !== 'empty-workstream' ? (
+    <OpenItemActions
+      assigned={Boolean(item.assignedTo)}
+      escalated={isEscalated}
+      canAssign={Boolean(onAssignIssue)}
+      canEscalate={Boolean(onEscalateIssue) && !resolved}
+      resolved={resolved}
+      disabled={saving || escSaving}
+      canConvert={
+        item.status === 'RESOLVED' &&
+        !item.convertedServiceRequirementId &&
+        Boolean(onConvertToService)
+      }
+      convertedServiceName={item.convertedServiceName}
+      onAssign={() => setMode('assign')}
+      onEscalate={() => setMode('escalate')}
+      onConvert={() => onConvertToService?.(item)}
+    />
+  ) : null;
 
   const resolve = methods.handleSubmit(async (values) => {
     if (!field || item.kind === 'empty-workstream') return;
@@ -168,38 +291,37 @@ export function ResolutionItemCard({
   if (resolved) {
     return (
       <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
-        <span className="flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full bg-ok"/>
+        <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok"/>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-medium text-ink-4 leading-snug line-through decoration-ink-5">
+          <div className="text-xs font-medium text-ink-4 leading-snug line-through decoration-ink-5">
             {item.label}
           </div>
-          {item.resolvedAt ? (
-            <span className="text-[9.5px] text-ink-5 mt-0.5 block font-mono">resolved</span>
+          {item.convertedServiceName ? (
+            <span className="mt-0.5 block text-xs font-medium text-ok">
+              Added to {item.convertedServiceName}
+            </span>
+          ) : item.resolvedAt ? (
+            <span className="mt-0.5 block font-mono text-xs text-ink-5">resolved</span>
+          ) : null}
+          {mode === 'assign' && assigneeControl ? (
+            <div className="mt-2">{assigneeControl}</div>
           ) : null}
         </div>
-        <Icon name="Check" size={11} className="flex-shrink-0 text-ok mt-[3px]"/>
+        {actions}
       </li>
     );
   }
 
   if (isEscalated && mode === 'idle') {
     return (
-      <li className="bg-eo-card border border-amber-500/20 rounded-md p-2.5">
+      <li className="rounded-md border border-warn/20 bg-eo-card p-2.5">
         <div className="flex items-start gap-2.5">
-          <span className="flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full bg-amber-400"/>
+          <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-warn"/>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
-            <span className="text-[9.5px] text-amber-600 mt-0.5 block">Awaiting client response</span>
+            <div className="text-xs font-medium text-ink leading-snug">{item.label}</div>
+            <span className="mt-0.5 block text-xs text-warn">Awaiting client response</span>
           </div>
-          {onEscalateIssue ? (
-            <button
-              type="button"
-              onClick={() => setMode('escalate')}
-              className="flex-shrink-0 text-[9.5px] font-semibold text-ink-4 hover:text-accent transition-colors mt-0.5"
-            >
-              Resend
-            </button>
-          ) : null}
+          {actions}
         </div>
       </li>
     );
@@ -209,15 +331,15 @@ export function ResolutionItemCard({
     return (
       <li
         className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}>
-        <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${SEVERITY_DOT[item.severity]}`}/>
+        <span className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+          <div className="text-xs font-medium text-ink leading-snug">{item.label}</div>
         </div>
         <button
           type="button"
           disabled={saving}
           onClick={() => onAddService({workstreamId: item.workstreamId!})}
-          className="flex-shrink-0 flex items-center gap-1 text-[9.5px] font-semibold text-accent hover:text-accent-ink transition-colors mt-0.5"
+          className="mt-0.5 flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
         >
           <Icon name="Plus" size={10}/>
           Add
@@ -230,18 +352,19 @@ export function ResolutionItemCard({
 
   if (mode === 'escalate') {
     return (
-      <li className="bg-eo-card border border-amber-500/20 rounded-md p-2.5 flex flex-col gap-2.5">
+      <li className="flex flex-col gap-2.5 rounded-md border border-warn/20 bg-eo-card p-2.5">
         <div className="flex items-start gap-2.5">
           <span className={`shrink-0 w-1.5 h-1.5 mt-1.25 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+            <div className="text-xs font-medium text-ink leading-snug">{item.label}</div>
             {item.reason ? (
-              <p className="text-[10px] text-ink-4 leading-snug mt-0.5 m-0">{item.reason}</p>
+              <p className="m-0 mt-0.5 text-xs leading-snug text-ink-4">{item.reason}</p>
             ) : null}
           </div>
+          {actions}
         </div>
         <form onSubmit={handleEscalate} className="flex flex-col gap-2 pl-4.5">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-600">
+          <div className="text-xs font-semibold uppercase tracking-widest text-warn">
             Escalate to client
           </div>
           {contacts.length > 0 ? (
@@ -250,49 +373,49 @@ export function ResolutionItemCard({
               onValueChange={setSelectedContactEmail}
               disabled={escSaving}
             >
-              <SelectTrigger className="h-7 w-full text-[11px] bg-paper border-rule shadow-none">
+              <SelectTrigger className="h-7 w-full border-rule bg-paper text-xs shadow-none">
                 <SelectValue placeholder="Select client contact"/>
               </SelectTrigger>
               <SelectContent>
                 {contacts.map((c) => (
-                  <SelectItem key={c.email} value={c.email} className="text-[11px]">
+                  <SelectItem key={c.email} value={c.email} className="text-xs">
                     {c.name} · {c.role}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-            <p className="text-[10px] text-danger m-0">
+            <p className="m-0 text-xs text-danger">
               No client contacts saved. Add contacts in the event details first.
             </p>
           )}
           {escError ? (
-            <p className="text-[9.5px] text-danger m-0">{escError}</p>
+            <p className="m-0 text-xs text-danger">{escError}</p>
           ) : null}
           <div className="flex gap-1.5">
-            <MainButton
+            <Button
               type="submit"
               variant="primary"
               size="sm"
               className="h-6 px-2.5 text-xs"
-              ariaLabel={`escalate-${item.id}`}
-              isDisabled={escSaving || !selectedContactEmail || contacts.length === 0}
+              aria-label={`escalate-${item.id}`}
+              disabled={escSaving || !selectedContactEmail || contacts.length === 0}
             >
               {escSaving ? 'Sending…' : 'Send'}
-            </MainButton>
-            <MainButton
+            </Button>
+            <Button
               type="button"
               variant="ghost"
               size="sm"
               className="h-6 px-2 text-xs"
-              isDisabled={escSaving}
+              disabled={escSaving}
               onClick={() => {
                 setMode('idle');
                 setEscError(null);
               }}
             >
               Cancel
-            </MainButton>
+            </Button>
           </div>
         </form>
       </li>
@@ -303,53 +426,60 @@ export function ResolutionItemCard({
     return (
       <li className={`bg-eo-card border rounded-md p-2.5 flex flex-col gap-2.5 ${SEVERITY_ACTIVE[item.severity]}`}>
         <div className="flex items-start gap-2.5">
-          <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${SEVERITY_DOT[item.severity]}`}/>
+          <span className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+            <div className="text-xs font-medium text-ink leading-snug">{item.label}</div>
             {item.reason ? (
-              <p className="text-[10px] text-ink-4 leading-snug mt-0.5 m-0">{item.reason}</p>
+              <p className="m-0 mt-0.5 text-xs leading-snug text-ink-4">{item.reason}</p>
             ) : null}
           </div>
+          {actions}
         </div>
         <FormProvider {...methods}>
           <form onSubmit={resolve} className="flex flex-col gap-2 pl-4.5">
             <ResolutionField field={field} disabled={saving}/>
             <div className="flex gap-1.5 flex-wrap">
-              <MainButton
+              <Button
                 type="submit"
                 variant="primary"
                 size="sm"
                 className="h-6 px-2.5 text-xs"
-                ariaLabel={`resolve-${item.id}`}
-                isDisabled={saving}
+                aria-label={`resolve-${item.id}`}
+                disabled={saving}
               >
                 Confirm
-              </MainButton>
-              <MainButton
+              </Button>
+              <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="h-6 px-2 text-xs"
-                isDisabled={saving}
+                disabled={saving}
                 onClick={() => setMode('idle')}
               >
                 Cancel
-              </MainButton>
-              {onEscalateIssue ? (
-                <MainButton
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 px-2 text-xs text-amber-600"
-                  isDisabled={saving}
-                  onClick={() => setMode('escalate')}
-                >
-                  Escalate to client
-                </MainButton>
-              ) : null}
+              </Button>
             </div>
           </form>
         </FormProvider>
+      </li>
+    );
+  }
+
+  if (mode === 'assign') {
+    return (
+      <li className={`flex flex-col gap-2.5 rounded-md border bg-eo-card p-2.5 ${SEVERITY_ACTIVE[item.severity]}`}>
+        <div className="flex items-start gap-2.5">
+          <span className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium leading-snug text-ink">{item.label}</div>
+            {item.reason ? (
+              <p className="m-0 mt-0.5 text-xs leading-snug text-ink-4">{item.reason}</p>
+            ) : null}
+          </div>
+          {actions}
+        </div>
+        {assigneeControl}
       </li>
     );
   }
@@ -359,26 +489,14 @@ export function ResolutionItemCard({
       className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors cursor-pointer ${SEVERITY_HOVER[item.severity]}`}
       onClick={() => setMode('resolve')}
     >
-      <span className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${SEVERITY_DOT[item.severity]}`}/>
+      <span className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium text-ink leading-snug">{item.label}</div>
+        <div className="text-xs font-medium text-ink leading-snug">{item.label}</div>
         {item.reason ? (
-          <p className="text-[10px] text-ink-4 leading-snug mt-0.5 m-0 line-clamp-2">{item.reason}</p>
+          <p className="m-0 mt-0.5 line-clamp-2 text-xs leading-snug text-ink-4">{item.reason}</p>
         ) : null}
       </div>
-      <svg
-        className="flex-shrink-0 w-3 h-3 mt-[3px] text-ink-5 group-hover:text-accent transition-colors"
-        viewBox="0 0 12 12"
-        fill="none"
-      >
-        <path
-          d="M2.5 6h7M6.5 3l3 3-3 3"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {actions}
     </li>
   );
 }

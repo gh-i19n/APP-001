@@ -1,14 +1,56 @@
 # Current Feature Context
 
 **Feature Name**: Planning Phase — PRD Implementation
-**Status**: In Progress — Epic 1 started
+**Status**: In Progress — Epic 4
 **PRD**: `docs/architecture/planning-phase-prd.md`
+
+## Session Rule Update — 2026-06-07
+
+- Added an explicit `CLAUDE.md` rule forbidding arbitrary Tailwind values such
+  as `text-[10px]` and `text-[10rem]`.
+- Frontend styling must use established token-backed utilities such as
+  `text-xs` and `text-sm`, unless the user explicitly states otherwise.
+- The user granted standing permission to immediately correct this violation in
+  any file inspected or edited during future work.
+
+## Last Completed — US-031 Convert to Service Requirement ✅
+
+- Added a tenant-safe, transactional conversion endpoint for resolved planning
+  issues and missing fields.
+- Conversion can append a structured requirement to an existing service or
+  create a new `NEEDS_REVIEW` service with the requirement attached.
+- Added Flyway V56 and a unique audit record containing source item, answer,
+  conversion mode, target service, actor, and timestamp.
+- Added the conversion dialog to the Open Items ellipsis menu with the resolved
+  answer prefilled as editable requirement text.
+- Conversion refreshes planning issues, services, snapshots, and readiness.
+- Backend production compilation, Flyway validation, schema verification, and
+  the frontend production build pass.
+- Focused backend test execution remains blocked by existing stale tests that
+  import the removed `PlanningBrief` and `PlanningBriefRepository` types.
 
 ## Current Task
 
-Implement US-001: Create an event. Completed 2026-06-06.
+Improve the US-031 conversion modal field contrast. The modal uses a
+`bg-paper` body while shared textareas default to `bg-transparent`, making the
+form controls difficult to distinguish from the modal surface.
 
-**Next**: US-002 through US-007 within Epic 1.
+## Outcome
+
+- Form controls now use the token-backed `bg-eo-card` surface and
+  `border-rule-2` boundary.
+- Conversion failures now render in the shared destructive `Alert` with
+  `bg-danger-50`, `border-danger-100`, and readable semantic danger text.
+- The conversion rail now extracts Spring API validation messages with
+  `getApiErrorMessage` instead of exposing Axios status text. When the backend
+  provides no reason, planners receive an actionable check-and-retry message.
+- Added an info mini-banner explaining that conversion closes the open item and
+  future requirement edits/removal happen in the service editor.
+- Added a tenant-scoped conversion-status query. Converted items now remain
+  visibly closed after refresh, show `Added to <service>`, and no longer offer
+  the conversion action.
+
+**Next**: US-033 Convert to constraint. US-032 remains deferred to coordination.
 
 ## Last Completed
 

@@ -344,7 +344,10 @@ public class PlanningDashboardSnapshotService {
             field.getQuestion(),
             deserializeStringList(field.getLinkedServiceIdsJson()),
             field.getStatus(),
-            field.getResolvedValue()
+            field.getResolvedValue(),
+            field.getAssignedTo(),
+            field.getAssignedBy(),
+            field.getAssignedAt()
         );
     }
 

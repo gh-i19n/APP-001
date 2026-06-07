@@ -152,6 +152,39 @@ export function useCreateServiceRequirementMutation(planId?: string, eventId?: s
   );
 }
 
+export function useConvertOpenItemToServiceMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: Parameters<typeof service.convertOpenItemToService>[1],
+    ) => service.convertOpenItemToService(planId!, input),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId ? queryKeyRegistry.corporate.services(planId) : null,
+          planId ? queryKeyRegistry.corporate.readiness(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.openItemServiceConversions(planId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useOpenItemServiceConversions(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.openItemServiceConversions(planId ?? 'none'),
+    (service) => service.getOpenItemServiceConversions(planId!),
+    { staleTime: 30_000, enabled: !!planId },
+  );
+}
+
 export function useAddPlanningDependencyMutation(eventId?: string, planId?: string) {
   return useServiceMutation(
     (
@@ -240,6 +273,58 @@ export function useDismissPlanningIssueMutation(eventId?: string) {
       invalidateQueries: () =>
         [
           eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useAssignPlanningIssueMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly issueId: string; readonly assigneeId: string | null },
+    ) =>
+      input.assigneeId
+        ? service.assignPlanningIssue({
+            eventId: eventId!,
+            issueId: input.issueId,
+            assigneeId: input.assigneeId,
+          })
+        : service.unassignPlanningIssue({
+            eventId: eventId!,
+            issueId: input.issueId,
+          }),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.corporate.planningIssues(eventId)]
+          : [],
+    },
+  );
+}
+
+export function useAssignMissingFieldMutation(planId?: string, eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly fieldId: string; readonly assigneeId: string | null },
+    ) =>
+      input.assigneeId
+        ? service.assignMissingField({
+            planId: planId!,
+            fieldId: input.fieldId,
+            assigneeId: input.assigneeId,
+          })
+        : service.unassignMissingField({
+            planId: planId!,
+            fieldId: input.fieldId,
+          }),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.missingFields(planId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
           eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
