@@ -25,6 +25,18 @@ spring:
     locations: classpath:db/migration
     schemas: eventorch
     default-schema: eventorch
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:i19n}
+    password: ${MAIL_PASSWORD:auhlexdmgtunpgaw}
+    from: ${MAIL_FROM:kinxly@gmail.com}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
   servlet:
     multipart:
       max-file-size: 50MB
@@ -42,6 +54,7 @@ jwt:
   refresh-token-duration: P7D
 
 eventorch:
+  app-url: ${APP_URL:http://localhost:3003}
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
   plan-agent:

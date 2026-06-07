@@ -8,13 +8,18 @@ import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisServ
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
+import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewLinkResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewStatusResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
@@ -49,9 +54,11 @@ public class CorporateEventPlanController {
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final BigIdeaExportService bigIdeaExportService;
+    private final BigIdeaReviewService bigIdeaReviewService;
     private final EventService eventService;
     private final PlanObjectiveRepository objectiveRepository;
     private final CorporateEventPlanRepository planRepository;
+    private final org.i19n.eventorch.shared.infrastructure.TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Operation(summary = "Get generated Planning Phase plan")
@@ -354,6 +361,38 @@ public class CorporateEventPlanController {
             .contentType(MediaType.parseMediaType(contentType))
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
             .body(content);
+    }
+
+    // ---- big idea review ----
+
+    @PostMapping("/{planId}/big-idea/review-link")
+    public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createReviewLink(
+        @PathVariable UUID planId,
+        @Valid @RequestBody CreateReviewLinkRequest request
+    ) {
+        List<BigIdeaReviewToken> tokens = bigIdeaReviewService.createAndSend(
+            planId, tenantContext.getOrganizationId(), tenantContext.getUserId(),
+            request.clientEmails());
+        return ResponseEntity.ok(ApiResponse.success(
+            new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+    }
+
+    @GetMapping("/{planId}/big-idea/review-status")
+    public ResponseEntity<ApiResponse<BigIdeaReviewStatusResponse>> getReviewStatus(
+        @PathVariable UUID planId
+    ) {
+        List<BigIdeaReviewToken> tokens =
+            bigIdeaReviewService.getLatestBatch(planId, tenantContext.getOrganizationId());
+        if (tokens.isEmpty()) {
+            return ResponseEntity.ok(ApiResponse.success(null));
+        }
+        List<BigIdeaReviewStatusResponse.Recipient> recipients = tokens.stream()
+            .map(t -> new BigIdeaReviewStatusResponse.Recipient(
+                t.getStatus(), t.getClientName(), t.getClientEmail(),
+                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired()))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(
+            new BigIdeaReviewStatusResponse(tokens.getFirst().getBatchId(), recipients)));
     }
 
     // ---- plan objectives ----

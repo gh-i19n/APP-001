@@ -32,6 +32,7 @@ public class BigIdeaGenerationService {
     public BigIdea generateBigIdea(UUID planId) {
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        ensureRegenerationAllowed(getBigIdea(planId));
 
         CorporateEventNormalization norm = briefAnalysisService.getNormalization(planId);
         CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm);
@@ -93,6 +94,7 @@ public class BigIdeaGenerationService {
         if (existing == null) {
             throw new IllegalStateException("No Big Idea found for plan: " + planId);
         }
+        ensureRegenerationAllowed(existing);
 
         CorporateEventNormalization norm = briefAnalysisService.getNormalization(planId);
         CorporateEventAIPort.BigIdeaPrompt context = buildPrompt(plan, norm);
@@ -151,6 +153,12 @@ public class BigIdeaGenerationService {
         }
         planRepository.save(plan);
         return updated;
+    }
+
+    private void ensureRegenerationAllowed(BigIdea bigIdea) {
+        if (bigIdea != null && "APPROVED".equals(bigIdea.status())) {
+            throw new IllegalStateException("Approved Big Idea blueprints cannot be regenerated.");
+        }
     }
 
     private BigIdea mergeSection(BigIdea existing, BigIdea partial, String sectionKey) {
@@ -268,6 +276,33 @@ public class BigIdeaGenerationService {
             throw new RuntimeException("Failed to persist Big Idea approval", e);
         }
         return approved;
+    }
+
+    @Transactional
+    public BigIdea updateStatus(UUID planId, String newStatus) {
+        BigIdea existing = getBigIdea(planId);
+        if (existing == null) {
+            throw new NoSuchElementException("No Big Idea found for plan: " + planId);
+        }
+        BigIdea updated = new BigIdea(
+            newStatus, existing.version(), existing.generatedAt(), existing.lockedSections(),
+            existing.businessObjective(), existing.businessContext(), existing.strategicPriority(),
+            existing.primaryAudience(), existing.currentAudienceState(), existing.desiredAudienceState(),
+            existing.strategicTension(), existing.audienceInsight(), existing.singleMindedProposition(),
+            existing.bigIdea(), existing.theme(), existing.tagline(), existing.keyMessage(),
+            existing.rationale(), existing.organizationalRelevance(), existing.distinctiveness(),
+            existing.audienceTransformation(), existing.experiencePrinciples(),
+            existing.applicationGuide(), existing.visualDirection(), existing.aiMetadata()
+        );
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        try {
+            plan.setBigIdeaJson(objectMapper.writeValueAsString(updated));
+            planRepository.save(plan);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to persist Big Idea status update", e);
+        }
+        return updated;
     }
 
     private CorporateEventAIPort.BigIdeaPrompt buildPrompt(

@@ -8,7 +8,6 @@ import type {
   DependencyEdgeItem,
   EventBigIdea,
   MissingFieldDetectionResult,
-  MissingFieldItem,
   ObjectiveDto,
   PlanningIssue,
   PlanningDashboardSnapshot,
@@ -321,6 +320,33 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to approve Big Idea.");
+  }
+
+  async createBigIdeaReviewLink(
+    planId: string,
+    clientEmails: readonly string[],
+  ): Promise<{ batchId: string; sentCount: number }> {
+    const response = await this.http.post<
+      ApiResponse<{ batchId: string; sentCount: number }>
+    >(
+      `/api/v1/planning/plans/${planId}/big-idea/review-link`,
+      { clientEmails },
+    );
+    return unwrap(response?.data, "Unable to send Big Idea for review.");
+  }
+
+  async getBigIdeaReviewStatus(
+    planId: string,
+  ): Promise<import('../types/corporate-planning').BigIdeaReviewStatus | null> {
+    const response = await this.http.get<
+      ApiResponse<import('../types/corporate-planning').BigIdeaReviewStatus | null>
+    >(
+      `/api/v1/planning/plans/${planId}/big-idea/review-status`,
+    );
+    if (response?.data?.status !== "success") {
+      throw new Error("Unable to load Big Idea review status.");
+    }
+    return response.data.data ?? null;
   }
 
   async exportBigIdea(planId: string, format: 'pdf' | 'docx'): Promise<Blob> {

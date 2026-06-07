@@ -40,6 +40,7 @@ public class SecurityConfiguration {
                 sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/api/v1/authentication/**").permitAll()
+                .requestMatchers("/api/v1/public/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/invitations/*/respond").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
                 .anyRequest().authenticated()
@@ -59,6 +60,9 @@ public class SecurityConfiguration {
 
     private boolean shouldIgnoreBearerToken(String method, String path) {
         if (path.startsWith("/api/v1/authentication/")) {
+            return true;
+        }
+        if (path.startsWith("/api/v1/public/")) {
             return true;
         }
         if ("POST".equals(method)

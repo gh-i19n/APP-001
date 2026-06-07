@@ -15,7 +15,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { useUpdateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
 import { PlanningTeamPicker, type PlanningTeamMember } from "../../components/planning-team-picker";
 import { ClientContactPicker, type ClientContact } from "../../components/client-contact-picker";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { updateEventSchema, type UpdateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
@@ -61,12 +61,7 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
     }
   });
   const [clientContacts, setClientContacts] = useState<ClientContact[]>(() => {
-    if (!defaults.clientContactsJson) return [];
-    try {
-      return JSON.parse(defaults.clientContactsJson) as ClientContact[];
-    } catch {
-      return [];
-    }
+    return parseClientContacts(defaults.clientContactsJson);
   });
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
@@ -94,6 +89,11 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
     },
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setClientContacts(parseClientContacts(defaults.clientContactsJson));
+  }, [defaults.clientContactsJson, open]);
+
   const submitForm = form.handleSubmit((payload) => {
     const selectedMember = members?.find((m) => m.id === payload.leadPlannerId);
     const plannerName = selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : undefined;
@@ -115,7 +115,7 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
           leadPlannerName: plannerName,
           leadPlannerId: payload.leadPlannerId || undefined,
           planningTeamJson: team.length > 0 ? JSON.stringify(team) : undefined,
-          clientContactsJson: clientContacts.length > 0 ? JSON.stringify(clientContacts) : undefined,
+          clientContactsJson: JSON.stringify(clientContacts),
           planningDeadline: payload.planningDeadline || undefined,
           planningCurrency: payload.planningCurrency?.trim() || undefined,
         },
@@ -203,4 +203,14 @@ export function EditEventForm({ open, onOpenChange, eventId, defaults }: EditEve
       </SheetContent>
     </Sheet>
   );
+}
+
+function parseClientContacts(value: string | null): ClientContact[] {
+  if (!value) return [];
+  try {
+    const contacts = JSON.parse(value) as ClientContact[];
+    return Array.isArray(contacts) ? contacts : [];
+  } catch {
+    return [];
+  }
 }

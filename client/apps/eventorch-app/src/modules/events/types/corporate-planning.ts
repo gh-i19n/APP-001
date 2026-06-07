@@ -783,7 +783,21 @@ export interface EventBigIdeaAiMetadata {
   readonly missingInputs: readonly string[];
 }
 
-export type BigIdeaStatus = 'GENERATED' | 'UNDER_REVIEW' | 'APPROVED';
+export type BigIdeaStatus = 'GENERATED' | 'UNDER_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED';
+
+export interface BigIdeaReviewRecipientStatus {
+  readonly status: 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED';
+  readonly clientName: string | null;
+  readonly clientEmail: string | null;
+  readonly clientComment: string | null;
+  readonly expiresAt: string;
+  readonly expired: boolean;
+}
+
+export interface BigIdeaReviewStatus {
+  readonly batchId: string;
+  readonly recipients: readonly BigIdeaReviewRecipientStatus[];
+}
 
 export interface EventBigIdea {
   readonly status: BigIdeaStatus | null;

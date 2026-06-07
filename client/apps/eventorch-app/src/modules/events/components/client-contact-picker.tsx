@@ -12,6 +12,8 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useState } from "react";
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const CLIENT_ROLES = [
   "Executive sponsor",
   "Budget approver",
@@ -35,15 +37,30 @@ export function ClientContactPicker({ value, onChange }: ClientContactPickerProp
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("Read-only observer");
+  const [error, setError] = useState<string | null>(null);
 
   function addContact() {
-    if (!name.trim() || !email.trim()) return;
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedName || !normalizedEmail) {
+      setError("Enter a contact name and email address.");
+      return;
+    }
+    if (!EMAIL_PATTERN.test(normalizedEmail)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (value.some((contact) => contact.email.trim().toLowerCase() === normalizedEmail)) {
+      setError("This client contact has already been added.");
+      return;
+    }
     onChange([
       ...value,
-      { name: name.trim(), email: email.trim(), role },
+      { name: normalizedName, email: normalizedEmail, role },
     ]);
     setName("");
     setEmail("");
+    setError(null);
   }
 
   function removeContact(index: number) {
@@ -52,24 +69,14 @@ export function ClientContactPicker({ value, onChange }: ClientContactPickerProp
 
   return (
     <div className="space-y-3">
-      <div className={`flex justify-end`}>
-        <Button
-          disabled={!name || !email}
-          onClick={addContact}
-          size="sm"
-          type="button"
-          variant="outline"
-          className={``}
-        >
-          <Icon name="Plus" size={14} />
-          Add
-        </Button>
-      </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="col-span-1">
           <Input
             className="h-12!"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
             placeholder="Contact name"
             value={name}
           />
@@ -77,34 +84,58 @@ export function ClientContactPicker({ value, onChange }: ClientContactPickerProp
         <div className="col-span-1">
           <Input
             className="h-12!"
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addContact();
+              }
+            }}
             placeholder="Email address"
             type="email"
             value={email}
           />
         </div>
       </div>
-      <div className="w-1/2">
-        <Select onValueChange={setRole} value={role}>
-          <SelectTrigger className="w-full h-12! shadow-none">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CLIENT_ROLES.map((r) => (
-              <SelectItem key={r} value={r}>
-                {r}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <Select onValueChange={setRole} value={role}>
+            <SelectTrigger className="w-full h-12! shadow-none">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CLIENT_ROLES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button
+          disabled={!name.trim() || !email.trim()}
+          onClick={addContact}
+          size="sm"
+          type="button"
+          variant="outline"
+          className="h-12"
+        >
+          <Icon name="Plus" size={14} />
+          Add contact
+        </Button>
       </div>
+
+      {error ? <p className="text-[12px] text-danger m-0">{error}</p> : null}
 
       {value.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {value.map((contact, index) => (
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-[13px]"
-              key={index}
+              key={contact.email}
             >
               <span className="font-medium text-ink">{contact.name}</span>
               <span className="text-ink-4 text-[12px]">{contact.role}</span>

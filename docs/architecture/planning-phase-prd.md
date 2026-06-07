@@ -78,7 +78,7 @@ The handover must give the coordination team enough information to begin procure
 | US-022 | Segment audience | ✅ | Audience segments defined within the audience profile structure. |
 | US-023 | Define event proposition | ✅ | Big Idea `rationale` + `singleMindedProposition` + `audienceTransformation` cover the event proposition fully. |
 | US-024 | Define the big idea | ✅ | `BigIdeaSection` — theme, tagline, rationale, transformation, experience principles, visual direction, application guide |
-| US-025 | Approve strategic direction | 🟡 | `BIG_IDEA_APPROVED` DoD item exists. Single approve action, no reject-with-comments workflow |
+| US-025 | Approve strategic direction | ✅ | Secure client review link with email delivery, approve or request-changes decision, comments, expiry, and planner-visible review status |
 
 ## Epic 4: Open items & planning questions
 

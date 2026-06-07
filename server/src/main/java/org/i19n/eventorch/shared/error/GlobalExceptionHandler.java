@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.application.exception.EventNotFoundExcep
 import org.i19n.eventorch.modules.event.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.application.exception.ServiceConfirmationNotReadyException;
 import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
+import org.i19n.eventorch.modules.event.application.review.ReviewEmailDeliveryException;
 import org.i19n.eventorch.modules.event.domain.exception.CannotAcceptWithoutProviderException;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @RestControllerAdvice
 @Slf4j
@@ -166,6 +168,28 @@ public class GlobalExceptionHandler {
         BriefFileExtractionService.UnsupportedBriefFileException exception
     ) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NoSuchElementException exception) {
+        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(ReviewEmailDeliveryException.class)
+    public ResponseEntity<ErrorResponse> handleReviewEmailDelivery(
+        ReviewEmailDeliveryException exception
+    ) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException exception) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage(), null);
     }
 
     @ExceptionHandler(RuntimeException.class)

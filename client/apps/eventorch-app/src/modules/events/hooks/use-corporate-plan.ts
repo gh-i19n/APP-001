@@ -373,6 +373,34 @@ export function useExportBigIdeaMutation(planId?: string) {
   );
 }
 
+export function useCreateBigIdeaReviewLinkMutation(planId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, clientEmails: readonly string[]) =>
+      service.createBigIdeaReviewLink(planId!, clientEmails),
+    {
+      onSuccess: () => {
+        if (planId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.bigIdeaReviewStatus(planId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.bigIdea(planId),
+          });
+        }
+      },
+    },
+  );
+}
+
+export function useBigIdeaReviewStatus(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.bigIdeaReviewStatus(planId ?? 'none'),
+    (service) => service.getBigIdeaReviewStatus(planId!),
+    { enabled: !!planId, staleTime: 30_000 },
+  );
+}
+
 export function useAudience(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.audience(`${planId ?? 'none'}`),
