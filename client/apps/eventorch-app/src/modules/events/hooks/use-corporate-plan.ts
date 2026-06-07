@@ -3,7 +3,7 @@ import { queryKeyRegistry } from '@/lib/react-query/query-keys';
 import { createServiceHooks } from '@/lib/react-query/use-service-query';
 import { dependencies } from '@/lib/tools/dependencies';
 import type { CorporateEventPlanService } from '../services/corporate-event-plan.service';
-import type { ServiceTiming, ObjectiveDto } from '../types/corporate-planning';
+import type { AudienceDto, ServiceTiming, ObjectiveDto } from '../types/corporate-planning';
 
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks<CorporateEventPlanService>(dependencies.CORPORATE_EVENT_PLAN_SERVICE);
@@ -430,6 +430,27 @@ export function useApproveBigIdeaMutation(planId?: string, eventId?: string) {
 export function useExportBigIdeaMutation(planId?: string) {
   return useServiceMutation(
     (service, format: 'pdf' | 'docx') => service.exportBigIdea(planId!, format),
+  );
+}
+
+export function useAudience(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.audience(`${planId ?? 'none'}`),
+    (service) => service.getAudience(planId!),
+    { enabled: !!planId, staleTime: 30_000 },
+  );
+}
+
+export function useUpdateAudienceMutation(planId: string, eventId?: string) {
+  return useServiceMutation(
+    (service, dto) => service.updateAudience(planId, dto as AudienceDto),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.audience(planId),
+        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+      ].filter((q) => q != null),
+    },
   );
 }
 

@@ -20,13 +20,19 @@ import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyR
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
+import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +51,8 @@ public class CorporateEventPlanController {
     private final BigIdeaExportService bigIdeaExportService;
     private final EventService eventService;
     private final PlanObjectiveRepository objectiveRepository;
+    private final CorporateEventPlanRepository planRepository;
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Operation(summary = "Get generated Planning Phase plan")
     @GetMapping("/{planId}")
@@ -352,7 +360,7 @@ public class CorporateEventPlanController {
 
     @GetMapping("/{planId}/objectives")
     public ResponseEntity<ApiResponse<List<ObjectiveDto>>> getObjectives(@PathVariable UUID planId) {
-        List<ObjectiveDto> list = objectiveRepository.findByPlanIdOrderBySortOrderAsc(planId)
+        List<ObjectiveDto> list = objectiveRepository.findByPlanIdOrderByPriorityAscSortOrderAsc(planId)
             .stream()
             .map(o -> new ObjectiveDto(o.getId(), o.getSortOrder(), o.getText(), o.getMetric(), o.getPriority()))
             .toList();
@@ -360,6 +368,7 @@ public class CorporateEventPlanController {
     }
 
     @PutMapping("/{planId}/objectives")
+    @Transactional
     public ResponseEntity<ApiResponse<List<ObjectiveDto>>> saveObjectives(
         @PathVariable UUID planId,
         @Valid @RequestBody List<ObjectiveDto> items
@@ -384,5 +393,52 @@ public class CorporateEventPlanController {
     }
 
     public record ObjectiveDto(UUID id, int sortOrder, String text, String metric, int priority) {}
+
+    // ---- audience profile & segments ----
+
+    @GetMapping("/{planId}/audience")
+    public ResponseEntity<ApiResponse<AudienceDto>> getAudience(@PathVariable UUID planId) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        return ResponseEntity.ok(ApiResponse.success(toAudienceDto(plan)));
+    }
+
+    @PatchMapping("/{planId}/audience")
+    @Transactional
+    public ResponseEntity<ApiResponse<AudienceDto>> updateAudience(
+        @PathVariable UUID planId,
+        @RequestBody AudienceDto request
+    ) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        plan.setAudienceProfile(request.audienceProfile());
+        plan.setAudienceSegmentsJson(serializeSegments(request.audienceSegments()));
+        planRepository.save(plan);
+        return ResponseEntity.ok(ApiResponse.success(toAudienceDto(plan)));
+    }
+
+    private AudienceDto toAudienceDto(CorporateEventPlan plan) {
+        return new AudienceDto(plan.getAudienceProfile(), deserializeSegments(plan.getAudienceSegmentsJson()));
+    }
+
+    private List<String> deserializeSegments(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private String serializeSegments(List<String> segments) {
+        if (segments == null || segments.isEmpty()) return null;
+        try {
+            return objectMapper.writeValueAsString(segments);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public record AudienceDto(String audienceProfile, List<String> audienceSegments) {}
 
 }

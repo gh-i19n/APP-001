@@ -44,6 +44,7 @@ public record PlanningDashboardSnapshotResponse(
         String eventSummary,
         List<String> objectives,
         String audienceProfile,
+        List<String> audienceSegments,
         String venueName,
         String venueAddress,
         LocalDate startDate,

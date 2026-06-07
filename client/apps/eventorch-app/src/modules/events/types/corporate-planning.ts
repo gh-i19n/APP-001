@@ -620,6 +620,7 @@ export interface PlanningSnapshotOverview {
   readonly eventSummary: string | null;
   readonly objectives: readonly string[];
   readonly audienceProfile: string | null;
+  readonly audienceSegments: readonly string[];
   readonly venueName: string | null;
   readonly venueAddress: string | null;
   readonly startDate: string | null;
@@ -664,6 +665,11 @@ export interface ObjectiveDto {
   readonly text: string;
   readonly metric: string | null;
   readonly priority: number;
+}
+
+export interface AudienceDto {
+  readonly audienceProfile: string | null;
+  readonly audienceSegments: readonly string[];
 }
 
 export interface PlanningWorkstreamNode {

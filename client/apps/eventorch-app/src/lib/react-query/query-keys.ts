@@ -104,6 +104,8 @@ export const queryKeyRegistry = {
       ['corporate-planning', 'big-idea', planId] as const,
     workstreamCatalog: (planId: string, workstreamSlug: string) =>
       ['corporate-planning', 'workstream-catalog', planId, workstreamSlug] as const,
+    audience: (planId: string) =>
+      ['corporate-planning', 'audience', planId] as const,
   },
 
   organizations: {

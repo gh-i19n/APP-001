@@ -105,6 +105,9 @@ public class CorporatePlanGenerationService {
         syncEventServiceCount(plan.getEventId(), generatedPlan.effectiveServices().size());
 
         plan.setGeneratedPlanJson(serialize(generatedPlan));
+        if (plan.getAudienceProfile() == null && generatedPlan.audienceProfile() != null) {
+            plan.setAudienceProfile(generatedPlan.audienceProfile());
+        }
         if (generatedPlan.readinessScores() != null) {
             plan.setPlanningReadinessScore(
                 generatedPlan.readinessScores().planning() != null

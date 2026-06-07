@@ -39,6 +39,14 @@ const PRIORITY_OPTIONS = [
   { value: 5, label: 'P5' },
 ] as const;
 
+const PRIORITY_TONE: Record<number, string> = {
+  1: 'bg-accent-tint text-accent-ink',
+  2: 'bg-accent-tint/70 text-accent-ink',
+  3: 'bg-rule text-ink-4',
+  4: 'bg-rule text-ink-5',
+  5: 'bg-rule/50 text-ink-5',
+};
+
 interface DraftRow {
   text: string;
   metric: string;
@@ -167,7 +175,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
               key={index}
             >
               <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">
-                1.{index + 1}
+                {(index + 1).toString().padStart(2, '0')}
               </span>
               {editing ? (
                 <div className="flex items-center gap-2">
@@ -222,9 +230,21 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
                   </Button>
                 </div>
               ) : (
-                <span className="text-[15px] leading-[1.5] text-ink-2">
-                  {obj.text}
-                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-[3px] text-[10px] font-mono font-medium ${PRIORITY_TONE[obj.priority] ?? 'bg-rule text-ink-5'}`}>
+                      P{obj.priority}
+                    </span>
+                    {obj.metric ? (
+                      <span className="inline-flex items-center h-5 px-1.5 rounded-[3px] text-[10px] font-mono text-ink-4 bg-rule/60">
+                        {obj.metric}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="text-[15px] leading-[1.5] text-ink-2">
+                    {obj.text}
+                  </span>
+                </div>
               )}
             </li>
           ))}

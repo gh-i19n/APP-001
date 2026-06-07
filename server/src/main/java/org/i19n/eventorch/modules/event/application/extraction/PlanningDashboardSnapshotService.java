@@ -90,7 +90,7 @@ public class PlanningDashboardSnapshotService {
         List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         List<MissingField> missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
         List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
-        List<PlanObjective> objectives = objectiveRepository.findByPlanIdOrderBySortOrderAsc(planId);
+        List<PlanObjective> objectives = objectiveRepository.findByPlanIdOrderByPriorityAscSortOrderAsc(planId);
 
         Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
 
@@ -119,7 +119,9 @@ public class PlanningDashboardSnapshotService {
                 plan.getStatus(),
                 generatedPlan != null ? generatedPlan.eventSummary() : null,
                 objectives.stream().map(PlanObjective::getText).toList(),
-                generatedPlan != null ? generatedPlan.audienceProfile() : null,
+                plan.getAudienceProfile() != null ? plan.getAudienceProfile()
+                    : (generatedPlan != null ? generatedPlan.audienceProfile() : null),
+                deserializeStringList(plan.getAudienceSegmentsJson()),
                 event != null ? event.getVenueName() : null,
                 event != null ? event.getVenueAddress() : null,
                 event != null ? event.getStartDate() : null,

@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface PlanObjectiveRepository extends JpaRepository<PlanObjective, UUID> {
 
-    List<PlanObjective> findByPlanIdOrderBySortOrderAsc(UUID planId);
+    List<PlanObjective> findByPlanIdOrderByPriorityAscSortOrderAsc(UUID planId);
 
     void deleteByPlanId(UUID planId);
 }

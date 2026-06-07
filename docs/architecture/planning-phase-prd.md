@@ -8,19 +8,19 @@
 
 ## Current Epic
 
-**Epic 1: Create & establish the event workspace** (stories 001–007)
+**Epic 3: Objectives & strategic direction** (stories 018–025)
 
 ## Progress
 
 | Metric | Count |
 |---|---|
-| Stories completed | 36 / 175 |
+| Stories completed | 39 / 175 |
 | Deferred (⏸) | 6 |
-| Remaining to build | 133 |
+| Remaining to build | 130 |
 
 | | | |
 |---|---|---|
-| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 17% |
+| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 22% |
 
 ---
 
@@ -71,9 +71,9 @@ The handover must give the coordination team enough information to begin procure
 
 | ID | Story | Status | Notes |
 |---|---|---|---|
-| US-018 | Define event objectives | 🟡 | Objectives shown as numbered list in dashboard. No structured measurable format |
-| US-019 | Prioritise objectives | ❌ | No ranking/ordering support |
-| US-020 | Define success metrics | 🟠 | `metric: null` hardcoded in `buildData`. Type field exists but never populated |
+| US-018 | Define event objectives | ✅ | `plan_objectives` table with text, metric (9 options), priority (P1-P5). Full CRUD via `ObjectivesEditor` component. AI-inferred objectives from brief extraction persist to DB during plan generation. |
+| US-019 | Prioritise objectives | ✅ | Priority field (P1–P5) editable per objective. Backend orders by priority then sort order. Priority badges shown in read-only display. |
+| US-020 | Define success metrics | ✅ | Metric dropdown (9 KPI types: Registration target, Attendance rate, Lead generation, Media reach, Sponsor/Client/Employee satisfaction, Budget variance). Metric label displayed in read-only view alongside priority badge. |
 | US-021 | Define target audience | 🟡 | `audienceProfile` as single text blob. No structured audience document |
 | US-022 | Segment audience | ❌ | Single `attendeeCount`. No segment groups |
 | US-023 | Define event proposition | 🟡 | Big Idea `rationale` + `audienceTransformation` partially cover this |
@@ -318,7 +318,7 @@ The handover must give the coordination team enough information to begin procure
 |---|---|---|---|---|---|
 | 1. Event workspace | 7 | 2 | 0 | 4 | 1 | 0 |
 | 2. Event brief | 10 | 9 | 0 | 0 | 0 | 0 |
-| 3. Objectives & direction | 8 | 1 | 3 | 1 | 3 | 0 |
+| 3. Objectives & direction | 8 | 4 | 2 | 0 | 2 | 0 |
 | 4. Open items | 14 | 3 | 1 | 4 | 5 | 1 |
 | 5. Plan structure | 23 | 4 | 7 | 2 | 3 | 4 |
 | 6. Programme | 7 | 0 | 1 | 1 | 5 | 0 |
@@ -335,6 +335,6 @@ The handover must give the coordination team enough information to begin procure
 | 17. Progress & readiness | 8 | 6 | 2 | 0 | 0 | 0 |
 | 18. Review & approve | 6 | 1 | 1 | 0 | 4 | 0 |
 | 19. Handover | 12 | 0 | 5 | 0 | 7 | 0 |
-| **Totals** | **175** | **30** | **41** | **23** | **69** | **6** |
+| **Totals** | **175** | **33** | **40** | **22** | **68** | **6** |
 
-**28 of 175 fully done (16%).** Deferred stories (6) are skipped.
+**33 of 175 fully done (19%).** Deferred stories (6) are skipped.

@@ -1,6 +1,7 @@
 import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
+  AudienceDto,
   BriefResponse,
   ClassificationResponse,
   CorporateEventNormalization,
@@ -431,6 +432,16 @@ export class CorporateEventPlanService {
   async saveObjectives(planId: string, objectives: ObjectiveDto[]): Promise<ObjectiveDto[]> {
     const response = await this.http.put<ApiResponse<ObjectiveDto[]>>(`/api/v1/planning/plans/${planId}/objectives`, objectives);
     return unwrap(response?.data, "Unable to save objectives.");
+  }
+
+  async getAudience(planId: string): Promise<AudienceDto> {
+    const response = await this.http.get<ApiResponse<AudienceDto>>(`/api/v1/planning/plans/${planId}/audience`);
+    return unwrap(response?.data, "Unable to load audience profile.");
+  }
+
+  async updateAudience(planId: string, dto: AudienceDto): Promise<AudienceDto> {
+    const response = await this.http.patch<ApiResponse<AudienceDto>>(`/api/v1/planning/plans/${planId}/audience`, dto);
+    return unwrap(response?.data, "Unable to save audience profile.");
   }
 }
 

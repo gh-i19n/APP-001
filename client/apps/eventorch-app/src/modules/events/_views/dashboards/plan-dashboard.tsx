@@ -17,6 +17,7 @@ import { BigIdeaSection } from '../planning/big-idea-section';
 import { EditEventForm } from '../catalog/edit-event-form';
 import { BriefVersionSheet } from '../../components/brief-version-sheet';
 import { ObjectivesEditor } from './objectives-editor';
+import { AudienceEditor } from './audience-editor';
 
 function Section({
   children,
@@ -333,6 +334,7 @@ export function EventorchPlanDashboard() {
 
               <Section num="01" title="Strategic objectives">
                 <ObjectivesEditor planId={data.planId} eventId={eventId} />
+                <AudienceEditor planId={data.planId} eventId={eventId} />
                 <BigIdeaSection />
               </Section>
 

@@ -73,6 +73,12 @@ public class CorporateEventPlan extends BaseEntity {
     @Column(name = "big_idea_json", columnDefinition = "TEXT")
     private String bigIdeaJson;
 
+    @Column(name = "audience_profile", columnDefinition = "TEXT")
+    private String audienceProfile;
+
+    @Column(name = "audience_segments_json", columnDefinition = "TEXT")
+    private String audienceSegmentsJson;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 }
