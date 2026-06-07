@@ -13,6 +13,7 @@ import {
   useResolvePlanningIssueMutation,
 } from '../../../hooks/use-corporate-plan';
 import { buildPlanningIssueAnswer, isApprovedPlanStatus } from '../plan-dashboard-helpers';
+import { BigIdeaSidebarCard } from '../../planning/big-idea-section';
 import type { EventorchData } from './design-types';
 
 const ISSUE_SEVERITIES: ReadonlySet<OpenItem['severity']> = new Set([
@@ -167,13 +168,17 @@ function OpenItemsContent() {
 export function PlanOpenItemsRail({ data }: { readonly data: EventorchData }) {
   return (
     <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto hide-scrollbar bg-paper border-r border-rule p-7 pb-10">
-      <section className="mb-6">
+      <section className="mb-5">
         <MiniCalendar />
         <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
           {data.event.daysToGo !== null
             ? `${data.event.daysToGo} days to go`
             : data.event.dates?.split(' - ')[0] ?? 'Dates pending'}
         </div>
+      </section>
+
+      <section className="mb-5">
+        <BigIdeaSidebarCard />
       </section>
 
       <section>

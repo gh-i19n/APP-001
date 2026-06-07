@@ -217,7 +217,7 @@ export function OrchestrationRail({ active, data, selectedWorkstreamId }: Orches
                 <div className={`text-xs font-medium leading-snug ${item.complete ? 'text-ink-4' : 'text-ink'}`}>
                   {item.label}
                 </div>
-                {item.detail ? (
+                {item.detail && item.code !== 'CRITICAL_SERVICES_SCOPED' ? (
                   <p className="text-xs text-ink-4 leading-snug mt-0.5 m-0">{item.detail}</p>
                 ) : null}
               </div>

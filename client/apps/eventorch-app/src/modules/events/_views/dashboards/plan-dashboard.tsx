@@ -13,9 +13,7 @@ import {
   useApprovePlanMutation,
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan';
-import { BigIdeaSection } from '../planning/big-idea-section';
 import { EditEventForm } from '../catalog/edit-event-form';
-import { BriefVersionSheet } from '../../components/brief-version-sheet';
 import { ObjectivesEditor } from './objectives-editor';
 import { AudienceEditor } from './audience-editor';
 
@@ -258,7 +256,6 @@ export function EventorchPlanDashboard() {
   const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const [editOpen, setEditOpen] = useState(false);
-  const [versionsOpen, setVersionsOpen] = useState(false);
 
   return (
     <DesignShell active="plan">
@@ -268,10 +265,9 @@ export function EventorchPlanDashboard() {
         return (
           <>
             {overview && eventId ? (
-              <>
-                <EditEventForm
-                  open={editOpen}
-                  onOpenChange={setEditOpen}
+              <EditEventForm
+                open={editOpen}
+                onOpenChange={setEditOpen}
                 eventId={overview.eventId ?? eventId}
                 defaults={{
                   name: overview.eventName ?? "",
@@ -293,24 +289,11 @@ export function EventorchPlanDashboard() {
                   planningCurrency: overview.planningCurrency,
                 }}
               />
-              <BriefVersionSheet
-                eventId={overview.eventId ?? eventId}
-                onOpenChange={setVersionsOpen}
-                open={versionsOpen}
-              />
-              </>
             ) : null}
             <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
                 <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">Understanding of the brief</span>
                 <span className="flex-1 h-[1px] bg-rule" />
-                <button
-                  className="inline-flex items-center gap-1.5 text-[10.5px] text-ink-4 hover:text-ink transition-colors"
-                  onClick={() => setVersionsOpen(true)}
-                  type="button"
-                >
-                  Versions
-                </button>
                 <button
                   className="inline-flex items-center gap-1.5 text-[10.5px] text-ink-4 hover:text-ink transition-colors"
                   onClick={() => setEditOpen(true)}
@@ -335,7 +318,6 @@ export function EventorchPlanDashboard() {
               <Section num="01" title="Strategic objectives">
                 <ObjectivesEditor planId={data.planId} eventId={eventId} />
                 <AudienceEditor planId={data.planId} eventId={eventId} />
-                <BigIdeaSection />
               </Section>
 
               <Section num="02" title="Workstreams">

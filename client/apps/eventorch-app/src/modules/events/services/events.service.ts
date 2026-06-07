@@ -7,7 +7,6 @@ import type {
   EventApiListItem,
   EventBlueprint,
   EventStatus,
-  BriefVersionDto,
   OrganizationMember,
   PaginatedResponse,
   UpdateEventPayload,
@@ -102,11 +101,6 @@ export class EventsService {
   async getOrganizationMembers(): Promise<OrganizationMember[]> {
     const response = await this.http.get<ApiResponse<OrganizationMember[]>>('/api/v1/organization/members');
     return unwrapApiResponse(response?.data, "Unable to load organization members.");
-  }
-
-  async getBriefVersions(eventId: string): Promise<BriefVersionDto[]> {
-    const response = await this.http.get<ApiResponse<BriefVersionDto[]>>(`/api/v1/events/${eventId}/brief-versions`);
-    return unwrapApiResponse(response?.data, "Unable to load brief versions.");
   }
 
   async addOrganizationMember(payload: { firstName: string; lastName: string; email: string; role: string }): Promise<OrganizationMember> {

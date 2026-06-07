@@ -117,9 +117,12 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
+        <span className="text-[11px] font-mono tracking-[0.1em] uppercase text-ink-4">
+          Objectives
+        </span>
         {!editing ? (
           <Button
-            className="text-[11px]"
+            className="text-[11px] ml-auto"
             onClick={startEditing}
             size="sm"
             type="button"
@@ -131,7 +134,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
         ) : (
           <>
             <Button
-              className="text-[11px]"
+              className="text-[11px] ml-auto"
               onClick={addRow}
               size="sm"
               type="button"
@@ -171,7 +174,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
         <ol className="grid border-t border-b border-rule m-0 p-0">
           {items.map((obj: DraftRow, index: number) => (
             <li
-              className="grid grid-cols-[54px_minmax(0,1fr)] gap-[18px] items-center py-4 border-t border-rule first:border-t-0"
+              className="grid grid-cols-[54px_minmax(0,1fr)] gap-[18px] items-baseline py-4 border-t border-rule first:border-t-0"
               key={index}
             >
               <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">
@@ -230,20 +233,18 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
                   </Button>
                 </div>
               ) : (
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-[3px] text-[10px] font-mono font-medium ${PRIORITY_TONE[obj.priority] ?? 'bg-rule text-ink-5'}`}>
-                      P{obj.priority}
-                    </span>
-                    {obj.metric ? (
-                      <span className="inline-flex items-center h-5 px-1.5 rounded-[3px] text-[10px] font-mono text-ink-4 bg-rule/60">
-                        {obj.metric}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="text-[15px] leading-[1.5] text-ink-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-[3px] text-[10px] font-mono font-medium ${PRIORITY_TONE[obj.priority] ?? 'bg-rule text-ink-5'}`}>
+                    P{obj.priority}
+                  </span>
+                  <span className="flex-1 text-[15px] leading-[1.5] text-ink-2 min-w-0">
                     {obj.text}
                   </span>
+                  {obj.metric ? (
+                    <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-[3px] text-[10px] font-mono text-ink-4 bg-rule/60">
+                      {obj.metric}
+                    </span>
+                  ) : null}
                 </div>
               )}
             </li>

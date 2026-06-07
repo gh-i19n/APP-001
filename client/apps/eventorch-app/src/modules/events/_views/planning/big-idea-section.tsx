@@ -2,7 +2,8 @@
 
 import { Button } from '@eventorch/ui/components/button';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'next/navigation';
 import type {
   EventBigIdea,
@@ -787,5 +788,236 @@ export function BigIdeaSection() {
       )}
       {error ? <p className="text-[12px] text-danger m-0">{error}</p> : null}
     </div>
+  );
+}
+
+// ---- full-screen blueprint modal ----
+
+function BigIdeaModal({
+  open,
+  onOpenChange,
+  bigIdea,
+  planId,
+  isApproved,
+  onGenerate,
+  isGenerating,
+  onApprove,
+  isApproving,
+  onExport,
+  isExporting,
+  error,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly bigIdea: EventBigIdea;
+  readonly planId: string | undefined;
+  readonly isApproved: boolean;
+  readonly onGenerate: () => void;
+  readonly isGenerating: boolean;
+  readonly onApprove: () => void;
+  readonly isApproving: boolean;
+  readonly onExport: (format: 'pdf' | 'docx') => void;
+  readonly isExporting: boolean;
+  readonly error: string | null;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = 'hidden';
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onOpenChange(false); };
+    window.addEventListener('keydown', handler);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handler);
+    };
+  }, [open, onOpenChange]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50">
+      {/* blur backdrop — purely visual */}
+      <div className="absolute inset-0 bg-black/20 backdrop-blur-md pointer-events-none" />
+      {/* click-to-close layer + panel centering */}
+      <div
+        className="absolute inset-0 flex items-start justify-center py-10 px-4"
+        onClick={() => onOpenChange(false)}
+      >
+        {/* panel — scrolls natively; no Radix scroll-lock interference */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Big Idea Blueprint"
+          className="relative w-full max-w-[900px] bg-paper rounded-2xl shadow-2xl border border-rule overflow-y-auto max-h-[calc(100vh-80px)] pb-8 hide-scrollbar"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* sticky header — sticks inside the panel's own scroll container */}
+          <div className="sticky top-0 z-10 flex items-center gap-3 px-6 py-4 border-b border-rule bg-paper rounded-t-2xl">
+            <Icon name="LucideSparkles" size={14} className="text-accent shrink-0" />
+            <span className="text-[13.5px] font-semibold text-ink">Big Idea Blueprint</span>
+            <StatusBadge status={bigIdea.status} />
+            <div className="ml-auto flex items-center gap-2">
+              {!isApproved ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={!planId || isApproving}
+                  onClick={onApprove}
+                >
+                  <Icon name="Check" size={13} />
+                  {isApproving ? 'Approving…' : 'Approve Blueprint'}
+                </Button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="text-ink-4 hover:text-ink transition-colors p-1.5 rounded-md hover:bg-paper-3"
+              >
+                <Icon name="X" size={15} />
+                <span className="sr-only">Close</span>
+              </button>
+            </div>
+          </div>
+
+          <BigIdeaBlueprintCard
+            bigIdea={bigIdea}
+            planId={planId}
+            onRegenerate={onGenerate}
+            isRegenerating={isGenerating}
+            onExport={onExport}
+            isExporting={isExporting}
+          />
+
+          {error ? <p className="text-[12px] text-danger px-5 pb-4 m-0">{error}</p> : null}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// ---- sidebar entry card ----
+
+export function BigIdeaSidebarCard() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const planId = snapshotQuery.data?.overview.planId;
+
+  const bigIdeaQuery = useBigIdea(planId);
+  const generateMutation = useGenerateBigIdeaMutation(planId);
+  const approveMutation = useApproveBigIdeaMutation(planId, eventId);
+  const exportMutation = useExportBigIdeaMutation(planId);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const bigIdea = bigIdeaQuery.data;
+  const isLoading = bigIdeaQuery.isLoading;
+  const isGenerating = generateMutation.isPending;
+  const isApproved = bigIdea?.status === 'APPROVED';
+  const hasBlueprintContent = !!(bigIdea?.bigIdea || bigIdea?.businessObjective || bigIdea?.theme);
+
+  function handleGenerate() {
+    setError(null);
+    generateMutation.mutate(undefined, {
+      onError: () => setError('Failed to generate. Check AI configuration.'),
+    });
+  }
+
+  function handleApprove() {
+    setError(null);
+    approveMutation.mutate(undefined, {
+      onError: () => setError('Failed to approve the Big Idea.'),
+    });
+  }
+
+  async function handleExport(format: 'pdf' | 'docx') {
+    setError(null);
+    try {
+      const blob = await exportMutation.mutateAsync(format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `big-idea-blueprint.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Export failed. Please try again.');
+    }
+  }
+
+  return (
+    <>
+      <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+        {/* header row */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-rule">
+          <div className="flex items-center gap-2">
+            <Icon name="LucideSparkles" size={13} className="text-accent" />
+            <span className="text-[11px] font-semibold text-ink tracking-[0.05em]">The Big Idea</span>
+          </div>
+          {bigIdea && hasBlueprintContent ? <StatusBadge status={bigIdea.status} /> : null}
+        </div>
+
+        {/* body */}
+        {isLoading ? (
+          <div className="px-4 py-3 text-[12px] text-ink-4">Loading…</div>
+        ) : isGenerating ? (
+          <div className="px-4 py-3 flex items-center gap-2 text-[12px] text-ink-4">
+            <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+            Generating blueprint…
+          </div>
+        ) : bigIdea && hasBlueprintContent ? (
+          <div className="px-4 py-3.5">
+            <p className="font-serif text-[14px] leading-[1.4] text-ink mb-3 line-clamp-3">
+              {bigIdea.bigIdea}
+            </p>
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="w-full text-center text-[11.5px] font-medium text-accent py-1.5 rounded-md hover:bg-accent-tint border border-accent/20 transition-colors"
+            >
+              View Blueprint
+            </button>
+          </div>
+        ) : (
+          <div className="px-4 py-3.5">
+            <p className="text-[12px] text-ink-3 leading-[1.45] mb-3">
+              Generate the strategic concept for this event.
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="w-full justify-center"
+              disabled={!planId}
+              onClick={handleGenerate}
+            >
+              <Icon name="LucideSparkles" size={13} />
+              Generate Blueprint
+            </Button>
+            {error ? <p className="text-[11px] text-danger mt-2 m-0">{error}</p> : null}
+          </div>
+        )}
+      </div>
+
+      {bigIdea && hasBlueprintContent ? (
+        <BigIdeaModal
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          bigIdea={bigIdea}
+          planId={planId}
+          isApproved={isApproved}
+          onGenerate={handleGenerate}
+          isGenerating={isGenerating}
+          onApprove={handleApprove}
+          isApproving={approveMutation.isPending}
+          onExport={handleExport}
+          isExporting={exportMutation.isPending}
+          error={error}
+        />
+      ) : null}
+    </>
   );
 }
