@@ -3,6 +3,9 @@ package org.i19n.eventorch.modules.event.application.extraction.catalog.corporat
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.ServiceCondition;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.ServiceDefinition;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamDefinition;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
@@ -15,6 +18,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Component
 public class CorporateEventCatalog implements EventPlanningCatalog {
@@ -118,41 +123,70 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
     }
 
     @Override
-    public List<EventCatalogEntry> requiredServices(String subtypeName) {
-        List<EventCatalogEntry> result = new ArrayList<>(SHARED_BASELINE);
-        result.addAll(subtypeExtras(subtypeName));
-        return List.copyOf(result);
-    }
-
-    @Override
-    public List<WorkstreamTemplate> requiredWorkstreams(String subtypeName) {
-        List<WorkstreamTemplate> result = new ArrayList<>(SHARED_WORKSTREAMS);
-        result.addAll(workstreamExtras(subtypeName));
-        return List.copyOf(result);
-    }
-
-    @Override
     public List<RiskTemplate> defaultRisks(String subtypeName) {
         return riskExtras(subtypeName);
     }
 
     @Override
-    public List<EventCatalogEntry> applyConditionals(
-        List<EventCatalogEntry> base, CorporateEventNormalization n
-    ) {
-        List<EventCatalogEntry> result = new ArrayList<>(base);
-        if (isMultiDay(n)) addIfMissing(result, ACCOMMODATION);
-        if (mentionsTransport(n)) addIfMissing(result, TRANSPORT);
-        if (largeAudience(n)) addIfMissing(result, SECURITY);
-        if (mentionsContentCapture(n)) addIfMissing(result, PHOTOGRAPHY);
-        if (mentionsSpeakers(n)) addIfMissing(result, SPEAKER_MGMT);
-        if (mentionsSustainability(n)) addIfMissing(result, SUSTAINABILITY);
-        return List.copyOf(result);
+    public List<WorkstreamDefinition> workstreams(String subtypeName) {
+        List<EventCatalogEntry> entries = new ArrayList<>(SHARED_BASELINE);
+        entries.addAll(subtypeExtras(subtypeName));
+        entries.addAll(CONDITIONAL_ENTRIES);
+        return toWorkstreamDefinitions(subtypeName, entries);
     }
 
-    private static void addIfMissing(List<EventCatalogEntry> list, EventCatalogEntry entry) {
-        boolean present = list.stream().anyMatch(e -> e.slug().equals(entry.slug()));
-        if (!present) list.add(entry);
+    @Override
+    public List<WorkstreamDefinition> resolvedWorkstreams(String subtypeName, CorporateEventNormalization normalization) {
+        return workstreams(subtypeName).stream()
+            .map(workstream -> new WorkstreamDefinition(
+                workstream.slug(),
+                workstream.displayName(),
+                workstream.description(),
+                workstream.defaultOwnerRole(),
+                workstream.defaultPriority(),
+                workstream.services().stream()
+                    .filter(service -> matches(service.condition(), normalization))
+                    .toList()
+            ))
+            .toList();
+    }
+
+    private List<WorkstreamDefinition> toWorkstreamDefinitions(String subtypeName, List<EventCatalogEntry> entries) {
+        Map<String, List<EventCatalogEntry>> byWorkstream = entries.stream()
+            .collect(Collectors.groupingBy(EventCatalogEntry::workstreamSlug));
+        List<WorkstreamTemplate> templates = new ArrayList<>(SHARED_WORKSTREAMS);
+        templates.addAll(workstreamExtras(subtypeName));
+        return templates.stream()
+            .map(ws -> new WorkstreamDefinition(
+                ws.slug(), ws.displayName(), ws.description(),
+                ws.defaultOwnerRole(), ws.defaultPriority(),
+                byWorkstream.getOrDefault(ws.slug(), List.of()).stream()
+                    .map(CorporateEventCatalog::toServiceDefinition)
+                    .toList()
+            ))
+            .toList();
+    }
+
+    private static ServiceDefinition toServiceDefinition(EventCatalogEntry e) {
+        return new ServiceDefinition(
+            e.slug(), e.displayName(), e.category(),
+            e.defaultPriority(), e.defaultTiming(), e.defaultStatus(),
+            e.requiredPhase(), e.defaultOwnerRole(), e.riskIfMissing(),
+            e.dependsOnSlugs(), e.durationDays(), e.finishByOffsetDays(),
+            ENTRY_CONDITIONS.get(e.slug())
+        );
+    }
+
+    private static boolean matches(ServiceCondition condition, CorporateEventNormalization normalization) {
+        if (condition == null) return true;
+        return switch (condition) {
+            case MULTI_DAY -> isMultiDay(normalization);
+            case MENTIONS_TRANSPORT -> mentionsTransport(normalization);
+            case LARGE_AUDIENCE -> largeAudience(normalization);
+            case MENTIONS_CONTENT_CAPTURE -> mentionsContentCapture(normalization);
+            case MENTIONS_SPEAKERS -> mentionsSpeakers(normalization);
+            case MENTIONS_SUSTAINABILITY -> mentionsSustainability(normalization);
+        };
     }
 
     private static boolean isMultiDay(CorporateEventNormalization n) {
@@ -252,6 +286,19 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
         "Sustainability Officer", "ESG reporting commitments missed",
         List.of());
+
+    private static final List<EventCatalogEntry> CONDITIONAL_ENTRIES = List.of(
+        ACCOMMODATION, TRANSPORT, SECURITY, PHOTOGRAPHY, SPEAKER_MGMT, SUSTAINABILITY
+    );
+
+    private static final Map<String, ServiceCondition> ENTRY_CONDITIONS = Map.of(
+        "accommodation",           ServiceCondition.MULTI_DAY,
+        "transport-logistics",     ServiceCondition.MENTIONS_TRANSPORT,
+        "security",                ServiceCondition.LARGE_AUDIENCE,
+        "photography-videography", ServiceCondition.MENTIONS_CONTENT_CAPTURE,
+        "speaker-management",      ServiceCondition.MENTIONS_SPEAKERS,
+        "sustainability-reporting", ServiceCondition.MENTIONS_SUSTAINABILITY
+    );
 
     static {
         SHARED_WORKSTREAMS = List.of(

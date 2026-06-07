@@ -517,6 +517,16 @@ export interface PlanningIssue {
   readonly updatedAt: string;
 }
 
+export interface PlanningIssueEscalationStatus {
+  readonly escalationId: string;
+  readonly token: string;
+  readonly clientEmail: string | null;
+  readonly clientName: string | null;
+  readonly status: 'PENDING' | 'ANSWERED';
+  readonly expiresAt: string;
+  readonly expired: boolean;
+}
+
 export type PlanningIssueAnswerValueType =
   | 'BOOLEAN'
   | 'STRING'

@@ -1,8 +1,10 @@
 package org.i19n.eventorch.modules.event.application.extraction.catalog.corporate;
 
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.ServiceCondition;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamDefinition;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
@@ -26,8 +28,8 @@ class CorporateEventCatalogTest {
     }
 
     @Test
-    void baselineContainsEightSharedServices() {
-        List<EventCatalogEntry> entries = catalog.requiredServices("BOARD_MEETING");
+    void baselineContainsSharedServices() {
+        List<EventCatalogEntry> entries = services("BOARD_MEETING");
         Set<String> slugs = entries.stream().map(EventCatalogEntry::slug).collect(Collectors.toSet());
         assertTrue(slugs.contains("venue"));
         assertTrue(slugs.contains("catering"));
@@ -41,7 +43,7 @@ class CorporateEventCatalogTest {
 
     @Test
     void productLaunchAddsSixExtras() {
-        List<String> slugs = catalog.requiredServices("PRODUCT_LAUNCH")
+        List<String> slugs = services("PRODUCT_LAUNCH")
             .stream().map(EventCatalogEntry::slug).toList();
         assertTrue(slugs.contains("product-demo-station"));
         assertTrue(slugs.contains("reveal-film"));
@@ -49,64 +51,71 @@ class CorporateEventCatalogTest {
         assertTrue(slugs.contains("investor-briefings"));
         assertTrue(slugs.contains("lead-capture-pipeline"));
         assertTrue(slugs.contains("early-adopter-programme"));
-        assertEquals(8 + 6, slugs.size());
+        assertEquals(14 + 6 + 6, slugs.size());
     }
 
     @Test
     void boardMeetingAddsFourExtras() {
-        List<String> slugs = catalog.requiredServices("BOARD_MEETING")
+        List<String> slugs = services("BOARD_MEETING")
             .stream().map(EventCatalogEntry::slug).toList();
         assertTrue(slugs.contains("board-pack-distribution"));
         assertTrue(slugs.contains("minute-taking"));
         assertTrue(slugs.contains("confidentiality-controls"));
         assertTrue(slugs.contains("governance-documentation"));
-        assertEquals(8 + 4, slugs.size());
+        assertEquals(14 + 4 + 6, slugs.size());
     }
 
     @Test
     void tradeShowAddsSixExtras() {
-        List<String> slugs = catalog.requiredServices("TRADE_SHOW_EXPO")
+        List<String> slugs = services("TRADE_SHOW_EXPO")
             .stream().map(EventCatalogEntry::slug).toList();
         assertTrue(slugs.contains("exhibitor-management"));
         assertTrue(slugs.contains("floor-plan-design"));
-        assertEquals(8 + 6, slugs.size());
+        assertEquals(14 + 6 + 6, slugs.size());
     }
 
     @Test
-    void unknownSubtypeReturnsBaselineOnly() {
-        List<EventCatalogEntry> entries = catalog.requiredServices("UNKNOWN_SUBTYPE");
-        assertEquals(8, entries.size());
+    void unknownSubtypeReturnsSharedCatalog() {
+        List<EventCatalogEntry> entries = services("UNKNOWN_SUBTYPE");
+        assertEquals(20, entries.size());
+        assertEquals(6, catalog.workstreams("UNKNOWN_SUBTYPE").stream()
+            .flatMap(workstream -> workstream.services().stream())
+            .filter(service -> service.condition() != null)
+            .count());
     }
 
     @ParameterizedTest
     @CsvSource({
-        "CORPORATE_CONFERENCE, 12",
-        "LEADERSHIP_SUMMIT, 12",
-        "AWARDS_GALA, 13",
-        "ANNUAL_GENERAL_MEETING, 13",
-        "EXECUTIVE_RETREAT, 12",
-        "TRAINING_WORKSHOP, 13",
-        "SEMINAR, 11",
-        "NETWORKING_EVENT, 11",
-        "INVESTOR_EVENT, 13",
-        "PRESS_BRIEFING, 13",
-        "COMPANY_TOWN_HALL, 12",
-        "TEAM_OFFSITE, 12",
-        "CORPORATE_DINNER, 11",
-        "RECRUITMENT_EVENT, 13",
-        "CLIENT_APPRECIATION_EVENT, 12",
-        "INTERNAL_STRATEGY_SESSION, 12"
+        "CORPORATE_CONFERENCE, 18",
+        "LEADERSHIP_SUMMIT, 18",
+        "AWARDS_GALA, 19",
+        "ANNUAL_GENERAL_MEETING, 19",
+        "EXECUTIVE_RETREAT, 18",
+        "TRAINING_WORKSHOP, 19",
+        "SEMINAR, 17",
+        "NETWORKING_EVENT, 17",
+        "INVESTOR_EVENT, 19",
+        "PRESS_BRIEFING, 19",
+        "COMPANY_TOWN_HALL, 18",
+        "TEAM_OFFSITE, 18",
+        "CORPORATE_DINNER, 17",
+        "RECRUITMENT_EVENT, 19",
+        "CLIENT_APPRECIATION_EVENT, 18",
+        "INTERNAL_STRATEGY_SESSION, 18"
     })
     void subtypeHasCorrectServiceCount(String subtypeName, int expectedCount) {
-        List<EventCatalogEntry> entries = catalog.requiredServices(subtypeName);
-        assertEquals(expectedCount, entries.size(),
-            () -> subtypeName + " should have " + expectedCount + " services (8 baseline + extras)");
+        long unconditionalCount = catalog.workstreams(subtypeName).stream()
+            .flatMap(workstream -> workstream.services().stream())
+            .filter(service -> service.condition() == null)
+            .count();
+        assertEquals(expectedCount, unconditionalCount,
+            () -> subtypeName + " should have " + expectedCount + " services (14 baseline + extras)");
     }
 
     @Test
     void sharedWorkstreamsAlwaysReturned() {
-        List<String> slugs = catalog.requiredWorkstreams("BOARD_MEETING")
-            .stream().map(WorkstreamTemplate::slug).toList();
+        List<String> slugs = catalog.workstreams("BOARD_MEETING")
+            .stream().map(WorkstreamDefinition::slug).toList();
         assertTrue(slugs.contains("venue-and-space"));
         assertTrue(slugs.contains("programme-and-content"));
         assertTrue(slugs.contains("registration-and-delegates"));
@@ -123,8 +132,8 @@ class CorporateEventCatalogTest {
 
     @Test
     void productLaunchAddsTwoWorkstreams() {
-        List<String> slugs = catalog.requiredWorkstreams("PRODUCT_LAUNCH")
-            .stream().map(WorkstreamTemplate::slug).toList();
+        List<String> slugs = catalog.workstreams("PRODUCT_LAUNCH")
+            .stream().map(WorkstreamDefinition::slug).toList();
         assertTrue(slugs.contains("product-demo-messaging"));
         assertTrue(slugs.contains("media-pr"));
         assertEquals(11 + 2, slugs.size());
@@ -132,8 +141,39 @@ class CorporateEventCatalogTest {
 
     @Test
     void unknownSubtypeReturnsSharedWorkstreamsOnly() {
-        List<WorkstreamTemplate> entries = catalog.requiredWorkstreams("UNKNOWN_SUBTYPE");
+        List<WorkstreamDefinition> entries = catalog.workstreams("UNKNOWN_SUBTYPE");
         assertEquals(11, entries.size());
+    }
+
+    @Test
+    void servicesAreNestedUnderTheirOwningWorkstream() {
+        WorkstreamDefinition travel = catalog.workstreams("BOARD_MEETING").stream()
+            .filter(workstream -> workstream.slug().equals("travel-accommodation-transport"))
+            .findFirst()
+            .orElseThrow();
+
+        assertTrue(travel.services().stream()
+            .anyMatch(service -> service.slug().equals("accommodation")
+                && service.condition() == ServiceCondition.MULTI_DAY));
+        assertTrue(travel.services().stream()
+            .anyMatch(service -> service.slug().equals("transport-logistics")
+                && service.condition() == ServiceCondition.MENTIONS_TRANSPORT));
+    }
+
+    @Test
+    void unresolvedConditionsAreExcludedFromGeneratedPlan() {
+        List<EventCatalogEntry> entries = resolvedServices("UNKNOWN_SUBTYPE", null);
+
+        assertEquals(14, entries.size());
+        assertTrue(entries.stream().noneMatch(entry ->
+            Set.of(
+                "accommodation",
+                "transport-logistics",
+                "security",
+                "photography-videography",
+                "speaker-management",
+                "sustainability-reporting"
+            ).contains(entry.slug())));
     }
 
     @Test
@@ -181,33 +221,40 @@ class CorporateEventCatalogTest {
     @Test
     void accommodationAddedForMultiDayEvent() {
         CorporateEventNormalization n = normalizationWithDates(List.of("2026-09-18", "2026-09-19"));
-        List<EventCatalogEntry> result = catalog.applyConditionals(
-            catalog.requiredServices("PRODUCT_LAUNCH"), n);
+        List<EventCatalogEntry> result = resolvedServices("PRODUCT_LAUNCH", n);
         assertTrue(result.stream().anyMatch(e -> e.slug().equals("accommodation")));
     }
 
     @Test
     void accommodationNotAddedForSameDayEvent() {
         CorporateEventNormalization n = normalizationWithDates(List.of("2026-09-18"));
-        List<EventCatalogEntry> result = catalog.applyConditionals(
-            catalog.requiredServices("PRODUCT_LAUNCH"), n);
+        List<EventCatalogEntry> result = resolvedServices("PRODUCT_LAUNCH", n);
         assertTrue(result.stream().noneMatch(e -> e.slug().equals("accommodation")));
     }
 
     @Test
     void securityAddedForLargeAudience() {
         CorporateEventNormalization n = normalizationWithAttendance(450);
-        List<EventCatalogEntry> result = catalog.applyConditionals(
-            catalog.requiredServices("CORPORATE_CONFERENCE"), n);
+        List<EventCatalogEntry> result = resolvedServices("CORPORATE_CONFERENCE", n);
         assertTrue(result.stream().anyMatch(e -> e.slug().equals("security")));
     }
 
     @Test
     void photographyAddedWhenBriefMentionsContentCapture() {
         CorporateEventNormalization n = normalizationWithQuestion("content capture");
-        List<EventCatalogEntry> result = catalog.applyConditionals(
-            catalog.requiredServices("PRODUCT_LAUNCH"), n);
+        List<EventCatalogEntry> result = resolvedServices("PRODUCT_LAUNCH", n);
         assertTrue(result.stream().anyMatch(e -> e.slug().equals("photography-videography")));
+    }
+
+    private List<EventCatalogEntry> services(String subtypeName) {
+        return EventPlanningCatalog.toEntries(catalog.workstreams(subtypeName));
+    }
+
+    private List<EventCatalogEntry> resolvedServices(
+        String subtypeName, CorporateEventNormalization normalization
+    ) {
+        return EventPlanningCatalog.toEntries(
+            catalog.resolvedWorkstreams(subtypeName, normalization));
     }
 
     private CorporateEventNormalization normalizationWithDates(List<String> dates) {

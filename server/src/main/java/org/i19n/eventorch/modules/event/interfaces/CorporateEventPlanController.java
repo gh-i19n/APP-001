@@ -21,9 +21,12 @@ import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewLinkResponse
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewStatusResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
+import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.EscalateMissingFieldRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
@@ -56,6 +59,7 @@ public class CorporateEventPlanController {
     private final BigIdeaExportService bigIdeaExportService;
     private final BigIdeaReviewService bigIdeaReviewService;
     private final EventService eventService;
+    private final PlanningIssueEscalationService escalationService;
     private final PlanObjectiveRepository objectiveRepository;
     private final CorporateEventPlanRepository planRepository;
     private final org.i19n.eventorch.shared.infrastructure.TenantContext tenantContext;
@@ -393,6 +397,26 @@ public class CorporateEventPlanController {
             .toList();
         return ResponseEntity.ok(ApiResponse.success(
             new BigIdeaReviewStatusResponse(tokens.getFirst().getBatchId(), recipients)));
+    }
+
+    // ---- missing field escalation ----
+
+    @Operation(summary = "Escalate a missing field to the client via email")
+    @PostMapping("/{planId}/missing-fields/{fieldId}/escalate")
+    public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> escalateMissingField(
+        @PathVariable UUID planId,
+        @PathVariable UUID fieldId,
+        @RequestBody EscalateMissingFieldRequest request
+    ) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        var status = escalationService.escalateMissingField(
+            plan.getEventId(), planId, fieldId,
+            tenantContext.getUserId(),
+            request.clientEmail(), request.clientName(),
+            request.answerSchemaJson()
+        );
+        return ResponseEntity.ok(ApiResponse.success(status));
     }
 
     // ---- plan objectives ----

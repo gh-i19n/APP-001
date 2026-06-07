@@ -14,11 +14,10 @@ class EventPlanningCatalogRegistryTest {
 
     private final EventPlanningCatalog corporate = new EventPlanningCatalog() {
         @Override public EventType eventType() { return EventType.CORPORATE_EVENT; }
-        @Override public List<EventCatalogEntry> requiredServices(String s) { return List.of(); }
-        @Override public List<WorkstreamTemplate> requiredWorkstreams(String s) { return List.of(); }
+        @Override public List<WorkstreamDefinition> workstreams(String s) { return List.of(); }
+        @Override public List<WorkstreamDefinition> resolvedWorkstreams(
+            String s, CorporateEventNormalization n) { return List.of(); }
         @Override public List<RiskTemplate> defaultRisks(String s) { return List.of(); }
-        @Override public List<EventCatalogEntry> applyConditionals(
-            List<EventCatalogEntry> base, CorporateEventNormalization n) { return base; }
     };
 
     @Test

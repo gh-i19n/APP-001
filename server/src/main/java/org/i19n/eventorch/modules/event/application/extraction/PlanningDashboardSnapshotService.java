@@ -238,7 +238,7 @@ public class PlanningDashboardSnapshotService {
         try {
             EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
             String subtype = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-            return catalog.requiredServices(subtype).stream()
+            return EventPlanningCatalog.toEntries(catalog.workstreams(subtype)).stream()
                 .collect(Collectors.toMap(EventCatalogEntry::slug, entry -> entry, (a, b) -> a));
         } catch (RuntimeException ignored) {
             return Map.of();

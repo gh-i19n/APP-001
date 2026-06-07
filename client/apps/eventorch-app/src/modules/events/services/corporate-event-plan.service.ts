@@ -10,6 +10,7 @@ import type {
   MissingFieldDetectionResult,
   ObjectiveDto,
   PlanningIssue,
+  PlanningIssueEscalationStatus,
   PlanningDashboardSnapshot,
   PlanningPlanGeneration,
   ResolvePlanningIssueResult,
@@ -405,6 +406,44 @@ export class CorporateEventPlanService {
   async updateAudience(planId: string, dto: AudienceDto): Promise<AudienceDto> {
     const response = await this.http.patch<ApiResponse<AudienceDto>>(`/api/v1/planning/plans/${planId}/audience`, dto);
     return unwrap(response?.data, "Unable to save audience profile.");
+  }
+
+  async escalatePlanningIssue(
+    eventId: string,
+    issueId: string,
+    clientEmail: string,
+    clientName: string,
+  ): Promise<PlanningIssueEscalationStatus> {
+    const response = await this.http.post<ApiResponse<PlanningIssueEscalationStatus>>(
+      `/api/v1/events/${eventId}/planning-issues/${issueId}/escalate`,
+      { clientEmail, clientName },
+    );
+    return unwrap(response?.data, "Unable to escalate issue.");
+  }
+
+  async escalateMissingField(
+    planId: string,
+    fieldId: string,
+    clientEmail: string,
+    clientName: string,
+    answerSchemaJson?: string | null,
+  ): Promise<PlanningIssueEscalationStatus> {
+    const response = await this.http.post<ApiResponse<PlanningIssueEscalationStatus>>(
+      `/api/v1/planning/plans/${planId}/missing-fields/${fieldId}/escalate`,
+      { clientEmail, clientName, answerSchemaJson },
+    );
+    return unwrap(response?.data, "Unable to escalate missing field.");
+  }
+
+  async getIssueEscalationStatus(
+    eventId: string,
+    issueId: string,
+  ): Promise<PlanningIssueEscalationStatus | null> {
+    const response = await this.http.get<ApiResponse<PlanningIssueEscalationStatus | null>>(
+      `/api/v1/events/${eventId}/planning-issues/${issueId}/escalation-status`,
+    );
+    if (response?.data?.status === "success") return response.data.data ?? null;
+    return null;
   }
 }
 

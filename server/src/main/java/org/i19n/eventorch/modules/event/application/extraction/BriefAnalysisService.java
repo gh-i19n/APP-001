@@ -71,7 +71,8 @@ public class BriefAnalysisService {
     public void updateField(UUID planId, String fieldPath, String resolvedValue) {
         missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId).stream()
             .filter(f -> f.getFieldPath().equals(fieldPath)
-                && f.getStatus() == MissingField.MissingFieldStatus.OPEN)
+                && f.getStatus() != MissingField.MissingFieldStatus.RESOLVED
+                && f.getStatus() != MissingField.MissingFieldStatus.DISMISSED)
             .findFirst()
             .ifPresent(f -> {
                 f.setResolvedValue(resolvedValue);

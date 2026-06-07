@@ -8,7 +8,8 @@ import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlan
 import org.i19n.eventorch.modules.event.application.extraction.catalog.ProgressCalculator;
 import org.i19n.eventorch.modules.event.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamTemplate;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.ServiceDefinition;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamDefinition;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
@@ -74,8 +75,8 @@ public class CorporatePlanGenerationService {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null
             ? plan.getPrimarySubtype().name() : null;
-        List<EventCatalogEntry> baseline = catalog.applyConditionals(
-            catalog.requiredServices(subtypeName), normalization);
+        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
+            catalog.resolvedWorkstreams(subtypeName, normalization));
 
         // Deterministic generation: plan structure (workstreams, services, dependencies,
         // risks) comes entirely from the corporate catalog. AI is used only upstream for
@@ -176,8 +177,9 @@ public class CorporatePlanGenerationService {
 
         // ── Catalog entries for this workstream ─────────────────────────────────────────
         var catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
-        var catalogEntries = catalog.requiredServices(subtypeName).stream()
-            .filter(e -> catalogSlug.equals(e.workstreamSlug()))
+        var catalogEntries = catalog.workstreams(subtypeName).stream()
+            .filter(workstream -> catalogSlug.equals(workstream.slug()))
+            .flatMap(workstream -> EventPlanningCatalog.toEntries(List.of(workstream)).stream())
             .toList();
 
         Set<String> catalogSlugs = catalogEntries.stream()
@@ -261,26 +263,31 @@ public class CorporatePlanGenerationService {
             return serviceRequirementRepository.save(sr);
         }
 
-        EventCatalogEntry entry = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
-            .requiredServices(subtypeName).stream()
-            .filter(e -> serviceSlug.equals(e.slug()) && catalogSlug.equals(e.workstreamSlug()))
+        WorkstreamDefinition catalogWorkstream = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
+            .workstreams(subtypeName).stream()
+            .filter(workstream -> catalogSlug.equals(workstream.slug()))
             .findFirst()
             .orElseThrow(() -> new IllegalArgumentException(
-                "Catalog entry not found: " + serviceSlug + " in workstream " + catalogSlug));
+                "Catalog workstream not found: " + catalogSlug));
+        ServiceDefinition service = catalogWorkstream.services().stream()
+            .filter(candidate -> serviceSlug.equals(candidate.slug()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Catalog service not found: " + serviceSlug + " in workstream " + catalogSlug));
 
         ServiceRequirement sr = new ServiceRequirement();
         sr.setId(UUID.randomUUID());
         sr.setPlanId(planId);
-        sr.setServiceName(entry.displayName());
-        sr.setServiceCode(entry.slug());
-        sr.setCategory(entry.category().name());
+        sr.setServiceName(service.displayName());
+        sr.setServiceCode(service.slug());
+        sr.setCategory(service.category().name());
         sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
-        sr.setPriority(entry.defaultPriority());
-        sr.setRequiredPhase(entry.requiredPhase());
-        sr.setTiming(entry.defaultTiming());
+        sr.setPriority(service.defaultPriority());
+        sr.setRequiredPhase(service.requiredPhase());
+        sr.setTiming(service.defaultTiming());
         sr.setWorkstreamId(workstreamSlug);
-        sr.setSuggestedOwnerRole(entry.defaultOwnerRole());
-        sr.setRiskIfMissing(entry.riskIfMissing());
+        sr.setSuggestedOwnerRole(service.defaultOwnerRole());
+        sr.setRiskIfMissing(service.riskIfMissing());
         sr.setActive(true);
         sr.setCreatedAt(Instant.now());
         sr.setUpdatedAt(Instant.now());
@@ -710,12 +717,12 @@ public class CorporatePlanGenerationService {
     ) {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-        List<EventCatalogEntry> baseline = catalog.applyConditionals(
-            catalog.requiredServices(subtypeName), normalization);
-        List<WorkstreamTemplate> workstreamTemplates = catalog.requiredWorkstreams(subtypeName);
+        List<WorkstreamDefinition> catalogWorkstreams =
+            catalog.resolvedWorkstreams(subtypeName, normalization);
+        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams = workstreamTemplates.stream()
+        List<PlanningPlanGeneration.WorkstreamDef> workstreams = catalogWorkstreams.stream()
             .map(w -> new PlanningPlanGeneration.WorkstreamDef(
                 w.slug(), w.displayName(), w.description(),
                 w.defaultOwnerRole(), w.defaultPriority().name(),

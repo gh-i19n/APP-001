@@ -60,8 +60,9 @@ public class PlanningIssueResolutionService {
             throw new IllegalArgumentException("Issue does not belong to this event.");
         }
         if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.OPEN
-            && issue.getStatus() != PlanningIssue.PlanningIssueStatus.REOPENED) {
-            throw new IllegalArgumentException("Issue is not open. Current status: " + issue.getStatus());
+            && issue.getStatus() != PlanningIssue.PlanningIssueStatus.REOPENED
+            && issue.getStatus() != PlanningIssue.PlanningIssueStatus.ESCALATED) {
+            throw new IllegalArgumentException("Issue is not in a resolvable state. Current status: " + issue.getStatus());
         }
 
         ensureSchema(issue);

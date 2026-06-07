@@ -4,11 +4,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.planning.PlanningIssueResolutionService;
+import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
+import org.i19n.eventorch.modules.event.interfaces.dto.EscalateIssueRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanPatchResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResolutionResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.ResolveIssueRequest;
 import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,7 +30,9 @@ import java.util.UUID;
 public class PlanningIssueController {
 
     private final PlanningIssueResolutionService resolutionService;
+    private final PlanningIssueEscalationService escalationService;
     private final EventService eventService;
+    private final TenantContext tenantContext;
 
     @GetMapping
     @Operation(summary = "List all planning issues for an event")
@@ -81,5 +87,28 @@ public class PlanningIssueController {
     ) {
         UUID id = eventService.findEventByIdOrSlug(eventId).getId();
         return ResponseEntity.ok(ApiResponse.success(resolutionService.reopenIssue(id, issueId)));
+    }
+
+    @PostMapping("/{issueId}/escalate")
+    @Operation(summary = "Escalate a planning issue to a client contact via email")
+    public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> escalateIssue(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId,
+        @RequestBody EscalateIssueRequest request
+    ) {
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        var status = escalationService.escalate(
+            id, issueId, tenantContext.getUserId(), request.clientEmail(), request.clientName()
+        );
+        return ResponseEntity.ok(ApiResponse.success(status));
+    }
+
+    @GetMapping("/{issueId}/escalation-status")
+    @Operation(summary = "Get the latest escalation status for a planning issue")
+    public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> getEscalationStatus(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(escalationService.getLatestEscalation(issueId)));
     }
 }

@@ -1,0 +1,269 @@
+{
+  "event": {
+    "id": "event-uuid",
+    "slug": "lumora-product-launch",
+    "eventCode": "EVT-001",
+    "name": "Lumora Product Launch",
+    "eventType": "CORPORATE_EVENT",
+    "corporateClient": "Lumora Technologies",
+    "leadPlannerId": "user-uuid",
+    "leadPlannerName": "Jane Planner",
+    "planningTeam": [],
+    "clientContacts": [],
+    "planningDeadline": "2026-08-15",
+    "planningCurrency": "USD",
+    "startDate": "2026-09-18",
+    "endDate": "2026-09-19",
+    "timezone": "Africa/Lagos",
+    "venueName": "Convention Centre",
+    "venueAddress": "Lagos, Nigeria",
+    "attendeeCount": 450
+  },
+  "plan": {
+    "id": "plan-uuid",
+    "eventId": "event-uuid",
+    "category": "CORPORATE_EVENT",
+    "primarySubtype": "PRODUCT_LAUNCH",
+    "secondarySubtypes": [
+      "PRESS_BRIEFING"
+    ],
+    "classificationConfidence": 0.96,
+    "classificationReason": "The event launches a new corporate product.",
+    "status": "DRAFT",
+    "eventSummary": "Launch event for Lumora's new product.",
+    "audienceProfile": "Executives, media, investors and prospective customers",
+    "planningBudget": 250000,
+    "planningReadinessScore": 75,
+    "coordinationReadinessScore": 40,
+    "executionReadinessScore": 20,
+    "approvedAt": null
+  },
+  "normalization": {
+    "eventIdentity": {
+      "eventName": "Lumora Product Launch",
+      "organizationName": "Lumora Technologies",
+      "dates": [
+        "2026-09-18",
+        "2026-09-19"
+      ],
+      "duration": "2 days",
+      "eventType": "CORPORATE_EVENT",
+      "timezone": "Africa/Lagos"
+    },
+    "objectives": {
+      "primaryObjective": "Launch the new product",
+      "successMeasures": [
+        "Generate 100 qualified leads",
+        "Secure 30 media mentions"
+      ]
+    },
+    "audience": {
+      "expectedAttendance": 450,
+      "profile": "Corporate decision makers",
+      "segments": [
+        "Executives",
+        "Media",
+        "Investors"
+      ]
+    }
+  },
+  "objectives": [
+    {
+      "id": "objective-uuid",
+      "title": "Generate qualified leads",
+      "description": "Capture at least 100 qualified leads",
+      "priority": "HIGH",
+      "status": "ACTIVE"
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "workstream-uuid",
+      "planId": "plan-uuid",
+      "workstreamCode": "venue-and-space",
+      "name": "Venue & Space Planning",
+      "description": "Venue selection, layout and operational planning",
+      "ownerRole": "Venue Manager",
+      "priority": "HIGH",
+      "services": [
+        {
+          "id": "service-uuid",
+          "planId": "plan-uuid",
+          "serviceCode": "venue",
+          "serviceName": "Venue",
+          "category": "VENUE_AND_FACILITIES",
+          "status": "REQUIRED",
+          "requiredPhase": "PLANNING",
+          "priority": "HIGH",
+          "timing": "PRE_EVENT",
+          "workstreamId": "venue-and-space",
+          "description": "Source and contract the event venue",
+          "source": {
+            "type": "CATALOG"
+          },
+          "owner": {
+            "role": "Venue Manager",
+            "userId": null
+          },
+          "provider": {
+            "type": "EXTERNAL",
+            "providerId": null
+          },
+          "scope": {},
+          "requirements": [
+          ],
+          "deliverables": [
+          ],
+          "timingDetails": {},
+          "serviceDependencies": {
+            "dependsOn": []
+          },
+          "constraints": [
+          ],
+          "riskIds": [
+          ],
+          "budgetLineIds": [
+          ],
+          "programmeItemIds": [
+          ],
+          "missingFieldIds": [
+          ],
+          "coordinationRules": [
+          ],
+          "readiness": {},
+          "lifecycle": {},
+          "validationWarnings": [
+          ],
+          "riskIfMissing": "Event cannot proceed without a venue",
+          "suggestedOwnerRole": "Venue Manager",
+          "active": true
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "dependency-uuid",
+      "dependencyCode": "DEP-001",
+      "fromType": "SERVICE",
+      "fromId": "venue-service-uuid",
+      "toType": "SERVICE",
+      "toId": "catering-service-uuid",
+      "dependencyType": "FINISH_TO_START",
+      "isBlocking": true,
+      "critical": true,
+      "reason": "Venue must be confirmed before catering is contracted",
+      "phase": "PLANNING"
+    }
+  ],
+  "risks": [
+    {
+      "id": "risk-uuid",
+      "riskCode": "RISK-001",
+      "risk": "Venue unavailable on required dates",
+      "likelihood": "MEDIUM",
+      "impact": "HIGH",
+      "mitigation": "Hold a backup venue",
+      "linkedServiceIds": [
+        "venue-service-uuid"
+      ],
+      "phase": "PLANNING"
+    }
+  ],
+  "budgetStructure": {
+    "currency": "USD",
+    "totalBudget": 250000,
+    "contingencyPercentage": 10,
+    "lines": [
+      {
+        "id": "budget-line-uuid",
+        "category": "VENUE",
+        "description": "Venue hire",
+        "estimatedAmount": 50000,
+        "actualAmount": null
+      }
+    ]
+  },
+  "programmeStructure": {
+    "items": [
+      {
+        "id": "programme-item-uuid",
+        "title": "Product reveal",
+        "type": "SESSION",
+        "startTime": "2026-09-18T10:00:00",
+        "endTime": "2026-09-18T11:00:00",
+        "linkedServiceIds": [
+          "av-production-service-uuid"
+        ]
+      }
+    ]
+  },
+  "stakeholders": [
+    {
+      "id": "stakeholder-uuid",
+      "name": "Chief Marketing Officer",
+      "role": "Executive sponsor",
+      "organization": "Lumora Technologies",
+      "influence": "HIGH",
+      "interest": "HIGH"
+    }
+  ],
+  "communications": {
+    "audiences": [],
+    "channels": [],
+    "messages": [],
+    "schedule": []
+  },
+  "sustainability": {
+    "objectives": [],
+    "requirements": [],
+    "reportingCommitments": []
+  },
+  "missingFields": [
+    {
+      "id": "missing-field-uuid",
+      "fieldPath": "venue.address",
+      "label": "Venue address",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "resolvedValue": null
+    }
+  ],
+  "planningIssues": [
+    {
+      "id": "issue-uuid",
+      "issueCode": "ISSUE-001",
+      "title": "Venue capacity not confirmed",
+      "status": "OPEN",
+      "severity": "HIGH",
+      "answerSchema": {},
+      "resolution": null
+    }
+  ],
+  "readiness": {
+    "planning": {
+      "score": 75,
+      "status": "READY_WITH_MINOR_GAPS",
+      "missingCriticalFields": []
+    },
+    "coordination": {
+      "score": 40,
+      "status": "PARTIALLY_READY",
+      "missingCriticalFields": []
+    },
+    "execution": {
+      "score": 20,
+      "status": "NOT_READY",
+      "missingCriticalFields": []
+    }
+  },
+  "bigIdea": {
+    "status": "DRAFT",
+    "concept": {},
+    "audienceTransformation": {},
+    "experiencePrinciples": [
+    ],
+    "visualDirection": {},
+    "applicationGuide": {}
+  }
+}

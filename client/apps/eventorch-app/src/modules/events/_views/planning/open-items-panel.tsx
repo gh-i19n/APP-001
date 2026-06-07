@@ -20,9 +20,11 @@ export type { OpenItem } from './resolution-engine-types';
 export function ResolutionEngine({
   items,
   saving,
+  clientContactsJson,
   onResolveField,
   onResolveIssue,
   onAddService,
+  onEscalateIssue,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>('ALL');
   const [resolvedOverrides, setResolvedOverrides] = useState<
@@ -121,9 +123,11 @@ export function ResolutionEngine({
               key={item.id}
               item={item}
               saving={saving}
+              clientContactsJson={clientContactsJson}
               onResolveField={onResolveField}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
+              onEscalateIssue={onEscalateIssue}
               onResolved={markResolved}
             />
           ))}

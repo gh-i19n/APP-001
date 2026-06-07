@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.corporate.CorporateEventCatalog;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
@@ -50,13 +51,13 @@ class CorporatePlanGenerationE2eTest {
             "CORPORATE_EVENT", "PRODUCT_LAUNCH", List.of(),
             BigDecimal.ONE, "Product launch", true, null);
 
-        List<String> baselineSlugs = catalog.applyConditionals(
-                catalog.requiredServices("PRODUCT_LAUNCH"), normalization)
+        List<String> baselineSlugs = EventPlanningCatalog.toEntries(
+                catalog.resolvedWorkstreams("PRODUCT_LAUNCH", normalization))
             .stream().map(e -> e.slug()).toList();
 
-        // 8 baseline + 6 PRODUCT_LAUNCH extras + photography (content capture) + speaker-management (keynote)
-        assertTrue(baselineSlugs.size() >= 16,
-            "expected at least 16 services, got " + baselineSlugs.size() + ": " + baselineSlugs);
+        // 14 baseline + 6 PRODUCT_LAUNCH extras + photography (content capture) + speaker-management (keynote)
+        assertTrue(baselineSlugs.size() >= 22,
+            "expected at least 22 services, got " + baselineSlugs.size() + ": " + baselineSlugs);
         assertTrue(baselineSlugs.contains("photography-videography"));
         assertTrue(baselineSlugs.contains("speaker-management"));
         assertTrue(baselineSlugs.contains("product-demo-station"));
@@ -78,12 +79,12 @@ class CorporatePlanGenerationE2eTest {
             List.of(), List.of(), List.of("keynote", "content capture"), List.of(), BigDecimal.ONE);
 
         String subtype = "CORPORATE_CONFERENCE";
-        List<EventCatalogEntry> baseline = catalog.applyConditionals(
-            catalog.requiredServices(subtype), normalization);
+        var catalogWorkstreams = catalog.resolvedWorkstreams(subtype, normalization);
+        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
 
         // Mirror deterministicPlanGeneration: workstreams + services straight from the catalog.
         List<PlanningPlanGeneration.WorkstreamDef> workstreams =
-            catalog.requiredWorkstreams(subtype).stream()
+            catalogWorkstreams.stream()
                 .map(w -> new PlanningPlanGeneration.WorkstreamDef(
                     w.slug(), w.displayName(), w.description(), w.defaultOwnerRole(),
                     w.defaultPriority().name(), List.of(), List.of()))

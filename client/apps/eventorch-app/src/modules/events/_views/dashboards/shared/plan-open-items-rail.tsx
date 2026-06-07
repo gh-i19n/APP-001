@@ -3,14 +3,19 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ResolutionEngine, type OpenItem } from '../../planning/open-items-panel';
-import { AddServiceForm } from '../../planning/add-service-form';
 import type { WorkstreamOption } from '../../planning/service-edit-form';
+import { WorkstreamServicesModal } from './workstream-services-modal';
+import { CreateServiceModal } from './create-service-modal';
 import {
-  useCreateServiceRequirementMutation,
+  useAddCatalogServiceMutation,
+  useEscalateMissingFieldMutation,
+  useEscalatePlanningIssueMutation,
   usePlanningIssues,
   usePlanningDashboardSnapshotByEvent,
+  useRemoveCatalogServiceMutation,
   useResolveMissingFieldMutation,
   useResolvePlanningIssueMutation,
+  useWorkstreamCatalog,
 } from '../../../hooks/use-corporate-plan';
 import { buildPlanningIssueAnswer, isApprovedPlanStatus } from '../plan-dashboard-helpers';
 import { BigIdeaSidebarCard } from '../../planning/big-idea-section';
@@ -57,14 +62,31 @@ function OpenItemsContent() {
   const issuesQuery = usePlanningIssues(eventId);
   const resolveField = useResolveMissingFieldMutation(planId, eventId);
   const resolveIssue = useResolvePlanningIssueMutation(eventId);
-  const createService = useCreateServiceRequirementMutation(planId, eventId);
+  const escalateIssue = useEscalatePlanningIssueMutation(eventId);
+  const escalateMissingField = useEscalateMissingFieldMutation(planId, eventId);
 
-  const [addTarget, setAddTarget] = useState<string | null>(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createDefaultWorkstream, setCreateDefaultWorkstream] = useState<string | null>(null);
+  const [catalogTarget, setCatalogTarget] = useState<{ readonly slug: string; readonly name: string } | null>(null);
+  const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
+
+  const catalogQuery = useWorkstreamCatalog(
+    catalogTarget ? planId : undefined,
+    catalogTarget?.slug ?? undefined,
+  );
+  const addCatalogService = useAddCatalogServiceMutation(planId, catalogTarget?.slug, eventId);
+  const removeCatalogService = useRemoveCatalogServiceMutation(planId, catalogTarget?.slug, eventId);
+
+  function handleToggleService(serviceSlug: string, currentlyActive: boolean) {
+    setTogglingSlug(serviceSlug);
+    const mutation = currentlyActive ? removeCatalogService : addCatalogService;
+    mutation.mutate(serviceSlug, { onSettled: () => setTogglingSlug(null) });
+  }
 
   const workstreams = snapshotQuery.data?.workstreams ?? [];
-  const workstreamOptions: WorkstreamOption[] = workstreams.map((workstream) => ({
-    id: workstream.code ?? workstream.id,
-    label: workstream.name,
+  const workstreamOptions: WorkstreamOption[] = workstreams.map((ws) => ({
+    id: ws.code ?? ws.id,
+    label: ws.name,
   }));
 
   if (approved) {
@@ -120,38 +142,10 @@ function OpenItemsContent() {
 
   return (
     <div className="flex flex-col gap-3">
-      {addTarget !== null ? (
-        <div className="bg-eo-card border border-rule rounded-lg px-4 py-3">
-          <h4 className="text-xs font-semibold text-ink m-0 mb-3">Add service</h4>
-          <AddServiceForm
-            workstreams={workstreamOptions}
-            defaultWorkstreamId={addTarget}
-            saving={createService.isPending}
-            onCancel={() => setAddTarget(null)}
-            onSubmit={(values) =>
-              createService.mutate(
-                {
-                  serviceName: values.serviceName,
-                  workstreamId: values.workstreamId,
-                  priority: values.priority,
-                  category: values.category,
-                  timing: values.timing,
-                  description: values.description,
-                  ownerRole: values.ownerRole,
-                },
-                { onSuccess: () => setAddTarget(null) },
-              )
-            }
-          />
-        </div>
-      ) : null}
       <ResolutionEngine
         items={openItems}
-        saving={
-          resolveField.isPending ||
-          resolveIssue.isPending ||
-          createService.isPending
-        }
+        clientContactsJson={snapshotQuery.data?.overview.clientContactsJson}
+        saving={resolveField.isPending || resolveIssue.isPending}
         onResolveField={(input) => resolveField.mutateAsync(input)}
         onResolveIssue={(input) =>
           resolveIssue.mutateAsync({
@@ -159,7 +153,46 @@ function OpenItemsContent() {
             answer: buildPlanningIssueAnswer(input.answer),
           })
         }
-        onAddService={(input) => setAddTarget(input.workstreamId)}
+        onAddService={(input) => {
+          const ws = workstreams.find((w) => (w.code ?? w.id) === input.workstreamId);
+          setCatalogTarget({ slug: input.workstreamId, name: ws?.name ?? 'Add services' });
+        }}
+        onEscalateIssue={(input) =>
+          input.kind === 'missing-field'
+            ? escalateMissingField.mutateAsync({
+                fieldId: input.issueId,
+                clientEmail: input.clientEmail,
+                clientName: input.clientName,
+                answerSchemaJson: input.answerSchemaJson,
+              })
+            : escalateIssue.mutateAsync({
+                issueId: input.issueId,
+                clientEmail: input.clientEmail,
+                clientName: input.clientName,
+              })
+        }
+      />
+      <WorkstreamServicesModal
+        open={catalogTarget !== null}
+        onOpenChange={(open) => { if (!open) setCatalogTarget(null); }}
+        workstreamName={catalogTarget?.name ?? ''}
+        services={catalogQuery.data?.services ?? []}
+        isLoading={catalogQuery.isLoading}
+        togglingSlug={togglingSlug}
+        onToggle={handleToggleService}
+        onCreateService={() => {
+          setCreateDefaultWorkstream(catalogTarget?.slug ?? null);
+          setCatalogTarget(null);
+          setCreateModalOpen(true);
+        }}
+      />
+      <CreateServiceModal
+        open={createModalOpen}
+        onOpenChange={setCreateModalOpen}
+        planId={planId}
+        eventId={eventId}
+        defaultWorkstreamId={createDefaultWorkstream}
+        workstreams={workstreamOptions}
       />
     </div>
   );

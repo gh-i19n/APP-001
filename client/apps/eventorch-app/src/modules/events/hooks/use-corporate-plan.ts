@@ -442,3 +442,57 @@ export function useSaveObjectivesMutation(planId: string, eventId?: string) {
     },
   );
 }
+
+export function useEscalatePlanningIssueMutation(eventId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (
+      service,
+      vars: { issueId: string; clientEmail: string; clientName: string },
+    ) => service.escalatePlanningIssue(eventId!, vars.issueId, vars.clientEmail, vars.clientName),
+    {
+      onSuccess: (_, vars) => {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeyRegistry.corporate.issueEscalation(vars.issueId),
+        });
+        if (eventId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.planningIssues(eventId),
+          });
+        }
+      },
+    },
+  );
+}
+
+export function useEscalateMissingFieldMutation(planId?: string, eventId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (
+      service,
+      vars: { fieldId: string; clientEmail: string; clientName: string; answerSchemaJson?: string | null },
+    ) => service.escalateMissingField(planId!, vars.fieldId, vars.clientEmail, vars.clientName, vars.answerSchemaJson),
+    {
+      onSuccess: () => {
+        if (planId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.missingFields(planId),
+          });
+        }
+        if (eventId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+          });
+        }
+      },
+    },
+  );
+}
+
+export function useIssueEscalationStatus(eventId?: string, issueId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.issueEscalation(issueId ?? 'none'),
+    (service) => service.getIssueEscalationStatus(eventId!, issueId!),
+    { enabled: !!eventId && !!issueId, staleTime: 30_000 },
+  );
+}

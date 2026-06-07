@@ -86,3 +86,49 @@ Frontend: schemas.ts (zod), form-schemas.ts (4 new form fields), orchestration.t
   rejected, and CORS exposes `Content-Disposition` for generated filenames.
 - Backend compilation, frontend typecheck/ESLint, and production Next.js build
   pass for the download flow.
+
+## Active work: Planning issue escalation
+
+- Escalate any open item (planning issue or missing field) to a client contact
+  via email. Client receives a tokenised link; answers are submitted on a public
+  page and auto-applied to the plan.
+
+## Outcome ✅
+
+- Migrations V49–V53: `planning_issue_escalations` table + ESCALATED status for
+  issues and missing fields.
+- `PlanningIssueEscalation` entity; `PlanningIssueEscalationRepository`.
+- `PlanningIssueEscalationService` — escalate issue/missing-field, submit
+  answer, get public data, get latest escalation status.
+- `PlanningIssueEscalationEmailService` — HTML email with 30-day tokenised link.
+- `PlanningIssueEscalationPublicController` at `/api/v1/public/escalations/**`
+  (covered by existing permitAll).
+- `PlanningIssueController` — `POST /{issueId}/escalate`,
+  `GET /{issueId}/escalation-status`.
+- `CorporateEventPlanController` — `POST /{planId}/missing-fields/{fieldId}/escalate`.
+- Frontend: service methods, hooks (`useEscalatePlanningIssueMutation`,
+  `useEscalateMissingFieldMutation`, `useIssueEscalationStatus`), query keys.
+- `ResolutionItemCard` — escalate mode with client contact selector, resend.
+- `PlanOpenItemsRail` — wired to both escalation mutations.
+- `app/review/planning-issue/[token]/page.tsx` — public answer page with
+  schema-driven field, expired/answered/done states.
+- Fixed: `isResolvedItem` now excludes `ESCALATED` so escalated items render
+  the "Awaiting client response" card instead of the resolved strikethrough.
+- Frontend typecheck: clean.
+
+## Active work: Event type catalog hierarchy
+
+## Outcome ✅
+
+- Replaced separate flat workstream/service catalog APIs with nested
+  `WorkstreamDefinition` and `ServiceDefinition` records.
+- Added explicit `ServiceCondition` metadata for the six conditional corporate
+  services.
+- `workstreams()` now returns the full browsable catalog; `resolvedWorkstreams()`
+  filters conditional services against brief normalization for plan generation.
+- Migrated plan generation, service catalog browsing/addition, dashboard
+  snapshots, registry tests, and generation tests off the old flat APIs.
+- Focused catalog/generation suite passes (42 tests), backend production
+  compilation passes, and the frontend production build passes.
+- The full backend test task remains blocked by existing stale tests importing
+  the removed `PlanningBrief` and `PlanningBriefRepository` types.

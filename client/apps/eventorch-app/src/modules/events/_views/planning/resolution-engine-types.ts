@@ -34,6 +34,7 @@ export type ResolvableOpenItem = Exclude<
 export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
+  readonly clientContactsJson?: string | null;
   readonly onResolveField: (input: {
     fieldPath: string;
     resolvedValue: string;
@@ -43,8 +44,15 @@ export interface ResolutionEngineProps {
     answer: Record<string, unknown>;
   }) => void | Promise<unknown>;
   readonly onAddService: (input: { workstreamId: string }) => void;
+  readonly onEscalateIssue?: (input: {
+    issueId: string;
+    kind: 'issue' | 'missing-field';
+    clientEmail: string;
+    clientName: string;
+    answerSchemaJson?: string | null;
+  }) => void | Promise<unknown>;
 }
 
 export function isResolvedItem(item: OpenItem): boolean {
-  return !['OPEN', 'REOPENED'].includes(item.status ?? 'OPEN');
+  return !['OPEN', 'REOPENED', 'ESCALATED'].includes(item.status ?? 'OPEN');
 }

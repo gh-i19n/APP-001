@@ -51,6 +51,7 @@ public class MissingField extends BaseEntity {
     public enum MissingFieldStatus {
         OPEN,
         RESOLVED,
-        DISMISSED
+        DISMISSED,
+        ESCALATED
     }
 }
