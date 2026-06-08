@@ -9,7 +9,14 @@ import {
   DropdownMenuTrigger,
 } from '@eventorch/ui/components/dropdown-menu';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { cn } from '../utils';
+
+export interface UserMenuLink {
+  readonly label: string;
+  readonly href: string;
+  readonly icon?: AnyIconName;
+}
 
 export interface UserMenuProperties {
   /** Full name shown in the menu and used to derive initials. */
@@ -20,6 +27,8 @@ export interface UserMenuProperties {
   readonly initials?: string;
   /** Invoked when the user selects "Log out". */
   readonly onLogout: () => void;
+  /** Optional navigation links rendered above the log-out action. */
+  readonly links?: readonly UserMenuLink[];
   /** Extra classes merged onto the avatar trigger button. */
   readonly className?: string;
 }
@@ -43,6 +52,7 @@ export function UserMenu({
   email,
   initials,
   onLogout,
+  links,
   className,
 }: UserMenuProperties) {
   return (
@@ -71,6 +81,19 @@ export function UserMenu({
             ) : null}
           </div>
         </DropdownMenuLabel>
+        {links && links.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {links.map((link) => (
+              <DropdownMenuItem key={link.href} asChild>
+                <a href={link.href} className="cursor-pointer">
+                  {link.icon ? <Icon name={link.icon} size={15} /> : null}
+                  <span>{link.label}</span>
+                </a>
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-risk cursor-pointer"

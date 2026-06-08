@@ -159,7 +159,12 @@ export function DesignShell({
             sublabel={eventName}
           />
           <ThemeSwitcher className="size-8 rounded-[5px]" />
-          <UserMenu email={userEmail} name={owner} onLogout={logout} />
+          <UserMenu
+            email={userEmail}
+            name={owner}
+            onLogout={logout}
+            links={[{ label: 'Notification preferences', href: '/settings/notifications', icon: 'Notification' }]}
+          />
         </div>
       </header>
       <div className="sticky top-16 z-49 flex items-center gap-3 h-10.5 px-6 bg-paper border-b border-rule text-ink-4 text-sm overflow-hidden whitespace-nowrap">

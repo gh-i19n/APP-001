@@ -82,7 +82,12 @@ export function EventListView() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <UserMenu email={userEmail} name={userName} onLogout={logout} />
+          <UserMenu
+            email={userEmail}
+            name={userName}
+            onLogout={logout}
+            links={[{ label: 'Notification preferences', href: '/settings/notifications', icon: 'Notification' }]}
+          />
         </div>
       </header>
 

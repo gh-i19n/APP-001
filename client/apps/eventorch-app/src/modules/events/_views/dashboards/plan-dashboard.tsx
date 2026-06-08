@@ -48,6 +48,15 @@ function computeDayCount(dateRange: string | null): string | null {
   return days > 0 ? `${days} day${days > 1 ? 's' : ''}` : null;
 }
 
+type MetaItem = {
+  readonly label: string;
+  readonly value: string;
+  readonly sub: string | null;
+  readonly isPast: boolean;
+  readonly icon: Parameters<typeof Icon>[0]['name'];
+  readonly missing: boolean;
+};
+
 function EventMeta({ data }: { readonly data: EventorchData }) {
   const dayCount = computeDayCount(data.event.dates);
   const formatDeadline = (d: string | null) => {
@@ -56,39 +65,37 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
       .format(new Date(d + 'T00:00:00Z'));
   };
   const deadlineStr = formatDeadline(data.event.planningDeadline);
-  const meta = [
-    { label: 'Venue', value: data.event.venue ?? 'Not captured', sub: data.event.venue ? (data.event.venueAddress ?? 'Not in brief') : 'Not in brief', isPast: false },
-    {
-      label: 'Dates',
-      value: data.event.dates ?? 'Not captured',
-      sub: dayCount ?? (data.event.dates ? null : 'No dates set'),
-      isPast: data.event.isDatePast,
-    },
-    {
-      label: 'Audience',
-      value: data.event.attendees === null ? 'Not captured' : String(data.event.attendees),
-      sub: data.event.attendees !== null ? 'Expected attendance' : 'Not specified',
-      isPast: false,
-    },
-    { label: 'Budget', value: data.event.budgetLabel ?? 'Not captured', sub: data.event.budgetLabel ? 'Planning budget' : 'Not specified', isPast: false },
-    { label: 'Timezone', value: data.event.timezone ?? 'Not set', sub: 'Event time zone', isPast: false },
-    { label: 'Client', value: data.event.corporateClient ?? 'Not captured', sub: data.event.corporateClient ? 'Corporate client' : 'Not specified', isPast: false },
-    { label: 'Lead planner', value: data.event.leadPlannerName ?? 'Not captured', sub: data.event.leadPlannerName ? 'Planning owner' : 'Not assigned', isPast: false },
-    { label: 'Planning deadline', value: deadlineStr ?? 'Not set', sub: deadlineStr ? 'Target completion' : 'No deadline', isPast: false },
+
+  const meta: MetaItem[] = [
+    { icon: 'Buildings', label: 'Venue', value: data.event.venue ?? 'Not captured', sub: data.event.venue ? (data.event.venueAddress ?? null) : null, isPast: false, missing: !data.event.venue },
+    { icon: 'Calendar', label: 'Dates', value: data.event.dates ?? 'Not set', sub: dayCount, isPast: data.event.isDatePast, missing: !data.event.dates },
+    { icon: 'People', label: 'Audience', value: data.event.attendees !== null ? `${data.event.attendees} attendees` : 'Not captured', sub: null, isPast: false, missing: data.event.attendees === null },
+    { icon: 'WalletMoney', label: 'Budget', value: data.event.budgetLabel ?? 'Not set', sub: data.event.budgetLabel ? 'Planning budget' : null, isPast: false, missing: !data.event.budgetLabel },
+    { icon: 'Clock', label: 'Timezone', value: data.event.timezone ?? 'Not set', sub: null, isPast: false, missing: !data.event.timezone },
+    { icon: 'Briefcase', label: 'Client', value: data.event.corporateClient ?? 'Not captured', sub: null, isPast: false, missing: !data.event.corporateClient },
+    { icon: 'Profile', label: 'Lead planner', value: data.event.leadPlannerName ?? 'Not assigned', sub: null, isPast: false, missing: !data.event.leadPlannerName },
+    { icon: 'Calendar2', label: 'Planning deadline', value: deadlineStr ?? 'No deadline', sub: deadlineStr ? 'Target completion' : null, isPast: false, missing: !deadlineStr },
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-6 py-5 border-t border-b border-rule mb-10">
-      {meta.map((item) => (
-        <div key={item.label}>
-          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">{item.label}</div>
-          <div className={`font-serif text-[18px] ${item.isPast ? 'text-danger' : 'text-ink'}`}>
-            {item.value}
-            {item.isPast ? <span className="ml-2 text-[11px] font-sans font-medium bg-danger/10 text-danger px-1.5 py-0.5 rounded-full">Past</span> : null}
+    <div className="rounded-xl bg-inverse-surface mb-10 overflow-hidden">
+      <div className="grid grid-cols-4">
+        {meta.map((item) => (
+          <div key={item.label} className="flex gap-3 px-7 py-5 items-start">
+            <div className={`shrink-0 grid place-items-center w-7 h-7 rounded-md mt-0.5 ${item.missing ? 'bg-white/8 text-inverse-muted' : 'bg-white/15 text-inverse-ink'}`}>
+              <Icon name={item.icon} size={14} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-inverse-muted text-[10px] font-medium tracking-[0.12em] uppercase mb-1">{item.label}</div>
+              <div className={`text-sm font-medium truncate leading-snug ${item.isPast ? 'text-danger' : item.missing ? 'text-inverse-muted' : 'text-inverse-ink'}`}>
+                {item.value}
+                {item.isPast ? <span className="ml-1.5 text-[10px] font-medium bg-danger/20 text-danger px-1.5 py-0.5 rounded-full align-middle">Past</span> : null}
+              </div>
+              {item.sub ? <div className="text-inverse-muted text-xs mt-0.5 truncate">{item.sub}</div> : null}
+            </div>
           </div>
-          {item.sub ? <div className="text-ink-4 text-[12px] mt-0.5">{item.sub}</div> : null}
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -313,7 +320,6 @@ export function EventorchPlanDashboard() {
               </p>
 
               <EventMeta data={data} />
-
               <Section num="01" title="Strategic objectives">
                 <ObjectivesEditor planId={data.planId} eventId={eventId} />
                 <AudienceEditor planId={data.planId} eventId={eventId} />

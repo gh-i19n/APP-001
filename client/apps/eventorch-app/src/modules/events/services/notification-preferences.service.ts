@@ -10,8 +10,8 @@ export interface NotificationPreferences {
 }
 
 const unwrap = <T>(response: ApiResponse<T> | undefined, msg: string): T => {
-  if (!response) throw new Error(msg);
-  return response;
+  if (response?.status === 'success' && response.data) return response.data;
+  throw new Error(response?.message ?? msg);
 };
 
 export class NotificationPreferencesService {

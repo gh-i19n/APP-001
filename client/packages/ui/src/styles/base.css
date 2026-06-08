@@ -59,6 +59,12 @@ html {
     /*    color: var(--foreground);*/
     /*    letter-spacing: 0;*/
     /*}*/
+    h1,
+    h2 {
+        font-family: var(--font-family-serif);
+        font-weight: 400;
+    }
+
     h1 {
         font-size: var(--text-5xl);
     }

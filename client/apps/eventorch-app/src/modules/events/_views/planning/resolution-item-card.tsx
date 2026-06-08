@@ -350,7 +350,7 @@ export function ResolutionItemCard({
     try {
       await onEscalateIssue?.({
         issueId: item.id,
-        kind: item.kind,
+        kind: 'issue',
         clientEmail: contact.email,
         clientName: contact.name,
         answerSchemaJson: item.kind === 'issue' ? item.answerSchemaJson : null,
