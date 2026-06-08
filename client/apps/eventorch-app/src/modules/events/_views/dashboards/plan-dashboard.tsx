@@ -81,7 +81,7 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
     <div className="rounded-xl bg-inverse-surface mb-10 overflow-hidden">
       <div className="grid grid-cols-4">
         {meta.map((item) => (
-          <div key={item.label} className="flex gap-3 px-7 py-5 items-start">
+          <div key={item.label} className="flex gap-3 px-8 py-6 items-start">
             <div className={`shrink-0 grid place-items-center w-7 h-7 rounded-md mt-0.5 ${item.missing ? 'bg-white/8 text-inverse-muted' : 'bg-white/15 text-inverse-ink'}`}>
               <Icon name={item.icon} size={14} />
             </div>

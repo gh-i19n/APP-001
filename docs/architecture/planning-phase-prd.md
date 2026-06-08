@@ -96,8 +96,8 @@ The handover must give the coordination team enough information to begin procure
 | US-035 | Accept or absolve | ✅ | Done |
 | US-036 | Request clarification | ⏸ | Deferred |
 | US-037 | Track overdue items | ✅ | V59 adds due_date to planning_issue; overdue computed server-side; inline due-date picker in ellipsis menu; overdue badge + sort-to-top in open items rail |
-| US-038 | Notify responsible stakeholders | ❌ | Notification module is scaffolded only. No open-item notifications |
-| US-039 | Configure notification preferences | ❌ | No notification preference model |
+| US-038 | Notify responsible stakeholders | ✅ | Email on assignment, escalation (to assignee), approaching deadline (daily 8am, per warning window), and overdue (daily digest). `PlanningIssueNotificationService` + `PlanningIssueDeadlineNotificationJob` (@Scheduled). Hooked into `PlanningIssueAssignmentService` and `PlanningIssueEscalationService`. `@EnableScheduling` added to main app. |
+| US-039 | Configure notification preferences | ✅ | V61 adds `user_notification_preferences` table. `UserNotificationPreference` entity with 4 boolean flags + `deadlineWarningDays` (1–7, default 2). `GET/PUT /api/v1/organization/notification-preferences`. `NotificationPreferencesForm` UI at `/settings/notifications`. Linked from avatar dropdown in all shells. |
 
 ## Epic 5: Generate & structure the event plan
 

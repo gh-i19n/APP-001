@@ -2,29 +2,62 @@
 
 import { useEffect, useState } from 'react';
 import { Switch } from '@eventorch/ui/components/switch';
-import { Label } from '@eventorch/ui/components/label';
 import { Button } from '@eventorch/ui/components/button';
-import { useNotificationPreferences, useUpdateNotificationPreferencesMutation } from '../../hooks/use-notification-preferences';
+import { Icon } from '@eventorch/ui/lib/icons/icon';
+import {
+  useNotificationPreferences,
+  useUpdateNotificationPreferencesMutation,
+} from '../../hooks/use-notification-preferences';
 import type { NotificationPreferences } from '../../services/notification-preferences.service';
 
-interface PreferenceRowProps {
+interface RowProps {
   readonly id: string;
+  readonly icon: Parameters<typeof Icon>[0]['name'];
   readonly label: string;
   readonly description: string;
   readonly checked: boolean;
-  readonly onCheckedChange: (checked: boolean) => void;
+  readonly onCheckedChange: (v: boolean) => void;
+  readonly children?: React.ReactNode;
 }
 
-function PreferenceRow({ id, label, description, checked, onCheckedChange }: PreferenceRowProps) {
+function PreferenceRow({ id, icon, label, description, checked, onCheckedChange, children }: RowProps) {
   return (
-    <div className="flex items-start justify-between gap-6 py-4 border-b border-rule last:border-b-0">
-      <div className="space-y-0.5">
-        <Label htmlFor={id} className="text-sm font-medium text-ink cursor-pointer">
-          {label}
-        </Label>
-        <p className="text-xs text-ink-4 leading-relaxed">{description}</p>
+    <div>
+      <div className="flex items-start gap-4 py-4">
+        <div className="shrink-0 grid place-items-center w-8 h-8 rounded-lg bg-eo-card border border-rule text-ink-3 mt-0.5">
+          <Icon name={icon} size={15} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor={id} className="text-sm font-medium text-ink cursor-pointer select-none">
+              {label}
+            </label>
+            <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+          </div>
+          <p className="mt-0.5 text-xs text-ink-4 leading-relaxed">{description}</p>
+          {children}
+        </div>
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
+
+interface SectionProps {
+  readonly title: string;
+  readonly description: string;
+  readonly children: React.ReactNode;
+}
+
+function Section({ title, description, children }: SectionProps) {
+  return (
+    <div className="mb-8">
+      <div className="mb-3">
+        <h2 className="text-xs font-semibold tracking-[0.12em] uppercase text-ink-4">{title}</h2>
+        <p className="mt-0.5 text-xs text-ink-5">{description}</p>
+      </div>
+      <div className="rounded-xl border border-rule bg-paper divide-y divide-rule overflow-hidden px-4">
+        {children}
+      </div>
     </div>
   );
 }
@@ -40,31 +73,30 @@ export function NotificationPreferencesForm() {
     notifyOnOverdue: true,
     deadlineWarningDays: 2,
   });
-
   const [dirty, setDirty] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (data) {
-      setPrefs(data);
-      setDirty(false);
-    }
+    if (data) { setPrefs(data); setDirty(false); }
   }, [data]);
 
   function set(patch: Partial<NotificationPreferences>) {
     setPrefs((prev) => ({ ...prev, ...patch }));
     setDirty(true);
+    setSaved(false);
   }
 
   async function handleSave() {
     await update.mutateAsync(prefs);
     setDirty(false);
+    setSaved(true);
   }
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-14 rounded-lg bg-rule animate-pulse" />
+          <div key={i} className="h-16 rounded-xl bg-eo-card animate-pulse" />
         ))}
       </div>
     );
@@ -72,9 +104,13 @@ export function NotificationPreferencesForm() {
 
   return (
     <div>
-      <div className="rounded-xl border border-rule bg-paper divide-y divide-rule overflow-hidden">
+      <Section
+        title="Assignments"
+        description="Notifications triggered when open items are assigned or escalated."
+      >
         <PreferenceRow
           id="notify-assignment"
+          icon="Profile"
           label="Item assigned to me"
           description="Receive an email when a planning open item is assigned to you."
           checked={prefs.notifyOnAssignment}
@@ -82,28 +118,28 @@ export function NotificationPreferencesForm() {
         />
         <PreferenceRow
           id="notify-escalation"
+          icon="Sms"
           label="Item escalated to client"
-          description="Receive an email when an item assigned to you is escalated to a client contact."
+          description="Receive an email when an item assigned to you is escalated to a client contact for their input."
           checked={prefs.notifyOnEscalation}
           onCheckedChange={(v) => set({ notifyOnEscalation: v })}
         />
+      </Section>
+
+      <Section
+        title="Deadlines"
+        description="Daily reminders sent at 8 AM when items you own are at risk or overdue."
+      >
         <PreferenceRow
           id="notify-approaching"
+          icon="Calendar"
           label="Approaching deadline"
           description="Receive an email when an item you own is due within your warning window."
           checked={prefs.notifyOnApproachingDeadline}
           onCheckedChange={(v) => set({ notifyOnApproachingDeadline: v })}
-        />
-        <div className="flex items-start justify-between gap-6 py-4 px-0">
-          <div className="space-y-0.5">
-            <Label htmlFor="deadline-days" className="text-sm font-medium text-ink">
-              Warning window
-            </Label>
-            <p className="text-xs text-ink-4 leading-relaxed">
-              How many days before the due date to send the approaching-deadline email.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+        >
+          <div className={`mt-3 flex items-center gap-3 transition-opacity duration-160 ${prefs.notifyOnApproachingDeadline ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+            <span className="text-xs text-ink-4">Send</span>
             <input
               id="deadline-days"
               type="number"
@@ -111,24 +147,31 @@ export function NotificationPreferencesForm() {
               max={7}
               value={prefs.deadlineWarningDays}
               disabled={!prefs.notifyOnApproachingDeadline}
-              onChange={(e) =>
-                set({ deadlineWarningDays: Math.max(1, Math.min(7, Number(e.target.value))) })
-              }
-              className="w-14 rounded-md border border-rule bg-paper px-2 py-1.5 text-center text-sm tabular-nums text-ink focus:outline-none focus:ring-1 focus:ring-ink disabled:opacity-40"
+              onChange={(e) => set({ deadlineWarningDays: Math.max(1, Math.min(7, Number(e.target.value))) })}
+              className="w-12 rounded-md border border-rule bg-eo-card px-2 py-1 text-center text-sm tabular-nums text-ink focus:outline-none focus:ring-1 focus:ring-ink disabled:opacity-40"
             />
-            <span className="text-xs text-ink-4">days</span>
+            <span className="text-xs text-ink-4">days before the due date</span>
           </div>
-        </div>
+        </PreferenceRow>
         <PreferenceRow
           id="notify-overdue"
+          icon="Clock"
           label="Overdue items"
-          description="Receive a daily digest email listing open items assigned to you that have passed their due date."
+          description="Receive a daily digest listing open items assigned to you that have passed their due date."
           checked={prefs.notifyOnOverdue}
           onCheckedChange={(v) => set({ notifyOnOverdue: v })}
         />
-      </div>
+      </Section>
 
-      <div className="mt-5 flex justify-end">
+      <div className="flex items-center justify-between pt-2">
+        {saved && !dirty ? (
+          <span className="inline-flex items-center gap-1.5 text-xs text-ok">
+            <Icon name="Check" size={13} />
+            Preferences saved
+          </span>
+        ) : (
+          <span />
+        )}
         <Button
           onClick={handleSave}
           disabled={!dirty || update.isPending}

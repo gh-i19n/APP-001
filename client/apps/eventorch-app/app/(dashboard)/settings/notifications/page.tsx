@@ -2,11 +2,11 @@ import { NotificationPreferencesForm } from '@/modules/events/_views/settings/no
 
 export default function NotificationPreferencesPage() {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-14">
+    <div className="max-w-2xl px-10 py-10">
       <div className="mb-8">
-        <h1 className="text-xl font-semibold text-ink">Notification preferences</h1>
-        <p className="mt-1 text-sm text-ink-4">
-          Control which planning notifications you receive by email.
+        <h1 className="text-lg font-semibold text-ink">Notification preferences</h1>
+        <p className="mt-1 text-sm text-ink-4 leading-relaxed">
+          Choose which planning events trigger an email so you stay informed without noise.
         </p>
       </div>
       <NotificationPreferencesForm />
