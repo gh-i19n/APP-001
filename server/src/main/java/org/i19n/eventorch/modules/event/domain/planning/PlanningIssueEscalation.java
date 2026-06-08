@@ -21,9 +21,6 @@ public class PlanningIssueEscalation extends BaseEntity {
     @Column(name = "issue_id")
     private UUID issueId;
 
-    @Column(name = "missing_field_id")
-    private UUID missingFieldId;
-
     @Column(name = "plan_id")
     private UUID planId;
 

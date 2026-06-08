@@ -29,6 +29,18 @@
 - Focused backend test execution remains blocked by existing stale tests that
   import the removed `PlanningBrief` and `PlanningBriefRepository` types.
 
+## Last Completed — US-037 Track Overdue Items ✅
+
+- V59 migration: `due_date DATE` column on `planning_issue` (nullable).
+- `PlanningIssue.java`: `LocalDate dueDate` field.
+- `PlanningIssueResponse`: `dueDate` + `overdue` (computed: due date past + status is OPEN/REOPENED/ESCALATED).
+- `SetPlanningIssueDueDateRequest` DTO; `PlanningIssueDueDateService`; `PATCH /{issueId}/due-date` endpoint.
+- Frontend: `dueDate`/`overdue` on `PlanningIssue` type; `setPlanningIssueDueDate()` service; `useSetPlanningIssueDueDateMutation` hook.
+- `OpenItemBase` gains `dueDate`/`overdue`; `ResolutionEngineProps` gains `onSetDueDate`.
+- `resolution-item-card.tsx`: "Set due date" ellipsis item; `due-date` inline mode with `<input type="date">` + Clear + Cancel; overdue badge (red) and due-date muted text in idle card.
+- `plan-open-items-rail.tsx`: issues mapped with `dueDate`/`overdue`; overdue items sorted to top; `onSetDueDate` wired to mutation.
+- Backend compileJava clean; TypeScript clean; production build passes.
+
 ## Last Completed — US-034 Convert to Risk ✅
 
 - V58 migration: service_requirement_id nullable, conversion_mode nullable,

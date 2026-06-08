@@ -111,6 +111,8 @@ export const queryKeyRegistry = {
       ['organizations', organizationIdentifier] as const,
     users: (organizationIdentifier: string) =>
       ['organizations', organizationIdentifier, 'users'] as const,
+    notificationPreferences: () =>
+      ['organizations', 'notification-preferences'] as const,
   },
 } as const;
 

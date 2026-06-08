@@ -3,19 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ResolutionEngine, type OpenItem } from './open-items-panel';
 import { RESOLUTION_CONTROL_REGISTRY } from './resolution-field-registry';
-import {
-  buildMissingFieldResolutionSchema,
-  coerceResolutionValue,
-} from './resolution-schema';
+import { coerceResolutionValue } from './resolution-schema';
 
 const items: OpenItem[] = [
-  {
-    kind: 'missing-field',
-    id: 'mf1',
-    label: 'Expected attendance?',
-    severity: 'HIGH',
-    fieldPath: 'event.attendance',
-  },
   {
     kind: 'issue',
     id: 'iss1',
@@ -41,142 +31,16 @@ const items: OpenItem[] = [
 ];
 
 describe('ResolutionEngine', () => {
-  it.each([
-    ['eventIdentity.timezone', 'TEXT_INPUT'],
-    ['accessibilityAndInclusion.hasPrayerRoom', 'RADIO_GROUP'],
-    ['accommodation.roomsRequired', 'RADIO_GROUP'],
-    ['transportAndLogistics.requiresAirportTransfers', 'RADIO_GROUP'],
-    ['transportAndLogistics.requiresShuttleService', 'RADIO_GROUP'],
-    ['transportAndLogistics.requiresParking', 'RADIO_GROUP'],
-    ['sustainability.hasSustainabilityPolicy', 'TEXTAREA'],
-    ['registration.hasWaitlist', 'RADIO_GROUP'],
-    ['registration.requiresApproval', 'RADIO_GROUP'],
-    ['accessibilityAndInclusion.hasQuietRoom', 'RADIO_GROUP'],
-    ['registration.openingDate', 'DATE_PICKER'],
-    ['registration.closingDate', 'DATE_PICKER'],
-    ['complianceAndGovernance.requiresInsurance', 'TEXTAREA'],
-    ['complianceAndGovernance.requiresHealthAndSafety', 'TEXTAREA'],
-    ['accessibilityAndInclusion.hasSignLanguage', 'RADIO_GROUP'],
-    ['complianceAndGovernance.requiresLicensing', 'TEXTAREA'],
-  ])('maps snapshot field %s to %s', (fieldPath, control) => {
-    expect(
-      buildMissingFieldResolutionSchema(fieldPath, 'Dashboard question').field.control,
-    ).toBe(control);
-  });
-
-  it('builds controls for the actual dashboard missing-field paths', () => {
-    expect(
-      buildMissingFieldResolutionSchema(
-        'registration.hasWaitlist',
-        'Will there be a waitlist for registration?',
-      ).field,
-    ).toMatchObject({
-      valueType: 'BOOLEAN',
-      control: 'RADIO_GROUP',
-      options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
-      ],
-    });
-    expect(
-      buildMissingFieldResolutionSchema(
-        'registration.openingDate',
-        'What is the opening date for registration?',
-      ).field,
-    ).toMatchObject({
-      valueType: 'DATE',
-      control: 'DATE_PICKER',
-    });
-    expect(
-      buildMissingFieldResolutionSchema(
-        'complianceAndGovernance.requiresInsurance',
-        'What insurance coverage is required?',
-      ).field,
-    ).toMatchObject({
-      valueType: 'STRING',
-      control: 'TEXTAREA',
-    });
-    expect(
-      buildMissingFieldResolutionSchema(
-        'eventIdentity.timezone',
-        'Please confirm the timezone for the event.',
-      ).field,
-    ).toMatchObject({
-      valueType: 'STRING',
-      control: 'TEXT_INPUT',
-    });
-  });
-
   it('renders each open item with its label', () => {
     render(
       <ResolutionEngine
         items={items}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={() => {}}
         onAddService={() => {}}
       />,
     );
-    expect(screen.getByText('Expected attendance?')).toBeInTheDocument();
     expect(screen.getByText('Why does AV depend on Venue?')).toBeInTheDocument();
-  });
-
-  it('resolves a missing field with the typed value', async () => {
-    const onResolveField = vi.fn();
-    render(
-      <ResolutionEngine
-        items={items}
-        saving={false}
-        onResolveField={onResolveField}
-        onResolveIssue={() => {}}
-        onAddService={() => {}}
-      />,
-    );
-    // two-step flow: open the resolve form first
-    const resolveButtons = screen.getAllByRole('button', { name: /^resolve$/i });
-    fireEvent.click(resolveButtons[0]);
-    fireEvent.change(screen.getByTestId('value'), {
-      target: { value: '250' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'resolve-mf1' }));
-    await waitFor(() => {
-      expect(onResolveField).toHaveBeenCalledWith({
-        fieldPath: 'event.attendance',
-        resolvedValue: '250',
-      });
-    });
-  });
-
-  it('renders a boolean snapshot field as Yes/No and submits its value', async () => {
-    const onResolveField = vi.fn();
-    render(
-      <ResolutionEngine
-        items={[
-          {
-            kind: 'missing-field',
-            id: 'waitlist',
-            label: 'Will there be a waitlist for registration?',
-            severity: 'LOW',
-            fieldPath: 'registration.hasWaitlist',
-          },
-        ]}
-        saving={false}
-        onResolveField={onResolveField}
-        onResolveIssue={() => {}}
-        onAddService={() => {}}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /^resolve$/i }));
-    fireEvent.click(screen.getByLabelText('Yes'));
-    fireEvent.click(screen.getByRole('button', { name: 'resolve-waitlist' }));
-
-    await waitFor(() => {
-      expect(onResolveField).toHaveBeenCalledWith({
-        fieldPath: 'registration.hasWaitlist',
-        resolvedValue: 'true',
-      });
-    });
   });
 
   it('resolves an issue with the typed answer', async () => {
@@ -185,14 +49,11 @@ describe('ResolutionEngine', () => {
       <ResolutionEngine
         items={items}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={onResolveIssue}
         onAddService={() => {}}
       />,
     );
-    // open the resolve form for the second item
-    const resolveButtons = screen.getAllByRole('button', { name: /^resolve$/i });
-    fireEvent.click(resolveButtons[1]);
+    fireEvent.click(screen.getByRole('button', { name: /^resolve$/i }));
     fireEvent.change(screen.getByTestId('value'), {
       target: { value: 'Power + rigging' },
     });
@@ -234,7 +95,6 @@ describe('ResolutionEngine', () => {
           },
         ]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={onResolveIssue}
         onAddService={() => {}}
       />,
@@ -260,13 +120,12 @@ describe('ResolutionEngine', () => {
           {
             kind: 'empty-workstream',
             id: 'ws-budget',
-            label: 'Workstream “Budget & Financial Control” has no scoped services',
+            label: 'Workstream "Budget & Financial Control" has no scoped services',
             severity: 'LOW',
             workstreamId: 'budget-financial-control',
           },
         ]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={() => {}}
         onAddService={onAddService}
       />,
@@ -282,7 +141,6 @@ describe('ResolutionEngine', () => {
       <ResolutionEngine
         items={[]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={() => {}}
         onAddService={() => {}}
       />,
@@ -322,7 +180,6 @@ describe('ResolutionEngine', () => {
           },
         ]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={onResolveIssue}
         onAddService={() => {}}
       />,
@@ -349,9 +206,8 @@ describe('ResolutionEngine', () => {
     const onResolveIssue = vi.fn();
     render(
       <ResolutionEngine
-        items={[items[1]]}
+        items={[items[0]]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={onResolveIssue}
         onAddService={() => {}}
       />,
@@ -391,7 +247,6 @@ describe('ResolutionEngine', () => {
           },
         ]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={() => {}}
         onAddService={() => {}}
       />,
@@ -407,7 +262,7 @@ describe('ResolutionEngine', () => {
       <ResolutionEngine
         items={[
           {
-            ...items[1],
+            ...items[0],
             id: 'resolved-issue',
             label: 'Resolved issue',
             status: 'RESOLVED',
@@ -416,7 +271,7 @@ describe('ResolutionEngine', () => {
             resolvedAt: '2026-06-06T04:00:00.000Z',
           },
           {
-            ...items[1],
+            ...items[0],
             id: 'open-issue',
             label: 'Open issue',
             status: 'OPEN',
@@ -424,7 +279,6 @@ describe('ResolutionEngine', () => {
           },
         ]}
         saving={false}
-        onResolveField={() => {}}
         onResolveIssue={() => {}}
         onAddService={() => {}}
       />,

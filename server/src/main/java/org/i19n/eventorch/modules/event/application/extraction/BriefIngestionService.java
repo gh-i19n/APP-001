@@ -8,19 +8,15 @@ import org.i19n.eventorch.modules.event.application.extraction.port.BriefAnalysi
 import org.i19n.eventorch.modules.event.domain.enums.CorporateEventSubtype;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
-import org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity;
-import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BriefAnalysis;
 import org.i19n.eventorch.modules.event.domain.planning.BriefDocument;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BriefAnalysisRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BriefDocumentRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,9 +25,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -48,7 +42,6 @@ public class BriefIngestionService {
     private final BriefAnalysisRepository analysisRepository;
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
-    private final MissingFieldRepository missingFieldRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -133,7 +126,6 @@ public class BriefIngestionService {
         planRepository.save(plan);
 
         persistAssumptions(plan.getId(), result.assumptions());
-        persistMissingFields(plan.getId(), result.missingFields());
         syncEventFromNormalization(eventId, rawText, normalization);
 
         return new BriefIngestionResult(plan.getId(), document.getId(), analysis.getId(), nextVersion);
@@ -241,48 +233,6 @@ public class BriefIngestionService {
             pa.setUpdatedAt(Instant.now());
             assumptionRepository.save(pa);
         }
-    }
-
-    private void persistMissingFields(UUID planId,
-                                      List<CorporateEventNormalization.MissingFieldItem> items) {
-        Map<String, MissingField> existingByPath = new HashMap<>();
-        for (MissingField field : missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId)) {
-            existingByPath.putIfAbsent(field.getFieldPath(), field);
-        }
-        missingFieldRepository.deleteByPlanId(planId);
-        for (CorporateEventNormalization.MissingFieldItem item : items) {
-            MissingField mf = new MissingField();
-            mf.setId(UUID.randomUUID());
-            mf.setPlanId(planId);
-            mf.setFieldPath(item.fieldPath());
-            mf.setPhase(parsePhase(item.phase()));
-            mf.setSeverity(parseSeverity(item.severity()));
-            mf.setQuestion(item.question());
-            mf.setStatus(MissingField.MissingFieldStatus.OPEN);
-            copyAssignment(existingByPath.get(item.fieldPath()), mf);
-            mf.setCreatedAt(Instant.now());
-            mf.setUpdatedAt(Instant.now());
-            missingFieldRepository.save(mf);
-        }
-    }
-
-    private void copyAssignment(MissingField source, MissingField target) {
-        if (source == null) return;
-        target.setAssignedTo(source.getAssignedTo());
-        target.setAssignedBy(source.getAssignedBy());
-        target.setAssignedAt(source.getAssignedAt());
-    }
-
-    private PhaseScope parsePhase(String phase) {
-        if (phase == null) return PhaseScope.PLANNING;
-        try { return PhaseScope.valueOf(phase.trim().toUpperCase()); }
-        catch (IllegalArgumentException e) { return PhaseScope.PLANNING; }
-    }
-
-    private MissingFieldSeverity parseSeverity(String severity) {
-        if (severity == null) return MissingFieldSeverity.MEDIUM;
-        try { return MissingFieldSeverity.valueOf(severity.trim().toUpperCase()); }
-        catch (IllegalArgumentException e) { return MissingFieldSeverity.MEDIUM; }
     }
 
     private String serialize(Object obj) {

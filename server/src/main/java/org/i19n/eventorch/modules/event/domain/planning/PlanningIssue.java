@@ -11,6 +11,7 @@ import lombok.Setter;
 import org.i19n.eventorch.shared.domain.BaseEntity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -76,6 +77,9 @@ public class PlanningIssue extends BaseEntity {
 
     @Column(name = "assigned_at")
     private Instant assignedAt;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
 
     public enum PlanningIssueSeverity { LOW, MEDIUM, HIGH, CRITICAL }
 

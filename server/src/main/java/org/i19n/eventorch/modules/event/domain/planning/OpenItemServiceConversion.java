@@ -56,8 +56,7 @@ public class OpenItemServiceConversion extends BaseEntity {
     private UUID convertedBy;
 
     public enum SourceType {
-        PLANNING_ISSUE,
-        MISSING_FIELD
+        PLANNING_ISSUE
     }
 
     public enum ConversionMode {

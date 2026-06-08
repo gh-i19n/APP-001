@@ -4,13 +4,11 @@ import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPla
 import org.i19n.eventorch.modules.event.domain.enums.CorporateEventSubtype;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyNodeType;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
-import org.i19n.eventorch.modules.event.domain.enums.MissingFieldSeverity;
 import org.i19n.eventorch.modules.event.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -26,7 +24,6 @@ public record PlanningDashboardSnapshotResponse(
     PlanningServiceGraph serviceGraph,
     PlanningDependencyGraph dependencyGraph,
     PlanningRiskGraph riskGraph,
-    List<MissingFieldItem> missingFields,
     List<PlannerAssumptionItem> assumptions
 ) {
 
@@ -174,20 +171,6 @@ public record PlanningDashboardSnapshotResponse(
         Priority impact,
         String mitigation,
         List<String> linkedServiceIds
-    ) {}
-
-    public record MissingFieldItem(
-        UUID id,
-        String fieldPath,
-        PhaseScope phase,
-        MissingFieldSeverity severity,
-        String question,
-        List<String> linkedServiceIds,
-        MissingField.MissingFieldStatus status,
-        String resolvedValue,
-        UUID assignedTo,
-        UUID assignedBy,
-        Instant assignedAt
     ) {}
 
     public record PlannerAssumptionItem(

@@ -3,11 +3,13 @@ package org.i19n.eventorch.modules.event.interfaces;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
-import org.i19n.eventorch.modules.event.application.planning.PlanningIssueResolutionService;
 import org.i19n.eventorch.modules.event.application.planning.PlanningIssueAssignmentService;
+import org.i19n.eventorch.modules.event.application.planning.PlanningIssueDueDateService;
+import org.i19n.eventorch.modules.event.application.planning.PlanningIssueResolutionService;
 import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
-import org.i19n.eventorch.modules.event.interfaces.dto.EscalateIssueRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.AssignPlanningIssueRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.EscalateIssueRequest;
+import org.i19n.eventorch.modules.event.interfaces.dto.SetPlanningIssueDueDateRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanPatchResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResolutionResponse;
@@ -16,8 +18,9 @@ import org.i19n.eventorch.modules.event.interfaces.dto.ResolveIssueRequest;
 import org.i19n.eventorch.shared.dto.ApiResponse;
 import org.i19n.eventorch.shared.infrastructure.TenantContext;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -35,6 +38,7 @@ public class PlanningIssueController {
 
     private final PlanningIssueResolutionService resolutionService;
     private final PlanningIssueAssignmentService assignmentService;
+    private final PlanningIssueDueDateService dueDateService;
     private final PlanningIssueEscalationService escalationService;
     private final EventService eventService;
     private final TenantContext tenantContext;
@@ -132,6 +136,18 @@ public class PlanningIssueController {
             tenantContext.getOrganizationId(),
             tenantContext.getUserId()
         )));
+    }
+
+    @PatchMapping("/{issueId}/due-date")
+    @Operation(summary = "Set or clear the due date on a planning issue")
+    public ResponseEntity<ApiResponse<PlanningIssueResponse>> setDueDate(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId,
+        @RequestBody SetPlanningIssueDueDateRequest request
+    ) {
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        return ResponseEntity.ok(ApiResponse.success(
+            dueDateService.setDueDate(id, issueId, request.dueDate())));
     }
 
     @DeleteMapping("/{issueId}/assignee")

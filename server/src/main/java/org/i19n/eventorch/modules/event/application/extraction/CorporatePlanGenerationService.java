@@ -17,6 +17,7 @@ import org.i19n.eventorch.modules.event.domain.enums.*;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.infrastructure.repository.*;
+import org.i19n.eventorch.modules.event.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,6 @@ public class CorporatePlanGenerationService {
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
-    private final MissingFieldRepository missingFieldRepository;
     private final EventRepository eventRepository;
     private final BriefAnalysisService briefAnalysisService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
@@ -55,6 +55,7 @@ public class CorporatePlanGenerationService {
     private final DependencyGraphValidator dependencyGraphValidator;
     private final ProgressCalculator progressCalculator;
     private final PlanObjectiveRepository objectiveRepository;
+    private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -102,6 +103,7 @@ public class CorporatePlanGenerationService {
         persistServiceRequirements(planId, generatedPlan.effectiveServices());
         persistDependencyEdges(planId, dependencyDefs);
         persistRiskItems(planId, generatedPlan.risks());
+        systemRulePlanningIssueService.syncFromNormalization(plan.getEventId(), normalization);
         syncEventServiceCount(plan.getEventId(), generatedPlan.effectiveServices().size());
 
         plan.setEventSummary(generatedPlan.eventSummary());
@@ -140,13 +142,12 @@ public class CorporatePlanGenerationService {
         var dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
         var risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         var workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
-        var missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
         var graph = dependencyGraphValidator.validate(dependencies);
         Integer progress = progressCalculator.planProgress(workstreams, services);
 
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         var doneItems = planReadinessEvaluator.evaluate(plan, services, workstreams,
-            missingFields, dependencies, risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
+            dependencies, risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
         if (!planReadinessEvaluator.canApprove(doneItems)) {
             throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(doneItems));
         }

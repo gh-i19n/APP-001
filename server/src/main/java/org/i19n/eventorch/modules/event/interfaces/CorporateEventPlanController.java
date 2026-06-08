@@ -7,7 +7,6 @@ import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGeneration
 import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
-import org.i19n.eventorch.modules.event.application.planning.MissingFieldAssignmentService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemConstraintConversionService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemRiskConversionService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemServiceConversionService;
@@ -16,7 +15,6 @@ import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.planning.*;
 import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
@@ -25,18 +23,13 @@ import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewLinkResponse
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewStatusResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
-import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalationService;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateServiceRequirementRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToConstraintRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToRiskRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.ConvertOpenItemToServiceRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.EscalateMissingFieldRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.AssignPlanningIssueRequest;
-import org.i19n.eventorch.modules.event.interfaces.dto.MissingFieldAssignmentResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.OpenItemServiceConversionResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
-import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
@@ -69,8 +62,6 @@ public class CorporateEventPlanController {
     private final BigIdeaExportService bigIdeaExportService;
     private final BigIdeaReviewService bigIdeaReviewService;
     private final EventService eventService;
-    private final PlanningIssueEscalationService escalationService;
-    private final MissingFieldAssignmentService missingFieldAssignmentService;
     private final OpenItemServiceConversionService openItemServiceConversionService;
     private final OpenItemConstraintConversionService openItemConstraintConversionService;
     private final OpenItemRiskConversionService openItemRiskConversionService;
@@ -119,19 +110,6 @@ public class CorporateEventPlanController {
             dashboardSnapshotService.getByEventId(event.getId())));
     }
 
-    @Operation(summary = "Return missing field report with detection")
-    @GetMapping("/{planId}/missing-fields")
-    public ResponseEntity<ApiResponse<MissingFieldDetection>> getMissingFields(
-        @PathVariable UUID planId
-    ) {
-        MissingFieldDetection result = briefAnalysisService.detectMissingFields(planId);
-        return ResponseEntity.ok(ApiResponse.success(
-            result.missingFields().isEmpty()
-                ? MissingFieldDetection.empty()
-                : result
-        ));
-    }
-
     @Operation(summary = "Return readiness scores for planning, coordination, and execution")
     @GetMapping("/{planId}/readiness")
     public ResponseEntity<ApiResponse<PlanningPlanGeneration.ReadinessScoresDef>> getReadiness(
@@ -162,16 +140,6 @@ public class CorporateEventPlanController {
         if (score < 70) return "PARTIALLY_READY";
         if (score < 90) return "READY_WITH_MINOR_GAPS";
         return "READY";
-    }
-
-    @Operation(summary = "Planner updates extracted/normalized fields")
-    @PatchMapping("/{planId}/fields")
-    public ResponseEntity<ApiResponse<Object>> updateField(
-        @PathVariable UUID planId,
-        @RequestBody org.i19n.eventorch.modules.event.interfaces.dto.UpdateFieldRequest request
-    ) {
-        briefAnalysisService.updateField(planId, request.fieldPath(), request.resolvedValue());
-        return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     @Operation(summary = "Approve the Planning Phase plan")
@@ -477,55 +445,6 @@ public class CorporateEventPlanController {
             .toList();
         return ResponseEntity.ok(ApiResponse.success(
             new BigIdeaReviewStatusResponse(tokens.getFirst().getBatchId(), recipients)));
-    }
-
-    // ---- missing field escalation ----
-
-    @Operation(summary = "Escalate a missing field to the client via email")
-    @PostMapping("/{planId}/missing-fields/{fieldId}/escalate")
-    public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> escalateMissingField(
-        @PathVariable UUID planId,
-        @PathVariable UUID fieldId,
-        @RequestBody EscalateMissingFieldRequest request
-    ) {
-        CorporateEventPlan plan = planRepository.findById(planId)
-            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
-        var status = escalationService.escalateMissingField(
-            plan.getEventId(), planId, fieldId,
-            tenantContext.getUserId(),
-            request.clientEmail(), request.clientName(),
-            request.answerSchemaJson()
-        );
-        return ResponseEntity.ok(ApiResponse.success(status));
-    }
-
-    @Operation(summary = "Assign a missing field to an organization member")
-    @PutMapping("/{planId}/missing-fields/{fieldId}/assignee")
-    public ResponseEntity<ApiResponse<MissingFieldAssignmentResponse>> assignMissingField(
-        @PathVariable UUID planId,
-        @PathVariable UUID fieldId,
-        @RequestBody AssignPlanningIssueRequest request
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(missingFieldAssignmentService.assign(
-            planId,
-            fieldId,
-            request.assigneeId(),
-            tenantContext.getOrganizationId(),
-            tenantContext.getUserId()
-        )));
-    }
-
-    @Operation(summary = "Remove the internal assignee from a missing field")
-    @DeleteMapping("/{planId}/missing-fields/{fieldId}/assignee")
-    public ResponseEntity<ApiResponse<MissingFieldAssignmentResponse>> unassignMissingField(
-        @PathVariable UUID planId,
-        @PathVariable UUID fieldId
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(missingFieldAssignmentService.unassign(
-            planId,
-            fieldId,
-            tenantContext.getOrganizationId()
-        )));
     }
 
     // ---- plan objectives ----

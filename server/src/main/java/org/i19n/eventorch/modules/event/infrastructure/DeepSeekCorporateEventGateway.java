@@ -7,7 +7,6 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.springframework.beans.factory.annotation.Value;
@@ -123,23 +122,6 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         } catch (Exception e) {
             log.warn("DeepSeek normalization failed: {}", e.getMessage());
             return CorporateEventNormalization.empty();
-        }
-    }
-
-    @Override
-    public MissingFieldDetection detectMissingFields(MissingFieldPrompt prompt) {
-        if (!available()) {
-            log.warn("DeepSeek missing-field detection requested but API key is not configured.");
-            return MissingFieldDetection.empty();
-        }
-        try {
-            String inputJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(inputJson, missingFieldSystemPrompt(), 0.2, 4096);
-            if (content == null || content.isBlank()) return MissingFieldDetection.empty();
-            return parseMissingFields(content);
-        } catch (Exception e) {
-            log.warn("DeepSeek missing-field detection failed: {}", e.getMessage());
-            return MissingFieldDetection.empty();
         }
     }
 
@@ -630,41 +612,6 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             """;
     }
 
-    // ---- missing field system prompt ----
-
-    private String missingFieldSystemPrompt() {
-        return """
-            You are Eventorch's missing-field detector. Analyze the normalized schema and identify
-            every missing or incomplete field, separated by phase. Return only valid JSON.
-
-            Return a JSON object with:
-            - missingFields: array of objects with:
-              - fieldPath: string (e.g. "budget.total", "venueAndSpaces.venueName")
-              - phase: PLANNING | COORDINATION | EXECUTION
-              - severity: LOW | MEDIUM | HIGH | CRITICAL
-              - question: string (a helpful question to ask the planner)
-              - blocksPlanning: boolean
-              - blocksCoordination: boolean
-              - blocksExecution: boolean
-            - phasedBreakdown: array of objects with:
-              - phase: string
-              - fieldPaths: array of strings
-              - count: number
-            - totalMissing: number
-            - criticalMissing: number
-            - highMissing: number
-
-            Priority rules:
-            - CRITICAL if the field is required for planning-phase approval (eventName, date, attendance, objective)
-            - HIGH if important for planning completeness but won't block approval
-            - MEDIUM for coordination-phase fields
-            - LOW for execution-phase fields or optional enrichment
-
-            Do NOT block planning because execution details are missing.
-            But mark execution-phase fields as blocking execution.
-            """;
-    }
-
     // ---- big idea system prompt ----
 
     private String bigIdeaSystemPrompt() {
@@ -1137,42 +1084,6 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             ));
         }
         return List.copyOf(list);
-    }
-
-    private MissingFieldDetection parseMissingFields(String content) throws IOException {
-        JsonNode root = objectMapper.readTree(content);
-        List<MissingFieldDetection.MissingFieldEntry> entries = new ArrayList<>();
-        JsonNode arr = root.get("missingFields");
-        if (arr != null && arr.isArray()) {
-            for (JsonNode item : arr) {
-                entries.add(new MissingFieldDetection.MissingFieldEntry(
-                    stringValue(item.get("fieldPath")),
-                    stringValue(item.get("phase")),
-                    stringValue(item.get("severity")),
-                    stringValue(item.get("question")),
-                    booleanValue(item.get("blocksPlanning")),
-                    booleanValue(item.get("blocksCoordination")),
-                    booleanValue(item.get("blocksExecution"))
-                ));
-            }
-        }
-        List<MissingFieldDetection.MissingByPhase> phases = new ArrayList<>();
-        JsonNode phaseArr = root.get("phasedBreakdown");
-        if (phaseArr != null && phaseArr.isArray()) {
-            for (JsonNode item : phaseArr) {
-                phases.add(new MissingFieldDetection.MissingByPhase(
-                    stringValue(item.get("phase")),
-                    stringList(item.get("fieldPaths")),
-                    intPrimitive(item.get("count"))
-                ));
-            }
-        }
-        return new MissingFieldDetection(
-            List.copyOf(entries), List.copyOf(phases),
-            intPrimitive(root.get("totalMissing")),
-            intPrimitive(root.get("criticalMissing")),
-            intPrimitive(root.get("highMissing"))
-        );
     }
 
     // ---- JSON helpers ----

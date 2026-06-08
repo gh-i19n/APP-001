@@ -3,17 +3,15 @@ package org.i19n.eventorch.modules.event.application.review;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.application.EventService;
-import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisService;
+import org.i19n.eventorch.modules.event.application.planning.PlanningIssueNotificationService;
 import org.i19n.eventorch.modules.event.application.planning.PlanningIssueResolutionService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssueEscalation;
-import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueEscalationRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
+import org.i19n.eventorch.modules.organization.application.NotificationPreferenceService;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationPublicData;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationStatus;
@@ -32,12 +30,11 @@ import java.util.UUID;
 public class PlanningIssueEscalationService {
 
     private final PlanningIssueRepository issueRepository;
-    private final MissingFieldRepository missingFieldRepository;
-    private final CorporateEventPlanRepository planRepository;
     private final PlanningIssueEscalationRepository escalationRepository;
     private final PlanningIssueResolutionService resolutionService;
-    private final BriefAnalysisService briefAnalysisService;
     private final PlanningIssueEscalationEmailService emailService;
+    private final PlanningIssueNotificationService notificationService;
+    private final NotificationPreferenceService preferenceService;
     private final EventService eventService;
     private final EventRepository eventRepository;
     private final UserRepository userRepository;
@@ -84,63 +81,21 @@ public class PlanningIssueEscalationService {
         escalationRepository.save(escalation);
 
         issue.setStatus(PlanningIssue.PlanningIssueStatus.ESCALATED);
-        issueRepository.save(issue);
+        PlanningIssue saved = issueRepository.save(issue);
 
         emailService.sendEscalationEmail(
             clientEmail, clientName, plannerName, eventName,
             issue.getQuestion(), issue.getReason(), token
         );
 
-        return new PlanningIssueEscalationStatus(
-            escalation.getId(), token, clientEmail, clientName,
-            "PENDING", escalation.getExpiresAt(), false
-        );
-    }
-
-    @Transactional
-    public PlanningIssueEscalationStatus escalateMissingField(
-        UUID eventId,
-        UUID planId,
-        UUID fieldId,
-        UUID createdBy,
-        String clientEmail,
-        String clientName,
-        String answerSchemaJson
-    ) {
-        MissingField field = missingFieldRepository.findById(fieldId)
-            .orElseThrow(() -> new IllegalArgumentException("Missing field not found: " + fieldId));
-        if (!field.getPlanId().equals(planId)) {
-            throw new IllegalArgumentException("Field does not belong to this plan.");
+        if (saved.getAssignedTo() != null && !saved.getAssignedTo().equals(createdBy)) {
+            var pref = preferenceService.getOrCreate(saved.getAssignedTo());
+            if (pref.isNotifyOnEscalation()) {
+                userRepository.findById(saved.getAssignedTo()).ifPresent(assignee ->
+                    notificationService.notifyEscalated(saved, assignee, eventRepository.findById(eventId).orElseThrow())
+                );
+            }
         }
-        if (field.getStatus() == MissingField.MissingFieldStatus.RESOLVED) {
-            throw new IllegalArgumentException("Field is already resolved.");
-        }
-
-        var event = eventService.findEventById(eventId);
-
-        String token = UUID.randomUUID().toString().replace("-", "")
-            + UUID.randomUUID().toString().replace("-", "");
-
-        PlanningIssueEscalation escalation = new PlanningIssueEscalation();
-        escalation.setMissingFieldId(fieldId);
-        escalation.setPlanId(planId);
-        escalation.setItemType("MISSING_FIELD");
-        escalation.setEscalationSchemaJson(answerSchemaJson);
-        escalation.setToken(token);
-        escalation.setClientEmail(clientEmail);
-        escalation.setClientName(clientName);
-        escalation.setStatus("PENDING");
-        escalation.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
-        escalation.setCreatedBy(createdBy);
-        escalationRepository.save(escalation);
-
-        field.setStatus(MissingField.MissingFieldStatus.ESCALATED);
-        missingFieldRepository.save(field);
-
-        emailService.sendEscalationEmail(
-            clientEmail, clientName, event.getLeadPlannerName(), event.getName(),
-            field.getQuestion(), null, token
-        );
 
         return new PlanningIssueEscalationStatus(
             escalation.getId(), token, clientEmail, clientName,
@@ -152,22 +107,6 @@ public class PlanningIssueEscalationService {
     public PlanningIssueEscalationPublicData getPublicData(String token) {
         PlanningIssueEscalation escalation = escalationRepository.findByToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Escalation not found."));
-
-        if ("MISSING_FIELD".equals(escalation.getItemType())) {
-            MissingField field = missingFieldRepository.findById(escalation.getMissingFieldId())
-                .orElseThrow(() -> new IllegalArgumentException("Field not found."));
-            var plan = planRepository.findById(escalation.getPlanId())
-                .orElseThrow(() -> new IllegalArgumentException("Plan not found."));
-            var event = findEventByIdUnsafe(plan.getEventId());
-            return new PlanningIssueEscalationPublicData(
-                event.getName(),
-                field.getQuestion(),
-                null,
-                escalation.getEscalationSchemaJson(),
-                escalation.getStatus(),
-                escalation.isExpired()
-            );
-        }
 
         PlanningIssue issue = issueRepository.findById(escalation.getIssueId())
             .orElseThrow(() -> new IllegalArgumentException("Issue not found."));
@@ -202,17 +141,6 @@ public class PlanningIssueEscalationService {
         escalationRepository.save(escalation);
 
         String answerSummary = answer.values().stream().findFirst().map(Object::toString).orElse("");
-
-        if ("MISSING_FIELD".equals(escalation.getItemType())) {
-            MissingField field = missingFieldRepository.findById(escalation.getMissingFieldId())
-                .orElseThrow(() -> new IllegalArgumentException("Field not found."));
-            briefAnalysisService.updateField(escalation.getPlanId(), field.getFieldPath(), answerSummary);
-            var plan = planRepository.findById(escalation.getPlanId()).orElse(null);
-            if (plan != null) {
-                notifyPlanner(escalation, findEventByIdUnsafe(plan.getEventId()), field.getQuestion(), answerSummary);
-            }
-            return null;
-        }
 
         PlanningIssue issue = issueRepository.findById(escalation.getIssueId())
             .orElseThrow(() -> new IllegalArgumentException("Issue not found."));

@@ -314,10 +314,6 @@ function buildData(
     risks,
     budget: null,
     feed: [],
-    missingFields: snapshot.missingFields.map((field) => ({
-      text: field.question ?? field.fieldPath,
-      serviceCode: field.linkedServiceIds[0] ?? 'N/A',
-    })),
     schedule: buildSchedule(snapshot, new Date()),
     dependencyNodes: buildDependencyNodes(services),
     dependencyEdges: buildDependencyEdges(snapshot),

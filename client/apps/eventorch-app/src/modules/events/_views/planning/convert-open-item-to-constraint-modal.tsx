@@ -99,7 +99,7 @@ export function ConvertOpenItemToConstraintModal({
   const submit = () => {
     if (!item || !canSubmit) return;
     onSubmit({
-      sourceType: item.kind === 'issue' ? 'PLANNING_ISSUE' : 'MISSING_FIELD',
+      sourceType: 'PLANNING_ISSUE',
       sourceId: item.id,
       targetServiceId,
       constraintDescription: constraintDescription.trim(),

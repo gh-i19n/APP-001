@@ -4,7 +4,6 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.application.extraction.port.CorporateEventAIPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -41,11 +40,6 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
     @Override
     public CorporateEventNormalization normalize(NormalizationPrompt prompt) {
         return CorporateEventNormalization.empty();
-    }
-
-    @Override
-    public MissingFieldDetection detectMissingFields(MissingFieldPrompt prompt) {
-        return MissingFieldDetection.empty();
     }
 
     @Override

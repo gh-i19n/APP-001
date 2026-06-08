@@ -13,18 +13,16 @@ import { WorkstreamServicesModal } from './workstream-services-modal';
 import { CreateServiceModal } from './create-service-modal';
 import {
   useAddCatalogServiceMutation,
-  useAssignMissingFieldMutation,
   useAssignPlanningIssueMutation,
   useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToRiskMutation,
   useConvertOpenItemToServiceMutation,
-  useEscalateMissingFieldMutation,
+  useSetPlanningIssueDueDateMutation,
   useEscalatePlanningIssueMutation,
   usePlanningIssues,
   useOpenItemServiceConversions,
   usePlanningDashboardSnapshotByEvent,
   useRemoveCatalogServiceMutation,
-  useResolveMissingFieldMutation,
   useResolvePlanningIssueMutation,
   useWorkstreamCatalog,
 } from '../../../hooks/use-corporate-plan';
@@ -72,15 +70,13 @@ function OpenItemsContent() {
   const approved = isApprovedPlanStatus(snapshotQuery.data?.overview.status ?? '');
 
   const issuesQuery = usePlanningIssues(eventId);
-  const resolveField = useResolveMissingFieldMutation(planId, eventId);
   const resolveIssue = useResolvePlanningIssueMutation(eventId);
   const escalateIssue = useEscalatePlanningIssueMutation(eventId);
-  const escalateMissingField = useEscalateMissingFieldMutation(planId, eventId);
   const assignIssue = useAssignPlanningIssueMutation(eventId);
-  const assignMissingField = useAssignMissingFieldMutation(planId, eventId);
   const convertOpenItem = useConvertOpenItemToServiceMutation(planId, eventId);
   const convertToConstraint = useConvertOpenItemToConstraintMutation(planId, eventId);
   const convertToRisk = useConvertOpenItemToRiskMutation(planId, eventId);
+  const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
   const conversionsQuery = useOpenItemServiceConversions(planId);
   const membersQuery = useOrganizationMembers();
 
@@ -146,33 +142,6 @@ function OpenItemsContent() {
   }
 
   const openItems: OpenItem[] = [
-    ...(snapshotQuery.data?.missingFields ?? []).map((field): OpenItem => ({
-      ...(() => {
-        const conversion = conversionsBySource.get(`MISSING_FIELD:${field.id}`);
-        const isConstraint = conversion?.targetType === 'CONSTRAINT';
-        const isRisk = conversion?.targetType === 'RISK';
-        return {
-          convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-          convertedServiceName: isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
-          convertedTargetType: conversion?.targetType ?? null,
-          convertedConstraintServiceName: isConstraint ? (conversion?.serviceName ?? null) : null,
-          convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
-          convertedRiskDescription: isRisk ? (conversion?.riskDescription ?? null) : null,
-        };
-      })(),
-      kind: 'missing-field',
-      id: field.id,
-      label: field.question ?? field.fieldPath,
-      severity: field.severity,
-      status: field.status,
-      source: 'SYSTEM_RULE',
-      readinessWeight: field.severity === 'CRITICAL' ? 10 : field.severity === 'HIGH' ? 7 : 4,
-      answerJson: field.resolvedValue
-        ? JSON.stringify({ value: field.resolvedValue })
-        : null,
-      fieldPath: field.fieldPath,
-      assignedTo: field.assignedTo,
-    })),
     ...(issuesQuery.data ?? []).map((issue): OpenItem => ({
       ...(() => {
         const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
@@ -199,7 +168,17 @@ function OpenItemsContent() {
       resolvedAt: issue.resolvedAt,
       answerSchemaJson: issue.answerSchemaJson,
       assignedTo: issue.assignedTo,
+      dueDate: issue.dueDate ?? null,
+      overdue: issue.overdue ?? false,
     })),
+  ].sort((a, b) => {
+    const aOverdue = 'overdue' in a && a.overdue ? 1 : 0;
+    const bOverdue = 'overdue' in b && b.overdue ? 1 : 0;
+    return bOverdue - aOverdue;
+  });
+
+  const allItems: OpenItem[] = [
+    ...openItems,
     ...workstreams
       .filter((workstream) => workstream.serviceIds.length === 0)
       .map((workstream): OpenItem => ({
@@ -217,19 +196,16 @@ function OpenItemsContent() {
   return (
     <div className="flex flex-col gap-3">
       <ResolutionEngine
-        items={openItems}
+        items={allItems}
         clientContactsJson={snapshotQuery.data?.overview.clientContactsJson}
         internalAssignees={membersQuery.data ?? []}
         saving={
-          resolveField.isPending ||
           resolveIssue.isPending ||
           assignIssue.isPending ||
-          assignMissingField.isPending ||
           convertOpenItem.isPending ||
           convertToConstraint.isPending ||
           convertToRisk.isPending
         }
-        onResolveField={(input) => resolveField.mutateAsync(input)}
         onResolveIssue={(input) =>
           resolveIssue.mutateAsync({
             issueId: input.issueId,
@@ -241,33 +217,22 @@ function OpenItemsContent() {
           setCatalogTarget({ slug: input.workstreamId, name: ws?.name ?? 'Add services' });
         }}
         onEscalateIssue={(input) =>
-          input.kind === 'missing-field'
-            ? escalateMissingField.mutateAsync({
-                fieldId: input.issueId,
-                clientEmail: input.clientEmail,
-                clientName: input.clientName,
-                answerSchemaJson: input.answerSchemaJson,
-              })
-            : escalateIssue.mutateAsync({
-                issueId: input.issueId,
-                clientEmail: input.clientEmail,
-                clientName: input.clientName,
-              })
+          escalateIssue.mutateAsync({
+            issueId: input.issueId,
+            clientEmail: input.clientEmail,
+            clientName: input.clientName,
+          })
         }
         onAssignIssue={(input) =>
-          input.kind === 'missing-field'
-            ? assignMissingField.mutateAsync({
-                fieldId: input.issueId,
-                assigneeId: input.assigneeId,
-              })
-            : assignIssue.mutateAsync({
-                issueId: input.issueId,
-                assigneeId: input.assigneeId,
-              })
+          assignIssue.mutateAsync({
+            issueId: input.issueId,
+            assigneeId: input.assigneeId,
+          })
         }
         onConvertToService={setConversionItem}
         onConvertToConstraint={setConstraintItem}
         onConvertToRisk={setRiskItem}
+        onSetDueDate={(input) => setDueDate.mutate(input)}
       />
       <ConvertOpenItemToServiceModal
         item={conversionItem}
@@ -352,7 +317,7 @@ function OpenItemsContent() {
 
 export function PlanOpenItemsRail({ data }: { readonly data: EventorchData }) {
   return (
-    <aside className="sticky top-24 max-h-screen overflow-y-auto hide-scrollbar bg-paper border-r border-rule p-7 pb-10">
+    <aside className="sticky top-24 max-h-[calc(100dvh-96px)] overflow-y-auto hide-scrollbar bg-paper border-r border-rule p-7 pb-10">
       <section className="mb-5">
         <MiniCalendar />
         <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">

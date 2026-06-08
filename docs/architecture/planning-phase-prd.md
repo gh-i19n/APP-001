@@ -93,9 +93,9 @@ The handover must give the coordination team enough information to begin procure
 | US-032 | Convert to task | ⏸ | Tasks are coordination-phase per catalog spec |
 | US-033 | Convert to constraint | ✅ | Resolved items can be appended as constraints to an existing service; V57 generalizes the conversion audit table with target_type + constraint_entry_id |
 | US-034 | Convert to risk | ✅ | Resolved items can be converted to risk graph entries; V58 adds risk_item_id FK + nullable service_requirement_id + RISK target_type; modal collects description/likelihood/impact/mitigation/linked services |
-| US-035 | Accept or absolve | 🟡 | `DISMISSED` status exists. No reason/absolver/consequences recording |
-| US-036 | Request clarification | ❌ | No follow-up question thread on resolved answers |
-| US-037 | Track overdue items | 🟠 | No `dueDate` field on `PlanningIssue`. No overdue highlighting |
+| US-035 | Accept or absolve | ✅ | Done |
+| US-036 | Request clarification | ⏸ | Deferred |
+| US-037 | Track overdue items | ✅ | V59 adds due_date to planning_issue; overdue computed server-side; inline due-date picker in ellipsis menu; overdue badge + sort-to-top in open items rail |
 | US-038 | Notify responsible stakeholders | ❌ | Notification module is scaffolded only. No open-item notifications |
 | US-039 | Configure notification preferences | ❌ | No notification preference model |
 

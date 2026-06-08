@@ -39,13 +39,6 @@ const BOOLEAN_OPTIONS: readonly ResolutionOption[] = [
   { label: 'No', value: false },
 ];
 
-const LONG_TEXT_MISSING_FIELDS = new Set([
-  'complianceandgovernance.requireshealthandsafety',
-  'complianceandgovernance.requiresinsurance',
-  'complianceandgovernance.requireslicensing',
-  'sustainability.hassustainabilitypolicy',
-]);
-
 export function parseResolutionSchema(
   answerSchemaJson?: string | null,
 ): ResolutionAnswerSchema | null {
@@ -83,96 +76,6 @@ export function parseResolutionSchema(
   } catch {
     return null;
   }
-}
-
-export function buildMissingFieldResolutionSchema(
-  fieldPath: string,
-  question: string,
-): ResolutionAnswerSchema {
-  const path = fieldPath.toLowerCase();
-  const leaf = path.split('.').at(-1) ?? path;
-  const common = {
-    key: 'value',
-    label: question,
-    required: true,
-    constraints: {},
-  } as const;
-
-  if (LONG_TEXT_MISSING_FIELDS.has(path)) {
-    return {
-      version: 1,
-      field: {
-        ...common,
-        valueType: 'STRING',
-        control: 'TEXTAREA',
-        placeholder: 'Enter requirements and details',
-        options: [],
-      },
-    };
-  }
-
-  if (leaf.includes('date')) {
-    return {
-      version: 1,
-      field: {
-        ...common,
-        valueType: 'DATE',
-        control: 'DATE_PICKER',
-        placeholder: 'Select date',
-        options: [],
-      },
-    };
-  }
-
-  if (
-    leaf.startsWith('has') ||
-    leaf.startsWith('is') ||
-    leaf.startsWith('requires') ||
-    leaf.endsWith('required')
-  ) {
-    return {
-      version: 1,
-      field: {
-        ...common,
-        valueType: 'BOOLEAN',
-        control: 'RADIO_GROUP',
-        placeholder: null,
-        options: BOOLEAN_OPTIONS,
-      },
-    };
-  }
-
-  if (
-    leaf.includes('count') ||
-    leaf.includes('attendance') ||
-    leaf.includes('attendee') ||
-    leaf.includes('capacity') ||
-    leaf.includes('quantity') ||
-    leaf.includes('number')
-  ) {
-    return {
-      version: 1,
-      field: {
-        ...common,
-        valueType: 'NUMBER',
-        control: 'NUMBER_INPUT',
-        placeholder: 'Enter a number',
-        options: [],
-        constraints: { min: 0 },
-      },
-    };
-  }
-
-  return {
-    version: 1,
-    field: {
-      ...common,
-      valueType: 'STRING',
-      control: 'TEXT_INPUT',
-      placeholder: leaf.includes('timezone') ? 'Enter timezone, e.g. Europe/London' : 'Enter answer',
-      options: [],
-    },
-  };
 }
 
 export function coerceResolutionValue(

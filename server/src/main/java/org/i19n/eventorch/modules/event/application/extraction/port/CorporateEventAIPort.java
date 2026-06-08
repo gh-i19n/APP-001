@@ -3,7 +3,6 @@ package org.i19n.eventorch.modules.event.application.extraction.port;
 import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.application.extraction.model.MissingFieldDetection;
 import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 
 import java.util.List;
@@ -20,8 +19,6 @@ public interface CorporateEventAIPort {
 
     CorporateEventNormalization normalize(NormalizationPrompt prompt);
 
-    MissingFieldDetection detectMissingFields(MissingFieldPrompt prompt);
-
     BigIdea generateBigIdea(BigIdeaPrompt prompt);
 
     BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt);
@@ -37,10 +34,6 @@ public interface CorporateEventAIPort {
         String rawBrief,
         BriefExtractionResult extraction,
         CorporateEventClassification classification
-    ) {}
-
-    record MissingFieldPrompt(
-        CorporateEventNormalization normalization
     ) {}
 
     record BigIdeaPrompt(

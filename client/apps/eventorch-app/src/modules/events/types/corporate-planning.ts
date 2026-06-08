@@ -48,8 +48,6 @@ export type ServiceRequirementStatus =
   | 'MISSING'
   | 'NEEDS_REVIEW';
 
-export type MissingFieldSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-
 export type PhaseScope = 'PLANNING' | 'COORDINATION' | 'EXECUTION';
 
 export type ServiceTiming = 'PRE_EVENT' | 'EVENT_DAY' | 'HYBRID' | 'POST_EVENT';
@@ -62,8 +60,7 @@ export type DependencyNodeType =
   | 'MILESTONE'
   | 'BUDGET_LINE'
   | 'STAKEHOLDER'
-  | 'RISK'
-  | 'MISSING_FIELD';
+  | 'RISK';
 
 export type ProviderType =
   | 'INTERNAL_TEAM'
@@ -320,17 +317,6 @@ export interface CorporateEventPlanResponse {
   readonly approvedAt: string | null;
 }
 
-export interface MissingFieldItem {
-  readonly id: string;
-  readonly planId: string;
-  readonly fieldPath: string;
-  readonly phase: PhaseScope;
-  readonly severity: MissingFieldSeverity;
-  readonly question: string | null;
-  readonly status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
-  readonly resolvedValue: string | null;
-}
-
 export interface PlannerAssumptionItem {
   readonly id: string;
   readonly planId: string;
@@ -464,26 +450,6 @@ export interface PlanningPlanGeneration {
   readonly validationWarnings: readonly string[];
 }
 
-export interface MissingFieldDetectionResult {
-  readonly missingFields: readonly {
-    readonly fieldPath: string;
-    readonly phase: string;
-    readonly severity: string;
-    readonly question: string | null;
-    readonly blocksPlanning: boolean;
-    readonly blocksCoordination: boolean;
-    readonly blocksExecution: boolean;
-  }[];
-  readonly phasedBreakdown: readonly {
-    readonly phase: string;
-    readonly fieldPaths: readonly string[];
-    readonly count: number;
-  }[];
-  readonly totalMissing: number;
-  readonly criticalMissing: number;
-  readonly highMissing: number;
-}
-
 export interface PlanningDashboardSnapshot {
   readonly overview: PlanningSnapshotOverview;
   readonly readiness: PlanningSnapshotReadiness;
@@ -492,7 +458,6 @@ export interface PlanningDashboardSnapshot {
   readonly serviceGraph: PlanningServiceGraph;
   readonly dependencyGraph: PlanningDependencyGraph;
   readonly riskGraph: PlanningRiskGraph;
-  readonly missingFields: readonly PlanningMissingFieldItem[];
   readonly assumptions: readonly PlanningAssumptionItem[];
 }
 
@@ -516,6 +481,8 @@ export interface PlanningIssue {
   readonly assignedTo: string | null;
   readonly assignedBy: string | null;
   readonly assignedAt: string | null;
+  readonly dueDate: string | null;
+  readonly overdue: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -589,7 +556,7 @@ export type OpenItemConversionTargetType =
   | 'RISK';
 
 export interface ConvertOpenItemToServiceInput {
-  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceType: 'PLANNING_ISSUE';
   readonly sourceId: string;
   readonly mode: OpenItemServiceConversionMode;
   readonly targetServiceId?: string | null;
@@ -604,7 +571,7 @@ export interface ConvertOpenItemToServiceInput {
 }
 
 export interface ConvertOpenItemToConstraintInput {
-  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceType: 'PLANNING_ISSUE';
   readonly sourceId: string;
   readonly targetServiceId: string;
   readonly constraintDescription: string;
@@ -613,7 +580,7 @@ export interface ConvertOpenItemToConstraintInput {
 }
 
 export interface ConvertOpenItemToRiskInput {
-  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceType: 'PLANNING_ISSUE';
   readonly sourceId: string;
   readonly riskDescription?: string | null;
   readonly likelihood: string;
@@ -624,7 +591,7 @@ export interface ConvertOpenItemToRiskInput {
 
 export interface OpenItemServiceConversionResult {
   readonly conversionId: string;
-  readonly sourceType: 'PLANNING_ISSUE' | 'MISSING_FIELD';
+  readonly sourceType: 'PLANNING_ISSUE';
   readonly sourceId: string;
   readonly mode: OpenItemServiceConversionMode | null;
   readonly targetType: OpenItemConversionTargetType;
@@ -787,20 +754,6 @@ export interface PlanningRiskNode {
   readonly impact: string;
   readonly mitigation: string | null;
   readonly linkedServiceIds: readonly string[];
-}
-
-export interface PlanningMissingFieldItem {
-  readonly id: string;
-  readonly fieldPath: string;
-  readonly phase: PhaseScope;
-  readonly severity: MissingFieldSeverity;
-  readonly question: string | null;
-  readonly linkedServiceIds: readonly string[];
-  readonly status: 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ESCALATED';
-  readonly resolvedValue: string | null;
-  readonly assignedTo: string | null;
-  readonly assignedBy: string | null;
-  readonly assignedAt: string | null;
 }
 
 export interface PlanningAssumptionItem {

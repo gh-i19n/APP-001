@@ -17,6 +17,8 @@ interface OpenItemBase {
   readonly convertedConstraintServiceName?: string | null;
   readonly convertedRiskId?: string | null;
   readonly convertedRiskDescription?: string | null;
+  readonly dueDate?: string | null;
+  readonly overdue?: boolean;
 }
 
 export interface InternalAssignee {
@@ -27,10 +29,6 @@ export interface InternalAssignee {
 }
 
 export type OpenItem =
-  | (OpenItemBase & {
-      readonly kind: 'missing-field';
-      readonly fieldPath: string;
-    })
   | (OpenItemBase & {
       readonly kind: 'issue';
       readonly answerSchemaJson?: string | null;
@@ -50,10 +48,6 @@ export interface ResolutionEngineProps {
   readonly saving: boolean;
   readonly clientContactsJson?: string | null;
   readonly internalAssignees?: readonly InternalAssignee[];
-  readonly onResolveField: (input: {
-    fieldPath: string;
-    resolvedValue: string;
-  }) => void | Promise<unknown>;
   readonly onResolveIssue: (input: {
     issueId: string;
     answer: Record<string, unknown>;
@@ -61,19 +55,20 @@ export interface ResolutionEngineProps {
   readonly onAddService: (input: { workstreamId: string }) => void;
   readonly onEscalateIssue?: (input: {
     issueId: string;
-    kind: 'issue' | 'missing-field';
+    kind: 'issue';
     clientEmail: string;
     clientName: string;
     answerSchemaJson?: string | null;
   }) => void | Promise<unknown>;
   readonly onAssignIssue?: (input: {
     issueId: string;
-    kind: 'issue' | 'missing-field';
+    kind: 'issue';
     assigneeId: string | null;
   }) => void | Promise<unknown>;
   readonly onConvertToService?: (item: ResolvableOpenItem) => void;
   readonly onConvertToConstraint?: (item: ResolvableOpenItem) => void;
   readonly onConvertToRisk?: (item: ResolvableOpenItem) => void;
+  readonly onSetDueDate?: (input: { issueId: string; dueDate: string | null }) => void | Promise<unknown>;
 }
 
 export function isResolvedItem(item: OpenItem): boolean {

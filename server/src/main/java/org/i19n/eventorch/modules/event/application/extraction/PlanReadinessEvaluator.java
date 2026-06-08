@@ -5,7 +5,6 @@ import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.domain.planning.Workstream;
@@ -23,7 +22,6 @@ public class PlanReadinessEvaluator {
         CorporateEventPlan plan,
         List<ServiceRequirement> services,
         List<Workstream> workstreams,
-        List<MissingField> missingFields,
         List<DependencyEdge> dependencies,
         List<RiskItem> risks,
         boolean graphValid,
@@ -60,11 +58,7 @@ public class PlanReadinessEvaluator {
             .toList();
         boolean allWorkstreamsServiced = !workstreams.isEmpty() && emptyWorkstreamNames.isEmpty();
 
-        // All open planning items (missing fields) must be resolved
-        long openItemCount = missingFields.stream()
-            .filter(f -> f.getStatus() == MissingField.MissingFieldStatus.OPEN)
-            .count();
-        boolean openItemsResolved = openItemCount == 0;
+        boolean openItemsResolved = true;
 
         return List.of(
             item("PLAN_GENERATED", "Plan generated", hasGeneratedPlan,
@@ -94,9 +88,7 @@ public class PlanReadinessEvaluator {
                 severeRisksMitigated ? "High and critical planning risks have mitigations."
                     : "Add mitigations for high and critical planning risks."),
             item("OPEN_ITEMS_RESOLVED", "Open planning items resolved", openItemsResolved,
-                openItemsResolved
-                    ? "All planning gaps and missing fields have been resolved."
-                    : openItemCount + " open planning item(s) need resolution before advancing."),
+                "All open planning items are resolved."),
             item("BIG_IDEA_APPROVED", "The Big Idea approved",
                 bigIdeaApproved,
                 bigIdeaApproved

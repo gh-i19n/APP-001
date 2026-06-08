@@ -3,13 +3,11 @@ package org.i19n.eventorch.modules.event.application.planning;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.OpenItemServiceConversion;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.OpenItemServiceConversionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
@@ -32,7 +30,6 @@ public class OpenItemRiskConversionService {
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
     private final PlanningIssueRepository planningIssueRepository;
-    private final MissingFieldRepository missingFieldRepository;
     private final RiskItemRepository riskItemRepository;
     private final OpenItemServiceConversionRepository conversionRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -109,20 +106,6 @@ public class OpenItemRiskConversionService {
                         "Planning issue must be resolved before conversion.");
                 }
                 yield answerText(issue.getAnswerJson());
-            }
-            case MISSING_FIELD -> {
-                MissingField field = missingFieldRepository.findById(sourceId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                        "Missing field not found: " + sourceId));
-                if (!field.getPlanId().equals(plan.getId())) {
-                    throw new IllegalArgumentException(
-                        "Missing field does not belong to this plan.");
-                }
-                if (field.getStatus() != MissingField.MissingFieldStatus.RESOLVED) {
-                    throw new IllegalArgumentException(
-                        "Missing field must be resolved before conversion.");
-                }
-                yield field.getResolvedValue() != null ? field.getResolvedValue() : "";
             }
         };
     }

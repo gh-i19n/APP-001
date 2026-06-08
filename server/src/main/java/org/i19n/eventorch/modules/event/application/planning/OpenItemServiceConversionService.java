@@ -5,13 +5,11 @@ import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGene
 import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.OpenItemServiceConversion;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.OpenItemServiceConversionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
@@ -36,7 +34,6 @@ public class OpenItemServiceConversionService {
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
     private final PlanningIssueRepository planningIssueRepository;
-    private final MissingFieldRepository missingFieldRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final OpenItemServiceConversionRepository conversionRepository;
     private final RiskItemRepository riskItemRepository;
@@ -127,17 +124,6 @@ public class OpenItemServiceConversionService {
                     throw new IllegalArgumentException("Planning issue must be resolved before conversion.");
                 }
                 yield new SourceSnapshot(issue.getQuestion(), answerText(issue.getAnswerJson()));
-            }
-            case MISSING_FIELD -> {
-                MissingField field = missingFieldRepository.findById(sourceId)
-                    .orElseThrow(() -> new IllegalArgumentException("Missing field not found: " + sourceId));
-                if (!field.getPlanId().equals(plan.getId())) {
-                    throw new IllegalArgumentException("Missing field does not belong to this plan.");
-                }
-                if (field.getStatus() != MissingField.MissingFieldStatus.RESOLVED) {
-                    throw new IllegalArgumentException("Missing field must be resolved before conversion.");
-                }
-                yield new SourceSnapshot(field.getQuestion(), normalizeRequirementText(null, field.getResolvedValue()));
             }
         };
     }

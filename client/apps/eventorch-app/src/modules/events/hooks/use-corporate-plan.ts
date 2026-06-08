@@ -354,46 +354,22 @@ export function useAssignPlanningIssueMutation(eventId?: string) {
   );
 }
 
-export function useAssignMissingFieldMutation(planId?: string, eventId?: string) {
+export function useSetPlanningIssueDueDateMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
-      input: { readonly fieldId: string; readonly assigneeId: string | null },
+      input: { readonly issueId: string; readonly dueDate: string | null },
     ) =>
-      input.assigneeId
-        ? service.assignMissingField({
-            planId: planId!,
-            fieldId: input.fieldId,
-            assigneeId: input.assigneeId,
-          })
-        : service.unassignMissingField({
-            planId: planId!,
-            fieldId: input.fieldId,
-          }),
+      service.setPlanningIssueDueDate({
+        eventId: eventId!,
+        issueId: input.issueId,
+        dueDate: input.dueDate,
+      }),
     {
       invalidateQueries: () =>
-        [
-          planId ? queryKeyRegistry.corporate.missingFields(planId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-        ].filter((key): key is NonNullable<typeof key> => key !== null),
-    },
-  );
-}
-
-export function useResolveMissingFieldMutation(planId?: string, eventId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      input: { readonly fieldPath: string; readonly resolvedValue: string },
-    ) => service.updateField(planId!, input.fieldPath, input.resolvedValue),
-    {
-      invalidateQueries: () =>
-        [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.missingFields(planId) : null,
-          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-        ].filter((key): key is NonNullable<typeof key> => key !== null),
+        eventId
+          ? [queryKeyRegistry.corporate.planningIssues(eventId)]
+          : [],
     },
   );
 }
@@ -593,30 +569,6 @@ export function useEscalatePlanningIssueMutation(eventId?: string) {
         if (eventId) {
           void queryClient.invalidateQueries({
             queryKey: queryKeyRegistry.corporate.planningIssues(eventId),
-          });
-        }
-      },
-    },
-  );
-}
-
-export function useEscalateMissingFieldMutation(planId?: string, eventId?: string) {
-  const queryClient = useQueryClient();
-  return useServiceMutation(
-    (
-      service,
-      vars: { fieldId: string; clientEmail: string; clientName: string; answerSchemaJson?: string | null },
-    ) => service.escalateMissingField(planId!, vars.fieldId, vars.clientEmail, vars.clientName, vars.answerSchemaJson),
-    {
-      onSuccess: () => {
-        if (planId) {
-          void queryClient.invalidateQueries({
-            queryKey: queryKeyRegistry.corporate.missingFields(planId),
-          });
-        }
-        if (eventId) {
-          void queryClient.invalidateQueries({
-            queryKey: queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
           });
         }
       },

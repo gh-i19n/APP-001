@@ -11,7 +11,6 @@ import org.i19n.eventorch.modules.event.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
-import org.i19n.eventorch.modules.event.domain.planning.MissingField;
 import org.i19n.eventorch.modules.event.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
@@ -21,7 +20,6 @@ import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.DependencyEdgeRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.MissingFieldRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
@@ -51,7 +49,6 @@ public class PlanningDashboardSnapshotService {
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
-    private final MissingFieldRepository missingFieldRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final EventRepository eventRepository;
     private final UserRepository userRepository;
@@ -86,7 +83,6 @@ public class PlanningDashboardSnapshotService {
                 .stream().filter(ServiceRequirement::isActive).toList();
         List<DependencyEdge> dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
         List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
-        List<MissingField> missingFields = missingFieldRepository.findByPlanIdOrderByPhaseAscSeverityAsc(planId);
         List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
         List<PlanObjective> objectives = objectiveRepository.findByPlanIdOrderByPriorityAscSortOrderAsc(planId);
 
@@ -96,7 +92,7 @@ public class PlanningDashboardSnapshotService {
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
-            planReadinessEvaluator.evaluate(plan, services, workstreams, missingFields,
+            planReadinessEvaluator.evaluate(plan, services, workstreams,
                 dependencies, risks, graphValidation.valid(), graphValidation.issues(),
                 planProgressPercent, bigIdeaApproved);
         boolean canApprove = planReadinessEvaluator.canApprove(doneItems);
@@ -147,7 +143,6 @@ public class PlanningDashboardSnapshotService {
                 dependencies.stream().map(this::toDependencyEdgeItem).toList()),
             new PlanningDashboardSnapshotResponse.PlanningRiskGraph(
                 risks.stream().map(this::toRiskNode).toList()),
-            missingFields.stream().map(this::toMissingFieldItem).toList(),
             assumptions.stream().map(this::toPlannerAssumptionItem).toList()
         );
     }
@@ -332,22 +327,6 @@ public class PlanningDashboardSnapshotService {
             risk.getImpact(),
             risk.getMitigation(),
             deserializeStringList(risk.getLinkedServiceIdsJson())
-        );
-    }
-
-    private PlanningDashboardSnapshotResponse.MissingFieldItem toMissingFieldItem(MissingField field) {
-        return new PlanningDashboardSnapshotResponse.MissingFieldItem(
-            field.getId(),
-            field.getFieldPath(),
-            field.getPhase(),
-            field.getSeverity(),
-            field.getQuestion(),
-            deserializeStringList(field.getLinkedServiceIdsJson()),
-            field.getStatus(),
-            field.getResolvedValue(),
-            field.getAssignedTo(),
-            field.getAssignedBy(),
-            field.getAssignedAt()
         );
     }
 

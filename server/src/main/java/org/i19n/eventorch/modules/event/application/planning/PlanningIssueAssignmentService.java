@@ -1,9 +1,13 @@
 package org.i19n.eventorch.modules.event.application.planning;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResponse;
+import org.i19n.eventorch.modules.organization.application.NotificationPreferenceService;
+import org.i19n.eventorch.modules.organization.domain.model.UserNotificationPreference;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,10 +17,14 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PlanningIssueAssignmentService {
 
     private final PlanningIssueRepository issueRepository;
     private final UserRepository userRepository;
+    private final EventRepository eventRepository;
+    private final NotificationPreferenceService preferenceService;
+    private final PlanningIssueNotificationService notificationService;
 
     @Transactional
     public PlanningIssueResponse assign(
@@ -27,13 +35,22 @@ public class PlanningIssueAssignmentService {
         UUID assignedBy
     ) {
         PlanningIssue issue = findIssue(eventId, issueId);
-        userRepository.findByIdAndOrganizationId(assigneeId, organizationId)
+        var assignee = userRepository.findByIdAndOrganizationId(assigneeId, organizationId)
             .orElseThrow(() -> new IllegalArgumentException("Assignee is not a member of this organization."));
 
         issue.setAssignedTo(assigneeId);
         issue.setAssignedBy(assignedBy);
         issue.setAssignedAt(Instant.now());
-        return PlanningIssueResponse.from(issueRepository.save(issue));
+        PlanningIssue saved = issueRepository.save(issue);
+
+        UserNotificationPreference pref = preferenceService.getOrCreate(assigneeId);
+        if (pref.isNotifyOnAssignment()) {
+            eventRepository.findById(eventId).ifPresent(event ->
+                notificationService.notifyAssigned(saved, assignee, event)
+            );
+        }
+
+        return PlanningIssueResponse.from(saved);
     }
 
     @Transactional

@@ -309,8 +309,7 @@ export function EventorchPlanDashboard() {
               </h1>
               <p className="font-serif text-[19px] leading-[1.55] text-ink-3 mb-8 max-w-[640px] text-pretty">
                 {data.services.length} services across {data.workstreams.length} workstreams,{' '}
-                {data.risks.length} risk signal{data.risks.length !== 1 ? 's' : ''}, and {data.missingFields.length} open planning
-                field{data.missingFields.length !== 1 ? 's' : ''} are in the current plan.
+                {data.risks.length} risk signal{data.risks.length !== 1 ? 's' : ''} are in the current plan.
               </p>
 
               <EventMeta data={data} />

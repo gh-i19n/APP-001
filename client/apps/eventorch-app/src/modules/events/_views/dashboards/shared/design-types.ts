@@ -121,11 +121,6 @@ export interface EventorchFeedItem {
   readonly tone?: EventorchTone;
 }
 
-export interface EventorchMissingField {
-  readonly text: string;
-  readonly serviceCode: string;
-}
-
 export interface EventorchDoDItem {
   readonly code: string;
   readonly label: string;
@@ -170,7 +165,6 @@ export interface EventorchData {
   readonly risks: readonly EventorchRisk[];
   readonly budget: EventorchBudget | null;
   readonly feed: readonly EventorchFeedItem[];
-  readonly missingFields: readonly EventorchMissingField[];
   readonly schedule: Schedule | null;
   readonly dependencyNodes: readonly EventorchDependencyNode[];
   readonly dependencyEdges: readonly EventorchDependencyEdge[];

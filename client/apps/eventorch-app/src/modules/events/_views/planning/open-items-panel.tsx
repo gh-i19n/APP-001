@@ -17,7 +17,6 @@ export function ResolutionEngine({
   items,
   saving,
   clientContactsJson,
-  onResolveField,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -26,6 +25,7 @@ export function ResolutionEngine({
   onConvertToService,
   onConvertToConstraint,
   onConvertToRisk,
+  onSetDueDate,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>('ALL');
   const [resolvedOverrides, setResolvedOverrides] = useState<
@@ -109,14 +109,13 @@ export function ResolutionEngine({
           </p>
         </div>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0 pb-6">
           {visibleItems.map((item) => (
             <ResolutionItemCard
               key={item.id}
               item={item}
               saving={saving}
               clientContactsJson={clientContactsJson}
-              onResolveField={onResolveField}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}
@@ -125,6 +124,7 @@ export function ResolutionEngine({
               onConvertToService={onConvertToService}
               onConvertToConstraint={onConvertToConstraint}
               onConvertToRisk={onConvertToRisk}
+              onSetDueDate={onSetDueDate}
               onResolved={markResolved}
             />
           ))}

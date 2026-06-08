@@ -10,7 +10,6 @@ import type {
   ConvertOpenItemToServiceInput,
   DependencyEdgeItem,
   EventBigIdea,
-  MissingFieldDetectionResult,
   ObjectiveDto,
   OpenItemServiceConversionResult,
   PlanningIssue,
@@ -98,46 +97,6 @@ export class CorporateEventPlanService {
       ApiResponse<PlanningDashboardSnapshot>
     >(`/api/v1/planning/plans/events/${eventId}/dashboard-snapshot`);
     return unwrap(response?.data, "Unable to get planning dashboard snapshot.");
-  }
-
-  async detectMissingFields(
-    planId: string,
-  ): Promise<MissingFieldDetectionResult> {
-    const response = await this.http.get<
-      ApiResponse<MissingFieldDetectionResult>
-    >(`/api/v1/planning/plans/${planId}/missing-fields`);
-    return unwrap(response?.data, "Unable to detect missing fields.");
-  }
-
-  async updateField(
-    planId: string,
-    fieldPath: string,
-    resolvedValue: string,
-  ): Promise<void> {
-    await this.http.patch<ApiResponse<null>>(
-      `/api/v1/planning/plans/${planId}/fields`,
-      { fieldPath, resolvedValue },
-    );
-  }
-
-  async assignMissingField(input: {
-    readonly planId: string;
-    readonly fieldId: string;
-    readonly assigneeId: string;
-  }): Promise<void> {
-    await this.http.put(
-      `/api/v1/planning/plans/${input.planId}/missing-fields/${input.fieldId}/assignee`,
-      { assigneeId: input.assigneeId },
-    );
-  }
-
-  async unassignMissingField(input: {
-    readonly planId: string;
-    readonly fieldId: string;
-  }): Promise<void> {
-    await this.http.delete(
-      `/api/v1/planning/plans/${input.planId}/missing-fields/${input.fieldId}/assignee`,
-    );
   }
 
   async approvePlan(planId: string): Promise<CorporateEventPlanResponse> {
@@ -344,6 +303,18 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to remove planning issue assignee.");
   }
 
+  async setPlanningIssueDueDate(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+    readonly dueDate: string | null;
+  }): Promise<PlanningIssue> {
+    const response = await this.http.patch<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/due-date`,
+      { dueDate: input.dueDate },
+    );
+    return unwrap(response?.data, "Unable to set due date.");
+  }
+
   async addPlanningDependency(input: {
     readonly eventId: string;
     readonly data: {
@@ -535,20 +506,6 @@ export class CorporateEventPlanService {
       { clientEmail, clientName },
     );
     return unwrap(response?.data, "Unable to escalate issue.");
-  }
-
-  async escalateMissingField(
-    planId: string,
-    fieldId: string,
-    clientEmail: string,
-    clientName: string,
-    answerSchemaJson?: string | null,
-  ): Promise<PlanningIssueEscalationStatus> {
-    const response = await this.http.post<ApiResponse<PlanningIssueEscalationStatus>>(
-      `/api/v1/planning/plans/${planId}/missing-fields/${fieldId}/escalate`,
-      { clientEmail, clientName, answerSchemaJson },
-    );
-    return unwrap(response?.data, "Unable to escalate missing field.");
   }
 
   async getIssueEscalationStatus(

@@ -1,6 +1,7 @@
 'use client';
 
 import {Button} from '@eventorch/ui/components/button';
+import {DatePicker} from '@eventorch/ui/lib/inputs/date-picker/date-picker';
 import {Icon} from '@eventorch/ui/lib/icons/icon';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@eventorch/ui/components/select';
 import {
@@ -20,7 +21,6 @@ import {isResolvedItem} from './resolution-engine-types';
 import {ResolutionField} from './resolution-field-registry';
 import {
   answerValue,
-  buildMissingFieldResolutionSchema,
   coerceResolutionValue,
   parseResolutionSchema,
   type ResolutionFieldSchema,
@@ -50,10 +50,6 @@ const SEVERITY_ACTIVE: Record<OpenItem['severity'], string> = {
 };
 
 export function resolutionFieldFor(item: ResolvableOpenItem): ResolutionFieldSchema {
-  if (item.kind === 'missing-field') {
-    return buildMissingFieldResolutionSchema(item.fieldPath!, item.label).field;
-  }
-
   return parseResolutionSchema(item.answerSchemaJson)?.field ?? {
     key: 'value',
     label: item.label,
@@ -96,8 +92,11 @@ function OpenItemActions({
                           convertedTargetType,
                           convertedConstraintServiceName,
                           convertedRiskDescription,
+                          hasDueDate,
+                          canSetDueDate,
                           onAssign,
                           onEscalate,
+                          onSetDueDate,
                           onConvert,
                           onConvertToConstraint,
                           onConvertToRisk,
@@ -115,8 +114,11 @@ function OpenItemActions({
   readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | 'RISK' | null;
   readonly convertedConstraintServiceName?: string | null;
   readonly convertedRiskDescription?: string | null;
+  readonly hasDueDate: boolean;
+  readonly canSetDueDate: boolean;
   readonly onAssign: () => void;
   readonly onEscalate: () => void;
+  readonly onSetDueDate: () => void;
   readonly onConvert: () => void;
   readonly onConvertToConstraint: () => void;
   readonly onConvertToRisk: () => void;
@@ -154,6 +156,16 @@ function OpenItemActions({
             >
               <Icon name="User" size={14}/>
               {assigned ? 'Change assignment' : 'Assign internally'}
+            </DropdownMenuItem>
+          ) : null}
+          {canSetDueDate ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onSetDueDate}
+            >
+              <Icon name="Calendar" size={14}/>
+              {hasDueDate ? 'Change due date' : 'Set due date'}
             </DropdownMenuItem>
           ) : null}
           {canEscalate ? (
@@ -212,7 +224,6 @@ export function ResolutionItemCard({
                                      item,
                                      saving,
                                      clientContactsJson,
-                                     onResolveField,
                                      onResolveIssue,
                                      onAddService,
                                      onEscalateIssue,
@@ -221,12 +232,12 @@ export function ResolutionItemCard({
                                      onConvertToService,
                                      onConvertToConstraint,
                                      onConvertToRisk,
+                                     onSetDueDate,
                                      onResolved,
                                    }: {
   readonly item: OpenItem;
   readonly saving: boolean;
   readonly clientContactsJson?: string | null;
-  readonly onResolveField: ResolutionEngineProps['onResolveField'];
   readonly onResolveIssue: ResolutionEngineProps['onResolveIssue'];
   readonly onAddService: ResolutionEngineProps['onAddService'];
   readonly onEscalateIssue?: ResolutionEngineProps['onEscalateIssue'];
@@ -235,6 +246,7 @@ export function ResolutionItemCard({
   readonly onConvertToService?: ResolutionEngineProps['onConvertToService'];
   readonly onConvertToConstraint?: ResolutionEngineProps['onConvertToConstraint'];
   readonly onConvertToRisk?: ResolutionEngineProps['onConvertToRisk'];
+  readonly onSetDueDate?: ResolutionEngineProps['onSetDueDate'];
   readonly onResolved: (
     item: ResolvableOpenItem,
     answer: Readonly<Record<string, unknown>>,
@@ -242,7 +254,7 @@ export function ResolutionItemCard({
   ) => void;
 }) {
   const resolved = isResolvedItem(item);
-  const [mode, setMode] = useState<'idle' | 'resolve' | 'assign' | 'escalate'>('idle');
+  const [mode, setMode] = useState<'idle' | 'resolve' | 'assign' | 'escalate' | 'due-date'>('idle');
   const [localEscalated, setLocalEscalated] = useState(false);
   const isEscalated = item.status === 'ESCALATED' || localEscalated;
   const [selectedContactEmail, setSelectedContactEmail] = useState('');
@@ -299,8 +311,11 @@ export function ResolutionItemCard({
       convertedTargetType={item.convertedTargetType}
       convertedConstraintServiceName={item.convertedConstraintServiceName}
       convertedRiskDescription={item.convertedRiskDescription}
+      hasDueDate={Boolean(item.dueDate)}
+      canSetDueDate={item.kind === 'issue' && Boolean(onSetDueDate)}
       onAssign={() => setMode('assign')}
       onEscalate={() => setMode('escalate')}
+      onSetDueDate={() => setMode('due-date')}
       onConvert={() => onConvertToService?.(item)}
       onConvertToConstraint={() => onConvertToConstraint?.(item)}
       onConvertToRisk={() => onConvertToRisk?.(item)}
@@ -317,14 +332,7 @@ export function ResolutionItemCard({
     }
     const value = coerceResolutionValue(rawValue, field.valueType);
     const answer = {[field.key]: value};
-    if (item.kind === 'missing-field') {
-      await onResolveField({
-        fieldPath: item.fieldPath!,
-        resolvedValue: typeof value === 'string' ? value : JSON.stringify(value),
-      });
-    } else {
-      await onResolveIssue({issueId: item.id, answer});
-    }
+    await onResolveIssue({issueId: item.id, answer});
     const resolvedAt = new Date().toISOString();
     onResolved(item, answer, resolvedAt);
     setMode('idle');
@@ -342,7 +350,7 @@ export function ResolutionItemCard({
     try {
       await onEscalateIssue?.({
         issueId: item.id,
-        kind: item.kind as 'issue' | 'missing-field',
+        kind: item.kind,
         clientEmail: contact.email,
         clientName: contact.name,
         answerSchemaJson: item.kind === 'issue' ? item.answerSchemaJson : null,
@@ -561,6 +569,58 @@ export function ResolutionItemCard({
     );
   }
 
+  if (mode === 'due-date') {
+    return (
+      <li className={`flex flex-col gap-2.5 rounded-md border bg-eo-card p-2.5 ${SEVERITY_ACTIVE[item.severity]}`}>
+        <div className="flex items-start gap-2.5">
+          <span className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium leading-snug text-ink">{item.label}</div>
+          </div>
+          {actions}
+        </div>
+        <div className="flex flex-col gap-2 pl-4.5">
+          <div className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+            Due date
+          </div>
+          <DatePicker
+            value={item.dueDate ?? undefined}
+            placeholder="Select due date"
+            onChange={(iso) => {
+              void onSetDueDate?.({ issueId: item.id, dueDate: iso || null });
+              setMode('idle');
+            }}
+          />
+          <div className="flex gap-1.5">
+            {item.dueDate ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-danger"
+                onClick={() => {
+                  void onSetDueDate?.({ issueId: item.id, dueDate: null });
+                  setMode('idle');
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              onClick={() => setMode('idle')}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </li>
+    );
+  }
+
   return (
     <li
       className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors cursor-pointer ${SEVERITY_HOVER[item.severity]}`}
@@ -569,6 +629,15 @@ export function ResolutionItemCard({
       <span className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}/>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-ink leading-snug">{item.label}</div>
+        {item.overdue ? (
+          <span className="mt-0.5 inline-block rounded-full bg-danger-50 px-1.5 py-px text-xs font-semibold text-danger">
+            Overdue
+          </span>
+        ) : item.dueDate ? (
+          <span className="mt-0.5 block text-xs text-ink-4">
+            Due {item.dueDate}
+          </span>
+        ) : null}
         {item.reason ? (
           <p className="m-0 mt-0.5 line-clamp-2 text-xs leading-snug text-ink-4">{item.reason}</p>
         ) : null}

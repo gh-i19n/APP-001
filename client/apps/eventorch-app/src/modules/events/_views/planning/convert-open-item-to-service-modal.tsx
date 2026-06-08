@@ -105,7 +105,7 @@ export function ConvertOpenItemToServiceModal({
   const submit = () => {
     if (!item || !canSubmit) return;
     onSubmit({
-      sourceType: item.kind === 'issue' ? 'PLANNING_ISSUE' : 'MISSING_FIELD',
+      sourceType: 'PLANNING_ISSUE',
       sourceId: item.id,
       mode,
       targetServiceId: mode === 'EXISTING_SERVICE' ? targetServiceId : null,
