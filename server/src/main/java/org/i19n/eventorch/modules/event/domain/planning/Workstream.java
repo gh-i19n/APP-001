@@ -38,4 +38,7 @@ public class Workstream extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Priority priority = Priority.MEDIUM;
+
+    @Column(nullable = false)
+    private boolean archived = false;
 }

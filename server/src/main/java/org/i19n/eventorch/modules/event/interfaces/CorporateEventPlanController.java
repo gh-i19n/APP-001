@@ -194,6 +194,30 @@ public class CorporateEventPlanController {
             planGenerationService.getWorkstreams(planId)));
     }
 
+    @Operation(summary = "Update a workstream's name, description, or ownerRole")
+    @PatchMapping("/{planId}/workstreams/{workstreamId}")
+    public ResponseEntity<ApiResponse<Workstream>> updateWorkstream(
+        @PathVariable UUID planId,
+        @PathVariable UUID workstreamId,
+        @RequestBody UpdateWorkstreamRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.updateWorkstream(
+                planId, workstreamId, request.name(), request.description(), request.ownerRole())));
+    }
+
+    public record UpdateWorkstreamRequest(String name, String description, String ownerRole) {}
+
+    @Operation(summary = "Archive (soft-delete) a workstream from the plan")
+    @DeleteMapping("/{planId}/workstreams/{workstreamId}")
+    public ResponseEntity<Void> archiveWorkstream(
+        @PathVariable UUID planId,
+        @PathVariable UUID workstreamId
+    ) {
+        planGenerationService.archiveWorkstream(planId, workstreamId);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Get required services for the plan")
     @GetMapping("/{planId}/services")
     public ResponseEntity<ApiResponse<List<ServiceRequirement>>> getServices(

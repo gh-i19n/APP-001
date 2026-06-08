@@ -21,8 +21,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   useAddPlanningDependencyMutation,
   usePlanningDashboardSnapshotByEvent,
+  useRemoveWorkstreamMutation,
   useUpdateServiceRequirementMutation,
+  useUpdateWorkstreamMutation,
 } from '../../hooks/use-corporate-plan';
+import type { PlanningWorkstreamNode } from '../../types/corporate-planning';
+import { EditWorkstreamDialog } from './shared/edit-workstream-dialog';
 import type { PlanningServiceNode } from '../../types/corporate-planning';
 import {
   ServiceEditForm,
@@ -283,6 +287,9 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => searchParams.get('service'),
   );
+  const [editingWorkstream, setEditingWorkstream] = useState<PlanningWorkstreamNode | null>(null);
+  const updateWorkstream = useUpdateWorkstreamMutation(eventId, planId);
+  const removeWorkstream = useRemoveWorkstreamMutation(eventId, planId);
   const selected = selectedId
     ? (data.services.find((service) => service.id === selectedId) ?? null)
     : null;
@@ -344,17 +351,32 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             {data.services.filter((service) => service.tone === "warn").length}
           </span>
         </button>
-        {data.workstreams.map((workstream) => (
-          <button
-            className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === workstream.id ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
-            key={workstream.id}
-            onClick={() => setFilter(workstream.id)}
-            type="button"
-          >
-            {workstream.name}{" "}
-            <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">{workstream.services}</span>
-          </button>
-        ))}
+        {data.workstreams.map((workstream) => {
+          const isActive = filter === workstream.id;
+          const snapshotWorkstream = snapshot?.workstreams.find((w) => w.id === workstream.id) ?? null;
+          return (
+            <div key={workstream.id} className="flex items-center">
+              <button
+                className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${isActive ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+                onClick={() => setFilter(workstream.id)}
+                type="button"
+              >
+                {workstream.name}{" "}
+                <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">{workstream.services}</span>
+              </button>
+              {isActive && !approved && snapshotWorkstream && (
+                <button
+                  type="button"
+                  aria-label="Edit workstream"
+                  className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-120 ml-0.5 mb-[-2px]"
+                  onClick={() => setEditingWorkstream(snapshotWorkstream)}
+                >
+                  <Icon name="Edit" size={13} />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <div className="px-10 pb-14 pt-6">
@@ -455,6 +477,40 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         rawService={selectedId ? rawServiceById.get(selectedId) : undefined}
         service={selected}
         workstreamOptions={workstreamOptions}
+      />
+      <EditWorkstreamDialog
+        open={editingWorkstream !== null}
+        onOpenChange={(open) => { if (!open) setEditingWorkstream(null); }}
+        initialValues={{
+          name: editingWorkstream?.name ?? '',
+          description: editingWorkstream?.description ?? '',
+          ownerRole: editingWorkstream?.ownerRole ?? '',
+        }}
+        saving={updateWorkstream.isPending}
+        removing={removeWorkstream.isPending}
+        onSave={(values) => {
+          if (!editingWorkstream || !planId) return;
+          updateWorkstream.mutate(
+            {
+              workstreamId: editingWorkstream.id,
+              fields: {
+                name: values.name,
+                description: values.description || null,
+                ownerRole: values.ownerRole || null,
+              },
+            },
+            { onSuccess: () => setEditingWorkstream(null) },
+          );
+        }}
+        onRemove={() => {
+          if (!editingWorkstream || !planId) return;
+          removeWorkstream.mutate(editingWorkstream.id, {
+            onSuccess: () => {
+              setEditingWorkstream(null);
+              setFilter('all');
+            },
+          });
+        }}
       />
     </>
   );

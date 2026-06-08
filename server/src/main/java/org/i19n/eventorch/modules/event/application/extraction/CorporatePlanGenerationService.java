@@ -141,7 +141,7 @@ public class CorporatePlanGenerationService {
         var services = serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId);
         var dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
         var risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
-        var workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
+        var workstreams = workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
         var graph = dependencyGraphValidator.validate(dependencies);
         Integer progress = progressCalculator.planProgress(workstreams, services);
 
@@ -318,7 +318,31 @@ public class CorporatePlanGenerationService {
     }
 
     public List<Workstream> getWorkstreams(UUID planId) {
-        return workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
+        return workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
+    }
+
+    @Transactional
+    public void archiveWorkstream(UUID planId, UUID workstreamId) {
+        Workstream workstream = workstreamRepository.findById(workstreamId)
+            .orElseThrow(() -> new IllegalArgumentException("Workstream not found: " + workstreamId));
+        if (!planId.equals(workstream.getPlanId())) {
+            throw new IllegalArgumentException("Workstream does not belong to plan: " + planId);
+        }
+        workstream.setArchived(true);
+        workstreamRepository.save(workstream);
+    }
+
+    @Transactional
+    public Workstream updateWorkstream(UUID planId, UUID workstreamId, String name, String description, String ownerRole) {
+        Workstream workstream = workstreamRepository.findById(workstreamId)
+            .orElseThrow(() -> new IllegalArgumentException("Workstream not found: " + workstreamId));
+        if (!planId.equals(workstream.getPlanId())) {
+            throw new IllegalArgumentException("Workstream does not belong to plan: " + planId);
+        }
+        if (name != null && !name.isBlank()) workstream.setName(name.strip());
+        if (description != null) workstream.setDescription(description.isBlank() ? null : description.strip());
+        if (ownerRole != null) workstream.setOwnerRole(ownerRole.isBlank() ? null : ownerRole.strip());
+        return workstreamRepository.save(workstream);
     }
 
     public List<ServiceRequirement> getServiceRequirements(UUID planId) {

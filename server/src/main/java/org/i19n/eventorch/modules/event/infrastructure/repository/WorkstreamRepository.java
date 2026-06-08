@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface WorkstreamRepository extends JpaRepository<Workstream, UUID> {
 
-    List<Workstream> findByPlanIdOrderByPriorityAscNameAsc(UUID planId);
+    List<Workstream> findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(UUID planId);
 
     void deleteByPlanId(UUID planId);
 }

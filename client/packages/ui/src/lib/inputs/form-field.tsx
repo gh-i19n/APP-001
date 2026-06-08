@@ -79,19 +79,13 @@ export function FormField({
   const error = errors[name];
   const [showPassword, setShowPassword] = useState(false);
 
-  const inputBase = cn(
-    'flex h-12! w-full rounded-md border-none bg-paper-2 dark:bg-gray-200 px-3 py-2',
-    'text-sm! placeholder:text-muted-foreground placeholder:text-sm',
-    'focus:ring-2 focus:ring-ring',
-    'disabled:cursor-not-allowed disabled:opacity-50 transition-colors',
-    error && 'border-destructive'
-  );
+  const errorCls = error ? 'border-destructive' : '';
 
   return (
     <div className={cn('space-y-2', className)}>
       {label && (
         <div>
-          <Label htmlFor={name} className="text-sm font-medium">
+          <Label htmlFor={name}>
             {label}
             {required && !hideRequiredIndicator && (
               <span className="text-destructive ml-0.5">*</span>
@@ -122,7 +116,7 @@ export function FormField({
                   <Textarea
                     {...field}
                     {...shared}
-                    className={cn(inputBase, 'min-h-20 resize-y')}
+                    className={cn('min-h-20 resize-y', errorCls)}
                   />
                 );
 
@@ -139,9 +133,9 @@ export function FormField({
                     <SelectTrigger
                       data-testid={name}
                       className={cn(
-                        inputBase,
-                        "w-full transition-colors hover:bg-accent/50",
-                        readOnly && "pointer-events-none opacity-100",
+                        'w-full',
+                        readOnly && 'pointer-events-none opacity-100',
+                        errorCls,
                       )}
                     >
                       <SelectValue
@@ -165,7 +159,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type="number"
-                    className={inputBase}
+                    className={errorCls}
                     value={field.value ?? ''}
                     onChange={(e) => {
                       const v = e.target.valueAsNumber;
@@ -182,7 +176,7 @@ export function FormField({
                         {...field}
                         {...shared}
                         type={showPassword ? 'text' : 'password'}
-                        className={cn(inputBase, 'pr-10')}
+                        className={cn('pr-10', errorCls)}
                         onChange={(e) => {
                           field.onChange(e.target.value);
                           onChange?.(e);
@@ -232,7 +226,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type="tel"
-                    className={inputBase}
+                    className={errorCls}
                   />
                 );
 
@@ -242,7 +236,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type={type}
-                    className={inputBase}
+                    className={errorCls}
                   />
                 );
             }

@@ -113,6 +113,22 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to get workstreams.");
   }
 
+  async updateWorkstream(
+    planId: string,
+    workstreamId: string,
+    fields: { name?: string; description?: string | null; ownerRole?: string | null },
+  ): Promise<WorkstreamItem> {
+    const response = await this.http.patch<ApiResponse<WorkstreamItem>>(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`,
+      fields,
+    );
+    return unwrap(response?.data, "Unable to update workstream.");
+  }
+
+  async removeWorkstream(planId: string, workstreamId: string): Promise<void> {
+    await this.http.delete(`/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`);
+  }
+
   async getServiceRequirements(
     planId: string,
   ): Promise<ServiceRequirementItem[]> {

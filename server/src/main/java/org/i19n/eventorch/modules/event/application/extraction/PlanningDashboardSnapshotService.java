@@ -77,7 +77,7 @@ public class PlanningDashboardSnapshotService {
         UUID planId = plan.getId();
         UUID eventId = plan.getEventId();
         Event event = eventId != null ? eventRepository.findById(eventId).orElse(null) : null;
-        List<Workstream> workstreams = workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
+        List<Workstream> workstreams = workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
         List<ServiceRequirement> services =
             serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
                 .stream().filter(ServiceRequirement::isActive).toList();

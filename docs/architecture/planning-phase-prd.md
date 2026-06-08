@@ -8,19 +8,19 @@
 
 ## Current Epic
 
-**Epic 4: Open items & planning questions** (stories 026–039)
+**Epic 5: Generate & structure the event plan** (stories 040–062)
 
 ## Progress
 
 | Metric | Count |
 |---|---|
-| Stories completed | 44 / 175 |
-| Deferred (⏸) | 6 |
-| Remaining to build | 125 |
+| Stories completed | 46 / 175 |
+| Deferred (⏸) | 8 |
+| Remaining to build | 121 |
 
 | | | |
 |---|---|---|
-| Completed | ████████░░░░░░░░░░░░░░░░░░░░░░░░ | 25% |
+| Completed | █████████░░░░░░░░░░░░░░░░░░░░░░░ | 26% |
 
 ---
 
@@ -105,13 +105,13 @@ The handover must give the coordination team enough information to begin procure
 |---|---|---|---|
 | US-040 | Generate initial plan | ✅ | `CorporatePlanGenerationService` — deterministic catalog-driven generation |
 | US-041 | Review generated plan | ✅ | Full plan dashboard renders workstreams, services, dependencies, risks |
-| US-042 | Regenerate selected sections | ❌ | Only full regeneration via `POST /generate`. No partial regeneration |
-| US-043 | Accept/reject recommendations | 🟡 | Planner can toggle services active/inactive via catalog modal. No explicit accept/reject UX per recommendation |
+| US-042 | Regenerate selected sections | ⏸ | Deferred. Partial regen pays full AI cost for one section; root need is manual additions (risk, service, open item), not re-rolling the AI |
+| US-043 | Accept/reject recommendations | ✅ | Done |
 | US-044 | View plan hierarchy | ✅ | Workstream→Service hierarchy in dashboard + services table |
-| US-045 | Create a workstream | 🟠 | Workstreams are catalog-driven (11 shared). No manual workstream creation UI |
-| US-046 | Edit a workstream | 🟠 | Workstream has `name`, `description`, `ownerRole`. No edit UI |
-| US-047 | Archive/remove workstream | ❌ | No archive/soft-delete for workstreams |
-| US-048 | Reorder workstreams | ❌ | No display-order field |
+| US-045 | Create a workstream | 🟠 | Workstreams are catalog-type-driven (corporate catalog has 11 shared + subtype extras). No manual workstream creation UI |
+| US-046 | Edit a workstream | ✅ | `PATCH /api/v1/planning/plans/{planId}/workstreams/{workstreamId}` — edits `name`, `description`, `ownerRole`. Pencil icon on active workstream tab in services dashboard opens `EditWorkstreamDialog` |
+| US-047 | Archive/remove workstream | ✅ | V62 adds `archived BOOLEAN` to workstreams. `DELETE /api/v1/planning/plans/{planId}/workstreams/{workstreamId}` soft-deletes. All queries filter `archived=false`. "Remove workstream" destructive button in `EditWorkstreamDialog`; resets filter to `all` after removal |
+| US-048 | Reorder workstreams | ⏸ | Deferred. Catalog-driven workstreams carry priority ordering (HIGH/MEDIUM/LOW) which is already applied at query time. Manual drag-reorder is coordination-phase polish |
 | US-049 | Create a service | ✅ | `AddServiceForm` — inline creation with name, workstream, priority, category, timing, description, ownerRole |
 | US-050 | Define service scope | ✅ | `scope_json` field. Shown as scope text in service cards |
 | US-051 | Define service requirements | ✅ | `requirements_json` — array of requirements. Editable via `ServiceEditForm` |
@@ -319,8 +319,8 @@ The handover must give the coordination team enough information to begin procure
 | 1. Event workspace | 7 | 2 | 0 | 4 | 1 | 0 |
 | 2. Event brief | 10 | 9 | 0 | 0 | 0 | 0 |
 | 3. Objectives & direction | 8 | 7 | 1 | 0 | 0 | 0 |
-| 4. Open items | 14 | 3 | 1 | 4 | 5 | 1 |
-| 5. Plan structure | 23 | 4 | 7 | 2 | 3 | 4 |
+| 4. Open items | 14 | 12 | 0 | 0 | 0 | 2 |
+| 5. Plan structure | 23 | 6 | 7 | 2 | 3 | 5 |
 | 6. Programme | 7 | 0 | 1 | 1 | 5 | 0 |
 | 7. Venue & spaces | 7 | 0 | 1 | 1 | 5 | 0 |
 | 8. Guest & attendees | 7 | 0 | 1 | 0 | 6 | 0 |
@@ -335,6 +335,6 @@ The handover must give the coordination team enough information to begin procure
 | 17. Progress & readiness | 8 | 6 | 2 | 0 | 0 | 0 |
 | 18. Review & approve | 6 | 1 | 1 | 0 | 4 | 0 |
 | 19. Handover | 12 | 0 | 5 | 0 | 7 | 0 |
-| **Totals** | **175** | **36** | **38** | **22** | **67** | **6** |
+| **Totals** | **175** | **46** | **36** | **22** | **63** | **8** |
 
-**36 of 175 fully done (21%).** Deferred stories (6) are skipped.
+**46 of 175 fully done (26%).** Deferred stories (8) are skipped.

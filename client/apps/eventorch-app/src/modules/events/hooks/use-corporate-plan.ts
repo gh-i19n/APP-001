@@ -103,6 +103,40 @@ export function useApprovePlanMutation(eventId?: string) {
   );
 }
 
+export function useRemoveWorkstreamMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (service, workstreamId: string) => service.removeWorkstream(planId!, workstreamId),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly workstreamId: string;
+        readonly fields: { name?: string; description?: string | null; ownerRole?: string | null };
+      },
+    ) => service.updateWorkstream(planId!, input.workstreamId, input.fields),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useUpdateServiceTimingMutation(eventId?: string, planId?: string) {
   return useServiceMutation(
     (

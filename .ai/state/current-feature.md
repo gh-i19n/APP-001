@@ -100,6 +100,28 @@
   visibly closed after refresh, show `Added to <service>`, and no longer offer
   the conversion action.
 
+## Last Completed — US-047 Archive/remove workstream ✅
+
+- V62 migration: `archived BOOLEAN NOT NULL DEFAULT FALSE` on `workstreams`.
+- `Workstream.java` — `boolean archived` field.
+- `WorkstreamRepository` — renamed query to `findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc`; all callers updated (GenerationService + SnapshotService).
+- `CorporatePlanGenerationService.archiveWorkstream()` — ownership guard, sets `archived=true`.
+- `DELETE /api/v1/planning/plans/{planId}/workstreams/{workstreamId}` in controller.
+- Frontend: `removeWorkstream()` service; `useRemoveWorkstreamMutation` hook.
+- `EditWorkstreamDialog` — added `onRemove`/`removing` props; destructive "Remove workstream" button in footer left slot.
+- `services-dashboard.tsx` — passes `onRemove` + `removing`; resets filter to `'all'` on success.
+- US-048 marked ⏸ deferred — priority-based ordering already in place; drag-reorder is coordination-phase polish.
+- Backend compileJava clean; TypeScript clean.
+
+## Last Completed — US-046 Edit a workstream ✅
+
+- `CorporatePlanGenerationService.updateWorkstream()` — @Transactional, validates planId ownership, strips/nulls empty strings.
+- `PATCH /api/v1/planning/plans/{planId}/workstreams/{workstreamId}` + `UpdateWorkstreamRequest` record in controller.
+- Frontend: `updateWorkstream()` service method; `useUpdateWorkstreamMutation(eventId, planId)` hook.
+- NEW: `edit-workstream-dialog.tsx` — reusable presentational dialog (Dialog/Input/Textarea/Button from @eventorch/ui), accepts `initialValues`, `onSave`, `saving`.
+- `services-dashboard.tsx`: pencil icon button appears on active workstream tab (hidden when plan approved); opens dialog with snapshot `PlanningWorkstreamNode` data; invalidates snapshot + workstreams queries on save.
+- Backend compileJava clean; TypeScript clean.
+
 **Next**: US-033 Convert to constraint. US-032 remains deferred to coordination.
 
 ## Last Completed
