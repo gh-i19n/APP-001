@@ -736,6 +736,8 @@ function ServiceInspector({
               scope: service.scope,
               requirements: service.requirements,
               deliverables: service.deliverables,
+              acceptanceCriteria: service.acceptanceCriteria,
+              constraints: service.constraints,
               timingDetails: service.timingDetails,
               serviceDependencies: service.serviceDependencies,
               newDependency: null,

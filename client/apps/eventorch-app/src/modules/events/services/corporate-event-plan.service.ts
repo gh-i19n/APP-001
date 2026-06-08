@@ -157,6 +157,18 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to add service.");
   }
 
+  async deleteService(planId: string, serviceId: string): Promise<void> {
+    await this.http.delete(`/api/v1/planning/plans/${planId}/services/${serviceId}`);
+  }
+
+  async duplicateService(planId: string, serviceId: string): Promise<{ id: string }> {
+    const response = await this.http.post<ApiResponse<{ id: string }>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/duplicate`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to duplicate service.");
+  }
+
   async convertOpenItemToService(
     planId: string,
     input: ConvertOpenItemToServiceInput,

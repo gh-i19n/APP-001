@@ -100,6 +100,64 @@
   visibly closed after refresh, show `Added to <service>`, and no longer offer
   the conversion action.
 
+## Last Completed — Delete service + service table overhaul ✅
+
+- **Delete service** — `deleteServiceRequirement(planId, serviceId)` sets `active=false`; `DELETE /{planId}/services/{serviceId}`; `deleteService()` service method; `useDeleteServiceMutation` hook.
+- **Active-filtered repo query** — added `findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc`; used in snapshot service and `getServiceRequirements` (replaced in-memory filter).
+- **Short production code** — `generateServiceCode(name, id)` mirrors the event code algorithm (4 alpha chars + "-" + first 4 UUID hex). Applied to `createServiceRequirement` and `duplicateServiceRequirement`. Frontend `generateServiceCode` util in `use-design-dashboard-data.ts` generates short codes for ALL services at display time (catalog services keep slug for backend matching).
+- **Actions column** — `ServiceTableRow` component owns Duplicate + Delete mutations; `DropdownMenu` ellipsis trigger with "View details", "Duplicate", separator, destructive "Delete"; click propagation stopped on action cell.
+- **Row font** — `text-sm` for service name/category/owner/provider; `text-xs` for code, scope, readiness number, status pill; header uses `text-xs uppercase tracking-widest`.
+- **colSpan** updated to 8. Duplicate button removed from service drawer (consolidated to table actions). TypeScript clean, backend compiles clean.
+
+## Last Completed — US-057 Duplicate a service ✅
+
+- `CorporatePlanGenerationService.duplicateServiceRequirement()` — @Transactional, validates planId ownership, copies all planner-meaningful fields (category, priority, timing, workstreamId, description, ownerJson, providerJson, scopeJson, requirementsJson, deliverablesJson, acceptanceCriteriaJson, constraintsJson, timingDetailsJson, riskIfMissing, suggestedOwnerRole, requiredPhase, subtypeSpecific). Clears cross-references (riskIds, budgetLineIds, programmeItemIds, missingFieldIds, dependenciesJson, sourceJson, readinessJson, lifecycleJson, validationWarningsJson). Name prefixed "Copy of …", status = NEEDS_REVIEW, active = true, new UUID.
+- `POST /{planId}/services/{serviceId}/duplicate` in controller.
+- `duplicateService(planId, serviceId)` in service client.
+- `useDuplicateServiceMutation(eventId, planId)` hook — invalidates snapshot on success.
+- "Duplicate" button added to service drawer action row (left of Edit); closes drawer on success.
+- Backend compileJava clean; TypeScript clean.
+- **US-058** marked ✅ — `active` field already exists; catalog toggle uses `active=false`; planner-created service "archival" handled via status field.
+
+## Last Completed — US-055 + US-056 ✅
+
+- **US-055** — already done; "Planning decision" select covers REQUIRED / OPTIONAL / NOT_APPLICABLE (excluded) / SCOPED / NEEDS_REVIEW. PRD updated.
+- **US-056** — `buildServiceEditFormSchema` now accepts `workstreams: readonly WorkstreamOption[]` and adds a Workstream section (select with Unassigned + all plan workstreams). `ServiceEditForm` destructures and passes `workstreams` to the schema builder. `workstreamId` already round-trips through `toServiceUpdateFields`. Test updated to assert `workstreamId` is in the schema and options are correct. TypeScript clean.
+
+## Last Completed — US-054 Define service constraints ✅
+
+- Backend was already complete (`constraints_json` column, entity field, `updateServiceRequirementFields` `"constraints"` case, snapshot `ServiceNode.constraints`, snapshot deserializer).
+- `ServiceEditValues` — added `constraints: readonly ServiceConstraintDef[]`.
+- `serviceEditSchema` — `constraints: z.array(z.object({ description, type, severity }))`.
+- `CONSTRAINT_TYPES` + `CONSTRAINT_SEVERITIES` constants co-located in form file (matching the convert-to-constraint modal).
+- Form converters (`toServiceEditFormValues`, `toServiceEditValues`, `toServiceUpdateFields`) — constraints wired end-to-end; id preserved from existing on round-trip.
+- `RepeatableConstraintList` internal component — card-per-row with description input + type/severity selects + Remove button; appends `{ description:'', type:'OTHER', severity:'MEDIUM' }`.
+- Form renders `<RepeatableConstraintList>` after Acceptance criteria.
+- `EventorchService` type — added `constraints` shape array.
+- `use-design-dashboard-data.buildServices()` — maps raw constraints.
+- Services drawer — Constraints read section (description + `type · severity` sub-label) between Acceptance criteria and Dependencies.
+- Both call sites (`services-dashboard.tsx`, `planning-graph.tsx`) pass `constraints` field.
+- TypeScript clean.
+
+## Last Completed — US-053 Define service acceptance criteria ✅
+
+- V63 migration: `acceptance_criteria_json TEXT` on `service_requirements`.
+- `ServiceRequirement.java` — `acceptanceCriteriaJson` field (same pattern as `validationWarningsJson`).
+- `CorporatePlanGenerationService.updateServiceRequirementFields()` — `"acceptanceCriteria"` case deserializes and saves.
+- `PlanningDashboardSnapshotResponse.ServiceNode` — `List<String> acceptanceCriteria` field.
+- `PlanningDashboardSnapshotService` — deserializes criteria in `ServiceNode` construction.
+- Frontend types: `acceptanceCriteria: readonly string[]` on `GeneratedServiceDef` + `PlanningServiceNode`.
+- `ServiceEditValues` — added `acceptanceCriteria: readonly string[]`.
+- `serviceEditSchema` — `acceptanceCriteria: z.array(z.object({ value: z.string() }))`.
+- `RepeatableInputList` `name` union widened to include `'acceptanceCriteria'`.
+- Form converters (`toServiceEditFormValues`, `toServiceEditValues`, `toServiceUpdateFields`) — acceptance criteria wired end-to-end.
+- Third `<RepeatableInputList>` rendered in `ServiceEditForm` for criteria.
+- `EventorchService` type — added `acceptanceCriteria: readonly string[]`.
+- `use-design-dashboard-data.buildServices()` — maps `service.acceptanceCriteria`.
+- `services-dashboard.tsx` drawer — acceptance criteria section between Deliverables and Dependencies; edit form passes field.
+- `planning-graph.tsx` — edit form passes field.
+- Backend compileJava clean; TypeScript clean.
+
 ## Last Completed — US-047 Archive/remove workstream ✅
 
 - V62 migration: `archived BOOLEAN NOT NULL DEFAULT FALSE` on `workstreams`.

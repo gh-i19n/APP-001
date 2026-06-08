@@ -79,8 +79,7 @@ public class PlanningDashboardSnapshotService {
         Event event = eventId != null ? eventRepository.findById(eventId).orElse(null) : null;
         List<Workstream> workstreams = workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
         List<ServiceRequirement> services =
-            serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
-                .stream().filter(ServiceRequirement::isActive).toList();
+            serviceRequirementRepository.findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId);
         List<DependencyEdge> dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
         List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
         List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
@@ -276,6 +275,7 @@ public class PlanningDashboardSnapshotService {
                 service.getDeliverablesJson(),
                 PlanningPlanGeneration.ServiceDeliverableDef.class
             ),
+            deserializeStringList(service.getAcceptanceCriteriaJson()),
             deserializeObject(service.getTimingDetailsJson(), PlanningPlanGeneration.ServiceTimingDef.class),
             serviceDependencies,
             deserializeList(

@@ -85,6 +85,8 @@ export interface EventorchService {
   readonly risksCount: number;
   readonly requirements: readonly string[];
   readonly deliverables: readonly string[];
+  readonly acceptanceCriteria: readonly string[];
+  readonly constraints: readonly { readonly description: string | null; readonly type: string | null; readonly severity: string | null }[];
   readonly dependencies: readonly string[];
 }
 

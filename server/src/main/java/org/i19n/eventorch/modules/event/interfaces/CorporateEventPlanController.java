@@ -260,6 +260,24 @@ public class CorporateEventPlanController {
                 request.category(), request.timing(), request.description(), request.ownerRole())));
     }
 
+    @DeleteMapping("/{planId}/services/{serviceId}")
+    public ResponseEntity<Void> deleteServiceRequirement(
+        @PathVariable UUID planId,
+        @PathVariable UUID serviceId
+    ) {
+        planGenerationService.deleteServiceRequirement(planId, serviceId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{planId}/services/{serviceId}/duplicate")
+    public ResponseEntity<ApiResponse<ServiceRequirement>> duplicateServiceRequirement(
+        @PathVariable UUID planId,
+        @PathVariable UUID serviceId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            planGenerationService.duplicateServiceRequirement(planId, serviceId)));
+    }
+
     @Operation(summary = "Convert a resolved open item into a service requirement")
     @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-service")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToService(

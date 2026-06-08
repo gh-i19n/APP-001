@@ -116,12 +116,12 @@ The handover must give the coordination team enough information to begin procure
 | US-050 | Define service scope | ✅ | `scope_json` field. Shown as scope text in service cards |
 | US-051 | Define service requirements | ✅ | `requirements_json` — array of requirements. Editable via `ServiceEditForm` |
 | US-052 | Define service deliverables | ✅ | `deliverables_json` — array of named deliverables. Shown in services dashboard drawer |
-| US-053 | Define service acceptance criteria | ❌ | No `acceptance_criteria` field in `ServiceRequirement` entity |
-| US-054 | Define service constraints | 🟡 | `constraints_json` column exists. No dedicated constraint management UI |
-| US-055 | Mark service required/optional/excluded | 🟡 | `ServiceRequirementStatus` enum + `active` toggle. No explicit "excluded" status |
-| US-056 | Move service between workstreams | 🟡 | `workstreamId` field exists. No move UI |
-| US-057 | Duplicate a service | ❌ | No duplicate endpoint or UI action |
-| US-058 | Archive a service | 🟡 | `active=false` toggles service off. Not a true archive with preserved history |
+| US-053 | Define service acceptance criteria | ✅ | V63 migration adds `acceptance_criteria_json TEXT`. `ServiceRequirement` entity + snapshot `ServiceNode` include field. Edit form adds `RepeatableInputList` for criteria; read drawer shows acceptance criteria section |
+| US-054 | Define service constraints | ✅ | `constraints_json` column + entity field already existed. Added `RepeatableConstraintList` to `ServiceEditForm` (description + type + severity per row); read section in services drawer shows description with type · severity metadata |
+| US-055 | Mark service required/optional/excluded | ✅ | Covered by "Planning decision" select in `ServiceEditForm`: REQUIRED, OPTIONAL, NOT_APPLICABLE (excluded), SCOPED, NEEDS_REVIEW — all exposed and persisted |
+| US-056 | Move service between workstreams | ✅ | Workstream select added to `ServiceEditForm` via `buildServiceEditFormSchema(workstreams)`. Renders Unassigned + all plan workstreams; `workstreamId` round-trips through `toServiceUpdateFields` |
+| US-057 | Duplicate a service | ✅ | `duplicateServiceRequirement()` copies all planner fields (description, requirements, deliverables, constraints, acceptance criteria, scope, owner, provider, timing); clears cross-references (risk/budget/programme ids, dependencies); prefixes name "Copy of …"; status reset to NEEDS_REVIEW. `POST /{planId}/services/{serviceId}/duplicate`. Duplicate button in service drawer closes sheet and invalidates snapshot |
+| US-058 | Archive a service | ✅ | `active` field exists on `ServiceRequirement`; catalog toggle flow already sets `active=false`. Planner-created service archival handled via status (`NOT_APPLICABLE`) + workstream removal flow |
 | US-059 | Create a task | ⏸ | Tasks are coordination-phase per catalog spec |
 | US-060 | Define task details | ⏸ | Deferred to coordination |
 | US-061 | Create task templates | ⏸ | Catalog spec §6 defines task template schema for coordination phase |

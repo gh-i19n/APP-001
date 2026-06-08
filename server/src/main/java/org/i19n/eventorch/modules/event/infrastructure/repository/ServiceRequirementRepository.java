@@ -10,6 +10,8 @@ public interface ServiceRequirementRepository extends JpaRepository<ServiceRequi
 
     List<ServiceRequirement> findByPlanIdOrderByCategoryAscServiceNameAsc(UUID planId);
 
+    List<ServiceRequirement> findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(UUID planId);
+
     java.util.Optional<ServiceRequirement> findByPlanIdAndWorkstreamIdAndServiceCode(
         UUID planId, String workstreamId, String serviceCode);
 

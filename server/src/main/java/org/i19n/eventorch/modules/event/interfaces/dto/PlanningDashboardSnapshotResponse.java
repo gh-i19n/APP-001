@@ -120,6 +120,7 @@ public record PlanningDashboardSnapshotResponse(
         PlanningPlanGeneration.ServiceScopeDef scope,
         List<PlanningPlanGeneration.ServiceRequirementDef> requirements,
         List<PlanningPlanGeneration.ServiceDeliverableDef> deliverables,
+        List<String> acceptanceCriteria,
         PlanningPlanGeneration.ServiceTimingDef timingDetails,
         PlanningPlanGeneration.ServiceDependenciesDef serviceDependencies,
         List<PlanningPlanGeneration.ServiceConstraintDef> constraints,

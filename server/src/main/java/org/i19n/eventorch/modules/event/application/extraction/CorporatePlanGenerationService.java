@@ -346,8 +346,7 @@ public class CorporatePlanGenerationService {
     }
 
     public List<ServiceRequirement> getServiceRequirements(UUID planId) {
-        return serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
-            .stream().filter(ServiceRequirement::isActive).toList();
+        return serviceRequirementRepository.findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId);
     }
 
     private void syncEventServiceCount(UUID eventId, int serviceCount) {
@@ -393,6 +392,7 @@ public class CorporatePlanGenerationService {
                 case "provider" -> sr.setProviderJson(serialize(entry.getValue()));
                 case "requirements" -> sr.setRequirementsJson(serialize(entry.getValue()));
                 case "deliverables" -> sr.setDeliverablesJson(serialize(entry.getValue()));
+                case "acceptanceCriteria" -> sr.setAcceptanceCriteriaJson(serialize(entry.getValue()));
                 case "timingDetails" -> sr.setTimingDetailsJson(serialize(entry.getValue()));
                 case "serviceDependencies" -> sr.setDependenciesJson(serialize(entry.getValue()));
                 case "programmeItemIds" -> sr.setProgrammeItemIdsJson(serialize(entry.getValue()));
@@ -423,7 +423,7 @@ public class CorporatePlanGenerationService {
         sr.setId(UUID.randomUUID());
         sr.setPlanId(planId);
         sr.setServiceName(serviceName);
-        sr.setServiceCode(slugify(serviceName));
+        sr.setServiceCode(generateServiceCode(serviceName, sr.getId()));
         sr.setCategory(category != null && !category.isBlank() ? category : "OTHER");
         sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
         sr.setPriority(priority != null ? priority : Priority.MEDIUM);
@@ -436,6 +436,63 @@ public class CorporatePlanGenerationService {
         sr.setCreatedAt(Instant.now());
         sr.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(sr);
+    }
+
+    @Transactional
+    public ServiceRequirement duplicateServiceRequirement(UUID planId, UUID serviceId) {
+        ServiceRequirement original = serviceRequirementRepository.findById(serviceId)
+            .orElseThrow(() -> new IllegalArgumentException("Service not found: " + serviceId));
+        if (!planId.equals(original.getPlanId())) {
+            throw new IllegalArgumentException("Service does not belong to plan: " + planId);
+        }
+        ServiceRequirement copy = new ServiceRequirement();
+        copy.setId(UUID.randomUUID());
+        copy.setPlanId(planId);
+        copy.setServiceName("Copy of " + original.getServiceName());
+        copy.setServiceCode(generateServiceCode(copy.getServiceName(), copy.getId()));
+        copy.setCategory(original.getCategory());
+        copy.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
+        copy.setPriority(original.getPriority());
+        copy.setRequiredPhase(original.getRequiredPhase());
+        copy.setTiming(original.getTiming());
+        copy.setWorkstreamId(original.getWorkstreamId());
+        copy.setDescription(original.getDescription());
+        copy.setOwnerJson(original.getOwnerJson());
+        copy.setProviderJson(original.getProviderJson());
+        copy.setScopeJson(original.getScopeJson());
+        copy.setRequirementsJson(original.getRequirementsJson());
+        copy.setDeliverablesJson(original.getDeliverablesJson());
+        copy.setAcceptanceCriteriaJson(original.getAcceptanceCriteriaJson());
+        copy.setConstraintsJson(original.getConstraintsJson());
+        copy.setTimingDetailsJson(original.getTimingDetailsJson());
+        copy.setRiskIfMissing(original.getRiskIfMissing());
+        copy.setSuggestedOwnerRole(original.getSuggestedOwnerRole());
+        copy.setSubtypeSpecific(original.isSubtypeSpecific());
+        copy.setActive(true);
+        copy.setCreatedAt(Instant.now());
+        copy.setUpdatedAt(Instant.now());
+        return serviceRequirementRepository.save(copy);
+    }
+
+    @Transactional
+    public void deleteServiceRequirement(UUID planId, UUID serviceId) {
+        ServiceRequirement sr = serviceRequirementRepository.findById(serviceId)
+            .orElseThrow(() -> new IllegalArgumentException("Service not found: " + serviceId));
+        if (!planId.equals(sr.getPlanId())) {
+            throw new IllegalArgumentException("Service does not belong to plan: " + planId);
+        }
+        sr.setActive(false);
+        sr.setUpdatedAt(Instant.now());
+        serviceRequirementRepository.save(sr);
+    }
+
+    private static String generateServiceCode(String name, UUID id) {
+        String alpha = name.toUpperCase().replaceAll("[^A-Z]", "");
+        String prefix = alpha.isEmpty() ? "SRVC"
+            : alpha.length() >= 4 ? alpha.substring(0, 4)
+            : (alpha + "XXXX").substring(0, 4);
+        String idHex = id.toString().replace("-", "").toUpperCase();
+        return prefix + "-" + idHex.substring(0, 4);
     }
 
     private static String slugify(String value) {

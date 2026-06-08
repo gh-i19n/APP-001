@@ -75,6 +75,9 @@ public class ServiceRequirement extends BaseEntity {
     @Column(name = "deliverables_json", columnDefinition = "TEXT")
     private String deliverablesJson;
 
+    @Column(name = "acceptance_criteria_json", columnDefinition = "TEXT")
+    private String acceptanceCriteriaJson;
+
     @Column(name = "timing_details_json", columnDefinition = "TEXT")
     private String timingDetailsJson;
 

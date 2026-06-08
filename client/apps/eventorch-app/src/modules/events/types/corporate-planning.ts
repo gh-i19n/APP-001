@@ -221,6 +221,7 @@ export interface GeneratedServiceDef {
   readonly scope: ServiceScopeDef | null;
   readonly requirements: readonly ServiceRequirementDef[];
   readonly deliverables: readonly ServiceDeliverableDef[];
+  readonly acceptanceCriteria: readonly string[];
   readonly timingDetails: ServiceTimingDef | null;
   readonly serviceDependencies: ServiceDependenciesDef | null;
   readonly constraints: readonly ServiceConstraintDef[];
@@ -703,6 +704,7 @@ export interface PlanningServiceNode {
   readonly scope: ServiceScopeDef | null;
   readonly requirements: readonly ServiceRequirementDef[];
   readonly deliverables: readonly ServiceDeliverableDef[];
+  readonly acceptanceCriteria: readonly string[];
   readonly timingDetails: ServiceTimingDef | null;
   readonly serviceDependencies: ServiceDependenciesDef | null;
   readonly constraints: readonly ServiceConstraintDef[];

@@ -26,6 +26,15 @@ import { initialsFromName, normaliseRiskLevel } from './design-utils';
 import { humanize } from '../../../lib/humanize';
 import { buildSchedule } from '../../planning/scheduling-engine';
 
+function generateServiceCode(name: string, id: string): string {
+  const alpha = name.toUpperCase().replace(/[^A-Z]/g, '');
+  const prefix = alpha.length === 0 ? 'SRVC'
+    : alpha.length >= 4 ? alpha.slice(0, 4)
+    : (alpha + 'XXXX').slice(0, 4);
+  const idHex = id.replace(/-/g, '').toUpperCase();
+  return `${prefix}-${idHex.slice(0, 4)}`;
+}
+
 const streamTones = ['green', 'brass', 'blue', 'copper', 'risk', 'ink'] as const;
 const nodePositions: ReadonlyArray<{ readonly left: string; readonly top: string }> = [
   { left: '24%', top: '22%' },
@@ -139,7 +148,7 @@ function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchS
 
     return {
       id: service.id,
-      code: service.serviceCode ?? service.id.slice(0, 8).toUpperCase(),
+      code: generateServiceCode(service.label, service.id),
       name: service.label,
       scope: service.scope?.known[0] ?? service.description ?? '',
       category: humanize(service.category),
@@ -154,6 +163,12 @@ function buildServices(snapshot: PlanningDashboardSnapshot): readonly EventorchS
       risksCount: (service.riskIds ?? []).length,
       requirements,
       deliverables,
+      acceptanceCriteria: service.acceptanceCriteria ?? [],
+      constraints: (service.constraints ?? []).map((c) => ({
+        description: c.description ?? null,
+        type: c.type ?? null,
+        severity: c.severity ?? null,
+      })),
       dependencies,
     };
   });

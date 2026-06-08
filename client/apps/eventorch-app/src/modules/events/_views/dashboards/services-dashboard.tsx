@@ -20,11 +20,20 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   useAddPlanningDependencyMutation,
+  useDeleteServiceMutation,
+  useDuplicateServiceMutation,
   usePlanningDashboardSnapshotByEvent,
   useRemoveWorkstreamMutation,
   useUpdateServiceRequirementMutation,
   useUpdateWorkstreamMutation,
 } from '../../hooks/use-corporate-plan';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu';
 import type { PlanningWorkstreamNode } from '../../types/corporate-planning';
 import { EditWorkstreamDialog } from './shared/edit-workstream-dialog';
 import type { PlanningServiceNode } from '../../types/corporate-planning';
@@ -135,6 +144,8 @@ function ServiceDrawer({
                 scope: rawService.scope,
                 requirements: rawService.requirements,
                 deliverables: rawService.deliverables,
+                acceptanceCriteria: rawService.acceptanceCriteria,
+                constraints: rawService.constraints,
                 timingDetails: rawService.timingDetails,
                 serviceDependencies: rawService.serviceDependencies,
                 newDependency: null,
@@ -245,6 +256,42 @@ function ServiceDrawer({
           </div>
 
           <div className="mt-6">
+            <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Acceptance criteria</h4>
+            {service.acceptanceCriteria.length ? (
+              <ul className="grid gap-[7px] m-0 p-0">
+                {service.acceptanceCriteria.map((item) => (
+                  <li className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none" key={item}>
+                    <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ink-3 text-[13px]">No acceptance criteria have been defined for this service yet.</p>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Constraints</h4>
+            {service.constraints.length ? (
+              <ul className="grid gap-2 m-0 p-0">
+                {service.constraints.map((item, index) => (
+                  <li key={index} className="flex flex-col gap-0.5 list-none">
+                    <span className="text-[13px] text-ink-3">{item.description}</span>
+                    {(item.type ?? item.severity) ? (
+                      <span className="text-[11px] text-ink-4">
+                        {[item.type, item.severity].filter(Boolean).join(' · ')}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ink-3 text-[13px]">No constraints have been defined for this service yet.</p>
+            )}
+          </div>
+
+          <div className="mt-6">
             <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">Dependencies</h4>
             {service.dependencies.length ? (
               <ul className="grid gap-[7px] m-0 p-0">
@@ -266,6 +313,104 @@ function ServiceDrawer({
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function ServiceTableRow({
+  service,
+  workstream,
+  approved,
+  planId,
+  eventId,
+  onOpen,
+}: {
+  readonly service: EventorchService;
+  readonly workstream: { readonly name: string; readonly tone: string } | undefined;
+  readonly approved: boolean;
+  readonly planId: string | undefined;
+  readonly eventId: string | undefined;
+  readonly onOpen: () => void;
+}) {
+  const duplicate = useDuplicateServiceMutation(eventId, planId);
+  const deleteService = useDeleteServiceMutation(eventId, planId);
+  const canAct = !approved && planId !== undefined;
+
+  return (
+    <TableRow
+      className="cursor-pointer hover:bg-paper transition-[background] duration-160"
+      onClick={onOpen}
+    >
+      <TableCell className="text-ink-5 font-mono text-xs tracking-widest">{service.code}</TableCell>
+      <TableCell>
+        <div className="text-sm font-semibold text-ink">{service.name}</div>
+        <span className="block text-xs font-normal text-ink-4 leading-snug mt-0.5">{service.scope}</span>
+      </TableCell>
+      <TableCell className="text-sm">
+        <div className="flex items-center gap-2 min-w-0">
+          {workstream ? (
+            <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
+          ) : null}
+          {service.category}
+        </div>
+      </TableCell>
+      <TableCell className="text-sm">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold">{service.ownerInitials}</span>
+          {service.owner}
+        </div>
+      </TableCell>
+      <TableCell className="text-sm text-ink-3">{service.provider}</TableCell>
+      <TableCell>
+        <div className="grid grid-cols-[minmax(70px,1fr)_28px] items-center gap-2">
+          <div className="h-1 rounded-full overflow-hidden bg-rule">
+            <span className={`block h-full rounded-full ${toneClass(service.tone)}`} style={{ width: `${service.readiness}%` }} />
+          </div>
+          <span className="font-mono tabular-nums text-xs text-ink-3">{service.readiness}</span>
+        </div>
+      </TableCell>
+      <TableCell className="text-right">
+        <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
+          {readableStatus(service.tone)}
+        </span>
+      </TableCell>
+      <TableCell
+        className="text-right"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Service actions"
+              className="grid place-items-center w-7 h-7 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors"
+            >
+              <Icon name="MoreHorizontal" size={15} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={onOpen}>View details</DropdownMenuItem>
+            {canAct ? (
+              <>
+                <DropdownMenuItem
+                  disabled={duplicate.isPending}
+                  onClick={() => duplicate.mutate(service.id)}
+                >
+                  {duplicate.isPending ? 'Duplicating…' : 'Duplicate'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  disabled={deleteService.isPending}
+                  onClick={() => deleteService.mutate(service.id)}
+                >
+                  {deleteService.isPending ? 'Deleting…' : 'Delete'}
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -394,13 +539,14 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           <Table className="min-w-[980px]">
             <TableHeader>
               <TableRow className="bg-paper-2 hover:bg-paper-2">
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Code</TableHead>
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Service</TableHead>
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Category</TableHead>
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Owner</TableHead>
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Provider</TableHead>
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Readiness</TableHead>
-                <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold text-right">Status</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-[90px]">Code</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">Service</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">Category</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">Owner</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">Provider</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">Readiness</TableHead>
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold text-right">Status</TableHead>
+                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -411,50 +557,20 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                   );
 
                   return (
-                    <TableRow
-                      className="cursor-pointer hover:bg-paper transition-[background] duration-160"
+                    <ServiceTableRow
                       key={service.id}
-                      onClick={() => setSelectedId(service.id)}
-                    >
-                      <TableCell className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">{service.code}</TableCell>
-                      <TableCell>
-                        <div className="text-[13.5px] font-semibold text-ink">{service.name}</div>
-                        <span className="block text-[11.5px] font-normal text-ink-4 leading-[1.35] mt-[3px]">{service.scope}</span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 min-w-0">
-                          {workstream ? (
-                            <span className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`} />
-                          ) : null}
-                          {service.category}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold">{service.ownerInitials}</span>
-                          {service.owner}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-ink-3">{service.provider}</TableCell>
-                      <TableCell>
-                        <div className="grid grid-cols-[minmax(70px,1fr)_28px] items-center gap-2">
-                          <div className="h-1 rounded-full overflow-hidden bg-rule">
-                            <span className={`block h-full rounded-full ${toneClass(service.tone)}`} style={{ width: `${service.readiness}%` }} />
-                          </div>
-                          <span className="font-mono tabular-nums text-[12.5px] text-ink-3">{service.readiness}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}>
-                          {readableStatus(service.tone)}
-                        </span>
-                      </TableCell>
-                    </TableRow>
+                      service={service}
+                      workstream={workstream}
+                      approved={approved}
+                      planId={planId}
+                      eventId={eventId}
+                      onOpen={() => setSelectedId(service.id)}
+                    />
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell className="text-ink-4 text-[12px]" colSpan={7}>
+                  <TableCell className="text-ink-4 text-sm" colSpan={8}>
                     <div className="py-4">
                       No services are present in this snapshot.
                     </div>

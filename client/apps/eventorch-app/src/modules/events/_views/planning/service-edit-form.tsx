@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { z } from 'zod';
 
 import type {
+  ServiceConstraintDef,
   ServiceDeliverableDef,
   ServiceDependenciesDef,
   ServiceDependencyRefDef,
@@ -49,6 +50,8 @@ export interface ServiceEditValues {
   readonly scope: ServiceScopeDef | null;
   readonly requirements: readonly ServiceRequirementDef[];
   readonly deliverables: readonly ServiceDeliverableDef[];
+  readonly acceptanceCriteria: readonly string[];
+  readonly constraints: readonly ServiceConstraintDef[];
   readonly timingDetails: ServiceTimingDef | null;
   readonly serviceDependencies: ServiceDependenciesDef | null;
   readonly newDependency: ServiceDependencyDraft | null;
@@ -163,6 +166,23 @@ const TIMING_OPTIONS = [
 const DEPENDENCY_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
 const DEPENDENCY_CRITICALITIES = ['MEDIUM', 'HIGH', 'CRITICAL'] as const;
 
+const CONSTRAINT_TYPES = [
+  { value: 'BUDGET', label: 'Budget' },
+  { value: 'REGULATORY', label: 'Regulatory' },
+  { value: 'LOGISTICAL', label: 'Logistical' },
+  { value: 'TIMING', label: 'Timing' },
+  { value: 'CAPACITY', label: 'Capacity' },
+  { value: 'CONTRACTUAL', label: 'Contractual' },
+  { value: 'OTHER', label: 'Other' },
+] as const;
+
+const CONSTRAINT_SEVERITIES = [
+  { value: 'CRITICAL', label: 'Critical' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'LOW', label: 'Low' },
+] as const;
+
 const serviceEditSchema = z.object({
   // serviceName and category are no longer edited in the form (shown read-only in the
   // detail view); their seeded values round-trip unchanged, so no user-facing validation.
@@ -184,6 +204,10 @@ const serviceEditSchema = z.object({
   scopeOpenQuestions: z.string(),
   requirements: z.array(z.object({ value: z.string() })),
   deliverables: z.array(z.object({ value: z.string() })),
+  acceptanceCriteria: z.array(z.object({ value: z.string() })),
+  constraints: z.array(
+    z.object({ description: z.string(), type: z.string(), severity: z.string() }),
+  ),
   planningStartDate: z.string(),
   requiredByDate: z.string(),
   executionStart: z.string(),
@@ -293,6 +317,12 @@ export function toServiceEditFormValues(
     scopeOpenQuestions: linesToText(values.scope?.openQuestions ?? []),
     requirements: requirementsToItems(values.requirements),
     deliverables: deliverablesToItems(values.deliverables),
+    acceptanceCriteria: values.acceptanceCriteria.map((s) => ({ value: s })),
+    constraints: values.constraints.map((c) => ({
+      description: c.description ?? '',
+      type: c.type ?? 'OTHER',
+      severity: c.severity ?? 'MEDIUM',
+    })),
     planningStartDate: values.timingDetails?.planningStartDate ?? '',
     requiredByDate: values.timingDetails?.requiredByDate ?? '',
     executionStart: values.timingDetails?.executionWindow?.start ?? '',
@@ -323,6 +353,8 @@ export function toServiceEditValues(
     scope: null,
     requirements: [],
     deliverables: [],
+    acceptanceCriteria: [],
+    constraints: [],
     timingDetails: null,
     serviceDependencies: null,
     newDependency: null,
@@ -381,6 +413,17 @@ export function toServiceEditValues(
       formValues.deliverables,
       existing.deliverables,
     ),
+    acceptanceCriteria: formValues.acceptanceCriteria
+      .map((item) => item.value.trim())
+      .filter(Boolean),
+    constraints: formValues.constraints
+      .filter((item) => item.description.trim())
+      .map((item, index) => ({
+        id: existing.constraints[index]?.id ?? null,
+        description: item.description.trim(),
+        type: item.type || null,
+        severity: item.severity || null,
+      })),
     timingDetails: {
       ...(existing.timingDetails ?? {}),
       planningStartDate: formValues.planningStartDate.trim() || null,
@@ -420,9 +463,13 @@ function appendServiceDependency(
   };
 }
 
-// Workstream assignment and the add-dependency UI are intentionally hidden from the planner
-// form, so the schema needs no workstream/service inputs.
-export function buildServiceEditFormSchema(): readonly ServiceEditFormSection[] {
+export function buildServiceEditFormSchema(
+  workstreams: readonly WorkstreamOption[],
+): readonly ServiceEditFormSection[] {
+  const workstreamOptions: Option[] = [
+    { value: UNASSIGNED_WORKSTREAM_VALUE, label: 'Unassigned' },
+    ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
+  ];
   return [
     {
       title: 'Decision',
@@ -468,6 +515,17 @@ export function buildServiceEditFormSchema(): readonly ServiceEditFormSection[] 
         },
       ],
     },
+    {
+      title: 'Workstream',
+      fields: [
+        {
+          name: 'workstreamId',
+          label: 'Workstream',
+          type: 'select',
+          options: workstreamOptions,
+        },
+      ],
+    },
   ];
 }
 
@@ -488,6 +546,8 @@ export function toServiceUpdateFields(
     scope: values.scope,
     requirements: values.requirements,
     deliverables: values.deliverables,
+    acceptanceCriteria: values.acceptanceCriteria,
+    constraints: values.constraints,
     timingDetails: values.timingDetails,
     serviceDependencies: values.serviceDependencies,
   };
@@ -506,7 +566,7 @@ function RepeatableInputList({
   disabled,
 }: {
   readonly control: Control<ServiceEditFormValues>;
-  readonly name: 'requirements' | 'deliverables';
+  readonly name: 'requirements' | 'deliverables' | 'acceptanceCriteria';
   readonly label: string;
   readonly addLabel: string;
   readonly placeholder: string;
@@ -557,8 +617,77 @@ function RepeatableInputList({
   );
 }
 
+function RepeatableConstraintList({
+  control,
+  disabled,
+}: {
+  readonly control: Control<ServiceEditFormValues>;
+  readonly disabled: boolean;
+}) {
+  const { fields, append, remove } = useFieldArray({ control, name: 'constraints' });
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-4">Constraints</h3>
+      {fields.length === 0 ? (
+        <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">None yet.</p>
+      ) : null}
+      {fields.map((field, index) => (
+        <div key={field.id} className="flex flex-col gap-1.5 p-2.5 rounded-md border border-rule bg-eo-card">
+          <FormField
+            name={`constraints.${index}.description`}
+            type="text"
+            placeholder="Describe the constraint"
+            disabled={disabled}
+          />
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <FormField
+                name={`constraints.${index}.type`}
+                type="select"
+                options={CONSTRAINT_TYPES.map(({ value, label }) => ({ value, label }))}
+                disabled={disabled}
+              />
+            </div>
+            <div className="flex-1">
+              <FormField
+                name={`constraints.${index}.severity`}
+                type="select"
+                options={CONSTRAINT_SEVERITIES.map(({ value, label }) => ({ value, label }))}
+                disabled={disabled}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="primaryOutline"
+              size="sm"
+              aria-label={`Remove constraint ${index + 1}`}
+              disabled={disabled}
+              onClick={() => remove(index)}
+            >
+              Remove
+            </Button>
+          </div>
+        </div>
+      ))}
+      <div>
+        <Button
+          type="button"
+          variant="primaryOutline"
+          size="sm"
+          disabled={disabled}
+          onClick={() => append({ description: '', type: 'OTHER', severity: 'MEDIUM' })}
+        >
+          Add constraint
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function ServiceEditForm({
   values,
+  workstreams,
   saving,
   onSave,
   onCancel,
@@ -569,7 +698,7 @@ export function ServiceEditForm({
     resolver: zodResolver(serviceEditSchema),
     defaultValues: toServiceEditFormValues(values),
   });
-  const formSchema = buildServiceEditFormSchema();
+  const formSchema = buildServiceEditFormSchema(workstreams);
   const selectedStatus = methods.watch('status');
 
   useEffect(() => {
@@ -646,6 +775,15 @@ export function ServiceEditForm({
           placeholder="Describe one deliverable"
           disabled={saving}
         />
+        <RepeatableInputList
+          control={methods.control}
+          name="acceptanceCriteria"
+          label="Acceptance criteria"
+          addLabel="Add criterion"
+          placeholder="e.g. Contract counter-signed by venue"
+          disabled={saving}
+        />
+        <RepeatableConstraintList control={methods.control} disabled={saving} />
 
         {hideActions ? null : (
           <div className="flex justify-end gap-2">

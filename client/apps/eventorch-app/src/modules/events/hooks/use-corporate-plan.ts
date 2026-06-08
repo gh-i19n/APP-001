@@ -137,6 +137,32 @@ export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {
   );
 }
 
+export function useDeleteServiceMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (service, serviceId: string) => service.deleteService(planId!, serviceId),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useDuplicateServiceMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (service, serviceId: string) => service.duplicateService(planId!, serviceId),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useUpdateServiceTimingMutation(eventId?: string, planId?: string) {
   return useServiceMutation(
     (

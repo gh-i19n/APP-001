@@ -25,6 +25,8 @@ const base: ServiceEditValues = {
   scope: null,
   requirements: [],
   deliverables: [],
+  acceptanceCriteria: [],
+  constraints: [],
   timingDetails: null,
   serviceDependencies: null,
   newDependency: null,
@@ -36,12 +38,12 @@ const workstreams = [
 const services = [{ id: 'svc-venue', label: 'Venue setup' }];
 
 describe('ServiceEditForm', () => {
-  it('builds the lean planner field schema', () => {
-    const schema = buildServiceEditFormSchema();
+  it('builds the planner field schema including workstream', () => {
+    const schema = buildServiceEditFormSchema(workstreams);
     const fieldNames = schema.flatMap((section) =>
       section.fields.map((field) => field.name),
     );
-    expect(fieldNames).toEqual(['status', 'priority', 'ownerName', 'timing']);
+    expect(fieldNames).toEqual(['status', 'priority', 'ownerName', 'timing', 'workstreamId']);
     expect(
       schema
         .flatMap((section) => section.fields)
@@ -58,7 +60,15 @@ describe('ServiceEditForm', () => {
         ],
       }),
     );
-    expect(fieldNames).not.toContain('workstreamId');
+    expect(
+      schema
+        .flatMap((section) => section.fields)
+        .find((field) => field.name === 'workstreamId')?.options,
+    ).toEqual([
+      { value: '__UNASSIGNED__', label: 'Unassigned' },
+      { value: 'ws1', label: 'Hospitality' },
+      { value: 'ws2', label: 'Venue' },
+    ]);
     expect(fieldNames).not.toContain('category');
   });
 
@@ -306,6 +316,8 @@ function toServiceEditFormSeed() {
     scopeOpenQuestions: '',
     requirements: [] as { value: string }[],
     deliverables: [] as { value: string }[],
+    acceptanceCriteria: [] as { value: string }[],
+    constraints: [] as { description: string; type: string; severity: string }[],
     planningStartDate: '',
     requiredByDate: '',
     executionStart: '',
