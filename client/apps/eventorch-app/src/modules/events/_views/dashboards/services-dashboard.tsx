@@ -22,9 +22,16 @@ import {
   TableHeader,
   TableRow,
 } from "@eventorch/ui/components/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   useAddPlanningDependencyMutation,
   useDeleteServiceMutation,
@@ -34,6 +41,7 @@ import {
   useUpdateServiceRequirementMutation,
   useUpdateWorkstreamMutation,
 } from "../../hooks/use-corporate-plan";
+import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,7 +49,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
-import type { PlanningWorkstreamNode } from "../../types/corporate-planning";
+import type {
+  EventTeamMemberResponse,
+  PlanningWorkstreamNode,
+} from "../../types/corporate-planning";
 import { EditWorkstreamDialog } from "./shared/edit-workstream-dialog";
 import type { PlanningServiceNode } from "../../types/corporate-planning";
 import {
@@ -57,6 +68,7 @@ import type {
   EventorchData,
   EventorchService,
   EventorchTone,
+  EventorchWorkstream,
 } from "./shared/design-types";
 import {
   pillClass,
@@ -64,8 +76,11 @@ import {
   streamClass,
   toneClass,
 } from "./shared/design-utils";
+import { TeamRosterTab } from "./team-roster-tab";
 
-type ServiceFilter = "all" | EventorchTone | string;
+type ServiceFilter = "all" | "risk" | "warn";
+
+// ─── Service drawer ──────────────────────────────────────────────────────────
 
 function ServiceDrawer({
   open,
@@ -74,6 +89,7 @@ function ServiceDrawer({
   data,
   rawService,
   workstreamOptions,
+  teamMembers,
   approved,
   eventId,
   planId,
@@ -84,6 +100,7 @@ function ServiceDrawer({
   readonly data: EventorchData;
   readonly rawService: PlanningServiceNode | undefined;
   readonly workstreamOptions: readonly WorkstreamOption[];
+  readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly approved: boolean;
   readonly eventId: string | undefined;
   readonly planId: string | undefined;
@@ -100,8 +117,7 @@ function ServiceDrawer({
     [data.services, rawService?.id],
   );
 
-  // Drop back to read mode whenever a different service is selected (or the
-  // sheet is reused for another row) so a stale edit form never carries over.
+  // Drop back to read mode whenever a different service is selected
   useEffect(() => {
     setEditing(false);
   }, [service?.id]);
@@ -235,6 +251,65 @@ function ServiceDrawer({
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 rounded-md bg-eo-card border border-rule col-span-2">
+                      <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1.5">
+                        Assigned to
+                      </div>
+                      {canEdit ? (
+                        <Select
+                          value={service.assignedMember?.id ?? "__none__"}
+                          onValueChange={(v) => {
+                            if (!rawService) return;
+                            updateService.mutate({
+                              serviceRequirementId: rawService.id,
+                              fields: {
+                                assignedTeamMemberId:
+                                  v === "__none__" ? null : v,
+                              },
+                            });
+                          }}
+                        >
+                          <SelectTrigger className="h-8 bg-paper border-rule text-ink text-sm">
+                            <SelectValue placeholder="Unassigned" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">
+                              <span className="text-ink-4">Unassigned</span>
+                            </SelectItem>
+                            {teamMembers
+                              .filter((m) => m.layer !== "GOVERNANCE")
+                              .map((m) => (
+                                <SelectItem key={m.id} value={m.id}>
+                                  <span className="flex items-center gap-2">
+                                    <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10px] font-semibold shrink-0">
+                                      {m.initials}
+                                    </span>
+                                    {m.name}
+                                    {m.role ? (
+                                      <span className="text-ink-4 text-xs">
+                                        · {m.role}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="text-[13.5px] font-medium text-ink flex items-center gap-2">
+                          {service.assignedMember ? (
+                            <>
+                              <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+                                {service.assignedMember.initials}
+                              </span>
+                              {service.assignedMember.name}
+                            </>
+                          ) : (
+                            <span className="text-ink-4">Unassigned</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     <div className="p-3 rounded-md bg-eo-card border border-rule">
                       <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">
                         Owner
@@ -414,18 +489,86 @@ function ServiceDrawer({
   );
 }
 
+// ─── Grouped table components ────────────────────────────────────────────────
+
+function WorkstreamGroupHeader({
+  workstream,
+  visibleCount,
+  collapsed,
+  canEdit,
+  onToggle,
+  onEdit,
+}: {
+  readonly workstream: EventorchWorkstream;
+  readonly visibleCount: number;
+  readonly collapsed: boolean;
+  readonly canEdit: boolean;
+  readonly onToggle: () => void;
+  readonly onEdit: () => void;
+}) {
+  return (
+    <TableRow
+      className="bg-paper-2 hover:bg-paper-2 border-y border-rule cursor-pointer select-none"
+      onClick={onToggle}
+    >
+      <TableCell colSpan={7} className="py-2.5 px-4">
+        <div className="flex items-center justify-between gap-4">
+          {/* Left: identity */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Icon
+              name="ChevronRight"
+              size={13}
+              className={`text-ink-4 transition-transform duration-160 shrink-0 ${collapsed ? "" : "rotate-90"}`}
+            />
+            <span
+              className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${streamClass(workstream.tone)}`}
+            />
+            <span className="text-sm font-semibold text-ink truncate">
+              {workstream.name}
+            </span>
+            <span className="text-xs text-ink-5 font-mono shrink-0">
+              {visibleCount} service{visibleCount !== 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {/* Right: progress + lead + edit */}
+          <div className="flex items-center gap-3 shrink-0">
+            {workstream.lead && (
+              <span className="flex items-center gap-1.5 text-xs text-ink-4">
+                <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+                  {workstream.lead.initials}
+                </span>
+                <span className="text-ink-3">{workstream.lead.name}</span>
+              </span>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                aria-label="Edit workstream"
+                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-120"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit();
+                }}
+              >
+                <Icon name="Pencil" size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function ServiceTableRow({
   service,
-  workstream,
   approved,
   planId,
   eventId,
   onOpen,
 }: {
   readonly service: EventorchService;
-  readonly workstream:
-    | { readonly name: string; readonly tone: string }
-    | undefined;
   readonly approved: boolean;
   readonly planId: string | undefined;
   readonly eventId: string | undefined;
@@ -440,7 +583,7 @@ function ServiceTableRow({
       className="cursor-pointer hover:bg-paper transition-[background] duration-160"
       onClick={onOpen}
     >
-      <TableCell className="text-ink-5 font-mono text-xs tracking-widest">
+      <TableCell className="text-ink-5 font-mono text-xs tracking-widest pl-10">
         {service.code}
       </TableCell>
       <TableCell>
@@ -451,20 +594,12 @@ function ServiceTableRow({
       </TableCell>
       <TableCell className="text-sm">
         <div className="flex items-center gap-2 min-w-0">
-          {workstream ? (
-            <span
-              className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`}
-            />
-          ) : null}
-          {service.category}
-        </div>
-      </TableCell>
-      <TableCell className="text-sm">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold">
-            {service.ownerInitials}
+          <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+            {service.assignedMember?.initials ?? service.ownerInitials}
           </span>
-          {service.owner}
+          <span className="min-w-0 truncate">
+            {service.assignedMember?.name ?? service.owner}
+          </span>
         </div>
       </TableCell>
       <TableCell className="text-sm text-ink-3">{service.provider}</TableCell>
@@ -488,7 +623,10 @@ function ServiceTableRow({
           {readableStatus(service.tone)}
         </span>
       </TableCell>
-      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+      <TableCell
+        className="text-right pr-4"
+        onClick={(e) => e.stopPropagation()}
+      >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -526,39 +664,74 @@ function ServiceTableRow({
   );
 }
 
+// ─── Service rows (grouped) ───────────────────────────────────────────────────
+
 function ServiceRows({ data }: { readonly data: EventorchData }) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
-  // Same query key as DesignShell, so React Query serves the cached snapshot
-  // (no extra request). The raw nodes carry the editable fields the projected
-  // EventorchService shape drops.
   const snapshot = usePlanningDashboardSnapshotByEvent(eventId).data;
   const planId = snapshot?.overview.planId;
   const approved = snapshot?.overview.status === "PLANNING_APPROVED";
 
   const searchParams = useSearchParams();
   const [filter, setFilter] = useState<ServiceFilter>("all");
-  // Track the selection by id and re-derive the service from the live snapshot data, so an edit
-  // saved in the drawer is reflected immediately on refetch (storing the object by value would
-  // leave the read-only view stale until the drawer is reopened).
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     searchParams.get("service"),
   );
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [editingWorkstream, setEditingWorkstream] =
     useState<PlanningWorkstreamNode | null>(null);
+
   const updateWorkstream = useUpdateWorkstreamMutation(eventId, planId);
   const removeWorkstream = useRemoveWorkstreamMutation(eventId, planId);
+  const { data: teamMembers = [] } = useEventTeamMembers(eventId ?? "");
+
   const selected = selectedId
-    ? (data.services.find((service) => service.id === selectedId) ?? null)
+    ? (data.services.find((s) => s.id === selectedId) ?? null)
     : null;
-  const filtered = useMemo(() => {
+
+  const filteredServices = useMemo<readonly EventorchService[]>(() => {
     if (filter === "all") return data.services;
-    if (filter === "risk" || filter === "warn" || filter === "ok") {
-      return data.services.filter((service) => service.tone === filter);
-    }
-    return data.services.filter((service) => service.workstreamId === filter);
+    return data.services.filter((s) => s.tone === filter);
   }, [data.services, filter]);
+
+  // Group filtered services under their workstream, preserving workstream order.
+  const groups = useMemo(() => {
+    const byWorkstream = new Map<string, EventorchService[]>();
+    for (const service of filteredServices) {
+      const key = service.workstreamId || "__unassigned__";
+      const bucket = byWorkstream.get(key) ?? [];
+      bucket.push(service);
+      byWorkstream.set(key, bucket);
+    }
+
+    const result: Array<{
+      workstream: EventorchWorkstream | null;
+      workstreamId: string;
+      services: EventorchService[];
+    }> = [];
+
+    for (const ws of data.workstreams) {
+      const services = byWorkstream.get(ws.id);
+      if (services && services.length > 0) {
+        result.push({ workstream: ws, workstreamId: ws.id, services });
+      }
+    }
+
+    const unassigned = byWorkstream.get("__unassigned__");
+    if (unassigned && unassigned.length > 0) {
+      result.push({
+        workstream: null,
+        workstreamId: "__unassigned__",
+        services: unassigned,
+      });
+    }
+
+    return result;
+  }, [filteredServices, data.workstreams]);
 
   const rawServiceById = useMemo(() => {
     const map = new Map<string, PlanningServiceNode>();
@@ -568,109 +741,84 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     return map;
   }, [snapshot]);
 
-  // Workstream edit options key on the workstream code (slug). Persisted
-  // service.workstreamId equals a workstream code, so the select round-trips
-  // the selected value back to the same id space the server stores.
   const workstreamOptions = useMemo<readonly WorkstreamOption[]>(
     () =>
-      (snapshot?.workstreams ?? []).map((workstream) => ({
-        id: workstream.code ?? workstream.id,
-        label: workstream.name,
+      (snapshot?.workstreams ?? []).map((ws) => ({
+        id: ws.code ?? ws.id,
+        label: ws.name,
       })),
     [snapshot],
   );
 
+  function toggleCollapse(id: string) {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const filterCounts = useMemo(
+    () => ({
+      all: data.services.length,
+      risk: data.services.filter((s) => s.tone === "risk").length,
+      warn: data.services.filter((s) => s.tone === "warn").length,
+    }),
+    [data.services],
+  );
+
+  const filterLabels: Record<ServiceFilter, string> = {
+    all: "All",
+    risk: "Needs attention",
+    warn: "In progress",
+  };
+
   return (
     <>
-      <div className="flex gap-1.5 px-10 border-b border-rule bg-paper overflow-x-auto hide-scrollbar">
-        <button
-          className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === "all" ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
-          onClick={() => setFilter("all")}
-          type="button"
-        >
-          All{" "}
-          <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
-            {data.services.length}
-          </span>
-        </button>
-        <button
-          className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === "risk" ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
-          onClick={() => setFilter("risk")}
-          type="button"
-        >
-          Needs attention
-          <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
-            {data.services.filter((service) => service.tone === "risk").length}
-          </span>
-        </button>
-        <button
-          className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === "warn" ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
-          onClick={() => setFilter("warn")}
-          type="button"
-        >
-          In progress
-          <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
-            {data.services.filter((service) => service.tone === "warn").length}
-          </span>
-        </button>
-        {data.workstreams.map((workstream) => {
-          const isActive = filter === workstream.id;
-          const snapshotWorkstream =
-            snapshot?.workstreams.find(
-              (w) => (w.code ?? w.id) === workstream.id,
-            ) ?? null;
-          return (
-            <div key={workstream.id} className="flex items-center">
-              <button
-                className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${isActive ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
-                onClick={() => setFilter(workstream.id)}
-                type="button"
-              >
-                {workstream.name}{" "}
-                <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
-                  {workstream.services}
-                </span>
-              </button>
-              {isActive && !approved && snapshotWorkstream && (
-                <button
-                  type="button"
-                  aria-label="Edit workstream"
-                  className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-120 ml-0.5 mb-[-2px]"
-                  onClick={() => setEditingWorkstream(snapshotWorkstream)}
-                >
-                  <Icon name="Pencil" size={13} />
-                </button>
-              )}
-            </div>
-          );
-        })}
+      {/* Filter strip */}
+      <div className="flex gap-1.5 px-10 border-b border-rule bg-paper">
+        {(["all", "risk", "warn"] as const).map((f) => (
+          <button
+            key={f}
+            className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === f ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+            onClick={() => setFilter(f)}
+            type="button"
+          >
+            {filterLabels[f]}
+            <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
+              {filterCounts[f]}
+            </span>
+          </button>
+        ))}
       </div>
 
+      {/* Table */}
       <div className="px-10 pb-14 pt-6">
         <div className="flex items-center gap-2 mb-4">
           <span className="inline-flex items-center gap-[7px] h-[30px] px-2.5 rounded-full bg-eo-card border border-rule text-ink-3 text-[12.5px]">
             <Icon name="Filter" size={12} />
             Server snapshot
-            <span className="text-accent font-semibold">{filtered.length}</span>
+            <span className="text-accent font-semibold">
+              {filteredServices.length}
+            </span>
           </span>
           <div className="flex-1" />
           <span className="text-ink-4 text-[12px]">
-            {filtered.length} services
+            {filteredServices.length} services · {data.workstreams.length}{" "}
+            workstreams
           </span>
         </div>
 
-        <div className="bg-eo-card border border-rule rounded-lg">
-          <Table className="min-w-[980px]">
+        <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+          <Table className="min-w-[880px]">
             <TableHeader>
               <TableRow className="bg-paper-2 hover:bg-paper-2">
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-[90px]">
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-[100px] pl-10">
                   Code
                 </TableHead>
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Service
-                </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                  Category
                 </TableHead>
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Owner
@@ -678,7 +826,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Provider
                 </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-[140px]">
                   Readiness
                 </TableHead>
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold text-right">
@@ -688,29 +836,59 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length ? (
-                filtered.map((service) => {
-                  const workstream = data.workstreams.find(
-                    (item) => item.id === service.workstreamId,
-                  );
+              {groups.length ? (
+                groups.map(({ workstream, workstreamId, services }) => {
+                  const collapsed = collapsedIds.has(workstreamId);
+                  const snapshotWorkstream = workstream
+                    ? (snapshot?.workstreams.find(
+                        (w) => (w.code ?? w.id) === workstream.id,
+                      ) ?? null)
+                    : null;
+
+                  const placeholderWorkstream: EventorchWorkstream =
+                    workstream ?? {
+                      id: "__unassigned__",
+                      name: "Unassigned",
+                      tone: "ink",
+                      serviceIds: [],
+                      services: services.length,
+                      progress: 0,
+                      status: "info" as EventorchTone,
+                      lead: null,
+                    };
 
                   return (
-                    <ServiceTableRow
-                      key={service.id}
-                      service={service}
-                      workstream={workstream}
-                      approved={approved}
-                      planId={planId}
-                      eventId={eventId}
-                      onOpen={() => setSelectedId(service.id)}
-                    />
+                    <Fragment key={workstreamId}>
+                      <WorkstreamGroupHeader
+                        workstream={placeholderWorkstream}
+                        visibleCount={services.length}
+                        collapsed={collapsed}
+                        canEdit={!approved && snapshotWorkstream !== null}
+                        onToggle={() => toggleCollapse(workstreamId)}
+                        onEdit={() =>
+                          snapshotWorkstream &&
+                          setEditingWorkstream(snapshotWorkstream)
+                        }
+                      />
+                      {!collapsed &&
+                        services.map((service) => (
+                          <ServiceTableRow
+                            key={service.id}
+                            service={service}
+                            approved={approved}
+                            planId={planId}
+                            eventId={eventId}
+                            onOpen={() => setSelectedId(service.id)}
+                          />
+                        ))}
+                    </Fragment>
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell className="text-ink-4 text-sm" colSpan={8}>
-                    <div className="py-4">
-                      No services are present in this snapshot.
+                  <TableCell className="text-ink-4 text-sm" colSpan={7}>
+                    <div className="py-4 pl-10">
+                      No services match this filter.
                     </div>
                   </TableCell>
                 </TableRow>
@@ -719,6 +897,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           </Table>
         </div>
       </div>
+
       <ServiceDrawer
         approved={approved}
         data={data}
@@ -731,6 +910,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         rawService={selectedId ? rawServiceById.get(selectedId) : undefined}
         service={selected}
         workstreamOptions={workstreamOptions}
+        teamMembers={teamMembers}
       />
       <EditWorkstreamDialog
         open={editingWorkstream !== null}
@@ -741,6 +921,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           name: editingWorkstream?.name ?? "",
           description: editingWorkstream?.description ?? "",
           ownerRole: editingWorkstream?.ownerRole ?? "",
+          leadTeamMemberId: editingWorkstream?.lead?.id ?? null,
         }}
         serviceCount={
           editingWorkstream
@@ -754,6 +935,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         otherWorkstreams={(snapshot?.workstreams ?? [])
           .filter((w) => w.id !== editingWorkstream?.id)
           .map((w) => ({ id: w.id, name: w.name }))}
+        teamMembers={teamMembers}
         saving={updateWorkstream.isPending}
         removing={removeWorkstream.isPending}
         onSave={(values) => {
@@ -765,6 +947,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                 name: values.name,
                 description: values.description || null,
                 ownerRole: values.ownerRole || null,
+                leadTeamMemberId: values.leadTeamMemberId,
               },
             },
             { onSuccess: () => setEditingWorkstream(null) },
@@ -775,10 +958,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           removeWorkstream.mutate(
             { workstreamId: editingWorkstream.id, moveToWorkstreamId },
             {
-              onSuccess: () => {
-                setEditingWorkstream(null);
-                setFilter("all");
-              },
+              onSuccess: () => setEditingWorkstream(null),
             },
           );
         }}
@@ -786,6 +966,8 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     </>
   );
 }
+
+// ─── Timeline ────────────────────────────────────────────────────────────────
 
 function ServiceTimeline({ data }: { readonly data: EventorchData }) {
   const schedule = data.schedule;
@@ -835,7 +1017,13 @@ function ServiceTimeline({ data }: { readonly data: EventorchData }) {
   );
 }
 
+// ─── Page export ─────────────────────────────────────────────────────────────
+
 export function EventorchServicesDashboard() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+
   return (
     <DesignShell active="blueprint">
       {(data) => (
@@ -870,12 +1058,21 @@ export function EventorchServicesDashboard() {
               >
                 Timeline
               </TabsTrigger>
+              <TabsTrigger
+                value="team"
+                className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"
+              >
+                Team
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="services" className="mt-0">
               <ServiceRows data={data} />
             </TabsContent>
             <TabsContent value="timeline" className="mt-0">
               <ServiceTimeline data={data} />
+            </TabsContent>
+            <TabsContent value="team" className="mt-0">
+              {eventId ? <TeamRosterTab eventId={eventId} /> : null}
             </TabsContent>
           </Tabs>
         </div>

@@ -122,4 +122,8 @@ public class ServiceRequirement extends BaseEntity {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    /** The planning team member responsible for tracking and accepting this service. ADR-012 service.ownerId. */
+    @Column(name = "assigned_team_member_id")
+    private UUID assignedTeamMemberId;
 }

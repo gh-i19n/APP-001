@@ -1,4 +1,5 @@
 import type { Schedule } from "../../planning/scheduling-engine";
+import type { TeamMemberRef } from "../../../types/corporate-planning";
 
 export type EventorchSectionId = "brief" | "blueprint" | "risks" | "war-room";
 
@@ -62,6 +63,7 @@ export interface EventorchWorkstream {
   readonly services: number;
   readonly progress: number;
   readonly status: EventorchTone;
+  readonly lead: TeamMemberRef | null;
 }
 
 export interface EventorchService {
@@ -86,6 +88,7 @@ export interface EventorchService {
     readonly severity: string | null;
   }[];
   readonly dependencies: readonly string[];
+  readonly assignedMember: TeamMemberRef | null;
 }
 
 export interface EventorchRisk {

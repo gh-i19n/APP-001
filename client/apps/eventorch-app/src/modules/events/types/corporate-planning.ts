@@ -1,88 +1,129 @@
 export type CorporateEventSubtype =
-  | 'CORPORATE_CONFERENCE'
-  | 'LEADERSHIP_SUMMIT'
-  | 'PRODUCT_LAUNCH'
-  | 'AWARDS_GALA'
-  | 'ANNUAL_GENERAL_MEETING'
-  | 'BOARD_MEETING'
-  | 'EXECUTIVE_RETREAT'
-  | 'TRAINING_WORKSHOP'
-  | 'SEMINAR'
-  | 'NETWORKING_EVENT'
-  | 'INVESTOR_EVENT'
-  | 'PRESS_BRIEFING'
-  | 'COMPANY_TOWN_HALL'
-  | 'TEAM_OFFSITE'
-  | 'CORPORATE_DINNER'
-  | 'RECRUITMENT_EVENT'
-  | 'TRADE_SHOW_EXPO'
-  | 'CLIENT_APPRECIATION_EVENT'
-  | 'INTERNAL_STRATEGY_SESSION';
+  | "CORPORATE_CONFERENCE"
+  | "LEADERSHIP_SUMMIT"
+  | "PRODUCT_LAUNCH"
+  | "AWARDS_GALA"
+  | "ANNUAL_GENERAL_MEETING"
+  | "BOARD_MEETING"
+  | "EXECUTIVE_RETREAT"
+  | "TRAINING_WORKSHOP"
+  | "SEMINAR"
+  | "NETWORKING_EVENT"
+  | "INVESTOR_EVENT"
+  | "PRESS_BRIEFING"
+  | "COMPANY_TOWN_HALL"
+  | "TEAM_OFFSITE"
+  | "CORPORATE_DINNER"
+  | "RECRUITMENT_EVENT"
+  | "TRADE_SHOW_EXPO"
+  | "CLIENT_APPRECIATION_EVENT"
+  | "INTERNAL_STRATEGY_SESSION";
 
 export type EventPlanStatus =
-  | 'DRAFT'
-  | 'EXTRACTION_PENDING'
-  | 'EXTRACTION_COMPLETE'
-  | 'NEEDS_PLANNER_REVIEW'
-  | 'PLANNING_READY'
-  | 'PLANNING_APPROVED'
-  | 'UNSUPPORTED_EVENT_TYPE'
-  | 'FAILED_EXTRACTION';
+  | "DRAFT"
+  | "EXTRACTION_PENDING"
+  | "EXTRACTION_COMPLETE"
+  | "NEEDS_PLANNER_REVIEW"
+  | "PLANNING_READY"
+  | "PLANNING_APPROVED"
+  | "UNSUPPORTED_EVENT_TYPE"
+  | "FAILED_EXTRACTION";
 
 export type ReadinessStatus =
-  | 'READY'
-  | 'READY_WITH_MINOR_GAPS'
-  | 'PARTIALLY_READY'
-  | 'NOT_READY'
-  | 'BLOCKED';
+  | "READY"
+  | "READY_WITH_MINOR_GAPS"
+  | "PARTIALLY_READY"
+  | "NOT_READY"
+  | "BLOCKED";
 
 export type ServiceRequirementStatus =
-  | 'IDENTIFIED'
-  | 'REQUIRED'
-  | 'OPTIONAL'
-  | 'NOT_APPLICABLE'
-  | 'SCOPED'
-  | 'VALIDATED'
-  | 'READY_FOR_COORDINATION'
-  | 'CONFIRMED'
-  | 'MISSING'
-  | 'NEEDS_REVIEW';
+  | "IDENTIFIED"
+  | "REQUIRED"
+  | "OPTIONAL"
+  | "NOT_APPLICABLE"
+  | "SCOPED"
+  | "VALIDATED"
+  | "READY_FOR_COORDINATION"
+  | "CONFIRMED"
+  | "MISSING"
+  | "NEEDS_REVIEW";
 
-export type PhaseScope = 'PLANNING' | 'COORDINATION' | 'EXECUTION';
+export type PhaseScope = "PLANNING" | "PROMOTION" | "EVENT_DAY" | "POST_EVENT";
 
-export type ServiceTiming = 'PRE_EVENT' | 'EVENT_DAY' | 'HYBRID' | 'POST_EVENT';
+export type OrgType = "INTERNAL" | "AGENCY" | "VENDOR" | "FREELANCER";
+
+export type TeamMemberLayer = "GOVERNANCE" | "PLANNING" | "DELIVERY";
+
+export interface TeamMemberRef {
+  readonly id: string;
+  readonly name: string | null;
+  readonly role: string | null;
+  readonly initials: string;
+}
+
+export interface EventTeamMemberResponse {
+  readonly id: string;
+  readonly eventId: string;
+  readonly userId: string | null;
+  readonly name: string;
+  readonly email: string | null;
+  readonly role: string | null;
+  readonly orgType: OrgType;
+  readonly layer: TeamMemberLayer;
+  readonly initials: string;
+}
+
+export interface AddTeamMemberPayload {
+  readonly name: string;
+  readonly email?: string | null;
+  readonly role?: string | null;
+  readonly orgType?: OrgType;
+  readonly layer?: TeamMemberLayer;
+  readonly userId?: string | null;
+}
+
+export interface UpdateTeamMemberPayload {
+  readonly name?: string;
+  readonly email?: string | null;
+  readonly role?: string | null;
+  readonly orgType?: OrgType;
+  readonly layer?: TeamMemberLayer;
+  readonly userId?: string | null;
+}
+
+export type ServiceTiming = "PRE_EVENT" | "EVENT_DAY" | "HYBRID" | "POST_EVENT";
 
 export type DependencyNodeType =
-  | 'SERVICE'
-  | 'WORKSTREAM'
-  | 'PROGRAMME_ITEM'
-  | 'DELIVERABLE'
-  | 'MILESTONE'
-  | 'BUDGET_LINE'
-  | 'STAKEHOLDER'
-  | 'RISK';
+  | "SERVICE"
+  | "WORKSTREAM"
+  | "PROGRAMME_ITEM"
+  | "DELIVERABLE"
+  | "MILESTONE"
+  | "BUDGET_LINE"
+  | "STAKEHOLDER"
+  | "RISK";
 
 export type ProviderType =
-  | 'INTERNAL_TEAM'
-  | 'VENUE_IN_HOUSE'
-  | 'PREFERRED_SUPPLIER'
-  | 'EXTERNAL_SUPPLIER'
-  | 'UNKNOWN';
+  | "INTERNAL_TEAM"
+  | "VENUE_IN_HOUSE"
+  | "PREFERRED_SUPPLIER"
+  | "EXTERNAL_SUPPLIER"
+  | "UNKNOWN";
 
 export type ProviderContractStatus =
-  | 'UNKNOWN'
-  | 'NOT_REQUIRED'
-  | 'NOT_STARTED'
-  | 'IN_PROGRESS'
-  | 'SIGNED'
-  | 'NEEDS_REVIEW';
+  | "UNKNOWN"
+  | "NOT_REQUIRED"
+  | "NOT_STARTED"
+  | "IN_PROGRESS"
+  | "SIGNED"
+  | "NEEDS_REVIEW";
 
 export type ServiceReadinessValue =
-  | 'NOT_READY'
-  | 'PARTIALLY_READY'
-  | 'READY_WITH_MINOR_GAPS'
-  | 'READY'
-  | 'BLOCKED';
+  | "NOT_READY"
+  | "PARTIALLY_READY"
+  | "READY_WITH_MINOR_GAPS"
+  | "READY"
+  | "BLOCKED";
 
 export interface ServiceSourceDef {
   readonly derivedFromBrief: boolean | null;
@@ -493,37 +534,37 @@ export interface PlanningIssueEscalationStatus {
   readonly token: string;
   readonly clientEmail: string | null;
   readonly clientName: string | null;
-  readonly status: 'PENDING' | 'ANSWERED';
+  readonly status: "PENDING" | "ANSWERED";
   readonly expiresAt: string;
   readonly expired: boolean;
 }
 
 export type PlanningIssueAnswerValueType =
-  | 'BOOLEAN'
-  | 'STRING'
-  | 'NUMBER'
-  | 'INTEGER'
-  | 'MONEY'
-  | 'DATE'
-  | 'EMAIL'
-  | 'PHONE'
-  | 'URL'
-  | 'TEXT'
-  | 'LONG_TEXT';
+  | "BOOLEAN"
+  | "STRING"
+  | "NUMBER"
+  | "INTEGER"
+  | "MONEY"
+  | "DATE"
+  | "EMAIL"
+  | "PHONE"
+  | "URL"
+  | "TEXT"
+  | "LONG_TEXT";
 
 export type PlanningIssueAnswerControl =
-  | 'RADIO_GROUP'
-  | 'SELECT'
-  | 'MULTI_SELECT'
-  | 'NUMBER_INPUT'
-  | 'CURRENCY_INPUT'
-  | 'DATE_PICKER'
-  | 'DATE_INPUT'
-  | 'EMAIL_INPUT'
-  | 'PHONE_INPUT'
-  | 'URL_INPUT'
-  | 'TEXT_INPUT'
-  | 'TEXTAREA';
+  | "RADIO_GROUP"
+  | "SELECT"
+  | "MULTI_SELECT"
+  | "NUMBER_INPUT"
+  | "CURRENCY_INPUT"
+  | "DATE_PICKER"
+  | "DATE_INPUT"
+  | "EMAIL_INPUT"
+  | "PHONE_INPUT"
+  | "URL_INPUT"
+  | "TEXT_INPUT"
+  | "TEXTAREA";
 
 export interface PlanPatch {
   readonly id: string;
@@ -547,17 +588,15 @@ export interface ResolvePlanningIssueResult {
   readonly message: string;
 }
 
-export type OpenItemServiceConversionMode =
-  | 'NEW_SERVICE'
-  | 'EXISTING_SERVICE';
+export type OpenItemServiceConversionMode = "NEW_SERVICE" | "EXISTING_SERVICE";
 
 export type OpenItemConversionTargetType =
-  | 'SERVICE_REQUIREMENT'
-  | 'CONSTRAINT'
-  | 'RISK';
+  | "SERVICE_REQUIREMENT"
+  | "CONSTRAINT"
+  | "RISK";
 
 export interface ConvertOpenItemToServiceInput {
-  readonly sourceType: 'PLANNING_ISSUE';
+  readonly sourceType: "PLANNING_ISSUE";
   readonly sourceId: string;
   readonly mode: OpenItemServiceConversionMode;
   readonly targetServiceId?: string | null;
@@ -572,7 +611,7 @@ export interface ConvertOpenItemToServiceInput {
 }
 
 export interface ConvertOpenItemToConstraintInput {
-  readonly sourceType: 'PLANNING_ISSUE';
+  readonly sourceType: "PLANNING_ISSUE";
   readonly sourceId: string;
   readonly targetServiceId: string;
   readonly constraintDescription: string;
@@ -581,7 +620,7 @@ export interface ConvertOpenItemToConstraintInput {
 }
 
 export interface ConvertOpenItemToRiskInput {
-  readonly sourceType: 'PLANNING_ISSUE';
+  readonly sourceType: "PLANNING_ISSUE";
   readonly sourceId: string;
   readonly riskDescription?: string | null;
   readonly likelihood: string;
@@ -592,7 +631,7 @@ export interface ConvertOpenItemToRiskInput {
 
 export interface OpenItemServiceConversionResult {
   readonly conversionId: string;
-  readonly sourceType: 'PLANNING_ISSUE';
+  readonly sourceType: "PLANNING_ISSUE";
   readonly sourceId: string;
   readonly mode: OpenItemServiceConversionMode | null;
   readonly targetType: OpenItemConversionTargetType;
@@ -680,6 +719,7 @@ export interface PlanningWorkstreamNode {
   readonly progressPercent: number | null;
   readonly linkedRiskIds: readonly string[];
   readonly maxRiskImpact: string | null;
+  readonly lead: TeamMemberRef | null;
 }
 
 export interface PlanningServiceGraph {
@@ -721,6 +761,7 @@ export interface PlanningServiceNode {
   readonly progressPercent: number | null;
   readonly durationDays: number | null;
   readonly finishByOffsetDays: number | null;
+  readonly assignedMember: TeamMemberRef | null;
 }
 
 export interface PlanningDependencyGraph {
@@ -811,10 +852,14 @@ export interface EventBigIdeaAiMetadata {
   readonly missingInputs: readonly string[];
 }
 
-export type BigIdeaStatus = 'GENERATED' | 'UNDER_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED';
+export type BigIdeaStatus =
+  | "GENERATED"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "CHANGES_REQUESTED";
 
 export interface BigIdeaReviewRecipientStatus {
-  readonly status: 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED';
+  readonly status: "PENDING" | "APPROVED" | "CHANGES_REQUESTED";
   readonly clientName: string | null;
   readonly clientEmail: string | null;
   readonly clientComment: string | null;

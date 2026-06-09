@@ -155,6 +155,7 @@ export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {
           name?: string;
           description?: string | null;
           ownerRole?: string | null;
+          leadTeamMemberId?: string | null;
         };
       },
     ) => service.updateWorkstream(planId!, input.workstreamId, input.fields),

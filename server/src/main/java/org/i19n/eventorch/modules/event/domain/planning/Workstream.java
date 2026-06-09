@@ -41,4 +41,8 @@ public class Workstream extends BaseEntity {
 
     @Column(nullable = false)
     private boolean archived = false;
+
+    /** The planning team member who leads this workstream. */
+    @Column(name = "lead_team_member_id")
+    private UUID leadTeamMemberId;
 }

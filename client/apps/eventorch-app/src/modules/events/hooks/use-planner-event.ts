@@ -11,6 +11,10 @@ import type {
   CreateEventPayload,
   UpdateEventPayload,
 } from "../types/orchestration";
+import type {
+  AddTeamMemberPayload,
+  UpdateTeamMemberPayload,
+} from "../types/corporate-planning";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
@@ -117,6 +121,54 @@ export function useAddOrganizationMemberMutation() {
     {
       invalidateQueries: () => [
         queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
+
+export function useEventTeamMembers(eventId: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.teamMembers(eventId),
+    (service) => service.listTeamMembers(eventId),
+    { staleTime: 60_000 },
+  );
+}
+
+export function useAddTeamMemberMutation(eventId: string) {
+  return useServiceMutation(
+    (service, payload: AddTeamMemberPayload) =>
+      service.addTeamMember(eventId, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.teamMembers(eventId),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+      ],
+    },
+  );
+}
+
+export function useUpdateTeamMemberMutation(eventId: string) {
+  return useServiceMutation(
+    (
+      service,
+      { memberId, ...payload }: UpdateTeamMemberPayload & { memberId: string },
+    ) => service.updateTeamMember(eventId, memberId, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.teamMembers(eventId),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+      ],
+    },
+  );
+}
+
+export function useRemoveTeamMemberMutation(eventId: string) {
+  return useServiceMutation(
+    (service, memberId: string) => service.removeTeamMember(eventId, memberId),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.teamMembers(eventId),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
       ],
     },
   );

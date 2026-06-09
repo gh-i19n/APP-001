@@ -360,7 +360,7 @@ public class CorporatePlanGenerationService {
 
     @Transactional
     public Workstream updateWorkstream(UUID planId, UUID workstreamId, String name, String description,
-        String ownerRole) {
+        String ownerRole, UUID leadTeamMemberId) {
         Workstream workstream = workstreamRepository.findById(workstreamId)
                                                     .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
                                                         "found: " + workstreamId));
@@ -370,6 +370,7 @@ public class CorporatePlanGenerationService {
         if (name != null && !name.isBlank()) workstream.setName(name.strip());
         if (description != null) workstream.setDescription(description.isBlank() ? null : description.strip());
         if (ownerRole != null) workstream.setOwnerRole(ownerRole.isBlank() ? null : ownerRole.strip());
+        workstream.setLeadTeamMemberId(leadTeamMemberId);
         return workstreamRepository.save(workstream);
     }
 
@@ -425,6 +426,8 @@ public class CorporatePlanGenerationService {
                 case "serviceDependencies" -> sr.setDependenciesJson(serialize(entry.getValue()));
                 case "programmeItemIds" -> sr.setProgrammeItemIdsJson(serialize(entry.getValue()));
                 case "constraints" -> sr.setConstraintsJson(serialize(entry.getValue()));
+                case "assignedTeamMemberId" -> sr.setAssignedTeamMemberId(
+                    entry.getValue() == null ? null : UUID.fromString(entry.getValue().toString()));
                 default -> log.warn("Unknown service requirement field: {}", entry.getKey());
             }
         }

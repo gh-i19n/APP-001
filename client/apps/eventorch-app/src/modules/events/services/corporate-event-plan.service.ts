@@ -120,6 +120,7 @@ export class CorporateEventPlanService {
       name?: string;
       description?: string | null;
       ownerRole?: string | null;
+      leadTeamMemberId?: string | null;
     },
   ): Promise<WorkstreamItem> {
     const response = await this.http.patch<ApiResponse<WorkstreamItem>>(

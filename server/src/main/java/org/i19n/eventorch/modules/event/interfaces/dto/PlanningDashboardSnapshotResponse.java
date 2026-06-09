@@ -85,6 +85,13 @@ public record PlanningDashboardSnapshotResponse(
         String detail
     ) {}
 
+    public record TeamMemberRef(
+        UUID id,
+        String name,
+        String role,
+        String initials
+    ) {}
+
     public record WorkstreamNode(
         UUID id,
         String code,
@@ -95,7 +102,8 @@ public record PlanningDashboardSnapshotResponse(
         List<String> serviceIds,
         Integer progressPercent,
         List<String> linkedRiskIds,
-        Priority maxRiskImpact
+        Priority maxRiskImpact,
+        TeamMemberRef lead
     ) {}
 
     public record PlanningServiceGraph(
@@ -136,7 +144,8 @@ public record PlanningDashboardSnapshotResponse(
         String suggestedOwnerRole,
         Integer progressPercent,
         Integer durationDays,
-        Integer finishByOffsetDays
+        Integer finishByOffsetDays,
+        TeamMemberRef assignedMember
     ) {}
 
     public record PlanningDependencyGraph(

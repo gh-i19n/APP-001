@@ -1,8 +1,42 @@
 # Current Feature Context
 
 **Feature Name**: Planning Phase — PRD Implementation
-**Status**: In Progress — Epic 5 (workspace tool strategy)
+**Status**: In Progress — Team dimension (ADR-012)
 **PRD**: `docs/architecture/planning-phase-prd.md`
+
+## Last Completed — Team Roster + Service Assignment (2026-06-09) ✅
+
+Implemented the team dimension from ADR-012 across the full stack.
+
+**Backend (new files):**
+- `V65__phase_scope_and_team_members.sql` — creates `event_team_members` table; adds `lead_team_member_id` to `workstreams`; adds `assigned_team_member_id` to `service_requirements`; updates stale `PhaseScope` values (COORDINATION/EXECUTION → PLANNING)
+- `EventTeamMember.java` — entity for `event_team_members`
+- `OrgType.java` — `INTERNAL | AGENCY | VENDOR | FREELANCER`
+- `TeamMemberLayer.java` — `GOVERNANCE | PLANNING | DELIVERY`
+- `EventTeamMemberRepository.java` — JPA repo with `findByEventIdOrderByCreatedAtAsc`, `findByIdAndEventId`, `deleteByIdAndEventId`
+- `EventTeamMemberService.java` — list, add, update, remove with tenant guard
+- `EventTeamMemberController.java` — CRUD at `GET/POST /api/v1/events/{eventId}/team`, `PATCH/DELETE /{memberId}`
+- `AddTeamMemberRequest.java`, `UpdateTeamMemberRequest.java`, `EventTeamMemberResponse.java`
+
+**Backend (modified):**
+- `PlanningDashboardSnapshotService` — loads `EventTeamMember` map; adds `TeamMemberRef lead` to `WorkstreamNode`; adds `TeamMemberRef assignedMember` to `ServiceNode`
+- `PlanningDashboardSnapshotResponse` — new `TeamMemberRef` record; `WorkstreamNode` gets `lead`; `ServiceNode` gets `assignedMember`
+- `CorporatePlanGenerationService` — `updateWorkstream` now always applies `leadTeamMemberId` (null clears); `updateServiceRequirementFields` handles `"assignedTeamMemberId"` case
+- `PhaseScope.java` — replaced COORDINATION/EXECUTION with PROMOTION/EVENT_DAY/POST_EVENT (ADR-012)
+
+**Frontend (new files):**
+- `team-roster-tab.tsx` — Team tab: grouped by layer (GOVERNANCE/PLANNING/DELIVERY), add/edit/remove dialogs via @eventorch/ui primitives
+
+**Frontend (modified):**
+- `corporate-planning.ts` — `OrgType`, `TeamMemberLayer`, `TeamMemberRef`, `EventTeamMemberResponse`, `AddTeamMemberPayload`, `UpdateTeamMemberPayload` types; `PlanningWorkstreamNode.lead`; `PlanningServiceNode.assignedMember`
+- `use-planner-event.ts` — `useEventTeamMembers`, `useAddTeamMemberMutation`, `useUpdateTeamMemberMutation`, `useRemoveTeamMemberMutation`
+- `events.service.ts` — `listTeamMembers`, `addTeamMember`, `updateTeamMember`, `removeTeamMember`
+- `design-types.ts` — `EventorchWorkstream.lead: TeamMemberRef | null`; `EventorchService.assignedMember: TeamMemberRef | null`
+- `use-design-dashboard-data.ts` — `buildWorkstreams` maps `workstream.lead`; `buildServices` maps `service.assignedMember`
+- `edit-workstream-dialog.tsx` — adds `leadTeamMemberId` to `WorkstreamEditValues`; lead picker (planning-layer members)
+- `services-dashboard.tsx` — workstream-grouped table with collapse; "Assigned to" select in service drawer; "Team" tab wired to `TeamRosterTab`; `EditWorkstreamDialog` passes `teamMembers` + `leadTeamMemberId`
+
+TypeScript clean; production Next.js build passes.
 
 ## Last Completed — Workspace Tool Strategy (2026-06-09) ✅
 

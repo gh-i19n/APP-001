@@ -12,6 +12,11 @@ import type {
   PaginatedResponse,
   UpdateEventPayload,
 } from "../types/orchestration";
+import type {
+  AddTeamMemberPayload,
+  EventTeamMemberResponse,
+  UpdateTeamMemberPayload,
+} from "../types/corporate-planning";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
@@ -155,6 +160,39 @@ export class EventsService {
       {},
     );
     return unwrapApiResponse(response?.data, "Unable to complete phase.");
+  }
+
+  async listTeamMembers(eventId: string): Promise<EventTeamMemberResponse[]> {
+    const response = await this.http.get<
+      ApiResponse<EventTeamMemberResponse[]>
+    >(`/api/v1/events/${eventId}/team`);
+    return unwrapApiResponse(response?.data, "Unable to load team members.");
+  }
+
+  async addTeamMember(
+    eventId: string,
+    payload: AddTeamMemberPayload,
+  ): Promise<EventTeamMemberResponse> {
+    const response = await this.http.post<ApiResponse<EventTeamMemberResponse>>(
+      `/api/v1/events/${eventId}/team`,
+      payload,
+    );
+    return unwrapApiResponse(response?.data, "Unable to add team member.");
+  }
+
+  async updateTeamMember(
+    eventId: string,
+    memberId: string,
+    payload: UpdateTeamMemberPayload,
+  ): Promise<EventTeamMemberResponse> {
+    const response = await this.http.patch<
+      ApiResponse<EventTeamMemberResponse>
+    >(`/api/v1/events/${eventId}/team/${memberId}`, payload);
+    return unwrapApiResponse(response?.data, "Unable to update team member.");
+  }
+
+  async removeTeamMember(eventId: string, memberId: string): Promise<void> {
+    await this.http.delete<void>(`/api/v1/events/${eventId}/team/${memberId}`);
   }
 
   async getPlannerBlueprint(eventId?: string): Promise<EventBlueprint> {

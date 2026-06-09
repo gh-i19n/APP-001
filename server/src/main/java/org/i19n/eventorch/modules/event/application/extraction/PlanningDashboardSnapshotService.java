@@ -24,7 +24,9 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumpt
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.WorkstreamRepository;
+import org.i19n.eventorch.modules.event.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
@@ -51,6 +53,7 @@ public class PlanningDashboardSnapshotService {
     private final RiskItemRepository riskItemRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final EventRepository eventRepository;
+    private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
     private final ProgressCalculator progressCalculator;
     private final EventPlanningCatalogRegistry catalogRegistry;
@@ -86,6 +89,10 @@ public class PlanningDashboardSnapshotService {
         List<PlanObjective> objectives = objectiveRepository.findByPlanIdOrderByPriorityAscSortOrderAsc(planId);
 
         Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
+        Map<UUID, EventTeamMember> teamMembersById = eventId != null
+            ? teamMemberRepository.findByEventIdOrderByCreatedAtAsc(eventId).stream()
+                .collect(Collectors.toMap(EventTeamMember::getId, m -> m, (a, b) -> a))
+            : Map.of();
 
         DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
@@ -134,9 +141,9 @@ public class PlanningDashboardSnapshotService {
             ),
             buildReadiness(planProgressPercent, canApprove),
             new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
-            workstreams.stream().map(w -> toWorkstreamNode(w, services, risks)).toList(),
+            workstreams.stream().map(w -> toWorkstreamNode(w, services, risks, teamMembersById)).toList(),
             new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
-                services.stream().map(service -> toServiceNode(service, catalogBySlug)).toList()),
+                services.stream().map(service -> toServiceNode(service, catalogBySlug, teamMembersById)).toList()),
             new PlanningDashboardSnapshotResponse.PlanningDependencyGraph(
                 graphValidation.valid(), graphValidation.issues(),
                 dependencies.stream().map(this::toDependencyEdgeItem).toList()),
@@ -168,7 +175,8 @@ public class PlanningDashboardSnapshotService {
     private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(
         Workstream workstream,
         List<ServiceRequirement> planServices,
-        List<RiskItem> planRisks
+        List<RiskItem> planRisks,
+        Map<UUID, EventTeamMember> teamMembersById
     ) {
         String wsCode = workstream.getWorkstreamCode();
         List<ServiceRequirement> wsServices = planServices.stream()
@@ -190,6 +198,9 @@ public class PlanningDashboardSnapshotService {
         List<String> wsServiceCodes = wsServices.stream()
             .map(ServiceRequirement::getServiceCode).toList();
 
+        PlanningDashboardSnapshotResponse.TeamMemberRef lead =
+            toTeamMemberRef(teamMembersById.get(workstream.getLeadTeamMemberId()));
+
         return new PlanningDashboardSnapshotResponse.WorkstreamNode(
             workstream.getId(),
             workstream.getWorkstreamCode(),
@@ -200,7 +211,8 @@ public class PlanningDashboardSnapshotService {
             wsServiceCodes,
             progressCalculator.workstreamProgress(wsServices),
             linkedRiskIds,
-            maxRiskImpact
+            maxRiskImpact,
+            lead
         );
     }
 
@@ -241,7 +253,8 @@ public class PlanningDashboardSnapshotService {
 
     private PlanningDashboardSnapshotResponse.ServiceNode toServiceNode(
         ServiceRequirement service,
-        Map<String, EventCatalogEntry> catalogBySlug
+        Map<String, EventCatalogEntry> catalogBySlug,
+        Map<UUID, EventTeamMember> teamMembersById
     ) {
         EventCatalogEntry catalogEntry = service.getServiceCode() == null
             ? null
@@ -297,8 +310,20 @@ public class PlanningDashboardSnapshotService {
             service.getSuggestedOwnerRole(),
             progressCalculator.serviceProgress(service),
             catalogEntry != null ? catalogEntry.durationDays() : null,
-            catalogEntry != null ? catalogEntry.finishByOffsetDays() : null
+            catalogEntry != null ? catalogEntry.finishByOffsetDays() : null,
+            toTeamMemberRef(teamMembersById.get(service.getAssignedTeamMemberId()))
         );
+    }
+
+    private PlanningDashboardSnapshotResponse.TeamMemberRef toTeamMemberRef(EventTeamMember m) {
+        if (m == null) return null;
+        String name = m.getName() != null ? m.getName() : "";
+        String initials = name.isBlank() ? "?" : java.util.Arrays.stream(name.trim().split("\\s+"))
+            .limit(2)
+            .map(w -> String.valueOf(w.charAt(0)).toUpperCase())
+            .collect(Collectors.joining());
+        return new PlanningDashboardSnapshotResponse.TeamMemberRef(
+            m.getId(), m.getName(), m.getRole(), initials);
     }
 
     private PlanningDashboardSnapshotResponse.DependencyEdgeItem toDependencyEdgeItem(DependencyEdge edge) {

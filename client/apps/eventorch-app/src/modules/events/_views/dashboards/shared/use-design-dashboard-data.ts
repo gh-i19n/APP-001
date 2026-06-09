@@ -199,6 +199,7 @@ function buildServices(
         severity: c.severity ?? null,
       })),
       dependencies,
+      assignedMember: service.assignedMember ?? null,
     };
   });
 }
@@ -235,6 +236,7 @@ function buildWorkstreams(
       services: ownedServices.length,
       progress,
       status,
+      lead: workstream.lead ?? null,
     };
   });
 }

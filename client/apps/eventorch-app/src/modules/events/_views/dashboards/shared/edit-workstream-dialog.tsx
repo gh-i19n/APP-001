@@ -28,11 +28,13 @@ import {
 } from "@eventorch/ui/components/select";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import type { EventTeamMemberResponse } from "../../../types/corporate-planning";
 
 export interface WorkstreamEditValues {
   readonly name: string;
   readonly description: string;
   readonly ownerRole: string;
+  readonly leadTeamMemberId: string | null;
 }
 
 export interface WorkstreamOption {
@@ -46,6 +48,7 @@ interface EditWorkstreamDialogProps {
   readonly initialValues: WorkstreamEditValues;
   readonly serviceCount: number;
   readonly otherWorkstreams: readonly WorkstreamOption[];
+  readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly onSave: (values: WorkstreamEditValues) => void;
   readonly onRemove: (moveToWorkstreamId: string | null) => void;
   readonly saving?: boolean;
@@ -58,6 +61,7 @@ export function EditWorkstreamDialog({
   initialValues,
   serviceCount,
   otherWorkstreams,
+  teamMembers,
   onSave,
   onRemove,
   saving = false,
@@ -79,10 +83,6 @@ export function EditWorkstreamDialog({
     setValues((prev) => ({ ...prev, ...patch }));
   }
 
-  function handleRemoveClick() {
-    setConfirmOpen(true);
-  }
-
   function handleConfirmRemove() {
     setConfirmOpen(false);
     onRemove(moveToId || null);
@@ -90,6 +90,8 @@ export function EditWorkstreamDialog({
 
   const canSave = values.name.trim().length > 0;
   const hasServices = serviceCount > 0;
+
+  const planningMembers = teamMembers.filter((m) => m.layer === "PLANNING");
 
   return (
     <>
@@ -135,6 +137,45 @@ export function EditWorkstreamDialog({
             </div>
 
             <div className="grid gap-1.5">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]">
+                Lead
+              </label>
+              <Select
+                value={values.leadTeamMemberId ?? "__none__"}
+                onValueChange={(v) =>
+                  set({ leadTeamMemberId: v === "__none__" ? null : v })
+                }
+              >
+                <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+                  <SelectValue placeholder="No lead assigned" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">
+                    <span className="text-ink-4">No lead assigned</span>
+                  </SelectItem>
+                  {planningMembers.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      <span className="flex items-center gap-2">
+                        <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10px] font-semibold shrink-0">
+                          {m.initials}
+                        </span>
+                        {m.name}
+                        {m.role ? (
+                          <span className="text-ink-4 text-xs">· {m.role}</span>
+                        ) : null}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {planningMembers.length === 0 && (
+                <p className="text-xs text-ink-4 mt-0.5">
+                  Add planning team members in the Team tab to assign a lead.
+                </p>
+              )}
+            </div>
+
+            <div className="grid gap-1.5">
               <label
                 className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]"
                 htmlFor="ws-description"
@@ -157,7 +198,7 @@ export function EditWorkstreamDialog({
               <Button
                 type="button"
                 variant="destructiveOutline"
-                onClick={handleRemoveClick}
+                onClick={() => setConfirmOpen(true)}
                 disabled={saving || removing}
               >
                 {removing ? "Removing…" : "Remove workstream"}

@@ -1,118 +1,116 @@
 export const queryKeyRegistry = {
   events: {
-    all: ['events'] as const,
+    all: ["events"] as const,
     list: (parameters?: Record<string, string>) =>
-      ['events', 'list', parameters] as const,
-    detail: (identifier: string) => ['events', identifier] as const,
+      ["events", "list", parameters] as const,
+    detail: (identifier: string) => ["events", identifier] as const,
     dashboard: (identifier: string) =>
-      ['events', identifier, 'dashboard'] as const,
+      ["events", identifier, "dashboard"] as const,
     plannerBlueprint: (identifier?: string) =>
-      ['events', 'planner-blueprint', identifier ?? 'latest'] as const,
-    graph: (identifier: string) => ['events', identifier, 'graph'] as const,
+      ["events", "planner-blueprint", identifier ?? "latest"] as const,
+    graph: (identifier: string) => ["events", identifier, "graph"] as const,
     criticalPath: (identifier: string) =>
-      ['events', identifier, 'critical-path'] as const,
-    audit: (identifier: string) => ['events', identifier, 'audit'] as const,
+      ["events", identifier, "critical-path"] as const,
+    audit: (identifier: string) => ["events", identifier, "audit"] as const,
   },
 
   planning: {
-    snapshot: (eventId: string) =>
-      ['planning', eventId, 'snapshot'] as const,
-    services: (eventId: string) =>
-      ['planning', eventId, 'services'] as const,
+    snapshot: (eventId: string) => ["planning", eventId, "snapshot"] as const,
+    services: (eventId: string) => ["planning", eventId, "services"] as const,
     serviceDetail: (eventId: string, serviceId: string) =>
-      ['planning', eventId, 'services', serviceId] as const,
+      ["planning", eventId, "services", serviceId] as const,
     dependencies: (eventId: string) =>
-      ['planning', eventId, 'dependencies'] as const,
-    budget: (eventId: string) =>
-      ['planning', eventId, 'budget'] as const,
-    risks: (eventId: string) =>
-      ['planning', eventId, 'risks'] as const,
+      ["planning", eventId, "dependencies"] as const,
+    budget: (eventId: string) => ["planning", eventId, "budget"] as const,
+    risks: (eventId: string) => ["planning", eventId, "risks"] as const,
     deliverables: (eventId: string) =>
-      ['planning', eventId, 'deliverables'] as const,
-    reviewItems: (eventId: string) =>
-      ['planning', eventId, 'review'] as const,
-    issues: (eventId: string) =>
-      ['planning', eventId, 'issues'] as const,
+      ["planning", eventId, "deliverables"] as const,
+    reviewItems: (eventId: string) => ["planning", eventId, "review"] as const,
+    issues: (eventId: string) => ["planning", eventId, "issues"] as const,
   },
 
   providers: {
-    all: ['providers'] as const,
+    all: ["providers"] as const,
     search: (parameters?: Record<string, string>) =>
-      ['providers', 'search', parameters] as const,
-    detail: (providerId: string) =>
-      ['providers', providerId] as const,
+      ["providers", "search", parameters] as const,
+    detail: (providerId: string) => ["providers", providerId] as const,
   },
 
   tasks: {
-    list: (eventIdentifier: string) => ['tasks', eventIdentifier] as const,
+    list: (eventIdentifier: string) => ["tasks", eventIdentifier] as const,
     detail: (eventIdentifier: string, taskIdentifier: string) =>
-      ['tasks', eventIdentifier, taskIdentifier] as const,
+      ["tasks", eventIdentifier, taskIdentifier] as const,
   },
 
   resources: {
     all: (organizationIdentifier: string) =>
-      ['resources', organizationIdentifier] as const,
+      ["resources", organizationIdentifier] as const,
     eventResources: (eventIdentifier: string) =>
-      ['resources', 'event', eventIdentifier] as const,
+      ["resources", "event", eventIdentifier] as const,
     conflicts: (eventIdentifier: string) =>
-      ['resources', 'conflicts', eventIdentifier] as const,
+      ["resources", "conflicts", eventIdentifier] as const,
   },
 
   actors: {
     eventActors: (eventIdentifier: string) =>
-      ['actors', eventIdentifier] as const,
+      ["actors", eventIdentifier] as const,
   },
 
   notifications: {
-    list: () => ['notifications'] as const,
-    unreadCount: () => ['notifications', 'unread-count'] as const,
+    list: () => ["notifications"] as const,
+    unreadCount: () => ["notifications", "unread-count"] as const,
   },
 
   corporate: {
-    all: ['corporate-planning'] as const,
-    detail: (planId: string) =>
-      ['corporate-planning', 'plan', planId] as const,
+    all: ["corporate-planning"] as const,
+    detail: (planId: string) => ["corporate-planning", "plan", planId] as const,
     generatedPlan: (planId: string) =>
-      ['corporate-planning', 'generated-plan', planId] as const,
+      ["corporate-planning", "generated-plan", planId] as const,
     dashboardSnapshotByPlan: (planId: string) =>
-      ['corporate-planning', 'dashboard-snapshot', 'plan', planId] as const,
+      ["corporate-planning", "dashboard-snapshot", "plan", planId] as const,
     dashboardSnapshotByEvent: (eventId: string) =>
-      ['corporate-planning', 'dashboard-snapshot', 'event', eventId] as const,
+      ["corporate-planning", "dashboard-snapshot", "event", eventId] as const,
     readiness: (planId: string) =>
-      ['corporate-planning', 'readiness', planId] as const,
+      ["corporate-planning", "readiness", planId] as const,
     workstreams: (planId: string) =>
-      ['corporate-planning', 'workstreams', planId] as const,
+      ["corporate-planning", "workstreams", planId] as const,
     services: (planId: string) =>
-      ['corporate-planning', 'services', planId] as const,
+      ["corporate-planning", "services", planId] as const,
     dependencies: (planId: string) =>
-      ['corporate-planning', 'dependencies', planId] as const,
-    risks: (planId: string) =>
-      ['corporate-planning', 'risks', planId] as const,
+      ["corporate-planning", "dependencies", planId] as const,
+    risks: (planId: string) => ["corporate-planning", "risks", planId] as const,
     missingFields: (planId: string) =>
-      ['corporate-planning', 'missing-fields', planId] as const,
+      ["corporate-planning", "missing-fields", planId] as const,
     planningIssues: (eventId: string) =>
-      ['corporate-planning', 'planning-issues', eventId] as const,
+      ["corporate-planning", "planning-issues", eventId] as const,
     openItemServiceConversions: (planId: string) =>
-      ['corporate-planning', 'open-item-service-conversions', planId] as const,
+      ["corporate-planning", "open-item-service-conversions", planId] as const,
     bigIdea: (planId: string) =>
-      ['corporate-planning', 'big-idea', planId] as const,
+      ["corporate-planning", "big-idea", planId] as const,
     bigIdeaReviewStatus: (planId: string) =>
-      ['corporate-planning', 'big-idea-review-status', planId] as const,
+      ["corporate-planning", "big-idea-review-status", planId] as const,
     workstreamCatalog: (planId: string, workstreamSlug: string) =>
-      ['corporate-planning', 'workstream-catalog', planId, workstreamSlug] as const,
+      [
+        "corporate-planning",
+        "workstream-catalog",
+        planId,
+        workstreamSlug,
+      ] as const,
     audience: (planId: string) =>
-      ['corporate-planning', 'audience', planId] as const,
+      ["corporate-planning", "audience", planId] as const,
     issueEscalation: (issueId: string) =>
-      ['corporate-planning', 'issue-escalation', issueId] as const,
+      ["corporate-planning", "issue-escalation", issueId] as const,
+    teamMembers: (eventId: string) =>
+      ["corporate-planning", "team-members", eventId] as const,
   },
 
   organizations: {
     detail: (organizationIdentifier: string) =>
-      ['organizations', organizationIdentifier] as const,
+      ["organizations", organizationIdentifier] as const,
     users: (organizationIdentifier: string) =>
-      ['organizations', organizationIdentifier, 'users'] as const,
+      ["organizations", organizationIdentifier, "users"] as const,
     notificationPreferences: () =>
-      ['organizations', 'notification-preferences'] as const,
+      ["organizations", "notification-preferences"] as const,
   },
 } as const;
 
