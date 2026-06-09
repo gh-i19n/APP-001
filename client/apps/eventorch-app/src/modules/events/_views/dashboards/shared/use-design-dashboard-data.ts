@@ -416,6 +416,7 @@ export function useEventorchDesignData() {
       data: snapshot.data ? buildData(snapshot.data, blueprint.data) : null,
       eventId,
       eventStatus: blueprint.data?.status ?? null,
+      eventPhaseStates: blueprint.data?.phaseStates ?? null,
       eventStartDate: snapshot.data?.overview.startDate ?? null,
       isFetching: snapshot.isFetching || blueprint.isFetching,
       isError: snapshot.isError,

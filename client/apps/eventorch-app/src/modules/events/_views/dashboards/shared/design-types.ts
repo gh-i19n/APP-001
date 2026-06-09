@@ -1,11 +1,6 @@
 import type { Schedule } from "../../planning/scheduling-engine";
 
-export type EventorchSectionId =
-  | "brief"
-  | "blueprint"
-  | "programme"
-  | "risks"
-  | "war-room";
+export type EventorchSectionId = "brief" | "blueprint" | "risks" | "war-room";
 
 export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";
 

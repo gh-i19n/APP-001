@@ -10,8 +10,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.domain.enums.BlockPropagation;
+import org.i19n.eventorch.modules.event.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.domain.enums.PhaseStatus;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
@@ -116,15 +118,56 @@ public class Event extends TenantAwareEntity {
     @Version
     private Long version;
 
+    // ---- per-phase states (primary source of truth) ----
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "planning_phase_status", nullable = false, length = 20)
+    private PhaseStatus planningPhaseStatus = PhaseStatus.INACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "promotion_phase_status", nullable = false, length = 20)
+    private PhaseStatus promotionPhaseStatus = PhaseStatus.INACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "coordination_phase_status", nullable = false, length = 20)
+    private PhaseStatus coordinationPhaseStatus = PhaseStatus.INACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "event_day_phase_status", nullable = false, length = 20)
+    private PhaseStatus eventDayPhaseStatus = PhaseStatus.INACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "post_event_phase_status", nullable = false, length = 20)
+    private PhaseStatus postEventPhaseStatus = PhaseStatus.INACTIVE;
+
     // ---- domain behaviour ----
 
-    /** Whether the blueprint is locked against structural changes (stage >= COORDINATION). */
+    /** Locked once coordination or event-day work has started — prevents structural blueprint changes. */
     public boolean isGraphLocked() {
-        return status == EventStatus.COORDINATION
-            || status == EventStatus.EXECUTION;
+        return coordinationPhaseStatus == PhaseStatus.ACTIVE
+            || coordinationPhaseStatus == PhaseStatus.COMPLETED
+            || eventDayPhaseStatus == PhaseStatus.ACTIVE
+            || eventDayPhaseStatus == PhaseStatus.COMPLETED;
     }
 
-    /** Enforce the event lifecycle state machine; throws if invalid. */
+    /** Activates a phase. Any phase can be activated at any time — concurrent activation is intentional. */
+    public void activatePhase(EventPhase phase) {
+        setPhaseStatus(phase, PhaseStatus.ACTIVE);
+        syncDerivedStatus();
+    }
+
+    /** Completes a phase. The phase must currently be ACTIVE. */
+    public void completePhase(EventPhase phase) {
+        PhaseStatus current = getPhaseStatus(phase);
+        if (current != PhaseStatus.ACTIVE) {
+            throw new InvalidTransitionException(
+                "Cannot complete phase " + phase + " — current state is " + current + ", must be ACTIVE.");
+        }
+        setPhaseStatus(phase, PhaseStatus.COMPLETED);
+        syncDerivedStatus();
+    }
+
+    /** Enforce the legacy lifecycle state machine; kept for backwards-compatible status transitions. */
     public void transitionStatus(EventStatus target, EventLifecycleStateMachine machine) {
         if (!machine.isValidTransition(this.status, target)) {
             throw new InvalidTransitionException(
@@ -132,6 +175,39 @@ public class Event extends TenantAwareEntity {
                     + ". Allowed: " + machine.allowedList(this.status));
         }
         this.status = target;
+    }
+
+    private PhaseStatus getPhaseStatus(EventPhase phase) {
+        return switch (phase) {
+            case PLANNING     -> planningPhaseStatus;
+            case PROMOTION    -> promotionPhaseStatus;
+            case COORDINATION -> coordinationPhaseStatus;
+            case EVENT_DAY    -> eventDayPhaseStatus;
+            case POST_EVENT   -> postEventPhaseStatus;
+        };
+    }
+
+    private void setPhaseStatus(EventPhase phase, PhaseStatus phaseStatus) {
+        switch (phase) {
+            case PLANNING     -> this.planningPhaseStatus     = phaseStatus;
+            case PROMOTION    -> this.promotionPhaseStatus    = phaseStatus;
+            case COORDINATION -> this.coordinationPhaseStatus = phaseStatus;
+            case EVENT_DAY    -> this.eventDayPhaseStatus     = phaseStatus;
+            case POST_EVENT   -> this.postEventPhaseStatus    = phaseStatus;
+        }
+    }
+
+    /** Keeps the legacy `status` column in sync so list filtering and routing still work. */
+    private void syncDerivedStatus() {
+        if (postEventPhaseStatus == PhaseStatus.ACTIVE || postEventPhaseStatus == PhaseStatus.COMPLETED) {
+            this.status = EventStatus.COMPLETED;
+        } else if (eventDayPhaseStatus == PhaseStatus.ACTIVE || eventDayPhaseStatus == PhaseStatus.COMPLETED) {
+            this.status = EventStatus.EXECUTION;
+        } else if (coordinationPhaseStatus == PhaseStatus.ACTIVE || coordinationPhaseStatus == PhaseStatus.COMPLETED) {
+            this.status = EventStatus.COORDINATION;
+        } else {
+            this.status = EventStatus.PLANNING;
+        }
     }
 
     public void applyBrief(

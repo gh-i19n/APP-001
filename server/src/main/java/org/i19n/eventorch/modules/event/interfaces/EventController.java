@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.domain.model.Event;
+import org.i19n.eventorch.modules.event.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateEventRequest;
@@ -120,6 +121,24 @@ public class EventController {
         @Valid @RequestBody ChangeEventStatusRequest request
                                                                   ) {
         Event event = eventService.changeStatusOfAnEvent(eventId, request.newStatus());
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    @PatchMapping("/{eventId}/phases/{phase}/activate")
+    public ResponseEntity<ApiResponse<EventResponse>> activatePhase(
+        @PathVariable String eventId,
+        @PathVariable EventPhase phase
+                                                                   ) {
+        Event event = eventService.activatePhase(eventId, phase);
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    @PatchMapping("/{eventId}/phases/{phase}/complete")
+    public ResponseEntity<ApiResponse<EventResponse>> completePhase(
+        @PathVariable String eventId,
+        @PathVariable EventPhase phase
+                                                                   ) {
+        Event event = eventService.completePhase(eventId, phase);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 

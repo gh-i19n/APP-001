@@ -1,5 +1,6 @@
 import { HttpAdapter } from "@/lib/http/http-adapter";
 import type {
+  ActivatePhasePayload,
   ApiResponse,
   ChangeEventStatusPayload,
   CreateEventPayload,
@@ -11,10 +12,7 @@ import type {
   PaginatedResponse,
   UpdateEventPayload,
 } from "../types/orchestration";
-import {
-  buildPlannerBlueprint,
-  PlannerEventSource,
-} from "../lib/setup/mapper";
+import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
   readonly page?: number;
@@ -99,13 +97,29 @@ export class EventsService {
   }
 
   async getOrganizationMembers(): Promise<OrganizationMember[]> {
-    const response = await this.http.get<ApiResponse<OrganizationMember[]>>('/api/v1/organization/members');
-    return unwrapApiResponse(response?.data, "Unable to load organization members.");
+    const response = await this.http.get<ApiResponse<OrganizationMember[]>>(
+      "/api/v1/organization/members",
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load organization members.",
+    );
   }
 
-  async addOrganizationMember(payload: { firstName: string; lastName: string; email: string; role: string }): Promise<OrganizationMember> {
-    const response = await this.http.post<ApiResponse<OrganizationMember>>('/api/v1/organization/members', payload);
-    return unwrapApiResponse(response?.data, "Unable to add organization member.");
+  async addOrganizationMember(payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: string;
+  }): Promise<OrganizationMember> {
+    const response = await this.http.post<ApiResponse<OrganizationMember>>(
+      "/api/v1/organization/members",
+      payload,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to add organization member.",
+    );
   }
 
   async changeEventStatus({
@@ -119,6 +133,28 @@ export class EventsService {
     );
 
     return unwrapApiResponse(response?.data, "Unable to change event status.");
+  }
+
+  async activatePhase({
+    eventId,
+    phase,
+  }: ActivatePhasePayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/phases/${phase}/activate`,
+      {},
+    );
+    return unwrapApiResponse(response?.data, "Unable to activate phase.");
+  }
+
+  async completePhase({
+    eventId,
+    phase,
+  }: ActivatePhasePayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/phases/${phase}/complete`,
+      {},
+    );
+    return unwrapApiResponse(response?.data, "Unable to complete phase.");
   }
 
   async getPlannerBlueprint(eventId?: string): Promise<EventBlueprint> {

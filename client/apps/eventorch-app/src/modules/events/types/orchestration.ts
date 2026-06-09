@@ -1,30 +1,52 @@
-export type ServiceTiming = 'PRE_EVENT' | 'EVENT_DAY' | 'HYBRID' | 'POST_EVENT';
+export type ServiceTiming = "PRE_EVENT" | "EVENT_DAY" | "HYBRID" | "POST_EVENT";
 
 export type EventStatus =
-  | 'PLANNING'
-  | 'COORDINATION'
-  | 'EXECUTION'
-  | 'COMPLETED'
-  | 'CANCELLED';
+  | "PLANNING"
+  | "COORDINATION"
+  | "EXECUTION"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type PhaseStatus = "INACTIVE" | "ACTIVE" | "COMPLETED";
+
+export type EventPhase =
+  | "PLANNING"
+  | "PROMOTION"
+  | "COORDINATION"
+  | "EVENT_DAY"
+  | "POST_EVENT";
+
+export interface EventPhaseStates {
+  readonly planning: PhaseStatus;
+  readonly promotion: PhaseStatus;
+  readonly coordination: PhaseStatus;
+  readonly eventDay: PhaseStatus;
+  readonly postEvent: PhaseStatus;
+}
+
+export interface ActivatePhasePayload {
+  readonly eventId: string;
+  readonly phase: EventPhase;
+}
 
 export type EventType =
-  | 'CORPORATE_EVENT'
-  | 'CONFERENCE'
-  | 'FESTIVAL'
-  | 'INTERNAL_OPS'
-  | 'PRODUCT_LAUNCH'
-  | 'TRAINING_BOOTCAMP'
-  | 'WEDDING'
-  | 'WORKSHOP'
-  | 'OTHER';
+  | "CORPORATE_EVENT"
+  | "CONFERENCE"
+  | "FESTIVAL"
+  | "INTERNAL_OPS"
+  | "PRODUCT_LAUNCH"
+  | "TRAINING_BOOTCAMP"
+  | "WEDDING"
+  | "WORKSHOP"
+  | "OTHER";
 
 export type ServiceStatus =
-  | 'NOT_ASSIGNED'
-  | 'ASSIGNED'
-  | 'CONFIRMED'
-  | 'IN_PROGRESS'
-  | 'BLOCKED'
-  | 'COMPLETED';
+  | "NOT_ASSIGNED"
+  | "ASSIGNED"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "BLOCKED"
+  | "COMPLETED";
 
 export interface OrchestratedService {
   readonly id: string;
@@ -42,21 +64,22 @@ export interface OrchestratedService {
 }
 
 export type EventBlueprintFallbackField =
-  | 'id'
-  | 'category'
-  | 'dateRange'
-  | 'venue'
-  | 'organizer'
-  | 'expectedAttendance'
-  | 'budget'
-  | 'plannedSpend'
-  | 'targetServices'
-  | 'services';
+  | "id"
+  | "category"
+  | "dateRange"
+  | "venue"
+  | "organizer"
+  | "expectedAttendance"
+  | "budget"
+  | "plannedSpend"
+  | "targetServices"
+  | "services";
 
 export interface EventBlueprint {
   readonly id: string;
   readonly name: string;
   readonly status: EventStatus;
+  readonly phaseStates: EventPhaseStates | null;
   readonly category: string;
   readonly dateRange: string;
   readonly venue: string;
@@ -73,7 +96,7 @@ export interface EventBlueprint {
 }
 
 export interface ApiResponse<TData> {
-  readonly status: 'success' | 'error';
+  readonly status: "success" | "error";
   readonly message?: string;
   readonly data?: TData;
   readonly errors?: readonly unknown[];
@@ -97,6 +120,7 @@ export interface EventApiListItem {
   readonly name: string | null;
   readonly eventType: EventType | null;
   readonly status: EventStatus | null;
+  readonly phaseStates: EventPhaseStates | null;
   readonly startDate: string | null;
   readonly endDate: string | null;
   readonly attendeeCount: number | null;
@@ -164,17 +188,17 @@ export interface ChangeEventStatusPayload {
 /*  Planning-specific types                                           */
 /* ------------------------------------------------------------------ */
 
-export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
+export type DependencyType = "FS" | "SS" | "FF" | "SF";
 
-export type PlanComplexity = 'SIMPLE' | 'STANDARD' | 'COMPREHENSIVE';
+export type PlanComplexity = "SIMPLE" | "STANDARD" | "COMPREHENSIVE";
 
-export type RiskSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type RiskSeverity = "low" | "medium" | "high" | "critical";
 
 export type DeliverableStatus =
-  | 'NOT_STARTED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED'
-  | 'BLOCKED';
+  | "NOT_STARTED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "BLOCKED";
 
 export interface PlanningService {
   readonly id: string;
@@ -219,7 +243,12 @@ export interface BudgetLine {
 
 export interface PlanningRisk {
   readonly id: string;
-  readonly category: 'unassigned' | 'dependency_gap' | 'budget_gap' | 'blocked_service' | 'missing_provider';
+  readonly category:
+    | "unassigned"
+    | "dependency_gap"
+    | "budget_gap"
+    | "blocked_service"
+    | "missing_provider";
   readonly description: string;
   readonly severity: RiskSeverity;
   readonly relatedServiceIds: readonly string[];
@@ -233,7 +262,7 @@ export interface BlueprintReviewItem {
   readonly detail: string;
 }
 
-export type PlanningGraphMode = 'timing' | 'freeform' | 'provider';
+export type PlanningGraphMode = "timing" | "freeform" | "provider";
 
 export interface EventListFilters {
   readonly search: string;
@@ -245,38 +274,40 @@ export interface EventListFilters {
 /* ------------------------------------------------------------------ */
 
 export type ProviderCategory =
-  | 'CATERING'
-  | 'AUDIO_VISUAL'
-  | 'SECURITY'
-  | 'DECORATION'
-  | 'PHOTOGRAPHY'
-  | 'VIDEOGRAPHY'
-  | 'TRANSPORTATION'
-  | 'VENUE'
-  | 'ENTERTAINMENT'
-  | 'STAFFING'
-  | 'PRINTING'
-  | 'MARKETING'
-  | 'TECHNOLOGY'
-  | 'LOGISTICS'
-  | 'OTHER';
+  | "CATERING"
+  | "AUDIO_VISUAL"
+  | "SECURITY"
+  | "DECORATION"
+  | "PHOTOGRAPHY"
+  | "VIDEOGRAPHY"
+  | "TRANSPORTATION"
+  | "VENUE"
+  | "ENTERTAINMENT"
+  | "STAFFING"
+  | "PRINTING"
+  | "MARKETING"
+  | "TECHNOLOGY"
+  | "LOGISTICS"
+  | "OTHER";
 
-export const providerCategoryLabels: Readonly<Record<ProviderCategory, string>> = {
-  CATERING: 'Catering',
-  AUDIO_VISUAL: 'Audio & Visual',
-  SECURITY: 'Security',
-  DECORATION: 'Decoration',
-  PHOTOGRAPHY: 'Photography',
-  VIDEOGRAPHY: 'Videography',
-  TRANSPORTATION: 'Transportation',
-  VENUE: 'Venue',
-  ENTERTAINMENT: 'Entertainment',
-  STAFFING: 'Staffing',
-  PRINTING: 'Printing',
-  MARKETING: 'Marketing',
-  TECHNOLOGY: 'Technology',
-  LOGISTICS: 'Logistics',
-  OTHER: 'Other',
+export const providerCategoryLabels: Readonly<
+  Record<ProviderCategory, string>
+> = {
+  CATERING: "Catering",
+  AUDIO_VISUAL: "Audio & Visual",
+  SECURITY: "Security",
+  DECORATION: "Decoration",
+  PHOTOGRAPHY: "Photography",
+  VIDEOGRAPHY: "Videography",
+  TRANSPORTATION: "Transportation",
+  VENUE: "Venue",
+  ENTERTAINMENT: "Entertainment",
+  STAFFING: "Staffing",
+  PRINTING: "Printing",
+  MARKETING: "Marketing",
+  TECHNOLOGY: "Technology",
+  LOGISTICS: "Logistics",
+  OTHER: "Other",
 };
 
 export const providerCategoryOptions: ReadonlyArray<{
@@ -316,21 +347,30 @@ export interface CreateProviderPayload {
   readonly rating?: number;
 }
 
-export type EventTypeLabel = 'Corporate event' | 'Conference' | 'Festival' | 'Internal operations' | 'Other event' | 'Product launch' | 'Training bootcamp' | 'Wedding' | 'Workshop';
+export type EventTypeLabel =
+  | "Corporate event"
+  | "Conference"
+  | "Festival"
+  | "Internal operations"
+  | "Other event"
+  | "Product launch"
+  | "Training bootcamp"
+  | "Wedding"
+  | "Workshop";
 
 export const eventTypeOptions: ReadonlyArray<{
   readonly value: EventType;
   readonly label: EventTypeLabel;
 }> = [
-  { value: 'CORPORATE_EVENT', label: 'Corporate event' },
-  { value: 'CONFERENCE', label: 'Conference' },
-  { value: 'WEDDING', label: 'Wedding' },
-  { value: 'TRAINING_BOOTCAMP', label: 'Training bootcamp' },
-  { value: 'PRODUCT_LAUNCH', label: 'Product launch' },
-  { value: 'WORKSHOP', label: 'Workshop' },
-  { value: 'FESTIVAL', label: 'Festival' },
-  { value: 'INTERNAL_OPS', label: 'Internal operations' },
-  { value: 'OTHER', label: 'Other event' },
+  { value: "CORPORATE_EVENT", label: "Corporate event" },
+  { value: "CONFERENCE", label: "Conference" },
+  { value: "WEDDING", label: "Wedding" },
+  { value: "TRAINING_BOOTCAMP", label: "Training bootcamp" },
+  { value: "PRODUCT_LAUNCH", label: "Product launch" },
+  { value: "WORKSHOP", label: "Workshop" },
+  { value: "FESTIVAL", label: "Festival" },
+  { value: "INTERNAL_OPS", label: "Internal operations" },
+  { value: "OTHER", label: "Other event" },
 ];
 
 export interface OrganizationMember {

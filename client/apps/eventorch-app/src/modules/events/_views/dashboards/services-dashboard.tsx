@@ -1,5 +1,12 @@
 "use client";
 
+import { Gantt } from "@eventorch/ui/lib/gantt";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@eventorch/ui/components/tabs";
 import { Button } from "@eventorch/ui/components/button";
 import {
   Sheet,
@@ -780,6 +787,54 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   );
 }
 
+function ServiceTimeline({ data }: { readonly data: EventorchData }) {
+  const schedule = data.schedule;
+  const emptyTitle =
+    !schedule && data.event.dates === null
+      ? "Event dates not set"
+      : !schedule
+        ? "Planning snapshot unavailable"
+        : schedule.lanes.length === 0
+          ? "No services to schedule yet"
+          : "No timeline data available";
+  const emptyBody =
+    !schedule && data.event.dates === null
+      ? "Set the event start and end dates to generate a service timeline."
+      : !schedule
+        ? "The planning snapshot has not been generated yet."
+        : schedule.lanes.length === 0
+          ? "Add services to this plan to see the workstream timeline."
+          : "The current snapshot does not contain enough service timing data to render the timeline.";
+
+  return (
+    <div className="px-10 pb-14 pt-8">
+      <div className="mb-5">
+        <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+          Service timeline
+        </div>
+        <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-ink m-0">
+          Workstream schedule
+        </h2>
+      </div>
+      <Gantt
+        range={schedule?.range ?? { start: new Date(), end: new Date() }}
+        lanes={schedule?.lanes ?? []}
+        items={schedule?.items ?? []}
+        nowMarker={schedule?.nowMarker}
+        granularity="week"
+        emptyState={
+          <>
+            <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
+              {emptyTitle}
+            </h3>
+            <p className="text-ink-4 text-sm leading-snug m-0">{emptyBody}</p>
+          </>
+        }
+      />
+    </div>
+  );
+}
+
 export function EventorchServicesDashboard() {
   return (
     <DesignShell active="blueprint">
@@ -801,7 +856,28 @@ export function EventorchServicesDashboard() {
               </div>
             </div>
           </div>
-          <ServiceRows data={data} />
+          <Tabs defaultValue="services" className="gap-0">
+            <TabsList className="h-10.5 w-full justify-start rounded-none border-b border-rule bg-transparent px-10 gap-0">
+              <TabsTrigger
+                value="services"
+                className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"
+              >
+                Services
+              </TabsTrigger>
+              <TabsTrigger
+                value="timeline"
+                className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"
+              >
+                Timeline
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="services" className="mt-0">
+              <ServiceRows data={data} />
+            </TabsContent>
+            <TabsContent value="timeline" className="mt-0">
+              <ServiceTimeline data={data} />
+            </TabsContent>
+          </Tabs>
         </div>
       )}
     </DesignShell>

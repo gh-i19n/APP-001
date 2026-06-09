@@ -10,7 +10,6 @@ export { GraphView } from "./_views/planning/graph-view";
 export {
   EventorchDependenciesDashboard,
   EventorchPlanDashboard,
-  EventorchProgrammeDashboard,
   EventorchRisksDashboard,
   EventorchServicesDashboard,
 } from "./_views/dashboards";

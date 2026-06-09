@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   Table,
@@ -7,18 +7,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@eventorch/ui/components/table';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { DesignShell } from './shared/design-shell';
-import type { EventorchData, EventorchRisk } from './shared/design-types';
-import { pillClass } from './shared/design-utils';
+} from "@eventorch/ui/components/table";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { DesignShell } from "./shared/design-shell";
+import type { EventorchData, EventorchRisk } from "./shared/design-types";
+import { pillClass } from "./shared/design-utils";
 
 function ScaleDots({ value }: { readonly value: number }) {
   return (
     <div className="flex items-center gap-1">
       {[0, 1, 2, 3, 4].map((index) => (
         <span
-          className={`w-2 h-2 rounded-full ${index < value ? 'bg-ink' : 'bg-rule-2'}`}
+          className={`w-2 h-2 rounded-full ${index < value ? "bg-ink" : "bg-rule-2"}`}
           key={index}
         />
       ))}
@@ -29,10 +29,10 @@ function ScaleDots({ value }: { readonly value: number }) {
 
 function matrixClass(impact: number, likelihood: number) {
   const score = impact * likelihood;
-  if (score >= 16) return 'rounded-[5px] h-[52px] relative bg-risk-tint';
-  if (score >= 10) return 'rounded-[5px] h-[52px] relative bg-warn-tint';
-  if (score >= 5) return 'rounded-[5px] h-[52px] relative bg-info-tint';
-  return 'rounded-[5px] h-[52px] relative bg-ok-tint';
+  if (score >= 16) return "rounded-[5px] h-[52px] relative bg-risk-tint";
+  if (score >= 10) return "rounded-[5px] h-[52px] relative bg-warn-tint";
+  if (score >= 5) return "rounded-[5px] h-[52px] relative bg-info-tint";
+  return "rounded-[5px] h-[52px] relative bg-ok-tint";
 }
 
 function RiskMatrix({ risks }: { readonly risks: readonly EventorchRisk[] }) {
@@ -47,10 +47,10 @@ function RiskMatrix({ risks }: { readonly risks: readonly EventorchRisk[] }) {
   );
 
   const riskPinBg: Record<string, string> = {
-    crit: 'bg-risk',
-    high: 'bg-warn',
-    med: 'bg-info',
-    low: 'bg-ok',
+    crit: "bg-risk",
+    high: "bg-warn",
+    med: "bg-info",
+    low: "bg-ok",
   };
 
   return (
@@ -67,16 +67,16 @@ function RiskMatrix({ risks }: { readonly risks: readonly EventorchRisk[] }) {
               className={matrixClass(cell.impact, cell.likelihood)}
               key={`${cell.impact}-${cell.likelihood}`}
             >
-              <span className="absolute bottom-[3px] right-[5px] text-ink-5 font-mono text-[9px]">
+              <span className="absolute bottom-0.75 right-1.25 text-ink-5 font-mono text-[9px]">
                 {cell.impact}-{cell.likelihood}
               </span>
               {cell.risks.slice(0, 1).map((risk) => (
                 <span
-                  className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 grid place-items-center w-5 h-5 rounded-full text-paper font-mono text-[9px] ${riskPinBg[risk.level] ?? 'bg-info'}`}
+                  className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 grid place-items-center w-5 h-5 rounded-full text-paper font-mono text-[9px] ${riskPinBg[risk.level] ?? "bg-info"}`}
                   key={risk.code}
                   title={risk.title}
                 >
-                  {risk.code.replace('R-', '')}
+                  {risk.code.replace("R-", "")}
                 </span>
               ))}
             </div>
@@ -94,52 +94,89 @@ export function EventorchRisksDashboard() {
   return (
     <DesignShell active="risks">
       {/* eslint-disable-next-line @typescript-eslint/no-unused-vars */}
-      {(data: EventorchData, _actions: { selectWorkstream: (id: string | null) => void }) => (
+      {(
+        data: EventorchData,
+        _actions: { selectWorkstream: (id: string | null) => void },
+      ) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="px-10 pb-6 pt-8 border-b border-rule">
             <div className="flex justify-between items-end gap-4">
               <div>
-                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">06 - Risk register</div>
-                <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink mb-1.5 m-0">Risks</h1>
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+                  06 - Risk register
+                </div>
+                <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink mb-1.5 m-0">
+                  Risks
+                </h1>
                 <p className="text-ink-4 text-[13.5px] max-w-[680px]">
-                  Risk rows are rendered from the current server planning snapshot.
+                  Risk rows are rendered from the current server planning
+                  snapshot.
                 </p>
               </div>
               <div className="flex gap-2">
-                <button className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160" type="button">
+                <button
+                  className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160"
+                  type="button"
+                >
                   <Icon name="Download" size={12} />
                   Export
                 </button>
               </div>
             </div>
           </div>
-          <div className="px-10 pb-14 pt-6 grid grid-cols-[1.6fr_minmax(320px,1fr)] gap-6">
-            <div className="bg-eo-card border border-rule rounded-lg">
-              <Table className="min-w-[820px]">
+          <div className="px-10 pb-14 pt-6 grid grid-cols-12 gap-6">
+            <div className="bg-eo-card col-span-8 border border-rule rounded-lg overflow-hidden">
+              <Table className="w-full table-fixed">
                 <TableHeader>
                   <TableRow className="bg-paper-2 hover:bg-paper-2">
-                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Code</TableHead>
-                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Risk</TableHead>
-                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Likelihood</TableHead>
-                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Impact</TableHead>
-                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">Mitigation</TableHead>
-                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold text-right">Level</TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold w-[120px]">
+                      Code
+                    </TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      Risk
+                    </TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold w-[110px]">
+                      Likelihood
+                    </TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold w-[90px]">
+                      Impact
+                    </TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      Mitigation
+                    </TableHead>
+                    <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold text-right w-[64px]">
+                      Level
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.risks.length ? (
                     data.risks.map((risk) => (
                       <TableRow key={risk.code}>
-                        <TableCell className="text-ink-5 font-mono text-[11px]">{risk.code}</TableCell>
-                        <TableCell>
-                          <div className="text-[13.5px] font-semibold text-ink">{risk.title}</div>
-                          <div className="text-ink-4 text-[11.5px] font-normal leading-[1.35] mt-[3px]">{risk.note}</div>
+                        <TableCell className="text-ink-5 font-mono text-[11px] truncate max-w-0">
+                          {risk.code}
                         </TableCell>
-                        <TableCell><ScaleDots value={risk.likelihood} /></TableCell>
-                        <TableCell><ScaleDots value={risk.impact} /></TableCell>
-                        <TableCell className="text-[12.5px] text-ink-3">{risk.mitigation}</TableCell>
+                        <TableCell className="max-w-0">
+                          <div className="text-[13.5px] font-semibold text-ink truncate">
+                            {risk.title}
+                          </div>
+                          <div className="text-ink-4 text-[11.5px] font-normal leading-[1.35] mt-[3px] truncate">
+                            {risk.note}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <ScaleDots value={risk.likelihood} />
+                        </TableCell>
+                        <TableCell>
+                          <ScaleDots value={risk.impact} />
+                        </TableCell>
+                        <TableCell className="text-[12.5px] text-ink-3 max-w-0 truncate">
+                          {risk.mitigation}
+                        </TableCell>
                         <TableCell className="text-right">
-                          <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(risk.level === 'crit' ? 'risk' : 'warn')}`}>
+                          <span
+                            className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(risk.level === "crit" ? "risk" : "warn")}`}
+                          >
                             {risk.level.toUpperCase()}
                           </span>
                         </TableCell>
@@ -148,7 +185,9 @@ export function EventorchRisksDashboard() {
                   ) : (
                     <TableRow>
                       <TableCell className="text-ink-4 text-[12px]" colSpan={6}>
-                        <div className="py-4">No risks are present in this snapshot.</div>
+                        <div className="py-4">
+                          No risks are present in this snapshot.
+                        </div>
                       </TableCell>
                     </TableRow>
                   )}
@@ -156,24 +195,42 @@ export function EventorchRisksDashboard() {
               </Table>
             </div>
 
-            <aside className="grid gap-5 content-start">
+            <aside className="grid gap-5 col-span-4 content-start">
               <div className="bg-paper border border-rule rounded-lg p-5">
-                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">Risk matrix</div>
-                <h2 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0 mb-4">Likelihood & impact</h2>
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">
+                  Risk matrix
+                </div>
+                <h2 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0 mb-4">
+                  Likelihood & impact
+                </h2>
                 <RiskMatrix risks={data.risks} />
               </div>
               <div className="bg-paper border border-rule rounded-lg p-5">
-                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">Severity definition</div>
+                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">
+                  Severity definition
+                </div>
                 <div className="grid gap-2.5">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center text-[13px] bg-eo-card border border-rule rounded-md p-3 px-3.5">
-                    <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass('risk')}`}>CRIT</span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass("risk")}`}
+                    >
+                      CRIT
+                    </span>
                     <span>Active mitigation by named owner.</span>
-                    <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">Daily</span>
+                    <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">
+                      Daily
+                    </span>
                   </div>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center text-[13px] bg-eo-card border border-rule rounded-md p-3 px-3.5">
-                    <span className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass('warn')}`}>HIGH</span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass("warn")}`}
+                    >
+                      HIGH
+                    </span>
                     <span>Mitigation defined and tracked.</span>
-                    <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">Weekly</span>
+                    <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">
+                      Weekly
+                    </span>
                   </div>
                 </div>
               </div>

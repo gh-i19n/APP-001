@@ -15,32 +15,75 @@ import { useEventorchDesignData } from "./use-design-dashboard-data";
 import { OrchestrationRail } from "./orchestration-rail";
 import { PlanOpenItemsRail } from "./plan-open-items-rail";
 import { CountdownTimer } from "./countdown-timer";
+import type {
+  EventPhase,
+  EventPhaseStates,
+} from "../../../types/orchestration";
 import type { EventorchData, EventorchSectionId } from "./design-types";
+import { PhaseChip } from "./phase-chip";
 
-const LIFECYCLE_PHASES = [
-  { id: "PLANNING", label: "Planning" },
-  { id: "PROMOTION", label: "Promotion" },
-  { id: "EVENT_DAY", label: "Event Day" },
-  { id: "POST_EVENT", label: "Post Event" },
-] as const;
+const LIFECYCLE_PHASES: ReadonlyArray<{
+  readonly id: string;
+  readonly label: string;
+  readonly phase: EventPhase;
+  readonly stateKey: "planning" | "promotion" | "eventDay" | "postEvent";
+  readonly href: ((eventId: string) => string) | null;
+}> = [
+  {
+    id: "PLANNING",
+    label: "Planning",
+    phase: "PLANNING",
+    stateKey: "planning",
+    href: (id) => `/events/${id}/planning`,
+  },
+  {
+    id: "PROMOTION",
+    label: "Promotion",
+    phase: "PROMOTION",
+    stateKey: "promotion",
+    href: null,
+  },
+  {
+    id: "EVENT_DAY",
+    label: "Event Day",
+    phase: "EVENT_DAY",
+    stateKey: "eventDay",
+    href: null,
+  },
+  {
+    id: "POST_EVENT",
+    label: "Post Event",
+    phase: "POST_EVENT",
+    stateKey: "postEvent",
+    href: null,
+  },
+];
 
-function currentPhaseIndex(status: string | null | undefined): number {
-  switch (status) {
-    case "PROMOTION":
-      return 1;
-    case "COORDINATION":
-      return 1;
-    case "EVENT_DAY":
-      return 2;
-    case "EXECUTION":
-      return 2;
-    case "POST_EVENT":
-      return 3;
-    case "COMPLETED":
-      return 4;
-    default:
-      return 0;
-  }
+function resolvePhaseState(
+  stateKey: "planning" | "promotion" | "eventDay" | "postEvent",
+  phaseStates: EventPhaseStates | null,
+  fallbackStatus: string | null | undefined,
+  index: number,
+): "INACTIVE" | "ACTIVE" | "COMPLETED" {
+  if (phaseStates) return phaseStates[stateKey];
+  const legacyIndex = (() => {
+    switch (fallbackStatus) {
+      case "PROMOTION":
+      case "COORDINATION":
+        return 1;
+      case "EVENT_DAY":
+      case "EXECUTION":
+        return 2;
+      case "POST_EVENT":
+      case "COMPLETED":
+        return 3;
+      default:
+        return 0;
+    }
+  })();
+  if (index < legacyIndex) return "COMPLETED";
+  if (index === legacyIndex) return "ACTIVE";
+  return "INACTIVE";
 }
 
 const PLANNING_SECTIONS: ReadonlyArray<{
@@ -53,11 +96,6 @@ const PLANNING_SECTIONS: ReadonlyArray<{
     id: "blueprint",
     label: "Service Blueprint",
     href: (id) => `/events/${id}/planning/services`,
-  },
-  {
-    id: "programme",
-    label: "Programme",
-    href: (id) => `/events/${id}/planning/programme`,
   },
   {
     id: "risks",
@@ -108,6 +146,7 @@ export function DesignShell({
     data: designData,
     eventId,
     eventStatus,
+    eventPhaseStates,
     eventStartDate,
     isEmpty,
     isError,
@@ -212,9 +251,12 @@ export function DesignShell({
       <div className="sticky top-16 z-49 flex items-center gap-3 h-10.5 px-6 bg-paper border-b border-rule text-ink-4 text-sm overflow-hidden whitespace-nowrap">
         <div className="inline-flex items-center shrink-0">
           {LIFECYCLE_PHASES.map((phase, index) => {
-            const current = currentPhaseIndex(eventStatus);
-            const isActive = index === current;
-            const isPast = index < current;
+            const phaseState = resolvePhaseState(
+              phase.stateKey,
+              eventPhaseStates,
+              eventStatus,
+              index,
+            );
             return (
               <span key={phase.id} className="inline-flex items-center">
                 {index > 0 && (
@@ -222,16 +264,15 @@ export function DesignShell({
                     ›
                   </span>
                 )}
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-medium ${
-                    isActive ? "text-accent" : isPast ? "text-ok" : "text-ink-5"
-                  }`}
-                >
-                  {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                  )}
-                  {phase.label}
-                </span>
+                <PhaseChip
+                  label={phase.label}
+                  phase={phase.phase}
+                  phaseState={phaseState}
+                  href={
+                    eventId ? (phase.href ? phase.href(eventId) : null) : null
+                  }
+                  eventId={eventId}
+                />
               </span>
             );
           })}

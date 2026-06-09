@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.domain.enums.BlockPropagation;
+import org.i19n.eventorch.modules.event.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
@@ -51,6 +52,7 @@ public class EventService {
         event.setDescription(command.getDescription());
         event.setEventType(command.getEventType() != null ? command.getEventType() : EventType.CORPORATE_EVENT);
         event.setStatus(EventStatus.PLANNING);
+        event.activatePhase(EventPhase.PLANNING);
         event.setBlockPropagation(BlockPropagation.SOFT);
         event.setVenueName(command.getVenueName());
         event.setVenueAddress(command.getVenueAddress());
@@ -208,6 +210,20 @@ public class EventService {
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
         event.transitionStatus(target, eventLifecycleStateMachine);
+        return eventRepository.save(event);
+    }
+
+    @Transactional
+    public Event activatePhase(String idOrSlug, EventPhase phase) {
+        Event event = findEventByIdOrSlug(idOrSlug);
+        event.activatePhase(phase);
+        return eventRepository.save(event);
+    }
+
+    @Transactional
+    public Event completePhase(String idOrSlug, EventPhase phase) {
+        Event event = findEventByIdOrSlug(idOrSlug);
+        event.completePhase(phase);
         return eventRepository.save(event);
     }
 

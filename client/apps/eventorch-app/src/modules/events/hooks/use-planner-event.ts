@@ -6,9 +6,9 @@ import {
   type EventListParameters,
 } from "../services/events.service";
 import type {
+  ActivatePhasePayload,
   ChangeEventStatusPayload,
   CreateEventPayload,
-  OrganizationMember,
   UpdateEventPayload,
 } from "../types/orchestration";
 
@@ -83,19 +83,41 @@ export function useChangeEventStatusMutation() {
 
 export function useOrganizationMembers() {
   return useServiceQuery(
-    queryKeyRegistry.organizations.users('current'),
+    queryKeyRegistry.organizations.users("current"),
     (service) => service.getOrganizationMembers(),
     { staleTime: 60_000 },
   );
 }
 
-export function useAddOrganizationMemberMutation() {
+export function useActivatePhaseMutation() {
   return useServiceMutation(
-    (service, payload: { firstName: string; lastName: string; email: string; role: string }) =>
-      service.addOrganizationMember(payload),
-    {
-      invalidateQueries: () => [queryKeyRegistry.organizations.users('current')],
-    },
+    (service, payload: ActivatePhasePayload) => service.activatePhase(payload),
+    { invalidateQueries: eventQueriesToRefresh },
   );
 }
 
+export function useCompletePhaseMutation() {
+  return useServiceMutation(
+    (service, payload: ActivatePhasePayload) => service.completePhase(payload),
+    { invalidateQueries: eventQueriesToRefresh },
+  );
+}
+
+export function useAddOrganizationMemberMutation() {
+  return useServiceMutation(
+    (
+      service,
+      payload: {
+        firstName: string;
+        lastName: string;
+        email: string;
+        role: string;
+      },
+    ) => service.addOrganizationMember(payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
