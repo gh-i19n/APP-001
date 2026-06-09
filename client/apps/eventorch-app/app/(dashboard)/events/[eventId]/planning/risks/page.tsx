@@ -1,5 +1,5 @@
 import { EventorchRisksDashboard } from "@/modules/events";
 
-export default function EventCoordinationReadinessPage() {
+export default function PlanningRisksPage() {
   return <EventorchRisksDashboard />;
 }

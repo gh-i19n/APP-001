@@ -1,4 +1,4 @@
-import type { EventStatus } from '../types/orchestration';
+import type { EventStatus } from "../types/orchestration";
 
 /**
  * Returns the lifecycle path for an event using its slug (or UUID as fallback).
@@ -12,13 +12,6 @@ export function getEventLifecyclePath(
 ): string {
   const segment = slug ?? eventId;
 
-  if (status === 'COORDINATION') {
-    return `/events/${segment}/coordination`;
-  }
-
-  if (status === 'EXECUTION' || status === 'COMPLETED') {
-    return `/events/${segment}/execution`;
-  }
-
+  // PROMOTION, EVENT_DAY, POST_EVENT phases not yet built — land at planning
   return `/events/${segment}/planning`;
 }

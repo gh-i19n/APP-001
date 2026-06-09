@@ -14,36 +14,57 @@ import { getEventLifecyclePath } from "../../../lib/event-routing";
 import { useEventorchDesignData } from "./use-design-dashboard-data";
 import { OrchestrationRail } from "./orchestration-rail";
 import { PlanOpenItemsRail } from "./plan-open-items-rail";
+import { CountdownTimer } from "./countdown-timer";
 import type { EventorchData, EventorchSectionId } from "./design-types";
 
-const sections: ReadonlyArray<{
-  readonly id: EventorchSectionId;
-  readonly num: string;
-  readonly label: string;
-}> = [
-  { id: "plan", num: "01", label: "Plan" },
-  { id: "services", num: "02", label: "Services" },
-  { id: "programme", num: "03", label: "Programme" },
-  { id: "deps", num: "04", label: "Dependencies" },
-  { id: "risks", num: "05", label: "Risks" },
-];
+const LIFECYCLE_PHASES = [
+  { id: "PLANNING", label: "Planning" },
+  { id: "PROMOTION", label: "Promotion" },
+  { id: "EVENT_DAY", label: "Event Day" },
+  { id: "POST_EVENT", label: "Post Event" },
+] as const;
 
-function sectionHref(id: EventorchSectionId, eventId?: string) {
-  if (id === "brief") return "/";
-  if (!eventId) {
-    if (id === "services") return "/events/services";
-    if (id === "programme") return "/events/coordination";
-    if (id === "deps") return "/events/dependencies";
-    if (id === "risks") return "/events/execution";
-    return "/events";
+function currentPhaseIndex(status: string | null | undefined): number {
+  switch (status) {
+    case "PROMOTION":
+      return 1;
+    case "COORDINATION":
+      return 1;
+    case "EVENT_DAY":
+      return 2;
+    case "EXECUTION":
+      return 2;
+    case "POST_EVENT":
+      return 3;
+    case "COMPLETED":
+      return 4;
+    default:
+      return 0;
   }
-
-  if (id === "services") return `/events/${eventId}/planning/services`;
-  if (id === "programme") return `/events/${eventId}/coordination`;
-  if (id === "deps") return `/events/${eventId}/dependencies`;
-  if (id === "risks") return `/events/${eventId}/execution`;
-  return `/events/${eventId}/planning`;
 }
+
+const PLANNING_SECTIONS: ReadonlyArray<{
+  readonly id: EventorchSectionId;
+  readonly label: string;
+  readonly href: (eventId: string) => string;
+}> = [
+  { id: "brief", label: "Event Brief", href: (id) => `/events/${id}/planning` },
+  {
+    id: "blueprint",
+    label: "Service Blueprint",
+    href: (id) => `/events/${id}/planning/services`,
+  },
+  {
+    id: "programme",
+    label: "Programme",
+    href: (id) => `/events/${id}/planning/programme`,
+  },
+  {
+    id: "risks",
+    label: "Risk Register",
+    href: (id) => `/events/${id}/planning/risks`,
+  },
+];
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId;
@@ -86,6 +107,8 @@ export function DesignShell({
   const {
     data: designData,
     eventId,
+    eventStatus,
+    eventStartDate,
     isEmpty,
     isError,
     isFetching,
@@ -93,8 +116,6 @@ export function DesignShell({
   const { data: session } = useSession();
   const logout = useLogout();
   const { data: eventList } = useEventList({ size: 50 });
-  const activeSection =
-    sections.find((section) => section.id === active) ?? sections[0];
   const eventName = designData?.event.name ?? "Select an event";
   const eventCode = designData?.event.code ?? "NO-EVENT";
   const eventClient = designData?.event.client ?? "Eventorch";
@@ -121,23 +142,31 @@ export function DesignShell({
           aria-label="Sections"
           className="flex items-stretch h-full justify-center"
         >
-          {sections.map((section) => (
+          {PLANNING_SECTIONS.map((section) => (
             <Link
+              key={section.id}
               className={
                 section.id === active
-                  ? "inline-flex items-center gap-2 h-full px-4 text-sm font-medium text-ink border-b-2 border-accent bg-transparent"
-                  : "inline-flex items-center gap-2 h-full px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent bg-transparent hover:text-ink"
+                  ? "inline-flex items-center h-full px-4 text-sm font-medium text-ink border-b-2 border-accent bg-transparent"
+                  : "inline-flex items-center h-full px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent bg-transparent hover:text-ink"
               }
-              href={sectionHref(section.id, eventId)}
-              key={section.id}
+              href={eventId ? section.href(eventId) : "/events"}
             >
-              <span className="font-mono text-xs tracking-wider text-ink-5">
-                {section.num}
-              </span>
-              <span>{section.label}</span>
-              <span className="w-1.25 h-1.25 rounded-full bg-accent opacity-0" />
+              {section.label}
             </Link>
           ))}
+          <span className="w-px bg-rule my-4 mx-1.5" />
+          <Link
+            className={
+              active === "war-room"
+                ? "inline-flex items-center gap-2 h-full px-4 text-sm font-medium text-ink border-b-2 border-accent bg-transparent"
+                : "inline-flex items-center gap-2 h-full px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent bg-transparent hover:text-ink"
+            }
+            href={eventId ? `/events/${eventId}/coordination` : "/events"}
+          >
+            <Icon name="Diagram" size={14} />
+            War Room
+          </Link>
         </nav>
         <div className="flex items-center gap-2.5">
           <EventSwitcher
@@ -153,26 +182,61 @@ export function DesignShell({
             onSelect={(id) => {
               const ev = (eventList?.content ?? []).find((e) => e.id === id);
               if (ev) {
-                router.push(getEventLifecyclePath(ev.id, ev.status ?? "PLANNING", ev.slug));
+                router.push(
+                  getEventLifecyclePath(
+                    ev.id,
+                    ev.status ?? "PLANNING",
+                    ev.slug,
+                  ),
+                );
               }
             }}
             sublabel={eventName}
           />
+          <CountdownTimer startDate={eventStartDate} />
           <ThemeSwitcher className="size-8 rounded-[5px]" />
           <UserMenu
             email={userEmail}
             name={owner}
             onLogout={logout}
-            links={[{ label: 'Notification preferences', href: '/settings/notifications', icon: 'Notification' }]}
+            links={[
+              {
+                label: "Notification preferences",
+                href: "/settings/notifications",
+                icon: "Notification",
+              },
+            ]}
           />
         </div>
       </header>
       <div className="sticky top-16 z-49 flex items-center gap-3 h-10.5 px-6 bg-paper border-b border-rule text-ink-4 text-sm overflow-hidden whitespace-nowrap">
-        <span className="inline-flex items-center gap-1.5 h-5.5 px-2 rounded-full text-xs font-medium whitespace-nowrap bg-accent-tint border-transparent text-accent-ink">
-          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-          Planning Phase
-        </span>
-        <div className="flex items-center gap-4 min-w-0 overflow-hidden">
+        <div className="inline-flex items-center shrink-0">
+          {LIFECYCLE_PHASES.map((phase, index) => {
+            const current = currentPhaseIndex(eventStatus);
+            const isActive = index === current;
+            const isPast = index < current;
+            return (
+              <span key={phase.id} className="inline-flex items-center">
+                {index > 0 && (
+                  <span className="mx-1.5 font-light text-ink-5 select-none">
+                    ›
+                  </span>
+                )}
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-medium ${
+                    isActive ? "text-accent" : isPast ? "text-ok" : "text-ink-5"
+                  }`}
+                >
+                  {isActive && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                  )}
+                  {phase.label}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+        <div className="flex-1 flex items-center justify-center gap-4 overflow-hidden">
           <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
             <span className="text-ink-5 font-sans text-xs uppercase tracking-[0.08em]">
               Code
@@ -203,11 +267,13 @@ export function DesignShell({
           </span>
         </div>
         {designData && designData.event.dates ? (
-          <div className={`inline-flex items-center gap-1.5 ml-auto h-7.5 px-2.5 rounded-[5px] border text-sm ${
-            designData.event.isDatePast
-              ? "bg-danger/8 border-danger/20 text-danger"
-              : "bg-eo-card border-rule text-ink-4"
-          }`}>
+          <div
+            className={`inline-flex items-center gap-1.5 ml-auto h-7.5 px-2.5 rounded-[5px] border text-sm ${
+              designData.event.isDatePast
+                ? "bg-danger/8 border-danger/20 text-danger"
+                : "bg-eo-card border-rule text-ink-4"
+            }`}
+          >
             <Icon name="Calendar" size={12} />
             <span className="text-sm">
               {designData.event.dates}
@@ -218,14 +284,14 @@ export function DesignShell({
       </div>
       <div
         className={`grid bg-paper ${
-          active === "plan" && useRail
+          active === "brief" && useRail
             ? "grid-cols-[391px_minmax(0,1fr)_391px]"
             : useRail
-            ? "grid-cols-[minmax(0,1fr)_391px]"
-            : "grid-cols-[minmax(0,1fr)]"
+              ? "grid-cols-[minmax(0,1fr)_391px]"
+              : "grid-cols-[minmax(0,1fr)]"
         }`}
       >
-        {active === "plan" && useRail && designData ? (
+        {active === "brief" && useRail && designData ? (
           <PlanOpenItemsRail data={designData} />
         ) : null}
         <main className="min-w-0 overflow-hidden flex">

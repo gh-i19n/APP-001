@@ -1,22 +1,21 @@
-import type { Schedule } from '../../planning/scheduling-engine';
+import type { Schedule } from "../../planning/scheduling-engine";
 
 export type EventorchSectionId =
-  | 'plan'
-  | 'brief'
-  | 'services'
-  | 'programme'
-  | 'deps'
-  | 'risks';
+  | "brief"
+  | "blueprint"
+  | "programme"
+  | "risks"
+  | "war-room";
 
-export type EventorchTone = 'ok' | 'warn' | 'risk' | 'info' | 'accent';
+export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";
 
 export type EventorchStreamTone =
-  | 'green'
-  | 'brass'
-  | 'blue'
-  | 'copper'
-  | 'risk'
-  | 'ink';
+  | "green"
+  | "brass"
+  | "blue"
+  | "copper"
+  | "risk"
+  | "ink";
 
 export interface EventorchEventSummary {
   readonly name: string;
@@ -86,7 +85,11 @@ export interface EventorchService {
   readonly requirements: readonly string[];
   readonly deliverables: readonly string[];
   readonly acceptanceCriteria: readonly string[];
-  readonly constraints: readonly { readonly description: string | null; readonly type: string | null; readonly severity: string | null }[];
+  readonly constraints: readonly {
+    readonly description: string | null;
+    readonly type: string | null;
+    readonly severity: string | null;
+  }[];
   readonly dependencies: readonly string[];
 }
 
@@ -96,7 +99,7 @@ export interface EventorchRisk {
   readonly note: string;
   readonly likelihood: number;
   readonly impact: number;
-  readonly level: 'crit' | 'high' | 'med' | 'low';
+  readonly level: "crit" | "high" | "med" | "low";
   readonly owner: string;
   readonly mitigation: string;
   readonly serviceCode: string;
@@ -106,7 +109,7 @@ export interface EventorchBudgetCategory {
   readonly name: string;
   readonly pct: 32 | 24 | 22 | 12 | 6 | 4;
   readonly amount: string;
-  readonly tone: EventorchTone | 'ink' | 'muted';
+  readonly tone: EventorchTone | "ink" | "muted";
 }
 
 export interface EventorchBudget {
@@ -134,7 +137,7 @@ export interface EventorchDependencyNode {
   readonly code: string;
   readonly name: string;
   readonly lane?: string;
-  readonly kind?: 'milestone';
+  readonly kind?: "milestone";
   readonly position: { readonly left: string; readonly top: string };
 }
 

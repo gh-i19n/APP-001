@@ -1,5 +1,7 @@
-import { EventorchProgrammeDashboard } from '@/modules/events';
+"use client";
 
-export default function EventCoordinationPage() {
-  return <EventorchProgrammeDashboard />;
+import { EventorchDependenciesDashboard } from "@/modules/events";
+
+export default function EventWarRoomPage() {
+  return <EventorchDependenciesDashboard />;
 }

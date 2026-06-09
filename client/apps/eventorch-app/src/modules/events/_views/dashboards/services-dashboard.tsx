@@ -782,7 +782,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
 
 export function EventorchServicesDashboard() {
   return (
-    <DesignShell active="services">
+    <DesignShell active="blueprint">
       {(data) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="px-10 pb-6 pt-8 border-b border-rule">

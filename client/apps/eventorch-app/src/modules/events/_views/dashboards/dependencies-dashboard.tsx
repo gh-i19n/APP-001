@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { PlanningGraph } from '../planning/planning-graph';
-import { DesignShell } from './shared/design-shell';
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { PlanningGraph } from "../planning/planning-graph";
+import { DesignShell } from "./shared/design-shell";
 
 export function EventorchDependenciesDashboard() {
   const params = useParams<{ eventId: string }>();
   const eventId = params?.eventId ?? null;
 
   return (
-    <DesignShell active="deps" useRail={false}>
+    <DesignShell active="war-room" useRail={false}>
       {(data) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="px-10 pb-6 pt-8 border-b border-rule">
@@ -24,10 +24,10 @@ export function EventorchDependenciesDashboard() {
                   Dependencies
                 </h1>
                 <p className="text-ink-4 text-[13.5px] max-w-[680px]">
-                  {data.dependencyEdges.length} dependency relationships across
-                  {' '}{data.services.length} services, grouped by workstream
-                  lane. Arrows point from a prerequisite to the service that
-                  depends on it.
+                  {data.dependencyEdges.length} dependency relationships across{" "}
+                  {data.services.length} services, grouped by workstream lane.
+                  Arrows point from a prerequisite to the service that depends
+                  on it.
                 </p>
               </div>
               {eventId ? (
