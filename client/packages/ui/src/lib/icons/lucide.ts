@@ -58,4 +58,12 @@ export {
   ExternalLink,
   Filter,
   Flame,
-} from 'lucide-react';
+  MapPin,
+  Send,
+  ArrowRight,
+  Star,
+  FileCheck,
+  ClipboardList,
+  MailOpen,
+  Briefcase,
+} from "lucide-react";

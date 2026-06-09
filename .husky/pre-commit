@@ -1,1 +1,1 @@
-client/node_modules/.bin/lint-staged
+cd client && node_modules/.bin/lint-staged

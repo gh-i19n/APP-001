@@ -1,0 +1,82 @@
+"use client";
+
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import { STEP_ORDER, useWizard } from "../context";
+import type { WizardStep } from "../types";
+
+const STEP_META: Record<WizardStep, { label: string; icon: string }> = {
+  requirements: { label: "Requirements", icon: "ClipboardList" },
+  candidates: { label: "Venues", icon: "Building2" },
+  rfp: { label: "RFP", icon: "FileText" },
+  proposals: { label: "Proposals", icon: "MailOpen" },
+  decision: { label: "Decision", icon: "CheckCircle2" },
+};
+
+export function WizardProgress() {
+  const { state, dispatch, canAdvanceTo } = useWizard();
+  const currentIdx = STEP_ORDER.indexOf(state.step);
+
+  return (
+    <nav className="flex items-center gap-0">
+      {STEP_ORDER.map((step, idx) => {
+        const meta = STEP_META[step];
+        const isActive = state.step === step;
+        const isDone = idx < currentIdx;
+        const isReachable = canAdvanceTo(step);
+
+        return (
+          <div key={step} className="flex items-center flex-1">
+            <button
+              type="button"
+              disabled={!isReachable}
+              onClick={() =>
+                isReachable && dispatch({ type: "SET_STEP", step })
+              }
+              className={cn(
+                "flex flex-col items-center gap-1 flex-1 py-2 px-1 rounded-md transition-colors",
+                isActive && "text-ink",
+                isDone && "text-ok",
+                !isActive &&
+                  !isDone &&
+                  isReachable &&
+                  "text-ink-4 hover:text-ink-2",
+                !isReachable && "text-ink-6 cursor-not-allowed",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex items-center justify-center size-7 rounded-full border transition-colors text-sm font-medium",
+                  isActive && "bg-accent text-paper border-accent",
+                  isDone && "bg-ok text-paper border-ok",
+                  !isActive && !isDone && "border-rule bg-paper-2",
+                )}
+              >
+                {isDone ? (
+                  <Icon name="Check" size={13} />
+                ) : (
+                  <Icon
+                    name={meta.icon as Parameters<typeof Icon>[0]["name"]}
+                    size={13}
+                  />
+                )}
+              </span>
+              <span className="text-xs font-medium leading-tight">
+                {meta.label}
+              </span>
+            </button>
+
+            {idx < STEP_ORDER.length - 1 && (
+              <div
+                className={cn(
+                  "h-px flex-shrink-0 w-4 mx-1",
+                  idx < currentIdx ? "bg-ok" : "bg-rule",
+                )}
+              />
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}

@@ -17,6 +17,8 @@
     "svg:check": "svgo --config=svgo.config.mjs --folder public/images --recursive --output .svgo-check --quiet"
   },
   "dependencies": {
+    "@eventorch/tool-registry": "workspace:*",
+    "@eventorch/tool-venue-rfp": "workspace:*",
     "@eventorch/ui": "workspace:*",
     "@hookform/resolvers": "^5.2.2",
     "@stomp/stompjs": "^7.0.0",

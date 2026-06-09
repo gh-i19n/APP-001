@@ -1,8 +1,28 @@
 # Current Feature Context
 
 **Feature Name**: Planning Phase — PRD Implementation
-**Status**: In Progress — Epic 4
+**Status**: In Progress — Epic 5 (workspace tool strategy)
 **PRD**: `docs/architecture/planning-phase-prd.md`
+
+## Last Completed — Workspace Tool Strategy (2026-06-09) ✅
+
+New cross-cutting infrastructure enabling service-specific workspace tools, starting with the Venue RFP wizard.
+
+**New packages:**
+- `client/packages/tool-registry/` (`@eventorch/tool-registry`) — `WorkspaceTool` / `WorkspaceToolProps` / `ServiceBrief` types + singleton `toolRegistry`
+- `client/packages/tool-venue-rfp/` (`@eventorch/tool-venue-rfp`) — 5-step venue RFP wizard (Requirements → Candidates → RFP document → Proposals → Decision); generates a `ServiceBrief` on finalisation
+
+**New app files:**
+- `src/tools.ts` — registers `venueRfpTool` at startup
+- `src/modules/events/_views/dashboards/shared/service-workspace-shell.tsx` — resolves tool by `ServiceCategory`, falls back to `GenericBriefPanel`
+
+**Modified:**
+- `app/providers.tsx` — imports `@/tools` for side-effect tool registration
+- `src/modules/events/_views/dashboards/services-dashboard.tsx` — "Open workspace" button in `ServiceDrawer` opens `ServiceWorkspaceShell` inside a `Dialog`
+- `package.json` — adds `@eventorch/tool-registry` and `@eventorch/tool-venue-rfp` deps
+- `packages/ui/src/lib/icons/lucide.ts` — adds `MapPin`, `Send`, `ArrowRight`, `Star`, `FileCheck`, `ClipboardList`, `MailOpen`, `Briefcase` icons
+
+TypeScript clean; production Next.js build passes; pre-existing test failure in `add-service-form.test.tsx` unchanged.
 
 ## Session Rule Update — 2026-06-07
 
