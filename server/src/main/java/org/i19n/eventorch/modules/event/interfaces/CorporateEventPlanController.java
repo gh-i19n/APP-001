@@ -208,13 +208,14 @@ public class CorporateEventPlanController {
 
     public record UpdateWorkstreamRequest(String name, String description, String ownerRole) {}
 
-    @Operation(summary = "Archive (soft-delete) a workstream from the plan")
+    @Operation(summary = "Archive (soft-delete) a workstream from the plan. Services are moved to moveToWorkstreamId if provided, otherwise unassigned.")
     @DeleteMapping("/{planId}/workstreams/{workstreamId}")
     public ResponseEntity<Void> archiveWorkstream(
         @PathVariable UUID planId,
-        @PathVariable UUID workstreamId
+        @PathVariable UUID workstreamId,
+        @RequestParam(required = false) UUID moveToWorkstreamId
     ) {
-        planGenerationService.archiveWorkstream(planId, workstreamId);
+        planGenerationService.archiveWorkstream(planId, workstreamId, moveToWorkstreamId);
         return ResponseEntity.noContent().build();
     }
 

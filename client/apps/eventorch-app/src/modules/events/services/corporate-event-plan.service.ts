@@ -116,7 +116,11 @@ export class CorporateEventPlanService {
   async updateWorkstream(
     planId: string,
     workstreamId: string,
-    fields: { name?: string; description?: string | null; ownerRole?: string | null },
+    fields: {
+      name?: string;
+      description?: string | null;
+      ownerRole?: string | null;
+    },
   ): Promise<WorkstreamItem> {
     const response = await this.http.patch<ApiResponse<WorkstreamItem>>(
       `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`,
@@ -125,8 +129,15 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to update workstream.");
   }
 
-  async removeWorkstream(planId: string, workstreamId: string): Promise<void> {
-    await this.http.delete(`/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`);
+  async removeWorkstream(
+    planId: string,
+    workstreamId: string,
+    moveToWorkstreamId?: string | null,
+  ): Promise<void> {
+    const url = moveToWorkstreamId
+      ? `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}?moveToWorkstreamId=${moveToWorkstreamId}`
+      : `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`;
+    await this.http.delete(url);
   }
 
   async getServiceRequirements(
@@ -158,10 +169,15 @@ export class CorporateEventPlanService {
   }
 
   async deleteService(planId: string, serviceId: string): Promise<void> {
-    await this.http.delete(`/api/v1/planning/plans/${planId}/services/${serviceId}`);
+    await this.http.delete(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}`,
+    );
   }
 
-  async duplicateService(planId: string, serviceId: string): Promise<{ id: string }> {
+  async duplicateService(
+    planId: string,
+    serviceId: string,
+  ): Promise<{ id: string }> {
     const response = await this.http.post<ApiResponse<{ id: string }>>(
       `/api/v1/planning/plans/${planId}/services/${serviceId}/duplicate`,
       {},
@@ -275,9 +291,7 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to get risk items.");
   }
 
-  async getPlanningIssues(
-    eventId: string,
-  ): Promise<readonly PlanningIssue[]> {
+  async getPlanningIssues(eventId: string): Promise<readonly PlanningIssue[]> {
     const response = await this.http.get<ApiResponse<readonly PlanningIssue[]>>(
       `/api/v1/events/${eventId}/planning-issues`,
     );
@@ -422,7 +436,10 @@ export class CorporateEventPlanService {
     return null;
   }
 
-  async regenerateBigIdeaSection(planId: string, sectionKey: string): Promise<EventBigIdea> {
+  async regenerateBigIdeaSection(
+    planId: string,
+    sectionKey: string,
+  ): Promise<EventBigIdea> {
     const response = await this.http.post<ApiResponse<EventBigIdea>>(
       `/api/v1/planning/plans/${planId}/big-idea/sections/${sectionKey}/regenerate`,
       {},
@@ -444,28 +461,27 @@ export class CorporateEventPlanService {
   ): Promise<{ batchId: string; sentCount: number }> {
     const response = await this.http.post<
       ApiResponse<{ batchId: string; sentCount: number }>
-    >(
-      `/api/v1/planning/plans/${planId}/big-idea/review-link`,
-      { clientEmails },
-    );
+    >(`/api/v1/planning/plans/${planId}/big-idea/review-link`, {
+      clientEmails,
+    });
     return unwrap(response?.data, "Unable to send Big Idea for review.");
   }
 
   async getBigIdeaReviewStatus(
     planId: string,
-  ): Promise<import('../types/corporate-planning').BigIdeaReviewStatus | null> {
+  ): Promise<import("../types/corporate-planning").BigIdeaReviewStatus | null> {
     const response = await this.http.get<
-      ApiResponse<import('../types/corporate-planning').BigIdeaReviewStatus | null>
-    >(
-      `/api/v1/planning/plans/${planId}/big-idea/review-status`,
-    );
+      ApiResponse<
+        import("../types/corporate-planning").BigIdeaReviewStatus | null
+      >
+    >(`/api/v1/planning/plans/${planId}/big-idea/review-status`);
     if (response?.data?.status !== "success") {
       throw new Error("Unable to load Big Idea review status.");
     }
     return response.data.data ?? null;
   }
 
-  async exportBigIdea(planId: string, format: 'pdf' | 'docx'): Promise<Blob> {
+  async exportBigIdea(planId: string, format: "pdf" | "docx"): Promise<Blob> {
     return this.http.getBlob(
       `/api/v1/planning/plans/${planId}/big-idea/export`,
       { format },
@@ -504,22 +520,35 @@ export class CorporateEventPlanService {
   }
 
   async getObjectives(planId: string): Promise<ObjectiveDto[]> {
-    const response = await this.http.get<ApiResponse<ObjectiveDto[]>>(`/api/v1/planning/plans/${planId}/objectives`);
+    const response = await this.http.get<ApiResponse<ObjectiveDto[]>>(
+      `/api/v1/planning/plans/${planId}/objectives`,
+    );
     return unwrap(response?.data, "Unable to load objectives.");
   }
 
-  async saveObjectives(planId: string, objectives: ObjectiveDto[]): Promise<ObjectiveDto[]> {
-    const response = await this.http.put<ApiResponse<ObjectiveDto[]>>(`/api/v1/planning/plans/${planId}/objectives`, objectives);
+  async saveObjectives(
+    planId: string,
+    objectives: ObjectiveDto[],
+  ): Promise<ObjectiveDto[]> {
+    const response = await this.http.put<ApiResponse<ObjectiveDto[]>>(
+      `/api/v1/planning/plans/${planId}/objectives`,
+      objectives,
+    );
     return unwrap(response?.data, "Unable to save objectives.");
   }
 
   async getAudience(planId: string): Promise<AudienceDto> {
-    const response = await this.http.get<ApiResponse<AudienceDto>>(`/api/v1/planning/plans/${planId}/audience`);
+    const response = await this.http.get<ApiResponse<AudienceDto>>(
+      `/api/v1/planning/plans/${planId}/audience`,
+    );
     return unwrap(response?.data, "Unable to load audience profile.");
   }
 
   async updateAudience(planId: string, dto: AudienceDto): Promise<AudienceDto> {
-    const response = await this.http.patch<ApiResponse<AudienceDto>>(`/api/v1/planning/plans/${planId}/audience`, dto);
+    const response = await this.http.patch<ApiResponse<AudienceDto>>(
+      `/api/v1/planning/plans/${planId}/audience`,
+      dto,
+    );
     return unwrap(response?.data, "Unable to save audience profile.");
   }
 
@@ -529,10 +558,12 @@ export class CorporateEventPlanService {
     clientEmail: string,
     clientName: string,
   ): Promise<PlanningIssueEscalationStatus> {
-    const response = await this.http.post<ApiResponse<PlanningIssueEscalationStatus>>(
-      `/api/v1/events/${eventId}/planning-issues/${issueId}/escalate`,
-      { clientEmail, clientName },
-    );
+    const response = await this.http.post<
+      ApiResponse<PlanningIssueEscalationStatus>
+    >(`/api/v1/events/${eventId}/planning-issues/${issueId}/escalate`, {
+      clientEmail,
+      clientName,
+    });
     return unwrap(response?.data, "Unable to escalate issue.");
   }
 
@@ -540,9 +571,9 @@ export class CorporateEventPlanService {
     eventId: string,
     issueId: string,
   ): Promise<PlanningIssueEscalationStatus | null> {
-    const response = await this.http.get<ApiResponse<PlanningIssueEscalationStatus | null>>(
-      `/api/v1/events/${eventId}/planning-issues/${issueId}/escalation-status`,
-    );
+    const response = await this.http.get<
+      ApiResponse<PlanningIssueEscalationStatus | null>
+    >(`/api/v1/events/${eventId}/planning-issues/${issueId}/escalation-status`);
     if (response?.data?.status === "success") return response.data.data ?? null;
     return null;
   }

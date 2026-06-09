@@ -1,16 +1,22 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { queryKeyRegistry } from '@/lib/react-query/query-keys';
-import { createServiceHooks } from '@/lib/react-query/use-service-query';
-import { dependencies } from '@/lib/tools/dependencies';
-import type { CorporateEventPlanService } from '../services/corporate-event-plan.service';
-import type { AudienceDto, ServiceTiming, ObjectiveDto } from '../types/corporate-planning';
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeyRegistry } from "@/lib/react-query/query-keys";
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { dependencies } from "@/lib/tools/dependencies";
+import type { CorporateEventPlanService } from "../services/corporate-event-plan.service";
+import type {
+  AudienceDto,
+  ServiceTiming,
+  ObjectiveDto,
+} from "../types/corporate-planning";
 
 const { useServiceQuery, useServiceMutation } =
-  createServiceHooks<CorporateEventPlanService>(dependencies.CORPORATE_EVENT_PLAN_SERVICE);
+  createServiceHooks<CorporateEventPlanService>(
+    dependencies.CORPORATE_EVENT_PLAN_SERVICE,
+  );
 
 export function useExtractBriefFileMutation() {
-  return useServiceMutation(
-    (service, file: File) => service.extractBriefFile(file),
+  return useServiceMutation((service, file: File) =>
+    service.extractBriefFile(file),
   );
 }
 
@@ -18,8 +24,17 @@ export function useSubmitBriefMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
-      input: { readonly eventId?: string; readonly rawText: string; readonly source?: 'PASTED' | 'UPLOADED' },
-    ) => service.submitBrief(input.eventId ?? eventId!, input.rawText, input.source ?? 'PASTED'),
+      input: {
+        readonly eventId?: string;
+        readonly rawText: string;
+        readonly source?: "PASTED" | "UPLOADED";
+      },
+    ) =>
+      service.submitBrief(
+        input.eventId ?? eventId!,
+        input.rawText,
+        input.source ?? "PASTED",
+      ),
     {
       invalidateQueries: (_, input) => {
         const id = input.eventId ?? eventId;
@@ -34,7 +49,7 @@ export function useSubmitBriefMutation(eventId?: string) {
 
 export function usePlanningDashboardSnapshotByPlan(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId ?? 'none'),
+    queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId ?? "none"),
     (service) => service.getDashboardSnapshotByPlan(planId!),
     { staleTime: 15_000, enabled: !!planId },
   );
@@ -42,7 +57,7 @@ export function usePlanningDashboardSnapshotByPlan(planId?: string) {
 
 export function usePlanningDashboardSnapshotByEvent(eventId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId ?? 'none'),
+    queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId ?? "none"),
     (service) => service.getDashboardSnapshotByEvent(eventId!),
     { staleTime: 15_000, enabled: !!eventId },
   );
@@ -67,7 +82,7 @@ export function useGeneratePlanMutation() {
 
 export function useWorkstreams(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.workstreams(planId ?? 'none'),
+    queryKeyRegistry.corporate.workstreams(planId ?? "none"),
     (service) => service.getWorkstreams(planId!),
     { staleTime: 60_000, enabled: !!planId },
   );
@@ -75,7 +90,7 @@ export function useWorkstreams(planId?: string) {
 
 export function useCorporateServices(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.services(planId ?? 'none'),
+    queryKeyRegistry.corporate.services(planId ?? "none"),
     (service) => service.getServiceRequirements(planId!),
     { staleTime: 60_000, enabled: !!planId },
   );
@@ -83,7 +98,7 @@ export function useCorporateServices(planId?: string) {
 
 export function useCorporateDependencies(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.dependencies(planId ?? 'none'),
+    queryKeyRegistry.corporate.dependencies(planId ?? "none"),
     (service) => service.getDependencyEdges(planId!),
     { staleTime: 60_000, enabled: !!planId },
   );
@@ -93,24 +108,37 @@ export function useApprovePlanMutation(eventId?: string) {
   return useServiceMutation(
     (service, planId: string) => service.approvePlan(planId),
     {
-      invalidateQueries: (_, planId) => [
-        queryKeyRegistry.corporate.detail(planId),
-        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
-        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-        queryKeyRegistry.corporate.all,
-      ].filter((key): key is NonNullable<typeof key> => key !== null),
+      invalidateQueries: (_, planId) =>
+        [
+          queryKeyRegistry.corporate.detail(planId),
+          queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          queryKeyRegistry.corporate.all,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }
 
 export function useRemoveWorkstreamMutation(eventId?: string, planId?: string) {
   return useServiceMutation(
-    (service, workstreamId: string) => service.removeWorkstream(planId!, workstreamId),
+    (
+      service,
+      {
+        workstreamId,
+        moveToWorkstreamId,
+      }: { workstreamId: string; moveToWorkstreamId: string | null },
+    ) => service.removeWorkstream(planId!, workstreamId, moveToWorkstreamId),
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -123,14 +151,22 @@ export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {
       service,
       input: {
         readonly workstreamId: string;
-        readonly fields: { name?: string; description?: string | null; ownerRole?: string | null };
+        readonly fields: {
+          name?: string;
+          description?: string | null;
+          ownerRole?: string | null;
+        };
       },
     ) => service.updateWorkstream(planId!, input.workstreamId, input.fields),
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -143,8 +179,12 @@ export function useDeleteServiceMutation(eventId?: string, planId?: string) {
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
@@ -152,60 +192,100 @@ export function useDeleteServiceMutation(eventId?: string, planId?: string) {
 
 export function useDuplicateServiceMutation(eventId?: string, planId?: string) {
   return useServiceMutation(
-    (service, serviceId: string) => service.duplicateService(planId!, serviceId),
+    (service, serviceId: string) =>
+      service.duplicateService(planId!, serviceId),
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }
 
-export function useUpdateServiceTimingMutation(eventId?: string, planId?: string) {
+export function useUpdateServiceTimingMutation(
+  eventId?: string,
+  planId?: string,
+) {
   return useServiceMutation(
     (
       service,
-      input: { readonly serviceRequirementId: string; readonly timing: ServiceTiming },
-    ) => service.updateServiceRequirementTiming(input.serviceRequirementId, input.timing),
-    {
-      invalidateQueries: () => [
-        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
-        planId ? queryKeyRegistry.corporate.services(planId) : null,
-      ].filter((key): key is NonNullable<typeof key> => key !== null),
-    },
-  );
-}
-
-export function useUpdateServiceRequirementMutation(eventId?: string, planId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      input: { readonly serviceRequirementId: string; readonly fields: Record<string, unknown> },
-    ) => service.updateServiceRequirement(input.serviceRequirementId, input.fields),
-    {
-      invalidateQueries: () => [
-        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
-        planId ? queryKeyRegistry.corporate.services(planId) : null,
-      ].filter((key): key is NonNullable<typeof key> => key !== null),
-    },
-  );
-}
-
-export function useCreateServiceRequirementMutation(planId?: string, eventId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      input: Parameters<typeof service.createServiceRequirement>[1],
-    ) => service.createServiceRequirement(planId!, input),
+      input: {
+        readonly serviceRequirementId: string;
+        readonly timing: ServiceTiming;
+      },
+    ) =>
+      service.updateServiceRequirementTiming(
+        input.serviceRequirementId,
+        input.timing,
+      ),
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.services(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useUpdateServiceRequirementMutation(
+  eventId?: string,
+  planId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly serviceRequirementId: string;
+        readonly fields: Record<string, unknown>;
+      },
+    ) =>
+      service.updateServiceRequirement(
+        input.serviceRequirementId,
+        input.fields,
+      ),
+    {
+      invalidateQueries: () =>
+        [
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.services(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useCreateServiceRequirementMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (service, input: Parameters<typeof service.createServiceRequirement>[1]) =>
+      service.createServiceRequirement(planId!, input),
+    {
+      invalidateQueries: () =>
+        [
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId ? queryKeyRegistry.corporate.services(planId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -217,16 +297,18 @@ export function useConvertOpenItemToServiceMutation(
   eventId?: string,
 ) {
   return useServiceMutation(
-    (
-      service,
-      input: Parameters<typeof service.convertOpenItemToService>[1],
-    ) => service.convertOpenItemToService(planId!, input),
+    (service, input: Parameters<typeof service.convertOpenItemToService>[1]) =>
+      service.convertOpenItemToService(planId!, input),
     {
       invalidateQueries: () =>
         [
           eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId ? queryKeyRegistry.corporate.services(planId) : null,
           planId ? queryKeyRegistry.corporate.readiness(planId) : null,
           planId
@@ -250,8 +332,12 @@ export function useConvertOpenItemToConstraintMutation(
       invalidateQueries: () =>
         [
           eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId ? queryKeyRegistry.corporate.services(planId) : null,
           planId ? queryKeyRegistry.corporate.readiness(planId) : null,
           planId
@@ -267,16 +353,18 @@ export function useConvertOpenItemToRiskMutation(
   eventId?: string,
 ) {
   return useServiceMutation(
-    (
-      service,
-      input: Parameters<typeof service.convertOpenItemToRisk>[1],
-    ) => service.convertOpenItemToRisk(planId!, input),
+    (service, input: Parameters<typeof service.convertOpenItemToRisk>[1]) =>
+      service.convertOpenItemToRisk(planId!, input),
     {
       invalidateQueries: () =>
         [
           eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId ? queryKeyRegistry.corporate.services(planId) : null,
           planId ? queryKeyRegistry.corporate.readiness(planId) : null,
           planId
@@ -289,13 +377,16 @@ export function useConvertOpenItemToRiskMutation(
 
 export function useOpenItemServiceConversions(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.openItemServiceConversions(planId ?? 'none'),
+    queryKeyRegistry.corporate.openItemServiceConversions(planId ?? "none"),
     (service) => service.getOpenItemServiceConversions(planId!),
     { staleTime: 30_000, enabled: !!planId },
   );
 }
 
-export function useAddPlanningDependencyMutation(eventId?: string, planId?: string) {
+export function useAddPlanningDependencyMutation(
+  eventId?: string,
+  planId?: string,
+) {
   return useServiceMutation(
     (
       service,
@@ -304,7 +395,7 @@ export function useAddPlanningDependencyMutation(eventId?: string, planId?: stri
         readonly data: {
           readonly upstreamServiceId: string;
           readonly downstreamServiceId: string;
-          readonly dependencyType: 'FS' | 'SS' | 'FF' | 'SF';
+          readonly dependencyType: "FS" | "SS" | "FF" | "SF";
           readonly isBlocking: boolean;
           readonly lagDays: number;
           readonly critical: boolean;
@@ -313,34 +404,43 @@ export function useAddPlanningDependencyMutation(eventId?: string, planId?: stri
       },
     ) => service.addPlanningDependency(input),
     {
-      invalidateQueries: (_, input) => [
-        queryKeyRegistry.corporate.dashboardSnapshotByEvent(input.eventId),
-        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
-        planId ? queryKeyRegistry.corporate.dependencies(planId) : null,
-      ].filter((key): key is NonNullable<typeof key> => key !== null),
+      invalidateQueries: (_, input) =>
+        [
+          queryKeyRegistry.corporate.dashboardSnapshotByEvent(input.eventId),
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.dependencies(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }
 
-export function useRemovePlanningDependencyMutation(eventId?: string, planId?: string) {
+export function useRemovePlanningDependencyMutation(
+  eventId?: string,
+  planId?: string,
+) {
   return useServiceMutation(
     (
       service,
       input: { readonly eventId: string; readonly dependencyId: string },
     ) => service.removePlanningDependency(input),
     {
-      invalidateQueries: (_, input) => [
-        queryKeyRegistry.corporate.dashboardSnapshotByEvent(input.eventId),
-        planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
-        planId ? queryKeyRegistry.corporate.dependencies(planId) : null,
-      ].filter((key): key is NonNullable<typeof key> => key !== null),
+      invalidateQueries: (_, input) =>
+        [
+          queryKeyRegistry.corporate.dashboardSnapshotByEvent(input.eventId),
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.dependencies(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }
 
 export function useCorporateRisks(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.risks(planId ?? 'none'),
+    queryKeyRegistry.corporate.risks(planId ?? "none"),
     (service) => service.getRiskItems(planId!),
     { staleTime: 60_000, enabled: !!planId },
   );
@@ -348,7 +448,7 @@ export function useCorporateRisks(planId?: string) {
 
 export function usePlanningIssues(eventId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.planningIssues(eventId ?? 'none'),
+    queryKeyRegistry.corporate.planningIssues(eventId ?? "none"),
     (service) => service.getPlanningIssues(eventId!),
     { staleTime: 30_000, enabled: !!eventId },
   );
@@ -358,7 +458,10 @@ export function useResolvePlanningIssueMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
-      input: { readonly issueId: string; readonly answer: Record<string, unknown> },
+      input: {
+        readonly issueId: string;
+        readonly answer: Record<string, unknown>;
+      },
     ) =>
       service.resolvePlanningIssue({
         eventId: eventId!,
@@ -369,7 +472,9 @@ export function useResolvePlanningIssueMutation(eventId?: string) {
       invalidateQueries: () =>
         [
           eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
@@ -378,12 +483,17 @@ export function useResolvePlanningIssueMutation(eventId?: string) {
 export function useDismissPlanningIssueMutation(eventId?: string) {
   return useServiceMutation(
     (service, input: { readonly issueId: string }) =>
-      service.dismissPlanningIssue({ eventId: eventId!, issueId: input.issueId }),
+      service.dismissPlanningIssue({
+        eventId: eventId!,
+        issueId: input.issueId,
+      }),
     {
       invalidateQueries: () =>
         [
           eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
@@ -407,9 +517,7 @@ export function useAssignPlanningIssueMutation(eventId?: string) {
           }),
     {
       invalidateQueries: () =>
-        eventId
-          ? [queryKeyRegistry.corporate.planningIssues(eventId)]
-          : [],
+        eventId ? [queryKeyRegistry.corporate.planningIssues(eventId)] : [],
     },
   );
 }
@@ -427,35 +535,31 @@ export function useSetPlanningIssueDueDateMutation(eventId?: string) {
       }),
     {
       invalidateQueries: () =>
-        eventId
-          ? [queryKeyRegistry.corporate.planningIssues(eventId)]
-          : [],
+        eventId ? [queryKeyRegistry.corporate.planningIssues(eventId)] : [],
     },
   );
 }
 
 export function useBigIdea(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.bigIdea(planId ?? 'none'),
+    queryKeyRegistry.corporate.bigIdea(planId ?? "none"),
     (service) => service.getBigIdea(planId!),
     { staleTime: Infinity, enabled: !!planId },
   );
 }
 
 export function useGenerateBigIdeaMutation(planId?: string) {
-  return useServiceMutation(
-    (service) => service.generateBigIdea(planId!),
-    {
-      invalidateQueries: () =>
-        planId ? [queryKeyRegistry.corporate.bigIdea(planId)] : [],
-    },
-  );
+  return useServiceMutation((service) => service.generateBigIdea(planId!), {
+    invalidateQueries: () =>
+      planId ? [queryKeyRegistry.corporate.bigIdea(planId)] : [],
+  });
 }
 
 export function useRegenerateBigIdeaSectionMutation(planId?: string) {
   const queryClient = useQueryClient();
   return useServiceMutation(
-    (service, sectionKey: string) => service.regenerateBigIdeaSection(planId!, sectionKey),
+    (service, sectionKey: string) =>
+      service.regenerateBigIdeaSection(planId!, sectionKey),
     {
       onSuccess: (updatedBigIdea) => {
         if (planId && updatedBigIdea) {
@@ -471,7 +575,10 @@ export function useRegenerateBigIdeaSectionMutation(planId?: string) {
 
 export function useWorkstreamCatalog(planId?: string, workstreamSlug?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.workstreamCatalog(planId ?? 'none', workstreamSlug ?? 'none'),
+    queryKeyRegistry.corporate.workstreamCatalog(
+      planId ?? "none",
+      workstreamSlug ?? "none",
+    ),
     (service) => service.getWorkstreamCatalog(planId!, workstreamSlug!),
     { staleTime: 60_000, enabled: !!planId && !!workstreamSlug },
   );
@@ -488,10 +595,17 @@ export function useAddCatalogServiceMutation(
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId && workstreamSlug
-            ? queryKeyRegistry.corporate.workstreamCatalog(planId, workstreamSlug)
+            ? queryKeyRegistry.corporate.workstreamCatalog(
+                planId,
+                workstreamSlug,
+              )
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -509,10 +623,17 @@ export function useRemoveCatalogServiceMutation(
     {
       invalidateQueries: () =>
         [
-          eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-          planId ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId) : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
           planId && workstreamSlug
-            ? queryKeyRegistry.corporate.workstreamCatalog(planId, workstreamSlug)
+            ? queryKeyRegistry.corporate.workstreamCatalog(
+                planId,
+                workstreamSlug,
+              )
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -521,26 +642,27 @@ export function useRemoveCatalogServiceMutation(
 
 export function useApproveBigIdeaMutation(planId?: string, eventId?: string) {
   const queryClient = useQueryClient();
-  return useServiceMutation(
-    (service) => service.approveBigIdea(planId!),
-    {
-      onSuccess: (approved) => {
-        if (planId && approved) {
-          queryClient.setQueryData(queryKeyRegistry.corporate.bigIdea(planId), approved);
-        }
-        if (eventId) {
-          void queryClient.invalidateQueries({
-            queryKey: queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
-          });
-        }
-      },
+  return useServiceMutation((service) => service.approveBigIdea(planId!), {
+    onSuccess: (approved) => {
+      if (planId && approved) {
+        queryClient.setQueryData(
+          queryKeyRegistry.corporate.bigIdea(planId),
+          approved,
+        );
+      }
+      if (eventId) {
+        void queryClient.invalidateQueries({
+          queryKey:
+            queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+        });
+      }
     },
-  );
+  });
 }
 
 export function useExportBigIdeaMutation(planId?: string) {
-  return useServiceMutation(
-    (service, format: 'pdf' | 'docx') => service.exportBigIdea(planId!, format),
+  return useServiceMutation((service, format: "pdf" | "docx") =>
+    service.exportBigIdea(planId!, format),
   );
 }
 
@@ -566,7 +688,7 @@ export function useCreateBigIdeaReviewLinkMutation(planId?: string) {
 
 export function useBigIdeaReviewStatus(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.bigIdeaReviewStatus(planId ?? 'none'),
+    queryKeyRegistry.corporate.bigIdeaReviewStatus(planId ?? "none"),
     (service) => service.getBigIdeaReviewStatus(planId!),
     { enabled: !!planId, staleTime: 30_000 },
   );
@@ -574,7 +696,7 @@ export function useBigIdeaReviewStatus(planId?: string) {
 
 export function useAudience(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.audience(`${planId ?? 'none'}`),
+    queryKeyRegistry.corporate.audience(`${planId ?? "none"}`),
     (service) => service.getAudience(planId!),
     { enabled: !!planId, staleTime: 30_000 },
   );
@@ -584,18 +706,21 @@ export function useUpdateAudienceMutation(planId: string, eventId?: string) {
   return useServiceMutation(
     (service, dto) => service.updateAudience(planId, dto as AudienceDto),
     {
-      invalidateQueries: () => [
-        queryKeyRegistry.corporate.audience(planId),
-        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
-      ].filter((q) => q != null),
+      invalidateQueries: () =>
+        [
+          queryKeyRegistry.corporate.audience(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+        ].filter((q) => q != null),
     },
   );
 }
 
 export function useObjectives(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.detail(`${planId ?? 'none'}-objectives`),
+    queryKeyRegistry.corporate.detail(`${planId ?? "none"}-objectives`),
     (service) => service.getObjectives(planId!),
     { enabled: !!planId, staleTime: 30_000 },
   );
@@ -603,13 +728,17 @@ export function useObjectives(planId?: string) {
 
 export function useSaveObjectivesMutation(planId: string, eventId?: string) {
   return useServiceMutation(
-    (service, objectives) => service.saveObjectives(planId, objectives as ObjectiveDto[]),
+    (service, objectives) =>
+      service.saveObjectives(planId, objectives as ObjectiveDto[]),
     {
-      invalidateQueries: () => [
-        queryKeyRegistry.corporate.detail(`${planId}-objectives`),
-        eventId ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId) : null,
-        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
-      ].filter((q) => q != null),
+      invalidateQueries: () =>
+        [
+          queryKeyRegistry.corporate.detail(`${planId}-objectives`),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+        ].filter((q) => q != null),
     },
   );
 }
@@ -620,7 +749,13 @@ export function useEscalatePlanningIssueMutation(eventId?: string) {
     (
       service,
       vars: { issueId: string; clientEmail: string; clientName: string },
-    ) => service.escalatePlanningIssue(eventId!, vars.issueId, vars.clientEmail, vars.clientName),
+    ) =>
+      service.escalatePlanningIssue(
+        eventId!,
+        vars.issueId,
+        vars.clientEmail,
+        vars.clientName,
+      ),
     {
       onSuccess: (_, vars) => {
         void queryClient.invalidateQueries({
@@ -638,7 +773,7 @@ export function useEscalatePlanningIssueMutation(eventId?: string) {
 
 export function useIssueEscalationStatus(eventId?: string, issueId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.issueEscalation(issueId ?? 'none'),
+    queryKeyRegistry.corporate.issueEscalation(issueId ?? "none"),
     (service) => service.getIssueEscalationStatus(eventId!, issueId!),
     { enabled: !!eventId && !!issueId, staleTime: 30_000 },
   );

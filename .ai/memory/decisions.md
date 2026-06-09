@@ -11,6 +11,75 @@ Format:
 
 ---
 
+- **Title**: [ADR-012] Event lifecycle, plugin architecture, and team dimension
+- **Date**: 2026-06-09
+- **Status**: Accepted — supersedes ADR-007, ADR-008, ADR-009
+- **Context**: ADR-007 modelled COORDINATION as the third sequential lifecycle phase (PLANNING → COORDINATION → EXECUTION) with a 5-slice migration to split service status enums. Three deeper gaps emerged from lifecycle modelling against Cvent and real-world event planning workflows:
+  1. **Lifecycle gap** — COORDINATION as a sequential gate forced planners through a commitment phase before execution, which is not how teams work. The vendor relationship flows naturally from the service workspace tool (proposal sent) through the vendor portal (vendor responds) — no lifecycle gate is needed or correct.
+  2. **Tool architecture gap** — no formal model existed for how business plugins are scoped and resolved. Tools were implicitly tied to views with no registry contract, no phase dimension, and no scope hierarchy.
+  3. **Team dimension gap** — all tools were accessible by any authenticated user, making the model single-planner-centric. Real event execution requires a distributed team where each member works on their assigned services through phase-appropriate tools, vendors operate in a separate portal, and attendees access only the promotion surface.
+- **Options Considered**:
+  1. Keep ADR-007's sequential COORDINATION phase and 5-slice migration — rejected; coordination is continuous, not time-boxed, and the migration blast radius is no longer justified.
+  2. Drop coordination entirely — rejected; the cross-phase graph view is a key differentiator that Cvent cannot replicate.
+  3. Reframe COORDINATION as a persistent war room, introduce a three-scope plugin registry, and add an explicit team dimension — accepted.
+- **Decision**: Three interconnected decisions locked together.
+
+  **1 — Lifecycle: 4 sequential phases + 1 persistent war room**
+
+  Sequential state machine (`EventStatus` enum):
+  ```
+  PLANNING → PROMOTION → EVENT_DAY → POST_EVENT → COMPLETED | CANCELLED
+  ```
+  COORDINATION is **not** a sequential phase. It is the persistent war room — a live graph of the full event structure, cross-phase state, and actionable nodes — always accessible at `/events/:id/coordination` regardless of `EventStatus`.
+
+  `EventStatus` (sequential phase anchor, drives phase-gating) is separated from `EventOperationalStatus` (state within the current phase: DRAFT · ACTIVE · BLOCKED · COMPLETED). These are two orthogonal concepts that must not share a single enum.
+
+  **2 — Plugin architecture: 3 scope registries + 2 external surfaces**
+
+  Three planner-side plugin registries with typed contracts:
+  ```
+  eventPluginRegistry    resolve(pluginId)             cross-phase, one instance per event
+                         budget-tracker · team-workspace · event-timeline
+
+  phasePluginRegistry    resolve(phase)                scoped to one phase, cross-service
+                         PLANNING   → plan-dashboard · big-idea · readiness
+                         PROMOTION  → registration · event-website · marketing
+                         EVENT_DAY  → run-of-show · checkin · incident-board
+                         POST_EVENT → analytics · debrief · survey-mgr
+
+  servicePluginRegistry  resolveFor(category, phase)   service workspace tool
+                         VENUE_AND_SPACE / PLANNING  → venue-sourcing ✅
+                         ACCOMMODATION  / PLANNING  → room-block
+                         SPEAKERS       / PROMOTION → speaker-mgmt
+                         … (one tool per category per phase)
+  ```
+
+  Two additional access surfaces outside the planner plugin registries:
+  - **Vendor portal** — providers receive proposals, respond, track their delivery. Separate auth context.
+  - **Attendee surface** — public-facing promotion tools: registration, event website, agenda.
+
+  System tools (notifications, search, auth, i18n, a11y) are **not** plugins. They are built as monorepo packages, always mounted in the app shell, and never registered with any plugin registry.
+
+  **3 — Team dimension: 4 access perspectives**
+
+  ```
+  PLANNER      Full access. All phases, all tools, all services. Owns the war room view.
+  TEAM MEMBER  Scoped to their assigned services and the workspace tools for those services.
+               Cannot see other members' work. War room filtered to ownerId = self.
+  VENDOR       Vendor portal only. Their proposal, requirements, delivery status.
+  ATTENDEE     Promotion public surface only. Registration, event website, agenda.
+  ```
+
+  Service ownership is the assignment mechanism: `service.ownerId` binds a service (and its workspace tool) to a team member. `WorkspaceToolProps.mode` ("planner" | "team-member" | "vendor") determines the rendered tool perspective. The existing `mode` field in `WorkspaceToolProps` was placed correctly and is the implementation anchor for this decision.
+
+- **Consequences**:
+  - **Pros**: COORDINATION becomes a genuine differentiator — Cvent has no equivalent cross-phase war room. The team model matches real-world event execution without forcing a single-planner mental model. The plugin registry is clean, extensible, and already partially implemented (`tool-registry` package, `tool-venue-rfp`, `mode` in `WorkspaceToolProps`). Each scope is independently buildable and shippable.
+  - **Cons**: `EventStatus` / `EventOperationalStatus` split requires a Flyway migration to rename the column and update the enum. `service.ownerId` adds a nullable column to the services table. Team member scoping requires permission checks on service ownership in all service-level APIs.
+  - **What replaces ADR-007's 5-slice migration**: The `PlannedService` aggregate, `ServiceCommitment`, status enum split, and `CoordinationSnapshotService` from ADR-007 are abandoned. The vendor relationship is handled end-to-end inside the service workspace tool (planner side) and vendor portal (provider side). Coordination state is read from workspace tool outputs by the war room graph — no separate coordination aggregate needed.
+  - **AI placement** (unchanged from ADR-006, extended per phase): Brief extraction (PLANNING intake) · Plan synthesis / `PlanProposal` (PLANNING) · Requirement generation (service workspace, any phase) · Debrief generation (POST_EVENT). AI never mutates the database or sits in the critical path for state transitions.
+
+---
+
 - **Title**: [ADR-011] Event aggregate owns the professional brief
 - **Date**: 2026-05-24
 - **Status**: Accepted
@@ -83,7 +152,7 @@ Format:
 
 - **Title**: [ADR-007] Split planning, coordination, and execution into distinct phase contexts
 - **Date**: 2026-05-23
-- **Status**: Superseded 2026-06-06
+- **Status**: Superseded by ADR-012 (2026-06-09)
 - **Context**: User feedback after speaking to a working event planner surfaced that Eventorch's Plan Phase is doing the jobs of all three phases at once. Concrete evidence:
   - `PlanningSnapshotService` computes provider-assignment status, vendor confirmation gates, blocker chains, and execution status (`IN_PROGRESS`, `COMPLETED`) inside the same read that returns the plan blueprint (`server/.../snapshot/PlanningSnapshotService.java:354-503`).
   - `ServiceReadinessRequirementType` (in the `plan/` package) lists `PROVIDER_ASSIGNED`, `SCHEDULE_SET`, `DELIVERABLES_ADDED`, `DEPENDENCIES_SATISFIED`, `SERVICE_CONFIRMED` — five rules, none of them planning concerns. The Plan cannot be locked until every service satisfies all five, which forces the planner to do coordination work inside the planning UI.
@@ -134,7 +203,7 @@ Format:
 
 - **Title**: [ADR-008] PlannedService aggregate with ID sharing
 - **Date**: 2026-05-23
-- **Status**: Superseded 2026-06-06
+- **Status**: Superseded by ADR-012 (2026-06-09)
 - **Context**: Plan Engine output needs a planning-context-only record that carries no coordination/execution concerns. The existing `Service` entity has provider, status, and delivery fields that belong to later phases. A new aggregate is needed, but maintaining parallel IDs across two tables requires a strategy.
 - **Options Considered**: 1. Separate UUID for `PlannedService`, plus an ID mapping table — full decoupling but extra join. 2. Same UUID as `Service` — simpler, no mapping table, but ID space is coupled. 3. Use `Service.id` as a foreign key on `PlannedService` — adds FK constraint and requires Service to exist first.
 - **Decision**: Use the same UUID for `PlannedService.id` as the corresponding `Service.id`. Pre-set the ID before persist (JPA's `@PrePersist` only generates when null). Both tables use independent sequences/auto-generation, so no collision. Dual-write inside the same `@Transactional`.
@@ -144,8 +213,8 @@ Format:
 
 - **Title**: [ADR-009] LockPlanRequest carries transient override flag
 - **Date**: 2026-05-23
-- **Status**: Superseded 2026-06-06
+- **Status**: Superseded by ADR-012 (2026-06-09)
 - **Context**: The BUDGET_WITHIN_PLAN lock-readiness rule requires the planner to explicitly acknowledge when planned services exceed the planning budget. The acknowledgement must be part of the lock request itself, not a pre-existing database field — it's a transient consent gesture scoped to a single lock attempt.
 - **Options Considered**: 1. `boolean acknowledgeBudgetOverride` primitive — Jackson defaults `false` when omitted. 2. `Boolean acknowledgeBudgetOverride` with `@NotNull` — distinguishes absent from explicit false, but adds binding-time validation that's overly strict (the field is only relevant when over-budget).
 - **Decision**: Use `boolean acknowledgeBudgetOverride` (primitive). The rule `overBudget && !acknowledgeBudgetOverride` safely rejects when the field is absent (defaults `false`). After lock succeeds, persist the override to `Event.planningBudgetOverrideAcknowledged`. Snapshot reads do NOT use the override — they show the raw budget status.
-- **Consequences**: Cleaner API contract. The override flag is only meaningful during the lock call. Post-lock, the event status `COORDINATION` short-circuits lock-readiness before the budget rule is evaluated. No cross-field validation needed.
+- **Consequences**: Cleaner API contract. The override flag is only meaningful during the lock call. Post-lock, the event status `PROMOTION` (next sequential phase per ADR-012) short-circuits lock-readiness before the budget rule is evaluated. No cross-field validation needed.

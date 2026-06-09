@@ -609,7 +609,9 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         {data.workstreams.map((workstream) => {
           const isActive = filter === workstream.id;
           const snapshotWorkstream =
-            snapshot?.workstreams.find((w) => w.id === workstream.id) ?? null;
+            snapshot?.workstreams.find(
+              (w) => (w.code ?? w.id) === workstream.id,
+            ) ?? null;
           return (
             <div key={workstream.id} className="flex items-center">
               <button
@@ -629,7 +631,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                   className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-120 ml-0.5 mb-[-2px]"
                   onClick={() => setEditingWorkstream(snapshotWorkstream)}
                 >
-                  <Icon name="Edit" size={13} />
+                  <Icon name="Pencil" size={13} />
                 </button>
               )}
             </div>
@@ -733,6 +735,18 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           description: editingWorkstream?.description ?? "",
           ownerRole: editingWorkstream?.ownerRole ?? "",
         }}
+        serviceCount={
+          editingWorkstream
+            ? data.services.filter(
+                (s) =>
+                  s.workstreamId ===
+                  (editingWorkstream.code ?? editingWorkstream.id),
+              ).length
+            : 0
+        }
+        otherWorkstreams={(snapshot?.workstreams ?? [])
+          .filter((w) => w.id !== editingWorkstream?.id)
+          .map((w) => ({ id: w.id, name: w.name }))}
         saving={updateWorkstream.isPending}
         removing={removeWorkstream.isPending}
         onSave={(values) => {
@@ -749,14 +763,17 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             { onSuccess: () => setEditingWorkstream(null) },
           );
         }}
-        onRemove={() => {
+        onRemove={(moveToWorkstreamId) => {
           if (!editingWorkstream || !planId) return;
-          removeWorkstream.mutate(editingWorkstream.id, {
-            onSuccess: () => {
-              setEditingWorkstream(null);
-              setFilter("all");
+          removeWorkstream.mutate(
+            { workstreamId: editingWorkstream.id, moveToWorkstreamId },
+            {
+              onSuccess: () => {
+                setEditingWorkstream(null);
+                setFilter("all");
+              },
             },
-          });
+          );
         }}
       />
     </>
