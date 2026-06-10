@@ -1,12 +1,19 @@
 "use client";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
 import { useEventList } from "../../../hooks/use-planner-event";
@@ -125,7 +132,7 @@ function MiniCalendar() {
   const dayName = today.toLocaleString("en-US", { weekday: "long" });
 
   return (
-    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1 w-45">
+    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden w-45">
       <div className="bg-accent text-paper text-center py-2.5">
         <div className="text-xs uppercase tracking-widest font-semibold">
           {month}
@@ -169,126 +176,274 @@ export function DesignShell({
   const [selectedWorkstreamId, setSelectedWorkstreamId] = useState<
     string | null
   >(null);
+  const activeSection =
+    PLANNING_SECTIONS.find((section) => section.id === active) ??
+    (active === "war-room"
+      ? {
+          id: "war-room" as const,
+          label: "Co-ordination",
+          href: (id: string) => `/events/${id}/coordination`,
+        }
+      : PLANNING_SECTIONS[0]);
+  const activePhaseIndex = LIFECYCLE_PHASES.findIndex(
+    (phase, index) =>
+      resolvePhaseState(
+        phase.stateKey,
+        eventPhaseStates,
+        eventStatus,
+        index,
+      ) === "ACTIVE",
+  );
+  const activePhase =
+    LIFECYCLE_PHASES[activePhaseIndex >= 0 ? activePhaseIndex : 0];
 
   return (
     <>
-      <header className="sticky top-0 z-50 grid grid-cols-[220px_1fr_auto] items-center h-16 px-6 border-b border-rule bg-paper/90 backdrop-blur-sm">
-        <Link className="inline-flex items-center gap-2.5" href="/events">
-          <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
-            e
-          </span>
-          <span className="font-serif text-[19px] italic font-medium tracking-[-0.015em] text-ink">
-            Event
-            <span className="text-accent not-italic font-normal">orch</span>
-          </span>
-        </Link>
+      <header className="sticky top-0 z-50 border-b border-rule bg-paper/95 backdrop-blur-md">
+        <div className="mx-auto grid h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 xl:grid-cols-[220px_1fr_auto]">
+          <Link className="inline-flex items-center gap-2.5" href="/events">
+            <span className="grid size-8 place-items-center rounded-lg bg-ink font-serif text-[17px] italic text-paper shadow-sm sm:size-7 sm:rounded-md">
+              e
+            </span>
+            <span className="hidden font-serif text-[19px] font-medium italic tracking-[-0.015em] text-ink sm:inline">
+              Event
+              <span className="not-italic font-normal text-accent">orch</span>
+            </span>
+          </Link>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="flex min-w-0 items-center gap-2 rounded-lg border border-rule bg-eo-card px-3 py-2 text-left sm:hidden"
+                type="button"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-ink-5">
+                    Workspace
+                  </span>
+                  <span className="block truncate text-sm font-semibold text-ink">
+                    {activeSection?.label}
+                  </span>
+                </span>
+                <Icon
+                  className="shrink-0 text-ink-4"
+                  name="ChevronsUpDown"
+                  size={14}
+                />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              {PLANNING_SECTIONS.map((section) => (
+                <DropdownMenuItem
+                  asChild
+                  className="min-h-10 rounded-md px-3"
+                  key={section.id}
+                >
+                  <Link
+                    className="flex cursor-pointer items-center justify-between"
+                    href={eventId ? section.href(eventId) : "/events"}
+                  >
+                    <span>{section.label}</span>
+                    {section.id === active ? (
+                      <Icon className="text-accent" name="Check" size={14} />
+                    ) : null}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="min-h-10 rounded-md px-3">
+                <Link
+                  className="flex cursor-pointer items-center justify-between"
+                  href={eventId ? `/events/${eventId}/coordination` : "/events"}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon name="Diagram" size={14} />
+                    Co-ordination
+                  </span>
+                  {active === "war-room" ? (
+                    <Icon className="text-accent" name="Check" size={14} />
+                  ) : null}
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <nav
+            aria-label="Sections"
+            className="hidden h-16 items-center justify-center xl:flex"
+          >
+            {PLANNING_SECTIONS.map((section) => (
+              <Link
+                key={section.id}
+                className={
+                  section.id === active
+                    ? "inline-flex h-full items-center border-b-2 border-accent px-4 text-sm font-semibold text-ink"
+                    : "inline-flex h-full items-center border-b-2 border-transparent px-4 text-sm font-medium text-ink-4 transition-colors hover:text-ink"
+                }
+                href={eventId ? section.href(eventId) : "/events"}
+              >
+                {section.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
+            <div className="hidden lg:block">
+              <EventSwitcher
+                badge={eventClient.slice(0, 2).toUpperCase()}
+                items={(eventList?.content ?? []).map((ev) => ({
+                  id: ev.id,
+                  name: ev.name ?? "Untitled event",
+                  meta: ev.eventType?.replaceAll("_", " ") ?? "Event",
+                  isActive: ev.id === eventId,
+                }))}
+                label={eventClient}
+                onBrowseAll={() => router.push("/events")}
+                onSelect={(id) => {
+                  const ev = (eventList?.content ?? []).find(
+                    (event) => event.id === id,
+                  );
+                  if (ev) {
+                    router.push(
+                      getEventLifecyclePath(
+                        ev.id,
+                        ev.status ?? "PLANNING",
+                        ev.slug,
+                      ),
+                    );
+                  }
+                }}
+                sublabel={eventName}
+              />
+            </div>
+            <div className="hidden 2xl:block">
+              <CountdownTimer startDate={eventStartDate} />
+            </div>
+            <ThemeSwitcher className="hidden size-9 rounded-lg sm:inline-flex" />
+            <UserMenu
+              className="size-9 text-xs sm:size-8"
+              email={userEmail}
+              name={owner}
+              onLogout={logout}
+              links={[
+                {
+                  label: "Collaborators",
+                  href: "/collaborators",
+                  icon: "Users",
+                },
+                {
+                  label: "Roles & Permissions",
+                  href: "/settings/roles",
+                  icon: "Shield",
+                },
+                {
+                  label: "Notification preferences",
+                  href: "/settings/notifications",
+                  icon: "Notification",
+                },
+              ]}
+            />
+          </div>
+        </div>
+
         <nav
           aria-label="Sections"
-          className="flex items-stretch h-full justify-center"
+          className="hidden h-12 items-center gap-1 overflow-x-auto px-6 sm:flex xl:hidden"
         >
           {PLANNING_SECTIONS.map((section) => (
             <Link
               key={section.id}
               className={
                 section.id === active
-                  ? "inline-flex items-center h-full px-4 text-sm font-medium text-ink border-b-2 border-accent bg-transparent"
-                  : "inline-flex items-center h-full px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent bg-transparent hover:text-ink"
+                  ? "inline-flex h-8 shrink-0 items-center rounded-lg bg-ink px-3.5 text-sm font-semibold text-paper shadow-sm"
+                  : "inline-flex h-8 shrink-0 items-center rounded-lg px-3.5 text-sm font-medium text-ink-4 transition-colors hover:bg-eo-card hover:text-ink"
               }
               href={eventId ? section.href(eventId) : "/events"}
             >
               {section.label}
             </Link>
           ))}
-          <span className="w-px bg-rule my-4 mx-1.5" />
-          <Link
-            className={
-              active === "war-room"
-                ? "inline-flex items-center gap-2 h-full px-4 text-sm font-medium text-ink border-b-2 border-accent bg-transparent"
-                : "inline-flex items-center gap-2 h-full px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent bg-transparent hover:text-ink"
-            }
-            href={eventId ? `/events/${eventId}/coordination` : "/events"}
-          >
-            <Icon name="Diagram" size={14} />
-            War Room
-          </Link>
         </nav>
-        <div className="flex items-center gap-2.5">
-          <EventSwitcher
-            badge={eventClient.slice(0, 2).toUpperCase()}
-            items={(eventList?.content ?? []).map((ev) => ({
-              id: ev.id,
-              name: ev.name ?? "Untitled event",
-              meta: ev.eventType?.replaceAll("_", " ") ?? "Event",
-              isActive: ev.id === eventId,
-            }))}
-            label={eventClient}
-            onBrowseAll={() => router.push("/events")}
-            onSelect={(id) => {
-              const ev = (eventList?.content ?? []).find((e) => e.id === id);
-              if (ev) {
-                router.push(
-                  getEventLifecyclePath(
-                    ev.id,
-                    ev.status ?? "PLANNING",
-                    ev.slug,
-                  ),
-                );
-              }
-            }}
-            sublabel={eventName}
-          />
-          <CountdownTimer startDate={eventStartDate} />
-          <ThemeSwitcher className="size-8 rounded-[5px]" />
-          <UserMenu
-            email={userEmail}
-            name={owner}
-            onLogout={logout}
-            links={[
-              { label: "Collaborators", href: "/collaborators", icon: "Users" },
-              {
-                label: "Roles & Permissions",
-                href: "/settings/roles",
-                icon: "Shield",
-              },
-              {
-                label: "Notification preferences",
-                href: "/settings/notifications",
-                icon: "Notification",
-              },
-            ]}
-          />
-        </div>
       </header>
-      <div className="sticky top-16 z-49 flex items-center gap-3 h-10.5 px-6 bg-paper border-b border-rule text-ink-4 text-sm overflow-hidden whitespace-nowrap">
-        <div className="inline-flex items-center shrink-0">
-          {LIFECYCLE_PHASES.map((phase, index) => {
-            const phaseState = resolvePhaseState(
-              phase.stateKey,
-              eventPhaseStates,
-              eventStatus,
-              index,
-            );
-            return (
-              <span key={phase.id} className="inline-flex items-center">
-                {index > 0 && (
-                  <span className="mx-1.5 font-light text-ink-5 select-none">
-                    ›
-                  </span>
-                )}
-                <PhaseChip
-                  label={phase.label}
-                  phase={phase.phase}
-                  phaseState={phaseState}
-                  href={
-                    eventId ? (phase.href ? phase.href(eventId) : null) : null
-                  }
-                  eventId={eventId}
-                />
+      <div className="sticky top-16 z-49 flex h-12 items-center gap-3 border-b border-rule bg-paper/95 px-4 shadow-[0_1px_0_rgba(0,0,0,0.02)] backdrop-blur-md sm:top-28 sm:px-6 xl:top-16">
+        <div className="flex min-w-0 flex-1 items-center sm:hidden">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-accent">
+              <span className="size-2 rounded-full bg-current" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-ink-5">
+                Phase {Math.max(activePhaseIndex + 1, 1)} of{" "}
+                {LIFECYCLE_PHASES.length}
               </span>
-            );
-          })}
+              {activePhase ? (
+                <PhaseChip
+                  eventId={eventId}
+                  href={
+                    eventId && activePhase.href
+                      ? activePhase.href(eventId)
+                      : null
+                  }
+                  label={activePhase.label}
+                  phase={activePhase.phase}
+                  phaseState="ACTIVE"
+                />
+              ) : null}
+            </span>
+          </div>
         </div>
-        <div className="flex-1 flex items-center justify-center gap-4 overflow-hidden">
+
+        <div className="hidden min-w-0 flex-1 items-center sm:flex">
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-rule bg-eo-card p-1">
+            {LIFECYCLE_PHASES.map((phase, index) => {
+              const phaseState = resolvePhaseState(
+                phase.stateKey,
+                eventPhaseStates,
+                eventStatus,
+                index,
+              );
+              return (
+                <Fragment key={phase.id}>
+                  <span
+                    className={`inline-flex h-7 items-center rounded-lg px-2.5 ${
+                      phaseState === "ACTIVE" ? "bg-paper ring-1 ring-rule" : ""
+                    }`}
+                  >
+                    <PhaseChip
+                      label={phase.label}
+                      phase={phase.phase}
+                      phaseState={phaseState}
+                      href={
+                        eventId
+                          ? phase.href
+                            ? phase.href(eventId)
+                            : null
+                          : null
+                      }
+                      eventId={eventId}
+                    />
+                  </span>
+                  {phase.id === "PROMOTION" ? (
+                    <Link
+                      className={
+                        active === "war-room"
+                          ? "inline-flex h-7 items-center gap-1.5 rounded-lg bg-paper px-2.5 text-xs font-semibold text-ink ring-1 ring-rule"
+                          : "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
+                      }
+                      href={
+                        eventId ? `/events/${eventId}/coordination` : "/events"
+                      }
+                    >
+                      <Icon name="Diagram" size={12} />
+                      Co-ordination
+                    </Link>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </div>
+        </div>
+        <div className="hidden items-center justify-center gap-4 overflow-hidden lg:flex">
           <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
             <span className="text-ink-5 font-sans text-xs uppercase tracking-[0.08em]">
               Code
@@ -320,7 +475,7 @@ export function DesignShell({
         </div>
         {designData && designData.event.dates ? (
           <div
-            className={`inline-flex items-center gap-1.5 ml-auto h-7.5 px-2.5 rounded-[5px] border text-sm ${
+            className={`ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs sm:text-sm ${
               designData.event.isDatePast
                 ? "bg-danger/8 border-danger/20 text-danger"
                 : "bg-eo-card border-rule text-ink-4"
@@ -335,7 +490,7 @@ export function DesignShell({
         ) : null}
       </div>
       <div
-        className={`grid bg-paper ${
+        className={`grid bg-paper max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 ${
           active === "brief" && useRail
             ? "grid-cols-[391px_minmax(0,1fr)_391px]"
             : useRail
@@ -346,7 +501,7 @@ export function DesignShell({
         {active === "brief" && useRail && designData ? (
           <PlanOpenItemsRail data={designData} />
         ) : null}
-        <main className="min-w-0 overflow-hidden flex">
+        <main className="order-1 flex min-w-0 overflow-hidden xl:order-none">
           {designData ? (
             <div className="flex w-full">
               <div className="flex-1 min-w-0">
@@ -356,7 +511,7 @@ export function DesignShell({
               </div>
             </div>
           ) : (
-            <section className="px-10 pb-14 pt-6 w-full">
+            <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
               <div className="p-4 rounded-lg bg-eo-card border border-rule">
                 <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
                   {isFetching

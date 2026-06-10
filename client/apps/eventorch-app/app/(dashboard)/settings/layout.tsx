@@ -44,8 +44,8 @@ export default function SettingsLayout({
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="sticky top-0 z-50 flex items-center justify-between h-16 px-6 border-b border-rule bg-paper/90 backdrop-blur-sm shrink-0">
-        <div className="flex items-center gap-4">
+      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <Link className="inline-flex items-center gap-2.5" href="/events">
             <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
               e
@@ -55,13 +55,17 @@ export default function SettingsLayout({
               <span className="text-accent not-italic font-normal">orch</span>
             </span>
           </Link>
-          <span className="text-rule text-lg font-light">/</span>
-          <span className="text-sm font-medium text-ink">Settings</span>
+          <span className="hidden text-lg font-light text-rule sm:inline">
+            /
+          </span>
+          <span className="hidden text-sm font-medium text-ink sm:inline">
+            Settings
+          </span>
         </div>
         <div className="flex items-center gap-3">
           <Link
             href="/events"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[5px] text-xs font-medium text-ink-4 border border-rule bg-paper hover:text-ink hover:border-ink-4 transition-[color,border-color] duration-160"
+            className="hidden h-8 items-center gap-1.5 rounded-[5px] border border-rule bg-paper px-3 text-xs font-medium text-ink-4 transition-[color,border-color] duration-160 hover:border-ink-4 hover:text-ink sm:inline-flex"
           >
             <Icon name="ArrowLeft2" size={13} />
             Back to events
@@ -87,11 +91,11 @@ export default function SettingsLayout({
         </div>
       </header>
 
-      <div className="flex flex-1 min-h-0">
-        <nav className="w-56 shrink-0 border-r border-rule bg-paper px-3 py-6">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-rule bg-paper px-4 py-3 md:block md:w-56 md:border-b-0 md:border-r md:px-3 md:py-6">
           {NAV.map((section) => (
-            <div key={section.group} className="mb-6">
-              <div className="px-3 mb-1.5 text-xs font-semibold tracking-widest uppercase text-ink-5">
+            <div key={section.group} className="shrink-0 md:mb-6">
+              <div className="mb-1.5 hidden px-3 text-xs font-semibold uppercase tracking-widest text-ink-5 md:block">
                 {section.group}
               </div>
               {section.items.map((item) => {
@@ -100,7 +104,7 @@ export default function SettingsLayout({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2.5 h-8 px-3 rounded-md text-sm transition-colors duration-120 ${
+                    className={`flex h-9 items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-120 md:h-8 ${
                       active
                         ? "bg-eo-card text-ink font-medium"
                         : "text-ink-4 hover:text-ink hover:bg-eo-card/60"

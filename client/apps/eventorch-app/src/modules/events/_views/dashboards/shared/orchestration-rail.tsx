@@ -21,7 +21,7 @@ function MiniCalendar() {
   const dayName = today.toLocaleString("en-US", { weekday: "long" });
 
   return (
-    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1">
+    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
       <div className="bg-accent text-paper text-center py-2.5">
         <div className="text-xs uppercase tracking-[0.14em] font-semibold">
           {month}
@@ -107,7 +107,7 @@ export function OrchestrationRail({
     : [];
 
   return (
-    <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto hide-scrollbar bg-paper border-l border-rule p-7 pb-10">
+    <aside className="order-3 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-[106px] xl:order-none xl:max-h-[calc(100dvh-106px)] xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10">
       {active === "brief" && selectedWorkstream ? (
         <section className="mb-7">
           <div className="flex items-center justify-between mb-3.5">

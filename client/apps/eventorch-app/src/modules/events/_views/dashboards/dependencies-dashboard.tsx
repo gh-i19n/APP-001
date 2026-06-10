@@ -14,8 +14,8 @@ export function EventorchDependenciesDashboard() {
     <DesignShell active="war-room" useRail={false}>
       {(data) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="px-10 pb-6 pt-8 border-b border-rule">
-            <div className="flex justify-between items-end gap-4">
+          <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
                   04 - Service relationships
@@ -32,7 +32,7 @@ export function EventorchDependenciesDashboard() {
               </div>
               {eventId ? (
                 <Link
-                  className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[5px] border border-rule-2 bg-eo-card px-3 text-xs font-medium text-ink transition-[background,border-color,transform] duration-160 hover:border-ink-5 hover:bg-paper-2 sm:h-[26px] sm:w-auto sm:px-2.5 sm:text-[11px]"
                   href={`/events/${eventId}/planning/graph`}
                 >
                   <Icon name="Diagram" size={12} />
@@ -42,8 +42,8 @@ export function EventorchDependenciesDashboard() {
             </div>
           </div>
 
-          <div className="px-10 pb-10 pt-6">
-            <div className="h-[calc(100svh-260px)] min-h-[480px] rounded-lg border border-rule bg-eo-card overflow-hidden">
+          <div className="px-4 pb-8 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-6">
+            <div className="h-[62svh] min-h-[440px] overflow-hidden rounded-lg border border-rule bg-eo-card sm:h-[calc(100svh-260px)] sm:min-h-[480px]">
               {eventId ? (
                 <PlanningGraph
                   eventId={eventId}

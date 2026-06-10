@@ -57,13 +57,15 @@ const riskVariant: Record<
 };
 
 function focusClass(focus: GraphNodeFocus) {
-  if (focus === "selected") return "border-accent ring-1 ring-accent/40 shadow-sm";
+  if (focus === "selected") return "border-accent ring-1 ring-accent/40";
   if (focus === "related") return "border-accent/60";
   if (focus === "dimmed") return "border-rule opacity-40";
   return "border-rule";
 }
 
-export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode>) {
+export function PlanningGraphNodeComponent({
+  data,
+}: NodeProps<PlanningGraphNode>) {
   const percent = Math.max(0, Math.min(100, data.progressPercent ?? 0));
   const isVertical = data.orientation === "TB";
   return (
@@ -103,7 +105,9 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
           <Icon name="Briefcase" size={11} />
           {data.providerName ?? "No provider"}
         </span>
-        <span aria-hidden className="text-rule-2">·</span>
+        <span aria-hidden className="text-rule-2">
+          ·
+        </span>
         <span className="inline-flex items-center gap-1">
           <Icon name="User" size={11} />
           {data.ownerName ?? "Unassigned"}
@@ -123,7 +127,10 @@ export function PlanningGraphNodeComponent({ data }: NodeProps<PlanningGraphNode
             </Badge>
           )}
           {data.missingFieldCount > 0 && (
-            <Badge className="px-2 py-0.5 text-[0.65rem]" variant="warningOutline">
+            <Badge
+              className="px-2 py-0.5 text-[0.65rem]"
+              variant="warningOutline"
+            >
               <Icon name="AlertCircle" size={10} />
               {data.missingFieldCount} missing
             </Badge>

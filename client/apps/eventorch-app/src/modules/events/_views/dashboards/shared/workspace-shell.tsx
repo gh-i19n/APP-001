@@ -44,7 +44,7 @@ export function WorkspaceShell({
 
   return (
     <>
-      <header className="sticky top-0 z-50 grid grid-cols-[auto_1fr_auto] items-center h-16 px-6 border-b border-rule bg-paper/90 backdrop-blur-sm gap-4">
+      <header className="sticky top-0 z-50 grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             className="inline-flex items-center gap-2.5 flex-shrink-0"
@@ -87,10 +87,10 @@ export function WorkspaceShell({
           </nav>
         </div>
 
-        <div />
+        <div className="hidden lg:block" />
 
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium bg-accent-tint border border-transparent text-accent-ink flex-shrink-0">
+          <span className="hidden items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium bg-accent-tint border border-transparent text-accent-ink flex-shrink-0 sm:inline-flex">
             <Icon name="Briefcase" size={11} />
             Planner workspace
           </span>
@@ -116,7 +116,7 @@ export function WorkspaceShell({
         </div>
       </header>
 
-      <div className="sticky top-16 z-49 flex items-center gap-3 h-10 px-6 bg-paper border-b border-rule text-xs overflow-hidden whitespace-nowrap">
+      <div className="sticky top-16 z-49 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-rule bg-paper px-4 text-xs sm:px-6">
         <span className="text-ink-4 uppercase tracking-[0.08em] font-medium">
           {categoryLabel(service.category)}
         </span>
@@ -144,7 +144,9 @@ export function WorkspaceShell({
       </div>
 
       <main className="min-h-[calc(100vh-6.625rem)] bg-paper">
-        <div className="max-w-3xl mx-auto px-6 py-8">{children}</div>
+        <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
+          {children}
+        </div>
       </main>
     </>
   );

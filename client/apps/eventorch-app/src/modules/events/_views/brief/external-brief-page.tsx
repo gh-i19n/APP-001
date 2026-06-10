@@ -9,7 +9,10 @@ import {
   useGeneratePlanMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
-import { useCreateEventMutation, useDeleteEventMutation } from "../../hooks/use-planner-event";
+import {
+  useCreateEventMutation,
+  useDeleteEventMutation,
+} from "../../hooks/use-planner-event";
 
 type IntakePhase =
   | "idle"
@@ -102,7 +105,8 @@ export function ExternalBriefPage() {
       await generatePlan.mutateAsync(ingestion.planId);
       router.push(`/events/${event.id}/planning`);
     } catch (generationError) {
-      if (createdEventId) await deleteEvent.mutateAsync(createdEventId).catch(() => {});
+      if (createdEventId)
+        await deleteEvent.mutateAsync(createdEventId).catch(() => {});
       setError(
         generationError instanceof Error
           ? generationError.message
@@ -183,7 +187,7 @@ export function ExternalBriefPage() {
             </div>
           </div>
 
-          <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-2">
+          <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
             {isBusy ? (
               <div className="grid place-items-center min-h-[380px] p-[42px] text-center">
                 <div className="grid place-items-center w-[42px] h-[42px] rounded-lg bg-accent-tint text-accent">

@@ -90,17 +90,64 @@ function RiskMatrix({ risks }: { readonly risks: readonly EventorchRisk[] }) {
   );
 }
 
+function MobileRiskCard({ risk }: { readonly risk: EventorchRisk }) {
+  return (
+    <article className="rounded-lg border border-rule bg-eo-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-mono text-[10px] uppercase tracking-widest text-ink-5">
+            {risk.code}
+          </div>
+          <h2 className="mt-1 text-sm font-semibold leading-snug text-ink">
+            {risk.title}
+          </h2>
+        </div>
+        <span
+          className={`inline-flex h-6 shrink-0 items-center rounded-full px-2 text-xs font-medium ${pillClass(risk.level === "crit" ? "risk" : "warn")}`}
+        >
+          {risk.level.toUpperCase()}
+        </span>
+      </div>
+      {risk.note ? (
+        <p className="mt-2 text-xs leading-relaxed text-ink-4">{risk.note}</p>
+      ) : null}
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-rule pt-3">
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-wider text-ink-5">
+            Likelihood
+          </div>
+          <ScaleDots value={risk.likelihood} />
+        </div>
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-wider text-ink-5">
+            Impact
+          </div>
+          <ScaleDots value={risk.impact} />
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="text-[10px] uppercase tracking-wider text-ink-5">
+          Mitigation
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-ink-3">
+          {risk.mitigation || "No mitigation recorded."}
+        </p>
+      </div>
+    </article>
+  );
+}
+
 export function EventorchRisksDashboard() {
   return (
     <DesignShell active="risks">
-      {/* eslint-disable-next-line @typescript-eslint/no-unused-vars */}
+      {}
       {(
         data: EventorchData,
         _actions: { selectWorkstream: (id: string | null) => void },
       ) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="px-10 pb-6 pt-8 border-b border-rule">
-            <div className="flex justify-between items-end gap-4">
+          <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+            <div className="flex items-end justify-between gap-4">
               <div>
                 <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
                   06 - Risk register
@@ -115,7 +162,7 @@ export function EventorchRisksDashboard() {
               </div>
               <div className="flex gap-2">
                 <button
-                  className="inline-flex items-center justify-center gap-2 h-[26px] px-2.5 rounded-[5px] text-[11px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color,transform] duration-160"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[5px] border border-rule-2 bg-eo-card px-3 text-xs font-medium text-ink transition-[background,border-color,transform] duration-160 hover:border-ink-5 hover:bg-paper-2 sm:h-[26px] sm:px-2.5 sm:text-[11px]"
                   type="button"
                 >
                   <Icon name="Download" size={12} />
@@ -124,8 +171,20 @@ export function EventorchRisksDashboard() {
               </div>
             </div>
           </div>
-          <div className="px-10 pb-14 pt-6 grid grid-cols-12 gap-6">
-            <div className="bg-eo-card col-span-8 border border-rule rounded-lg overflow-hidden">
+          <div className="grid grid-cols-1 gap-6 px-4 pb-10 pt-5 sm:px-6 lg:grid-cols-12 lg:px-10 lg:pb-14 lg:pt-6">
+            <div className="space-y-2 lg:hidden">
+              {data.risks.length ? (
+                data.risks.map((risk) => (
+                  <MobileRiskCard key={risk.code} risk={risk} />
+                ))
+              ) : (
+                <div className="rounded-lg border border-rule bg-eo-card p-4 text-sm text-ink-4">
+                  No risks are present in this snapshot.
+                </div>
+              )}
+            </div>
+
+            <div className="col-span-8 hidden overflow-hidden rounded-lg border border-rule bg-eo-card lg:block">
               <Table className="w-full table-fixed">
                 <TableHeader>
                   <TableRow className="bg-paper-2 hover:bg-paper-2">
@@ -195,7 +254,7 @@ export function EventorchRisksDashboard() {
               </Table>
             </div>
 
-            <aside className="grid gap-5 col-span-4 content-start">
+            <aside className="grid content-start gap-5 lg:col-span-4">
               <div className="bg-paper border border-rule rounded-lg p-5">
                 <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-1.5">
                   Risk matrix

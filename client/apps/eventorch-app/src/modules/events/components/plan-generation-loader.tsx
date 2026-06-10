@@ -14,8 +14,12 @@ interface PlanGenerationLoaderProperties {
   readonly phase: PlanGenerationPhase;
 }
 
-export function PlanGenerationLoader({ phase }: PlanGenerationLoaderProperties) {
-  const activeIndex = planGenerationPhases.findIndex((entry) => entry.key === phase);
+export function PlanGenerationLoader({
+  phase,
+}: PlanGenerationLoaderProperties) {
+  const activeIndex = planGenerationPhases.findIndex(
+    (entry) => entry.key === phase,
+  );
   const isComplete = phase === "done";
   const progress = planGenerationProgress(phase);
   const activeMeta = isComplete
@@ -23,7 +27,7 @@ export function PlanGenerationLoader({ phase }: PlanGenerationLoaderProperties) 
     : (planGenerationPhases[activeIndex] ?? planGenerationPhases[0]);
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-rule bg-eo-card shadow-sh-2 max-w-4xl w-full">
+    <div className="relative overflow-hidden rounded-lg border border-rule bg-eo-card max-w-4xl w-full">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-accent/8 blur-3xl" />
         <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-accent/4 blur-3xl" />
@@ -62,10 +66,15 @@ export function PlanGenerationLoader({ phase }: PlanGenerationLoaderProperties) 
           </div>
           <div className="w-full max-w-sm space-y-2">
             <div className="h-1.5 rounded-full overflow-hidden bg-rule">
-              <span className="block h-full rounded-full bg-accent" style={{ width: `${progress}%` }} />
+              <span
+                className="block h-full rounded-full bg-accent"
+                style={{ width: `${progress}%` }}
+              />
             </div>
             <div className="flex items-center justify-between text-[12px] text-ink-4">
-              <span className="font-mono tabular-nums">{progress}% complete</span>
+              <span className="font-mono tabular-nums">
+                {progress}% complete
+              </span>
               <span className="font-mono tabular-nums">
                 Step {Math.min(activeIndex + 1, planGenerationPhases.length)} of{" "}
                 {planGenerationPhases.length}
@@ -115,7 +124,9 @@ function PhaseRow({
     <li
       className={cn(
         "flex items-start gap-3 rounded-md border px-3 py-2.5 transition-colors",
-        state === "active" ? "border-accent/30 bg-accent-tint/40" : "border-transparent",
+        state === "active"
+          ? "border-accent/30 bg-accent-tint/40"
+          : "border-transparent",
       )}
     >
       <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center">
@@ -137,7 +148,11 @@ function PhaseRow({
         <p
           className={cn(
             "text-[13px] font-medium transition-colors",
-            state === "done" ? "text-ink" : state === "active" ? "text-ink" : "text-ink-4",
+            state === "done"
+              ? "text-ink"
+              : state === "active"
+                ? "text-ink"
+                : "text-ink-4",
           )}
         >
           {entry.label}

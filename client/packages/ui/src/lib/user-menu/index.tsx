@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   DropdownMenu,
@@ -7,10 +7,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@eventorch/ui/components/dropdown-menu';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
-import { cn } from '../utils';
+} from "@eventorch/ui/components/dropdown-menu";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { cn } from "../utils";
 
 export interface UserMenuLink {
   readonly label: string;
@@ -35,10 +35,10 @@ export interface UserMenuProperties {
 
 function deriveInitials(name: string): string {
   return name
-    .split(' ')
-    .map((part) => part[0] ?? '')
+    .split(" ")
+    .map((part) => part[0] ?? "")
     .slice(0, 2)
-    .join('')
+    .join("")
     .toUpperCase();
 }
 
@@ -61,8 +61,8 @@ export function UserMenu({
         <button
           aria-label="User menu"
           className={cn(
-            'grid place-items-center w-7 h-7 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10.5px] font-semibold cursor-pointer hover:bg-accent-ink/10 transition-[background] duration-160',
-            className
+            "grid size-8 place-items-center rounded-full border border-rule bg-accent-tint text-[10.5px] font-semibold text-accent-ink shadow-sm transition-[background,border-color] duration-160 hover:border-accent/30 hover:bg-accent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+            className,
           )}
           title={name}
           type="button"
@@ -85,7 +85,11 @@ export function UserMenu({
           <>
             <DropdownMenuSeparator />
             {links.map((link) => (
-              <DropdownMenuItem key={link.href} asChild>
+              <DropdownMenuItem
+                key={link.href}
+                asChild
+                className="min-h-10 rounded-md px-3"
+              >
                 <a href={link.href} className="cursor-pointer">
                   {link.icon ? <Icon name={link.icon} size={15} /> : null}
                   <span>{link.label}</span>
@@ -96,7 +100,7 @@ export function UserMenu({
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="text-risk cursor-pointer"
+          className="min-h-10 cursor-pointer rounded-md px-3 text-risk"
           onSelect={() => onLogout()}
         >
           <Icon name="LogoutCurve" size={15} />

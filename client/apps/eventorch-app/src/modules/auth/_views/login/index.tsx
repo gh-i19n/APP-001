@@ -6,12 +6,9 @@ import { FormProvider, useForm } from "react-hook-form";
 import {
   Alert,
   AlertDescription,
-  AlertTitle
+  AlertTitle,
 } from "@eventorch/ui/components/alert";
-import {
-  Card,
-  CardContent,
-} from "@eventorch/ui/components/card";
+import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { loginSchema, type LoginFormData } from "../../schemas";
 import { LoginFormSchema } from "../../form-schemas";
@@ -25,33 +22,37 @@ export function Login() {
   const login = useLoginMutation();
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" }
+    defaultValues: { email: "", password: "" },
   });
 
   const submitLogin = form.handleSubmit((payload) => {
     login.mutate(payload, {
       onError: (error) => {
         form.setError("root", { message: getAuthErrorMessage(error, "login") });
-      }
+      },
     });
   });
   const rootError = form.formState.errors.root?.message;
   const sortedFields = Object.entries(LoginFormSchema.properties).sort(
-    ([, a], [, b]) => a["x-order"] - b["x-order"]
+    ([, a], [, b]) => a["x-order"] - b["x-order"],
   );
 
   return (
     <AuthShell>
       <div className="space-y-6">
         <div>
-          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">Workspace access</div>
-          <h1 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">Sign in</h1>
+          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+            Workspace access
+          </div>
+          <h1 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">
+            Sign in
+          </h1>
           <p className="text-ink-4 text-[13.5px] mt-1.5 m-0">
             Enter your credentials to continue to your organization.
           </p>
         </div>
 
-        <Card className="border border-rule rounded-lg bg-eo-card shadow-sh-2">
+        <Card className="border border-rule rounded-lg bg-eo-card">
           <CardContent className="p-6">
             <FormProvider {...form}>
               <form onSubmit={submitLogin} className="space-y-5">
@@ -69,7 +70,9 @@ export function Login() {
                       name={name}
                       label={field["x-label"]}
                       type={
-                        field["x-source"].type === "email" ? "email" : "password"
+                        field["x-source"].type === "email"
+                          ? "email"
+                          : "password"
                       }
                       placeholder={field["x-description"]}
                       showForgotPasswordLink={name === `password`}

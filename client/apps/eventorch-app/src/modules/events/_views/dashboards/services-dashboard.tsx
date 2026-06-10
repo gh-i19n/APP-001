@@ -662,6 +662,73 @@ function ServiceTableRow({
   );
 }
 
+function MobileServiceCard({
+  service,
+  onOpen,
+}: {
+  readonly service: EventorchService;
+  readonly onOpen: () => void;
+}) {
+  return (
+    <button
+      className="w-full rounded-lg border border-rule bg-eo-card p-4 text-left transition-colors hover:border-accent/40 hover:bg-paper-2"
+      onClick={onOpen}
+      type="button"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-mono text-[10px] uppercase tracking-widest text-ink-5">
+            {service.code}
+          </div>
+          <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">
+            {service.name}
+          </h3>
+        </div>
+        <span
+          className={`inline-flex h-6 shrink-0 items-center rounded-full px-2 text-xs font-medium ${pillClass(service.tone)}`}
+        >
+          {readableStatus(service.tone)}
+        </span>
+      </div>
+
+      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-4">
+        {service.scope}
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-rule pt-3 text-xs">
+        <div className="min-w-0">
+          <div className="text-[10px] uppercase tracking-wider text-ink-5">
+            Owner
+          </div>
+          <div className="mt-1 truncate text-ink-3">
+            {service.assignedMember?.name ?? service.owner}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-[10px] uppercase tracking-wider text-ink-5">
+            Provider
+          </div>
+          <div className="mt-1 truncate text-ink-3">
+            {service.provider || "Unassigned"}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center gap-3">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-rule">
+          <span
+            className={`block h-full rounded-full ${toneClass(service.tone)}`}
+            style={{ width: `${service.readiness}%` }}
+          />
+        </div>
+        <span className="font-mono text-xs tabular-nums text-ink-3">
+          {service.readiness}%
+        </span>
+      </div>
+    </button>
+  );
+}
+
 // ─── Service rows (grouped) ───────────────────────────────────────────────────
 
 function ServiceRows({ data }: { readonly data: EventorchData }) {
@@ -775,7 +842,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   return (
     <>
       {/* Filter strip */}
-      <div className="flex gap-1.5 px-10 border-b border-rule bg-paper">
+      <div className="flex gap-1.5 overflow-x-auto border-b border-rule bg-paper px-4 sm:px-6 lg:px-10">
         {(["all", "risk", "warn"] as const).map((f) => (
           <button
             key={f}
@@ -792,8 +859,8 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
       </div>
 
       {/* Table */}
-      <div className="px-10 pb-14 pt-6">
-        <div className="flex items-center gap-2 mb-4">
+      <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-[7px] h-[30px] px-2.5 rounded-full bg-eo-card border border-rule text-ink-3 text-sm">
             <Icon name="Filter" size={12} />
             Server snapshot
@@ -801,16 +868,51 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
               {filteredServices.length}
             </span>
           </span>
-          <div className="flex-1" />
-          <span className="text-ink-4 text-xs">
+          <div className="hidden flex-1 sm:block" />
+          <span className="w-full text-xs text-ink-4 sm:w-auto">
             {filteredServices.length} services · {data.workstreams.length}{" "}
             workstreams
           </span>
         </div>
 
+        <div className="space-y-5 md:hidden">
+          {groups.length ? (
+            groups.map(({ workstream, workstreamId, services }) => (
+              <section key={workstreamId}>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${streamClass(workstream?.tone ?? "ink")}`}
+                    />
+                    <h2 className="truncate text-sm font-semibold text-ink">
+                      {workstream?.name ?? "Unassigned"}
+                    </h2>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs text-ink-5">
+                    {services.length}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {services.map((service) => (
+                    <MobileServiceCard
+                      key={service.id}
+                      onOpen={() => setSelectedId(service.id)}
+                      service={service}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))
+          ) : (
+            <div className="rounded-lg border border-rule bg-eo-card p-4 text-sm text-ink-4">
+              No services match this filter.
+            </div>
+          )}
+        </div>
+
         <div
           data-tour="workstreams"
-          className="bg-eo-card border border-rule rounded-lg overflow-hidden"
+          className="hidden overflow-hidden rounded-lg border border-rule bg-eo-card md:block"
         >
           <Table className="min-w-[880px]">
             <TableHeader>
@@ -990,7 +1092,7 @@ function ServiceTimeline({ data }: { readonly data: EventorchData }) {
           : "The current snapshot does not contain enough service timing data to render the timeline.";
 
   return (
-    <div className="px-10 pb-14 pt-8">
+    <div className="overflow-x-auto px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-8">
       <div className="mb-5">
         <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
           Service timeline
@@ -1029,7 +1131,7 @@ export function EventorchServicesDashboard() {
     <DesignShell active="blueprint">
       {(data) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="px-10 pb-6 pt-8 border-b border-rule">
+          <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
             <div className="flex justify-between items-end gap-4">
               <div>
                 <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
@@ -1046,7 +1148,7 @@ export function EventorchServicesDashboard() {
             </div>
           </div>
           <Tabs defaultValue="services" className="gap-0">
-            <TabsList className="h-10.5 w-full justify-start rounded-none border-b border-rule bg-transparent px-10 gap-0">
+            <TabsList className="h-10.5 w-full justify-start gap-0 rounded-none border-b border-rule bg-transparent px-4 sm:px-6 lg:px-10">
               <TabsTrigger
                 value="services"
                 className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"

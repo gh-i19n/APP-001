@@ -147,9 +147,12 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
 
   return (
     <div className="rounded-xl bg-inverse-surface mb-10 overflow-hidden">
-      <div className="grid grid-cols-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         {meta.map((item) => (
-          <div key={item.label} className="flex gap-3 px-8 py-6 items-start">
+          <div
+            key={item.label}
+            className="flex items-start gap-3 border-b border-white/10 px-4 py-4 last:border-b-0 sm:px-6 lg:border-b-0 lg:px-8 lg:py-6"
+          >
             <div
               className={`shrink-0 grid place-items-center w-7 h-7 rounded-md mt-0.5 ${item.missing ? "bg-white/8 text-inverse-muted" : "bg-white/15 text-inverse-ink"}`}
             >
@@ -245,7 +248,7 @@ function Workstreams({
       </div>
 
       {/* Compact 2-col grid */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {visible.map((workstream) => {
           const isSelected = selectedId === workstream.id;
           return (
@@ -407,7 +410,7 @@ export function EventorchPlanDashboard() {
                 }}
               />
             ) : null}
-            <article className="max-w-[960px] mx-auto px-10 pb-24 pt-14 animate-[eo-fade-in_180ms_ease-out]">
+            <article className="mx-auto max-w-[960px] animate-[eo-fade-in_180ms_ease-out] px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
                 <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
                   Understanding of the brief
@@ -426,7 +429,7 @@ export function EventorchPlanDashboard() {
                 </span>
               </div>
               <h1
-                className={`font-serif text-[52px] font-normal tracking-[-0.02em] leading-[1.05] mb-3 text-balance m-0 ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
+                className={`m-0 mb-3 text-balance font-serif text-4xl font-normal leading-[1.08] tracking-[-0.02em] sm:text-[44px] lg:text-[52px] lg:leading-[1.05] ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
               >
                 {data.event.name}{" "}
                 <em
@@ -451,7 +454,7 @@ export function EventorchPlanDashboard() {
                 <Workstreams data={data} onSelect={selectWorkstream} />
               </Section>
 
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 items-center p-7 rounded-xl bg-inverse-surface text-inverse-ink mt-14">
+              <div className="mt-10 grid grid-cols-1 items-start gap-6 rounded-xl bg-inverse-surface p-5 text-inverse-ink sm:p-7 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                 <div>
                   <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
                     Final review

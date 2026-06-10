@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
-} from '@eventorch/ui/components/sidebar';
-import { cn } from '@eventorch/ui/lib/utils';
-import { AppSidebar } from './sidebar/app-sidebar';
-import type { AppSidebarProperties } from './sidebar/app-sidebar';
-import type { ReactNode } from 'react';
+} from "@eventorch/ui/components/sidebar";
+import { cn } from "@eventorch/ui/lib/utils";
+import { AppSidebar } from "./sidebar/app-sidebar";
+import type { AppSidebarProperties } from "./sidebar/app-sidebar";
+import type { ReactNode } from "react";
 
 export interface DashboardShellProperties {
   readonly children: ReactNode;
@@ -26,12 +26,12 @@ export function DashboardShell({
   showSidebarTrigger = true,
 }: DashboardShellProperties) {
   return (
-    <SidebarProvider className={cn('bg-background text-foreground', className)}>
+    <SidebarProvider className={cn("bg-background text-foreground", className)}>
       <AppSidebar {...sidebar} />
-      <SidebarInset className={cn('min-w-0', contentClassName)}>
+      <SidebarInset className={cn("min-w-0", contentClassName)}>
         {showSidebarTrigger ? (
-          <div className="fixed top-4 right-4 z-30 md:hidden">
-            <SidebarTrigger className="border" />
+          <div className="fixed left-4 top-4 z-40 md:hidden">
+            <SidebarTrigger className="border bg-background shadow-sm" />
           </div>
         ) : null}
         {children}

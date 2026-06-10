@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   DropdownMenu,
@@ -7,9 +7,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@eventorch/ui/components/dropdown-menu';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { cn } from '../utils';
+} from "@eventorch/ui/components/dropdown-menu";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "../utils";
 
 export interface EventSwitcherItem {
   readonly id: string;
@@ -47,9 +47,9 @@ export function EventSwitcher({
   items,
   onSelect,
   onBrowseAll,
-  title = 'Switch event',
-  emptyLabel = 'No events available',
-  browseLabel = 'Browse all events',
+  title = "Switch event",
+  emptyLabel = "No events available",
+  browseLabel = "Browse all events",
   className,
 }: EventSwitcherProperties) {
   return (
@@ -58,23 +58,27 @@ export function EventSwitcher({
         <button
           aria-label="Switch event"
           className={cn(
-            'inline-flex items-center gap-2.5 h-8.5 px-3 pr-2.5 rounded-[5px] bg-eo-card border border-rule cursor-pointer text-left',
-            className
+            "inline-flex h-10 max-w-72 items-center gap-2.5 rounded-lg border border-rule bg-eo-card px-3 pr-2.5 text-left transition-colors hover:border-ink-5/50 hover:bg-paper-2",
+            className,
           )}
           type="button"
         >
           <span className="grid place-items-center w-4.5 h-4.5 rounded-[4px] bg-accent-tint border border-rule text-accent-ink font-mono text-[9px] font-semibold">
             {badge}
           </span>
-          <span>
-            <span className="block text-[12.5px] font-medium text-ink leading-[1.1] whitespace-nowrap">
+          <span className="min-w-0">
+            <span className="block truncate text-[12.5px] font-medium leading-[1.1] text-ink">
               {label}
             </span>
-            <span className="block text-[10.5px] text-ink-4 leading-[1.1] mt-0.5 whitespace-nowrap">
+            <span className="mt-0.5 block truncate text-[10.5px] leading-[1.1] text-ink-4">
               {sublabel}
             </span>
           </span>
-          <Icon name="ChevronRight" size={12} />
+          <Icon
+            className="shrink-0 text-ink-4"
+            name="ChevronsUpDown"
+            size={12}
+          />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -89,8 +93,8 @@ export function EventSwitcher({
           items.map((item) => (
             <DropdownMenuItem
               className={cn(
-                'cursor-pointer',
-                item.isActive ? 'bg-accent-tint/40' : ''
+                "min-h-11 cursor-pointer rounded-md px-3",
+                item.isActive ? "bg-accent-tint/40" : "",
               )}
               key={item.id}
               onSelect={() => onSelect(item.id)}
@@ -113,7 +117,10 @@ export function EventSwitcher({
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="cursor-pointer" onSelect={onBrowseAll}>
+        <DropdownMenuItem
+          className="min-h-10 cursor-pointer rounded-md px-3"
+          onSelect={onBrowseAll}
+        >
           <span className="text-[13px] text-accent font-medium">
             {browseLabel}
           </span>

@@ -165,7 +165,7 @@ function MemberDialog({
               className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
                 Layer
@@ -264,7 +264,7 @@ function MemberRow({
 
   return (
     <>
-      <div className="flex items-center gap-3 py-2.5 px-4 hover:bg-paper transition-colors group">
+      <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4 sm:py-2.5">
         <span className="grid place-items-center w-8 h-8 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
           {member.initials}
         </span>
@@ -289,7 +289,7 @@ function MemberRow({
             <button
               type="button"
               aria-label="Member actions"
-              className="grid place-items-center w-7 h-7 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors opacity-0 group-hover:opacity-100"
+              className="grid h-9 w-9 place-items-center rounded text-ink-4 transition-colors hover:bg-eo-card hover:text-ink sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <Icon name="MoreHorizontal" size={15} />
             </button>
@@ -361,7 +361,7 @@ function PendingInvitationRow({
     .toUpperCase();
 
   return (
-    <div className="flex items-center gap-3 py-2.5 px-4 hover:bg-paper transition-colors group">
+    <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4 sm:py-2.5">
       <span className="grid place-items-center w-8 h-8 rounded-full bg-paper-2 border border-rule text-ink-4 text-xs font-semibold shrink-0">
         {initials}
       </span>
@@ -390,7 +390,7 @@ function PendingInvitationRow({
           <button
             type="button"
             aria-label="Invitation actions"
-            className="grid place-items-center w-7 h-7 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors opacity-0 group-hover:opacity-100"
+            className="grid h-9 w-9 place-items-center rounded text-ink-4 transition-colors hover:bg-eo-card hover:text-ink sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
           >
             <Icon name="MoreHorizontal" size={15} />
           </button>
@@ -418,29 +418,31 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const add = useAddTeamMemberMutation(eventId);
 
   return (
-    <div className="px-10 pb-14 pt-6">
-      <div className="flex items-end gap-3 mb-6">
-        <p className="flex-1 text-ink-4 text-sm">
+    <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
+        <p className="flex-1 text-sm leading-relaxed text-ink-4">
           Team members assigned to this event. Planning layer members can be set
           as workstream leads and service owners.
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          data-tour="invite-team"
-          onClick={() => setInviteOpen(true)}
-        >
-          <Icon name="Send" size={14} className="mr-1.5" />
-          Invite
-        </Button>
-        <Button
-          type="button"
-          variant="primaryOutline"
-          onClick={() => setAddOpen(true)}
-        >
-          <Icon name="Plus" size={14} className="mr-1.5" />
-          Add member
-        </Button>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Button
+            type="button"
+            variant="outline"
+            data-tour="invite-team"
+            onClick={() => setInviteOpen(true)}
+          >
+            <Icon name="Send" size={14} className="mr-1.5" />
+            Invite
+          </Button>
+          <Button
+            type="button"
+            variant="primaryOutline"
+            onClick={() => setAddOpen(true)}
+          >
+            <Icon name="Plus" size={14} className="mr-1.5" />
+            Add member
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (

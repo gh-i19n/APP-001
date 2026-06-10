@@ -20,7 +20,7 @@ export function EventTeamAndClientsView() {
     <DesignShell active="team" useRail={false}>
       {() => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="px-10 pb-6 pt-8 border-b border-rule">
+          <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
             <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
               People
             </div>
@@ -33,7 +33,7 @@ export function EventTeamAndClientsView() {
             </p>
           </div>
           <Tabs defaultValue="team" className="gap-0">
-            <TabsList className="h-10 w-full justify-start rounded-none border-b border-rule bg-transparent px-10 gap-0">
+            <TabsList className="h-10 w-full justify-start gap-0 rounded-none border-b border-rule bg-transparent px-4 sm:px-6 lg:px-10">
               <TabsTrigger
                 value="team"
                 className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"

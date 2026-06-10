@@ -2,7 +2,10 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
-import { ToggleGroup, ToggleGroupItem } from "@eventorch/ui/components/toggle-group";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@eventorch/ui/components/toggle-group";
 import { Gantt } from "@eventorch/ui/lib/gantt";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
@@ -28,10 +31,14 @@ export function GraphView() {
   const eventId = params.eventId;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const snapshot = snapshotQuery.data;
-  const [arrangement, setArrangement] = useState<GraphArrangement>("critical-path");
+  const [arrangement, setArrangement] =
+    useState<GraphArrangement>("critical-path");
   const [orientation, setOrientation] = useState<GraphOrientation>("TB");
   const searchParams = useSearchParams();
-  const [overlays, setOverlays] = useState<GraphOverlay[]>(['risks', 'blockers']);
+  const [overlays, setOverlays] = useState<GraphOverlay[]>([
+    "risks",
+    "blockers",
+  ]);
   const [viewMode, setViewMode] = useState<ViewMode>("graph");
 
   const schedule = useMemo(
@@ -41,8 +48,8 @@ export function GraphView() {
 
   return (
     <main className="flex h-svh flex-col overflow-hidden bg-paper text-ink md:h-screen">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-rule bg-eo-card px-6 py-3">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-rule bg-eo-card px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto">
           <Button asChild size="sm" variant="outline">
             <Link href={`/events/${eventId}/planning`}>
               <Icon name="ArrowLeft" size={14} />
@@ -58,7 +65,7 @@ export function GraphView() {
             </h1>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex w-full shrink-0 items-center gap-2 overflow-x-auto pb-1 lg:w-auto lg:gap-3 lg:pb-0">
           <ToggleGroup
             onValueChange={(next) => {
               if (next) setViewMode(next as ViewMode);
@@ -68,24 +75,38 @@ export function GraphView() {
             value={viewMode}
             variant="outline"
           >
-            <ToggleGroupItem aria-label="Graph view" className="px-3" value="graph">
+            <ToggleGroupItem
+              aria-label="Graph view"
+              className="px-3"
+              value="graph"
+            >
               <Icon name="Diagram" size={13} />
               <span className="text-[12px]">Graph</span>
             </ToggleGroupItem>
-            <ToggleGroupItem aria-label="Timeline view" className="px-3" value="gantt">
+            <ToggleGroupItem
+              aria-label="Timeline view"
+              className="px-3"
+              value="gantt"
+            >
               <Icon name="Calendar" size={13} />
               <span className="text-[12px]">Timeline</span>
             </ToggleGroupItem>
           </ToggleGroup>
           {viewMode === "graph" ? (
             <>
-              <ArrangementToggle onChange={setArrangement} value={arrangement} />
-              <OrientationToggle onChange={setOrientation} value={orientation} />
+              <ArrangementToggle
+                onChange={setArrangement}
+                value={arrangement}
+              />
+              <OrientationToggle
+                onChange={setOrientation}
+                value={orientation}
+              />
               <OverlayToggle onChange={setOverlays} value={overlays} />
             </>
           ) : null}
           {snapshot ? (
-            <Badge variant="outline">
+            <Badge className="shrink-0" variant="outline">
               {snapshot.serviceGraph.nodes.length} services ·{" "}
               {snapshot.dependencyGraph.edges.length} dependencies
             </Badge>
@@ -95,9 +116,9 @@ export function GraphView() {
 
       <div className="relative flex min-h-0 flex-1">
         {viewMode === "gantt" && schedule ? (
-            <Gantt
-              className="absolute inset-0 !h-auto !min-h-0 rounded-none border-0"
-              range={schedule.range}
+          <Gantt
+            className="absolute inset-0 !h-auto !min-h-0 rounded-none border-0"
+            range={schedule.range}
             lanes={schedule.lanes}
             items={schedule.items}
             nowMarker={schedule.nowMarker}

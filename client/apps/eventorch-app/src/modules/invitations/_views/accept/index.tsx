@@ -45,7 +45,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
 
   if (isError || !invite) {
     return (
-      <main className="flex min-h-dvh items-center justify-center p-6 bg-paper">
+      <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-8 sm:p-6">
         <div className="w-full max-w-sm text-center space-y-4">
           <div className="text-3xl">🔗</div>
           <h1 className="font-serif text-2xl font-medium text-ink">
@@ -82,7 +82,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
   }
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-6 bg-paper">
+    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-8 sm:p-6">
       <div className="w-full max-w-sm space-y-8">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-tint border border-rule mb-2">
@@ -100,7 +100,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
                 First name

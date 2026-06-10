@@ -52,7 +52,7 @@ export function PlanningServiceCard({
   const planningReadiness = service.readiness?.planning ?? "NOT_READY";
 
   return (
-    <Card className="rounded-lg border py-0 shadow-sm transition-colors hover:bg-muted/50">
+    <Card className="rounded-lg border py-0 transition-colors hover:bg-muted/50">
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-3">
           <Link className="min-w-0 hover:underline" href={serviceHref}>

@@ -137,7 +137,7 @@ export function EventPromptInput({
   return (
     <div
       data-tour="event-prompt"
-      className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent shadow-sh-1"
+      className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
     >
       <textarea
         ref={textareaRef}

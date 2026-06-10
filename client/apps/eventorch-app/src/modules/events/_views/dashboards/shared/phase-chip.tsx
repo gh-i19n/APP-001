@@ -43,7 +43,7 @@ export function PhaseChip({
 
   const chipContent = (
     <span
-      className={`inline-flex items-center gap-1 text-xs font-medium ${colorClass}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-semibold ${colorClass}`}
     >
       {isActive && (
         <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
@@ -63,7 +63,7 @@ export function PhaseChip({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent hover:opacity-75 transition-opacity"
+          className="inline-flex min-h-8 items-center gap-0.5 rounded-md px-1.5 transition-colors hover:bg-paper-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           {chipContent}
         </button>

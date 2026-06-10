@@ -64,7 +64,7 @@ function GenericBriefPanel({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="p-3 rounded-md bg-paper border border-rule">
           <div className="text-xs text-ink-4 uppercase tracking-wider mb-1">
             Category

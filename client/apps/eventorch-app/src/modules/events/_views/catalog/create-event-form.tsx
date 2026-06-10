@@ -117,10 +117,10 @@ export function CreateEventFormView() {
       ) : null}
 
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-4 sm:p-6">
           <FormProvider {...form}>
             <form className="space-y-5" onSubmit={submitForm}>
-              <section className={`grid grid-cols-2 gap-4`}>
+              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {sortedFields.map(([name, fieldSchema]) => (
                   <FormField
                     key={name}
@@ -134,12 +134,12 @@ export function CreateEventFormView() {
                         ? memberOptions
                         : resolveFieldOptions(fieldSchema["x-source"])
                     }
-                    className={cn(name === `description` && `col-span-2`)}
+                    className={cn(name === "description" && "sm:col-span-2")}
                   />
                 ))}
               </section>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                 <Link href="/events">
                   <Button type="button" variant="outline">
                     Cancel

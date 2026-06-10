@@ -119,7 +119,7 @@ export function OnboardingSetup() {
                 onClick={() => setSelectedRole(role)}
                 className={`w-full text-left rounded-lg border px-5 py-4 transition-all duration-100 ${
                   isSelected
-                    ? "border-ink bg-eo-card shadow-sm"
+                    ? "border-ink bg-eo-card"
                     : "border-rule bg-eo-card hover:border-ink/40"
                 }`}
               >

@@ -50,7 +50,7 @@ function MemberRow({
     .toUpperCase();
 
   return (
-    <div className="flex items-center gap-3 py-3 px-4 hover:bg-paper transition-colors group">
+    <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4">
       <span className="grid place-items-center w-9 h-9 rounded-full bg-accent-tint border border-rule text-accent-ink text-sm font-semibold shrink-0">
         {initials}
       </span>
@@ -71,7 +71,7 @@ function MemberRow({
             <button
               type="button"
               aria-label="Member actions"
-              className="grid place-items-center w-7 h-7 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors opacity-0 group-hover:opacity-100"
+              className="grid h-9 w-9 place-items-center rounded text-ink-4 transition-colors hover:bg-eo-card hover:text-ink sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <Icon name="MoreHorizontal" size={15} />
             </button>
@@ -124,8 +124,8 @@ export function CollaboratorsView() {
 
   return (
     <div className="min-h-screen bg-paper flex flex-col">
-      <header className="sticky top-0 z-50 flex items-center justify-between h-16 px-6 border-b border-rule bg-paper/90 backdrop-blur-sm shrink-0">
-        <div className="flex items-center gap-4">
+      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <Link className="inline-flex items-center gap-2.5" href="/events">
             <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-lg italic">
               e
@@ -135,13 +135,17 @@ export function CollaboratorsView() {
               <span className="text-accent not-italic font-normal">orch</span>
             </span>
           </Link>
-          <span className="text-rule text-lg font-light">/</span>
-          <span className="text-sm font-medium text-ink">Collaborators</span>
+          <span className="hidden text-lg font-light text-rule sm:inline">
+            /
+          </span>
+          <span className="hidden text-sm font-medium text-ink sm:inline">
+            Collaborators
+          </span>
         </div>
         <div className="flex items-center gap-3">
           <Link
             href="/events"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium text-ink-4 border border-rule bg-paper hover:text-ink hover:border-ink-4 transition-[color,border-color] duration-150"
+            className="hidden h-8 items-center gap-1.5 rounded-md border border-rule bg-paper px-3 text-xs font-medium text-ink-4 transition-[color,border-color] duration-150 hover:border-ink-4 hover:text-ink sm:inline-flex"
           >
             <Icon name="ArrowLeft" size={13} />
             Back to events
@@ -167,7 +171,7 @@ export function CollaboratorsView() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-6 py-10">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <div className="mb-8">
           <h1 className="text-lg font-semibold text-ink">Collaborators</h1>
           <p className="mt-1 text-sm text-ink-4 leading-relaxed">

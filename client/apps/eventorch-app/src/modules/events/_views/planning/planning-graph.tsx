@@ -689,7 +689,9 @@ function ServiceInspector({
   const removeDependency = useRemovePlanningDependencyMutation(eventId, planId);
   const canEdit = !approved;
   const saving =
-    updateService.isPending || addDependency.isPending || removeDependency.isPending;
+    updateService.isPending ||
+    addDependency.isPending ||
+    removeDependency.isPending;
   const inboundDependencies = dependencyEdges.filter(
     (edge) => edge.toId === service.id,
   );
@@ -762,10 +764,11 @@ function ServiceInspector({
                       {
                         eventId,
                         data: {
-                          upstreamServiceId: values.newDependency.upstreamServiceId,
+                          upstreamServiceId:
+                            values.newDependency.upstreamServiceId,
                           downstreamServiceId: service.id,
-                          dependencyType:
-                            values.newDependency.dependencyType as DependencyType,
+                          dependencyType: values.newDependency
+                            .dependencyType as DependencyType,
                           isBlocking:
                             values.newDependency.criticality !== "MEDIUM",
                           lagDays: 0,
@@ -783,54 +786,57 @@ function ServiceInspector({
           />
         ) : (
           <>
-        <dl className="space-y-3 text-ink-3">
-          {service.serviceCode && (
-            <InspectorRow label="Code" value={service.serviceCode} mono />
-          )}
-          <InspectorRow label="Status" value={humanize(service.status)} />
-          <InspectorRow label="Priority" value={humanize(service.priority)} />
-          <InspectorRow
-            label="Progress"
-            value={`${service.progressPercent ?? 0}%`}
-            mono
-          />
-          <InspectorRow
-            label="Workstream"
-            value={workstream?.name ?? "Unassigned"}
-          />
-          <InspectorRow
-            label="Provider"
-            value={service.provider?.providerName ?? "No provider"}
-          />
-          <InspectorRow
-            label="Owner"
-            value={service.owner?.ownerName ?? "Unassigned"}
-          />
-          <InspectorRow label="Timing" value={humanize(service.timing)} />
-          <InspectorRow
-            label="Required phase"
-            value={humanize(service.requiredPhase)}
-          />
-          <InspectorRow
-            label="Missing requirements"
-            value={String(service.missingFieldIds.length)}
-          />
-          {riskNames.length > 0 && (
-            <div>
-              <dt className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
-                Risks
-              </dt>
-              <dd className="mt-1 space-y-1 text-ink">
-                {riskNames.map((name) => (
-                  <p key={name}>{name}</p>
-                ))}
-              </dd>
-            </div>
-          )}
-          {service.description && (
-            <InspectorRow label="Description" value={service.description} />
-          )}
-        </dl>
+            <dl className="space-y-3 text-ink-3">
+              {service.serviceCode && (
+                <InspectorRow label="Code" value={service.serviceCode} mono />
+              )}
+              <InspectorRow label="Status" value={humanize(service.status)} />
+              <InspectorRow
+                label="Priority"
+                value={humanize(service.priority)}
+              />
+              <InspectorRow
+                label="Progress"
+                value={`${service.progressPercent ?? 0}%`}
+                mono
+              />
+              <InspectorRow
+                label="Workstream"
+                value={workstream?.name ?? "Unassigned"}
+              />
+              <InspectorRow
+                label="Provider"
+                value={service.provider?.providerName ?? "No provider"}
+              />
+              <InspectorRow
+                label="Owner"
+                value={service.owner?.ownerName ?? "Unassigned"}
+              />
+              <InspectorRow label="Timing" value={humanize(service.timing)} />
+              <InspectorRow
+                label="Required phase"
+                value={humanize(service.requiredPhase)}
+              />
+              <InspectorRow
+                label="Missing requirements"
+                value={String(service.missingFieldIds.length)}
+              />
+              {riskNames.length > 0 && (
+                <div>
+                  <dt className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+                    Risks
+                  </dt>
+                  <dd className="mt-1 space-y-1 text-ink">
+                    {riskNames.map((name) => (
+                      <p key={name}>{name}</p>
+                    ))}
+                  </dd>
+                </div>
+              )}
+              {service.description && (
+                <InspectorRow label="Description" value={service.description} />
+              )}
+            </dl>
             <div className="mt-5 border-t border-rule pt-4">
               <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
                 Dependencies
@@ -958,7 +964,7 @@ export function PlanningGraph({
   // Auto-select a node when arriving via ?node=<serviceCode> deep-link.
   // Runs whenever the param changes so each rail risk link highlights the correct node.
   const searchParams = useSearchParams();
-  const deepLinkCode = searchParams?.get('node') ?? null;
+  const deepLinkCode = searchParams?.get("node") ?? null;
   useEffect(() => {
     if (!deepLinkCode || !snapshotQuery.data) return;
     const lookup = buildServiceLookup(snapshotQuery.data.serviceGraph.nodes);
@@ -988,7 +994,8 @@ export function PlanningGraph({
     }
 
     const schedule = buildSchedule(snapshot, new Date());
-    const criticalServiceIds = schedule?.criticalServiceIds ?? new Set<string>();
+    const criticalServiceIds =
+      schedule?.criticalServiceIds ?? new Set<string>();
     const criticalEdgeIds = schedule?.criticalEdgeIds ?? new Set<string>();
 
     const {
@@ -1252,12 +1259,12 @@ export function PlanningGraph({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1">
+    <div className="flex h-full min-h-0 min-w-0 flex-1">
       <div className="relative min-h-0 flex-1 bg-paper">
         <ReactFlow
           edges={reactFlowEdges}
           fitView
-          fitViewOptions={{ maxZoom: 0.9, minZoom: 0.9, padding: 0.15 }}
+          fitViewOptions={{ maxZoom: 0.9, minZoom: 0.55, padding: 0.2 }}
           key={`${arrangement}-${orientation}`}
           maxZoom={1.4}
           minZoom={0.3}
@@ -1275,7 +1282,7 @@ export function PlanningGraph({
           onPaneClick={() => setSelectedServiceId(null)}
           panOnScroll
           proOptions={{ hideAttribution: true }}
-          zoomOnPinch={false}
+          zoomOnPinch
           zoomOnScroll={false}
         >
           <Background gap={20} size={1} variant={BackgroundVariant.Dots} />
@@ -1297,7 +1304,9 @@ export function PlanningGraph({
         aria-hidden={!selectedService}
         className={cn(
           "h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none",
-          selectedService ? "w-[420px]" : "w-0",
+          selectedService
+            ? "absolute inset-0 z-20 w-full sm:static sm:w-[420px]"
+            : "w-0",
         )}
       >
         {inspector && (

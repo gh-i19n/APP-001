@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import * as React from 'react';
+import * as React from "react";
 
-import { Icon } from '../lib/icons/icon';
-import { cn } from '../lib/utils';
+import { Icon } from "../lib/icons/icon";
+import { cn } from "../lib/utils";
 
 export interface SuggestionBadgeItem {
   readonly id?: string;
@@ -19,7 +19,7 @@ interface SuggestionBadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function SuggestionBadge({
   suggestions,
-  label = 'Suggestion',
+  label = "Suggestion",
   intervalMs = 7000,
   className,
   ...props
@@ -69,7 +69,7 @@ export function SuggestionBadge({
     <div
       aria-live="polite"
       className={cn(
-        'inline-flex max-w-full items-start gap-3 rounded-lg border border-rule bg-eo-card px-3.5 py-3 text-ink shadow-sh-2',
+        "inline-flex max-w-full items-start gap-3 rounded-lg border border-rule bg-eo-card px-3.5 py-3 text-ink",
         className,
       )}
       {...props}
@@ -83,8 +83,8 @@ export function SuggestionBadge({
         </span>
         <span
           className={cn(
-            'mt-1 block text-[13px] font-medium leading-snug text-ink transition-opacity duration-200',
-            visible ? 'opacity-100' : 'opacity-0',
+            "mt-1 block text-[13px] font-medium leading-snug text-ink transition-opacity duration-200",
+            visible ? "opacity-100" : "opacity-0",
           )}
           key={activeSuggestion.id ?? activeSuggestion.text}
         >
@@ -93,8 +93,8 @@ export function SuggestionBadge({
         {activeSuggestion.meta ? (
           <span
             className={cn(
-              'mt-1 block truncate text-[11.5px] text-ink-4 transition-opacity duration-200',
-              visible ? 'opacity-100' : 'opacity-0',
+              "mt-1 block truncate text-[11.5px] text-ink-4 transition-opacity duration-200",
+              visible ? "opacity-100" : "opacity-0",
             )}
           >
             {activeSuggestion.meta}
