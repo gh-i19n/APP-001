@@ -96,9 +96,9 @@ export function EditWorkstreamDialog({
   return (
     <>
       <Dialog open={open && !confirmOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-[480px] bg-paper border-rule">
+        <DialogContent className="sm:max-w-lg bg-paper border-rule">
           <DialogHeader>
-            <DialogTitle className="text-ink font-serif text-[22px] font-medium leading-tight">
+            <DialogTitle className="text-ink font-serif text-2xl font-medium leading-tight">
               Edit workstream
             </DialogTitle>
           </DialogHeader>
@@ -106,7 +106,7 @@ export function EditWorkstreamDialog({
           <div className="grid gap-4 py-2">
             <div className="grid gap-1.5">
               <label
-                className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]"
+                className="text-xs font-medium text-ink-4 uppercase tracking-widest"
                 htmlFor="ws-name"
               >
                 Name
@@ -122,7 +122,7 @@ export function EditWorkstreamDialog({
 
             <div className="grid gap-1.5">
               <label
-                className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]"
+                className="text-xs font-medium text-ink-4 uppercase tracking-widest"
                 htmlFor="ws-owner"
               >
                 Owner role
@@ -137,7 +137,7 @@ export function EditWorkstreamDialog({
             </div>
 
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
                 Lead
               </label>
               <Select
@@ -156,7 +156,7 @@ export function EditWorkstreamDialog({
                   {planningMembers.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
                       <span className="flex items-center gap-2">
-                        <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10px] font-semibold shrink-0">
+                        <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
                           {m.initials}
                         </span>
                         {m.name}
@@ -177,7 +177,7 @@ export function EditWorkstreamDialog({
 
             <div className="grid gap-1.5">
               <label
-                className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]"
+                className="text-xs font-medium text-ink-4 uppercase tracking-widest"
                 htmlFor="ws-description"
               >
                 Description
@@ -226,9 +226,9 @@ export function EditWorkstreamDialog({
       </Dialog>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent className="bg-paper border-rule sm:max-w-[480px]">
+        <AlertDialogContent className="bg-paper border-rule sm:max-w-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-ink font-serif text-[22px] font-medium leading-tight">
+            <AlertDialogTitle className="text-ink font-serif text-2xl font-medium leading-tight">
               Remove &ldquo;{initialValues.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-ink-3 text-sm leading-relaxed">
@@ -248,7 +248,7 @@ export function EditWorkstreamDialog({
 
           {hasServices && otherWorkstreams.length > 0 && (
             <div className="grid gap-1.5 py-1">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-[0.1em]">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
                 Move services to
               </label>
               <Select value={moveToId} onValueChange={setMoveToId}>

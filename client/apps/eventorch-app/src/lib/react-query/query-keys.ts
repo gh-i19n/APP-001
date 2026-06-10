@@ -102,6 +102,10 @@ export const queryKeyRegistry = {
       ["corporate-planning", "issue-escalation", issueId] as const,
     teamMembers: (eventId: string) =>
       ["corporate-planning", "team-members", eventId] as const,
+    workspaceInvitations: (eventId: string) =>
+      ["corporate-planning", "workspace-invitations", eventId] as const,
+    clientContacts: (eventId: string) =>
+      ["corporate-planning", "client-contacts", eventId] as const,
   },
 
   organizations: {
@@ -109,6 +113,7 @@ export const queryKeyRegistry = {
       ["organizations", organizationIdentifier] as const,
     users: (organizationIdentifier: string) =>
       ["organizations", organizationIdentifier, "users"] as const,
+    members: () => ["organizations", "members"] as const,
     notificationPreferences: () =>
       ["organizations", "notification-preferences"] as const,
   },

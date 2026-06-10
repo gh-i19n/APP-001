@@ -1,39 +1,39 @@
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import {
   COOKIE_ACCESS_TOKEN,
   COOKIE_REFRESH_TOKEN,
   COOKIE_SESSION_META,
-} from '@/lib/session/cookie-names';
-import { verifyMeta } from '@/lib/session/session-manager';
+} from "@/lib/session/cookie-names";
+import { verifyMeta } from "@/lib/session/session-manager";
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? 'dev-secret-change-in-production';
+  return process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
 }
 
 function cookieOptions(): {
   httpOnly: boolean;
   secure: boolean;
-  sameSite: 'lax';
+  sameSite: "lax";
   path: string;
 } {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
   };
 }
 
 function unauthenticatedResponse(): NextResponse {
   const response = NextResponse.json(
-    { error: 'unauthenticated' },
-    { status: 401 }
+    { error: "unauthenticated" },
+    { status: 401 },
   );
   const clearOpts = { ...cookieOptions(), maxAge: 0 };
-  response.cookies.set(COOKIE_ACCESS_TOKEN, '', clearOpts);
-  response.cookies.set(COOKIE_REFRESH_TOKEN, '', clearOpts);
-  response.cookies.set(COOKIE_SESSION_META, '', {
+  response.cookies.set(COOKIE_ACCESS_TOKEN, "", clearOpts);
+  response.cookies.set(COOKIE_REFRESH_TOKEN, "", clearOpts);
+  response.cookies.set(COOKIE_SESSION_META, "", {
     ...clearOpts,
     httpOnly: false,
   });
@@ -67,6 +67,8 @@ export async function runGET(): Promise<NextResponse> {
       email: meta.email,
       role: meta.role,
       permissions: meta.permissions,
+      onboardingCompleted: meta.onboardingCompleted ?? false,
+      userType: meta.userType ?? null,
     },
     expires: new Date(meta.exp * 1000).toISOString(),
   });

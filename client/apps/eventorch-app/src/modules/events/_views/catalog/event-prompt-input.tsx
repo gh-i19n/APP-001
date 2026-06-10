@@ -8,14 +8,19 @@ import {
   useGeneratePlanMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
-import { useCreateEventMutation, useDeleteEventMutation } from "../../hooks/use-planner-event";
+import {
+  useCreateEventMutation,
+  useDeleteEventMutation,
+} from "../../hooks/use-planner-event";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
 
 interface EventPromptInputProperties {
   readonly onPhaseChange?: (phase: PlanGenerationPhase | null) => void;
 }
 
-export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties = {}) {
+export function EventPromptInput({
+  onPhaseChange,
+}: EventPromptInputProperties = {}) {
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
   const generatePlan = useGeneratePlanMutation();
@@ -23,7 +28,10 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
   const deleteEvent = useDeleteEventMutation();
   const extractBriefFile = useExtractBriefFileMutation();
   const [brief, setBrief] = useState("");
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; content: string } | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<{
+    name: string;
+    content: string;
+  } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -66,7 +74,8 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
       reportPhase("done");
       router.push(`/events/${event.id}/planning`);
     } catch (e) {
-      if (createdEventId) await deleteEvent.mutateAsync(createdEventId).catch(() => {});
+      if (createdEventId)
+        await deleteEvent.mutateAsync(createdEventId).catch(() => {});
       setError(e instanceof Error ? e.message : "Failed to generate plan");
       setIsGenerating(false);
       reportPhase(null);
@@ -94,7 +103,9 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
 
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!["txt", "doc", "docx", "ppt", "pptx", "pdf"].includes(extension)) {
-      setError("Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.");
+      setError(
+        "Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.",
+      );
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
@@ -124,10 +135,13 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent shadow-sh-1">
+    <div
+      data-tour="event-prompt"
+      className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent shadow-sh-1"
+    >
       <textarea
         ref={textareaRef}
-        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-[13px] text-ink placeholder:text-ink-5 focus:outline-none"
+        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-sm text-ink placeholder:text-ink-5 focus:outline-none"
         disabled={isGenerating}
         onChange={autoResize}
         onKeyDown={handleKeyDown}
@@ -143,7 +157,10 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
             onClick={() => document.getElementById("brief-file-input")?.click()}
             type="button"
           >
-            <Icon name={isReadingFile ? "LucideSparkles" : "Upload"} size={15} />
+            <Icon
+              name={isReadingFile ? "LucideSparkles" : "Upload"}
+              size={15}
+            />
           </button>
           <input
             accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
@@ -153,7 +170,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
             type="file"
           />
           {uploadedFile ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-[12px] text-accent-ink">
+            <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-xs text-accent-ink">
               <Icon name="FileText" size={12} />
               {uploadedFile.name}
               <button
@@ -164,7 +181,7 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
               </button>
             </span>
           ) : null}
-          <span className="text-[12px] text-ink-4">
+          <span className="text-xs text-ink-4">
             {isGenerating
               ? "Generating \u2026"
               : isReadingFile
@@ -182,7 +199,9 @@ export function EventPromptInput({ onPhaseChange }: EventPromptInputProperties =
         </button>
       </div>
       {error ? (
-        <p className="border-t border-rule px-4 pb-3 pt-2 text-[13px] text-risk bg-risk-tint/30">{error}</p>
+        <p className="border-t border-rule px-4 pb-3 pt-2 text-sm text-risk bg-risk-tint/30">
+          {error}
+        </p>
       ) : null}
     </div>
   );

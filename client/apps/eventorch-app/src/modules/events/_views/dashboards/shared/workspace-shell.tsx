@@ -100,6 +100,12 @@ export function WorkspaceShell({
             name={owner}
             onLogout={logout}
             links={[
+              { label: "Collaborators", href: "/collaborators", icon: "Users" },
+              {
+                label: "Roles & Permissions",
+                href: "/settings/roles",
+                icon: "Shield",
+              },
               {
                 label: "Notification preferences",
                 href: "/settings/notifications",

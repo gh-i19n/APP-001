@@ -102,6 +102,11 @@ const PLANNING_SECTIONS: ReadonlyArray<{
     label: "Risk Register",
     href: (id) => `/events/${id}/planning/risks`,
   },
+  {
+    id: "team",
+    label: "Team & Clients",
+    href: (id) => `/events/${id}/planning/team`,
+  },
 ];
 
 interface DesignShellProperties {
@@ -122,7 +127,7 @@ function MiniCalendar() {
   return (
     <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1 w-45">
       <div className="bg-accent text-paper text-center py-2.5">
-        <div className="text-xs uppercase tracking-[0.14em] font-semibold">
+        <div className="text-xs uppercase tracking-widest font-semibold">
           {month}
         </div>
         <div className="font-serif text-[36px] font-medium leading-none mt-1">
@@ -239,6 +244,12 @@ export function DesignShell({
             name={owner}
             onLogout={logout}
             links={[
+              { label: "Collaborators", href: "/collaborators", icon: "Users" },
+              {
+                label: "Roles & Permissions",
+                href: "/settings/roles",
+                icon: "Shield",
+              },
               {
                 label: "Notification preferences",
                 href: "/settings/notifications",

@@ -1,22 +1,20 @@
-'use client';
+"use client";
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState } from "react";
 import {
   isResolvedItem,
   type OpenItem,
   type ResolutionEngineProps,
   type ResolutionQueueStatus,
-} from './resolution-engine-types';
-import {
-  ResolutionItemCard,
-} from './resolution-item-card';
+} from "./resolution-engine-types";
+import { ResolutionItemCard } from "./resolution-item-card";
 
-export type { OpenItem } from './resolution-engine-types';
+export type { OpenItem } from "./resolution-engine-types";
 
 export function ResolutionEngine({
   items,
   saving,
-  clientContactsJson,
+  clientContacts,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -27,7 +25,7 @@ export function ResolutionEngine({
   onConvertToRisk,
   onSetDueDate,
 }: ResolutionEngineProps) {
-  const [filter, setFilter] = useState<ResolutionQueueStatus>('ALL');
+  const [filter, setFilter] = useState<ResolutionQueueStatus>("ALL");
   const [resolvedOverrides, setResolvedOverrides] = useState<
     Readonly<Record<string, { answerJson: string; resolvedAt: string }>>
   >({});
@@ -39,7 +37,7 @@ export function ResolutionEngine({
         return override
           ? {
               ...item,
-              status: 'RESOLVED',
+              status: "RESOLVED",
               answerJson: override.answerJson,
               resolvedAt: override.resolvedAt,
             }
@@ -48,15 +46,20 @@ export function ResolutionEngine({
     [items, resolvedOverrides],
   );
   const visibleItems = queue.filter((item) => {
-    if (filter === 'ALL') return true;
-    return filter === 'RESOLVED' ? isResolvedItem(item) : !isResolvedItem(item);
+    if (filter === "ALL") return true;
+    return filter === "RESOLVED" ? isResolvedItem(item) : !isResolvedItem(item);
   });
-  const totalWeight = queue.reduce((sum, item) => sum + (item.readinessWeight ?? 1), 0);
-  const resolvedWeight = queue.reduce(
-    (sum, item) => sum + (isResolvedItem(item) ? item.readinessWeight ?? 1 : 0),
+  const totalWeight = queue.reduce(
+    (sum, item) => sum + (item.readinessWeight ?? 1),
     0,
   );
-  const readiness = totalWeight === 0 ? 100 : Math.round((resolvedWeight / totalWeight) * 100);
+  const resolvedWeight = queue.reduce(
+    (sum, item) =>
+      sum + (isResolvedItem(item) ? (item.readinessWeight ?? 1) : 0),
+    0,
+  );
+  const readiness =
+    totalWeight === 0 ? 100 : Math.round((resolvedWeight / totalWeight) * 100);
 
   const markResolved = (
     item: OpenItem,
@@ -73,17 +76,19 @@ export function ResolutionEngine({
     <section className="flex flex-col gap-3" aria-label="Resolution queue">
       <div className="flex gap-3 rounded-lg border border-rule bg-eo-card p-3">
         <div className="grid size-10 flex-shrink-0 place-items-center self-start rounded-full bg-ok-tint">
-          <span className="font-serif text-sm font-medium text-ok">{readiness}</span>
+          <span className="font-serif text-sm font-medium text-ok">
+            {readiness}
+          </span>
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-ink">
-            {readiness === 100 ? 'All items resolved' : 'Resolution readiness'}
+            {readiness === 100 ? "All items resolved" : "Resolution readiness"}
           </div>
           <div className="mt-0.5 text-xs text-ink-4">
             {resolvedWeight} of {totalWeight} weighted points
           </div>
           <div className="flex gap-1 mt-2.5">
-            {(['ALL', 'OPEN', 'RESOLVED'] as const).map((status) => (
+            {(["ALL", "OPEN", "RESOLVED"] as const).map((status) => (
               <button
                 key={status}
                 type="button"
@@ -91,8 +96,8 @@ export function ResolutionEngine({
                 onClick={() => setFilter(status)}
                 className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
                   filter === status
-                    ? 'bg-accent text-paper'
-                    : 'text-ink-4 hover:text-ink'
+                    ? "bg-accent text-paper"
+                    : "text-ink-4 hover:text-ink"
                 }`}
               >
                 {status}
@@ -105,7 +110,7 @@ export function ResolutionEngine({
       {visibleItems.length === 0 ? (
         <div className="px-2.5 py-4 text-center">
           <p className="m-0 text-xs text-ink-5">
-            No {filter === 'ALL' ? '' : `${filter.toLowerCase()} `}items.
+            No {filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.
           </p>
         </div>
       ) : (
@@ -115,7 +120,7 @@ export function ResolutionEngine({
               key={item.id}
               item={item}
               saving={saving}
-              clientContactsJson={clientContactsJson}
+              clientContacts={clientContacts}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}

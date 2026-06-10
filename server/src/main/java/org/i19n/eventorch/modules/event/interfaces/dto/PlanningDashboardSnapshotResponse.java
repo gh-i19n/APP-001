@@ -52,7 +52,7 @@ public record PlanningDashboardSnapshotResponse(
         String leadPlannerName,
         UUID leadPlannerId,
         String planningTeamJson,
-        String clientContactsJson,
+        List<ClientContactEntry> clientContacts,
         LocalDate planningDeadline,
         String planningCurrency,
         Instant createdAt,
@@ -84,6 +84,8 @@ public record PlanningDashboardSnapshotResponse(
         boolean complete,
         String detail
     ) {}
+
+    public record ClientContactEntry(String name, String email, String role) {}
 
     public record TeamMemberRef(
         UUID id,

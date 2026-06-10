@@ -8,24 +8,22 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@eventorch/ui/components/alert";
-import {
-  Card,
-  CardContent,
-} from "@eventorch/ui/components/card";
+import { Card, CardContent } from "@eventorch/ui/components/card";
 import { Field } from "@eventorch/ui/components/field";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { registerSchema, type RegisterFormData } from "../../schemas";
-import { RegisterFormSchema } from "../../form-schemas";
+import { RegisterFormSchema } from "@/modules/auth";
 import { AuthShell } from "../../components/auth-shell";
 import { useRegisterMutation } from "../../services/use-auth-service";
 import { getAuthErrorMessage } from "../../services/auth-errors";
+import { cn } from "@eventorch/ui/lib/utils";
 
 const fieldLayout: Record<string, string> = {
   organizationName: "col-span-full",
   firstName: "",
   lastName: "",
-  email: "",
+  email: "col-span-full",
   password: "col-span-full",
 };
 
@@ -61,8 +59,12 @@ export function Register() {
     <AuthShell>
       <div className="space-y-6">
         <div>
-          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">Organization setup</div>
-          <h1 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">Create your organization</h1>
+          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+            Organization setup
+          </div>
+          <h1 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">
+            Create your organization
+          </h1>
           <p className="text-ink-4 text-[13.5px] mt-1.5 m-0">
             Set up an event orchestration workspace for your team.
           </p>
@@ -81,7 +83,12 @@ export function Register() {
 
                 <Field className="grid grid-cols-2 gap-4 gap-y-5">
                   {sortedFields.map(([name, field]) => (
-                    <div key={name} className={fieldLayout[name] ?? "col-span-2 sm:col-span-1"}>
+                    <div
+                      key={name}
+                      className={cn(
+                        fieldLayout[name] ?? "col-span-2 sm:col-span-1",
+                      )}
+                    >
                       <FormField
                         name={name}
                         label={field["x-label"]}

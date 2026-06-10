@@ -164,7 +164,6 @@ export interface EventMutationPayload {
   readonly leadPlannerName?: string;
   readonly leadPlannerId?: string;
   readonly planningTeamJson?: string;
-  readonly clientContactsJson?: string;
   readonly planningDeadline?: string;
   readonly planningCurrency?: string;
 }
@@ -378,4 +377,5 @@ export interface OrganizationMember {
   readonly firstName: string;
   readonly lastName: string;
   readonly email: string;
+  readonly role: string;
 }

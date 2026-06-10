@@ -1,3 +1,9 @@
+export interface ClientContact {
+  readonly name: string;
+  readonly email: string;
+  readonly role: string | null;
+}
+
 export type CorporateEventSubtype =
   | "CORPORATE_CONFERENCE"
   | "LEADERSHIP_SUMMIT"
@@ -54,6 +60,12 @@ export type OrgType = "INTERNAL" | "AGENCY" | "VENDOR" | "FREELANCER";
 
 export type TeamMemberLayer = "GOVERNANCE" | "PLANNING" | "DELIVERY";
 
+export type EventRole =
+  | "LEAD_PLANNER"
+  | "WORKSTREAM_LEAD"
+  | "SERVICE_OWNER"
+  | "COLLABORATOR";
+
 export interface TeamMemberRef {
   readonly id: string;
   readonly name: string | null;
@@ -70,6 +82,7 @@ export interface EventTeamMemberResponse {
   readonly role: string | null;
   readonly orgType: OrgType;
   readonly layer: TeamMemberLayer;
+  readonly eventRole: EventRole;
   readonly initials: string;
 }
 
@@ -80,6 +93,7 @@ export interface AddTeamMemberPayload {
   readonly orgType?: OrgType;
   readonly layer?: TeamMemberLayer;
   readonly userId?: string | null;
+  readonly eventRole?: EventRole;
 }
 
 export interface UpdateTeamMemberPayload {
@@ -89,6 +103,7 @@ export interface UpdateTeamMemberPayload {
   readonly orgType?: OrgType;
   readonly layer?: TeamMemberLayer;
   readonly userId?: string | null;
+  readonly eventRole?: EventRole;
 }
 
 export type ServiceTiming = "PRE_EVENT" | "EVENT_DAY" | "HYBRID" | "POST_EVENT";
@@ -668,7 +683,7 @@ export interface PlanningSnapshotOverview {
   readonly leadPlannerName: string | null;
   readonly leadPlannerId: string | null;
   readonly planningTeamJson: string | null;
-  readonly clientContactsJson: string | null;
+  readonly clientContacts: ReadonlyArray<ClientContact>;
   readonly planningDeadline: string | null;
   readonly planningCurrency: string | null;
   readonly createdAt: string;

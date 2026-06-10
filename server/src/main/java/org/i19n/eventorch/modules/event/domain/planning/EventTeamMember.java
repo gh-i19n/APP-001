@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.i19n.eventorch.modules.event.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.domain.enums.TeamMemberLayer;
 import org.i19n.eventorch.shared.domain.BaseEntity;
@@ -45,4 +46,8 @@ public class EventTeamMember extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TeamMemberLayer layer = TeamMemberLayer.PLANNING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "event_role", nullable = false, length = 30)
+    private EventRole eventRole = EventRole.COLLABORATOR;
 }

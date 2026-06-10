@@ -13,5 +13,7 @@ public interface EventTeamMemberRepository extends JpaRepository<EventTeamMember
 
     Optional<EventTeamMember> findByIdAndEventId(UUID id, UUID eventId);
 
+    Optional<EventTeamMember> findByUserIdAndEventId(UUID userId, UUID eventId);
+
     void deleteByIdAndEventId(UUID id, UUID eventId);
 }

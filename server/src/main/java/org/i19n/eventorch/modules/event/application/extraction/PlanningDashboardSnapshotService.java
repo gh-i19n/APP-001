@@ -24,11 +24,11 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumpt
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.WorkstreamRepository;
 import org.i19n.eventorch.modules.event.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshotResponse;
-import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +54,7 @@ public class PlanningDashboardSnapshotService {
     private final PlannerAssumptionRepository assumptionRepository;
     private final EventRepository eventRepository;
     private final EventTeamMemberRepository teamMemberRepository;
+    private final EventClientContactRepository clientContactRepository;
     private final UserRepository userRepository;
     private final ProgressCalculator progressCalculator;
     private final EventPlanningCatalogRegistry catalogRegistry;
@@ -131,7 +132,7 @@ public class PlanningDashboardSnapshotService {
                 event != null ? event.getLeadPlannerName() : null,
                 event != null ? event.getLeadPlannerId() : null,
                 event != null ? event.getPlanningTeamJson() : null,
-                event != null ? event.getClientContactsJson() : null,
+                event != null ? buildClientContacts(event.getId()) : List.of(),
                 event != null ? event.getPlanningDeadline() : null,
                 event != null ? event.getPlanningCurrency() : null,
                 plan.getCreatedAt(),
@@ -404,6 +405,13 @@ public class PlanningDashboardSnapshotService {
         if (serviceDependencies == null) return deserializeStringList(legacyDependenciesJson);
         return serviceDependencies.dependsOn().stream()
             .map(PlanningPlanGeneration.ServiceDependencyRefDef::serviceId)
+            .toList();
+    }
+
+    private List<PlanningDashboardSnapshotResponse.ClientContactEntry> buildClientContacts(UUID eventId) {
+        return clientContactRepository.findByEventIdOrderByCreatedAtAsc(eventId).stream()
+            .map(c -> new PlanningDashboardSnapshotResponse.ClientContactEntry(
+                c.getName(), c.getEmail(), c.getRole()))
             .toList();
     }
 

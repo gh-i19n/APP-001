@@ -73,10 +73,10 @@ export function EventListView() {
       {/* Top spine header */}
       <header className="sticky top-0 z-50 flex items-center justify-between h-16 px-6 border-b border-rule bg-paper/90 backdrop-blur-sm">
         <Link className="inline-flex items-center gap-2.5" href="/events">
-          <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
+          <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-lg italic">
             e
           </span>
-          <span className="font-serif text-[19px] italic font-medium tracking-[-0.015em] text-ink">
+          <span className="font-serif text-xl italic font-medium tracking-tight text-ink">
             Event
             <span className="text-accent not-italic font-normal">orch</span>
           </span>
@@ -86,7 +86,19 @@ export function EventListView() {
             email={userEmail}
             name={userName}
             onLogout={logout}
-            links={[{ label: 'Notification preferences', href: '/settings/notifications', icon: 'Notification' }]}
+            links={[
+              { label: "Collaborators", href: "/collaborators", icon: "Users" },
+              {
+                label: "Roles & Permissions",
+                href: "/settings/roles",
+                icon: "Shield",
+              },
+              {
+                label: "Notification preferences",
+                href: "/settings/notifications",
+                icon: "Notification",
+              },
+            ]}
           />
         </div>
       </header>
@@ -94,13 +106,13 @@ export function EventListView() {
       <div className="flex-1 flex flex-col mx-auto w-full max-w-280 px-6 py-8">
         {/* Page header */}
         <div className="mb-8">
-          <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+          <p className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
             Event Management
           </p>
-          <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink m-0">
+          <h1 className="font-serif text-3xl font-normal tracking-tight text-ink m-0">
             Events
           </h1>
-          <p className="text-ink-4 text-[13.5px] mt-1.5 max-w-170">
+          <p className="text-ink-4 text-sm mt-1.5 max-w-170">
             Create a new event from a brief or browse existing ones.
           </p>
         </div>
@@ -114,15 +126,16 @@ export function EventListView() {
             {/* Sub-header + search + filter */}
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="font-serif text-[22px] font-medium tracking-[-0.01em] text-ink">
+                <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
                   Existing events
                 </h2>
-                <p className="text-ink-4 text-[13px] mt-1">
+                <p className="text-ink-4 text-sm mt-1">
                   Open a previous event blueprint or manage its lifecycle stage.
                 </p>
               </div>
               <Link
-                className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
+                data-tour="create-event"
+                className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-sm font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
                 href="/events/new"
               >
                 <Icon name="Plus" size={14} />
@@ -139,7 +152,7 @@ export function EventListView() {
                   size={14}
                 />
                 <input
-                  className="w-full h-8.5 rounded-[5px] border border-rule bg-eo-card pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full h-8.5 rounded-[5px] border border-rule bg-eo-card pl-8 pr-3 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setPage(0);
@@ -154,7 +167,7 @@ export function EventListView() {
                   const active = stageFilter === f.value;
                   return (
                     <button
-                      className={`inline-flex items-center h-6.5 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                      className={`inline-flex items-center h-6.5 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                         active
                           ? "bg-ink text-paper border border-ink"
                           : "bg-eo-card text-ink-4 border border-rule hover:border-ink-4 hover:text-ink"
@@ -171,7 +184,7 @@ export function EventListView() {
                   );
                 })}
                 {isLoading ? (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-4 ml-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-4 ml-1">
                     <span className="inline-block w-3 h-3 rounded-full border-2 border-ink-4/30 border-t-ink-4 animate-spin" />
                     Syncing
                   </span>
@@ -181,7 +194,7 @@ export function EventListView() {
 
             {/* Content: error / empty / table */}
             {isError ? (
-              <div className="p-3 px-4 rounded-md bg-risk-tint border border-risk/26 text-risk text-[13px]">
+              <div className="p-3 px-4 rounded-md bg-risk-tint border border-risk/26 text-risk text-sm">
                 {(error as Error)?.message ?? "Failed to load events"}
               </div>
             ) : items.length === 0 && !isLoading ? (
@@ -191,35 +204,38 @@ export function EventListView() {
                   name="Calendar"
                   size={44}
                 />
-                <h2 className="font-serif text-[22px] font-medium text-ink">
+                <h2 className="font-serif text-2xl font-medium text-ink">
                   No events yet
                 </h2>
-                <p className="mt-1.5 max-w-md text-[13px] text-ink-4">
+                <p className="mt-1.5 max-w-md text-sm text-ink-4">
                   Describe the event below to create the event and generate its
                   first service plan.
                 </p>
               </div>
             ) : (
-              <div className="border border-rule rounded-lg bg-eo-card overflow-hidden">
+              <div
+                data-tour="event-list"
+                className="border border-rule rounded-lg bg-eo-card overflow-hidden"
+              >
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-paper-2 hover:bg-paper-2">
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                         Name
                       </TableHead>
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                         Type
                       </TableHead>
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                         Status
                       </TableHead>
-                      <TableHead className="hidden md:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      <TableHead className="hidden md:table-cell text-ink-4 text-xs uppercase tracking-widest font-semibold">
                         Dates
                       </TableHead>
-                      <TableHead className="hidden sm:table-cell text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold">
+                      <TableHead className="hidden sm:table-cell text-ink-4 text-xs uppercase tracking-widest font-semibold">
                         Services
                       </TableHead>
-                      <TableHead className="text-ink-4 text-[10.5px] uppercase tracking-[0.12em] font-semibold" />
+                      <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -235,7 +251,7 @@ export function EventListView() {
                         <TableRow key={item.id}>
                           <TableCell>
                             <Link
-                              className="font-semibold text-[13.5px] text-ink hover:text-accent transition-colors duration-160"
+                              className="font-semibold text-sm text-ink hover:text-accent transition-colors duration-160"
                               href={getEventLifecyclePath(
                                 item.id,
                                 item.status ?? "PLANNING",
@@ -254,7 +270,7 @@ export function EventListView() {
                           </TableCell>
                           <TableCell>
                             <span
-                              className={`inline-flex items-center gap-1.5 h-5.5 px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}
+                              className={`inline-flex items-center gap-1.5 h-5.5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}
                             >
                               {item.status === "PLANNING"
                                 ? "Planning"
@@ -269,7 +285,7 @@ export function EventListView() {
                                         : "\u2014"}
                             </span>
                           </TableCell>
-                          <TableCell className="hidden md:table-cell text-ink-4 font-mono text-[12px]">
+                          <TableCell className="hidden md:table-cell text-ink-4 font-mono text-xs">
                             {formatDateRange(item.startDate, item.endDate)}
                           </TableCell>
                           <TableCell className="hidden sm:table-cell">
@@ -280,7 +296,7 @@ export function EventListView() {
                                   style={{ width: `${progress}%` }}
                                 />
                               </div>
-                              <span className="font-mono tabular-nums text-[12px] text-ink-4">
+                              <span className="font-mono tabular-nums text-xs text-ink-4">
                                 {item.completedServices}/{item.totalServices}
                               </span>
                             </div>
@@ -299,12 +315,12 @@ export function EventListView() {
                 </Table>
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-rule px-4 py-3">
-                    <span className="text-[12px] text-ink-4">
+                    <span className="text-xs text-ink-4">
                       Page {page + 1} of {totalPages}
                     </span>
                     <div className="flex gap-2">
                       <button
-                        className="inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-[5px] text-[12px] font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-[5px] text-xs font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
                         disabled={page <= 0}
                         onClick={() => setPage((p) => p - 1)}
                         type="button"
@@ -312,7 +328,7 @@ export function EventListView() {
                         <Icon name="ChevronLeft" size={12} /> Previous
                       </button>
                       <button
-                        className="inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-[5px] text-[12px] font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-[5px] text-xs font-medium bg-eo-card border border-rule text-ink-4 hover:border-ink-4 hover:text-ink transition-[background,border-color] duration-160 disabled:opacity-40 disabled:cursor-not-allowed"
                         disabled={page >= totalPages - 1}
                         onClick={() => setPage((p) => p + 1)}
                         type="button"

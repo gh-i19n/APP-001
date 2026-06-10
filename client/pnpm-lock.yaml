@@ -564,6 +564,9 @@ importers:
       dhtmlx-gantt:
         specifier: ^9.1.4
         version: 9.1.4
+      driver.js:
+        specifier: ^1.4.0
+        version: 1.4.0
       embla-carousel-autoplay:
         specifier: ^8.6.0
         version: 8.6.0(embla-carousel@8.6.0)
@@ -6308,6 +6311,12 @@ packages:
         integrity: sha512-7GO6HghkA5fYG9TYnNxi14/7K9f5occMlp3zXAuSxn7CKCxt9xbNWG7yF8hTCSUchlfWSe3uLmlPfigevRItzQ==,
       }
     engines: { node: ">=12" }
+
+  driver.js@1.4.0:
+    resolution:
+      {
+        integrity: sha512-Gm64jm6PmcU+si21sQhBrTAM1JvUrR0QhNmjkprNLxohOBzul9+pNHXgQaT9lW84gwg9GMLB3NZGuGolsz5uew==,
+      }
 
   dunder-proto@1.0.1:
     resolution:
@@ -13892,6 +13901,8 @@ snapshots:
       is-obj: 2.0.0
 
   dotenv@16.0.3: {}
+
+  driver.js@1.4.0: {}
 
   dunder-proto@1.0.1:
     dependencies:

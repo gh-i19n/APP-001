@@ -9,10 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@eventorch/ui/components/select";
-import {Icon} from "@eventorch/ui/lib/icons/icon";
-import {useState} from "react";
-import {useAddOrganizationMemberMutation} from "../hooks/use-planner-event";
-import {type OrganizationMember} from "../types/orchestration";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useState } from "react";
+import { useAddOrganizationMemberMutation } from "../hooks/use-planner-event";
+import { type OrganizationMember } from "../types/orchestration";
 
 const PLANNER_ROLES = [
   "Lead planner",
@@ -40,9 +40,15 @@ export interface PlanningTeamPickerProps {
   readonly onChange: (team: PlanningTeamMember[]) => void;
 }
 
-export function PlanningTeamPicker({members, value, onChange}: PlanningTeamPickerProps) {
+export function PlanningTeamPicker({
+  members,
+  value,
+  onChange,
+}: PlanningTeamPickerProps) {
   const [selectedUserId, setSelectedUserId] = useState("");
-  const [selectedRole, setSelectedRole] = useState<string>("Planning coordinator");
+  const [selectedRole, setSelectedRole] = useState<string>(
+    "Planning coordinator",
+  );
   const [newFirstName, setNewFirstName] = useState("");
   const [newLastName, setNewLastName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -100,7 +106,7 @@ export function PlanningTeamPicker({members, value, onChange}: PlanningTeamPicke
           variant="outline"
           className={``}
         >
-          <Icon name="Plus" size={14}/>
+          <Icon name="Plus" size={14} />
           Add
         </Button>
       </div>
@@ -108,7 +114,7 @@ export function PlanningTeamPicker({members, value, onChange}: PlanningTeamPicke
         <div className="col-span-1">
           <Select onValueChange={setSelectedUserId} value={selectedUserId}>
             <SelectTrigger className={`w-full h-12! shadow-none`}>
-              <SelectValue placeholder="Select a team member"/>
+              <SelectValue placeholder="Select a team member" />
             </SelectTrigger>
             <SelectContent>
               {members
@@ -124,7 +130,7 @@ export function PlanningTeamPicker({members, value, onChange}: PlanningTeamPicke
         <div className="col-span-1">
           <Select onValueChange={setSelectedRole} value={selectedRole}>
             <SelectTrigger className={`w-full h-12! shadow-none`}>
-              <SelectValue/>
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PLANNER_ROLES.map((role) => (
@@ -160,7 +166,12 @@ export function PlanningTeamPicker({members, value, onChange}: PlanningTeamPicke
       </div>
       <div className="flex justify-end">
         <Button
-          disabled={!newFirstName || !newLastName || !newEmail || addMemberMutation.isPending}
+          disabled={
+            !newFirstName ||
+            !newLastName ||
+            !newEmail ||
+            addMemberMutation.isPending
+          }
           onClick={handleAddNew}
           size="sm"
           type="button"
@@ -174,25 +185,27 @@ export function PlanningTeamPicker({members, value, onChange}: PlanningTeamPicke
         <div className="flex flex-wrap gap-1.5">
           {value.map((member) => (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-[13px]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-xs"
               key={member.userId}
             >
               <span className="font-medium text-ink">
                 {member.firstName} {member.lastName}
               </span>
-              <span className="text-ink-4 text-[12px]">{member.role}</span>
+              <span className="text-ink-4 text-xs">{member.role}</span>
               <button
                 className="ml-0.5 grid size-4 place-items-center rounded-full text-ink-4 hover:bg-rule hover:text-ink transition-colors"
                 onClick={() => removeMember(member.userId)}
                 type="button"
               >
-                <Icon name="CloseCircle" size={10}/>
+                <Icon name="CloseCircle" size={10} />
               </button>
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-ink-4 text-[13px]">No planning team members added yet.</p>
+        <p className="text-ink-4 text-xs">
+          No planning team members added yet.
+        </p>
       )}
     </div>
   );

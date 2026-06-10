@@ -1,16 +1,19 @@
-'use client';
+"use client";
 
-import { getApiErrorMessage } from '@/lib/tools/api-error-message';
-import { useParams } from 'next/navigation';
-import { useState } from 'react';
-import { ResolutionEngine, type OpenItem } from '../../planning/open-items-panel';
-import type { ResolvableOpenItem } from '../../planning/resolution-engine-types';
-import type { WorkstreamOption } from '../../planning/service-edit-form';
-import { ConvertOpenItemToConstraintModal } from '../../planning/convert-open-item-to-constraint-modal';
-import { ConvertOpenItemToRiskModal } from '../../planning/convert-open-item-to-risk-modal';
-import { ConvertOpenItemToServiceModal } from '../../planning/convert-open-item-to-service-modal';
-import { WorkstreamServicesModal } from './workstream-services-modal';
-import { CreateServiceModal } from './create-service-modal';
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import {
+  ResolutionEngine,
+  type OpenItem,
+} from "../../planning/open-items-panel";
+import type { ResolvableOpenItem } from "../../planning/resolution-engine-types";
+import type { WorkstreamOption } from "../../planning/service-edit-form";
+import { ConvertOpenItemToConstraintModal } from "../../planning/convert-open-item-to-constraint-modal";
+import { ConvertOpenItemToRiskModal } from "../../planning/convert-open-item-to-risk-modal";
+import { ConvertOpenItemToServiceModal } from "../../planning/convert-open-item-to-service-modal";
+import { WorkstreamServicesModal } from "./workstream-services-modal";
+import { CreateServiceModal } from "./create-service-modal";
 import {
   useAddCatalogServiceMutation,
   useAssignPlanningIssueMutation,
@@ -25,35 +28,42 @@ import {
   useRemoveCatalogServiceMutation,
   useResolvePlanningIssueMutation,
   useWorkstreamCatalog,
-} from '../../../hooks/use-corporate-plan';
-import { useOrganizationMembers } from '../../../hooks/use-planner-event';
-import { buildPlanningIssueAnswer, isApprovedPlanStatus } from '../plan-dashboard-helpers';
-import { BigIdeaSidebarCard } from '../../planning/big-idea-section';
-import type { EventorchData } from './design-types';
+} from "../../../hooks/use-corporate-plan";
+import { useOrganizationMembers } from "../../../hooks/use-planner-event";
+import {
+  buildPlanningIssueAnswer,
+  isApprovedPlanStatus,
+} from "../plan-dashboard-helpers";
+import { BigIdeaSidebarCard } from "../../planning/big-idea-section";
+import type { EventorchData } from "./design-types";
 
-const ISSUE_SEVERITIES: ReadonlySet<OpenItem['severity']> = new Set([
-  'LOW',
-  'MEDIUM',
-  'HIGH',
-  'CRITICAL',
+const ISSUE_SEVERITIES: ReadonlySet<OpenItem["severity"]> = new Set([
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
 ]);
 
-function toIssueSeverity(severity: string): OpenItem['severity'] {
-  const upper = severity.toUpperCase() as OpenItem['severity'];
-  return ISSUE_SEVERITIES.has(upper) ? upper : 'MEDIUM';
+function toIssueSeverity(severity: string): OpenItem["severity"] {
+  const upper = severity.toUpperCase() as OpenItem["severity"];
+  return ISSUE_SEVERITIES.has(upper) ? upper : "MEDIUM";
 }
 
 function MiniCalendar() {
   const today = new Date();
-  const month = today.toLocaleString('en-US', { month: 'short' });
+  const month = today.toLocaleString("en-US", { month: "short" });
   const day = today.getDate();
-  const dayName = today.toLocaleString('en-US', { weekday: 'long' });
+  const dayName = today.toLocaleString("en-US", { weekday: "long" });
 
   return (
     <div className="bg-eo-card border border-rule rounded-lg overflow-hidden shadow-sh-1">
       <div className="bg-accent text-paper text-center py-2.5">
-        <div className="text-xs font-semibold uppercase tracking-widest">{month}</div>
-        <div className="mt-1 font-serif text-4xl font-medium leading-none">{day}</div>
+        <div className="text-xs font-semibold uppercase tracking-widest">
+          {month}
+        </div>
+        <div className="mt-1 font-serif text-4xl font-medium leading-none">
+          {day}
+        </div>
       </div>
       <div className="py-2 text-center">
         <div className="text-xs text-ink-4 font-medium">{dayName}</div>
@@ -64,52 +74,73 @@ function MiniCalendar() {
 
 function OpenItemsContent() {
   const params = useParams<{ readonly eventId?: string }>();
-  const eventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
-  const approved = isApprovedPlanStatus(snapshotQuery.data?.overview.status ?? '');
+  const approved = isApprovedPlanStatus(
+    snapshotQuery.data?.overview.status ?? "",
+  );
 
   const issuesQuery = usePlanningIssues(eventId);
   const resolveIssue = useResolvePlanningIssueMutation(eventId);
   const escalateIssue = useEscalatePlanningIssueMutation(eventId);
   const assignIssue = useAssignPlanningIssueMutation(eventId);
   const convertOpenItem = useConvertOpenItemToServiceMutation(planId, eventId);
-  const convertToConstraint = useConvertOpenItemToConstraintMutation(planId, eventId);
+  const convertToConstraint = useConvertOpenItemToConstraintMutation(
+    planId,
+    eventId,
+  );
   const convertToRisk = useConvertOpenItemToRiskMutation(planId, eventId);
   const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
   const conversionsQuery = useOpenItemServiceConversions(planId);
   const membersQuery = useOrganizationMembers();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [createDefaultWorkstream, setCreateDefaultWorkstream] = useState<string | null>(null);
-  const [catalogTarget, setCatalogTarget] = useState<{ readonly slug: string; readonly name: string } | null>(null);
+  const [createDefaultWorkstream, setCreateDefaultWorkstream] = useState<
+    string | null
+  >(null);
+  const [catalogTarget, setCatalogTarget] = useState<{
+    readonly slug: string;
+    readonly name: string;
+  } | null>(null);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
-  const [conversionItem, setConversionItem] = useState<ResolvableOpenItem | null>(null);
-  const [constraintItem, setConstraintItem] = useState<ResolvableOpenItem | null>(null);
+  const [conversionItem, setConversionItem] =
+    useState<ResolvableOpenItem | null>(null);
+  const [constraintItem, setConstraintItem] =
+    useState<ResolvableOpenItem | null>(null);
   const [riskItem, setRiskItem] = useState<ResolvableOpenItem | null>(null);
 
   const catalogQuery = useWorkstreamCatalog(
     catalogTarget ? planId : undefined,
     catalogTarget?.slug ?? undefined,
   );
-  const addCatalogService = useAddCatalogServiceMutation(planId, catalogTarget?.slug, eventId);
-  const removeCatalogService = useRemoveCatalogServiceMutation(planId, catalogTarget?.slug, eventId);
+  const addCatalogService = useAddCatalogServiceMutation(
+    planId,
+    catalogTarget?.slug,
+    eventId,
+  );
+  const removeCatalogService = useRemoveCatalogServiceMutation(
+    planId,
+    catalogTarget?.slug,
+    eventId,
+  );
   const conversionError = convertOpenItem.error
     ? getApiErrorMessage(
         convertOpenItem.error,
-        'This requirement could not be added. Check the selected service and requirement text, then try again.',
+        "This requirement could not be added. Check the selected service and requirement text, then try again.",
       )
     : null;
   const constraintError = convertToConstraint.error
     ? getApiErrorMessage(
         convertToConstraint.error,
-        'This constraint could not be added. Check the selected service and description, then try again.',
+        "This constraint could not be added. Check the selected service and description, then try again.",
       )
     : null;
   const riskError = convertToRisk.error
     ? getApiErrorMessage(
         convertToRisk.error,
-        'This risk could not be added. Check the description and try again.',
+        "This risk could not be added. Check the description and try again.",
       )
     : null;
   const conversionsBySource = new Map(
@@ -142,38 +173,48 @@ function OpenItemsContent() {
   }
 
   const openItems: OpenItem[] = [
-    ...(issuesQuery.data ?? []).map((issue): OpenItem => ({
-      ...(() => {
-        const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
-        const isConstraint = conversion?.targetType === 'CONSTRAINT';
-        const isRisk = conversion?.targetType === 'RISK';
-        return {
-          convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-          convertedServiceName: isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
-          convertedTargetType: conversion?.targetType ?? null,
-          convertedConstraintServiceName: isConstraint ? (conversion?.serviceName ?? null) : null,
-          convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
-          convertedRiskDescription: isRisk ? (conversion?.riskDescription ?? null) : null,
-        };
-      })(),
-      kind: 'issue',
-      id: issue.id,
-      label: issue.question,
-      reason: issue.reason,
-      severity: toIssueSeverity(issue.severity),
-      status: issue.status,
-      source: issue.source,
-      readinessWeight: issue.readinessWeight,
-      answerJson: issue.answerJson,
-      resolvedAt: issue.resolvedAt,
-      answerSchemaJson: issue.answerSchemaJson,
-      assignedTo: issue.assignedTo,
-      dueDate: issue.dueDate ?? null,
-      overdue: issue.overdue ?? false,
-    })),
+    ...(issuesQuery.data ?? []).map(
+      (issue): OpenItem => ({
+        ...(() => {
+          const conversion = conversionsBySource.get(
+            `PLANNING_ISSUE:${issue.id}`,
+          );
+          const isConstraint = conversion?.targetType === "CONSTRAINT";
+          const isRisk = conversion?.targetType === "RISK";
+          return {
+            convertedServiceRequirementId:
+              conversion?.serviceRequirementId ?? null,
+            convertedServiceName:
+              isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
+            convertedTargetType: conversion?.targetType ?? null,
+            convertedConstraintServiceName: isConstraint
+              ? (conversion?.serviceName ?? null)
+              : null,
+            convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
+            convertedRiskDescription: isRisk
+              ? (conversion?.riskDescription ?? null)
+              : null,
+          };
+        })(),
+        kind: "issue",
+        id: issue.id,
+        label: issue.question,
+        reason: issue.reason,
+        severity: toIssueSeverity(issue.severity),
+        status: issue.status,
+        source: issue.source,
+        readinessWeight: issue.readinessWeight,
+        answerJson: issue.answerJson,
+        resolvedAt: issue.resolvedAt,
+        answerSchemaJson: issue.answerSchemaJson,
+        assignedTo: issue.assignedTo,
+        dueDate: issue.dueDate ?? null,
+        overdue: issue.overdue ?? false,
+      }),
+    ),
   ].sort((a, b) => {
-    const aOverdue = 'overdue' in a && a.overdue ? 1 : 0;
-    const bOverdue = 'overdue' in b && b.overdue ? 1 : 0;
+    const aOverdue = "overdue" in a && a.overdue ? 1 : 0;
+    const bOverdue = "overdue" in b && b.overdue ? 1 : 0;
     return bOverdue - aOverdue;
   });
 
@@ -181,23 +222,25 @@ function OpenItemsContent() {
     ...openItems,
     ...workstreams
       .filter((workstream) => workstream.serviceIds.length === 0)
-      .map((workstream): OpenItem => ({
-        kind: 'empty-workstream',
-        id: `ws-${workstream.id}`,
-        label: `Workstream "${workstream.name}" has no scoped services`,
-        severity: 'LOW',
-        status: 'OPEN',
-        source: 'SYSTEM_RULE',
-        readinessWeight: 3,
-        workstreamId: workstream.code ?? workstream.id,
-      })),
+      .map(
+        (workstream): OpenItem => ({
+          kind: "empty-workstream",
+          id: `ws-${workstream.id}`,
+          label: `Workstream "${workstream.name}" has no scoped services`,
+          severity: "LOW",
+          status: "OPEN",
+          source: "SYSTEM_RULE",
+          readinessWeight: 3,
+          workstreamId: workstream.code ?? workstream.id,
+        }),
+      ),
   ];
 
   return (
     <div className="flex flex-col gap-3">
       <ResolutionEngine
         items={allItems}
-        clientContactsJson={snapshotQuery.data?.overview.clientContactsJson}
+        clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
         internalAssignees={membersQuery.data ?? []}
         saving={
           resolveIssue.isPending ||
@@ -213,8 +256,13 @@ function OpenItemsContent() {
           })
         }
         onAddService={(input) => {
-          const ws = workstreams.find((w) => (w.code ?? w.id) === input.workstreamId);
-          setCatalogTarget({ slug: input.workstreamId, name: ws?.name ?? 'Add services' });
+          const ws = workstreams.find(
+            (w) => (w.code ?? w.id) === input.workstreamId,
+          );
+          setCatalogTarget({
+            slug: input.workstreamId,
+            name: ws?.name ?? "Add services",
+          });
         }}
         onEscalateIssue={(input) =>
           escalateIssue.mutateAsync({
@@ -291,8 +339,10 @@ function OpenItemsContent() {
       />
       <WorkstreamServicesModal
         open={catalogTarget !== null}
-        onOpenChange={(open) => { if (!open) setCatalogTarget(null); }}
-        workstreamName={catalogTarget?.name ?? ''}
+        onOpenChange={(open) => {
+          if (!open) setCatalogTarget(null);
+        }}
+        workstreamName={catalogTarget?.name ?? ""}
         services={catalogQuery.data?.services ?? []}
         isLoading={catalogQuery.isLoading}
         togglingSlug={togglingSlug}
@@ -323,7 +373,7 @@ export function PlanOpenItemsRail({ data }: { readonly data: EventorchData }) {
         <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
           {data.event.daysToGo !== null
             ? `${data.event.daysToGo} days to go`
-            : data.event.dates?.split(' - ')[0] ?? 'Dates pending'}
+            : (data.event.dates?.split(" - ")[0] ?? "Dates pending")}
         </div>
       </section>
 

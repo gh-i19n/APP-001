@@ -61,9 +61,11 @@ export {
   MapPin,
   Send,
   ArrowRight,
+  Users,
   Star,
   FileCheck,
   ClipboardList,
   MailOpen,
   Briefcase,
+  Shield,
 } from "lucide-react";

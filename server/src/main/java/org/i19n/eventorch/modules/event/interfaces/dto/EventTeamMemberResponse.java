@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
+import org.i19n.eventorch.modules.event.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.domain.enums.TeamMemberLayer;
 import org.i19n.eventorch.modules.event.domain.planning.EventTeamMember;
@@ -15,6 +16,7 @@ public record EventTeamMemberResponse(
     String role,
     OrgType orgType,
     TeamMemberLayer layer,
+    EventRole eventRole,
     String initials
 ) {
     public static EventTeamMemberResponse from(EventTeamMember m) {
@@ -27,6 +29,7 @@ public record EventTeamMemberResponse(
             m.getRole(),
             m.getOrgType(),
             m.getLayer(),
+            m.getEventRole() != null ? m.getEventRole() : EventRole.COLLABORATOR,
             initials(m.getName())
         );
     }

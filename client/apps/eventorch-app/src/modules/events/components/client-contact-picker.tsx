@@ -33,7 +33,10 @@ export interface ClientContactPickerProps {
   readonly onChange: (contacts: ClientContact[]) => void;
 }
 
-export function ClientContactPicker({ value, onChange }: ClientContactPickerProps) {
+export function ClientContactPicker({
+  value,
+  onChange,
+}: ClientContactPickerProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("Read-only observer");
@@ -50,7 +53,11 @@ export function ClientContactPicker({ value, onChange }: ClientContactPickerProp
       setError("Enter a valid email address.");
       return;
     }
-    if (value.some((contact) => contact.email.trim().toLowerCase() === normalizedEmail)) {
+    if (
+      value.some(
+        (contact) => contact.email.trim().toLowerCase() === normalizedEmail,
+      )
+    ) {
       setError("This client contact has already been added.");
       return;
     }
@@ -128,17 +135,17 @@ export function ClientContactPicker({ value, onChange }: ClientContactPickerProp
         </Button>
       </div>
 
-      {error ? <p className="text-[12px] text-danger m-0">{error}</p> : null}
+      {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
 
       {value.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {value.map((contact, index) => (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-[13px]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-xs"
               key={contact.email}
             >
               <span className="font-medium text-ink">{contact.name}</span>
-              <span className="text-ink-4 text-[12px]">{contact.role}</span>
+              <span className="text-ink-4 text-xs">{contact.role}</span>
               <button
                 className="ml-0.5 grid size-4 place-items-center rounded-full text-ink-4 hover:bg-rule hover:text-ink transition-colors"
                 onClick={() => removeContact(index)}
@@ -150,7 +157,7 @@ export function ClientContactPicker({ value, onChange }: ClientContactPickerProp
           ))}
         </div>
       ) : (
-        <p className="text-ink-4 text-[13px]">No client contacts added yet.</p>
+        <p className="text-ink-4 text-xs">No client contacts added yet.</p>
       )}
     </div>
   );

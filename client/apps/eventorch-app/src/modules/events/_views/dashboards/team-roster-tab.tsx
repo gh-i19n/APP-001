@@ -27,6 +27,7 @@ import { Input } from "@eventorch/ui/components/input";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type {
   AddTeamMemberPayload,
+  EventRole,
   EventTeamMemberResponse,
   OrgType,
   TeamMemberLayer,
@@ -37,6 +38,12 @@ import {
   useRemoveTeamMemberMutation,
   useUpdateTeamMemberMutation,
 } from "../../hooks/use-planner-event";
+import { InviteTeamModal } from "@/modules/invitations/components/invite-team-modal";
+import {
+  useEventWorkspaceInvitations,
+  useRevokeWorkspaceInviteMutation,
+} from "@/modules/invitations/services/workspace-invitation.service";
+import type { WorkspaceInvitationDetails } from "@/modules/invitations/services/workspace-invitation.service";
 
 const LAYER_LABELS: Record<TeamMemberLayer, string> = {
   GOVERNANCE: "Governance",
@@ -57,6 +64,20 @@ const ORG_TYPE_LABELS: Record<OrgType, string> = {
   FREELANCER: "Freelancer",
 };
 
+const EVENT_ROLE_LABELS: Record<EventRole, string> = {
+  LEAD_PLANNER: "Lead Planner",
+  WORKSTREAM_LEAD: "Workstream Lead",
+  SERVICE_OWNER: "Service Owner",
+  COLLABORATOR: "Collaborator",
+};
+
+const EVENT_ROLES: EventRole[] = [
+  "LEAD_PLANNER",
+  "WORKSTREAM_LEAD",
+  "SERVICE_OWNER",
+  "COLLABORATOR",
+];
+
 const ORG_TYPES: OrgType[] = ["INTERNAL", "AGENCY", "VENDOR", "FREELANCER"];
 const LAYERS: TeamMemberLayer[] = ["GOVERNANCE", "PLANNING", "DELIVERY"];
 
@@ -66,6 +87,7 @@ interface MemberFormValues {
   role: string;
   orgType: OrgType;
   layer: TeamMemberLayer;
+  eventRole: EventRole;
 }
 
 const EMPTY_FORM: MemberFormValues = {
@@ -74,6 +96,7 @@ const EMPTY_FORM: MemberFormValues = {
   role: "",
   orgType: "INTERNAL",
   layer: "PLANNING",
+  eventRole: "COLLABORATOR",
 };
 
 function MemberDialog({
@@ -184,6 +207,26 @@ function MemberDialog({
               </Select>
             </div>
           </div>
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              Access role
+            </label>
+            <Select
+              value={values.eventRole}
+              onValueChange={(v) => set({ eventRole: v as EventRole })}
+            >
+              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EVENT_ROLES.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {EVENT_ROLE_LABELS[r]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <DialogFooter className="gap-2">
@@ -236,6 +279,9 @@ function MemberRow({
           ) : null}
         </div>
         <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
+          {EVENT_ROLE_LABELS[member.eventRole]}
+        </span>
+        <span className="text-xs text-ink-5 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
           {ORG_TYPE_LABELS[member.orgType]}
         </span>
         <DropdownMenu>
@@ -275,6 +321,7 @@ function MemberRow({
           role: member.role ?? "",
           orgType: member.orgType,
           layer: member.layer,
+          eventRole: member.eventRole,
         }}
         saving={update.isPending}
         onSave={(values) => {
@@ -286,6 +333,7 @@ function MemberRow({
               role: values.role || null,
               orgType: values.orgType,
               layer: values.layer,
+              eventRole: values.eventRole,
             },
             { onSuccess: () => setEditing(false) },
           );
@@ -295,9 +343,78 @@ function MemberRow({
   );
 }
 
+function isPendingExpired(inv: WorkspaceInvitationDetails): boolean {
+  return new Date(inv.expiresAt) < new Date();
+}
+
+function PendingInvitationRow({
+  invitation,
+  eventId,
+}: {
+  readonly invitation: WorkspaceInvitationDetails;
+  readonly eventId: string;
+}) {
+  const revoke = useRevokeWorkspaceInviteMutation(eventId);
+  const expired = isPendingExpired(invitation);
+  const initials = (invitation.displayName ?? invitation.email)
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div className="flex items-center gap-3 py-2.5 px-4 hover:bg-paper transition-colors group">
+      <span className="grid place-items-center w-8 h-8 rounded-full bg-paper-2 border border-rule text-ink-4 text-xs font-semibold shrink-0">
+        {initials}
+      </span>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-ink truncate">
+          {invitation.displayName ?? invitation.email}
+        </div>
+        {invitation.displayName ? (
+          <div className="text-xs text-ink-4 truncate">{invitation.email}</div>
+        ) : null}
+      </div>
+      <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
+        {EVENT_ROLE_LABELS[invitation.eventRole]}
+      </span>
+      {expired ? (
+        <span className="text-xs text-ink-5 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
+          Expired
+        </span>
+      ) : (
+        <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 shrink-0">
+          Pending
+        </span>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Invitation actions"
+            className="grid place-items-center w-7 h-7 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors opacity-0 group-hover:opacity-100"
+          >
+            <Icon name="MoreHorizontal" size={15} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive"
+            disabled={revoke.isPending}
+            onClick={() => revoke.mutate(invitation.id)}
+          >
+            {revoke.isPending ? "Revoking…" : "Revoke invite"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const { data: members = [], isLoading } = useEventTeamMembers(eventId);
+  const { data: pendingInvitations = [] } =
+    useEventWorkspaceInvitations(eventId);
   const [addOpen, setAddOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const add = useAddTeamMemberMutation(eventId);
 
   return (
@@ -307,6 +424,15 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           Team members assigned to this event. Planning layer members can be set
           as workstream leads and service owners.
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          data-tour="invite-team"
+          onClick={() => setInviteOpen(true)}
+        >
+          <Icon name="Send" size={14} className="mr-1.5" />
+          Invite
+        </Button>
         <Button
           type="button"
           variant="primaryOutline"
@@ -354,6 +480,33 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
         </div>
       )}
 
+      {pendingInvitations.length > 0 ? (
+        <div className="mt-6">
+          <div className="mb-2">
+            <div className="text-xs font-semibold text-ink uppercase tracking-widest flex items-center gap-2">
+              <Icon name="Users" size={13} className="text-ink-4" />
+              Pending invitations
+              <span className="font-normal text-ink-5">
+                ({pendingInvitations.length})
+              </span>
+            </div>
+            <div className="text-xs text-ink-4">
+              Awaiting acceptance — invited members will appear in the team
+              roster once they join.
+            </div>
+          </div>
+          <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
+            {pendingInvitations.map((inv) => (
+              <PendingInvitationRow
+                key={inv.id}
+                invitation={inv}
+                eventId={eventId}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <MemberDialog
         open={addOpen}
         onOpenChange={(open) => {
@@ -368,9 +521,16 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
             role: values.role || null,
             orgType: values.orgType,
             layer: values.layer,
+            eventRole: values.eventRole,
           };
           add.mutate(payload, { onSuccess: () => setAddOpen(false) });
         }}
+      />
+
+      <InviteTeamModal
+        eventId={eventId}
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
       />
     </div>
   );

@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.domain.enums.TeamMemberLayer;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
@@ -30,7 +31,7 @@ public class EventTeamMemberService {
 
     @Transactional
     public EventTeamMember add(UUID eventId, String name, String email, String role,
-                               OrgType orgType, TeamMemberLayer layer, UUID userId) {
+                               OrgType orgType, TeamMemberLayer layer, UUID userId, EventRole eventRole) {
         assertEventAccess(eventId);
         EventTeamMember member = new EventTeamMember();
         member.setId(UUID.randomUUID());
@@ -41,12 +42,13 @@ public class EventTeamMemberService {
         member.setRole(role);
         member.setOrgType(orgType != null ? orgType : OrgType.INTERNAL);
         member.setLayer(layer != null ? layer : TeamMemberLayer.PLANNING);
+        member.setEventRole(eventRole != null ? eventRole : EventRole.COLLABORATOR);
         return teamMemberRepository.save(member);
     }
 
     @Transactional
     public EventTeamMember update(UUID eventId, UUID memberId, String name, String email,
-                                  String role, OrgType orgType, TeamMemberLayer layer, UUID userId) {
+                                  String role, OrgType orgType, TeamMemberLayer layer, UUID userId, EventRole eventRole) {
         EventTeamMember member = teamMemberRepository.findByIdAndEventId(memberId, eventId)
             .orElseThrow(() -> new IllegalArgumentException("Team member not found: " + memberId));
         if (name != null) member.setName(name);
@@ -55,6 +57,7 @@ public class EventTeamMemberService {
         if (orgType != null) member.setOrgType(orgType);
         if (layer != null) member.setLayer(layer);
         if (userId != null) member.setUserId(userId);
+        if (eventRole != null) member.setEventRole(eventRole);
         return teamMemberRepository.save(member);
     }
 

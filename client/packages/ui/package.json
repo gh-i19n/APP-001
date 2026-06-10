@@ -80,6 +80,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "dhtmlx-gantt": "^9.1.4",
+    "driver.js": "^1.4.0",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "iconsax-react": "^0.0.8",

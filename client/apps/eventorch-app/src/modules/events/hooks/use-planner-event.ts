@@ -126,6 +126,29 @@ export function useAddOrganizationMemberMutation() {
   );
 }
 
+export function useUpdateOrgMemberMutation() {
+  return useServiceMutation(
+    (service, payload: { memberId: string; role: string }) =>
+      service.updateOrganizationMember(payload.memberId, payload.role),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
+
+export function useRemoveOrgMemberMutation() {
+  return useServiceMutation(
+    (service, memberId: string) => service.removeOrganizationMember(memberId),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
+
 export function useEventTeamMembers(eventId: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.teamMembers(eventId),

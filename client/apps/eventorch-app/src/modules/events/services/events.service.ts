@@ -127,6 +127,21 @@ export class EventsService {
     );
   }
 
+  async updateOrganizationMember(
+    memberId: string,
+    role: string,
+  ): Promise<OrganizationMember> {
+    const response = await this.http.patch<ApiResponse<OrganizationMember>>(
+      `/api/v1/organization/members/${memberId}`,
+      { role },
+    );
+    return unwrapApiResponse(response?.data, "Failed to update member.");
+  }
+
+  async removeOrganizationMember(memberId: string): Promise<void> {
+    await this.http.delete(`/api/v1/organization/members/${memberId}`);
+  }
+
   async changeEventStatus({
     eventId,
     newStatus,

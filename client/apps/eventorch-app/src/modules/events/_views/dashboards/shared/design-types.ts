@@ -1,7 +1,12 @@
 import type { Schedule } from "../../planning/scheduling-engine";
 import type { TeamMemberRef } from "../../../types/corporate-planning";
 
-export type EventorchSectionId = "brief" | "blueprint" | "risks" | "war-room";
+export type EventorchSectionId =
+  | "brief"
+  | "blueprint"
+  | "risks"
+  | "war-room"
+  | "team";
 
 export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";
 

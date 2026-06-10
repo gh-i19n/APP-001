@@ -1,10 +1,12 @@
-export type ResolutionQueueStatus = 'ALL' | 'OPEN' | 'RESOLVED';
+import type { ClientContact } from "../../types/corporate-planning";
+
+export type ResolutionQueueStatus = "ALL" | "OPEN" | "RESOLVED";
 
 interface OpenItemBase {
   readonly id: string;
   readonly label: string;
   readonly reason?: string | null;
-  readonly severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  readonly severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   readonly status?: string;
   readonly source?: string;
   readonly readinessWeight?: number;
@@ -13,7 +15,11 @@ interface OpenItemBase {
   readonly assignedTo?: string | null;
   readonly convertedServiceRequirementId?: string | null;
   readonly convertedServiceName?: string | null;
-  readonly convertedTargetType?: 'SERVICE_REQUIREMENT' | 'CONSTRAINT' | 'RISK' | null;
+  readonly convertedTargetType?:
+    | "SERVICE_REQUIREMENT"
+    | "CONSTRAINT"
+    | "RISK"
+    | null;
   readonly convertedConstraintServiceName?: string | null;
   readonly convertedRiskId?: string | null;
   readonly convertedRiskDescription?: string | null;
@@ -30,23 +36,23 @@ export interface InternalAssignee {
 
 export type OpenItem =
   | (OpenItemBase & {
-      readonly kind: 'issue';
+      readonly kind: "issue";
       readonly answerSchemaJson?: string | null;
     })
   | (OpenItemBase & {
-      readonly kind: 'empty-workstream';
+      readonly kind: "empty-workstream";
       readonly workstreamId: string;
     });
 
 export type ResolvableOpenItem = Exclude<
   OpenItem,
-  { readonly kind: 'empty-workstream' }
+  { readonly kind: "empty-workstream" }
 >;
 
 export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
-  readonly clientContactsJson?: string | null;
+  readonly clientContacts?: ReadonlyArray<ClientContact>;
   readonly internalAssignees?: readonly InternalAssignee[];
   readonly onResolveIssue: (input: {
     issueId: string;
@@ -55,22 +61,25 @@ export interface ResolutionEngineProps {
   readonly onAddService: (input: { workstreamId: string }) => void;
   readonly onEscalateIssue?: (input: {
     issueId: string;
-    kind: 'issue';
+    kind: "issue";
     clientEmail: string;
     clientName: string;
     answerSchemaJson?: string | null;
   }) => void | Promise<unknown>;
   readonly onAssignIssue?: (input: {
     issueId: string;
-    kind: 'issue';
+    kind: "issue";
     assigneeId: string | null;
   }) => void | Promise<unknown>;
   readonly onConvertToService?: (item: ResolvableOpenItem) => void;
   readonly onConvertToConstraint?: (item: ResolvableOpenItem) => void;
   readonly onConvertToRisk?: (item: ResolvableOpenItem) => void;
-  readonly onSetDueDate?: (input: { issueId: string; dueDate: string | null }) => void | Promise<unknown>;
+  readonly onSetDueDate?: (input: {
+    issueId: string;
+    dueDate: string | null;
+  }) => void | Promise<unknown>;
 }
 
 export function isResolvedItem(item: OpenItem): boolean {
-  return !['OPEN', 'REOPENED', 'ESCALATED'].includes(item.status ?? 'OPEN');
+  return !["OPEN", "REOPENED", "ESCALATED"].includes(item.status ?? "OPEN");
 }

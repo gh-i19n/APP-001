@@ -15,7 +15,10 @@ public record RegistrationResponse(
         UUID id,
         String email,
         String firstName,
-        String lastName
+        String lastName,
+        String role,
+        boolean onboardingCompleted,
+        String userType
     ) {
     }
 
@@ -24,7 +27,7 @@ public record RegistrationResponse(
         String accessToken,
         String refreshToken,
         long expiresIn
-                                           ) {
+    ) {
         return new RegistrationResponse(
             accessToken,
             refreshToken,
@@ -33,7 +36,10 @@ public record RegistrationResponse(
                 user.getId(),
                 user.getEmail(),
                 user.getFirstName(),
-                user.getLastName()
+                user.getLastName(),
+                user.getRole(),
+                user.isOnboardingCompleted(),
+                user.getUserType()
             )
         );
     }

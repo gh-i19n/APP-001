@@ -1,8 +1,89 @@
 # Current Feature Context
 
 **Feature Name**: Planning Phase — PRD Implementation
-**Status**: In Progress — Team dimension (ADR-012)
+**Status**: In Progress — Team dimension + Onboarding flow complete
 **PRD**: `docs/architecture/planning-phase-prd.md`
+
+## Last Completed — Collaborators Page + Client Contacts Migration (2026-06-10) ✅
+
+Moved all people-management workflows out of the event creation/edit form and into dedicated pages. Made client contacts a structured entity.
+
+**Backend (new files):**
+- `V69__event_client_contacts.sql` — `eventorch.event_client_contacts` table with `event_id` FK
+- `EventClientContact.java` — domain entity
+- `EventClientContactRepository.java` — JPA repo
+- `EventClientContactService.java` — list/add/update/remove with tenant guard
+- `ClientContactResponse.java`, `CreateClientContactRequest.java`, `UpdateClientContactRequest.java` — DTOs
+- `EventClientContactController.java` — CRUD at `/api/v1/events/{eventId}/client-contacts`
+
+**Backend (modified):**
+- `OrganizationController.java` — `MemberDto` gains `role`; new `PATCH /members/{id}` (change org role) and `DELETE /members/{id}` (remove member) endpoints
+
+**Frontend (new files):**
+- `event-client-contact.service.ts` — service + hooks for structured client contacts
+- `client-contacts-tab.tsx` — event dashboard tab for client contacts
+- `team-clients-view.tsx` — `EventTeamAndClientsView`: DesignShell page with Planning team + Client contacts tabs
+- `app/.../planning/team/page.tsx` — route: `/events/:id/planning/team`
+- `collaborators-view.tsx` — `CollaboratorsView`: org-level workspace member management (list, change role, remove)
+- `app/.../collaborators/page.tsx` — route: `/collaborators`
+- `app/.../settings/roles/page.tsx` — route: `/settings/roles` (stub)
+
+**Frontend (modified):**
+- `query-keys.ts` — added `corporate.clientContacts`, `organizations.members`
+- `orchestration.ts` — `OrganizationMember` gains `role`
+- `events.service.ts` — added `updateOrganizationMember`, `removeOrganizationMember`
+- `use-planner-event.ts` — added `useUpdateOrgMemberMutation`, `useRemoveOrgMemberMutation`
+- `design-types.ts` — `EventorchSectionId` gains `"team"`
+- `design-shell.tsx` — added "Team & Clients" nav entry + Collaborators/Roles links to UserMenu
+- `workspace-shell.tsx` — added Collaborators/Roles links to UserMenu
+- `event-list.tsx` — added Collaborators/Roles links to UserMenu
+- `settings/layout.tsx` — added Organization → Roles & Permissions nav entry; fixed Tailwind violations
+- `services-dashboard.tsx` — removed "Team" tab (now lives at `/events/:id/planning/team`)
+- `create-event-form.tsx` — removed PlanningTeamPicker + ClientContactPicker sections
+- `edit-event-form.tsx` — removed PlanningTeamPicker + ClientContactPicker sections; fixed Tailwind violations
+- `plan-dashboard.tsx` — removed `planningTeamJson`/`clientContactsJson` from EditEventForm defaults
+- `client-contact-picker.tsx` — fixed Tailwind violations (`text-[12px]`/`text-[13px]` → `text-xs`)
+- `planning-team-picker.tsx` — fixed Tailwind violations
+- `packages/ui/lucide.ts` — added `Shield` icon
+- `events/index.ts` — barrel-exported `EventTeamAndClientsView`, `CollaboratorsView`
+
+## Last Completed — First-User Onboarding Flow (2026-06-10) ✅
+
+Full onboarding flow: invitation acceptance, InviteTeamModal, driver.js tour, and user-type persistence.
+
+**New files:**
+- `app/invite/[token]/page.tsx` — public invite acceptance route
+- `src/modules/invitations/_views/accept/index.tsx` — `AcceptInviteView`: shows invite details, accepts with password, establishes session + redirects to `/events`
+- `src/modules/invitations/components/invite-team-modal.tsx` — reusable modal: email + optional display name + role select; sent confirmation state; `DialogDescription` sr-only for a11y
+- `src/modules/invitations/index.ts` — barrel export
+- `server/.../db/migration/V68__user_type.sql` — `ALTER TABLE users ADD COLUMN user_type VARCHAR(20)`
+- `server/.../organization/interfaces/dto/CompleteOnboardingRequest.java` — `record CompleteOnboardingRequest(String userType)`
+
+**Modified files:**
+- `packages/ui/src/hooks/use-tour.ts` — added `driverRef.current?.destroy()` in `onDestroyStarted`; driver.js v1.x requires explicit destruction when overriding this hook
+- `src/modules/onboarding/tour/planner-tour-steps.ts` — added `event-prompt` step (side: top); order: event-list → event-prompt → create-event; added `INVITEE_TOUR_STEPS` + `PLANNING_TOUR_STEPS`
+- `src/modules/events/_views/catalog/event-prompt-input.tsx` — added `data-tour="event-prompt"`; fixed Tailwind violations
+- `src/modules/events/_views/catalog/event-list.tsx` — added `data-tour="event-list"` + `data-tour="create-event"`; fixed Tailwind violations
+- `src/modules/events/_views/dashboards/services-dashboard.tsx` — added `data-tour="team-tab"` + `data-tour="workstreams"`; fixed Tailwind violations
+- `src/modules/events/_views/dashboards/team-roster-tab.tsx` — added "Invite" button (`data-tour="invite-team"`) + `InviteTeamModal`
+- `src/modules/invitations/services/workspace-invitation.service.ts` — all three functions now use `httpClient` (removed broken `API_BASE` raw-fetch pattern); `useSendWorkspaceInviteMutation` also uses `httpClient`
+- `src/modules/onboarding/services/onboarding.service.ts` — `httpClient.post()` for backend call; `fetch("/api/auth/session", { method: "PATCH" })` for Next.js route (justified exception — relative URL)
+- `src/modules/onboarding/_views/setup/index.tsx` — `handleFinish` passes `{ userType }` to `completeOnboarding.mutateAsync()`
+- `app/api/auth/session/route.ts` — new `PATCH` handler: verifies HMAC, merges `{ onboardingCompleted, userType }`, re-signs cookie
+- `app/api/auth/token/route.ts` — returns `userType` from `meta`
+- `src/modules/auth/types/index.ts` — `AuthenticatedUser.userType: string | null`
+- `src/lib/session/types.ts` — `SessionMeta.userType`, `AppSession.user.userType`, `SetSessionBody.employee.userType`
+- `src/modules/auth/hooks/establish-connection.ts` — `userType` threaded through employee body
+- `server/.../organization/domain/model/User.java` — `@Column(name = "user_type") private String userType`
+- `server/.../organization/interfaces/dto/RegistrationResponse.java` — `UserSummary` includes `userType`; `from()` maps `user.getUserType()`
+- `server/.../organization/interfaces/UserProfileController.java` — `completeOnboarding` accepts `CompleteOnboardingRequest`, saves `userType`
+- `server/.../invitation/application/WorkspaceInvitationEmailService.java` — fixed smart-quote compile error in subject string
+
+**Bugs fixed:**
+- driver.js "Done" button frozen — `onDestroyStarted` override must call `destroy()` manually
+- 401 on invite send — raw `fetch` doesn't send Bearer token; switched to `httpClient`
+- `API_BASE` ReferenceError in invitation service — removed constant left dangling references
+- Onboarding role asked every login — three bugs: relative URL hit Next.js not Java; cookie never refreshed; `userType` not persisted. Fixed via `httpClient` + PATCH session route + V68 migration + full session chain propagation
 
 ## Last Completed — Team Roster + Service Assignment (2026-06-09) ✅
 

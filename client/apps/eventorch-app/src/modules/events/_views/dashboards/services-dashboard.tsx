@@ -76,8 +76,6 @@ import {
   streamClass,
   toneClass,
 } from "./shared/design-utils";
-import { TeamRosterTab } from "./team-roster-tab";
-
 type ServiceFilter = "all" | "risk" | "warn";
 
 // ─── Service drawer ──────────────────────────────────────────────────────────
@@ -139,13 +137,13 @@ function ServiceDrawer({
         {service ? (
           <>
             <div className="pt-[34px] pb-6 px-7 border-b border-rule">
-              <div className="text-ink-5 font-mono text-[11px] tracking-[0.08em] uppercase">
+              <div className="text-ink-5 font-mono text-xs tracking-wide uppercase">
                 {service.code} - {service.category}
               </div>
-              <SheetTitle className="font-serif text-[30px] font-medium leading-[1.1] text-ink my-2">
+              <SheetTitle className="font-serif text-3xl font-medium leading-tight text-ink my-2">
                 {service.name}
               </SheetTitle>
-              <SheetDescription className="text-[13px] leading-[1.5] text-ink-4">
+              <SheetDescription className="text-sm leading-[1.5] text-ink-4">
                 {service.scope}
               </SheetDescription>
               <div className="flex items-center gap-2 mt-4">
@@ -166,19 +164,19 @@ function ServiceDrawer({
               </div>
               <div className="flex flex-wrap gap-2 mt-3.5">
                 <span
-                  className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap ${pillClass(service.tone)}`}
+                  className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
                 >
                   {readableStatus(service.tone)}
                 </span>
                 {workstream ? (
-                  <span className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
+                  <span className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-xs font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
                     <span
                       className={`inline-block flex-shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`}
                     />
                     {workstream.name}
                   </span>
                 ) : null}
-                <span className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
+                <span className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-xs font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
                   Readiness {service.readiness}%
                 </span>
               </div>
@@ -252,7 +250,7 @@ function ServiceDrawer({
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 rounded-md bg-eo-card border border-rule col-span-2">
-                      <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1.5">
+                      <div className="text-ink-4 text-xs uppercase tracking-widest mb-1.5">
                         Assigned to
                       </div>
                       {canEdit ? (
@@ -281,7 +279,7 @@ function ServiceDrawer({
                               .map((m) => (
                                 <SelectItem key={m.id} value={m.id}>
                                   <span className="flex items-center gap-2">
-                                    <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-[10px] font-semibold shrink-0">
+                                    <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
                                       {m.initials}
                                     </span>
                                     {m.name}
@@ -296,7 +294,7 @@ function ServiceDrawer({
                           </SelectContent>
                         </Select>
                       ) : (
-                        <div className="text-[13.5px] font-medium text-ink flex items-center gap-2">
+                        <div className="text-sm font-medium text-ink flex items-center gap-2">
                           {service.assignedMember ? (
                             <>
                               <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
@@ -311,34 +309,34 @@ function ServiceDrawer({
                       )}
                     </div>
                     <div className="p-3 rounded-md bg-eo-card border border-rule">
-                      <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">
+                      <div className="text-ink-4 text-xs uppercase tracking-widest mb-1">
                         Owner
                       </div>
-                      <div className="text-[13.5px] font-medium text-ink">
+                      <div className="text-sm font-medium text-ink">
                         {service.owner}
                       </div>
                     </div>
                     <div className="p-3 rounded-md bg-eo-card border border-rule">
-                      <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">
+                      <div className="text-ink-4 text-xs uppercase tracking-widest mb-1">
                         Provider
                       </div>
-                      <div className="text-[13.5px] font-medium text-ink">
+                      <div className="text-sm font-medium text-ink">
                         {service.provider}
                       </div>
                     </div>
                     <div className="p-3 rounded-md bg-eo-card border border-rule">
-                      <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">
+                      <div className="text-ink-4 text-xs uppercase tracking-widest mb-1">
                         Workstream
                       </div>
-                      <div className="text-[13.5px] font-medium text-ink">
+                      <div className="text-sm font-medium text-ink">
                         {workstream?.name ?? "Unassigned"}
                       </div>
                     </div>
                     <div className="p-3 rounded-md bg-eo-card border border-rule">
-                      <div className="text-ink-4 text-[10px] uppercase tracking-[0.12em] mb-1">
+                      <div className="text-ink-4 text-xs uppercase tracking-widest mb-1">
                         Linked risks
                       </div>
-                      <div className="text-[13.5px] font-medium text-ink">
+                      <div className="text-sm font-medium text-ink">
                         {linkedRisks.length} open
                       </div>
                     </div>
@@ -357,14 +355,14 @@ function ServiceDrawer({
                   ) : null}
 
                   <div className="mt-6">
-                    <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">
+                    <h4 className="font-serif text-lg font-medium text-ink m-0 mb-2.5">
                       Requirements
                     </h4>
                     {service.requirements.length ? (
                       <ul className="grid gap-[7px] m-0 p-0">
                         {service.requirements.map((item) => (
                           <li
-                            className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none"
+                            className="flex items-baseline gap-2 text-sm text-ink-3 list-none"
                             key={item}
                           >
                             <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
@@ -373,21 +371,21 @@ function ServiceDrawer({
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-ink-3 text-[13px]">
+                      <p className="text-ink-3 text-sm">
                         No requirements have been recorded for this service yet.
                       </p>
                     )}
                   </div>
 
                   <div className="mt-6">
-                    <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">
+                    <h4 className="font-serif text-lg font-medium text-ink m-0 mb-2.5">
                       Deliverables
                     </h4>
                     {service.deliverables.length ? (
                       <ul className="grid gap-[7px] m-0 p-0">
                         {service.deliverables.map((item) => (
                           <li
-                            className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none"
+                            className="flex items-baseline gap-2 text-sm text-ink-3 list-none"
                             key={item}
                           >
                             <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
@@ -396,21 +394,21 @@ function ServiceDrawer({
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-ink-3 text-[13px]">
+                      <p className="text-ink-3 text-sm">
                         No deliverables have been recorded for this service yet.
                       </p>
                     )}
                   </div>
 
                   <div className="mt-6">
-                    <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">
+                    <h4 className="font-serif text-lg font-medium text-ink m-0 mb-2.5">
                       Acceptance criteria
                     </h4>
                     {service.acceptanceCriteria.length ? (
                       <ul className="grid gap-[7px] m-0 p-0">
                         {service.acceptanceCriteria.map((item) => (
                           <li
-                            className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none"
+                            className="flex items-baseline gap-2 text-sm text-ink-3 list-none"
                             key={item}
                           >
                             <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
@@ -419,7 +417,7 @@ function ServiceDrawer({
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-ink-3 text-[13px]">
+                      <p className="text-ink-3 text-sm">
                         No acceptance criteria have been defined for this
                         service yet.
                       </p>
@@ -427,7 +425,7 @@ function ServiceDrawer({
                   </div>
 
                   <div className="mt-6">
-                    <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">
+                    <h4 className="font-serif text-lg font-medium text-ink m-0 mb-2.5">
                       Constraints
                     </h4>
                     {service.constraints.length ? (
@@ -437,11 +435,11 @@ function ServiceDrawer({
                             key={index}
                             className="flex flex-col gap-0.5 list-none"
                           >
-                            <span className="text-[13px] text-ink-3">
+                            <span className="text-sm text-ink-3">
                               {item.description}
                             </span>
                             {(item.type ?? item.severity) ? (
-                              <span className="text-[11px] text-ink-4">
+                              <span className="text-xs text-ink-4">
                                 {[item.type, item.severity]
                                   .filter(Boolean)
                                   .join(" · ")}
@@ -451,21 +449,21 @@ function ServiceDrawer({
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-ink-3 text-[13px]">
+                      <p className="text-ink-3 text-sm">
                         No constraints have been defined for this service yet.
                       </p>
                     )}
                   </div>
 
                   <div className="mt-6">
-                    <h4 className="font-serif text-[18px] font-medium text-ink m-0 mb-2.5">
+                    <h4 className="font-serif text-lg font-medium text-ink m-0 mb-2.5">
                       Dependencies
                     </h4>
                     {service.dependencies.length ? (
                       <ul className="grid gap-[7px] m-0 p-0">
                         {service.dependencies.map((item) => (
                           <li
-                            className="flex items-baseline gap-2 text-[13px] text-ink-3 list-none"
+                            className="flex items-baseline gap-2 text-sm text-ink-3 list-none"
                             key={item}
                           >
                             <span className="w-[5px] h-[5px] rounded-full bg-accent flex-shrink-0 mt-[-1px]" />
@@ -474,7 +472,7 @@ function ServiceDrawer({
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-ink-3 text-[13px]">
+                      <p className="text-ink-3 text-sm">
                         No service dependencies are recorded for this service.
                       </p>
                     )}
@@ -781,12 +779,12 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         {(["all", "risk", "warn"] as const).map((f) => (
           <button
             key={f}
-            className={`inline-flex items-center gap-2 h-11 px-2 text-[13px] whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === f ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
+            className={`inline-flex items-center gap-2 h-11 px-2 text-sm whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === f ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
             onClick={() => setFilter(f)}
             type="button"
           >
             {filterLabels[f]}
-            <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-[10px] px-1.5 py-0.5">
+            <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-xs px-1.5 py-0.5">
               {filterCounts[f]}
             </span>
           </button>
@@ -796,7 +794,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
       {/* Table */}
       <div className="px-10 pb-14 pt-6">
         <div className="flex items-center gap-2 mb-4">
-          <span className="inline-flex items-center gap-[7px] h-[30px] px-2.5 rounded-full bg-eo-card border border-rule text-ink-3 text-[12.5px]">
+          <span className="inline-flex items-center gap-[7px] h-[30px] px-2.5 rounded-full bg-eo-card border border-rule text-ink-3 text-sm">
             <Icon name="Filter" size={12} />
             Server snapshot
             <span className="text-accent font-semibold">
@@ -804,13 +802,16 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             </span>
           </span>
           <div className="flex-1" />
-          <span className="text-ink-4 text-[12px]">
+          <span className="text-ink-4 text-xs">
             {filteredServices.length} services · {data.workstreams.length}{" "}
             workstreams
           </span>
         </div>
 
-        <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+        <div
+          data-tour="workstreams"
+          className="bg-eo-card border border-rule rounded-lg overflow-hidden"
+        >
           <Table className="min-w-[880px]">
             <TableHeader>
               <TableRow className="bg-paper-2 hover:bg-paper-2">
@@ -991,10 +992,10 @@ function ServiceTimeline({ data }: { readonly data: EventorchData }) {
   return (
     <div className="px-10 pb-14 pt-8">
       <div className="mb-5">
-        <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+        <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
           Service timeline
         </div>
-        <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-ink m-0">
+        <h2 className="font-serif text-2xl font-normal tracking-tight text-ink m-0">
           Workstream schedule
         </h2>
       </div>
@@ -1006,7 +1007,7 @@ function ServiceTimeline({ data }: { readonly data: EventorchData }) {
         granularity="week"
         emptyState={
           <>
-            <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
+            <h3 className="font-serif text-base font-medium text-ink m-0 mb-2">
               {emptyTitle}
             </h3>
             <p className="text-ink-4 text-sm leading-snug m-0">{emptyBody}</p>
@@ -1031,13 +1032,13 @@ export function EventorchServicesDashboard() {
           <div className="px-10 pb-6 pt-8 border-b border-rule">
             <div className="flex justify-between items-end gap-4">
               <div>
-                <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+                <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
                   03 - Operational capabilities
                 </div>
-                <h1 className="font-serif text-[32px] font-normal tracking-[-0.015em] text-ink mb-1.5 m-0">
+                <h1 className="font-serif text-3xl font-normal tracking-tight text-ink mb-1.5 m-0">
                   Services
                 </h1>
-                <p className="text-ink-4 text-[13.5px] max-w-[680px]">
+                <p className="text-ink-4 text-sm max-w-[680px]">
                   Each row is rendered from the service graph nodes returned by
                   the server planning snapshot.
                 </p>
@@ -1058,21 +1059,12 @@ export function EventorchServicesDashboard() {
               >
                 Timeline
               </TabsTrigger>
-              <TabsTrigger
-                value="team"
-                className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"
-              >
-                Team
-              </TabsTrigger>
             </TabsList>
             <TabsContent value="services" className="mt-0">
               <ServiceRows data={data} />
             </TabsContent>
             <TabsContent value="timeline" className="mt-0">
               <ServiceTimeline data={data} />
-            </TabsContent>
-            <TabsContent value="team" className="mt-0">
-              {eventId ? <TeamRosterTab eventId={eventId} /> : null}
             </TabsContent>
           </Tabs>
         </div>

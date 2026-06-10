@@ -38,6 +38,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -84,6 +85,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Generate or regenerate Planning Phase plan")
     @PostMapping("/{planId}/generate")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<PlanningPlanGeneration>> generatePlan(
         @PathVariable UUID planId
     ) {
@@ -144,6 +146,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Approve the Planning Phase plan")
     @PostMapping("/{planId}/approve")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<CorporateEventPlanResponse>> approvePlan(
         @PathVariable UUID planId
     ) {
@@ -164,6 +167,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Add a catalog service to a workstream")
     @PostMapping("/{planId}/catalog/workstream/{workstreamSlug}/add/{serviceSlug}")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement>>
     addCatalogService(
         @PathVariable UUID planId,
@@ -176,6 +180,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Remove a catalog service from a workstream")
     @DeleteMapping("/{planId}/catalog/workstream/{workstreamSlug}/remove/{serviceSlug}")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<Void> removeCatalogService(
         @PathVariable UUID planId,
         @PathVariable String workstreamSlug,
@@ -196,6 +201,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Update a workstream's name, description, ownerRole, or lead")
     @PatchMapping("/{planId}/workstreams/{workstreamId}")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<Workstream>> updateWorkstream(
         @PathVariable UUID planId,
         @PathVariable UUID workstreamId,
@@ -211,6 +217,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Archive (soft-delete) a workstream from the plan. Services are moved to moveToWorkstreamId if provided, otherwise unassigned.")
     @DeleteMapping("/{planId}/workstreams/{workstreamId}")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<Void> archiveWorkstream(
         @PathVariable UUID planId,
         @PathVariable UUID workstreamId,
@@ -252,6 +259,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Add a service requirement to a workstream")
     @PostMapping("/{planId}/services")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> createServiceRequirement(
         @PathVariable UUID planId,
         @Valid @RequestBody CreateServiceRequirementRequest request
@@ -263,6 +271,7 @@ public class CorporateEventPlanController {
     }
 
     @DeleteMapping("/{planId}/services/{serviceId}")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<Void> deleteServiceRequirement(
         @PathVariable UUID planId,
         @PathVariable UUID serviceId
@@ -272,6 +281,7 @@ public class CorporateEventPlanController {
     }
 
     @PostMapping("/{planId}/services/{serviceId}/duplicate")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> duplicateServiceRequirement(
         @PathVariable UUID planId,
         @PathVariable UUID serviceId
@@ -282,6 +292,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Convert a resolved open item into a service requirement")
     @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-service")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToService(
         @PathVariable UUID planId,
         @PathVariable OpenItemServiceConversion.SourceType sourceType,
@@ -300,6 +311,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Convert a resolved open item into a constraint on an existing service")
     @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-constraint")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToConstraint(
         @PathVariable UUID planId,
         @PathVariable OpenItemServiceConversion.SourceType sourceType,
@@ -318,6 +330,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Convert a resolved open item into a risk in the risk graph")
     @PostMapping("/{planId}/open-items/{sourceType}/{sourceId}/convert-to-risk")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToRisk(
         @PathVariable UUID planId,
         @PathVariable OpenItemServiceConversion.SourceType sourceType,
@@ -357,6 +370,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Create a planning dependency edge")
     @PostMapping("/{planId}/dependencies")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<DependencyEdge>> createDependency(
         @PathVariable UUID planId,
         @Valid @RequestBody CreatePlanningDependencyRequest request
@@ -375,6 +389,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Delete a planning dependency edge")
     @DeleteMapping("/{planId}/dependencies/{dependencyId}")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<Void>> deleteDependency(
         @PathVariable UUID planId,
         @PathVariable UUID dependencyId
@@ -404,6 +419,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Generate or regenerate the Big Idea for the plan")
     @PostMapping("/{planId}/big-idea/generate")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> generateBigIdea(
         @PathVariable UUID planId
     ) {
@@ -425,6 +441,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Regenerate a specific section of the Big Idea")
     @PostMapping("/{planId}/big-idea/sections/{sectionKey}/regenerate")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> regenerateBigIdeaSection(
         @PathVariable UUID planId,
         @PathVariable String sectionKey
@@ -435,6 +452,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Approve the Big Idea blueprint — advances it to APPROVED status")
     @PostMapping("/{planId}/big-idea/approve")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> approveBigIdea(
         @PathVariable UUID planId
     ) {
@@ -462,6 +480,7 @@ public class CorporateEventPlanController {
     // ---- big idea review ----
 
     @PostMapping("/{planId}/big-idea/review-link")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createReviewLink(
         @PathVariable UUID planId,
         @Valid @RequestBody CreateReviewLinkRequest request
@@ -504,6 +523,7 @@ public class CorporateEventPlanController {
 
     @PutMapping("/{planId}/objectives")
     @Transactional
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<List<ObjectiveDto>>> saveObjectives(
         @PathVariable UUID planId,
         @Valid @RequestBody List<ObjectiveDto> items
@@ -540,6 +560,7 @@ public class CorporateEventPlanController {
 
     @PatchMapping("/{planId}/audience")
     @Transactional
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<AudienceDto>> updateAudience(
         @PathVariable UUID planId,
         @RequestBody AudienceDto request

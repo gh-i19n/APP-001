@@ -1,30 +1,29 @@
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import {
   COOKIE_ACCESS_TOKEN,
   COOKIE_REFRESH_TOKEN,
   COOKIE_SESSION_META,
-} from '@/lib/session/cookie-names';
-import { signMeta } from '@/lib/session/session-manager';
+} from "@/lib/session/cookie-names";
+import { signMeta } from "@/lib/session/session-manager";
 
-const BACKEND_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? 'dev-secret-change-in-production';
+  return process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
 }
 
 function cookieOptions(): {
   httpOnly: boolean;
   secure: boolean;
-  sameSite: 'lax';
+  sameSite: "lax";
   path: string;
 } {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
   };
 }
 
@@ -33,32 +32,29 @@ export async function POST(): Promise<NextResponse> {
   const refreshToken = cookieStore.get(COOKIE_REFRESH_TOKEN)?.value;
 
   if (!refreshToken) {
-    return NextResponse.json(
-      { error: 'no refresh token' },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "no refresh token" }, { status: 401 });
   }
 
   try {
     const backendRes = await fetch(
       `${BACKEND_URL}/api/v1/authentication/refresh`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken }),
-        cache: 'no-store',
-      }
+        cache: "no-store",
+      },
     );
 
     if (!backendRes.ok) {
       const response = NextResponse.json(
-        { error: 'refresh failed' },
-        { status: 401 }
+        { error: "refresh failed" },
+        { status: 401 },
       );
       const clearOpts = { ...cookieOptions(), maxAge: 0 };
-      response.cookies.set(COOKIE_ACCESS_TOKEN, '', clearOpts);
-      response.cookies.set(COOKIE_REFRESH_TOKEN, '', clearOpts);
-      response.cookies.set(COOKIE_SESSION_META, '', {
+      response.cookies.set(COOKIE_ACCESS_TOKEN, "", clearOpts);
+      response.cookies.set(COOKIE_REFRESH_TOKEN, "", clearOpts);
+      response.cookies.set(COOKIE_SESSION_META, "", {
         ...clearOpts,
         httpOnly: false,
       });
@@ -69,8 +65,8 @@ export async function POST(): Promise<NextResponse> {
     const payload = json.data;
     if (!payload?.accessToken || !payload?.refreshToken || !payload?.user) {
       return NextResponse.json(
-        { error: 'invalid refresh response' },
-        { status: 502 }
+        { error: "invalid refresh response" },
+        { status: 502 },
       );
     }
 
@@ -83,9 +79,15 @@ export async function POST(): Promise<NextResponse> {
       id: payload.user.id as string,
       fullName: `${payload.user.firstName as string} ${payload.user.lastName as string}`,
       email: payload.user.email as string,
-      role: { id: 'admin', name: 'Administrator' },
-      permissions: ['*'],
+      role: { id: "admin", name: "Administrator" },
+      permissions: ["*"],
       exp: metaExp,
+      onboardingCompleted:
+        ((payload.user as Record<string, unknown>)
+          .onboardingCompleted as boolean) ?? false,
+      userType:
+        ((payload.user as Record<string, unknown>).userType as string | null) ??
+        null,
     };
     const signedMeta = await signMeta(metaPayload, getSecret());
 
@@ -119,9 +121,6 @@ export async function POST(): Promise<NextResponse> {
 
     return response;
   } catch {
-    return NextResponse.json(
-      { error: 'refresh failed' },
-      { status: 502 }
-    );
+    return NextResponse.json({ error: "refresh failed" }, { status: 502 });
   }
 }

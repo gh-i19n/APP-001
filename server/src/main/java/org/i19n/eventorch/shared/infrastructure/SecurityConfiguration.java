@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -22,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
 @RequiredArgsConstructor
 public class SecurityConfiguration {
 
@@ -42,6 +44,8 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/v1/authentication/**").permitAll()
                 .requestMatchers("/api/v1/public/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/invitations/*/respond").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/workspace-invitations/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/workspace-invitations/*/accept").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
                 .anyRequest().authenticated()
             )
@@ -70,7 +74,12 @@ public class SecurityConfiguration {
             && path.endsWith("/respond")) {
             return true;
         }
-        return path.startsWith("/api-docs/") || path.startsWith("/swagger-ui/");
+        if (path.startsWith("/api-docs/") || path.startsWith("/swagger-ui/")) return true;
+        if ("GET".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
+            && !path.endsWith("/accept")) return true;
+        if ("POST".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
+            && path.endsWith("/accept")) return true;
+        return false;
     }
 
     @Bean

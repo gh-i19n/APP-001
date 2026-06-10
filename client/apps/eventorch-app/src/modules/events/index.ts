@@ -14,6 +14,12 @@ export {
   EventorchServicesDashboard,
 } from "./_views/dashboards";
 
+/* Team & clients view */
+export { EventTeamAndClientsView } from "./_views/dashboards/team-clients-view";
+
+/* Collaborators view */
+export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
+
 /* Public brief intake */
 export { ExternalBriefPage } from "./_views/brief/external-brief-page";
 

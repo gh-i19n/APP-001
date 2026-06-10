@@ -6,10 +6,10 @@ import { Button } from "@eventorch/ui/components/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useCreateEventMutation, useOrganizationMembers } from "../../hooks/use-planner-event";
-import { PlanningTeamPicker, type PlanningTeamMember } from "../../components/planning-team-picker";
-import { ClientContactPicker, type ClientContact } from "../../components/client-contact-picker";
-import { useState } from "react";
+import {
+  useCreateEventMutation,
+  useOrganizationMembers,
+} from "../../hooks/use-planner-event";
 import { createEventSchema, type CreateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
@@ -26,8 +26,6 @@ export function CreateEventFormView() {
   const router = useRouter();
   const mutation = useCreateEventMutation();
   const { data: members } = useOrganizationMembers();
-  const [team, setTeam] = useState<PlanningTeamMember[]>([]);
-  const [clientContacts, setClientContacts] = useState<ClientContact[]>([]);
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -55,7 +53,9 @@ export function CreateEventFormView() {
 
   const submitForm = form.handleSubmit((payload) => {
     const selectedMember = members?.find((m) => m.id === payload.leadPlannerId);
-    const plannerName = selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : undefined;
+    const plannerName = selectedMember
+      ? `${selectedMember.firstName} ${selectedMember.lastName}`
+      : undefined;
     mutation.mutate(
       {
         name: payload.name.trim(),
@@ -71,8 +71,6 @@ export function CreateEventFormView() {
         corporateClient: payload.corporateClient?.trim() || undefined,
         leadPlannerName: plannerName,
         leadPlannerId: payload.leadPlannerId || undefined,
-        planningTeamJson: team.length > 0 ? JSON.stringify(team) : undefined,
-        clientContactsJson: clientContacts.length > 0 ? JSON.stringify(clientContacts) : undefined,
         planningDeadline: payload.planningDeadline || undefined,
         planningCurrency: payload.planningCurrency?.trim() || undefined,
       },
@@ -106,8 +104,8 @@ export function CreateEventFormView() {
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Create event</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Create a new event blueprint. You can then open it and run the
-          Plan Agent to generate a full plan from a brief.
+          Create a new event blueprint. You can then open it and run the Plan
+          Agent to generate a full plan from a brief.
         </p>
       </div>
 
@@ -131,28 +129,15 @@ export function CreateEventFormView() {
                     type={resolveFieldType(fieldSchema["x-source"], name)}
                     placeholder={fieldSchema["x-description"]}
                     required={isRequired(CreateEventFormSchema, name)}
-                    options={name === 'leadPlannerId' ? memberOptions : resolveFieldOptions(fieldSchema["x-source"])}
+                    options={
+                      name === "leadPlannerId"
+                        ? memberOptions
+                        : resolveFieldOptions(fieldSchema["x-source"])
+                    }
                     className={cn(name === `description` && `col-span-2`)}
                   />
                 ))}
               </section>
-
-              <div className="border-t border-rule pt-5 space-y-3">
-                <p className="text-sm font-medium">Planning team</p>
-                <PlanningTeamPicker
-                  members={members ?? []}
-                  onChange={setTeam}
-                  value={team}
-                />
-              </div>
-
-              <div className="border-t border-rule pt-5 space-y-3">
-                <p className="text-sm font-medium">Client contacts</p>
-                <ClientContactPicker
-                  onChange={setClientContacts}
-                  value={clientContacts}
-                />
-              </div>
 
               <div className="flex justify-end gap-3 pt-2">
                 <Link href="/events">

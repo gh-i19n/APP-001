@@ -91,13 +91,14 @@ public class PlanningIssueResolutionService {
             patchRepository.save(patch);
         }
 
+        boolean isClientResponse = resolvedBy != null && resolvedBy.startsWith("client:");
         issue.setAnswerJson(writeJson(answer));
         issue.setAppliedPatchesJson(writeJson(patches.stream().map(PlanPatch::getId).toList()));
-        issue.setStatus(allApplied
+        issue.setStatus(allApplied || isClientResponse
             ? PlanningIssue.PlanningIssueStatus.RESOLVED
             : PlanningIssue.PlanningIssueStatus.ESCALATED);
         issue.setResolvedBy(resolvedBy);
-        if (allApplied) issue.setResolvedAt(Instant.now());
+        if (allApplied || isClientResponse) issue.setResolvedAt(Instant.now());
         issueRepository.save(issue);
 
         return new ResolutionResult(

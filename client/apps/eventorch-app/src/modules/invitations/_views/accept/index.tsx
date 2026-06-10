@@ -1,0 +1,169 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@eventorch/ui/components/button";
+import { Input } from "@eventorch/ui/components/input";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { establishSession } from "@/modules/auth/hooks/establish-connection";
+import { useSession } from "@/lib/session";
+import {
+  useWorkspaceInvitation,
+  useAcceptWorkspaceInvitation,
+} from "../../services/workspace-invitation.service";
+
+const EVENT_ROLE_LABELS: Record<string, string> = {
+  LEAD_PLANNER: "Lead Planner",
+  WORKSTREAM_LEAD: "Workstream Lead",
+  SERVICE_OWNER: "Service Owner",
+  COLLABORATOR: "Collaborator",
+};
+
+interface AcceptViewProps {
+  readonly token: string;
+}
+
+export function AcceptInviteView({ token }: AcceptViewProps) {
+  const router = useRouter();
+  const { refresh } = useSession();
+
+  const { data: invite, isLoading, isError } = useWorkspaceInvitation(token);
+  const accept = useAcceptWorkspaceInvitation(token);
+
+  const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <div className="size-8 animate-spin rounded-full border-4 border-ink/20 border-t-ink" />
+      </div>
+    );
+  }
+
+  if (isError || !invite) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center p-6 bg-paper">
+        <div className="w-full max-w-sm text-center space-y-4">
+          <div className="text-3xl">🔗</div>
+          <h1 className="font-serif text-2xl font-medium text-ink">
+            Invitation not found
+          </h1>
+          <p className="text-ink-4 text-sm leading-relaxed">
+            This link may have expired or already been used.
+          </p>
+          <Button variant="outline" onClick={() => router.push("/login")}>
+            Go to login
+          </Button>
+        </div>
+      </main>
+    );
+  }
+
+  const roleName = EVENT_ROLE_LABELS[invite.eventRole] ?? invite.eventRole;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const response = await accept.mutateAsync({
+        password,
+        firstName: firstName || undefined,
+        lastName: lastName || undefined,
+      });
+      await establishSession(response);
+      await refresh();
+      router.push("/events");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    }
+  }
+
+  return (
+    <main className="min-h-dvh flex items-center justify-center p-6 bg-paper">
+      <div className="w-full max-w-sm space-y-8">
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-tint border border-rule mb-2">
+            <Icon name="Users" size={20} className="text-accent-ink" />
+          </div>
+          <h1 className="font-serif text-3xl font-medium tracking-tight text-ink">
+            You&apos;re invited
+          </h1>
+          <p className="text-ink-4 text-sm leading-relaxed">
+            <span className="font-medium text-ink">{invite.invitedByName}</span>{" "}
+            invited you to collaborate on{" "}
+            <span className="font-medium text-ink">{invite.eventName}</span> as{" "}
+            <span className="font-medium text-ink">{roleName}</span>.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+                First name
+              </label>
+              <Input
+                placeholder="First"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+                Last name
+              </label>
+              <Input
+                placeholder="Last"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              Email
+            </label>
+            <Input
+              value={invite.email}
+              disabled
+              className="bg-eo-card border-rule text-ink-3"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              Password
+            </label>
+            <Input
+              type="password"
+              placeholder="Set a password or enter existing"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            />
+            <p className="text-xs text-ink-5">
+              If you already have an account, enter your existing password.
+            </p>
+          </div>
+
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={!password || accept.isPending}
+          >
+            {accept.isPending ? "Accepting…" : "Accept invitation"}
+          </Button>
+        </form>
+      </div>
+    </main>
+  );
+}

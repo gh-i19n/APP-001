@@ -1,14 +1,14 @@
-import { useRouter } from 'next/navigation';
-import { createServiceHooks } from '@/lib/react-query/use-service-query';
-import { dependencies } from '@/lib/tools/dependencies';
-import { useSession } from '@/lib/session';
-import { AuthService } from './auth.service';
-import { useAuthStore } from '@/modules/auth';
-import type { LoginPayload, RegisterOrganizationPayload } from '../types';
-import { establishSession } from '../hooks/establish-connection';
+import { useRouter } from "next/navigation";
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { dependencies } from "@/lib/tools/dependencies";
+import { useSession } from "@/lib/session";
+import { AuthService } from "./auth.service";
+import { useAuthStore } from "@/modules/auth";
+import type { LoginPayload, RegisterOrganizationPayload } from "../types";
+import { establishSession } from "../hooks/establish-connection";
 
 const { useServiceMutation } = createServiceHooks<AuthService>(
-  dependencies.AUTH_SERVICE
+  dependencies.AUTH_SERVICE,
 );
 
 export function useLoginMutation() {
@@ -23,9 +23,9 @@ export function useLoginMutation() {
         await establishSession(response);
         setUser(response.user);
         await refresh();
-        router.push('/events');
+        router.push(response.user.onboardingCompleted ? "/events" : "/setup");
       },
-    }
+    },
   );
 }
 
@@ -41,8 +41,8 @@ export function useRegisterMutation() {
         await establishSession(response);
         setUser(response.user);
         await refresh();
-        router.push('/setup');
+        router.push("/setup");
       },
-    }
+    },
   );
 }
