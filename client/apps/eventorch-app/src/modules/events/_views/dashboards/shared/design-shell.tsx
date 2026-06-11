@@ -125,29 +125,6 @@ interface DesignShellProperties {
   readonly useRail?: boolean;
 }
 
-function MiniCalendar() {
-  const today = new Date();
-  const month = today.toLocaleString("en-US", { month: "short" });
-  const day = today.getDate();
-  const dayName = today.toLocaleString("en-US", { weekday: "long" });
-
-  return (
-    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden w-45">
-      <div className="bg-accent text-paper text-center py-2.5">
-        <div className="text-xs uppercase tracking-widest font-semibold">
-          {month}
-        </div>
-        <div className="font-serif text-3xl font-medium leading-none mt-1">
-          {day}
-        </div>
-      </div>
-      <div className="py-2 text-center">
-        <div className="text-xs text-ink-4 font-medium">{dayName}</div>
-      </div>
-    </div>
-  );
-}
-
 export function DesignShell({
   active,
   children,
@@ -175,6 +152,10 @@ export function DesignShell({
   const [selectedWorkstreamId, setSelectedWorkstreamId] = useState<
     string | null
   >(null);
+  const [leftRailOpen, setLeftRailOpen] = useState(true);
+  const [rightRailOpen, setRightRailOpen] = useState(true);
+  const hasLeftRail = active === "brief" && useRail;
+  const hasRightRail = useRail;
   const activeSection =
     PLANNING_SECTIONS.find((section) => section.id === active) ??
     (active === "war-room"
@@ -352,6 +333,21 @@ export function DesignShell({
         </nav>
       </header>
       <div className="sticky top-16 z-49 flex h-12 items-center gap-3 border-b border-rule bg-paper/95 px-4 shadow-xs backdrop-blur-md sm:top-28 sm:px-6 xl:top-16">
+        {hasLeftRail ? (
+          <button
+            type="button"
+            onClick={() => setLeftRailOpen((prev) => !prev)}
+            className="hidden xl:inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-rule bg-eo-card text-ink-4 hover:bg-accent-tint hover:text-accent hover:border-accent/30 transition-colors"
+            aria-label={
+              leftRailOpen ? "Collapse left sidebar" : "Expand left sidebar"
+            }
+          >
+            <Icon
+              name={leftRailOpen ? "ChevronLeft" : "ChevronRight"}
+              size={14}
+            />
+          </button>
+        ) : null}
         <div className="flex min-w-0 flex-1 items-center sm:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-accent">
@@ -463,18 +459,41 @@ export function DesignShell({
             </span>
           </div>
         ) : null}
+        {hasRightRail ? (
+          <button
+            type="button"
+            onClick={() => setRightRailOpen((prev) => !prev)}
+            className="hidden xl:inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-rule bg-eo-card text-ink-4 hover:bg-accent-tint hover:text-accent hover:border-accent/30 transition-colors"
+            aria-label={
+              rightRailOpen ? "Collapse right sidebar" : "Expand right sidebar"
+            }
+          >
+            <Icon
+              name={rightRailOpen ? "ChevronRight" : "ChevronLeft"}
+              size={14}
+            />
+          </button>
+        ) : null}
       </div>
       <div
-        className={`grid bg-paper max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 ${
-          active === "brief" && useRail
-            ? "grid-cols-[391px_minmax(0,1fr)_391px]"
-            : useRail
-              ? "grid-cols-[minmax(0,1fr)_391px]"
+        className={`grid bg-paper max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 transition-[grid-template-columns] duration-300 ease-out ${
+          hasLeftRail
+            ? leftRailOpen && rightRailOpen
+              ? "grid-cols-[391px_minmax(0,1fr)_391px]"
+              : leftRailOpen
+                ? "grid-cols-[391px_minmax(0,1fr)_0px]"
+                : rightRailOpen
+                  ? "grid-cols-[0px_minmax(0,1fr)_391px]"
+                  : "grid-cols-[0px_minmax(0,1fr)_0px]"
+            : hasRightRail
+              ? rightRailOpen
+                ? "grid-cols-[minmax(0,1fr)_391px]"
+                : "grid-cols-[minmax(0,1fr)_0px]"
               : "grid-cols-[minmax(0,1fr)]"
         }`}
       >
         {active === "brief" && useRail && designData ? (
-          <PlanOpenItemsRail data={designData} />
+          <PlanOpenItemsRail collapsed={!leftRailOpen} data={designData} />
         ) : null}
         <main className="order-1 flex min-w-0 overflow-hidden xl:order-none">
           {designData ? (
@@ -511,6 +530,7 @@ export function DesignShell({
         {useRail && designData ? (
           <OrchestrationRail
             active={active}
+            collapsed={!rightRailOpen}
             data={designData}
             selectedWorkstreamId={selectedWorkstreamId}
           />

@@ -4,7 +4,7 @@
 **Status**: In Progress — Understanding of the Brief complete
 **PRD**: `docs/architecture/planning-phase-prd.md`
 
-## Last Completed — Versioned Understanding of the Brief (2026-06-11) ✅
+## Last Completed — Collapsible Sidebar Toggles (2026-06-11) ✅
 
 - Replace immediate planning-workspace materialization during event brief intake
   with a durable, versioned Understanding of the Brief workflow.

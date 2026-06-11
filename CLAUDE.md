@@ -29,6 +29,7 @@
 - Service calls go through `HttpAdapter`-backed service wrappers — never raw `fetch` in pages/components.
 - Do not add frontend packages without explicit user approval. Prefer existing abstractions from `@eventorch/ui`.
 - Separate components into their own files unless the component is under 20 lines and non-reusable.
+- **Use the Chrome DevTools browser tool to verify every frontend view or component change.** After implementing a UI change, navigate to the relevant page, take a snapshot, and confirm the rendered output matches the intent before handing off.
 
 ---
 
