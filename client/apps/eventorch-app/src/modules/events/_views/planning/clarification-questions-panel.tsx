@@ -160,7 +160,7 @@ export function ClarificationQuestionsPanel({
           </h3>
           <p className="m-0 mt-1 text-sm leading-relaxed text-ink-4">
             Resolve these questions internally or escalate them to a client
-            contact before confirming the understanding.
+            contact before confirming the understanding of the brief.
           </p>
         </div>
       ) : null}

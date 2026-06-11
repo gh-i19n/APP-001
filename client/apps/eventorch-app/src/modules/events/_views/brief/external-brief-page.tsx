@@ -27,7 +27,7 @@ const steps: ReadonlyArray<{
 }> = [
   { phase: "creating-event", label: "Create event shell" },
   { phase: "analyzing", label: "Analyse brief" },
-  { phase: "generating", label: "Draft brief understanding" },
+  { phase: "generating", label: "Draft understanding of the brief" },
 ];
 
 function phaseIndex(phase: IntakePhase) {
@@ -108,7 +108,7 @@ export function ExternalBriefPage() {
       setError(
         generationError instanceof Error
           ? generationError.message
-          : "Failed to create the brief understanding.",
+          : "Failed to create the understanding of the brief.",
       );
       setPhase("idle");
     }
@@ -144,7 +144,10 @@ export function ExternalBriefPage() {
             </div>
             <h1 className="m-0 text-balance font-serif text-5xl font-normal leading-none tracking-tight text-ink sm:text-6xl lg:text-7xl">
               Turn the event brief into a{" "}
-              <em className="text-accent italic">shared understanding</em>.
+              <em className="text-accent italic">
+                shared understanding of the brief
+              </em>
+              .
             </h1>
             <p className="mt-6 max-w-xl font-serif text-xl leading-normal text-ink-3">
               Upload or paste the client brief. Eventorch creates the event,
@@ -188,7 +191,7 @@ export function ExternalBriefPage() {
                 <h2 className="mb-1.5 mt-5 font-serif text-3xl font-medium text-ink">
                   {phase === "reading"
                     ? "Reading brief"
-                    : "Drafting understanding"}
+                    : "Drafting understanding of the brief"}
                 </h2>
                 <p className="text-ink-4 text-sm m-0">
                   Eventorch is organising the submitted brief into a reviewable
@@ -303,7 +306,7 @@ export function ExternalBriefPage() {
                       type="button"
                       variant="primary"
                     >
-                      Generate understanding
+                      Generate understanding of the brief
                       <Icon name="ChevronRight" size={14} />
                     </Button>
                   </div>

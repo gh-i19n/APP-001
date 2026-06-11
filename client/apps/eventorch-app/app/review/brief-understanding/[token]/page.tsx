@@ -204,7 +204,7 @@ export default function BriefUnderstandingReviewPage() {
                   <div>
                     <h2 className="m-0 text-sm font-semibold text-ink">
                       {data.tokenStatus === "APPROVED"
-                        ? "Understanding confirmed"
+                        ? "Understanding of the brief confirmed"
                         : "Changes already requested"}
                     </h2>
                     <p className="m-0 mt-1 text-sm text-ink-4">
@@ -245,7 +245,7 @@ export default function BriefUnderstandingReviewPage() {
                       variant="primary"
                     >
                       <Icon name="Check" size={13} />
-                      Confirm understanding
+                      Confirm understanding of the brief
                     </Button>
                     <Button
                       onClick={() => setDecision("CHANGES_REQUESTED")}
@@ -278,7 +278,7 @@ export default function BriefUnderstandingReviewPage() {
             icon={decision === "APPROVED" ? "Check" : "AlertTriangle"}
             title={
               decision === "APPROVED"
-                ? "Understanding confirmed"
+                ? "Understanding of the brief confirmed"
                 : "Feedback submitted"
             }
             message="The planning team has been notified of your response."

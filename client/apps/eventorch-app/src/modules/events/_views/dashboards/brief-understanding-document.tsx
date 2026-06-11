@@ -50,7 +50,7 @@ const chapters: readonly UnderstandingChapter[] = [
     title: "What the event is and why it exists",
     singleColumn: true,
     sections: [
-      { key: "eventIdentity", title: "Executive understanding" },
+      { key: "eventIdentity", title: "Executive understanding of the brief" },
       { key: "objectives", title: "Purpose, objectives and success" },
     ],
   },
@@ -82,7 +82,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     title: "What limits, risks or affects delivery",
     sections: [
-      { key: "budget", title: "Budget understanding" },
+      { key: "budget", title: "Budget understanding of the brief" },
       {
         key: "complianceAndGovernance",
         title: "Governance and compliance",
@@ -233,7 +233,7 @@ export function BriefUnderstandingDocument({
       <div className="flex flex-col gap-4 border-b border-rule pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <AiGeneratedMarker label="AI-augmented understanding" />
+            <AiGeneratedMarker label="AI-augmented understanding of the brief" />
             <Badge variant={confirmed ? "successOutline" : "warningOutline"}>
               {statusLabel}
             </Badge>
@@ -365,7 +365,7 @@ function BriefUnderstandingReviewPanel({
         setError(
           getApiErrorMessage(
             mutationError,
-            "Unable to send the understanding for client review.",
+            "Unable to send the understanding of the brief for client review.",
           ),
         ),
     });
@@ -427,7 +427,7 @@ function BriefUnderstandingReviewPanel({
       >
         <div className="text-xs font-medium text-ink">
           {changes.length > 0
-            ? "Send revised understanding"
+            ? "Send revised understanding of the brief"
             : "Send for client confirmation"}
         </div>
         <p className="m-0 mt-0.5 text-xs text-ink-3">

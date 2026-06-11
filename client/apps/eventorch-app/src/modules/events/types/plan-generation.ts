@@ -23,7 +23,7 @@ export const planGenerationPhases: readonly PlanGenerationPhaseMeta[] = [
   },
   {
     key: "generating",
-    label: "Drafting the understanding",
+    label: "Drafting the understanding of the brief",
     detail: "Organising the brief into a reviewable professional document.",
   },
 ];

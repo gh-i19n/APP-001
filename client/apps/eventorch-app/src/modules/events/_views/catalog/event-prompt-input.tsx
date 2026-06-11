@@ -76,7 +76,7 @@ export function EventPromptInput({
       setError(
         e instanceof Error
           ? e.message
-          : "Failed to create the brief understanding.",
+          : "Failed to create the understanding of the brief.",
       );
       setIsGenerating(false);
       reportPhase(null);

@@ -1295,12 +1295,12 @@ export function BigIdeaSidebarCard() {
 
   return (
     <>
-      <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+      <div className="bg-inverse-surface border border-inverse-muted/20 rounded-lg overflow-hidden">
         {/* header row */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-rule">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-inverse-muted/20">
           <div className="flex items-center gap-2">
             <Icon name="LucideSparkles" size={13} className="text-accent" />
-            <span className="text-xs font-semibold text-ink tracking-wider">
+            <span className="text-xs font-semibold text-inverse-ink tracking-wider">
               The Big Idea
             </span>
           </div>
@@ -1311,28 +1311,28 @@ export function BigIdeaSidebarCard() {
 
         {/* body */}
         {isLoading ? (
-          <div className="px-4 py-3 text-xs text-ink-4">Loading…</div>
+          <div className="px-4 py-3 text-xs text-inverse-muted">Loading…</div>
         ) : isGenerating ? (
-          <div className="px-4 py-3 flex items-center gap-2 text-xs text-ink-4">
+          <div className="px-4 py-3 flex items-center gap-2 text-xs text-inverse-muted">
             <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
             Generating blueprint…
           </div>
         ) : bigIdea && hasBlueprintContent ? (
           <div className="px-4 py-3.5">
-            <p className="font-serif text-sm leading-snug text-ink mb-3 line-clamp-3">
+            <p className="font-serif text-sm leading-snug text-inverse-ink mb-3 line-clamp-3">
               {bigIdea.bigIdea}
             </p>
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="w-full text-center text-xs font-medium text-accent py-1.5 rounded-md hover:bg-accent-tint border border-accent/20 transition-colors"
+              className="w-full text-center text-xs font-medium text-white bg-accent py-1.5 rounded-md hover:bg-accent/85 transition-colors"
             >
               View Blueprint
             </button>
           </div>
         ) : (
           <div className="px-4 py-3.5">
-            <p className="text-xs text-ink-3 leading-normal mb-3">
+            <p className="text-xs text-inverse-muted leading-normal mb-3">
               Generate the strategic concept for this event.
             </p>
             <Button
@@ -1347,7 +1347,7 @@ export function BigIdeaSidebarCard() {
               Generate Blueprint
             </Button>
             {!understandingConfirmed ? (
-              <p className="text-xs text-ink-4 mt-2 m-0">
+              <p className="text-xs text-inverse-muted mt-2 m-0">
                 Confirm the Understanding of the Brief first.
               </p>
             ) : null}

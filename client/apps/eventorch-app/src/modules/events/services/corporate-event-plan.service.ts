@@ -103,7 +103,7 @@ export class CorporateEventPlanService {
     });
     return unwrap(
       response?.data,
-      "Unable to send the understanding for review.",
+      "Unable to send the understanding of the brief for review.",
     );
   }
 
@@ -119,7 +119,9 @@ export class CorporateEventPlanService {
       >
     >(`/api/v1/planning/plans/${planId}/understanding/review-status`);
     if (response?.data?.status !== "success") {
-      throw new Error("Unable to load the understanding review status.");
+      throw new Error(
+        "Unable to load the understanding of the brief review status.",
+      );
     }
     return response.data.data ?? null;
   }

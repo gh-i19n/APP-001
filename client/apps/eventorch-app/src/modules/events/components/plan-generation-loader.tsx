@@ -51,12 +51,14 @@ export function PlanGenerationLoader({
           </span>
           <div className="space-y-2">
             <p className="text-accent text-xs font-semibold uppercase tracking-widest">
-              {isComplete ? "Understanding ready" : "Eventorch is working"}
+              {isComplete
+                ? "Understanding of the brief ready"
+                : "Eventorch is working"}
             </p>
             <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
               {isComplete
-                ? "Your brief understanding is ready."
-                : "Understanding your event brief"}
+                ? "Your understanding of the brief is ready."
+                : "Building the understanding of the brief"}
             </h2>
             <p className="max-w-md text-xs leading-relaxed text-ink-4">
               {isComplete

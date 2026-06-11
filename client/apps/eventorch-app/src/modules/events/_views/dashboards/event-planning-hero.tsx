@@ -207,7 +207,9 @@ export function EventPlanningHero({
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-rule px-5 py-4 text-xs text-ink-4 sm:px-7">
         <span>
-          <strong className="font-semibold text-ink-3">Understanding:</strong>{" "}
+          <strong className="font-semibold text-ink-3">
+            Understanding of the Brief:
+          </strong>{" "}
           {understandingLabel}
         </span>
         <span>
