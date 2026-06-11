@@ -128,3 +128,12 @@ Changed and created files are listed in `current-feature.md`.
   `git diff --check`.
 - Focused ResolutionEngine tests: 3 passed, 7 stale assertions failed because
   they still target the old direct Resolve button and percent-suffixed badge.
+
+## 2026-06-11 Event planning hero
+
+- Added a professional planner-facing hero with status, countdown, deadline,
+  event mandate, edit action, and prioritized planning facts.
+- Missing venue, dates, audience, or budget values now read as actionable
+  planning gaps rather than passive empty metadata.
+- Passed typecheck, targeted lint, production build, diff check, and desktop
+  plus mobile authenticated responsive audits with no overflow.

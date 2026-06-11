@@ -19,6 +19,7 @@ import {
 } from "../../hooks/use-corporate-plan";
 import { EditEventForm } from "../catalog/edit-event-form";
 import { BriefUnderstandingDocument } from "./brief-understanding-document";
+import { EventPlanningHero } from "./event-planning-hero";
 import { PlanningInitializationControl } from "./planning-initialization-control";
 
 function Section({
@@ -41,149 +42,6 @@ function Section({
   );
 }
 
-function computeDayCount(dateRange: string | null): string | null {
-  if (!dateRange) return null;
-  const dates = dateRange.match(/([A-Z][a-z]+ \d{1,2}, \d{4})/g);
-  if (!dates || dates.length < 2) return null;
-  const start = new Date(dates[0]);
-  const end = new Date(dates[1]);
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
-  const days =
-    Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  return days > 0 ? `${days} day${days > 1 ? "s" : ""}` : null;
-}
-
-type MetaItem = {
-  readonly label: string;
-  readonly value: string;
-  readonly sub: string | null;
-  readonly isPast: boolean;
-  readonly icon: Parameters<typeof Icon>[0]["name"];
-  readonly missing: boolean;
-};
-
-function EventMeta({ data }: { readonly data: EventorchData }) {
-  const dayCount = computeDayCount(data.event.dates);
-  const formatDeadline = (d: string | null) => {
-    if (!d) return null;
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(d + "T00:00:00Z"));
-  };
-  const deadlineStr = formatDeadline(data.event.planningDeadline);
-
-  const meta: MetaItem[] = [
-    {
-      icon: "Buildings",
-      label: "Venue",
-      value: data.event.venue ?? "Not captured",
-      sub: data.event.venue ? (data.event.venueAddress ?? null) : null,
-      isPast: false,
-      missing: !data.event.venue,
-    },
-    {
-      icon: "Calendar",
-      label: "Dates",
-      value: data.event.dates ?? "Not set",
-      sub: dayCount,
-      isPast: data.event.isDatePast,
-      missing: !data.event.dates,
-    },
-    {
-      icon: "People",
-      label: "Audience",
-      value:
-        data.event.attendees !== null
-          ? `${data.event.attendees} attendees`
-          : "Not captured",
-      sub: null,
-      isPast: false,
-      missing: data.event.attendees === null,
-    },
-    {
-      icon: "WalletMoney",
-      label: "Budget",
-      value: data.event.budgetLabel ?? "Not set",
-      sub: data.event.budgetLabel ? "Planning budget" : null,
-      isPast: false,
-      missing: !data.event.budgetLabel,
-    },
-    {
-      icon: "Clock",
-      label: "Timezone",
-      value: data.event.timezone ?? "Not set",
-      sub: null,
-      isPast: false,
-      missing: !data.event.timezone,
-    },
-    {
-      icon: "Briefcase",
-      label: "Client",
-      value: data.event.corporateClient ?? "Not captured",
-      sub: null,
-      isPast: false,
-      missing: !data.event.corporateClient,
-    },
-    {
-      icon: "Profile",
-      label: "Lead planner",
-      value: data.event.leadPlannerName ?? "Not assigned",
-      sub: null,
-      isPast: false,
-      missing: !data.event.leadPlannerName,
-    },
-    {
-      icon: "Calendar2",
-      label: "Planning deadline",
-      value: deadlineStr ?? "No deadline",
-      sub: deadlineStr ? "Target completion" : null,
-      isPast: false,
-      missing: !deadlineStr,
-    },
-  ];
-
-  return (
-    <div className="rounded-xl bg-inverse-surface mb-10 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        {meta.map((item) => (
-          <div
-            key={item.label}
-            className="flex items-start gap-3 border-b border-white/10 px-4 py-4 last:border-b-0 sm:px-6 lg:border-b-0 lg:px-8 lg:py-6"
-          >
-            <div
-              className={`shrink-0 grid place-items-center w-7 h-7 rounded-md mt-0.5 ${item.missing ? "bg-white/8 text-inverse-muted" : "bg-white/15 text-inverse-ink"}`}
-            >
-              <Icon name={item.icon} size={14} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-inverse-muted text-xs font-medium tracking-widest uppercase mb-1">
-                {item.label}
-              </div>
-              <div
-                className={`text-sm font-medium truncate leading-snug ${item.isPast ? "text-danger" : item.missing ? "text-inverse-muted" : "text-inverse-ink"}`}
-              >
-                {item.value}
-                {item.isPast ? (
-                  <span className="ml-1.5 text-xs font-medium bg-danger/20 text-danger px-1.5 py-0.5 rounded-full align-middle">
-                    Past
-                  </span>
-                ) : null}
-              </div>
-              {item.sub ? (
-                <div className="text-inverse-muted text-xs mt-0.5 truncate">
-                  {item.sub}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 const STATUS_ORDER: Record<string, number> = {
   risk: 0,
   warn: 1,
@@ -415,39 +273,12 @@ export function EventorchPlanDashboard() {
                 }}
               />
             ) : null}
-            <article className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
-              <div className="inline-flex items-center gap-2.5 mb-4 w-full">
-                <AiGeneratedMarker label="Understanding of the brief" />
-                <span className="flex-1 h-px bg-rule" />
-                <button
-                  className="inline-flex items-center gap-1.5 text-xs text-ink-4 hover:text-ink transition-colors"
-                  onClick={() => setEditOpen(true)}
-                  type="button"
-                >
-                  <Icon name="Edit" size={13} />
-                  Edit
-                </button>
-                <span className="text-ink-5 font-mono text-xs tracking-wider">
-                  {data.event.code}
-                </span>
-              </div>
-              <h1
-                className={`m-0 mb-3 text-balance font-serif text-4xl font-normal leading-tight tracking-tight sm:text-4xl lg:text-5xl lg:leading-tight ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
-              >
-                {data.event.name}{" "}
-                <em
-                  className={`italic ${data.event.isDatePast ? "text-danger/70" : "text-accent"}`}
-                >
-                  {data.event.classification}
-                </em>
-              </h1>
-              <p className="font-serif text-lg leading-normal text-ink-3 mb-8 max-w-2xl text-pretty">
-                {data.workstreams.length > 0
-                  ? `${data.services.length} services across ${data.workstreams.length} workstreams are in the current plan.`
-                  : "Review and confirm the AI-augmented understanding before developing the Big Idea and executable plan."}
-              </p>
-
-              <EventMeta data={data} />
+            <article className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
+              <EventPlanningHero
+                data={data}
+                onEdit={() => setEditOpen(true)}
+                understandingStatus={understandingQuery.data?.status}
+              />
               {understandingQuery.data ? (
                 <BriefUnderstandingDocument
                   clientContacts={snapshotQuery.data?.overview.clientContacts}

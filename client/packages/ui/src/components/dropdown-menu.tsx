@@ -6,10 +6,15 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import * as React from "react";
 
 function DropdownMenu({
+  modal = false,
   ...properties
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return (
-    <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...properties} />
+    <DropdownMenuPrimitive.Root
+      data-slot="dropdown-menu"
+      modal={modal}
+      {...properties}
+    />
   );
 }
 

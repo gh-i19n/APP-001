@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { type ReactNode } from "react";
-import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useSession } from "@/lib/session";
@@ -94,24 +93,12 @@ export function WorkspaceShell({
             <Icon name="Briefcase" size={11} />
             Planner workspace
           </span>
-          <ThemeSwitcher className="size-8 rounded-md" />
           <UserMenu
             email={userEmail}
             name={owner}
             onLogout={logout}
-            links={[
-              { label: "Collaborators", href: "/collaborators", icon: "Users" },
-              {
-                label: "Roles & Permissions",
-                href: "/settings/roles",
-                icon: "Shield",
-              },
-              {
-                label: "Notification preferences",
-                href: "/settings/notifications",
-                icon: "Notification",
-              },
-            ]}
+            showThemeToggle
+            links={[{ label: "Settings", href: "/settings", icon: "Settings" }]}
           />
         </div>
       </header>

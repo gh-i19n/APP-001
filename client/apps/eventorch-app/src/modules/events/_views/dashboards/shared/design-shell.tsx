@@ -10,7 +10,7 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
-import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useState } from "react";
@@ -168,7 +168,6 @@ export function DesignShell({
   const logout = useLogout();
   const { data: eventList } = useEventList({ size: 50 });
   const eventName = designData?.event.name ?? "Select an event";
-  const eventCode = designData?.event.code ?? "NO-EVENT";
   const eventClient = designData?.event.client ?? "Eventorch";
   const owner =
     session?.user?.employee?.fullName ?? designData?.event.owner ?? "Planner";
@@ -316,30 +315,17 @@ export function DesignShell({
                 sublabel={eventName}
               />
             </div>
-            <div className="hidden 2xl:block">
-              <CountdownTimer startDate={eventStartDate} />
-            </div>
-            <ThemeSwitcher className="hidden size-9 rounded-lg sm:inline-flex" />
             <UserMenu
               className="size-9 text-xs sm:size-8"
               email={userEmail}
               name={owner}
               onLogout={logout}
+              showThemeToggle
               links={[
                 {
-                  label: "Collaborators",
-                  href: "/collaborators",
-                  icon: "Users",
-                },
-                {
-                  label: "Roles & Permissions",
-                  href: "/settings/roles",
-                  icon: "Shield",
-                },
-                {
-                  label: "Notification preferences",
-                  href: "/settings/notifications",
-                  icon: "Notification",
+                  label: "Settings",
+                  href: "/settings",
+                  icon: "Settings",
                 },
               ]}
             />
@@ -444,21 +430,7 @@ export function DesignShell({
           </div>
         </div>
         <div className="hidden items-center justify-center gap-4 overflow-hidden lg:flex">
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
-            <span className="text-ink-5 font-sans text-xs uppercase tracking-wider">
-              Code
-            </span>
-            <span>{eventCode}</span>
-          </span>
-          {designData?.event.createdByName ? (
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
-              <span className="text-ink-5 font-sans text-xs uppercase tracking-wider">
-                Created by
-              </span>
-              <span>{designData.event.createdByName}</span>
-            </span>
-          ) : null}
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
             <span className="text-ink-5 font-sans text-xs uppercase tracking-wider">
               Status
             </span>
@@ -469,20 +441,23 @@ export function DesignShell({
                   ? "Unavailable"
                   : isEmpty
                     ? "No event selected"
-                    : "Live"}
+                    : eventStatus === "CANCELLED"
+                      ? "Inactive"
+                      : "Active"}
             </span>
           </span>
+          <CountdownTimer startDate={eventStartDate} />
         </div>
         {designData && designData.event.dates ? (
           <div
-            className={`ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs sm:text-sm ${
+            className={`ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs ${
               designData.event.isDatePast
                 ? "bg-danger/8 border-danger/20 text-danger"
                 : "bg-eo-card border-rule text-ink-4"
             }`}
           >
             <Icon name="Calendar" size={12} />
-            <span className="text-sm">
+            <span className="text-xs">
               {designData.event.dates}
               {designData.event.isDatePast ? " · Past" : ""}
             </span>

@@ -10,6 +10,16 @@ import type { ReactNode } from "react";
 
 const NAV = [
   {
+    group: "Workspace",
+    items: [
+      {
+        label: "Collaborators",
+        href: "/settings/collaborators",
+        icon: "Users" as const,
+      },
+    ],
+  },
+  {
     group: "Account",
     items: [
       {
@@ -74,19 +84,8 @@ export default function SettingsLayout({
             email={userEmail}
             name={userName}
             onLogout={logout}
-            links={[
-              { label: "Collaborators", href: "/collaborators", icon: "Users" },
-              {
-                label: "Roles & Permissions",
-                href: "/settings/roles",
-                icon: "Shield",
-              },
-              {
-                label: "Notification preferences",
-                href: "/settings/notifications",
-                icon: "Notification",
-              },
-            ]}
+            showThemeToggle
+            links={[{ label: "Settings", href: "/settings", icon: "Settings" }]}
           />
         </div>
       </header>

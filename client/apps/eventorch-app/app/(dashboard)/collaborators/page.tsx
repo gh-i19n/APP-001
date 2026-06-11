@@ -1,5 +1,5 @@
-import { CollaboratorsView } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function CollaboratorsPage() {
-  return <CollaboratorsView />;
+export default function CollaboratorsRedirect() {
+  redirect("/settings/collaborators");
 }

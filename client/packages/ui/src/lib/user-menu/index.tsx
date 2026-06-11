@@ -10,6 +10,7 @@ import {
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { useTheme } from "next-themes";
 import { cn } from "../utils";
 
 export interface UserMenuLink {
@@ -31,6 +32,8 @@ export interface UserMenuProperties {
   readonly links?: readonly UserMenuLink[];
   /** Extra classes merged onto the avatar trigger button. */
   readonly className?: string;
+  /** Show a theme toggle item in the dropdown. */
+  readonly showThemeToggle?: boolean;
 }
 
 function deriveInitials(name: string): string {
@@ -54,7 +57,9 @@ export function UserMenu({
   onLogout,
   links,
   className,
+  showThemeToggle = false,
 }: UserMenuProperties) {
+  const { resolvedTheme, setTheme } = useTheme();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -70,7 +75,7 @@ export function UserMenu({
           {initials ?? deriveInitials(name)}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel>
           <div className="flex flex-col gap-0.5">
             <span className="text-xs font-medium text-ink">{name}</span>
@@ -94,6 +99,25 @@ export function UserMenu({
                 </a>
               </DropdownMenuItem>
             ))}
+          </>
+        ) : null}
+        {showThemeToggle ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="min-h-10 cursor-pointer rounded-md px-3"
+              onSelect={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+            >
+              <Icon
+                name={resolvedTheme === "dark" ? "Sun" : "Moon"}
+                size={15}
+              />
+              <span>
+                {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+              </span>
+            </DropdownMenuItem>
           </>
         ) : null}
         <DropdownMenuSeparator />

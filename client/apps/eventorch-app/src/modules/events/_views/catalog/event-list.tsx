@@ -80,19 +80,8 @@ export function EventListView() {
             email={userEmail}
             name={userName}
             onLogout={logout}
-            links={[
-              { label: "Collaborators", href: "/collaborators", icon: "Users" },
-              {
-                label: "Roles & Permissions",
-                href: "/settings/roles",
-                icon: "Shield",
-              },
-              {
-                label: "Notification preferences",
-                href: "/settings/notifications",
-                icon: "Notification",
-              },
-            ]}
+            showThemeToggle
+            links={[{ label: "Settings", href: "/settings", icon: "Settings" }]}
           />
         </div>
       </header>

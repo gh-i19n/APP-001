@@ -40,6 +40,30 @@
   `@eventorch/ui` typecheck, Eventorch app typecheck, production Next.js build,
   source audit for removed numbered section markers, and `git diff --check`.
 
+## 2026-06-11 Event Planning Hero Redesign
+
+- Replaced the oversized title plus dense inverse metadata slab with a reusable
+  planner-focused `EventPlanningHero`.
+- The hierarchy now prioritizes understanding status, event identity,
+  countdown, planning deadline, and edit action before the event facts.
+- Event window, venue, audience, and planning budget are presented as primary
+  planning anchors. Missing values are explicitly marked as needing attention.
+- Lead planner, client, creator, timezone, event code, classification, and
+  ownership context remain available without competing with the primary facts.
+- Extracted the substantial hero from `plan-dashboard.tsx` into its own feature
+  component and composed it from `@eventorch/ui` Badge, Button, Separator, and
+  Icon primitives.
+- Used only token-backed Tailwind utilities and introduced no packages.
+- Verification passed: Eventorch typecheck, targeted ESLint, production Next.js
+  build, `git diff --check`, and authenticated desktop/mobile audits.
+- Audits at 1155x650 and 390x844 reported no horizontal overflow.
+
+### Files changed or created
+
+- `.ai/state/current-feature.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/event-planning-hero.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard.tsx`
+
 ## Last Completed — Collaborators Page + Client Contacts Migration (2026-06-10) ✅
 
 Moved all people-management workflows out of the event creation/edit form and into dedicated pages. Made client contacts a structured entity.
