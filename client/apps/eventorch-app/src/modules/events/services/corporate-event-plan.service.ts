@@ -2,6 +2,7 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   AudienceDto,
+  BriefUnderstanding,
   BriefIngestionResponse,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
@@ -79,6 +80,48 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to generate plan.");
+  }
+
+  async getBriefUnderstanding(planId: string): Promise<BriefUnderstanding> {
+    const response = await this.http.get<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding`,
+    );
+    return unwrap(
+      response?.data,
+      "Unable to get the Understanding of the Brief.",
+    );
+  }
+
+  async createBriefUnderstandingReviewLink(
+    planId: string,
+    clientEmails: readonly string[],
+  ): Promise<{ batchId: string; sentCount: number }> {
+    const response = await this.http.post<
+      ApiResponse<{ batchId: string; sentCount: number }>
+    >(`/api/v1/planning/plans/${planId}/understanding/review-link`, {
+      clientEmails,
+    });
+    return unwrap(
+      response?.data,
+      "Unable to send the understanding for review.",
+    );
+  }
+
+  async getBriefUnderstandingReviewStatus(
+    planId: string,
+  ): Promise<
+    import("../types/corporate-planning").BriefUnderstandingReviewStatus | null
+  > {
+    const response = await this.http.get<
+      ApiResponse<
+        | import("../types/corporate-planning").BriefUnderstandingReviewStatus
+        | null
+      >
+    >(`/api/v1/planning/plans/${planId}/understanding/review-status`);
+    if (response?.data?.status !== "success") {
+      throw new Error("Unable to load the understanding review status.");
+    }
+    return response.data.data ?? null;
   }
 
   async getDashboardSnapshotByPlan(

@@ -52,6 +52,10 @@ export type ResolvableOpenItem = Exclude<
 export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
+  readonly layout?: "list" | "grid";
+  readonly showHeader?: boolean;
+  readonly showFilters?: boolean;
+  readonly emptyMessage?: string;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
   readonly internalAssignees?: readonly InternalAssignee[];
   readonly onResolveIssue: (input: {

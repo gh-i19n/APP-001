@@ -94,7 +94,10 @@ public class PlanningIssueAnswerSchemaFactory {
             return PlanningIssueAnswerSchema.ValueType.INTEGER;
         }
         if (containsAny(question, "what date", "which date", "event date", "deadline",
-            "due date", "start date", "end date", "when will", "when is", "when does")) {
+            "due date", "start date", "end date", "when will", "when is", "when does",
+            "when do", "when should", "when can", "when would", "date of", "on what day",
+            "which day", "what day", "timeframe", "timeline", "schedule",
+            "target date", "planned date") || containsWord(question, "date")) {
             return PlanningIssueAnswerSchema.ValueType.DATE;
         }
         if (containsAny(question, "email", "e-mail")) {
@@ -189,6 +192,15 @@ public class PlanningIssueAnswerSchemaFactory {
             if (value.contains(candidate)) return true;
         }
         return false;
+    }
+
+    private boolean containsWord(String value, String word) {
+        int index = value.indexOf(word);
+        if (index == -1) return false;
+        boolean leftBoundary = index == 0 || !Character.isLetter(value.charAt(index - 1));
+        int after = index + word.length();
+        boolean rightBoundary = after >= value.length() || !Character.isLetter(value.charAt(after));
+        return leftBoundary && rightBoundary;
     }
 
     private boolean endsWithAny(String value, String... candidates) {

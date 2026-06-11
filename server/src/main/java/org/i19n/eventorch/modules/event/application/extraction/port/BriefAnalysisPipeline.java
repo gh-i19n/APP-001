@@ -15,6 +15,6 @@ public interface BriefAnalysisPipeline {
         CorporateEventClassification classification,
         CorporateEventNormalization normalization,
         List<CorporateEventNormalization.AssumptionItem> assumptions,
-        List<CorporateEventNormalization.MissingFieldItem> missingFields
+        List<CorporateEventNormalization.ClarificationQuestionItem> clarificationQuestions
     ) {}
 }

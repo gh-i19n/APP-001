@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisService;
+import org.i19n.eventorch.modules.event.application.extraction.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemConstraintConversionService;
@@ -12,6 +13,7 @@ import org.i19n.eventorch.modules.event.application.planning.OpenItemRiskConvers
 import org.i19n.eventorch.modules.event.application.planning.OpenItemServiceConversionService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
 import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
+import org.i19n.eventorch.modules.event.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
@@ -21,6 +23,8 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaReviewStatusResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.BriefUnderstandingResponse;
+import org.i19n.eventorch.modules.event.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreatePlanningDependencyRequest;
@@ -58,10 +62,12 @@ public class CorporateEventPlanController {
 
     private final CorporatePlanGenerationService planGenerationService;
     private final BriefAnalysisService briefAnalysisService;
+    private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final BigIdeaExportService bigIdeaExportService;
     private final BigIdeaReviewService bigIdeaReviewService;
+    private final BriefUnderstandingReviewService briefUnderstandingReviewService;
     private final EventService eventService;
     private final OpenItemServiceConversionService openItemServiceConversionService;
     private final OpenItemConstraintConversionService openItemConstraintConversionService;
@@ -83,7 +89,63 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(CorporateEventPlanResponse.from(plan)));
     }
 
-    @Operation(summary = "Generate or regenerate Planning Phase plan")
+    @Operation(summary = "Get the current Understanding of the Brief")
+    @GetMapping("/{planId}/understanding")
+    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> getBriefUnderstanding(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            briefUnderstandingService.get(planId)
+        ));
+    }
+
+    @Operation(summary = "Send the Understanding of the Brief to clients for confirmation")
+    @PostMapping("/{planId}/understanding/review-link")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createUnderstandingReviewLink(
+        @PathVariable UUID planId,
+        @Valid @RequestBody CreateReviewLinkRequest request
+    ) {
+        List<BigIdeaReviewToken> tokens = briefUnderstandingReviewService.createAndSend(
+            planId,
+            tenantContext.getOrganizationId(),
+            tenantContext.getUserId(),
+            request.clientEmails()
+        );
+        return ResponseEntity.ok(ApiResponse.success(
+            new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+    }
+
+    @Operation(summary = "Get the latest client review status for the Understanding of the Brief")
+    @GetMapping("/{planId}/understanding/review-status")
+    public ResponseEntity<ApiResponse<BriefUnderstandingReviewStatusResponse>>
+        getUnderstandingReviewStatus(@PathVariable UUID planId) {
+        List<BigIdeaReviewToken> tokens = briefUnderstandingReviewService.getLatestBatch(
+            planId,
+            tenantContext.getOrganizationId()
+        );
+        if (tokens.isEmpty()) {
+            return ResponseEntity.ok(ApiResponse.success(null));
+        }
+        List<BriefUnderstandingReviewStatusResponse.Recipient> recipients = tokens.stream()
+            .map(token -> new BriefUnderstandingReviewStatusResponse.Recipient(
+                token.getStatus(),
+                token.getClientName(),
+                token.getClientEmail(),
+                token.getClientComment(),
+                token.getExpiresAt().toString(),
+                token.isExpired()
+            ))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(
+            new BriefUnderstandingReviewStatusResponse(
+                tokens.getFirst().getBatchId(),
+                recipients
+            )
+        ));
+    }
+
+    @Operation(summary = "Initialize or regenerate the executable Planning Phase workspace")
     @PostMapping("/{planId}/generate")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<PlanningPlanGeneration>> generatePlan(

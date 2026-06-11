@@ -458,15 +458,46 @@ export interface CorporateEventNormalization {
     readonly basis: string | null;
     readonly needsReview: boolean;
   }[];
-  readonly missingFields: readonly {
+  readonly clarificationQuestions: readonly {
     readonly fieldPath: string;
     readonly phase: string;
     readonly severity: string;
     readonly question: string | null;
   }[];
-  readonly plannerQuestions: readonly string[];
   readonly contradictions: readonly Record<string, unknown>[];
   readonly overallConfidence: number | null;
+}
+
+export type BriefUnderstandingStatus =
+  | "DRAFT"
+  | "UNDER_REVIEW"
+  | "CHANGES_REQUESTED"
+  | "CONFIRMED";
+
+export interface BriefUnderstandingReviewRecipientStatus {
+  readonly status: "PENDING" | "APPROVED" | "CHANGES_REQUESTED";
+  readonly clientName: string | null;
+  readonly clientEmail: string | null;
+  readonly clientComment: string | null;
+  readonly expiresAt: string;
+  readonly expired: boolean;
+}
+
+export interface BriefUnderstandingReviewStatus {
+  readonly batchId: string;
+  readonly recipients: readonly BriefUnderstandingReviewRecipientStatus[];
+}
+
+export interface BriefUnderstanding {
+  readonly id: string;
+  readonly planId: string;
+  readonly eventId: string;
+  readonly sourceDocumentId: string | null;
+  readonly status: BriefUnderstandingStatus;
+  readonly latestVersionNumber: number;
+  readonly latestConfirmedVersionId: string | null;
+  readonly confirmedAt: string | null;
+  readonly content: CorporateEventNormalization;
 }
 
 /* ---- Generated plan types ---- */

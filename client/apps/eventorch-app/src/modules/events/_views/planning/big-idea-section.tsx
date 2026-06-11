@@ -16,6 +16,7 @@ import type {
 } from "../../types/corporate-planning";
 import {
   useBigIdea,
+  useBriefUnderstanding,
   useGenerateBigIdeaMutation,
   useRegenerateBigIdeaSectionMutation,
   useExportBigIdeaMutation,
@@ -975,6 +976,7 @@ export function BigIdeaSection() {
   const planId = snapshotQuery.data?.overview.planId;
 
   const bigIdeaQuery = useBigIdea(planId);
+  const understandingQuery = useBriefUnderstanding(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const exportMutation = useExportBigIdeaMutation(planId);
   const [error, setError] = useState<string | null>(null);
@@ -982,6 +984,8 @@ export function BigIdeaSection() {
   const bigIdea = bigIdeaQuery.data;
   const isLoading = bigIdeaQuery.isLoading;
   const isGenerating = generateMutation.isPending;
+  const understandingConfirmed =
+    understandingQuery.data?.status === "CONFIRMED";
 
   function handleGenerate() {
     setError(null);
@@ -1072,7 +1076,7 @@ export function BigIdeaSection() {
               type="button"
               variant="primary"
               size="sm"
-              disabled={!planId}
+              disabled={!planId || !understandingConfirmed}
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={14} />
@@ -1081,6 +1085,12 @@ export function BigIdeaSection() {
                 : "Generate the Big Idea Blueprint"}
             </Button>
           </div>
+          {!understandingConfirmed ? (
+            <p className="text-xs text-ink-4 mt-3 m-0">
+              Confirm the Understanding of the Brief before generating the Big
+              Idea.
+            </p>
+          ) : null}
           {error ? (
             <p className="text-xs text-danger mt-3 m-0">{error}</p>
           ) : null}
@@ -1228,6 +1238,7 @@ export function BigIdeaSidebarCard() {
   const planId = snapshotQuery.data?.overview.planId;
 
   const bigIdeaQuery = useBigIdea(planId);
+  const understandingQuery = useBriefUnderstanding(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const exportMutation = useExportBigIdeaMutation(planId);
   const [modalOpen, setModalOpen] = useState(false);
@@ -1236,6 +1247,8 @@ export function BigIdeaSidebarCard() {
   const bigIdea = bigIdeaQuery.data;
   const isLoading = bigIdeaQuery.isLoading;
   const isGenerating = generateMutation.isPending;
+  const understandingConfirmed =
+    understandingQuery.data?.status === "CONFIRMED";
   const hasBlueprintContent = !!(
     bigIdea?.bigIdea ||
     bigIdea?.businessObjective ||
@@ -1313,12 +1326,17 @@ export function BigIdeaSidebarCard() {
               variant="primary"
               size="sm"
               className="w-full justify-center"
-              disabled={!planId}
+              disabled={!planId || !understandingConfirmed}
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={13} />
               Generate Blueprint
             </Button>
+            {!understandingConfirmed ? (
+              <p className="text-xs text-ink-4 mt-2 m-0">
+                Confirm the Understanding of the Brief first.
+              </p>
+            ) : null}
             {error ? (
               <p className="text-xs text-danger mt-2 m-0">{error}</p>
             ) : null}

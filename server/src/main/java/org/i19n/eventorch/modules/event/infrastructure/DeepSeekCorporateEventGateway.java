@@ -70,9 +70,16 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         CorporateEventNormalization normalization = normalize(new NormalizationPrompt(request.rawText(), extraction, classification));
         List<CorporateEventNormalization.AssumptionItem> assumptions =
             normalization.assumptions() != null ? normalization.assumptions() : List.of();
-        List<CorporateEventNormalization.MissingFieldItem> missingFields =
-            normalization.missingFields() != null ? normalization.missingFields() : List.of();
-        return new BriefAnalysisResult(classification, normalization, assumptions, missingFields);
+        List<CorporateEventNormalization.ClarificationQuestionItem> clarificationQuestions =
+            normalization.clarificationQuestions() != null
+                ? normalization.clarificationQuestions()
+                : List.of();
+        return new BriefAnalysisResult(
+            classification,
+            normalization,
+            assumptions,
+            clarificationQuestions
+        );
     }
 
     @Override
@@ -597,8 +604,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             - sustainability: { hasSustainabilityPolicy, requiresCarbonReporting, hasWasteReductionPlan, prefersLocalSuppliers, sustainabilityNotes }
             - complianceAndGovernance: { requiresDataProtection, requiresInsurance, requiresHealthAndSafety, requiresRiskAssessment, requiresLicensing, requiresAccessibilityCompliance, governanceNotes }
             - assumptions: array of { assumption, basis, needsReview }
-            - missingFields: array of { fieldPath, phase (PLANNING|COORDINATION|EXECUTION), severity (LOW|MEDIUM|HIGH|CRITICAL), question }
-            - plannerQuestions: array of strings
+            - clarificationQuestions: array of { fieldPath, phase (PLANNING|COORDINATION|EXECUTION), severity (LOW|MEDIUM|HIGH|CRITICAL), question }
             - contradictions: array of { field1, value1, field2, value2, resolution }
             - overallConfidence: number 0.0-1.0
 
@@ -849,8 +855,11 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             parseSustainability(root.get("sustainability")),
             parseCompliance(root.get("complianceAndGovernance")),
             parseAssumptions(root.get("assumptions")),
-            parseMissingFields(root.get("missingFields")),
-            stringList(root.get("plannerQuestions")),
+            parseClarificationQuestions(
+                root.has("clarificationQuestions")
+                    ? root.get("clarificationQuestions")
+                    : root.get("missingFields")
+            ),
             parseContradictions(root.get("contradictions")),
             decimalValue(root.get("overallConfidence"))
         );
@@ -1059,11 +1068,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         return List.copyOf(list);
     }
 
-    private List<CorporateEventNormalization.MissingFieldItem> parseMissingFields(JsonNode n) {
+    private List<CorporateEventNormalization.ClarificationQuestionItem>
+    parseClarificationQuestions(JsonNode n) {
         if (n == null || !n.isArray()) return List.of();
-        List<CorporateEventNormalization.MissingFieldItem> list = new ArrayList<>();
+        List<CorporateEventNormalization.ClarificationQuestionItem> list = new ArrayList<>();
         for (JsonNode item : n) {
-            list.add(new CorporateEventNormalization.MissingFieldItem(
+            list.add(new CorporateEventNormalization.ClarificationQuestionItem(
                 stringValue(item.get("fieldPath")),
                 stringValue(item.get("phase")),
                 stringValue(item.get("severity")),

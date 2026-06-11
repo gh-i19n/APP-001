@@ -12,11 +12,14 @@ import { isApprovedPlanStatus } from "./plan-dashboard-helpers";
 import { useState } from "react";
 import {
   useApprovePlanMutation,
+  useBigIdea,
+  useBriefUnderstanding,
+  useGeneratePlanMutation,
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
 import { EditEventForm } from "../catalog/edit-event-form";
-import { ObjectivesEditor } from "./objectives-editor";
-import { AudienceEditor } from "./audience-editor";
+import { BriefUnderstandingDocument } from "./brief-understanding-document";
+import { PlanningInitializationControl } from "./planning-initialization-control";
 
 function Section({
   children,
@@ -27,7 +30,7 @@ function Section({
 }) {
   return (
     <section className="mt-14 first:mt-0">
-      <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-4 mb-[18px] items-baseline">
+      <div className="mb-5 flex items-baseline gap-4">
         <AiGeneratedMarker className="pt-2" iconOnly />
         <h2 className="font-serif text-2xl font-medium tracking-tight text-ink m-0">
           {title}
@@ -202,7 +205,7 @@ function Workstreams({
 
   if (data.workstreams.length === 0) {
     return (
-      <p className="font-serif text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
+      <p className="mb-6 max-w-2xl font-serif text-base leading-relaxed text-ink-3">
         No workstreams are present in the server snapshot.
       </p>
     );
@@ -265,7 +268,7 @@ function Workstreams({
               <div className="flex items-start justify-between gap-1.5 mb-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className={`flex-shrink-0 w-1.5 h-1.5 rounded-full mt-[2px] ${toneClass(workstream.status)}`}
+                    className={`mt-0.5 h-1.5 w-1.5 flex-shrink-0 rounded-full ${toneClass(workstream.status)}`}
                   />
                   <span className="text-xs font-medium text-ink leading-snug truncate">
                     {workstream.name}
@@ -371,7 +374,12 @@ export function EventorchPlanDashboard() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const planId = snapshotQuery.data?.overview.planId;
+  const understandingQuery = useBriefUnderstanding(planId);
+  const bigIdeaQuery = useBigIdea(planId);
+  const initializePlanning = useGeneratePlanMutation();
   const [editOpen, setEditOpen] = useState(false);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
 
   return (
     <DesignShell active="brief">
@@ -407,7 +415,7 @@ export function EventorchPlanDashboard() {
                 }}
               />
             ) : null}
-            <article className="mx-auto max-w-4xl animate-[eo-fade-in_180ms_ease-out] px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
+            <article className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
                 <AiGeneratedMarker label="Understanding of the brief" />
                 <span className="flex-1 h-px bg-rule" />
@@ -424,7 +432,7 @@ export function EventorchPlanDashboard() {
                 </span>
               </div>
               <h1
-                className={`m-0 mb-3 text-balance font-serif text-4xl font-normal leading-tight tracking-[-0.02em] sm:text-4xl lg:text-5xl lg:leading-tight ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
+                className={`m-0 mb-3 text-balance font-serif text-4xl font-normal leading-tight tracking-tight sm:text-4xl lg:text-5xl lg:leading-tight ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
               >
                 {data.event.name}{" "}
                 <em
@@ -434,37 +442,73 @@ export function EventorchPlanDashboard() {
                 </em>
               </h1>
               <p className="font-serif text-lg leading-normal text-ink-3 mb-8 max-w-2xl text-pretty">
-                {data.services.length} services across {data.workstreams.length}{" "}
-                workstreams, {data.risks.length} risk signal
-                {data.risks.length !== 1 ? "s" : ""} are in the current plan.
+                {data.workstreams.length > 0
+                  ? `${data.services.length} services across ${data.workstreams.length} workstreams are in the current plan.`
+                  : "Review and confirm the AI-augmented understanding before developing the Big Idea and executable plan."}
               </p>
 
               <EventMeta data={data} />
-              <Section title="Strategic objectives">
-                <ObjectivesEditor planId={data.planId} eventId={eventId} />
-                <AudienceEditor planId={data.planId} eventId={eventId} />
-              </Section>
+              {understandingQuery.data ? (
+                <BriefUnderstandingDocument
+                  clientContacts={snapshotQuery.data?.overview.clientContacts}
+                  planId={planId}
+                  understanding={understandingQuery.data}
+                />
+              ) : null}
+              {lifecycleError ? (
+                <p className="mt-4 text-sm text-danger">{lifecycleError}</p>
+              ) : null}
 
-              <Section title="Workstreams">
-                <Workstreams data={data} onSelect={selectWorkstream} />
-              </Section>
-
-              <div className="mt-10 grid grid-cols-1 items-start gap-6 rounded-xl bg-inverse-surface p-5 text-inverse-ink sm:p-7 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-                <div>
-                  <div className="text-ink-4 text-xs font-medium tracking-widest uppercase">
-                    Final review
-                  </div>
-                  <p className="text-inverse-ink font-serif text-2xl italic tracking-tight leading-snug m-0 mt-2">
-                    The plan can move forward when the checklist is complete and
-                    The Big Idea is approved.
-                  </p>
-                  <div className="text-inverse-muted text-xs mt-2">
-                    Review open fields, service scope, dependency reasons, risk
-                    mitigations, and approve The Big Idea.
-                  </div>
+              {understandingQuery.data?.status === "CONFIRMED" &&
+              (data.workstreams.length === 0 ||
+                overview?.status === "NEEDS_PLANNER_REVIEW") ? (
+                <div className="mt-10 lg:mt-14">
+                  <PlanningInitializationControl
+                    bigIdeaApproved={bigIdeaQuery.data?.status === "APPROVED"}
+                    hasWorkspace={data.workstreams.length > 0}
+                    initializing={initializePlanning.isPending}
+                    onInitialize={() => {
+                      if (!planId) return;
+                      setLifecycleError(null);
+                      initializePlanning.mutate(planId, {
+                        onError: (error) =>
+                          setLifecycleError(
+                            getApiErrorMessage(
+                              error,
+                              "Unable to initialize the planning workspace.",
+                            ),
+                          ),
+                        onSuccess: () => void snapshotQuery.refetch(),
+                      });
+                    }}
+                  />
                 </div>
-                <ApprovePlanControl />
-              </div>
+              ) : null}
+
+              {data.workstreams.length > 0 ? (
+                <Section title="Workstreams">
+                  <Workstreams data={data} onSelect={selectWorkstream} />
+                </Section>
+              ) : null}
+
+              {data.workstreams.length > 0 ? (
+                <div className="mt-10 grid grid-cols-1 items-start gap-6 rounded-xl bg-inverse-surface p-5 text-inverse-ink sm:p-7 lg:mt-14 lg:flex lg:items-center lg:justify-between">
+                  <div>
+                    <div className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+                      Final review
+                    </div>
+                    <p className="text-inverse-ink font-serif text-2xl italic tracking-tight leading-snug m-0 mt-2">
+                      The plan can move forward when the checklist is complete
+                      and The Big Idea is approved.
+                    </p>
+                    <div className="text-inverse-muted text-xs mt-2">
+                      Review open fields, service scope, dependency reasons,
+                      risk mitigations, and approve The Big Idea.
+                    </div>
+                  </div>
+                  <ApprovePlanControl />
+                </div>
+              ) : null}
             </article>
           </>
         );

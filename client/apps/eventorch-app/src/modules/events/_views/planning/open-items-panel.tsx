@@ -14,6 +14,10 @@ export type { OpenItem } from "./resolution-engine-types";
 export function ResolutionEngine({
   items,
   saving,
+  layout = "list",
+  showHeader = true,
+  showFilters = true,
+  emptyMessage,
   clientContacts,
   onResolveIssue,
   onAddService,
@@ -74,47 +78,60 @@ export function ResolutionEngine({
 
   return (
     <section className="flex flex-col gap-3" aria-label="Resolution queue">
-      <div className="flex gap-3 rounded-lg border border-rule bg-eo-card p-3">
-        <div className="grid size-10 flex-shrink-0 place-items-center self-start rounded-full bg-ok-tint">
-          <span className="font-serif text-sm font-medium text-ok">
-            {readiness}
-          </span>
+      {showHeader ? (
+        <div className="flex gap-3 rounded-lg border border-rule bg-eo-card p-3">
+          <div className="grid size-10 flex-shrink-0 place-items-center self-start rounded-full bg-ok-tint">
+            <span className="font-serif text-sm font-medium text-ok">
+              {readiness}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-ink">
+              {readiness === 100
+                ? "All items resolved"
+                : "Resolution readiness"}
+            </div>
+            <div className="mt-0.5 text-xs text-ink-4">
+              {resolvedWeight} of {totalWeight} weighted points
+            </div>
+            {showFilters ? (
+              <div className="flex gap-1 mt-2.5">
+                {(["ALL", "OPEN", "RESOLVED"] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={filter === status}
+                    onClick={() => setFilter(status)}
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                      filter === status
+                        ? "bg-accent text-paper"
+                        : "text-ink-4 hover:text-ink"
+                    }`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-ink">
-            {readiness === 100 ? "All items resolved" : "Resolution readiness"}
-          </div>
-          <div className="mt-0.5 text-xs text-ink-4">
-            {resolvedWeight} of {totalWeight} weighted points
-          </div>
-          <div className="flex gap-1 mt-2.5">
-            {(["ALL", "OPEN", "RESOLVED"] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={filter === status}
-                onClick={() => setFilter(status)}
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                  filter === status
-                    ? "bg-accent text-paper"
-                    : "text-ink-4 hover:text-ink"
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      ) : null}
 
       {visibleItems.length === 0 ? (
         <div className="px-2.5 py-4 text-center">
           <p className="m-0 text-xs text-ink-5">
-            No {filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.
+            {emptyMessage ??
+              `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`}
           </p>
         </div>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0 pb-6">
+        <ul
+          className={
+            layout === "grid"
+              ? "m-0 grid list-none gap-3 p-0 pb-6 md:grid-cols-2"
+              : "m-0 flex list-none flex-col gap-1.5 p-0 pb-6"
+          }
+        >
           {visibleItems.map((item) => (
             <ResolutionItemCard
               key={item.id}

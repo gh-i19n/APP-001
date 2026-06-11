@@ -161,8 +161,9 @@ class BigIdeaReviewServiceTest {
     void approvalConsumesPendingTokenAndApprovesBigIdea() {
         BigIdeaReviewToken token = pendingToken();
         when(tokenRepository.findByToken("review-token")).thenReturn(Optional.of(token));
-        when(tokenRepository.findByPlanIdAndBatchIdOrderByCreatedAtAsc(
-            token.getPlanId(), token.getBatchId())).thenReturn(java.util.List.of(token));
+        when(tokenRepository.findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+            token.getPlanId(), token.getBatchId(), "BIG_IDEA"))
+            .thenReturn(java.util.List.of(token));
 
         reviewService.submitDecision("review-token", "APPROVED", null);
 
@@ -179,8 +180,8 @@ class BigIdeaReviewServiceTest {
         pendingToken.setPlanId(approvedToken.getPlanId());
         pendingToken.setBatchId(approvedToken.getBatchId());
         when(tokenRepository.findByToken("review-token")).thenReturn(Optional.of(approvedToken));
-        when(tokenRepository.findByPlanIdAndBatchIdOrderByCreatedAtAsc(
-            approvedToken.getPlanId(), approvedToken.getBatchId()))
+        when(tokenRepository.findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+            approvedToken.getPlanId(), approvedToken.getBatchId(), "BIG_IDEA"))
             .thenReturn(java.util.List.of(approvedToken, pendingToken));
 
         reviewService.submitDecision("review-token", "APPROVED", null);

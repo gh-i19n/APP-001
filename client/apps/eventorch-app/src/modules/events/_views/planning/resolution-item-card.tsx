@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@eventorch/ui/components/button";
-import { DatePicker } from "@eventorch/ui/lib/inputs/date-picker/date-picker";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   Select,
@@ -55,6 +55,14 @@ const SEVERITY_ACTIVE: Record<OpenItem["severity"], string> = {
   HIGH: "border-warn/40 bg-warn-tint/20",
   CRITICAL: "border-risk/30 bg-risk-tint/20",
 };
+
+function hasActionableAnswer(value: unknown): boolean {
+  if (value === null || value === undefined || value === false) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true;
+}
 
 export function resolutionFieldFor(
   item: ResolvableOpenItem,
@@ -138,7 +146,7 @@ function OpenItemActions({
 
   return (
     <div onClick={(event) => event.stopPropagation()}>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -299,6 +307,9 @@ export function ResolutionItemCard({
       item.convertedConstraintServiceName ??
       item.convertedRiskId),
   );
+  const resolvedValue =
+    resolved && field ? answerValue(item.answerJson, field.key) : null;
+  const actionableAnswer = !resolved || hasActionableAnswer(resolvedValue);
   const actions =
     item.kind !== "empty-workstream" ? (
       <OpenItemActions
@@ -307,19 +318,22 @@ export function ResolutionItemCard({
         canAssign={Boolean(onAssignIssue)}
         canEscalate={Boolean(onEscalateIssue) && !resolved}
         resolved={resolved}
-        disabled={saving || escSaving}
+        disabled={saving || escSaving || !actionableAnswer}
         canConvert={
           item.status === "RESOLVED" &&
+          actionableAnswer &&
           !alreadyConverted &&
           Boolean(onConvertToService)
         }
         canConvertToConstraint={
           item.status === "RESOLVED" &&
+          actionableAnswer &&
           !alreadyConverted &&
           Boolean(onConvertToConstraint)
         }
         canConvertToRisk={
           item.status === "RESOLVED" &&
+          actionableAnswer &&
           !alreadyConverted &&
           Boolean(onConvertToRisk)
         }
@@ -382,6 +396,14 @@ export function ResolutionItemCard({
   }
 
   if (resolved) {
+    const resolvedAnswer =
+      resolvedValue === null ||
+      resolvedValue === undefined ||
+      resolvedValue === ""
+        ? null
+        : Array.isArray(resolvedValue)
+          ? resolvedValue.join(", ")
+          : String(resolvedValue);
     return (
       <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
         <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok" />
@@ -389,6 +411,12 @@ export function ResolutionItemCard({
           <div className="text-xs font-medium text-ink-4 leading-snug line-through decoration-ink-5">
             {item.label}
           </div>
+          {resolvedAnswer ? (
+            <p className="m-0 mt-1 text-xs leading-relaxed text-ink-2">
+              <span className="font-semibold text-ink-4">Answer: </span>
+              {resolvedAnswer}
+            </p>
+          ) : null}
           {item.convertedTargetType === "CONSTRAINT" &&
           item.convertedConstraintServiceName ? (
             <span className="mt-0.5 block text-xs font-medium text-ok">

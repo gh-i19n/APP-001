@@ -29,6 +29,12 @@ public class BigIdeaReviewToken {
     @Column(name = "batch_id", nullable = false)
     private UUID batchId;
 
+    @Column(name = "review_type", nullable = false, length = 32)
+    private String reviewType = "BIG_IDEA";
+
+    @Column(name = "snapshot_json", columnDefinition = "TEXT")
+    private String snapshotJson;
+
     @Column(name = "token", nullable = false, unique = true, length = 64)
     private String token;
 

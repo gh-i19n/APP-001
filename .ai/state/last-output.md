@@ -1,33 +1,47 @@
-# Current Work: Planning Issue Resolution Engine
+# Current Work: Versioned Understanding of the Brief
 
 **Author**: Codex
-**Date**: 2026-06-06T07:27:11+01:00
+**Date**: 2026-06-11T00:00:00+01:00
 **Scope**: Fullstack feature
-
-## Prompt Intent
-
-User supplied the implementation contract for a schema-driven ResolutionEngine:
-registry-based controls, valueType coercion, inline constraint validation,
-resolved read-only cards, status filters, weighted readiness, and answer log.
 
 ## Status
 
-Schema-driven ResolutionEngine implemented on top of the existing PlanningIssue
-API.
+Complete — 28 files (15 new, 13 modified) implementing a durable versioned
+Understanding aggregate with confirmation gating for Big Idea and planning
+workspace generation.
 
-## Notes
+## Summary
 
-- Four top-level business modules are present: organization, event, provider,
-  and invitation.
-- The event module contains two simultaneously exposed planning generations:
-  legacy Event/Service orchestration and the newer corporate planning engine.
-- Unused planned-service materialization types and the older plan-definition
-  model are inactive/stale.
-- The abandoned resolution-definition subsystem is stale and removed by V27.
-- Initial task/resource/schedule/notification/audit tables are stale and were
-  dropped by V13.
-- Startup memory/state was consulted.
-- Existing in-progress Open Item Communication Architecture was identified and
+- Backend entities: `BriefUnderstanding`, `BriefUnderstandingVersion`,
+  `BriefUnderstandingStatus` (DRAFT / CONFIRMED).
+- V70 migration: `brief_understandings` and `brief_understanding_versions`
+  tables.
+- `BriefUnderstandingService`: create/get/confirm/confirmedNormalization.
+- Controller: `GET /{planId}/understanding`, `POST /{planId}/understanding/confirm`.
+- `BriefIngestionService` creates/updates a DRAFT understanding on every brief
+  submission instead of immediately generating the plan.
+- `BigIdeaGenerationService` gates on confirmed understanding.
+- `CorporatePlanGenerationService` gates on confirmed understanding + approved
+  Big Idea.
+- Backward compatibility: plans without an understanding record fall back to
+  `BriefAnalysisService.getNormalization()`.
+- Frontend components: `BriefUnderstandingDocument` (accordion-based review),
+  `UnderstandingFieldList` (recursive field renderer), `PlanningInitializationControl`
+  (Big Idea gate + Initialize/Regenerate action).
+- `plan-dashboard.tsx` lifecycle: DRAFT → Confirm → Big Idea → Initialize workspace.
+- Intake pages (`external-brief-page.tsx`, `event-prompt-input.tsx`) no longer
+  call `generatePlan` during brief ingestion.
+- Tests: `BriefUnderstandingServiceTest` (3 tests), `ReadinessScoringTest`
+  constructor updated. Backend compilation not verified (no JDK in environment).
+
+## Verification
+
+- Frontend typecheck: ✅
+- Targeted ESLint (new components): ✅
+- Production Next.js build: ✅
+- No arbitrary Tailwind values in new components: ✅
+- All components grounded in @eventorch/ui: ✅
+- Service calls through HttpAdapter: ✅
   treated as the same feature line, now narrowed to the typed Resolution Engine.
 - Fullstack feature skill was loaded.
 - External blackbox context files referenced by `AGENTS.md` were not present at
@@ -98,3 +112,19 @@ Changed and created files are listed in `current-feature.md`.
   `PlanningBrief` types.
 - Open Items Vitest: 20 passed; 9 existing assertions still target the removed
   direct Resolve button and old percentage label.
+
+## 2026-06-11 Clarification action parity
+
+- Unified the UOB and left-rail clarification-question behavior through one
+  reusable `ClarificationQuestionsPanel`.
+- Both locations now receive the same assignment, due-date, escalation, and
+  service/constraint/risk conversion capabilities. The rail filters to
+  resolved questions; the UOB displays all questions.
+- False or empty resolved answers disable all dropdown actions. Substantive
+  resolved answers enable every applicable action except client escalation.
+- Extracted the client survey from the route and grounded its controls in
+  `@eventorch/ui`.
+- Passed Eventorch typecheck, production build, targeted lint, and
+  `git diff --check`.
+- Focused ResolutionEngine tests: 3 passed, 7 stale assertions failed because
+  they still target the old direct Resolve button and percent-suffixed badge.

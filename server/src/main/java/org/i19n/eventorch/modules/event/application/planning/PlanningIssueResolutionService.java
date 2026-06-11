@@ -92,13 +92,17 @@ public class PlanningIssueResolutionService {
         }
 
         boolean isClientResponse = resolvedBy != null && resolvedBy.startsWith("client:");
+        boolean isBriefClarification =
+            issue.getSource() == PlanningIssue.PlanningIssueSource.SYSTEM_RULE;
         issue.setAnswerJson(writeJson(answer));
         issue.setAppliedPatchesJson(writeJson(patches.stream().map(PlanPatch::getId).toList()));
-        issue.setStatus(allApplied || isClientResponse
+        issue.setStatus(allApplied || isClientResponse || isBriefClarification
             ? PlanningIssue.PlanningIssueStatus.RESOLVED
             : PlanningIssue.PlanningIssueStatus.ESCALATED);
         issue.setResolvedBy(resolvedBy);
-        if (allApplied || isClientResponse) issue.setResolvedAt(Instant.now());
+        if (allApplied || isClientResponse || isBriefClarification) {
+            issue.setResolvedAt(Instant.now());
+        }
         issueRepository.save(issue);
 
         return new ResolutionResult(

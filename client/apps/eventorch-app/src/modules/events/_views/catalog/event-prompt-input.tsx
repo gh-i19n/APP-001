@@ -1,11 +1,11 @@
 "use client";
 
+import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   useExtractBriefFileMutation,
-  useGeneratePlanMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
 import {
@@ -23,7 +23,6 @@ export function EventPromptInput({
 }: EventPromptInputProperties = {}) {
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
-  const generatePlan = useGeneratePlanMutation();
   const createEvent = useCreateEventMutation();
   const deleteEvent = useDeleteEventMutation();
   const extractBriefFile = useExtractBriefFileMutation();
@@ -62,21 +61,23 @@ export function EventPromptInput({
       createdEventId = event.id;
 
       reportPhase("analyzing");
-      const ingestion = await submitBrief.mutateAsync({
+      await submitBrief.mutateAsync({
         eventId: event.id,
         rawText: combinedBrief.trim(),
         source: uploadedFile ? "UPLOADED" : "PASTED",
       });
 
       reportPhase("generating");
-      await generatePlan.mutateAsync(ingestion.planId);
-
       reportPhase("done");
       router.push(`/events/${event.id}/planning`);
     } catch (e) {
       if (createdEventId)
         await deleteEvent.mutateAsync(createdEventId).catch(() => {});
-      setError(e instanceof Error ? e.message : "Failed to generate plan");
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Failed to create the brief understanding.",
+      );
       setIsGenerating(false);
       reportPhase(null);
     }
@@ -89,10 +90,7 @@ export function EventPromptInput({
     }
   };
 
-  const autoResize = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const el = e.currentTarget;
-    el.style.height = "auto";
-    el.style.height = Math.min(el.scrollHeight, 192) + "px";
+  const handleBriefChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setBrief(e.target.value);
   };
 
@@ -143,7 +141,7 @@ export function EventPromptInput({
         ref={textareaRef}
         className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-sm text-ink placeholder:text-ink-5 focus:outline-none"
         disabled={isGenerating}
-        onChange={autoResize}
+        onChange={handleBriefChange}
         onKeyDown={handleKeyDown}
         placeholder="Describe your event \u2014 type, date, venue, attendees, budget, agenda, team..."
         rows={1}
@@ -151,17 +149,19 @@ export function EventPromptInput({
       />
       <div className="flex items-center justify-between border-t border-rule px-4 py-2">
         <div className="flex items-center gap-2">
-          <button
-            className="grid place-items-center size-7 rounded-md text-ink-4 hover:text-ink hover:bg-paper-2 transition-[background,color] duration-160 disabled:opacity-40"
+          <Button
+            className="size-7 p-0 text-ink-4 hover:bg-paper-2 hover:text-ink"
             disabled={isGenerating || isReadingFile}
             onClick={() => document.getElementById("brief-file-input")?.click()}
+            size="icon"
             type="button"
+            variant="ghost"
           >
             <Icon
               name={isReadingFile ? "LucideSparkles" : "Upload"}
               size={15}
             />
-          </button>
+          </Button>
           <input
             accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
             className="hidden"
@@ -173,12 +173,16 @@ export function EventPromptInput({
             <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-xs text-accent-ink">
               <Icon name="FileText" size={12} />
               {uploadedFile.name}
-              <button
-                className="ml-0.5 text-accent-ink/60 hover:text-risk"
+              <Button
+                aria-label="Remove uploaded brief"
+                className="ml-0.5 size-4 p-0 text-accent-ink/60 hover:text-risk"
                 onClick={() => setUploadedFile(null)}
+                size="icon"
+                type="button"
+                variant="ghost"
               >
                 &times;
-              </button>
+              </Button>
             </span>
           ) : null}
           <span className="text-xs text-ink-4">
@@ -189,14 +193,16 @@ export function EventPromptInput({
                 : "Shift+Enter for new line"}
           </span>
         </div>
-        <button
-          className="grid place-items-center size-7 rounded-md bg-accent text-paper hover:bg-accent-2 transition-[background] duration-160 disabled:opacity-40"
+        <Button
+          className="size-7 p-0"
           disabled={!combinedBrief.trim() || isGenerating || isReadingFile}
           onClick={handleGenerate}
+          size="icon"
           type="button"
+          variant="primary"
         >
           <Icon name="ChevronRight" size={15} />
-        </button>
+        </Button>
       </div>
       {error ? (
         <p className="border-t border-rule px-4 pb-3 pt-2 text-sm text-risk bg-risk-tint/30">

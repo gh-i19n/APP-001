@@ -35,6 +35,8 @@ import java.util.UUID;
 @Slf4j
 public class BigIdeaReviewService {
 
+    private static final String REVIEW_TYPE = "BIG_IDEA";
+
     private final BigIdeaReviewTokenRepository tokenRepository;
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final BigIdeaExportService bigIdeaExportService;
@@ -89,6 +91,7 @@ public class BigIdeaReviewService {
             BigIdeaReviewToken reviewToken = new BigIdeaReviewToken();
             reviewToken.setPlanId(planId);
             reviewToken.setBatchId(batchId);
+            reviewToken.setReviewType(REVIEW_TYPE);
             reviewToken.setToken(token);
             reviewToken.setClientName(recipient.getName());
             reviewToken.setClientEmail(recipient.getEmail());
@@ -113,8 +116,7 @@ public class BigIdeaReviewService {
     }
 
     public ReviewData getReviewData(String token) {
-        BigIdeaReviewToken reviewToken = tokenRepository.findByToken(token)
-            .orElseThrow(() -> new NoSuchElementException("Review link not found."));
+        BigIdeaReviewToken reviewToken = requireToken(token);
 
         CorporateEventPlan plan = planRepository.findById(reviewToken.getPlanId())
             .orElseThrow(() -> new NoSuchElementException("Plan not found."));
@@ -130,8 +132,7 @@ public class BigIdeaReviewService {
     }
 
     public ReviewExport exportReview(String token, String requestedFormat) {
-        BigIdeaReviewToken reviewToken = tokenRepository.findByToken(token)
-            .orElseThrow(() -> new NoSuchElementException("Review link not found."));
+        BigIdeaReviewToken reviewToken = requireToken(token);
         if (reviewToken.isExpired()) {
             throw new IllegalStateException("This review link has expired.");
         }
@@ -154,8 +155,7 @@ public class BigIdeaReviewService {
 
     @Transactional
     public void submitDecision(String token, String decision, String comment) {
-        BigIdeaReviewToken reviewToken = tokenRepository.findByToken(token)
-            .orElseThrow(() -> new NoSuchElementException("Review link not found."));
+        BigIdeaReviewToken reviewToken = requireToken(token);
 
         if (reviewToken.isExpired()) {
             throw new IllegalStateException("This review link has expired.");
@@ -177,8 +177,8 @@ public class BigIdeaReviewService {
 
         if ("APPROVED".equals(decision)) {
             List<BigIdeaReviewToken> batch = tokenRepository
-                .findByPlanIdAndBatchIdOrderByCreatedAtAsc(
-                    reviewToken.getPlanId(), reviewToken.getBatchId());
+                .findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+                    reviewToken.getPlanId(), reviewToken.getBatchId(), REVIEW_TYPE);
             boolean allApproved = !batch.isEmpty() && batch.stream()
                 .allMatch(item -> "APPROVED".equals(item.getStatus()));
             if (allApproved) {
@@ -190,7 +190,10 @@ public class BigIdeaReviewService {
     }
 
     public Optional<BigIdeaReviewToken> getLatestToken(UUID planId) {
-        return tokenRepository.findTopByPlanIdOrderByCreatedAtDesc(planId);
+        return tokenRepository.findTopByPlanIdAndReviewTypeOrderByCreatedAtDesc(
+            planId,
+            REVIEW_TYPE
+        );
     }
 
     public List<BigIdeaReviewToken> getLatestBatch(UUID planId, UUID organizationId) {
@@ -198,9 +201,19 @@ public class BigIdeaReviewService {
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
         resolveEventNameForOrganization(plan, organizationId);
         return getLatestToken(planId)
-            .map(token -> tokenRepository.findByPlanIdAndBatchIdOrderByCreatedAtAsc(
-                planId, token.getBatchId()))
+            .map(token -> tokenRepository
+                .findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+                    planId, token.getBatchId(), REVIEW_TYPE))
             .orElseGet(List::of);
+    }
+
+    private BigIdeaReviewToken requireToken(String tokenValue) {
+        BigIdeaReviewToken token = tokenRepository.findByToken(tokenValue)
+            .orElseThrow(() -> new NoSuchElementException("Review link not found."));
+        if (!REVIEW_TYPE.equals(token.getReviewType())) {
+            throw new NoSuchElementException("Review link not found.");
+        }
+        return token;
     }
 
     private List<EventClientContact> resolveRecipients(

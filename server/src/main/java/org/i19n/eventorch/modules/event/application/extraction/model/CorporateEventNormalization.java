@@ -1,5 +1,7 @@
 package org.i19n.eventorch.modules.event.application.extraction.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -23,8 +25,8 @@ public record CorporateEventNormalization(
     Sustainability sustainability,
     ComplianceAndGovernance complianceAndGovernance,
     List<AssumptionItem> assumptions,
-    List<MissingFieldItem> missingFields,
-    List<String> plannerQuestions,
+    @JsonAlias("missingFields")
+    List<ClarificationQuestionItem> clarificationQuestions,
     List<ContradictionItem> contradictions,
     BigDecimal overallConfidence
 ) {
@@ -33,7 +35,7 @@ public record CorporateEventNormalization(
         return new CorporateEventNormalization(
             null, null, null, List.of(), null, null, null, List.of(),
             null, null, null, null, null, null, null, null, null, null,
-            List.of(), List.of(), List.of(), List.of(), null
+            List.of(), List.of(), List.of(), null
         );
     }
 
@@ -138,7 +140,7 @@ public record CorporateEventNormalization(
         String assumption, String basis, boolean needsReview
     ) {}
 
-    public record MissingFieldItem(
+    public record ClarificationQuestionItem(
         String fieldPath, String phase, String severity,
         String question
     ) {}

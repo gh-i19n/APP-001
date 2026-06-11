@@ -32,13 +32,10 @@ public class SystemRulePlanningIssueService {
     public void syncFromNormalization(UUID eventId, CorporateEventNormalization normalization) {
         if (normalization == null) return;
 
-        List<CorporateEventNormalization.MissingFieldItem> gaps =
-            normalization.missingFields() != null ? normalization.missingFields() : List.of();
-
-        if (gaps.isEmpty()) {
-            log.debug("No structural gaps detected for event {}; skipping SYSTEM_RULE sync.", eventId);
-            return;
-        }
+        List<CorporateEventNormalization.ClarificationQuestionItem> gaps =
+            normalization.clarificationQuestions() != null
+                ? normalization.clarificationQuestions()
+                : List.of();
 
         List<PlanningIssue> existing = issueRepository.findByEventIdAndSource(
             eventId, PlanningIssue.PlanningIssueSource.SYSTEM_RULE);
@@ -58,7 +55,7 @@ public class SystemRulePlanningIssueService {
         }
 
         List<PlanningIssue> toCreate = new ArrayList<>();
-        for (CorporateEventNormalization.MissingFieldItem gap : gaps) {
+        for (CorporateEventNormalization.ClarificationQuestionItem gap : gaps) {
             String question = gap.question();
             if (question == null || question.isBlank()) continue;
             if (preservedQuestions.contains(question)) continue;
@@ -77,6 +74,8 @@ public class SystemRulePlanningIssueService {
         if (!toCreate.isEmpty()) {
             issueRepository.saveAll(toCreate);
             log.info("Created {} SYSTEM_RULE planning issues for event {}.", toCreate.size(), eventId);
+        } else if (gaps.isEmpty()) {
+            log.debug("No clarification questions remain for event {}.", eventId);
         }
     }
 
@@ -86,7 +85,9 @@ public class SystemRulePlanningIssueService {
             || status == PlanningIssue.PlanningIssueStatus.REOPENED;
     }
 
-    private String buildReason(CorporateEventNormalization.MissingFieldItem gap) {
+    private String buildReason(
+        CorporateEventNormalization.ClarificationQuestionItem gap
+    ) {
         if (gap.phase() != null && !gap.phase().isBlank()) {
             return "Required for the " + gap.phase().toLowerCase().replace("_", " ") + " phase.";
         }

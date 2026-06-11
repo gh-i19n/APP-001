@@ -80,6 +80,43 @@ export function useGeneratePlanMutation() {
   );
 }
 
+export function useBriefUnderstanding(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.briefUnderstanding(planId ?? "none"),
+    (service) => service.getBriefUnderstanding(planId!),
+    { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function useCreateBriefUnderstandingReviewLinkMutation(planId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, clientEmails: readonly string[]) =>
+      service.createBriefUnderstandingReviewLink(planId!, clientEmails),
+    {
+      onSuccess: () => {
+        if (planId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.briefUnderstanding(planId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey:
+              queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId),
+          });
+        }
+      },
+    },
+  );
+}
+
+export function useBriefUnderstandingReviewStatus(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId ?? "none"),
+    (service) => service.getBriefUnderstandingReviewStatus(planId!),
+    { enabled: !!planId, staleTime: 30_000 },
+  );
+}
+
 export function useWorkstreams(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.workstreams(planId ?? "none"),

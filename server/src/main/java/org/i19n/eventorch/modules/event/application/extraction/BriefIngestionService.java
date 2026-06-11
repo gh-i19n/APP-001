@@ -18,6 +18,7 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.BriefDocumentR
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
+import org.i19n.eventorch.modules.event.application.planning.SystemRulePlanningIssueService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +44,8 @@ public class BriefIngestionService {
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
     private final PlannerAssumptionRepository assumptionRepository;
+    private final BriefUnderstandingService briefUnderstandingService;
+    private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public record BriefIngestionResult(UUID planId, UUID documentId, UUID analysisId, int versionNumber) {}
@@ -90,7 +93,7 @@ public class BriefIngestionService {
         analysis.setClassificationJson(serialize(result.classification()));
         analysis.setNormalizationJson(serialize(result.normalization()));
         analysis.setAssumptionsJson(serialize(result.assumptions()));
-        analysis.setMissingFieldsJson(serialize(result.missingFields()));
+        analysis.setMissingFieldsJson(serialize(result.clarificationQuestions()));
         analysis.setStatus("COMPLETE");
         analysis.setCompletedAt(Instant.now());
         analysisRepository.save(analysis);
@@ -115,6 +118,9 @@ public class BriefIngestionService {
 
         plan.setStatus(EventPlanStatus.NEEDS_PLANNER_REVIEW);
         plan.setUpdatedAt(Instant.now());
+        if (nextVersion > 1) {
+            plan.setBigIdeaJson(null);
+        }
 
         CorporateEventNormalization normalization = result.normalization();
         if (normalization != null && normalization.eventIdentity() != null
@@ -125,6 +131,14 @@ public class BriefIngestionService {
 
         planRepository.save(plan);
 
+        briefUnderstandingService.createOrReplaceDraft(
+            plan.getId(),
+            eventId,
+            document.getId(),
+            normalization,
+            userId
+        );
+        systemRulePlanningIssueService.syncFromNormalization(eventId, normalization);
         persistAssumptions(plan.getId(), result.assumptions());
         syncEventFromNormalization(eventId, rawText, normalization);
 

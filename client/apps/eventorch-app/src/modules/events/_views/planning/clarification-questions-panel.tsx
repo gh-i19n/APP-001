@@ -1,0 +1,274 @@
+"use client";
+
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { useState } from "react";
+import type { ClientContact } from "../../types/corporate-planning";
+import {
+  useAssignPlanningIssueMutation,
+  useConvertOpenItemToConstraintMutation,
+  useConvertOpenItemToRiskMutation,
+  useConvertOpenItemToServiceMutation,
+  useEscalatePlanningIssueMutation,
+  useOpenItemServiceConversions,
+  usePlanningDashboardSnapshotByEvent,
+  usePlanningIssues,
+  useResolvePlanningIssueMutation,
+  useSetPlanningIssueDueDateMutation,
+} from "../../hooks/use-corporate-plan";
+import { useOrganizationMembers } from "../../hooks/use-planner-event";
+import { buildPlanningIssueAnswer } from "../dashboards/plan-dashboard-helpers";
+import { ConvertOpenItemToConstraintModal } from "./convert-open-item-to-constraint-modal";
+import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
+import { ConvertOpenItemToServiceModal } from "./convert-open-item-to-service-modal";
+import { ResolutionEngine, type OpenItem } from "./open-items-panel";
+import type { ResolvableOpenItem } from "./resolution-engine-types";
+
+interface ClarificationQuestionsPanelProps {
+  readonly eventId: string;
+  readonly planId?: string;
+  readonly clientContacts?: readonly ClientContact[];
+  readonly layout?: "list" | "grid";
+  readonly resolvedOnly?: boolean;
+  readonly showHeader?: boolean;
+  readonly showSectionIntro?: boolean;
+  readonly emptyMessage?: string;
+}
+
+const ISSUE_SEVERITIES: ReadonlySet<OpenItem["severity"]> = new Set([
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
+]);
+
+function clarificationSeverity(severity: string): OpenItem["severity"] {
+  const normalized = severity.toUpperCase() as OpenItem["severity"];
+  return ISSUE_SEVERITIES.has(normalized) ? normalized : "MEDIUM";
+}
+
+export function ClarificationQuestionsPanel({
+  eventId,
+  planId,
+  clientContacts = [],
+  layout = "list",
+  resolvedOnly = false,
+  showHeader = true,
+  showSectionIntro = false,
+  emptyMessage = "Resolved clarification questions will appear here.",
+}: ClarificationQuestionsPanelProps) {
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const effectivePlanId = planId ?? snapshotQuery.data?.overview.planId;
+  const issuesQuery = usePlanningIssues(eventId);
+  const resolveIssue = useResolvePlanningIssueMutation(eventId);
+  const assignIssue = useAssignPlanningIssueMutation(eventId);
+  const escalateIssue = useEscalatePlanningIssueMutation(eventId);
+  const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
+  const convertToService = useConvertOpenItemToServiceMutation(
+    effectivePlanId,
+    eventId,
+  );
+  const convertToConstraint = useConvertOpenItemToConstraintMutation(
+    effectivePlanId,
+    eventId,
+  );
+  const convertToRisk = useConvertOpenItemToRiskMutation(
+    effectivePlanId,
+    eventId,
+  );
+  const conversionsQuery = useOpenItemServiceConversions(effectivePlanId);
+  const membersQuery = useOrganizationMembers();
+  const [serviceItem, setServiceItem] = useState<ResolvableOpenItem | null>(
+    null,
+  );
+  const [constraintItem, setConstraintItem] =
+    useState<ResolvableOpenItem | null>(null);
+  const [riskItem, setRiskItem] = useState<ResolvableOpenItem | null>(null);
+
+  const conversionsBySource = new Map(
+    (conversionsQuery.data ?? []).map((conversion) => [
+      `${conversion.sourceType}:${conversion.sourceId}`,
+      conversion,
+    ]),
+  );
+  const items: OpenItem[] = (issuesQuery.data ?? [])
+    .filter(
+      (issue) =>
+        issue.source === "SYSTEM_RULE" &&
+        (!resolvedOnly || issue.status === "RESOLVED"),
+    )
+    .map((issue) => {
+      const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
+      const isConstraint = conversion?.targetType === "CONSTRAINT";
+      const isRisk = conversion?.targetType === "RISK";
+      return {
+        kind: "issue" as const,
+        id: issue.id,
+        label: issue.question,
+        reason: issue.reason,
+        severity: clarificationSeverity(issue.severity),
+        status: issue.status,
+        source: issue.source,
+        readinessWeight: issue.readinessWeight,
+        answerJson: issue.answerJson,
+        resolvedAt: issue.resolvedAt,
+        answerSchemaJson: issue.answerSchemaJson,
+        assignedTo: issue.assignedTo,
+        dueDate: issue.dueDate,
+        overdue: issue.overdue,
+        convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
+        convertedServiceName:
+          isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
+        convertedTargetType: conversion?.targetType ?? null,
+        convertedConstraintServiceName: isConstraint
+          ? (conversion?.serviceName ?? null)
+          : null,
+        convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
+        convertedRiskDescription: isRisk
+          ? (conversion?.riskDescription ?? null)
+          : null,
+      };
+    });
+
+  const serviceError = convertToService.error
+    ? getApiErrorMessage(
+        convertToService.error,
+        "This requirement could not be added. Check the selected service and requirement text, then try again.",
+      )
+    : null;
+  const constraintError = convertToConstraint.error
+    ? getApiErrorMessage(
+        convertToConstraint.error,
+        "This constraint could not be added. Check the selected service and description, then try again.",
+      )
+    : null;
+  const riskError = convertToRisk.error
+    ? getApiErrorMessage(
+        convertToRisk.error,
+        "This risk could not be added. Check the description and try again.",
+      )
+    : null;
+  const workstreams = snapshotQuery.data?.workstreams ?? [];
+  const services = snapshotQuery.data?.serviceGraph.nodes ?? [];
+  const conversionsAvailable = Boolean(effectivePlanId);
+
+  return (
+    <section className="space-y-3">
+      {showSectionIntro ? (
+        <div>
+          <h3 className="m-0 font-serif text-2xl font-medium text-ink">
+            Clarification questions
+          </h3>
+          <p className="m-0 mt-1 text-sm leading-relaxed text-ink-4">
+            Resolve these questions internally or escalate them to a client
+            contact before confirming the understanding.
+          </p>
+        </div>
+      ) : null}
+      {issuesQuery.isLoading ? (
+        <div className="rounded-lg border border-rule bg-eo-card p-4 text-xs text-ink-4">
+          Loading clarification questions...
+        </div>
+      ) : (
+        <ResolutionEngine
+          clientContacts={clientContacts}
+          emptyMessage={emptyMessage}
+          internalAssignees={membersQuery.data ?? []}
+          items={items}
+          layout={layout}
+          showFilters={false}
+          showHeader={showHeader}
+          saving={
+            resolveIssue.isPending ||
+            assignIssue.isPending ||
+            escalateIssue.isPending ||
+            setDueDate.isPending ||
+            convertToService.isPending ||
+            convertToConstraint.isPending ||
+            convertToRisk.isPending
+          }
+          onAddService={() => undefined}
+          onAssignIssue={(input) =>
+            assignIssue.mutateAsync({
+              issueId: input.issueId,
+              assigneeId: input.assigneeId,
+            })
+          }
+          onConvertToConstraint={
+            conversionsAvailable ? setConstraintItem : undefined
+          }
+          onConvertToRisk={conversionsAvailable ? setRiskItem : undefined}
+          onConvertToService={conversionsAvailable ? setServiceItem : undefined}
+          onEscalateIssue={(input) =>
+            escalateIssue.mutateAsync({
+              issueId: input.issueId,
+              clientEmail: input.clientEmail,
+              clientName: input.clientName,
+            })
+          }
+          onResolveIssue={(input) =>
+            resolveIssue.mutateAsync({
+              issueId: input.issueId,
+              answer: buildPlanningIssueAnswer(input.answer),
+            })
+          }
+          onSetDueDate={(input) => setDueDate.mutateAsync(input)}
+        />
+      )}
+      <ConvertOpenItemToServiceModal
+        error={serviceError}
+        item={serviceItem}
+        onOpenChange={(open) => {
+          if (!open) {
+            convertToService.reset();
+            setServiceItem(null);
+          }
+        }}
+        onSubmit={(input) =>
+          convertToService.mutate(input, {
+            onSuccess: () => setServiceItem(null),
+          })
+        }
+        open={serviceItem !== null}
+        saving={convertToService.isPending}
+        services={services}
+        workstreams={workstreams}
+      />
+      <ConvertOpenItemToConstraintModal
+        error={constraintError}
+        item={constraintItem}
+        onOpenChange={(open) => {
+          if (!open) {
+            convertToConstraint.reset();
+            setConstraintItem(null);
+          }
+        }}
+        onSubmit={(input) =>
+          convertToConstraint.mutate(input, {
+            onSuccess: () => setConstraintItem(null),
+          })
+        }
+        open={constraintItem !== null}
+        saving={convertToConstraint.isPending}
+        services={services}
+      />
+      <ConvertOpenItemToRiskModal
+        error={riskError}
+        item={riskItem}
+        onOpenChange={(open) => {
+          if (!open) {
+            convertToRisk.reset();
+            setRiskItem(null);
+          }
+        }}
+        onSubmit={(input) =>
+          convertToRisk.mutate(input, {
+            onSuccess: () => setRiskItem(null),
+          })
+        }
+        open={riskItem !== null}
+        saving={convertToRisk.isPending}
+        services={services}
+      />
+    </section>
+  );
+}

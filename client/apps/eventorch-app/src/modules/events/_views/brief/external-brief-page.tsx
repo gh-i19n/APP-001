@@ -1,12 +1,12 @@
 "use client";
 
+import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, useState } from "react";
 import {
   useExtractBriefFileMutation,
-  useGeneratePlanMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
 import {
@@ -27,7 +27,7 @@ const steps: ReadonlyArray<{
 }> = [
   { phase: "creating-event", label: "Create event shell" },
   { phase: "analyzing", label: "Analyse brief" },
-  { phase: "generating", label: "Generate planning snapshot" },
+  { phase: "generating", label: "Draft brief understanding" },
 ];
 
 function phaseIndex(phase: IntakePhase) {
@@ -40,7 +40,6 @@ export function ExternalBriefPage() {
   const deleteEvent = useDeleteEventMutation();
   const submitBrief = useSubmitBriefMutation();
   const extractBriefFile = useExtractBriefFileMutation();
-  const generatePlan = useGeneratePlanMutation();
   const [brief, setBrief] = useState("");
   const [uploadedFile, setUploadedFile] = useState<{
     readonly name: string;
@@ -95,14 +94,13 @@ export function ExternalBriefPage() {
       createdEventId = event.id;
 
       setPhase("analyzing");
-      const ingestion = await submitBrief.mutateAsync({
+      await submitBrief.mutateAsync({
         eventId: event.id,
         rawText: combinedBrief.trim(),
         source: uploadedFile ? "UPLOADED" : "PASTED",
       });
 
       setPhase("generating");
-      await generatePlan.mutateAsync(ingestion.planId);
       router.push(`/events/${event.id}/planning`);
     } catch (generationError) {
       if (createdEventId)
@@ -110,15 +108,15 @@ export function ExternalBriefPage() {
       setError(
         generationError instanceof Error
           ? generationError.message
-          : "Failed to generate the planning workspace.",
+          : "Failed to create the brief understanding.",
       );
       setPhase("idle");
     }
   };
 
   return (
-    <main className="min-h-dvh bg-paper p-5">
-      <div className="grid gap-8 max-w-6xl mx-auto min-h-[calc(100dvh-44px)]">
+    <main className="min-h-dvh bg-paper p-4 sm:p-6">
+      <div className="mx-auto grid min-h-dvh max-w-6xl gap-8">
         <header className="flex items-center justify-between">
           <div className="inline-flex items-center gap-2.5">
             <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
@@ -130,34 +128,28 @@ export function ExternalBriefPage() {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-xs font-medium bg-transparent border-transparent text-ink hover:text-ink"
-              href="/login"
-            >
-              Sign in
-            </Link>
-            <Link
-              className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-xs font-medium bg-ink border-ink text-paper hover:bg-ink-2 hover:border-ink-2 transition-all duration-160"
-              href="/events"
-            >
-              Open workspace
-            </Link>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/login">Sign in</Link>
+            </Button>
+            <Button asChild size="sm" variant="primary">
+              <Link href="/events">Open workspace</Link>
+            </Button>
           </div>
         </header>
 
-        <section className="grid grid-cols-[minmax(0,0.92fr)_minmax(360px,1.08fr)] gap-11 items-center">
+        <section className="grid items-center gap-10 lg:grid-cols-2">
           <div>
             <div className="text-accent text-xs font-semibold uppercase tracking-widest mb-3.5">
               Professional brief intake
             </div>
-            <h1 className="font-serif text-[clamp(44px,7vw,84px)] font-normal tracking-tight leading-none text-ink text-balance m-0">
-              Turn the event brief into an{" "}
-              <em className="text-accent italic">operating plan</em>.
+            <h1 className="m-0 text-balance font-serif text-5xl font-normal leading-none tracking-tight text-ink sm:text-6xl lg:text-7xl">
+              Turn the event brief into a{" "}
+              <em className="text-accent italic">shared understanding</em>.
             </h1>
-            <p className="font-serif text-xl leading-normal text-ink-3 mt-[22px] max-w-xl">
+            <p className="mt-6 max-w-xl font-serif text-xl leading-normal text-ink-3">
               Upload or paste the client brief. Eventorch creates the event,
               extracts planning facts, classifies the event, normalizes the
-              brief, and opens the generated planning workspace.
+              brief, and opens a reviewable Understanding of the Brief.
             </p>
             <div className="grid grid-cols-3 gap-4 py-5 border-t border-b border-rule mt-9">
               <span>
@@ -181,7 +173,7 @@ export function ExternalBriefPage() {
                   03
                 </span>
                 <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
-                  Plan
+                  Understand
                 </span>
               </span>
             </div>
@@ -193,14 +185,14 @@ export function ExternalBriefPage() {
                 <div className="grid place-items-center w-10 h-10 rounded-lg bg-accent-tint text-accent">
                   <Icon name="LucideSparkles" size={22} />
                 </div>
-                <h2 className="font-serif text-3xl font-medium text-ink mt-[18px] mb-1.5">
+                <h2 className="mb-1.5 mt-5 font-serif text-3xl font-medium text-ink">
                   {phase === "reading"
                     ? "Reading brief"
-                    : "Generating workspace"}
+                    : "Drafting understanding"}
                 </h2>
                 <p className="text-ink-4 text-sm m-0">
-                  The server is building the planning snapshot from the
-                  submitted brief.
+                  Eventorch is organising the submitted brief into a reviewable
+                  professional document.
                 </p>
                 <div className="grid gap-2.5 mt-6 max-w-96 w-full">
                   {steps.map((step, index) => {
@@ -247,7 +239,8 @@ export function ExternalBriefPage() {
                   </h2>
                   <p className="text-ink-4 text-sm leading-normal m-0">
                     Use a document or paste the brief text. The next screen is
-                    the generated planning dashboard for the real event record.
+                    the generated Understanding of the Brief for the real event
+                    record.
                   </p>
                 </div>
                 <div className="grid gap-4 p-6">
@@ -271,19 +264,21 @@ export function ExternalBriefPage() {
                     type="file"
                   />
                   {uploadedFile ? (
-                    <div className="inline-flex items-center gap-1.5 px-2 py-1.25 rounded-md bg-accent-tint border border-transparent text-accent-ink text-xs min-w-0">
+                    <div className="inline-flex min-w-0 items-center gap-1.5 rounded-md border border-transparent bg-accent-tint px-2 py-1 text-xs text-accent-ink">
                       <Icon name="FileText" size={13} />
                       <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                         {uploadedFile.name}
                       </span>
-                      <button
+                      <Button
                         aria-label="Remove uploaded brief"
-                        className="inline-flex items-center justify-center gap-2 h-6 px-2.5 rounded-md text-xs font-medium bg-transparent border-transparent text-accent-ink hover:text-risk transition-all duration-160"
+                        className="h-6 text-accent-ink hover:text-risk"
                         onClick={() => setUploadedFile(null)}
+                        size="icon"
                         type="button"
+                        variant="ghost"
                       >
                         <Icon name="X" size={12} />
-                      </button>
+                      </Button>
                     </div>
                   ) : null}
                   <textarea
@@ -293,7 +288,7 @@ export function ExternalBriefPage() {
                     value={brief}
                   />
                   {error ? (
-                    <p className="p-2.5 px-3 rounded-md bg-risk-tint border border-risk/26 text-risk text-xs">
+                    <p className="rounded-md border border-risk/20 bg-risk-tint px-3 py-2.5 text-xs text-risk">
                       {error}
                     </p>
                   ) : null}
@@ -301,15 +296,16 @@ export function ExternalBriefPage() {
                     <span className="text-ink-4 text-xs">
                       The submitted brief is stored on the event record.
                     </span>
-                    <button
-                      className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-xs font-medium bg-accent border-accent text-paper hover:bg-accent-2 hover:border-accent-2 transition-all duration-160"
+                    <Button
                       disabled={!combinedBrief.trim()}
                       onClick={generate}
+                      size="sm"
                       type="button"
+                      variant="primary"
                     >
-                      Generate plan
+                      Generate understanding
                       <Icon name="ChevronRight" size={14} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </>

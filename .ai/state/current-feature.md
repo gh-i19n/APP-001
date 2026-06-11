@@ -1,8 +1,24 @@
 # Current Feature Context
 
 **Feature Name**: Planning Phase — PRD Implementation
-**Status**: In Progress — Team dimension + Onboarding flow complete
+**Status**: In Progress — Understanding of the Brief complete
 **PRD**: `docs/architecture/planning-phase-prd.md`
+
+## Last Completed — Versioned Understanding of the Brief (2026-06-11) ✅
+
+- Replace immediate planning-workspace materialization during event brief intake
+  with a durable, versioned Understanding of the Brief workflow.
+- Generate the initial Understanding draft from the existing normalized brief
+  analysis, preserving source-document linkage and prior confirmed versions.
+- Add confirmation as the gate for Big Idea generation.
+- Keep the Plan Engine downstream: it initializes executable workstreams,
+  services, dependencies, and risks only after the Understanding is confirmed
+  and the Big Idea is approved.
+- Preserve backward compatibility for existing plans that predate the
+  Understanding aggregate.
+- Follow `CLAUDE.md`: no applied migration edits, Jackson 3 only, reusable
+  `@eventorch/ui`-grounded frontend composition, token-backed styling, and
+  `HttpAdapter` service wrappers.
 
 ## Current Work — AI-Augmented Planning Markers (2026-06-11)
 
@@ -556,3 +572,67 @@ Frontend: schemas.ts (zod), form-schemas.ts (4 new form fields), orchestration.t
 - Authenticated Chrome validation at `1155x650` reports
   `documentWidth = bodyWidth = viewportWidth = 1155` with no overflow entries.
 - UI/Eventorch typechecks, targeted ESLint, and `git diff --check` pass.
+
+## Active analysis: Understanding of the Brief workflow
+
+- Map the current source-brief, normalized planning, Big Idea, collaboration,
+  review, approval, versioning, and export implementations.
+- Determine the smallest coherent refactor that introduces a versioned,
+  editable, team-reviewed and stakeholder-confirmed Understanding artifact
+  before Big Idea generation.
+
+## Analysis outcome
+
+- Existing reusable capabilities: versioned source briefs, structured AI
+  normalization, event team roles/permissions, client contacts, secure external
+  review links, approval decisions, PDF/DOCX generation, and Big Idea
+  generation.
+- The current `/planning` centre view is a projection, not a versioned
+  Understanding document, and it mixes interpretation with executable-plan
+  workstreams.
+- Intake currently materializes the executable planning scaffold immediately
+  after analysis; this must move after confirmed Understanding and approved Big
+  Idea.
+- Big Idea review tokens currently resolve live overwritten JSON, so they do
+  not bind reviewers to an immutable submitted version.
+- Recommended target: a dedicated Understanding aggregate with owned sections,
+  internal review states, immutable submitted versions, version-bound external
+  approvals, and Big Idea provenance pointing to the confirmed version.
+- Recommended delivery is incremental: persistence/projection, central page,
+  section ownership, immutable approval/export, Big Idea gating, then deferred
+  planning-workspace initialization.
+
+## 2026-06-11 Clarification action parity correction
+
+- Root cause confirmed: both views rendered `ResolutionItemCard`, but the UOB
+  parent omitted the service, constraint, and risk conversion callbacks and
+  modals.
+- Added reusable `ClarificationQuestionsPanel`, which owns issue querying,
+  resolution, assignment, escalation, due dates, conversion metadata, all
+  three conversion handlers, and their modals.
+- The UOB and left rail now consume the same composition. The rail requests
+  resolved questions only; the UOB requests all questions in a two-column
+  layout.
+- A resolved question with a substantive answer exposes the same actions in
+  both locations, except escalation remains unavailable after resolution.
+  False, blank, null, and empty answers disable the action menu.
+- Extracted the substantial client survey from the public review route into
+  `client-clarification-survey.tsx` and replaced native form controls with
+  `@eventorch/ui` Input, Textarea, Select, Label, and RadioGroup primitives.
+- Corrected the DatePicker import to the public `@eventorch/ui/lib/inputs`
+  export and replaced the rail's arbitrary max-height with `xl:max-h-screen`.
+- Verification: Eventorch typecheck passed, targeted ESLint exited zero,
+  production Next.js build passed, and `git diff --check` passed.
+- Focused ResolutionEngine tests load after the DatePicker import correction,
+  but seven existing assertions remain stale: they expect the removed direct
+  Resolve button and old percentage-form readiness label. Three tests pass.
+
+### Files changed or created in this correction
+
+- `.ai/state/current-feature.md`
+- `client/apps/eventorch-app/app/review/brief-understanding/[token]/page.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/plan-open-items-rail.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/clarification-questions-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/client-clarification-survey.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-item-card.tsx`

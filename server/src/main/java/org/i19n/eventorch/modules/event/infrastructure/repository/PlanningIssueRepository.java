@@ -13,6 +13,9 @@ public interface PlanningIssueRepository extends JpaRepository<PlanningIssue, UU
     long countByEventIdAndStatus(UUID eventId, PlanningIssue.PlanningIssueStatus status);
     List<PlanningIssue> findByEventIdAndSource(UUID eventId, PlanningIssue.PlanningIssueSource source);
 
+    List<PlanningIssue> findByEventIdAndSourceAndStatus(
+        UUID eventId, PlanningIssue.PlanningIssueSource source, PlanningIssue.PlanningIssueStatus status);
+
     List<PlanningIssue> findByAssignedToIsNotNullAndStatusAndDueDateBetween(
         PlanningIssue.PlanningIssueStatus status, LocalDate from, LocalDate to);
 

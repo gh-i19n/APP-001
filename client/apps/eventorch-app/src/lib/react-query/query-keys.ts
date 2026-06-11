@@ -87,6 +87,14 @@ export const queryKeyRegistry = {
       ["corporate-planning", "open-item-service-conversions", planId] as const,
     bigIdea: (planId: string) =>
       ["corporate-planning", "big-idea", planId] as const,
+    briefUnderstanding: (planId: string) =>
+      ["corporate-planning", "brief-understanding", planId] as const,
+    briefUnderstandingReviewStatus: (planId: string) =>
+      [
+        "corporate-planning",
+        "brief-understanding-review-status",
+        planId,
+      ] as const,
     bigIdeaReviewStatus: (planId: string) =>
       ["corporate-planning", "big-idea-review-status", planId] as const,
     workstreamCatalog: (planId: string, workstreamSlug: string) =>

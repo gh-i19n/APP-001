@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.application.exception.PlanNotReadyForApp
 import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.ServiceDefinition;
 import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamDefinition;
+import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
@@ -49,6 +50,7 @@ public class CorporatePlanGenerationService {
     private final RiskItemRepository riskItemRepository;
     private final EventRepository eventRepository;
     private final BriefAnalysisService briefAnalysisService;
+    private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final PlanReadinessEvaluator planReadinessEvaluator;
@@ -63,7 +65,14 @@ public class CorporatePlanGenerationService {
         CorporateEventPlan plan = planRepository.findById(planId)
                                                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
-        CorporateEventNormalization normalization = briefAnalysisService.getNormalization(planId);
+        CorporateEventNormalization normalization = briefUnderstandingService
+            .confirmedNormalization(planId)
+            .orElseGet(() -> briefAnalysisService.getNormalization(planId));
+        if (briefUnderstandingService.exists(planId) && !isBigIdeaApproved(plan.getBigIdeaJson())) {
+            throw new IllegalStateException(
+                "Approve the Big Idea before initializing the planning workspace."
+            );
+        }
         CorporateEventClassification classification = new CorporateEventClassification(
             plan.getCategory(),
             plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,
@@ -86,6 +95,7 @@ public class CorporatePlanGenerationService {
             deterministicPlanGeneration(plan, classification, normalization);
 
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
+        generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
         persistObjectives(planId, generatedPlan.objectives());
         // Merge the catalog first — while workstream and service slugs are still raw — then run a
         // single normalize pass. Canonicalizing services and workstreams together lets each
@@ -941,11 +951,67 @@ public class CorporatePlanGenerationService {
                 : "Deliver a successful corporate event"
                       );
     }
+    private PlanningPlanGeneration enrichFromBigIdea(
+        PlanningPlanGeneration plan,
+        String bigIdeaJson
+    ) {
+        BigIdea bigIdea = parseBigIdea(bigIdeaJson);
+        if (bigIdea == null || !"APPROVED".equals(bigIdea.status())) return plan;
+
+        List<String> objectives = new ArrayList<>(
+            plan.objectives() != null ? plan.objectives() : List.of());
+        if (bigIdea.businessObjective() != null
+            && !bigIdea.businessObjective().isBlank()
+            && objectives.stream().noneMatch(
+                obj -> obj != null && obj.contains(bigIdea.businessObjective()))) {
+            objectives.add(bigIdea.businessObjective());
+        }
+
+        String eventSummary = plan.eventSummary();
+        if (eventSummary == null || eventSummary.isBlank()) {
+            StringBuilder summary = new StringBuilder();
+            if (bigIdea.bigIdea() != null && !bigIdea.bigIdea().isBlank()) {
+                summary.append(bigIdea.bigIdea());
+            }
+            if (bigIdea.theme() != null && !bigIdea.theme().isBlank()) {
+                if (!summary.isEmpty()) summary.append(" — ");
+                summary.append("Theme: ").append(bigIdea.theme());
+            }
+            if (!summary.isEmpty()) eventSummary = summary.toString();
+        }
+
+        String audienceProfile = plan.audienceProfile();
+        if ((audienceProfile == null || audienceProfile.isBlank())
+            && bigIdea.primaryAudience() != null
+            && !bigIdea.primaryAudience().isBlank()) {
+            audienceProfile = bigIdea.primaryAudience();
+        }
+
+        return new PlanningPlanGeneration(
+            eventSummary, List.copyOf(objectives), audienceProfile,
+            plan.planningAssumptions(), plan.workstreams(), plan.services(),
+            plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
+            plan.stakeholders(), plan.dependencies(), plan.risks(),
+            plan.communications(), plan.sustainability(),
+            plan.missingInformationReport(), plan.plannerQuestions(),
+            plan.readinessScores(), plan.validationWarnings()
+        );
+    }
+
+    private BigIdea parseBigIdea(String bigIdeaJson) {
+        if (bigIdeaJson == null || bigIdeaJson.isBlank()) return null;
+        try {
+            return objectMapper.readValue(bigIdeaJson, BigIdea.class);
+        } catch (Exception e) {
+            log.debug("Could not parse Big Idea JSON: {}", e.getMessage());
+            return null;
+        }
+    }
 
     private PlanningPlanGeneration enrichObjectivesFromNormalization(
         PlanningPlanGeneration plan,
         CorporateEventNormalization normalization
-                                                                    ) {
+    ) {
         if (normalization == null || normalization.objectives() == null) return plan;
         if (normalization.objectives().primaryObjective() == null
             && (normalization.objectives().secondaryObjectives() == null

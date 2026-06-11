@@ -222,7 +222,12 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
     private static boolean mentionsAny(CorporateEventNormalization n, String... terms) {
         if (n == null) return false;
         List<String> haystacks = new ArrayList<>();
-        if (n.plannerQuestions() != null) haystacks.addAll(n.plannerQuestions());
+        if (n.clarificationQuestions() != null) {
+            n.clarificationQuestions().stream()
+                .map(CorporateEventNormalization.ClarificationQuestionItem::question)
+                .filter(java.util.Objects::nonNull)
+                .forEach(haystacks::add);
+        }
         if (n.assumptions() != null) {
             n.assumptions().forEach(a -> {
                 if (a.assumption() != null) haystacks.add(a.assumption());

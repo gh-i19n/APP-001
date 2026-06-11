@@ -25,6 +25,7 @@ public class BigIdeaGenerationService {
     private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
     private final BriefAnalysisService briefAnalysisService;
+    private final BriefUnderstandingService briefUnderstandingService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -34,7 +35,7 @@ public class BigIdeaGenerationService {
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
         ensureRegenerationAllowed(getBigIdea(planId));
 
-        CorporateEventNormalization norm = briefAnalysisService.getNormalization(planId);
+        CorporateEventNormalization norm = normalizationForBigIdea(planId);
         CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm);
 
         BigIdea generated = aiPort.generateBigIdea(prompt);
@@ -96,7 +97,7 @@ public class BigIdeaGenerationService {
         }
         ensureRegenerationAllowed(existing);
 
-        CorporateEventNormalization norm = briefAnalysisService.getNormalization(planId);
+        CorporateEventNormalization norm = normalizationForBigIdea(planId);
         CorporateEventAIPort.BigIdeaPrompt context = buildPrompt(plan, norm);
 
         String existingJson;
@@ -276,6 +277,11 @@ public class BigIdeaGenerationService {
             throw new RuntimeException("Failed to persist Big Idea approval", e);
         }
         return approved;
+    }
+
+    private CorporateEventNormalization normalizationForBigIdea(UUID planId) {
+        return briefUnderstandingService.confirmedNormalization(planId)
+            .orElseGet(() -> briefAnalysisService.getNormalization(planId));
     }
 
     @Transactional

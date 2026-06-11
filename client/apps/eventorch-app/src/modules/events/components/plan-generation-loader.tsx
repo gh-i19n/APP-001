@@ -1,5 +1,6 @@
 "use client";
 
+import { Progress } from "@eventorch/ui/components/progress";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 
@@ -33,7 +34,7 @@ export function PlanGenerationLoader({
         <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-accent/4 blur-3xl" />
       </div>
 
-      <div className="relative grid gap-6 px-6 py-8 sm:px-8 lg:grid-cols-[auto_1fr] lg:gap-10 lg:items-center">
+      <div className="relative grid gap-6 px-6 py-8 sm:px-8 lg:flex lg:items-center lg:gap-10">
         <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
           <span className="inline-flex size-14 items-center justify-center rounded-full border border-accent/30 bg-accent-tint text-accent">
             {isComplete ? (
@@ -50,27 +51,22 @@ export function PlanGenerationLoader({
           </span>
           <div className="space-y-2">
             <p className="text-accent text-xs font-semibold uppercase tracking-widest">
-              {isComplete ? "Plan ready" : "Eventorch is working"}
+              {isComplete ? "Understanding ready" : "Eventorch is working"}
             </p>
             <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
               {isComplete
-                ? "Your blueprint is ready."
-                : "Building your event blueprint"}
+                ? "Your brief understanding is ready."
+                : "Understanding your event brief"}
             </h2>
             <p className="max-w-md text-xs leading-relaxed text-ink-4">
               {isComplete
-                ? "Redirecting you to the planning workspace\u2026"
+                ? "Redirecting you to the Event Brief workspace\u2026"
                 : (activeMeta?.detail ??
                   "Eventorch is reasoning through your brief step by step.")}
             </p>
           </div>
           <div className="w-full max-w-sm space-y-2">
-            <div className="h-1.5 rounded-full overflow-hidden bg-rule">
-              <span
-                className="block h-full rounded-full bg-accent"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+            <Progress className="h-1.5 bg-rule" value={progress} />
             <div className="flex items-center justify-between text-xs text-ink-4">
               <span className="font-mono tabular-nums">
                 {progress}% complete

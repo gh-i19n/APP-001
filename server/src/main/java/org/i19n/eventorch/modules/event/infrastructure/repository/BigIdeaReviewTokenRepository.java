@@ -11,7 +11,14 @@ public interface BigIdeaReviewTokenRepository extends JpaRepository<BigIdeaRevie
 
     Optional<BigIdeaReviewToken> findByToken(String token);
 
-    Optional<BigIdeaReviewToken> findTopByPlanIdOrderByCreatedAtDesc(UUID planId);
+    Optional<BigIdeaReviewToken> findTopByPlanIdAndReviewTypeOrderByCreatedAtDesc(
+        UUID planId,
+        String reviewType
+    );
 
-    List<BigIdeaReviewToken> findByPlanIdAndBatchIdOrderByCreatedAtAsc(UUID planId, UUID batchId);
+    List<BigIdeaReviewToken> findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+        UUID planId,
+        UUID batchId,
+        String reviewType
+    );
 }
