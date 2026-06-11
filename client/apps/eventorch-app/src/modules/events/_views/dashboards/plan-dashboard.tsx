@@ -273,7 +273,7 @@ export function EventorchPlanDashboard() {
                 }}
               />
             ) : null}
-            <article className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
+            <article className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
               <EventPlanningHero
                 data={data}
                 onEdit={() => setEditOpen(true)}
