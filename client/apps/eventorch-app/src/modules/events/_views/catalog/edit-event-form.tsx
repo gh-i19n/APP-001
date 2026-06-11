@@ -3,12 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { Button } from "@eventorch/ui/components/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from "@eventorch/ui/components/sheet";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -124,67 +119,62 @@ export function EditEventForm({
   const sortedFields = getSortedFields(CreateEventFormSchema);
 
   return (
-    <Sheet onOpenChange={onOpenChange} open={open}>
-      <SheetContent
-        className="w-96 max-w-[100vw] sm:max-w-96 gap-0 bg-paper border-rule p-0 shadow-sh-3 flex flex-col"
-        side="right"
-      >
-        <div className="shrink-0 pt-8 pb-6 px-7 border-b border-rule bg-paper">
-          <SheetTitle className="font-serif text-2xl font-medium text-ink">
-            Edit event
-          </SheetTitle>
-          <SheetDescription className="text-xs leading-normal text-ink-4 mt-1">
-            Update the event blueprint. Changes take effect immediately.
-          </SheetDescription>
-          {rootError ? (
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
-              <Icon name="AlertTriangle" size={16} />
-              {rootError}
-            </div>
-          ) : null}
-        </div>
-
-        <FormProvider {...form}>
-          <form
-            className="flex-1 overflow-y-auto px-7 py-5 space-y-4"
-            onSubmit={submitForm}
+    <AppDialog
+      className="max-w-2xl!"
+      footer={
+        <div className="flex justify-end gap-3">
+          <Button
+            onClick={() => onOpenChange(false)}
+            type="button"
+            variant="outline"
           >
-            {sortedFields.map(([name, fieldSchema]) => (
-              <FormField
-                key={name}
-                name={name}
-                label={fieldSchema["x-label"]}
-                type={resolveFieldType(fieldSchema["x-source"], name)}
-                placeholder={fieldSchema["x-description"]}
-                required={false}
-                options={
-                  name === "leadPlannerId"
-                    ? memberOptions
-                    : resolveFieldOptions(fieldSchema["x-source"])
-                }
-                className={cn(name === "description" && "col-span-2")}
-              />
-            ))}
+            Cancel
+          </Button>
+          <Button
+            disabled={mutation.isPending}
+            type="submit"
+            variant="primary"
+            form="edit-event-form"
+          >
+            {mutation.isPending ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
+      }
+      onOpenChange={onOpenChange}
+      open={open}
+      title="Edit event"
+    >
+      {rootError ? (
+        <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger mb-4">
+          <Icon name="AlertTriangle" size={16} />
+          {rootError}
+        </div>
+      ) : null}
 
-            <div className="shrink-0 flex justify-end gap-3 pt-2 pb-2 border-t border-rule mt-4 -mx-7 px-7 sticky bottom-0 bg-paper pt-4">
-              <Button
-                onClick={() => onOpenChange(false)}
-                type="button"
-                variant="outline"
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={mutation.isPending}
-                type="submit"
-                variant="primary"
-              >
-                {mutation.isPending ? "Saving…" : "Save changes"}
-              </Button>
-            </div>
-          </form>
-        </FormProvider>
-      </SheetContent>
-    </Sheet>
+      <FormProvider {...form}>
+        <form
+          className="grid grid-cols-2 gap-4"
+          id="edit-event-form"
+          onSubmit={submitForm}
+        >
+          {sortedFields.map(([name, fieldSchema]) => (
+            <FormField
+              key={name}
+              name={name}
+              label={fieldSchema["x-label"]}
+              type={resolveFieldType(fieldSchema["x-source"], name)}
+              placeholder={fieldSchema["x-description"]}
+              required={false}
+              options={
+                name === "leadPlannerId"
+                  ? memberOptions
+                  : resolveFieldOptions(fieldSchema["x-source"])
+              }
+              className={cn(name === "description" && "col-span-2")}
+            />
+          ))}
+        </form>
+      </FormProvider>
+    </AppDialog>
   );
 }

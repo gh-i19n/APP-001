@@ -101,7 +101,7 @@ const PLANNING_SECTIONS: ReadonlyArray<{
   { id: "brief", label: "Event Brief", href: (id) => `/events/${id}/planning` },
   {
     id: "blueprint",
-    label: "Service Blueprint",
+    label: "Workstreams",
     href: (id) => `/events/${id}/planning/services`,
   },
   {

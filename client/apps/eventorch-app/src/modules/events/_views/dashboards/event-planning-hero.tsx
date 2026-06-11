@@ -102,11 +102,11 @@ export function EventPlanningHero({
           : `${event.daysToGo} days to go`;
   const understandingLabel =
     {
-      DRAFT: "Understanding draft",
+      DRAFT: "Draft",
       UNDER_REVIEW: "Client review",
       CHANGES_REQUESTED: "Changes requested",
-      CONFIRMED: "Understanding confirmed",
-    }[understandingStatus ?? ""] ?? "Planning";
+      CONFIRMED: "Confirmed",
+    }[understandingStatus ?? ""] ?? "Draft";
 
   const primaryFacts: PlanningFact[] = [
     {
@@ -149,7 +149,7 @@ export function EventPlanningHero({
         <div className="min-w-0 lg:col-span-2">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <Badge className="px-3 py-1" variant="primaryOutline">
-              {understandingLabel}
+              Event details
             </Badge>
             <span className="font-mono text-xs uppercase tracking-widest text-ink-5">
               {event.code}
@@ -206,6 +206,10 @@ export function EventPlanningHero({
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-rule px-5 py-4 text-xs text-ink-4 sm:px-7">
+        <span>
+          <strong className="font-semibold text-ink-3">Understanding:</strong>{" "}
+          {understandingLabel}
+        </span>
         <span>
           <strong className="font-semibold text-ink-3">Lead planner:</strong>{" "}
           {event.leadPlannerName ?? "Not assigned"}

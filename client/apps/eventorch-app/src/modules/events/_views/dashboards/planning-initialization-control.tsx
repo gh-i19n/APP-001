@@ -5,6 +5,7 @@ interface PlanningInitializationControlProperties {
   readonly hasWorkspace: boolean;
   readonly initializing: boolean;
   readonly onInitialize: () => void;
+  readonly disabled?: boolean;
 }
 
 export function PlanningInitializationControl({
@@ -12,7 +13,9 @@ export function PlanningInitializationControl({
   hasWorkspace,
   initializing,
   onInitialize,
+  disabled = false,
 }: PlanningInitializationControlProperties) {
+  const isDisabled = disabled || !bigIdeaApproved || initializing;
   return (
     <section className="flex flex-col gap-5 rounded-xl bg-inverse-surface p-5 text-inverse-ink sm:flex-row sm:items-center sm:justify-between sm:p-7">
       <div>
@@ -30,11 +33,7 @@ export function PlanningInitializationControl({
             : "Approve the Big Idea before creating workstreams and services."}
         </p>
       </div>
-      <Button
-        disabled={!bigIdeaApproved || initializing}
-        onClick={onInitialize}
-        type="button"
-      >
+      <Button disabled={isDisabled} onClick={onInitialize} type="button">
         {initializing
           ? "Initializing..."
           : hasWorkspace
