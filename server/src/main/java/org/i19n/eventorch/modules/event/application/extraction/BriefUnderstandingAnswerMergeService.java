@@ -106,9 +106,8 @@ public class BriefUnderstandingAnswerMergeService {
         try {
             return objectMapper.treeToValue(root, CorporateEventNormalization.class);
         } catch (Exception e) {
-            throw new IllegalStateException(
-                "Failed to produce merged normalization.", e
-            );
+            log.error("Failed to produce merged normalization: {}. Returning unmerged.", e.getMessage());
+            return normalization;
         }
     }
 
