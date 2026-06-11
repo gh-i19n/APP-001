@@ -47,10 +47,10 @@ export default function SettingsLayout({
       <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <Link className="inline-flex items-center gap-2.5" href="/events">
-            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
+            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
               e
             </span>
-            <span className="font-serif text-[19px] italic font-medium tracking-[-0.015em] text-ink">
+            <span className="font-serif text-lg italic font-medium tracking-tight text-ink">
               Event
               <span className="text-accent not-italic font-normal">orch</span>
             </span>
@@ -65,7 +65,7 @@ export default function SettingsLayout({
         <div className="flex items-center gap-3">
           <Link
             href="/events"
-            className="hidden h-8 items-center gap-1.5 rounded-[5px] border border-rule bg-paper px-3 text-xs font-medium text-ink-4 transition-[color,border-color] duration-160 hover:border-ink-4 hover:text-ink sm:inline-flex"
+            className="hidden h-8 items-center gap-1.5 rounded-md border border-rule bg-paper px-3 text-xs font-medium text-ink-4 transition-[color,border-color] duration-160 hover:border-ink-4 hover:text-ink sm:inline-flex"
           >
             <Icon name="ArrowLeft2" size={13} />
             Back to events

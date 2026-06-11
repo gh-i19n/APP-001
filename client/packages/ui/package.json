@@ -16,6 +16,11 @@
       "./src/lib/inputs/*.ts",
       "./src/lib/inputs/*.tsx"
     ],
+    "./lib/data-table": "./src/lib/data-table/index.ts",
+    "./lib/data-table/*": [
+      "./src/lib/data-table/*.ts",
+      "./src/lib/data-table/*.tsx"
+    ],
     "./lib/icons/icon": "./src/lib/icons/icon.tsx",
     "./lib/icons/*": [
       "./src/lib/icons/*.ts",

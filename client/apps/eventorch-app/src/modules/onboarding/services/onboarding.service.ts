@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { httpClient } from "@/lib/http/http-adapter";
+import { bffClient } from "@/lib/http/bff-client";
 import type { ApiResponse } from "@/modules/auth/types";
 
 interface CompleteOnboardingPayload {
@@ -18,13 +19,9 @@ async function completeOnboarding(
   if (!res || res.status >= 400)
     throw new Error("Failed to complete onboarding");
 
-  await fetch("/api/auth/session", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      onboardingCompleted: true,
-      userType: payload.userType,
-    }),
+  await bffClient.patch("auth/session", {
+    onboardingCompleted: true,
+    userType: payload.userType,
   });
 }
 

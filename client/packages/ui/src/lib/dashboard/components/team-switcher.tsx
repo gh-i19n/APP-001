@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   DropdownMenu,
@@ -8,17 +8,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from '@eventorch/ui/components/dropdown-menu';
+} from "@eventorch/ui/components/dropdown-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from '@eventorch/ui/components/sidebar';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { cn } from '@eventorch/ui/lib/utils';
-import * as React from 'react';
-import { Logo } from '../../logo';
+} from "@eventorch/ui/components/sidebar";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import * as React from "react";
+import { Logo } from "../../logo";
 
 export function TeamSwitcher({
   teams,
@@ -31,25 +31,25 @@ export function TeamSwitcher({
 }) {
   const { isMobile, state } = useSidebar();
   const [activeTeamName, setActiveTeamName] = React.useState(
-    teams[0]?.name ?? ''
+    teams[0]?.name ?? "",
   );
 
   React.useEffect(() => {
     if (!teams.length) {
-      setActiveTeamName('');
+      setActiveTeamName("");
       return;
     }
 
     setActiveTeamName((currentName) =>
       teams.some((team) => team.name === currentName)
         ? currentName
-        : teams[0].name
+        : teams[0].name,
     );
   }, [teams]);
 
   const activeTeam = React.useMemo(
     () => teams.find((team) => team.name === activeTeamName) ?? teams[0],
-    [teams, activeTeamName]
+    [teams, activeTeamName],
   );
 
   if (!activeTeam) {
@@ -63,14 +63,14 @@ export function TeamSwitcher({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               className={cn(
-                'flex items-center p-0 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground focus:border-none! focus:ring-0!'
+                "flex items-center p-0 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground focus:border-none! focus:ring-0!",
               )}
               size="lg"
             >
-              <span className="w-[208px]">
+              <span className="w-52">
                 {activeTeam.logo ?? <Logo logo="/images/logo.png" />}
               </span>
-              <span className={cn(state === 'collapsed' && 'hidden')}>
+              <span className={cn(state === "collapsed" && "hidden")}>
                 <Icon name="ChevronsUpDown" size={12} />
               </span>
             </SidebarMenuButton>
@@ -78,7 +78,7 @@ export function TeamSwitcher({
           <DropdownMenuContent
             align="start"
             className="w-(--radix-dropdown-menu-trigger-width) rounded-lg lg:min-w-xs"
-            side={isMobile ? 'bottom' : 'right'}
+            side={isMobile ? "bottom" : "right"}
             sideOffset={38}
           >
             <DropdownMenuLabel className="text-xs text-muted-foreground">
@@ -94,9 +94,7 @@ export function TeamSwitcher({
                   {team.logo ?? <Logo logo="/images/logo.png" />}
                 </div>
                 {team.name}
-                <DropdownMenuShortcut>
-                  {`⌘${index + 1}`}
-                </DropdownMenuShortcut>
+                <DropdownMenuShortcut>{`⌘${index + 1}`}</DropdownMenuShortcut>
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />

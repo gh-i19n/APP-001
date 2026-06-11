@@ -1,18 +1,18 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { Switch } from '@eventorch/ui/components/switch';
-import { Button } from '@eventorch/ui/components/button';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
+import { useEffect, useState } from "react";
+import { Switch } from "@eventorch/ui/components/switch";
+import { Button } from "@eventorch/ui/components/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useNotificationPreferences,
   useUpdateNotificationPreferencesMutation,
-} from '../../hooks/use-notification-preferences';
-import type { NotificationPreferences } from '../../services/notification-preferences.service';
+} from "../../hooks/use-notification-preferences";
+import type { NotificationPreferences } from "../../services/notification-preferences.service";
 
 interface RowProps {
   readonly id: string;
-  readonly icon: Parameters<typeof Icon>[0]['name'];
+  readonly icon: Parameters<typeof Icon>[0]["name"];
   readonly label: string;
   readonly description: string;
   readonly checked: boolean;
@@ -20,7 +20,15 @@ interface RowProps {
   readonly children?: React.ReactNode;
 }
 
-function PreferenceRow({ id, icon, label, description, checked, onCheckedChange, children }: RowProps) {
+function PreferenceRow({
+  id,
+  icon,
+  label,
+  description,
+  checked,
+  onCheckedChange,
+  children,
+}: RowProps) {
   return (
     <div>
       <div className="flex items-start gap-4 py-4">
@@ -29,12 +37,21 @@ function PreferenceRow({ id, icon, label, description, checked, onCheckedChange,
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-4">
-            <label htmlFor={id} className="text-sm font-medium text-ink cursor-pointer select-none">
+            <label
+              htmlFor={id}
+              className="text-sm font-medium text-ink cursor-pointer select-none"
+            >
               {label}
             </label>
-            <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+            <Switch
+              id={id}
+              checked={checked}
+              onCheckedChange={onCheckedChange}
+            />
           </div>
-          <p className="mt-0.5 text-xs text-ink-4 leading-relaxed">{description}</p>
+          <p className="mt-0.5 text-xs text-ink-4 leading-relaxed">
+            {description}
+          </p>
           {children}
         </div>
       </div>
@@ -52,7 +69,9 @@ function Section({ title, description, children }: SectionProps) {
   return (
     <div className="mb-8">
       <div className="mb-3">
-        <h2 className="text-xs font-semibold tracking-[0.12em] uppercase text-ink-4">{title}</h2>
+        <h2 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+          {title}
+        </h2>
         <p className="mt-0.5 text-xs text-ink-5">{description}</p>
       </div>
       <div className="rounded-xl border border-rule bg-paper divide-y divide-rule overflow-hidden px-4">
@@ -77,7 +96,10 @@ export function NotificationPreferencesForm() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (data) { setPrefs(data); setDirty(false); }
+    if (data) {
+      setPrefs(data);
+      setDirty(false);
+    }
   }, [data]);
 
   function set(patch: Partial<NotificationPreferences>) {
@@ -138,7 +160,9 @@ export function NotificationPreferencesForm() {
           checked={prefs.notifyOnApproachingDeadline}
           onCheckedChange={(v) => set({ notifyOnApproachingDeadline: v })}
         >
-          <div className={`mt-3 flex items-center gap-3 transition-opacity duration-160 ${prefs.notifyOnApproachingDeadline ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+          <div
+            className={`mt-3 flex items-center gap-3 transition-opacity duration-160 ${prefs.notifyOnApproachingDeadline ? "opacity-100" : "opacity-40 pointer-events-none"}`}
+          >
             <span className="text-xs text-ink-4">Send</span>
             <input
               id="deadline-days"
@@ -147,7 +171,14 @@ export function NotificationPreferencesForm() {
               max={7}
               value={prefs.deadlineWarningDays}
               disabled={!prefs.notifyOnApproachingDeadline}
-              onChange={(e) => set({ deadlineWarningDays: Math.max(1, Math.min(7, Number(e.target.value))) })}
+              onChange={(e) =>
+                set({
+                  deadlineWarningDays: Math.max(
+                    1,
+                    Math.min(7, Number(e.target.value)),
+                  ),
+                })
+              }
               className="w-12 rounded-md border border-rule bg-eo-card px-2 py-1 text-center text-sm tabular-nums text-ink focus:outline-none focus:ring-1 focus:ring-ink disabled:opacity-40"
             />
             <span className="text-xs text-ink-4">days before the due date</span>
@@ -177,7 +208,7 @@ export function NotificationPreferencesForm() {
           disabled={!dirty || update.isPending}
           size="sm"
         >
-          {update.isPending ? 'Saving…' : 'Save preferences'}
+          {update.isPending ? "Saving…" : "Save preferences"}
         </Button>
       </div>
     </div>

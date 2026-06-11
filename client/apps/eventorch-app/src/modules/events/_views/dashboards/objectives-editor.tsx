@@ -1,18 +1,21 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Input } from '@eventorch/ui/components/input';
-import { Button } from '@eventorch/ui/components/button';
+import { useState } from "react";
+import { Input } from "@eventorch/ui/components/input";
+import { Button } from "@eventorch/ui/components/button";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-} from '@eventorch/ui/components/select';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { useObjectives, useSaveObjectivesMutation } from '../../hooks/use-corporate-plan';
-import type { ObjectiveDto } from '../../types/corporate-planning';
+} from "@eventorch/ui/components/select";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import {
+  useObjectives,
+  useSaveObjectivesMutation,
+} from "../../hooks/use-corporate-plan";
+import type { ObjectiveDto } from "../../types/corporate-planning";
 
 interface ObjectivesEditorProps {
   readonly planId: string;
@@ -20,31 +23,31 @@ interface ObjectivesEditorProps {
 }
 
 const METRIC_OPTIONS = [
-  { value: '__none__', label: 'No metric' },
-  { value: 'Registration target', label: 'Registration target' },
-  { value: 'Attendance rate', label: 'Attendance rate' },
-  { value: 'Lead generation', label: 'Lead generation' },
-  { value: 'Media reach', label: 'Media reach' },
-  { value: 'Sponsor satisfaction', label: 'Sponsor satisfaction' },
-  { value: 'Client satisfaction', label: 'Client satisfaction' },
-  { value: 'Employee engagement', label: 'Employee engagement' },
-  { value: 'Budget variance', label: 'Budget variance' },
+  { value: "__none__", label: "No metric" },
+  { value: "Registration target", label: "Registration target" },
+  { value: "Attendance rate", label: "Attendance rate" },
+  { value: "Lead generation", label: "Lead generation" },
+  { value: "Media reach", label: "Media reach" },
+  { value: "Sponsor satisfaction", label: "Sponsor satisfaction" },
+  { value: "Client satisfaction", label: "Client satisfaction" },
+  { value: "Employee engagement", label: "Employee engagement" },
+  { value: "Budget variance", label: "Budget variance" },
 ] as const;
 
 const PRIORITY_OPTIONS = [
-  { value: 1, label: 'P1' },
-  { value: 2, label: 'P2' },
-  { value: 3, label: 'P3' },
-  { value: 4, label: 'P4' },
-  { value: 5, label: 'P5' },
+  { value: 1, label: "P1" },
+  { value: 2, label: "P2" },
+  { value: 3, label: "P3" },
+  { value: 4, label: "P4" },
+  { value: 5, label: "P5" },
 ] as const;
 
 const PRIORITY_TONE: Record<number, string> = {
-  1: 'bg-accent-tint text-accent-ink',
-  2: 'bg-accent-tint/70 text-accent-ink',
-  3: 'bg-rule text-ink-4',
-  4: 'bg-rule text-ink-5',
-  5: 'bg-rule/50 text-ink-5',
+  1: "bg-accent-tint text-accent-ink",
+  2: "bg-accent-tint/70 text-accent-ink",
+  3: "bg-rule text-ink-4",
+  4: "bg-rule text-ink-5",
+  5: "bg-rule/50 text-ink-5",
 };
 
 interface DraftRow {
@@ -63,7 +66,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
     ? draft
     : (objectives ?? []).map((o: ObjectiveDto) => ({
         text: o.text,
-        metric: o.metric ?? '',
+        metric: o.metric ?? "",
         priority: o.priority,
       }));
 
@@ -71,7 +74,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
     setDraft(
       (objectives ?? []).map((o: ObjectiveDto) => ({
         text: o.text,
-        metric: o.metric ?? '',
+        metric: o.metric ?? "",
         priority: o.priority,
       })),
     );
@@ -84,11 +87,17 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
   }
 
   function addRow() {
-    setDraft([...draft, { text: '', metric: '', priority: 3 }]);
+    setDraft([...draft, { text: "", metric: "", priority: 3 }]);
   }
 
-  function updateRow(idx: number, field: keyof DraftRow, value: string | number) {
-    setDraft(draft.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
+  function updateRow(
+    idx: number,
+    field: keyof DraftRow,
+    value: string | number,
+  ) {
+    setDraft(
+      draft.map((row, i) => (i === idx ? { ...row, [field]: value } : row)),
+    );
   }
 
   function removeRow(idx: number) {
@@ -98,7 +107,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
   function handleSave() {
     const valid = draft.filter((r) => r.text.trim());
     const payload = valid.map((r, i) => ({
-      id: (objectives ?? [])[i]?.id ?? '',
+      id: (objectives ?? [])[i]?.id ?? "",
       sortOrder: i,
       text: r.text.trim(),
       metric: r.metric.trim() || (null as unknown as string),
@@ -117,12 +126,12 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-[11px] font-mono tracking-[0.1em] uppercase text-ink-4">
+        <span className="text-xs font-mono tracking-widest uppercase text-ink-4">
           Objectives
         </span>
         {!editing ? (
           <Button
-            className="text-[11px] ml-auto"
+            className="text-xs ml-auto"
             onClick={startEditing}
             size="sm"
             type="button"
@@ -134,7 +143,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
         ) : (
           <>
             <Button
-              className="text-[11px] ml-auto"
+              className="text-xs ml-auto"
               onClick={addRow}
               size="sm"
               type="button"
@@ -144,17 +153,17 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
               Add
             </Button>
             <Button
-              className="text-[11px] font-medium text-accent hover:text-accent-ink"
+              className="text-xs font-medium text-accent hover:text-accent-ink"
               disabled={saveMutation.isPending}
               onClick={handleSave}
               size="sm"
               type="button"
               variant="ghost"
             >
-              {saveMutation.isPending ? 'Saving…' : 'Save'}
+              {saveMutation.isPending ? "Saving…" : "Save"}
             </Button>
             <Button
-              className="text-[11px]"
+              className="text-xs"
               onClick={cancelEditing}
               size="sm"
               type="button"
@@ -167,34 +176,34 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
       </div>
 
       {!hasItems && !editing ? (
-        <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
+        <p className="font-serif text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
           No objectives are present in the current plan.
         </p>
       ) : (
         <ol className="grid border-t border-b border-rule m-0 p-0">
           {items.map((obj: DraftRow, index: number) => (
             <li
-              className="grid grid-cols-[54px_minmax(0,1fr)] gap-[18px] items-baseline py-4 border-t border-rule first:border-t-0"
+              className="grid grid-cols-[54px_minmax(0,1fr)] gap-4 items-baseline py-4 border-t border-rule first:border-t-0"
               key={index}
             >
-              <span className="font-mono text-[11px] tracking-[0.08em] text-ink-5">
-                {(index + 1).toString().padStart(2, '0')}
+              <span className="font-mono text-xs tracking-wider text-ink-5">
+                {(index + 1).toString().padStart(2, "0")}
               </span>
               {editing ? (
                 <div className="flex items-center gap-2">
                   <Input
-                    className="flex-1 h-10 min-w-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-[14px] text-ink placeholder:text-ink-5 shadow-none"
-                    onChange={(e) => updateRow(index, 'text', e.target.value)}
+                    className="flex-1 h-10 min-w-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-ink-5 shadow-none"
+                    onChange={(e) => updateRow(index, "text", e.target.value)}
                     placeholder="Objective text"
                     value={obj.text}
                   />
                   <Select
                     onValueChange={(val) =>
-                      updateRow(index, 'metric', val === '__none__' ? '' : val)
+                      updateRow(index, "metric", val === "__none__" ? "" : val)
                     }
                     value={obj.metric || undefined}
                   >
-                    <SelectTrigger className="w-40 h-10 rounded-md border border-rule bg-paper-2 px-2 text-[13px] text-ink shadow-none">
+                    <SelectTrigger className="w-40 h-10 rounded-md border border-rule bg-paper-2 px-2 text-xs text-ink shadow-none">
                       <SelectValue placeholder="No metric" />
                     </SelectTrigger>
                     <SelectContent>
@@ -207,11 +216,11 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
                   </Select>
                   <Select
                     onValueChange={(val) =>
-                      updateRow(index, 'priority', Number(val))
+                      updateRow(index, "priority", Number(val))
                     }
                     value={String(obj.priority)}
                   >
-                    <SelectTrigger className="w-20 h-10 rounded-md border border-rule bg-paper-2 px-2 text-[13px] text-ink shadow-none">
+                    <SelectTrigger className="w-20 h-10 rounded-md border border-rule bg-paper-2 px-2 text-xs text-ink shadow-none">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -234,14 +243,16 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
                 </div>
               ) : (
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-[3px] text-[10px] font-mono font-medium ${PRIORITY_TONE[obj.priority] ?? 'bg-rule text-ink-5'}`}>
+                  <span
+                    className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-sm text-xs font-mono font-medium ${PRIORITY_TONE[obj.priority] ?? "bg-rule text-ink-5"}`}
+                  >
                     P{obj.priority}
                   </span>
-                  <span className="flex-1 text-[15px] leading-[1.5] text-ink-2 min-w-0">
+                  <span className="flex-1 text-sm leading-normal text-ink-2 min-w-0">
                     {obj.text}
                   </span>
                   {obj.metric ? (
-                    <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-[3px] text-[10px] font-mono text-ink-4 bg-rule/60">
+                    <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-sm text-xs font-mono text-ink-4 bg-rule/60">
                       {obj.metric}
                     </span>
                   ) : null}

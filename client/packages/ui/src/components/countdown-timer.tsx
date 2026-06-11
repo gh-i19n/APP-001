@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { Icon } from "../lib/icons/icon";
 
 interface TimeLeft {
   days: number;
@@ -30,7 +30,7 @@ interface CountdownTimerProps {
   readonly startDate: string | null;
 }
 
-export function CountdownTimer({ startDate }: CountdownTimerProps) {
+function CountdownTimer({ startDate }: CountdownTimerProps) {
   const [visible, setVisible] = useState(true);
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(
     startDate ? computeTimeLeft(startDate) : null,
@@ -56,7 +56,7 @@ export function CountdownTimer({ startDate }: CountdownTimerProps) {
         <Icon name={visible ? "Eye" : "EyeSlash"} size={13} />
       </button>
       {visible && (
-        <div className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[5px] border border-rule bg-eo-card">
+        <div className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-rule bg-eo-card">
           {timeLeft ? (
             <span className="font-mono text-xs tabular-nums text-ink-3 leading-none">
               {timeLeft.days > 0 && (
@@ -80,3 +80,5 @@ export function CountdownTimer({ startDate }: CountdownTimerProps) {
     </div>
   );
 }
+
+export { CountdownTimer };

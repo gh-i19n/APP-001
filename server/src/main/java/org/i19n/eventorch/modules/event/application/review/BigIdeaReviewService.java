@@ -8,8 +8,10 @@ import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BigIdeaReviewTokenRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
@@ -18,16 +20,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.NoSuchElementException;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -40,10 +41,8 @@ public class BigIdeaReviewService {
     private final BigIdeaReviewEmailService emailService;
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
+    private final EventClientContactRepository clientContactRepository;
     private final UserRepository userRepository;
-    private final ObjectMapper objectMapper = JsonMapper.builder().build();
-
-    private record ClientContact(String name, String email, String role) {}
 
     public record ReviewData(
         String eventName,
@@ -70,7 +69,7 @@ public class BigIdeaReviewService {
         String eventName = plan.getEventName() != null && !plan.getEventName().isBlank()
             ? plan.getEventName()
             : event.getName();
-        List<ClientContact> recipients = resolveRecipients(event, clientEmails);
+        List<EventClientContact> recipients = resolveRecipients(event.getId(), clientEmails);
         BigIdea bigIdea = bigIdeaGenerationService.getBigIdea(planId);
         if (bigIdea == null) {
             throw new IllegalStateException("No Big Idea found for plan: " + planId);
@@ -91,8 +90,8 @@ public class BigIdeaReviewService {
             reviewToken.setPlanId(planId);
             reviewToken.setBatchId(batchId);
             reviewToken.setToken(token);
-            reviewToken.setClientName(recipient.name());
-            reviewToken.setClientEmail(recipient.email());
+            reviewToken.setClientName(recipient.getName());
+            reviewToken.setClientEmail(recipient.getEmail());
             reviewToken.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
             reviewToken.setCreatedBy(createdBy);
             return reviewToken;
@@ -204,35 +203,43 @@ public class BigIdeaReviewService {
             .orElseGet(List::of);
     }
 
-    private List<ClientContact> resolveRecipients(Event event, List<String> requestedEmails) {
+    private List<EventClientContact> resolveRecipients(
+        UUID eventId,
+        List<String> requestedEmails
+    ) {
         if (requestedEmails == null || requestedEmails.isEmpty()) {
             throw new IllegalArgumentException("Select at least one client contact.");
         }
-        try {
-            List<ClientContact> contacts = event.getClientContactsJson() == null
-                || event.getClientContactsJson().isBlank()
-                ? List.of()
-                : objectMapper.readValue(
-                    event.getClientContactsJson(),
-                    new TypeReference<List<ClientContact>>() {});
-            Set<String> requested = requestedEmails.stream()
-                .filter(email -> email != null && !email.isBlank())
-                .map(email -> email.trim().toLowerCase(Locale.ROOT))
-                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-            List<ClientContact> recipients = contacts.stream()
-                .filter(contact -> contact.email() != null
-                    && requested.contains(contact.email().trim().toLowerCase(Locale.ROOT)))
-                .toList();
-            if (recipients.size() != requested.size()) {
-                throw new IllegalArgumentException(
-                    "One or more selected recipients are not saved client contacts for this event.");
-            }
-            return recipients;
-        } catch (IllegalArgumentException exception) {
-            throw exception;
-        } catch (Exception exception) {
-            throw new IllegalStateException("Unable to read event client contacts.", exception);
+
+        Set<String> requested = requestedEmails.stream()
+            .filter(email -> email != null && !email.isBlank())
+            .map(BigIdeaReviewService::normalizeEmail)
+            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        if (requested.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one client contact.");
         }
+
+        Map<String, EventClientContact> contactsByEmail = new LinkedHashMap<>();
+        clientContactRepository.findByEventIdOrderByCreatedAtAsc(eventId)
+            .forEach(contact -> {
+                if (contact.getEmail() != null && !contact.getEmail().isBlank()) {
+                    contactsByEmail.putIfAbsent(normalizeEmail(contact.getEmail()), contact);
+                }
+            });
+
+        List<EventClientContact> recipients = requested.stream()
+            .map(contactsByEmail::get)
+            .filter(java.util.Objects::nonNull)
+            .toList();
+        if (recipients.size() != requested.size()) {
+            throw new IllegalArgumentException(
+                "One or more selected recipients are not saved client contacts for this event.");
+        }
+        return recipients;
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
     private String resolveEventNameForOrganization(CorporateEventPlan plan, UUID organizationId) {

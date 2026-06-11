@@ -1,6 +1,7 @@
 import { AuthenticationResponse } from "@/modules/auth";
 import { SetSessionBody } from "@/lib/session";
 import { tokenManager } from "@/lib/http/token-manager";
+import { bffClient } from "@/lib/http/bff-client";
 
 export async function establishSession(
   response: AuthenticationResponse,
@@ -24,16 +25,7 @@ export async function establishSession(
     permissions: isAdmin ? ["*"] : ["read"],
   };
 
-  const res = await fetch("/api/auth/session", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to establish session.");
-  }
+  await bffClient.post("auth/session", body);
 
   tokenManager.setToken(
     response.accessToken,

@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   Sidebar,
@@ -7,14 +7,14 @@ import {
   SidebarHeader,
   SidebarRail,
   useSidebar,
-} from '@eventorch/ui/components/sidebar';
-import { useActiveNavigation } from '@eventorch/ui/hooks/use-active-navigation';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
-import { cn } from '@eventorch/ui/lib/utils';
-import * as React from 'react';
-import { Logo } from '../../logo';
-import { NavMain, NavProjects } from '../components';
+} from "@eventorch/ui/components/sidebar";
+import { useActiveNavigation } from "@eventorch/ui/hooks/use-active-navigation";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { cn } from "@eventorch/ui/lib/utils";
+import * as React from "react";
+import { Logo } from "../../logo";
+import { NavMain, NavProjects } from "../components";
 
 export type DashboardUser = {
   readonly name: string;
@@ -42,8 +42,9 @@ export type DashboardNavItem = {
 
 export type DashboardProject = DashboardNavItem;
 
-export interface AppSidebarProperties
-  extends React.ComponentProps<typeof Sidebar> {
+export interface AppSidebarProperties extends React.ComponentProps<
+  typeof Sidebar
+> {
   readonly user?: DashboardUser;
   readonly teams?: readonly DashboardTeam[];
   readonly navMain?: readonly DashboardNavItem[];
@@ -61,21 +62,21 @@ const defaultData: {
   readonly projects: readonly DashboardProject[];
 } = {
   user: {
-    name: 'Admin',
-    email: 'admin@example.com',
-    avatar: '',
+    name: "Admin",
+    email: "admin@example.com",
+    avatar: "",
   },
   teams: [
     {
-      name: 'Eventorch',
-      plan: 'Operations',
+      name: "Eventorch",
+      plan: "Operations",
     },
   ],
   navMain: [
     {
-      name: 'Dashboard',
-      url: '#',
-      icon: 'LayoutDashboard',
+      name: "Dashboard",
+      url: "#",
+      icon: "LayoutDashboard",
       isActive: true,
     },
   ],
@@ -92,8 +93,8 @@ export function AppSidebar({
   headerContent,
   footerContent,
   children,
-  variant = 'sidebar',
-  collapsible = 'offcanvas',
+  variant = "sidebar",
+  collapsible = "offcanvas",
   ...properties
 }: AppSidebarProperties) {
   const { state } = useSidebar();
@@ -114,8 +115,8 @@ export function AppSidebar({
       <SidebarHeader className="mt-2 flex items-center py-2">
         {headerContent ?? (
           <div
-            aria-label={primaryTeam ? primaryTeam.name : 'Dashboard'}
-            className={cn('flex h-10 w-full items-center justify-center')}
+            aria-label={primaryTeam ? primaryTeam.name : "Dashboard"}
+            className={cn("flex h-10 w-full items-center justify-center")}
             role="banner"
           >
             {primaryTeam?.logo ? (
@@ -128,13 +129,13 @@ export function AppSidebar({
                 width={32}
               />
             )}
-            {state !== 'collapsed' && primaryTeam ? (
+            {state !== "collapsed" && primaryTeam ? (
               <div className="ml-3 min-w-0 truncate">
                 <p className="truncate text-sm font-semibold text-sidebar-foreground">
                   {primaryTeam.name}
                 </p>
                 {primaryTeam.plan ? (
-                  <p className="truncate text-[11px] text-sidebar-foreground/60">
+                  <p className="truncate text-xs text-sidebar-foreground/60">
                     {primaryTeam.plan}
                   </p>
                 ) : null}
@@ -144,7 +145,7 @@ export function AppSidebar({
         )}
       </SidebarHeader>
 
-      <SidebarContent className={cn('px-3')}>
+      <SidebarContent className={cn("px-3")}>
         {children}
         {navMainTitle ? (
           <NavMain items={activeNavItems} title={navMainTitle} />

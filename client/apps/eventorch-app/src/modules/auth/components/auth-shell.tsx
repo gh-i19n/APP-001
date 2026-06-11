@@ -22,35 +22,35 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
           <div className="relative z-[1]">
             <Link className="inline-flex items-center gap-2.5 mb-12" href="/">
-              <span className="grid place-items-center w-8 h-8 rounded-lg bg-auth-panel-ink text-auth-panel font-serif text-[19px] italic font-medium">
+              <span className="grid place-items-center w-8 h-8 rounded-lg bg-auth-panel-ink text-auth-panel font-serif text-lg italic font-medium">
                 e
               </span>
-              <span className="font-serif text-[21px] italic font-semibold tracking-[-0.015em] text-auth-panel-ink">
+              <span className="font-serif text-xl italic font-semibold tracking-tight text-auth-panel-ink">
                 Event
                 <span className="not-italic font-normal opacity-60">orch</span>
               </span>
             </Link>
 
-            <p className="text-accent-2/80 text-[11px] font-semibold uppercase tracking-[0.16em] mb-4">
+            <p className="text-accent-2/80 text-xs font-semibold uppercase tracking-widest mb-4">
               Event orchestration platform
             </p>
-            <h1 className="font-serif text-[clamp(36px,5vw,64px)] font-normal tracking-[-0.025em] leading-[0.98] text-auth-panel-ink m-0 max-w-[540px]">
+            <h1 className="font-serif text-[clamp(36px,5vw,64px)] font-normal tracking-tight leading-none text-auth-panel-ink m-0 max-w-96">
               A calm workspace for{" "}
               <em className="text-accent-2 italic">brief-led</em> event
               operations.
             </h1>
 
-            <div className="grid grid-cols-3 gap-6 py-5 mt-10 border-t border-b border-auth-panel-muted/25 max-w-[420px]">
+            <div className="grid grid-cols-3 gap-6 py-5 mt-10 border-t border-b border-auth-panel-muted/25 max-w-96">
               {[
                 { value: "01", label: "Capture" },
                 { value: "02", label: "Plan" },
                 { value: "03", label: "Operate" },
               ].map((item) => (
                 <span key={item.label}>
-                  <span className="block font-serif text-[30px] leading-none text-auth-panel-ink">
+                  <span className="block font-serif text-3xl leading-none text-auth-panel-ink">
                     {item.value}
                   </span>
-                  <span className="block text-[10.5px] uppercase tracking-[0.14em] text-auth-panel-muted mt-2">
+                  <span className="block text-xs uppercase tracking-widest text-auth-panel-muted mt-2">
                     {item.label}
                   </span>
                 </span>
@@ -59,7 +59,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="relative z-[1]">
-            <p className="font-serif text-[18px] leading-[1.6] text-auth-panel-muted max-w-[460px] m-0">
+            <p className="font-serif text-lg leading-relaxed text-auth-panel-muted max-w-md m-0">
               Coordinate services, dependencies, risks, and readiness from a
               workspace shaped for repeated planning work.
             </p>
@@ -73,10 +73,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               className="inline-flex items-center gap-2.5 lg:hidden"
               href="/"
             >
-              <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
+              <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
                 e
               </span>
-              <span className="font-serif text-[19px] italic font-medium tracking-[-0.015em] text-ink">
+              <span className="font-serif text-lg italic font-medium tracking-tight text-ink">
                 Event
                 <span className="text-accent not-italic font-normal">orch</span>
               </span>
@@ -88,7 +88,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <div className="flex flex-1 items-center justify-center overflow-y-auto px-4 py-8 sm:p-6 lg:p-12">
-            <div className="w-full max-w-[440px]">{children}</div>
+            <div className="w-full max-w-md">{children}</div>
           </div>
         </div>
       </div>

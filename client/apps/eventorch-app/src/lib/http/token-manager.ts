@@ -1,4 +1,5 @@
-import { type CachedToken } from './types';
+import { type CachedToken } from "./types";
+import { bffClient } from "./bff-client";
 
 class TokenManager {
   private cache: CachedToken | null = null;
@@ -25,12 +26,14 @@ class TokenManager {
 
   private async fetchAccessToken(): Promise<string | null> {
     try {
-      const res = await fetch('/api/auth/token', { cache: 'no-store' });
-      if (!res.ok) {
+      const json = await bffClient.get<{
+        accessToken: string;
+        expiresAt: number;
+      }>("auth/token");
+      if (!json) {
         this.invalidate();
         return null;
       }
-      const json = await res.json();
       const accessToken = json.accessToken as string;
       const expiresAt = (json.expiresAt as number) * 1000;
       if (!accessToken || !Number.isFinite(expiresAt)) {
@@ -47,15 +50,14 @@ class TokenManager {
 
   async refreshAccessToken(): Promise<string | null> {
     try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        cache: 'no-store',
-      });
-      if (!res.ok) {
+      const json = await bffClient.post<{
+        accessToken: string;
+        expiresAt: number;
+      }>("auth/refresh");
+      if (!json) {
         this.invalidate();
         return null;
       }
-      const json = await res.json();
       const accessToken = json.accessToken as string;
       const expiresAt = (json.expiresAt as number) * 1000;
       if (!accessToken || !Number.isFinite(expiresAt)) {

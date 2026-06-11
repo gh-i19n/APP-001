@@ -1,14 +1,7 @@
 "use client";
 
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/components/table";
+import { DataTable } from "@eventorch/ui/lib/data-table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useState } from "react";
@@ -21,6 +14,7 @@ import { getEventLifecyclePath } from "../../lib/event-routing";
 import { eventTypeOptions, type EventStatus } from "../../types/orchestration";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
 import { EventPromptInput } from "./event-prompt-input";
+import { eventListColumns } from "./event-list-columns";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -135,7 +129,7 @@ export function EventListView() {
               </div>
               <Link
                 data-tour="create-event"
-                className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-sm font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
+                className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-sm font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
                 href="/events/new"
               >
                 <Icon name="Plus" size={14} />
@@ -152,7 +146,7 @@ export function EventListView() {
                   size={14}
                 />
                 <input
-                  className="w-full h-8.5 rounded-[5px] border border-rule bg-eo-card pl-8 pr-3 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full h-8.5 rounded-md border border-rule bg-eo-card pl-8 pr-3 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setPage(0);
@@ -295,129 +289,24 @@ export function EventListView() {
                   })}
                 </div>
 
-                <div className="hidden overflow-x-auto rounded-lg border border-rule bg-eo-card sm:block">
-                  <Table className="min-w-[640px]">
-                    <TableHeader>
-                      <TableRow className="bg-paper-2 hover:bg-paper-2">
-                        <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                          Name
-                        </TableHead>
-                        <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                          Type
-                        </TableHead>
-                        <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                          Status
-                        </TableHead>
-                        <TableHead className="hidden md:table-cell text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                          Dates
-                        </TableHead>
-                        <TableHead className="hidden sm:table-cell text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                          Services
-                        </TableHead>
-                        <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {items.map((item) => {
-                        const progress =
-                          item.totalServices > 0
-                            ? Math.round(
-                                (item.completedServices / item.totalServices) *
-                                  100,
-                              )
-                            : 0;
-                        return (
-                          <TableRow key={item.id}>
-                            <TableCell>
-                              <Link
-                                className="font-semibold text-sm text-ink hover:text-accent transition-colors duration-160"
-                                href={getEventLifecyclePath(
-                                  item.id,
-                                  item.status ?? "PLANNING",
-                                  item.slug,
-                                )}
-                              >
-                                {item.name}
-                              </Link>
-                            </TableCell>
-                            <TableCell className="text-ink-4">
-                              {item.eventType
-                                ? (eventTypeOptions.find(
-                                    (o) => o.value === item.eventType,
-                                  )?.label ?? item.eventType)
-                                : "\u2014"}
-                            </TableCell>
-                            <TableCell>
-                              <span
-                                className={`inline-flex items-center gap-1.5 h-5.5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 border-rule text-ink-4"}`}
-                              >
-                                {item.status === "PLANNING"
-                                  ? "Planning"
-                                  : item.status === "COORDINATION"
-                                    ? "Coordination"
-                                    : item.status === "EXECUTION"
-                                      ? "Execution"
-                                      : item.status === "COMPLETED"
-                                        ? "Completed"
-                                        : item.status === "CANCELLED"
-                                          ? "Cancelled"
-                                          : "\u2014"}
-                              </span>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell text-ink-4 font-mono text-xs">
-                              {formatDateRange(item.startDate, item.endDate)}
-                            </TableCell>
-                            <TableCell className="hidden sm:table-cell">
-                              <div className="flex items-center gap-2.5">
-                                <div className="h-1 rounded-full overflow-hidden bg-rule w-20">
-                                  <span
-                                    className="block h-full rounded-full bg-ink"
-                                    style={{ width: `${progress}%` }}
-                                  />
-                                </div>
-                                <span className="font-mono tabular-nums text-xs text-ink-4">
-                                  {item.completedServices}/{item.totalServices}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <DeleteEventDialog
-                                eventId={item.id}
-                                eventName={item.name ?? ""}
-                                status={item.status ?? "PLANNING"}
-                              />
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                <div className="hidden min-w-0 max-w-full sm:block">
+                  <DataTable
+                    columns={eventListColumns}
+                    data={items}
+                    enableRowSelection={false}
+                    getRowId={(event) => event.id}
+                    manualPagination
+                    onPaginationChange={(pagination) =>
+                      setPage(pagination.pageIndex)
+                    }
+                    pageCount={totalPages}
+                    pagination={{ pageIndex: page, pageSize: PAGE_SIZE }}
+                    showPageSizeSelector={false}
+                    showPagination={totalPages > 1}
+                    tableClassName="table-fixed [&_th]:px-3 [&_td]:overflow-hidden [&_td]:px-3"
+                    tableContainerClassName="overflow-x-hidden"
+                  />
                 </div>
-                {totalPages > 1 ? (
-                  <div className="mt-3 flex items-center justify-between rounded-lg border border-rule bg-eo-card px-3 py-3 sm:mt-0 sm:rounded-t-none sm:border-t-0 sm:px-4">
-                    <span className="text-xs text-ink-4">
-                      Page {page + 1} of {totalPages}
-                    </span>
-                    <div className="flex gap-2">
-                      <button
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[5px] border border-rule bg-eo-card px-3 text-xs font-medium text-ink-4 transition-[background,border-color] duration-160 hover:border-ink-4 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 sm:h-7"
-                        disabled={page <= 0}
-                        onClick={() => setPage((p) => p - 1)}
-                        type="button"
-                      >
-                        <Icon name="ChevronLeft" size={12} /> Previous
-                      </button>
-                      <button
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[5px] border border-rule bg-eo-card px-3 text-xs font-medium text-ink-4 transition-[background,border-color] duration-160 hover:border-ink-4 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 sm:h-7"
-                        disabled={page >= totalPages - 1}
-                        onClick={() => setPage((p) => p + 1)}
-                        type="button"
-                      >
-                        Next <Icon name="ChevronRight" size={12} />
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
               </div>
             )}
           </section>

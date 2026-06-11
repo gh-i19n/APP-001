@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { LucideLoader, LucidePlus } from 'lucide-react';
-import Link from 'next/link';
+import { LucideLoader, LucidePlus } from "lucide-react";
+import Link from "next/link";
 import {
   cloneElement,
   forwardRef,
@@ -9,27 +9,27 @@ import {
   ReactElement,
   ReactNode,
   useState,
-} from 'react';
-import { cn } from '../utils';
-import { Button } from '../../components/button';
+} from "react";
+import { cn } from "../utils";
+import { Button } from "../../components/button";
 
 type Variant =
-  | 'default'
-  | 'primary'
-  | 'primaryOutline'
-  | 'destructive'
-  | 'destructiveOutline'
-  | 'subtle'
-  | 'loading'
-  | 'outline'
-  | 'secondary'
-  | 'ghost'
-  | 'link'
-  | 'accentOutline';
-type Size = 'default' | 'sm' | 'lg' | 'xl' | '2xl' | 'link' | 'icon' | 'circle';
+  | "default"
+  | "primary"
+  | "primaryOutline"
+  | "destructive"
+  | "destructiveOutline"
+  | "subtle"
+  | "loading"
+  | "outline"
+  | "secondary"
+  | "ghost"
+  | "link"
+  | "accentOutline";
+type Size = "default" | "sm" | "lg" | "xl" | "2xl" | "link" | "icon" | "circle";
 
 interface ButtonProperties extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  type?: 'submit' | 'button' | 'reset';
+  type?: "submit" | "button" | "reset";
   /** Specifies the button style variant */
   variant?: Variant;
   /** Specifies the size of the button */
@@ -68,9 +68,9 @@ interface ButtonProperties extends React.ButtonHTMLAttributes<HTMLButtonElement>
 const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
   (
     {
-      type = 'button',
+      type = "button",
       variant,
-      size = 'lg',
+      size = "lg",
       children,
       isLoading = false,
       isLeftIconVisible = false,
@@ -85,7 +85,7 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
       isExternal,
       ...properties
     },
-    reference
+    reference,
   ) => {
     const [, setIsPressed] = useState(false);
 
@@ -93,9 +93,9 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
       cloneElement(
         icon as ReactElement,
         {
-          className: 'w-[1rem] h-[1rem] shadow-none',
-          'data-testid': 'icon',
-        } as React.HTMLAttributes<HTMLElement>
+          className: "w-4 h-4 shadow-none",
+          "data-testid": "icon",
+        } as React.HTMLAttributes<HTMLElement>,
       )
     ) : (
       <LucidePlus className="h-4 w-4" data-testid="icon" />
@@ -112,15 +112,15 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
         )}
         {isIconOnly && !isLoading && modifiedIcon}
         {!isIconOnly && children}
-        {!isIconOnly && !children && isLoading && 'Loading'}
+        {!isIconOnly && !children && isLoading && "Loading"}
         {isRightIconVisible && !isLoading && modifiedIcon}
       </>
     );
 
     const buttonClasses = cn(
-      'transition-all duration-300 ease-in-out rounded-md shadow-none',
-      isDisabled && '',
-      className
+      "transition-all duration-300 ease-in-out rounded-md shadow-none",
+      isDisabled && "",
+      className,
     );
 
     const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -138,7 +138,7 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
       if (external) {
         const resolvedHref = isAbsolute
           ? href
-          : `${process.env.NEXT_PUBLIC_DASHBOARD_URL ?? (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000')}${href}`;
+          : `${process.env.NEXT_PUBLIC_DASHBOARD_URL ?? (typeof window !== "undefined" ? window.location.origin : "http://localhost:3000")}${href}`;
 
         return (
           <a
@@ -165,7 +165,7 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
       }
 
       return (
-        <Link href={isDisabled ? '' : href} passHref aria-label={ariaLabel}>
+        <Link href={isDisabled ? "" : href} passHref aria-label={ariaLabel}>
           <Button
             variant={variant}
             size={size}
@@ -198,8 +198,8 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
         {buttonContent}
       </Button>
     );
-  }
+  },
 );
-MainButton.displayName = 'MainButton'; // This is useful for debugging in React DevTools
+MainButton.displayName = "MainButton"; // This is useful for debugging in React DevTools
 
 export { MainButton };

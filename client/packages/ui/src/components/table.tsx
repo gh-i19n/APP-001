@@ -1,17 +1,24 @@
-'use client';
+"use client";
 
-import { cn } from '../lib/utils';
-import * as React from 'react';
+import { cn } from "../lib/utils";
+import * as React from "react";
 
-function Table({ className, ...properties }: React.ComponentProps<'table'>) {
+function Table({
+  className,
+  containerClassName,
+  ...properties
+}: React.ComponentProps<"table"> & { readonly containerClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn(
+        "relative min-w-0 max-w-full overflow-x-auto",
+        containerClassName,
+      )}
     >
       <table
         data-slot="table"
-        className={cn('w-full caption-bottom text-sm', className)}
+        className={cn("w-full max-w-full caption-bottom text-sm", className)}
         {...properties}
       />
     </div>
@@ -21,11 +28,11 @@ function Table({ className, ...properties }: React.ComponentProps<'table'>) {
 function TableHeader({
   className,
   ...properties
-}: React.ComponentProps<'thead'>) {
+}: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn('[&_tr]:border-b bg-paper', className)}
+      className={cn("[&_tr]:border-b bg-paper", className)}
       {...properties}
     />
   );
@@ -34,11 +41,11 @@ function TableHeader({
 function TableBody({
   className,
   ...properties
-}: React.ComponentProps<'tbody'>) {
+}: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn('[&_tr:last-child]:border-0', className)}
+      className={cn("[&_tr:last-child]:border-0", className)}
       {...properties}
     />
   );
@@ -47,52 +54,52 @@ function TableBody({
 function TableFooter({
   className,
   ...properties
-}: React.ComponentProps<'tfoot'>) {
+}: React.ComponentProps<"tfoot">) {
   return (
     <tfoot
       data-slot="table-footer"
       className={cn(
-        'bg-muted/50 border-t font-medium [&>tr]:last:border-b-0',
-        className
+        "bg-muted/50 border-t font-medium [&>tr]:last:border-b-0",
+        className,
       )}
       {...properties}
     />
   );
 }
 
-function TableRow({ className, ...properties }: React.ComponentProps<'tr'>) {
+function TableRow({ className, ...properties }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
-        'hover:bg-paper-2 data-[state=selected]:bg-muted border-b transition-colors',
-        className
+        "hover:bg-paper-2 data-[state=selected]:bg-muted border-b transition-colors",
+        className,
       )}
       {...properties}
     />
   );
 }
 
-function TableHead({ className, ...properties }: React.ComponentProps<'th'>) {
+function TableHead({ className, ...properties }: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
       className={cn(
-        'text-ink-4 h-10 px-4 text-left text-xs font-medium uppercase tracking-wide align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
-        className
+        "text-ink-4 h-10 px-4 text-left text-xs font-medium uppercase tracking-wide align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        className,
       )}
       {...properties}
     />
   );
 }
 
-function TableCell({ className, ...properties }: React.ComponentProps<'td'>) {
+function TableCell({ className, ...properties }: React.ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
       className={cn(
-        'px-4 py-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
-        className
+        "px-4 py-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        className,
       )}
       {...properties}
     />
@@ -102,11 +109,11 @@ function TableCell({ className, ...properties }: React.ComponentProps<'td'>) {
 function TableCaption({
   className,
   ...properties
-}: React.ComponentProps<'caption'>) {
+}: React.ComponentProps<"caption">) {
   return (
     <caption
       data-slot="table-caption"
-      className={cn('text-muted-foreground mt-4 text-sm', className)}
+      className={cn("text-muted-foreground mt-4 text-sm", className)}
       {...properties}
     />
   );

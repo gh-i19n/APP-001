@@ -34,12 +34,14 @@ export function OverlayNodeComponent({ data }: NodeProps<OverlayNode>) {
       )}
       style={{ width: OVERLAY_W }}
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-medium">
+      <div className="flex items-center gap-1.5 text-xs font-medium">
         <Icon name={isRisk ? "AlertTriangle" : "AlertCircle"} size={12} />
         <span className="truncate">{data.title}</span>
       </div>
       {data.subtitle ? (
-        <p className="mt-0.5 line-clamp-2 text-[10px] opacity-80">{data.subtitle}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs opacity-80">
+          {data.subtitle}
+        </p>
       ) : null}
       <Handle
         className="!size-1.5 !border-0 !bg-current opacity-60"

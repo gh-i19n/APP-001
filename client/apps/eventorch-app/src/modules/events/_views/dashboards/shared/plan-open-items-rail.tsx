@@ -367,7 +367,7 @@ function OpenItemsContent() {
 
 export function PlanOpenItemsRail({ data }: { readonly data: EventorchData }) {
   return (
-    <aside className="order-2 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-24 xl:order-none xl:max-h-[calc(100dvh-96px)] xl:overflow-y-auto xl:border-r xl:border-t-0 xl:p-7 xl:pb-10">
+    <aside className="hide-scrollbar order-2 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-24 xl:order-none xl:max-h-[calc(100dvh-96px)] xl:overflow-y-auto xl:border-r xl:border-t-0 xl:p-7 xl:pb-10">
       <section className="mb-5">
         <MiniCalendar />
         <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">

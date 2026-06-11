@@ -63,14 +63,14 @@ export function EventSwitcher({
           )}
           type="button"
         >
-          <span className="grid place-items-center w-4.5 h-4.5 rounded-[4px] bg-accent-tint border border-rule text-accent-ink font-mono text-[9px] font-semibold">
+          <span className="grid place-items-center w-4.5 h-4.5 rounded-sm bg-accent-tint border border-rule text-accent-ink font-mono text-xs font-semibold">
             {badge}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-[12.5px] font-medium leading-[1.1] text-ink">
+            <span className="block truncate text-xs font-medium leading-tight text-ink">
               {label}
             </span>
-            <span className="mt-0.5 block truncate text-[10.5px] leading-[1.1] text-ink-4">
+            <span className="mt-0.5 block truncate text-xs leading-tight text-ink-4">
               {sublabel}
             </span>
           </span>
@@ -86,7 +86,7 @@ export function EventSwitcher({
         className="w-72 max-h-90 overflow-y-auto"
       >
         <DropdownMenuLabel>
-          <span className="text-[12px] text-ink-4 font-medium">{title}</span>
+          <span className="text-xs text-ink-4 font-medium">{title}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {items.length ? (
@@ -100,11 +100,11 @@ export function EventSwitcher({
               onSelect={() => onSelect(item.id)}
             >
               <span className="flex flex-col min-w-0">
-                <span className="text-[13px] font-medium text-ink truncate">
+                <span className="text-xs font-medium text-ink truncate">
                   {item.name}
                 </span>
                 {item.meta ? (
-                  <span className="text-[11px] text-ink-4 truncate">
+                  <span className="text-xs text-ink-4 truncate">
                     {item.meta}
                   </span>
                 ) : null}
@@ -113,7 +113,7 @@ export function EventSwitcher({
           ))
         ) : (
           <DropdownMenuItem disabled>
-            <span className="text-[13px] text-ink-4">{emptyLabel}</span>
+            <span className="text-xs text-ink-4">{emptyLabel}</span>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
@@ -121,9 +121,7 @@ export function EventSwitcher({
           className="min-h-10 cursor-pointer rounded-md px-3"
           onSelect={onBrowseAll}
         >
-          <span className="text-[13px] text-accent font-medium">
-            {browseLabel}
-          </span>
+          <span className="text-xs text-accent font-medium">{browseLabel}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

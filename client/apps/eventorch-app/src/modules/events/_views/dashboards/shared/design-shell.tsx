@@ -21,7 +21,7 @@ import { getEventLifecyclePath } from "../../../lib/event-routing";
 import { useEventorchDesignData } from "./use-design-dashboard-data";
 import { OrchestrationRail } from "./orchestration-rail";
 import { PlanOpenItemsRail } from "./plan-open-items-rail";
-import { CountdownTimer } from "./countdown-timer";
+import { CountdownTimer } from "@eventorch/ui/components/countdown-timer";
 import type {
   EventPhase,
   EventPhaseStates,
@@ -137,7 +137,7 @@ function MiniCalendar() {
         <div className="text-xs uppercase tracking-widest font-semibold">
           {month}
         </div>
-        <div className="font-serif text-[36px] font-medium leading-none mt-1">
+        <div className="font-serif text-3xl font-medium leading-none mt-1">
           {day}
         </div>
       </div>
@@ -202,10 +202,10 @@ export function DesignShell({
       <header className="sticky top-0 z-50 border-b border-rule bg-paper/95 backdrop-blur-md">
         <div className="mx-auto grid h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 xl:grid-cols-[220px_1fr_auto]">
           <Link className="inline-flex items-center gap-2.5" href="/events">
-            <span className="grid size-8 place-items-center rounded-lg bg-ink font-serif text-[17px] italic text-paper shadow-sm sm:size-7 sm:rounded-md">
+            <span className="grid size-8 place-items-center rounded-lg bg-ink font-serif text-base italic text-paper shadow-sm sm:size-7 sm:rounded-md">
               e
             </span>
-            <span className="hidden font-serif text-[19px] font-medium italic tracking-[-0.015em] text-ink sm:inline">
+            <span className="hidden font-serif text-lg font-medium italic tracking-tight text-ink sm:inline">
               Event
               <span className="not-italic font-normal text-accent">orch</span>
             </span>
@@ -218,7 +218,7 @@ export function DesignShell({
                 type="button"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-ink-5">
+                  <span className="block text-xs font-medium uppercase tracking-widest text-ink-5">
                     Workspace
                   </span>
                   <span className="block truncate text-sm font-semibold text-ink">
@@ -365,14 +365,14 @@ export function DesignShell({
           ))}
         </nav>
       </header>
-      <div className="sticky top-16 z-49 flex h-12 items-center gap-3 border-b border-rule bg-paper/95 px-4 shadow-[0_1px_0_rgba(0,0,0,0.02)] backdrop-blur-md sm:top-28 sm:px-6 xl:top-16">
+      <div className="sticky top-16 z-49 flex h-12 items-center gap-3 border-b border-rule bg-paper/95 px-4 shadow-xs backdrop-blur-md sm:top-28 sm:px-6 xl:top-16">
         <div className="flex min-w-0 flex-1 items-center sm:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-accent">
               <span className="size-2 rounded-full bg-current" />
             </span>
             <span className="min-w-0">
-              <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-ink-5">
+              <span className="block text-xs font-medium uppercase tracking-widest text-ink-5">
                 Phase {Math.max(activePhaseIndex + 1, 1)} of{" "}
                 {LIFECYCLE_PHASES.length}
               </span>
@@ -445,21 +445,21 @@ export function DesignShell({
         </div>
         <div className="hidden items-center justify-center gap-4 overflow-hidden lg:flex">
           <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
-            <span className="text-ink-5 font-sans text-xs uppercase tracking-[0.08em]">
+            <span className="text-ink-5 font-sans text-xs uppercase tracking-wider">
               Code
             </span>
             <span>{eventCode}</span>
           </span>
           {designData?.event.createdByName ? (
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
-              <span className="text-ink-5 font-sans text-xs uppercase tracking-[0.08em]">
+              <span className="text-ink-5 font-sans text-xs uppercase tracking-wider">
                 Created by
               </span>
               <span>{designData.event.createdByName}</span>
             </span>
           ) : null}
           <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-3">
-            <span className="text-ink-5 font-sans text-xs uppercase tracking-[0.08em]">
+            <span className="text-ink-5 font-sans text-xs uppercase tracking-wider">
               Status
             </span>
             <span>
@@ -513,18 +513,18 @@ export function DesignShell({
           ) : (
             <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
               <div className="p-4 rounded-lg bg-eo-card border border-rule">
-                <h3 className="font-serif text-[16px] font-medium text-ink m-0 mb-2">
+                <h3 className="font-serif text-base font-medium text-ink m-0 mb-2">
                   {isFetching
                     ? "Loading event snapshot"
                     : "No planning snapshot available"}
                 </h3>
-                <p className="text-ink-4 text-sm leading-[1.45] m-0 mb-3.5">
+                <p className="text-ink-4 text-sm leading-normal m-0 mb-3.5">
                   {isFetching
                     ? "Fetching the server planning snapshot for this event."
                     : "Open an event with a generated planning snapshot to view this workspace."}
                 </p>
                 <Link
-                  className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-[5px] text-sm font-medium bg-ink border-ink text-paper hover:bg-ink-2 hover:border-ink-2 transition-[background,border-color,transform] duration-160"
+                  className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-sm font-medium bg-ink border-ink text-paper hover:bg-ink-2 hover:border-ink-2 transition-all duration-160"
                   href="/events"
                 >
                   Open events

@@ -32,7 +32,7 @@ export function ServiceCard({ service }: ServiceCardProperties) {
             <h3 className="text-sm font-semibold leading-snug text-foreground">
               {service.name}
             </h3>
-            <p className="mt-1 font-mono text-[0.68rem] uppercase text-muted-foreground">
+            <p className="mt-1 font-mono text-xs uppercase text-muted-foreground">
               {service.id} / {service.code}
             </p>
           </div>
@@ -92,7 +92,7 @@ function ProviderLabel({ provider }: { readonly provider: string | null }) {
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-default text-[0.68rem] font-semibold text-default-foreground">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-default text-xs font-semibold text-default-foreground">
         {formatInitials(provider)}
       </span>
       <span className="truncate text-xs">{provider}</span>

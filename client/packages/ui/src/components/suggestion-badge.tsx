@@ -78,12 +78,12 @@ export function SuggestionBadge({
         <Icon name="LucideSparkles" size={15} />
       </span>
       <span className="min-w-0">
-        <span className="block text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-5">
+        <span className="block text-xs font-medium uppercase tracking-widest text-ink-5">
           {label}
         </span>
         <span
           className={cn(
-            "mt-1 block text-[13px] font-medium leading-snug text-ink transition-opacity duration-200",
+            "mt-1 block text-xs font-medium leading-snug text-ink transition-opacity duration-200",
             visible ? "opacity-100" : "opacity-0",
           )}
           key={activeSuggestion.id ?? activeSuggestion.text}
@@ -93,7 +93,7 @@ export function SuggestionBadge({
         {activeSuggestion.meta ? (
           <span
             className={cn(
-              "mt-1 block truncate text-[11.5px] text-ink-4 transition-opacity duration-200",
+              "mt-1 block truncate text-xs text-ink-4 transition-opacity duration-200",
               visible ? "opacity-100" : "opacity-0",
             )}
           >

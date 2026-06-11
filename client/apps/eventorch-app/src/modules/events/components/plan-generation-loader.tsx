@@ -49,15 +49,15 @@ export function PlanGenerationLoader({
             )}
           </span>
           <div className="space-y-2">
-            <p className="text-accent text-[10.5px] font-semibold uppercase tracking-[0.16em]">
+            <p className="text-accent text-xs font-semibold uppercase tracking-widest">
               {isComplete ? "Plan ready" : "Eventorch is working"}
             </p>
-            <h2 className="font-serif text-[24px] font-medium tracking-[-0.01em] text-ink">
+            <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
               {isComplete
                 ? "Your blueprint is ready."
                 : "Building your event blueprint"}
             </h2>
-            <p className="max-w-md text-[13px] leading-relaxed text-ink-4">
+            <p className="max-w-md text-xs leading-relaxed text-ink-4">
               {isComplete
                 ? "Redirecting you to the planning workspace\u2026"
                 : (activeMeta?.detail ??
@@ -71,7 +71,7 @@ export function PlanGenerationLoader({
                 style={{ width: `${progress}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[12px] text-ink-4">
+            <div className="flex items-center justify-between text-xs text-ink-4">
               <span className="font-mono tabular-nums">
                 {progress}% complete
               </span>
@@ -147,7 +147,7 @@ function PhaseRow({
       <div className="min-w-0 flex-1">
         <p
           className={cn(
-            "text-[13px] font-medium transition-colors",
+            "text-xs font-medium transition-colors",
             state === "done"
               ? "text-ink"
               : state === "active"
@@ -157,7 +157,7 @@ function PhaseRow({
         >
           {entry.label}
         </p>
-        <p className="mt-0.5 text-[12px] text-ink-4">{entry.detail}</p>
+        <p className="mt-0.5 text-xs text-ink-4">{entry.detail}</p>
       </div>
     </li>
   );

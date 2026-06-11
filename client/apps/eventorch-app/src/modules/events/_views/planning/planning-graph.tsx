@@ -537,18 +537,13 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
             : { width: LANE_LABEL_W, height: "100%" }
         }
       >
-        <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+        <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
           {data.name}
         </p>
         {data.ownerRole ? (
-          <p className="text-[10.5px] text-ink-5">{data.ownerRole}</p>
+          <p className="text-xs text-ink-5">{data.ownerRole}</p>
         ) : null}
-        <p
-          className={cn(
-            "text-[10.5px] text-ink-5",
-            isVertical ? "" : "mt-auto",
-          )}
-        >
+        <p className={cn("text-xs text-ink-5", isVertical ? "" : "mt-auto")}>
           {data.serviceCount} service{data.serviceCount === 1 ? "" : "s"}
         </p>
       </div>
@@ -701,13 +696,13 @@ function ServiceInspector({
   useEffect(() => setEditing(false), [selectedServiceId]);
 
   return (
-    <aside className="flex h-full w-[420px] shrink-0 flex-col border-l border-rule bg-eo-card">
+    <aside className="flex h-full w-96 shrink-0 flex-col border-l border-rule bg-eo-card">
       <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="min-w-0">
-          <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+          <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
             Service insight
           </p>
-          <p className="mt-1 truncate text-[13.5px] font-semibold text-ink">
+          <p className="mt-1 truncate text-sm font-semibold text-ink">
             {service.label}
           </p>
         </div>
@@ -721,7 +716,7 @@ function ServiceInspector({
         </Button>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 text-[11px]">
+      <div className="flex-1 overflow-y-auto px-4 py-3 text-xs">
         {editing ? (
           <ServiceEditForm
             values={{
@@ -823,7 +818,7 @@ function ServiceInspector({
               />
               {riskNames.length > 0 && (
                 <div>
-                  <dt className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+                  <dt className="text-ink-4 text-xs font-medium tracking-widest uppercase">
                     Risks
                   </dt>
                   <dd className="mt-1 space-y-1 text-ink">
@@ -838,7 +833,7 @@ function ServiceInspector({
               )}
             </dl>
             <div className="mt-5 border-t border-rule pt-4">
-              <p className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+              <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
                 Dependencies
               </p>
               {inboundDependencies.length > 0 ? (
@@ -850,10 +845,10 @@ function ServiceInspector({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-[11px] font-medium text-ink">
+                          <p className="truncate text-xs font-medium text-ink">
                             Depends on {edge.fromNode}
                           </p>
-                          <p className="mt-0.5 text-[9.5px] text-ink-4">
+                          <p className="mt-0.5 text-xs text-ink-4">
                             {edge.dependencyType} · {humanize(edge.criticality)}
                           </p>
                         </div>
@@ -876,7 +871,7 @@ function ServiceInspector({
                         ) : null}
                       </div>
                       {edge.reason ? (
-                        <p className="mt-1 text-[9.5px] leading-[1.4] text-ink-3">
+                        <p className="mt-1 text-xs leading-snug text-ink-3">
                           {edge.reason}
                         </p>
                       ) : null}
@@ -884,7 +879,7 @@ function ServiceInspector({
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-[9.5px] text-ink-4">
+                <p className="mt-1 text-xs text-ink-4">
                   No service dependencies are connected yet.
                 </p>
               )}
@@ -919,7 +914,7 @@ function InspectorRow({
 }) {
   return (
     <div>
-      <dt className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+      <dt className="text-ink-4 text-xs font-medium tracking-widest uppercase">
         {label}
       </dt>
       <dd
@@ -1289,7 +1284,7 @@ export function PlanningGraph({
           <Controls position="bottom-right" showInteractive={false} />
           {arrangement === "critical-path" && (
             <Panel position="top-left">
-              <div className="flex items-center gap-2 rounded-md border border-rule bg-eo-card/90 px-3 py-1.5 text-[11px] text-ink-3 backdrop-blur">
+              <div className="flex items-center gap-2 rounded-md border border-rule bg-eo-card/90 px-3 py-1.5 text-xs text-ink-3 backdrop-blur">
                 <span className="inline-block h-0.5 w-5 rounded-full bg-accent" />
                 {hasCriticalPath
                   ? "Longest critical dependency chain"
@@ -1305,7 +1300,7 @@ export function PlanningGraph({
         className={cn(
           "h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none",
           selectedService
-            ? "absolute inset-0 z-20 w-full sm:static sm:w-[420px]"
+            ? "absolute inset-0 z-20 w-full sm:static sm:w-96"
             : "w-0",
         )}
       >
@@ -1332,7 +1327,7 @@ export function PlanningGraph({
 function LoadingPanel() {
   return (
     <div className="flex flex-1 flex-col gap-3 bg-paper p-6">
-      <div className="flex items-center gap-3 text-[13px] text-ink-3">
+      <div className="flex items-center gap-3 text-xs text-ink-3">
         <span className="inline-block size-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />
         Loading planning snapshot…
       </div>

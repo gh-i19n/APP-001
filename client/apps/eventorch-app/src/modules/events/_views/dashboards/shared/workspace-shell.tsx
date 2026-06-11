@@ -50,7 +50,7 @@ export function WorkspaceShell({
             className="inline-flex items-center gap-2.5 flex-shrink-0"
             href="/events"
           >
-            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-[17px] italic">
+            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
               e
             </span>
           </Link>
@@ -61,7 +61,7 @@ export function WorkspaceShell({
           >
             <Link
               href={`/events/${eventId}/planning`}
-              className="text-ink-4 hover:text-ink transition-colors truncate max-w-[120px]"
+              className="text-ink-4 hover:text-ink transition-colors truncate max-w-28"
             >
               {eventName}
             </Link>
@@ -81,7 +81,7 @@ export function WorkspaceShell({
               size={13}
               className="text-ink-6 flex-shrink-0"
             />
-            <span className="text-ink font-medium truncate max-w-[220px]">
+            <span className="text-ink font-medium truncate max-w-56">
               {service.label}
             </span>
           </nav>
@@ -94,7 +94,7 @@ export function WorkspaceShell({
             <Icon name="Briefcase" size={11} />
             Planner workspace
           </span>
-          <ThemeSwitcher className="size-8 rounded-[5px]" />
+          <ThemeSwitcher className="size-8 rounded-md" />
           <UserMenu
             email={userEmail}
             name={owner}
@@ -117,7 +117,7 @@ export function WorkspaceShell({
       </header>
 
       <div className="sticky top-16 z-49 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-rule bg-paper px-4 text-xs sm:px-6">
-        <span className="text-ink-4 uppercase tracking-[0.08em] font-medium">
+        <span className="text-ink-4 uppercase tracking-wider font-medium">
           {categoryLabel(service.category)}
         </span>
         {workstream && (

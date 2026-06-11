@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@eventorch/ui/components/button";
+import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
@@ -19,20 +20,16 @@ import { AudienceEditor } from "./audience-editor";
 
 function Section({
   children,
-  num,
   title,
 }: {
   readonly children: React.ReactNode;
-  readonly num: string;
   readonly title: string;
 }) {
   return (
-    <section className="mt-[52px] first:mt-0">
-      <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-[18px] mb-[18px] items-baseline">
-        <span className="font-mono text-[11px] tracking-[0.12em] text-accent pt-2">
-          {num}
-        </span>
-        <h2 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">
+    <section className="mt-14 first:mt-0">
+      <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-4 mb-[18px] items-baseline">
+        <AiGeneratedMarker className="pt-2" iconOnly />
+        <h2 className="font-serif text-2xl font-medium tracking-tight text-ink m-0">
           {title}
         </h2>
       </div>
@@ -159,7 +156,7 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
               <Icon name={item.icon} size={14} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-inverse-muted text-[10px] font-medium tracking-[0.12em] uppercase mb-1">
+              <div className="text-inverse-muted text-xs font-medium tracking-widest uppercase mb-1">
                 {item.label}
               </div>
               <div
@@ -167,7 +164,7 @@ function EventMeta({ data }: { readonly data: EventorchData }) {
               >
                 {item.value}
                 {item.isPast ? (
-                  <span className="ml-1.5 text-[10px] font-medium bg-danger/20 text-danger px-1.5 py-0.5 rounded-full align-middle">
+                  <span className="ml-1.5 text-xs font-medium bg-danger/20 text-danger px-1.5 py-0.5 rounded-full align-middle">
                     Past
                   </span>
                 ) : null}
@@ -205,7 +202,7 @@ function Workstreams({
 
   if (data.workstreams.length === 0) {
     return (
-      <p className="font-serif text-[16.5px] leading-[1.65] text-ink-3 mb-[22px] max-w-[640px]">
+      <p className="font-serif text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
         No workstreams are present in the server snapshot.
       </p>
     );
@@ -228,20 +225,20 @@ function Workstreams({
       {/* Status summary — instant situational awareness */}
       <div className="flex flex-wrap gap-2 mb-4">
         {actionCount > 0 ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-risk-tint text-risk border border-risk/20">
-            <span className="w-[5px] h-[5px] rounded-full bg-risk flex-shrink-0" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-risk-tint text-risk border border-risk/20">
+            <span className="w-1 h-1 rounded-full bg-risk flex-shrink-0" />
             {actionCount} unscoped
           </span>
         ) : null}
         {warnCount > 0 ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-warn-tint text-warn border border-warn/20">
-            <span className="w-[5px] h-[5px] rounded-full bg-warn flex-shrink-0" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-warn-tint text-warn border border-warn/20">
+            <span className="w-1 h-1 rounded-full bg-warn flex-shrink-0" />
             {warnCount} in progress
           </span>
         ) : null}
         {okCount > 0 ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-ok-tint text-ok border border-ok/20">
-            <span className="w-[5px] h-[5px] rounded-full bg-ok flex-shrink-0" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-ok-tint text-ok border border-ok/20">
+            <span className="w-1 h-1 rounded-full bg-ok flex-shrink-0" />
             {okCount} on track
           </span>
         ) : null}
@@ -268,23 +265,23 @@ function Workstreams({
               <div className="flex items-start justify-between gap-1.5 mb-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className={`flex-shrink-0 w-[6px] h-[6px] rounded-full mt-[2px] ${toneClass(workstream.status)}`}
+                    className={`flex-shrink-0 w-1.5 h-1.5 rounded-full mt-[2px] ${toneClass(workstream.status)}`}
                   />
-                  <span className="text-[12px] font-medium text-ink leading-snug truncate">
+                  <span className="text-xs font-medium text-ink leading-snug truncate">
                     {workstream.name}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono tabular-nums text-ink-4 flex-shrink-0">
+                <span className="text-xs font-mono tabular-nums text-ink-4 flex-shrink-0">
                   {workstream.progress}%
                 </span>
               </div>
-              <div className="h-[3px] rounded-full overflow-hidden bg-rule">
+              <div className="h-px rounded-full overflow-hidden bg-rule">
                 <span
                   className={`block h-full rounded-full ${toneClass(workstream.status)}`}
                   style={{ width: `${workstream.progress}%` }}
                 />
               </div>
-              <div className="mt-1.5 text-[10px] font-mono text-ink-5 tabular-nums">
+              <div className="mt-1.5 text-xs font-mono text-ink-5 tabular-nums">
                 {workstream.services} service
                 {workstream.services !== 1 ? "s" : ""}
               </div>
@@ -298,7 +295,7 @@ function Workstreams({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="mt-3 w-full py-2 rounded-lg border border-dashed border-rule text-[11px] text-ink-4 hover:text-ink hover:border-ink-5/40 transition-colors"
+          className="mt-3 w-full py-2 rounded-lg border border-dashed border-rule text-xs text-ink-4 hover:text-ink hover:border-ink-5/40 transition-colors"
         >
           + {hiddenCount} more workstream{hiddenCount !== 1 ? "s" : ""}
         </button>
@@ -306,7 +303,7 @@ function Workstreams({
         <button
           type="button"
           onClick={() => setShowAll(false)}
-          className="mt-3 w-full py-2 text-[11px] text-ink-5 hover:text-ink-4 transition-colors"
+          className="mt-3 w-full py-2 text-xs text-ink-5 hover:text-ink-4 transition-colors"
         >
           Show less
         </button>
@@ -329,7 +326,7 @@ function ApprovePlanControl() {
 
   if (approved) {
     return (
-      <div className="inline-flex items-center gap-2 h-8 px-3 rounded-[5px] text-[12.5px] font-medium bg-ok-tint text-ok">
+      <div className="inline-flex items-center gap-2 h-8 px-3 rounded-md text-xs font-medium bg-ok-tint text-ok">
         <Icon name="Check" size={14} />
         Plan approved.
       </div>
@@ -357,11 +354,11 @@ function ApprovePlanControl() {
         {approvePlan.isPending ? "Approving..." : "Approve plan"}
       </Button>
       {errorMessage ? (
-        <p className="max-w-[280px] text-right text-[12px] leading-[1.4] text-danger m-0">
+        <p className="max-w-xs text-right text-xs leading-snug text-danger m-0">
           {errorMessage}
         </p>
       ) : (
-        <p className="max-w-[280px] text-right text-[12px] leading-[1.4] text-inverse-muted m-0">
+        <p className="max-w-xs text-right text-xs leading-snug text-inverse-muted m-0">
           {canApprove ? "Checklist complete." : "Complete the checklist first."}
         </p>
       )}
@@ -410,26 +407,24 @@ export function EventorchPlanDashboard() {
                 }}
               />
             ) : null}
-            <article className="mx-auto max-w-[960px] animate-[eo-fade-in_180ms_ease-out] px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
+            <article className="mx-auto max-w-4xl animate-[eo-fade-in_180ms_ease-out] px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
               <div className="inline-flex items-center gap-2.5 mb-4 w-full">
-                <span className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
-                  Understanding of the brief
-                </span>
-                <span className="flex-1 h-[1px] bg-rule" />
+                <AiGeneratedMarker label="Understanding of the brief" />
+                <span className="flex-1 h-px bg-rule" />
                 <button
-                  className="inline-flex items-center gap-1.5 text-[10.5px] text-ink-4 hover:text-ink transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs text-ink-4 hover:text-ink transition-colors"
                   onClick={() => setEditOpen(true)}
                   type="button"
                 >
                   <Icon name="Edit" size={13} />
                   Edit
                 </button>
-                <span className="text-ink-5 font-mono text-[11px] tracking-[0.08em]">
+                <span className="text-ink-5 font-mono text-xs tracking-wider">
                   {data.event.code}
                 </span>
               </div>
               <h1
-                className={`m-0 mb-3 text-balance font-serif text-4xl font-normal leading-[1.08] tracking-[-0.02em] sm:text-[44px] lg:text-[52px] lg:leading-[1.05] ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
+                className={`m-0 mb-3 text-balance font-serif text-4xl font-normal leading-tight tracking-[-0.02em] sm:text-4xl lg:text-5xl lg:leading-tight ${data.event.isDatePast ? "text-danger" : "text-ink"}`}
               >
                 {data.event.name}{" "}
                 <em
@@ -438,32 +433,32 @@ export function EventorchPlanDashboard() {
                   {data.event.classification}
                 </em>
               </h1>
-              <p className="font-serif text-[19px] leading-[1.55] text-ink-3 mb-8 max-w-[640px] text-pretty">
+              <p className="font-serif text-lg leading-normal text-ink-3 mb-8 max-w-2xl text-pretty">
                 {data.services.length} services across {data.workstreams.length}{" "}
                 workstreams, {data.risks.length} risk signal
                 {data.risks.length !== 1 ? "s" : ""} are in the current plan.
               </p>
 
               <EventMeta data={data} />
-              <Section num="01" title="Strategic objectives">
+              <Section title="Strategic objectives">
                 <ObjectivesEditor planId={data.planId} eventId={eventId} />
                 <AudienceEditor planId={data.planId} eventId={eventId} />
               </Section>
 
-              <Section num="02" title="Workstreams">
+              <Section title="Workstreams">
                 <Workstreams data={data} onSelect={selectWorkstream} />
               </Section>
 
               <div className="mt-10 grid grid-cols-1 items-start gap-6 rounded-xl bg-inverse-surface p-5 text-inverse-ink sm:p-7 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                 <div>
-                  <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
+                  <div className="text-ink-4 text-xs font-medium tracking-widest uppercase">
                     Final review
                   </div>
-                  <p className="text-inverse-ink font-serif text-[24px] italic tracking-[-0.01em] leading-[1.3] m-0 mt-2">
+                  <p className="text-inverse-ink font-serif text-2xl italic tracking-tight leading-snug m-0 mt-2">
                     The plan can move forward when the checklist is complete and
                     The Big Idea is approved.
                   </p>
-                  <div className="text-inverse-muted text-[13px] mt-2">
+                  <div className="text-inverse-muted text-xs mt-2">
                     Review open fields, service scope, dependency reasons, risk
                     mitigations, and approve The Big Idea.
                   </div>

@@ -1,15 +1,20 @@
-'use client';
+"use client";
 
-import { Button } from '@eventorch/ui/components/button';
+import { Button } from "@eventorch/ui/components/button";
 import {
   FormField,
   type FieldType,
   type Option,
-} from '@eventorch/ui/lib/inputs';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { FormProvider, useFieldArray, useForm, type Control } from 'react-hook-form';
-import { useEffect } from 'react';
-import { z } from 'zod';
+} from "@eventorch/ui/lib/inputs";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  FormProvider,
+  useFieldArray,
+  useForm,
+  type Control,
+} from "react-hook-form";
+import { useEffect } from "react";
+import { z } from "zod";
 
 import type {
   ServiceConstraintDef,
@@ -23,11 +28,11 @@ import type {
   ServiceScopeDef,
   ServiceTiming,
   ServiceTimingDef,
-} from '../../types/corporate-planning';
+} from "../../types/corporate-planning";
 
-export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
-export type DependencyCriticality = 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type Priority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+export type DependencyType = "FS" | "SS" | "FF" | "SF";
+export type DependencyCriticality = "MEDIUM" | "HIGH" | "CRITICAL";
 
 export interface ServiceDependencyDraft {
   readonly upstreamServiceId: string;
@@ -98,29 +103,30 @@ interface ServiceEditFormProps {
 
 const PLANNER_STATUS_OPTIONS = [
   {
-    value: 'REQUIRED',
-    label: 'Required',
-    description: 'This service must be part of the plan.',
+    value: "REQUIRED",
+    label: "Required",
+    description: "This service must be part of the plan.",
   },
   {
-    value: 'OPTIONAL',
-    label: 'Optional',
-    description: 'Useful for this event, but not required for plan approval.',
+    value: "OPTIONAL",
+    label: "Optional",
+    description: "Useful for this event, but not required for plan approval.",
   },
   {
-    value: 'NOT_APPLICABLE',
-    label: 'Not needed',
-    description: 'This service does not apply to this event.',
+    value: "NOT_APPLICABLE",
+    label: "Not needed",
+    description: "This service does not apply to this event.",
   },
   {
-    value: 'SCOPED',
-    label: 'Definition complete',
-    description: 'The planner has filled enough detail for coordination handoff.',
+    value: "SCOPED",
+    label: "Definition complete",
+    description:
+      "The planner has filled enough detail for coordination handoff.",
   },
   {
-    value: 'NEEDS_REVIEW',
-    label: 'Needs review',
-    description: 'Someone should check this service before approval.',
+    value: "NEEDS_REVIEW",
+    label: "Needs review",
+    description: "Someone should check this service before approval.",
   },
 ] as const satisfies readonly {
   readonly value: ServiceRequirementStatus;
@@ -130,13 +136,7 @@ const PLANNER_STATUS_OPTIONS = [
 
 const PLANNER_STATUS_VALUES = PLANNER_STATUS_OPTIONS.map(
   (option) => option.value,
-) as [
-  'REQUIRED',
-  'OPTIONAL',
-  'NOT_APPLICABLE',
-  'SCOPED',
-  'NEEDS_REVIEW',
-];
+) as ["REQUIRED", "OPTIONAL", "NOT_APPLICABLE", "SCOPED", "NEEDS_REVIEW"];
 
 type PlannerStatus = (typeof PLANNER_STATUS_VALUES)[number];
 
@@ -150,37 +150,37 @@ const PLANNER_STATUS_HELP: Record<PlannerStatus, string> =
   );
 
 const PRIORITY_OPTIONS = [
-  'LOW',
-  'MEDIUM',
-  'HIGH',
-  'CRITICAL',
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
 ] as const satisfies readonly Priority[];
 
 const TIMING_OPTIONS = [
-  'PRE_EVENT',
-  'HYBRID',
-  'EVENT_DAY',
-  'POST_EVENT',
+  "PRE_EVENT",
+  "HYBRID",
+  "EVENT_DAY",
+  "POST_EVENT",
 ] as const satisfies readonly ServiceTiming[];
 
-const DEPENDENCY_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
-const DEPENDENCY_CRITICALITIES = ['MEDIUM', 'HIGH', 'CRITICAL'] as const;
+const DEPENDENCY_TYPES = ["FS", "SS", "FF", "SF"] as const;
+const DEPENDENCY_CRITICALITIES = ["MEDIUM", "HIGH", "CRITICAL"] as const;
 
 const CONSTRAINT_TYPES = [
-  { value: 'BUDGET', label: 'Budget' },
-  { value: 'REGULATORY', label: 'Regulatory' },
-  { value: 'LOGISTICAL', label: 'Logistical' },
-  { value: 'TIMING', label: 'Timing' },
-  { value: 'CAPACITY', label: 'Capacity' },
-  { value: 'CONTRACTUAL', label: 'Contractual' },
-  { value: 'OTHER', label: 'Other' },
+  { value: "BUDGET", label: "Budget" },
+  { value: "REGULATORY", label: "Regulatory" },
+  { value: "LOGISTICAL", label: "Logistical" },
+  { value: "TIMING", label: "Timing" },
+  { value: "CAPACITY", label: "Capacity" },
+  { value: "CONTRACTUAL", label: "Contractual" },
+  { value: "OTHER", label: "Other" },
 ] as const;
 
 const CONSTRAINT_SEVERITIES = [
-  { value: 'CRITICAL', label: 'Critical' },
-  { value: 'HIGH', label: 'High' },
-  { value: 'MEDIUM', label: 'Medium' },
-  { value: 'LOW', label: 'Low' },
+  { value: "CRITICAL", label: "Critical" },
+  { value: "HIGH", label: "High" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "LOW", label: "Low" },
 ] as const;
 
 const serviceEditSchema = z.object({
@@ -206,7 +206,11 @@ const serviceEditSchema = z.object({
   deliverables: z.array(z.object({ value: z.string() })),
   acceptanceCriteria: z.array(z.object({ value: z.string() })),
   constraints: z.array(
-    z.object({ description: z.string(), type: z.string(), severity: z.string() }),
+    z.object({
+      description: z.string(),
+      type: z.string(),
+      severity: z.string(),
+    }),
   ),
   planningStartDate: z.string(),
   requiredByDate: z.string(),
@@ -223,25 +227,25 @@ export type ServiceEditFormValues = z.infer<typeof serviceEditSchema>;
 /** One row in a repeatable single-line list (requirements / deliverables). */
 type FieldItem = { value: string };
 
-export const UNASSIGNED_WORKSTREAM_VALUE = '__UNASSIGNED__';
-export const NO_DEPENDENCY_VALUE = '__NO_DEPENDENCY__';
+export const UNASSIGNED_WORKSTREAM_VALUE = "__UNASSIGNED__";
+export const NO_DEPENDENCY_VALUE = "__NO_DEPENDENCY__";
 
 const humanize = (value: string): string =>
   value
     .toLowerCase()
-    .split('_')
+    .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+    .join(" ");
 
 const toOptions = (values: readonly string[]): Option[] =>
   values.map((value) => ({ value, label: humanize(value) }));
 
 const linesToText = (values: readonly (string | null | undefined)[]): string =>
-  values.filter((value): value is string => Boolean(value?.trim())).join('\n');
+  values.filter((value): value is string => Boolean(value?.trim())).join("\n");
 
 const textToLines = (value: string): string[] =>
   value
-    .split('\n')
+    .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
 
@@ -249,11 +253,12 @@ const textToLines = (value: string): string[] =>
 // each as an array of `{ value }` rows (react-hook-form's useFieldArray needs object items).
 const requirementsToItems = (
   requirements: readonly ServiceRequirementDef[],
-): FieldItem[] => requirements.map((item) => ({ value: item.description ?? '' }));
+): FieldItem[] =>
+  requirements.map((item) => ({ value: item.description ?? "" }));
 
 const deliverablesToItems = (
   deliverables: readonly ServiceDeliverableDef[],
-): FieldItem[] => deliverables.map((item) => ({ value: item.name ?? '' }));
+): FieldItem[] => deliverables.map((item) => ({ value: item.name ?? "" }));
 
 const itemsToRequirements = (
   items: readonly FieldItem[],
@@ -264,10 +269,10 @@ const itemsToRequirements = (
     .filter(Boolean)
     .map((description, index) => ({
       id: existing[index]?.id ?? null,
-      type: existing[index]?.type ?? 'PLANNING',
+      type: existing[index]?.type ?? "PLANNING",
       description,
-      source: existing[index]?.source ?? 'planner',
-      priority: existing[index]?.priority ?? 'MEDIUM',
+      source: existing[index]?.source ?? "planner",
+      priority: existing[index]?.priority ?? "MEDIUM",
       needsHumanReview: false,
     }));
 
@@ -284,16 +289,18 @@ const itemsToDeliverables = (
       name,
       description: existing[index]?.description ?? null,
       dueDate: existing[index]?.dueDate ?? null,
-      status: existing[index]?.status ?? 'PLANNED',
-      phase: existing[index]?.phase ?? 'PLANNING',
+      status: existing[index]?.status ?? "PLANNED",
+      phase: existing[index]?.phase ?? "PLANNING",
       dependsOn: existing[index]?.dependsOn ?? [],
     }));
 
-const isPlannerStatus = (status: ServiceRequirementStatus): status is PlannerStatus =>
+const isPlannerStatus = (
+  status: ServiceRequirementStatus,
+): status is PlannerStatus =>
   PLANNER_STATUS_VALUES.includes(status as PlannerStatus);
 
 const toPlannerStatus = (status: ServiceRequirementStatus): PlannerStatus =>
-  isPlannerStatus(status) ? status : 'NEEDS_REVIEW';
+  isPlannerStatus(status) ? status : "NEEDS_REVIEW";
 
 export function toServiceEditFormValues(
   values: ServiceEditValues,
@@ -307,10 +314,10 @@ export function toServiceEditFormValues(
     priority: values.priority,
     timing: values.timing,
     workstreamId: values.workstreamId ?? UNASSIGNED_WORKSTREAM_VALUE,
-    ownerRole: values.owner?.ownerRole ?? '',
-    ownerName: values.owner?.ownerName ?? '',
-    responsibleTeam: values.owner?.responsibleTeam ?? '',
-    providerName: values.provider?.providerName ?? '',
+    ownerRole: values.owner?.ownerRole ?? "",
+    ownerName: values.owner?.ownerName ?? "",
+    responsibleTeam: values.owner?.responsibleTeam ?? "",
+    providerName: values.provider?.providerName ?? "",
     scopeKnown: linesToText(values.scope?.known ?? []),
     scopeUnknown: linesToText(values.scope?.unknown ?? []),
     scopeExcluded: linesToText(values.scope?.excluded ?? []),
@@ -319,19 +326,19 @@ export function toServiceEditFormValues(
     deliverables: deliverablesToItems(values.deliverables),
     acceptanceCriteria: values.acceptanceCriteria.map((s) => ({ value: s })),
     constraints: values.constraints.map((c) => ({
-      description: c.description ?? '',
-      type: c.type ?? 'OTHER',
-      severity: c.severity ?? 'MEDIUM',
+      description: c.description ?? "",
+      type: c.type ?? "OTHER",
+      severity: c.severity ?? "MEDIUM",
     })),
-    planningStartDate: values.timingDetails?.planningStartDate ?? '',
-    requiredByDate: values.timingDetails?.requiredByDate ?? '',
-    executionStart: values.timingDetails?.executionWindow?.start ?? '',
-    executionEnd: values.timingDetails?.executionWindow?.end ?? '',
+    planningStartDate: values.timingDetails?.planningStartDate ?? "",
+    requiredByDate: values.timingDetails?.requiredByDate ?? "",
+    executionStart: values.timingDetails?.executionWindow?.start ?? "",
+    executionEnd: values.timingDetails?.executionWindow?.end ?? "",
     dependencyServiceId:
       values.newDependency?.upstreamServiceId ?? NO_DEPENDENCY_VALUE,
-    dependencyType: values.newDependency?.dependencyType ?? 'FS',
-    dependencyCriticality: values.newDependency?.criticality ?? 'HIGH',
-    dependencyReason: values.newDependency?.reason ?? '',
+    dependencyType: values.newDependency?.dependencyType ?? "FS",
+    dependencyCriticality: values.newDependency?.criticality ?? "HIGH",
+    dependencyReason: values.newDependency?.reason ?? "",
   };
 }
 
@@ -340,13 +347,13 @@ export function toServiceEditValues(
   current?: ServiceEditValues,
 ): ServiceEditValues {
   const existing = current ?? {
-    serviceName: '',
-    category: '',
-    description: '',
-    riskIfMissing: '',
-    status: 'NEEDS_REVIEW' as ServiceRequirementStatus,
-    priority: 'MEDIUM' as Priority,
-    timing: 'PRE_EVENT' as ServiceTiming,
+    serviceName: "",
+    category: "",
+    description: "",
+    riskIfMissing: "",
+    status: "NEEDS_REVIEW" as ServiceRequirementStatus,
+    priority: "MEDIUM" as Priority,
+    timing: "PRE_EVENT" as ServiceTiming,
     workstreamId: null,
     owner: null,
     provider: null,
@@ -467,61 +474,61 @@ export function buildServiceEditFormSchema(
   workstreams: readonly WorkstreamOption[],
 ): readonly ServiceEditFormSection[] {
   const workstreamOptions: Option[] = [
-    { value: UNASSIGNED_WORKSTREAM_VALUE, label: 'Unassigned' },
+    { value: UNASSIGNED_WORKSTREAM_VALUE, label: "Unassigned" },
     ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
   ];
   return [
     {
-      title: 'Decision',
+      title: "Decision",
       fields: [
         {
-          name: 'status',
-          label: 'Planning decision',
-          type: 'select',
+          name: "status",
+          label: "Planning decision",
+          type: "select",
           options: PLANNER_STATUS_OPTIONS.map((option) => ({
             value: option.value,
             label: option.label,
           })),
         },
         {
-          name: 'priority',
-          label: 'Priority',
-          type: 'select',
+          name: "priority",
+          label: "Priority",
+          type: "select",
           options: toOptions(PRIORITY_OPTIONS),
         },
       ],
     },
     {
-      title: 'Ownership',
+      title: "Ownership",
       fields: [
         // TODO: replace this free-text field with a team-planner dropdown once the
         // EventOrch users/team feature ships (it will then set a planner reference).
         {
-          name: 'ownerName',
-          label: 'Owner',
-          type: 'text',
-          placeholder: 'Planner name',
+          name: "ownerName",
+          label: "Owner",
+          type: "text",
+          placeholder: "Planner name",
         },
       ],
     },
     {
-      title: 'Timing',
+      title: "Timing",
       fields: [
         {
-          name: 'timing',
-          label: 'Timing bucket',
-          type: 'select',
+          name: "timing",
+          label: "Timing bucket",
+          type: "select",
           options: toOptions(TIMING_OPTIONS),
         },
       ],
     },
     {
-      title: 'Workstream',
+      title: "Workstream",
       fields: [
         {
-          name: 'workstreamId',
-          label: 'Workstream',
-          type: 'select',
+          name: "workstreamId",
+          label: "Workstream",
+          type: "select",
           options: workstreamOptions,
         },
       ],
@@ -566,7 +573,7 @@ function RepeatableInputList({
   disabled,
 }: {
   readonly control: Control<ServiceEditFormValues>;
-  readonly name: 'requirements' | 'deliverables' | 'acceptanceCriteria';
+  readonly name: "requirements" | "deliverables" | "acceptanceCriteria";
   readonly label: string;
   readonly addLabel: string;
   readonly placeholder: string;
@@ -576,9 +583,11 @@ function RepeatableInputList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-4">{label}</h3>
+      <h3 className="text-xs font-medium tracking-widest uppercase text-ink-4">
+        {label}
+      </h3>
       {fields.length === 0 ? (
-        <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">None yet.</p>
+        <p className="m-0 text-xs leading-snug text-ink-4">None yet.</p>
       ) : null}
       {fields.map((field, index) => (
         <div key={field.id} className="flex items-start gap-2">
@@ -608,7 +617,7 @@ function RepeatableInputList({
           variant="primaryOutline"
           size="sm"
           disabled={disabled}
-          onClick={() => append({ value: '' })}
+          onClick={() => append({ value: "" })}
         >
           {addLabel}
         </Button>
@@ -624,16 +633,24 @@ function RepeatableConstraintList({
   readonly control: Control<ServiceEditFormValues>;
   readonly disabled: boolean;
 }) {
-  const { fields, append, remove } = useFieldArray({ control, name: 'constraints' });
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "constraints",
+  });
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-4">Constraints</h3>
+      <h3 className="text-xs font-medium tracking-widest uppercase text-ink-4">
+        Constraints
+      </h3>
       {fields.length === 0 ? (
-        <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">None yet.</p>
+        <p className="m-0 text-xs leading-snug text-ink-4">None yet.</p>
       ) : null}
       {fields.map((field, index) => (
-        <div key={field.id} className="flex flex-col gap-1.5 p-2.5 rounded-md border border-rule bg-eo-card">
+        <div
+          key={field.id}
+          className="flex flex-col gap-1.5 p-2.5 rounded-md border border-rule bg-eo-card"
+        >
           <FormField
             name={`constraints.${index}.description`}
             type="text"
@@ -645,7 +662,10 @@ function RepeatableConstraintList({
               <FormField
                 name={`constraints.${index}.type`}
                 type="select"
-                options={CONSTRAINT_TYPES.map(({ value, label }) => ({ value, label }))}
+                options={CONSTRAINT_TYPES.map(({ value, label }) => ({
+                  value,
+                  label,
+                }))}
                 disabled={disabled}
               />
             </div>
@@ -653,7 +673,10 @@ function RepeatableConstraintList({
               <FormField
                 name={`constraints.${index}.severity`}
                 type="select"
-                options={CONSTRAINT_SEVERITIES.map(({ value, label }) => ({ value, label }))}
+                options={CONSTRAINT_SEVERITIES.map(({ value, label }) => ({
+                  value,
+                  label,
+                }))}
                 disabled={disabled}
               />
             </div>
@@ -676,7 +699,9 @@ function RepeatableConstraintList({
           variant="primaryOutline"
           size="sm"
           disabled={disabled}
-          onClick={() => append({ description: '', type: 'OTHER', severity: 'MEDIUM' })}
+          onClick={() =>
+            append({ description: "", type: "OTHER", severity: "MEDIUM" })
+          }
         >
           Add constraint
         </Button>
@@ -699,7 +724,7 @@ export function ServiceEditForm({
     defaultValues: toServiceEditFormValues(values),
   });
   const formSchema = buildServiceEditFormSchema(workstreams);
-  const selectedStatus = methods.watch('status');
+  const selectedStatus = methods.watch("status");
 
   useEffect(() => {
     methods.reset(toServiceEditFormValues(values));
@@ -716,20 +741,20 @@ export function ServiceEditForm({
         onSubmit={handleSubmit}
         className={[
           "flex flex-col gap-4",
-          "[&_input]:h-8! [&_input]:text-[11px]! [&_input]:shadow-none! [&_input]:px-2.5!",
-          "[&_textarea]:text-[11px]! [&_textarea]:min-h-[52px]! [&_textarea]:shadow-none! [&_textarea]:px-2.5!",
-          "[&_button[role=combobox]]:h-8! [&_button[role=combobox]]:text-[11px]! [&_button[role=combobox]]:shadow-none! [&_button[role=combobox]]:px-2.5!",
-          "[&_label]:text-[9.5px]! [&_label]:font-medium! [&_label]:leading-none!",
+          "[&_input]:h-8! [&_input]:text-xs! [&_input]:shadow-none! [&_input]:px-2.5!",
+          "[&_textarea]:text-xs! [&_textarea]:min-h-12! [&_textarea]:shadow-none! [&_textarea]:px-2.5!",
+          "[&_button[role=combobox]]:h-8! [&_button[role=combobox]]:text-xs! [&_button[role=combobox]]:shadow-none! [&_button[role=combobox]]:px-2.5!",
+          "[&_label]:text-xs! [&_label]:font-medium! [&_label]:leading-none!",
         ].join(" ")}
       >
         {formSchema.map((section) => (
           <section key={section.title} className="flex flex-col gap-2">
             <div>
-              <h3 className="text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-4">
+              <h3 className="text-xs font-medium tracking-widest uppercase text-ink-4">
                 {section.title}
               </h3>
               {section.description ? (
-                <p className="mt-0.5 text-[9.5px] leading-[1.4] text-ink-4">
+                <p className="mt-0.5 text-xs leading-snug text-ink-4">
                   {section.description}
                 </p>
               ) : null}
@@ -744,13 +769,13 @@ export function ServiceEditForm({
                   placeholder={field.placeholder}
                   disabled={saving}
                 />
-                {field.name === 'status' ? (
-                  <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">
+                {field.name === "status" ? (
+                  <p className="m-0 text-xs leading-snug text-ink-4">
                     {PLANNER_STATUS_HELP[selectedStatus]}
                   </p>
                 ) : null}
                 {field.helper ? (
-                  <p className="m-0 text-[9.5px] leading-[1.4] text-ink-4">
+                  <p className="m-0 text-xs leading-snug text-ink-4">
                     {field.helper}
                   </p>
                 ) : null}
@@ -797,7 +822,7 @@ export function ServiceEditForm({
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={saving}>
-              {saving ? 'Saving…' : 'Save definition'}
+              {saving ? "Saving…" : "Save definition"}
             </Button>
           </div>
         )}

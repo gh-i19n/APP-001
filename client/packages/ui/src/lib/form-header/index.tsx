@@ -15,7 +15,7 @@ export const FormHeader = ({
         </div>
       )}
       <div className="space-y-1">
-        <h3 className="text-foreground text-xl  lg:text-[24px]/[120%] font-[600] tracking-[-2%]">
+        <h3 className="text-foreground text-xl  lg:text-2xl/[120%] font-[600] tracking-[-2%]">
           {title}
         </h3>
         <p className={`text-gray text-sm`}>{subTitle}</p>

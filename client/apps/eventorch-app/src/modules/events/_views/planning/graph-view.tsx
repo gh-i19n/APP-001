@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
+import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
 import { Button } from "@eventorch/ui/components/button";
 import {
   ToggleGroup,
@@ -9,7 +10,7 @@ import {
 import { Gantt } from "@eventorch/ui/lib/gantt";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
@@ -34,7 +35,6 @@ export function GraphView() {
   const [arrangement, setArrangement] =
     useState<GraphArrangement>("critical-path");
   const [orientation, setOrientation] = useState<GraphOrientation>("TB");
-  const searchParams = useSearchParams();
   const [overlays, setOverlays] = useState<GraphOverlay[]>([
     "risks",
     "blockers",
@@ -57,10 +57,8 @@ export function GraphView() {
             </Link>
           </Button>
           <div className="min-w-0">
-            <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase">
-              04 - Service dependency graph
-            </div>
-            <h1 className="truncate font-serif text-[18px] font-medium tracking-[-0.01em] text-ink">
+            <AiGeneratedMarker label="Service dependency graph" />
+            <h1 className="truncate font-serif text-lg font-medium tracking-tight text-ink">
               {snapshot?.overview.eventName ?? "Planning graph"}
             </h1>
           </div>
@@ -81,7 +79,7 @@ export function GraphView() {
               value="graph"
             >
               <Icon name="Diagram" size={13} />
-              <span className="text-[12px]">Graph</span>
+              <span className="text-xs">Graph</span>
             </ToggleGroupItem>
             <ToggleGroupItem
               aria-label="Timeline view"
@@ -89,7 +87,7 @@ export function GraphView() {
               value="gantt"
             >
               <Icon name="Calendar" size={13} />
-              <span className="text-[12px]">Timeline</span>
+              <span className="text-xs">Timeline</span>
             </ToggleGroupItem>
           </ToggleGroup>
           {viewMode === "graph" ? (
@@ -128,7 +126,7 @@ export function GraphView() {
         ) : viewMode === "gantt" ? (
           <div className="flex w-full items-center justify-center p-6">
             <div className="p-4 rounded-lg bg-eo-card border border-rule text-center">
-              <p className="text-ink-4 text-[12.5px] leading-[1.45] m-0">
+              <p className="text-ink-4 text-xs leading-normal m-0">
                 {!snapshot
                   ? "Planning snapshot unavailable."
                   : "Event dates not set — set the event start and end dates to view the timeline."}

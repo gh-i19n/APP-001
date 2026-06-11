@@ -59,13 +59,13 @@ export function Register() {
     <AuthShell>
       <div className="space-y-6">
         <div>
-          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+          <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
             Organization setup
           </div>
-          <h1 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">
+          <h1 className="font-serif text-2xl font-medium tracking-tight text-ink m-0">
             Create your organization
           </h1>
-          <p className="text-ink-4 text-[13.5px] mt-1.5 m-0">
+          <p className="text-ink-4 text-sm mt-1.5 m-0">
             Set up an event orchestration workspace for your team.
           </p>
         </div>
@@ -109,7 +109,7 @@ export function Register() {
                       variant="default"
                       type="submit"
                       disabled={registerOrganization.isPending}
-                      className="bg-ink border-ink text-paper w-full h-11 text-[14px]"
+                      className="bg-ink border-ink text-paper w-full h-11 text-sm"
                     >
                       {registerOrganization.isPending ? (
                         <span className="inline-flex items-center gap-2">
@@ -127,7 +127,7 @@ export function Register() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-[13px] text-ink-4 m-0">
+        <p className="text-center text-xs text-ink-4 m-0">
           Already have an account?{" "}
           <Link
             href="/login"

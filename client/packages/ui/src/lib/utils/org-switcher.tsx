@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import { cn } from '@eventorch/ui/lib/utils';
-import { Icon } from './icons/icon';
+import { cn } from "@eventorch/ui/lib/utils";
+import { Icon } from "./icons/icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@eventorch/ui/components/dropdown-menu';
-import { Button } from '@eventorch/ui/components/button';
-import { Avatar, AvatarFallback } from '@eventorch/ui/components/avatar';
-import { formatInitials } from '@eventorch/ui/lib/utils';
+} from "@eventorch/ui/components/dropdown-menu";
+import { Button } from "@eventorch/ui/components/button";
+import { Avatar, AvatarFallback } from "@eventorch/ui/components/avatar";
+import { formatInitials } from "@eventorch/ui/lib/utils";
 
 interface OrgItem {
   id: string;
@@ -39,17 +39,17 @@ function OrgSwitcher({
           variant="outline"
           data-slot="org-switcher"
           className={cn(
-            'flex h-10 w-full items-center justify-start gap-2 px-3',
-            className
+            "flex h-10 w-full items-center justify-start gap-2 px-3",
+            className,
           )}
         >
           <Avatar className="size-6">
             <AvatarFallback className="text-xs">
-              {active ? formatInitials(active.name) : '?'}
+              {active ? formatInitials(active.name) : "?"}
             </AvatarFallback>
           </Avatar>
           <span className="flex-1 truncate text-left text-sm">
-            {active?.name ?? 'Select organization'}
+            {active?.name ?? "Select organization"}
           </span>
           <Icon
             name="ChevronsUpDown"
@@ -58,7 +58,10 @@ function OrgSwitcher({
           />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[--radix-dropdown-menu-trigger-width]">
+      <DropdownMenuContent
+        align="start"
+        className="w-[--radix-dropdown-menu-trigger-width]"
+      >
         {organizations.map((org) => (
           <DropdownMenuItem
             key={org.id}
@@ -66,7 +69,7 @@ function OrgSwitcher({
             className="flex items-center gap-2"
           >
             <Avatar className="size-5">
-              <AvatarFallback className="text-[10px]">
+              <AvatarFallback className="text-xs">
                 {formatInitials(org.name)}
               </AvatarFallback>
             </Avatar>

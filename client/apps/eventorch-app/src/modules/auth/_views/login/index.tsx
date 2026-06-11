@@ -41,13 +41,13 @@ export function Login() {
     <AuthShell>
       <div className="space-y-6">
         <div>
-          <div className="text-ink-4 text-[10.5px] font-medium tracking-[0.14em] uppercase mb-2">
+          <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
             Workspace access
           </div>
-          <h1 className="font-serif text-[28px] font-medium tracking-[-0.01em] text-ink m-0">
+          <h1 className="font-serif text-2xl font-medium tracking-tight text-ink m-0">
             Sign in
           </h1>
-          <p className="text-ink-4 text-[13.5px] mt-1.5 m-0">
+          <p className="text-ink-4 text-sm mt-1.5 m-0">
             Enter your credentials to continue to your organization.
           </p>
         </div>
@@ -83,7 +83,7 @@ export function Login() {
                     variant="default"
                     type="submit"
                     disabled={login.isPending}
-                    className="bg-ink border-ink text-paper w-full h-11 mt-1 text-[14px]"
+                    className="bg-ink border-ink text-paper w-full h-11 mt-1 text-sm"
                   >
                     {login.isPending ? (
                       <span className="inline-flex items-center gap-2">
@@ -100,7 +100,7 @@ export function Login() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-[13px] text-ink-4 m-0">
+        <p className="text-center text-xs text-ink-4 m-0">
           No account?{" "}
           <Link
             href="/register"

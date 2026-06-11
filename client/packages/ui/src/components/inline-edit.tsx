@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { cn } from '../lib/utils';
-import { Icon } from '../lib/icons/icon';
-import { useCallback, useRef, useState } from 'react';
-import { Input } from './input';
+import { cn } from "../lib/utils";
+import { Icon } from "../lib/icons/icon";
+import { useCallback, useRef, useState } from "react";
+import { Input } from "./input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from './select';
-import { Button } from './button';
+} from "./select";
+import { Button } from "./button";
 
 type InlineEditBaseProperties = {
   readonly value: string;
@@ -21,18 +21,21 @@ type InlineEditBaseProperties = {
 };
 
 type InlineEditTextProperties = InlineEditBaseProperties & {
-  readonly type?: 'text';
+  readonly type?: "text";
   readonly options?: never;
 };
 
 type InlineEditTextareaProperties = InlineEditBaseProperties & {
-  readonly type: 'textarea';
+  readonly type: "textarea";
   readonly options?: never;
 };
 
 type InlineEditSelectProperties = InlineEditBaseProperties & {
-  readonly type: 'select';
-  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly type: "select";
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+  }[];
 };
 
 type InlineEditProperties =
@@ -45,7 +48,7 @@ export function InlineEdit({
   onSave,
   className,
   placeholder,
-  type = 'text',
+  type = "text",
   options,
 }: InlineEditProperties) {
   const [editing, setEditing] = useState(false);
@@ -73,14 +76,14 @@ export function InlineEdit({
   }, [value]);
 
   if (!editing) {
-    const isTextarea = type === 'textarea';
+    const isTextarea = type === "textarea";
     return (
       <button
         className={cn(
           isTextarea
-            ? 'group w-full min-h-[1.5rem] cursor-pointer rounded px-1 text-left text-sm leading-relaxed transition-colors hover:bg-muted/50'
-            : 'group inline-flex cursor-pointer items-center gap-1 rounded px-1 -mx-1 transition-colors hover:bg-muted/50',
-          saving && 'pointer-events-none opacity-50',
+            ? "group w-full min-h-6 cursor-pointer rounded px-1 text-left text-sm leading-relaxed transition-colors hover:bg-muted/50"
+            : "group inline-flex cursor-pointer items-center gap-1 rounded px-1 -mx-1 transition-colors hover:bg-muted/50",
+          saving && "pointer-events-none opacity-50",
           className,
         )}
         onClick={() => {
@@ -89,19 +92,31 @@ export function InlineEdit({
         }}
         type="button"
       >
-        <span className={cn(isTextarea ? '' : 'truncate')}>
-          {value || <span className="italic text-muted-foreground">{placeholder ?? 'Click to edit'}</span>}
+        <span className={cn(isTextarea ? "" : "truncate")}>
+          {value || (
+            <span className="italic text-muted-foreground">
+              {placeholder ?? "Click to edit"}
+            </span>
+          )}
         </span>
         {saving ? (
-          <Icon className="shrink-0 animate-spin text-muted-foreground" name="Loader2" size={12} />
+          <Icon
+            className="shrink-0 animate-spin text-muted-foreground"
+            name="Loader2"
+            size={12}
+          />
         ) : (
-          <Icon className="shrink-0 opacity-0 text-muted-foreground group-hover:opacity-100" name="Pencil" size={12} />
+          <Icon
+            className="shrink-0 opacity-0 text-muted-foreground group-hover:opacity-100"
+            name="Pencil"
+            size={12}
+          />
         )}
       </button>
     );
   }
 
-  if (type === 'select' && options) {
+  if (type === "select" && options) {
     return (
       <div className="flex items-center gap-1">
         <Select
@@ -112,7 +127,7 @@ export function InlineEdit({
           }}
           value={draft}
         >
-          <SelectTrigger className={cn('h-8 text-sm', className)}>
+          <SelectTrigger className={cn("h-8 text-sm", className)}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -135,19 +150,19 @@ export function InlineEdit({
     );
   }
 
-  if (type === 'textarea') {
+  if (type === "textarea") {
     return (
       <div className="space-y-1">
         <textarea
           className={cn(
-            'w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring',
+            "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring",
             className,
           )}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') cancel();
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) commit();
+            if (e.key === "Escape") cancel();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit();
           }}
           placeholder={placeholder}
           ref={inputRef as never}
@@ -168,12 +183,12 @@ export function InlineEdit({
 
   return (
     <Input
-      className={cn('h-8 text-sm', className)}
+      className={cn("h-8 text-sm", className)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') cancel();
-        if (e.key === 'Enter') commit();
+        if (e.key === "Escape") cancel();
+        if (e.key === "Enter") commit();
       }}
       placeholder={placeholder}
       ref={inputRef}

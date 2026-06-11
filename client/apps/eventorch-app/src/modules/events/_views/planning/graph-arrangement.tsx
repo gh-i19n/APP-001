@@ -1,6 +1,9 @@
 "use client";
 
-import { ToggleGroup, ToggleGroupItem } from "@eventorch/ui/components/toggle-group";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@eventorch/ui/components/toggle-group";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 
@@ -45,7 +48,7 @@ export function ArrangementToggle({
           value={arrangement.value}
         >
           <Icon name={arrangement.icon} size={13} />
-          <span className="text-[12px]">{arrangement.label}</span>
+          <span className="text-xs">{arrangement.label}</span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -63,8 +66,16 @@ const GRAPH_ORIENTATIONS: readonly {
   readonly label: string;
   readonly ariaLabel: string;
 }[] = [
-  { value: "LR", label: "Rows", ariaLabel: "Lanes stacked in rows (horizontal flow)" },
-  { value: "TB", label: "Columns", ariaLabel: "Lanes side by side in columns (vertical flow)" },
+  {
+    value: "LR",
+    label: "Rows",
+    ariaLabel: "Lanes stacked in rows (horizontal flow)",
+  },
+  {
+    value: "TB",
+    label: "Columns",
+    ariaLabel: "Lanes side by side in columns (vertical flow)",
+  },
 ];
 
 export function OrientationToggle({
@@ -94,7 +105,7 @@ export function OrientationToggle({
           key={orientation.value}
           value={orientation.value}
         >
-          <span className="text-[12px]">{orientation.label}</span>
+          <span className="text-xs">{orientation.label}</span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -139,7 +150,7 @@ export function OverlayToggle({
           value={overlay.value}
         >
           <Icon name={overlay.icon} size={13} />
-          <span className="text-[12px]">{overlay.label}</span>
+          <span className="text-xs">{overlay.label}</span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

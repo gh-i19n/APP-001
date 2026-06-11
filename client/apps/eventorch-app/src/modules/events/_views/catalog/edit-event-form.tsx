@@ -126,10 +126,10 @@ export function EditEventForm({
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent
-        className="w-[540px] max-w-[100vw] sm:max-w-[540px] gap-0 bg-paper border-rule p-0 shadow-sh-3 flex flex-col"
+        className="w-96 max-w-[100vw] sm:max-w-96 gap-0 bg-paper border-rule p-0 shadow-sh-3 flex flex-col"
         side="right"
       >
-        <div className="shrink-0 pt-[34px] pb-6 px-7 border-b border-rule bg-paper">
+        <div className="shrink-0 pt-8 pb-6 px-7 border-b border-rule bg-paper">
           <SheetTitle className="font-serif text-2xl font-medium text-ink">
             Edit event
           </SheetTitle>

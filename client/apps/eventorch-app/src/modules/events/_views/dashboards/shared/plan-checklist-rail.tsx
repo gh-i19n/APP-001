@@ -31,9 +31,9 @@ export function PlanChecklistRail({ data }: { readonly data: EventorchData }) {
     items.length === 0 ? 100 : Math.round((completed / items.length) * 100);
 
   return (
-    <aside className="sticky top-[106px] max-h-[calc(100dvh-106px)] overflow-y-auto border-r border-rule bg-paper px-5 py-7 pb-10">
+    <aside className="sticky top-28 max-h-[calc(100dvh-106px)] overflow-y-auto border-r border-rule bg-paper px-5 py-7 pb-10">
       <div className="mb-5">
-        <p className="m-0 text-xs font-medium uppercase tracking-[0.14em] text-ink-4">
+        <p className="m-0 text-xs font-medium uppercase tracking-widest text-ink-4">
           Plan checklist
         </p>
         <div className="mt-3 rounded-lg border border-rule bg-eo-card p-4">
@@ -85,7 +85,7 @@ export function PlanChecklistRail({ data }: { readonly data: EventorchData }) {
               <span className="block text-sm font-medium leading-snug text-ink">
                 {item.label}
               </span>
-              <span className="mt-1 block text-xs leading-[1.4] text-ink-4">
+              <span className="mt-1 block text-xs leading-snug text-ink-4">
                 {item.detail}
               </span>
             </span>

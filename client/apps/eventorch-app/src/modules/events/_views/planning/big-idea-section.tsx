@@ -3,10 +3,12 @@
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MultiSelect } from "@eventorch/ui/lib/inputs/multi-select";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import { FormProvider, useForm } from "react-hook-form";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import type {
   EventBigIdea,
   EventBigIdeaExperiencePrinciple,
@@ -41,9 +43,7 @@ function BodyText({
   readonly className?: string;
 }) {
   return (
-    <p
-      className={`text-[13.5px] leading-[1.6] text-ink-2 m-0 ${className ?? ""}`}
-    >
+    <p className={`text-sm leading-relaxed text-ink-2 m-0 ${className ?? ""}`}>
       {children}
     </p>
   );
@@ -58,11 +58,11 @@ function FieldRow({
 }) {
   if (!text) return null;
   return (
-    <div className="grid grid-cols-[160px_minmax(0,1fr)] gap-4 py-3 border-t border-rule first:border-t-0">
-      <span className="text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4 pt-0.5">
+    <div className="grid grid-cols-1 gap-1.5 border-t border-rule py-3 first:border-t-0 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
+      <span className="pt-0.5 text-xs font-medium uppercase tracking-widest text-ink-4 sm:text-xs">
         {label}
       </span>
-      <span className="text-[13.5px] leading-[1.55] text-ink-2">{text}</span>
+      <span className="text-sm leading-normal text-ink-2">{text}</span>
     </div>
   );
 }
@@ -90,7 +90,7 @@ function StatusBadge({ status }: { readonly status: BigIdeaStatus | null }) {
   };
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-medium ${cls}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${cls}`}
     >
       {label}
     </span>
@@ -126,7 +126,7 @@ function BigIdeaReviewPanel({
 
   if (bigIdeaStatus === "APPROVED") {
     return (
-      <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-[12.5px]">
+      <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
         <Icon name="Check" size={14} />
         Big Idea Blueprint approved - plan readiness check satisfied.
       </div>
@@ -135,7 +135,7 @@ function BigIdeaReviewPanel({
 
   if (reviewQuery.isLoading) {
     return (
-      <div className="px-4 py-3 rounded-lg border border-rule text-[12.5px] text-ink-4">
+      <div className="px-4 py-3 rounded-lg border border-rule text-xs text-ink-4">
         Loading review status...
       </div>
     );
@@ -150,10 +150,10 @@ function BigIdeaReviewPanel({
           className="text-amber-600 mt-0.5 shrink-0"
         />
         <div>
-          <div className="text-[12.5px] font-medium text-ink">
+          <div className="text-xs font-medium text-ink">
             Awaiting client review
           </div>
-          <p className="text-[12px] text-ink-3 m-0 mt-0.5">
+          <p className="text-xs text-ink-3 m-0 mt-0.5">
             Sent to {formatRecipientNames(pendingRecipients)}.
           </p>
         </div>
@@ -166,9 +166,12 @@ function BigIdeaReviewPanel({
     setError(null);
     createReviewMutation.mutate(selectedEmails, {
       onSuccess: () => recipientForm.reset({ recipients: [] }),
-      onError: () =>
+      onError: (mutationError) =>
         setError(
-          "Failed to send the review request. Check the email configuration and try again.",
+          getApiErrorMessage(
+            mutationError,
+            "Failed to send the review request. Try again.",
+          ),
         ),
     });
   }
@@ -177,18 +180,18 @@ function BigIdeaReviewPanel({
     <div className="space-y-3">
       {changeRequests.length > 0 ? (
         <div className="px-4 py-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
-          <div className="flex items-center gap-2 text-[12.5px] font-medium text-orange-700 dark:text-orange-400">
+          <div className="flex items-center gap-2 text-xs font-medium text-orange-700 dark:text-orange-400">
             <Icon name="AlertTriangle" size={14} />
             Client changes requested
           </div>
           <div className="mt-2 space-y-2">
             {changeRequests.map((recipient) => (
               <div key={recipient.clientEmail ?? recipient.clientName}>
-                <div className="text-[11.5px] font-medium text-ink">
+                <div className="text-xs font-medium text-ink">
                   {recipient.clientName || recipient.clientEmail}
                 </div>
                 {recipient.clientComment ? (
-                  <p className="text-[12px] leading-[1.55] text-ink-3 m-0 mt-0.5">
+                  <p className="text-xs leading-normal text-ink-3 m-0 mt-0.5">
                     {recipient.clientComment}
                   </p>
                 ) : null}
@@ -202,12 +205,12 @@ function BigIdeaReviewPanel({
         onSubmit={handleSubmit}
         className="p-4 rounded-lg bg-accent-tint border border-accent/20"
       >
-        <div className="text-[12.5px] font-medium text-ink">
+        <div className="text-xs font-medium text-ink">
           {changeRequests.length > 0
             ? "Send revised blueprint"
             : "Send for client approval"}
         </div>
-        <p className="text-[12px] text-ink-3 m-0 mt-0.5">
+        <p className="text-xs text-ink-3 m-0 mt-0.5">
           Select one or more saved client contacts. Each recipient receives a
           secure review link.
         </p>
@@ -226,18 +229,19 @@ function BigIdeaReviewPanel({
             </div>
           </FormProvider>
         ) : (
-          <p className="text-[12px] text-danger m-0 mt-3">
+          <p className="text-xs text-danger m-0 mt-3">
             No client contacts are saved for this event. Add contacts in the
             event details first.
           </p>
         )}
-        <div className="flex items-center justify-between gap-3 mt-3">
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {error ? (
-            <p className="text-[12px] text-danger m-0">{error}</p>
+            <p className="text-xs text-danger m-0">{error}</p>
           ) : (
-            <span />
+            <span className="hidden sm:block" />
           )}
           <Button
+            className="w-full justify-center sm:w-auto"
             type="submit"
             variant="primary"
             size="sm"
@@ -298,9 +302,9 @@ function CollapsibleSection({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-6 py-3.5 text-left hover:bg-paper-2 transition-colors"
+        className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-paper-2 sm:px-6"
       >
-        <span className="text-[12px] font-medium tracking-[0.1em] uppercase text-ink-4">
+        <span className="text-xs font-medium tracking-widest uppercase text-ink-4">
           {title}
         </span>
         <Icon
@@ -313,7 +317,7 @@ function CollapsibleSection({
       {/* body */}
       {open && (
         <div
-          className={`px-6 pb-5 ${isPending ? "opacity-50 pointer-events-none" : ""}`}
+          className={`px-4 pb-5 sm:px-6 ${isPending ? "opacity-50 pointer-events-none" : ""}`}
         >
           {children}
           {sectionKey && planId && (
@@ -328,7 +332,7 @@ function CollapsibleSection({
                     : undefined
                 }
                 className={[
-                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11px] font-medium transition-colors",
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
                   isPending || regenerationDisabled
                     ? "text-ink-4 cursor-not-allowed"
                     : isError
@@ -363,61 +367,61 @@ function ExecutiveSummaryCard({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
   return (
     <>
       {/* Dark header – business objective + big idea */}
-      <div className="px-6 pt-6 pb-5 bg-inverse-surface text-inverse-ink">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="text-[10.5px] font-medium tracking-[0.14em] uppercase text-inverse-muted">
+      <div className="bg-inverse-surface px-4 pb-5 pt-5 text-inverse-ink sm:px-6 sm:pt-6">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+          <div className="text-xs font-medium tracking-widest uppercase text-inverse-muted">
             Business Objective
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={bigIdea.status} />
             {bigIdea.version != null && (
-              <span className="text-[10px] text-inverse-muted">
+              <span className="text-xs text-inverse-muted">
                 v{bigIdea.version}
               </span>
             )}
           </div>
         </div>
-        <p className="text-[15px] leading-[1.6] text-inverse-muted m-0">
+        <p className="m-0 text-sm leading-relaxed text-inverse-muted sm:text-sm">
           {bigIdea.businessObjective}
         </p>
 
         {bigIdea.singleMindedProposition && (
           <div className="mt-4 mb-1">
-            <div className="text-[10.5px] font-medium tracking-[0.14em] uppercase text-inverse-muted mb-1.5">
+            <div className="text-xs font-medium tracking-widest uppercase text-inverse-muted mb-1.5">
               Strategic Proposition
             </div>
-            <p className="text-[13.5px] leading-[1.55] text-inverse-muted/80 italic m-0">
+            <p className="text-sm leading-normal text-inverse-muted/80 italic m-0">
               {bigIdea.singleMindedProposition}
             </p>
           </div>
         )}
 
-        <div className="mt-5 mb-1 text-[10.5px] font-medium tracking-[0.14em] uppercase text-inverse-muted">
+        <div className="mt-5 mb-1 text-xs font-medium tracking-widest uppercase text-inverse-muted">
           The Big Idea
         </div>
-        <p className="font-serif text-[22px] leading-[1.35] text-inverse-ink m-0 text-balance">
+        <p className="m-0 text-balance font-serif text-lg leading-snug text-inverse-ink sm:text-xl sm:leading-snug">
           {bigIdea.bigIdea}
         </p>
       </div>
 
       {/* Theme / tagline / rationale */}
-      <div className="px-6 py-5 bg-eo-card border-t border-rule">
-        <div className="grid grid-cols-[auto_1fr] gap-8 items-start">
-          <div>
+      <div className="border-t border-rule bg-eo-card px-4 py-5 sm:px-6">
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-8">
+          <div className="min-w-0">
             <SectionLabel>Theme</SectionLabel>
-            <div className="font-serif text-[26px] font-medium tracking-[-0.01em] text-ink leading-tight">
+            <div className="break-words font-serif text-xl font-medium leading-tight tracking-tight text-ink sm:text-2xl">
               {bigIdea.theme}
             </div>
-            <div className="text-[13px] text-accent mt-1 font-medium italic">
+            <div className="text-xs text-accent mt-1 font-medium italic">
               {bigIdea.tagline}
             </div>
             {bigIdea.keyMessage && (
-              <div className="mt-3 text-[12px] text-ink-3 leading-[1.5] max-w-[240px]">
+              <div className="mt-3 max-w-xl text-xs leading-normal text-ink-3 md:max-w-60">
                 {bigIdea.keyMessage}
               </div>
             )}
           </div>
-          <div className="border-l border-rule pl-8">
+          <div className="border-t border-rule pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0">
             <SectionLabel>Rationale</SectionLabel>
             <BodyText>{bigIdea.rationale}</BodyText>
           </div>
@@ -508,8 +512,8 @@ function AudienceSection({
       {t && (
         <div className="mt-4">
           <SectionLabel>Audience Transformation</SectionLabel>
-          <div className="rounded-lg border border-rule overflow-hidden">
-            <div className="grid grid-cols-3 text-[10.5px] font-medium tracking-[0.1em] uppercase text-ink-4 bg-paper-2 px-4 py-2.5">
+          <div className="overflow-hidden rounded-lg border border-rule">
+            <div className="hidden grid-cols-3 bg-paper-2 px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-ink-4 sm:grid">
               <span>Dimension</span>
               <span>Before</span>
               <span>After</span>
@@ -523,13 +527,23 @@ function AudienceSection({
               .map((row) => (
                 <div
                   key={row.dim}
-                  className="grid grid-cols-3 gap-3 px-4 py-3 border-t border-rule text-[13px] leading-[1.5]"
+                  className="grid grid-cols-1 gap-2 border-t border-rule px-3 py-3 text-xs leading-normal first:border-t-0 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:first:border-t"
                 >
-                  <span className="font-medium text-ink-3 text-[11px] uppercase tracking-wider pt-0.5">
+                  <span className="font-medium text-ink-3 text-xs uppercase tracking-wider pt-0.5">
                     {row.dim}
                   </span>
-                  <span className="text-ink-3">{row.before ?? "—"}</span>
-                  <span className="text-ink-2">{row.after ?? "—"}</span>
+                  <span className="text-ink-3">
+                    <span className="mb-0.5 block text-xs font-medium uppercase tracking-widest text-ink-5 sm:hidden">
+                      Before
+                    </span>
+                    {row.before ?? "—"}
+                  </span>
+                  <span className="text-ink-2">
+                    <span className="mb-0.5 block text-xs font-medium uppercase tracking-widest text-ink-5 sm:hidden">
+                      After
+                    </span>
+                    {row.after ?? "—"}
+                  </span>
                 </div>
               ))}
           </div>
@@ -548,11 +562,9 @@ function PrincipleCard({
 }) {
   return (
     <div className="rounded-lg border border-rule p-4 flex flex-col gap-1.5">
-      <div className="text-[12.5px] font-semibold text-ink">
-        {principle.title}
-      </div>
+      <div className="text-xs font-semibold text-ink">{principle.title}</div>
       {principle.description && (
-        <p className="text-[13px] leading-[1.55] text-ink-3 m-0">
+        <p className="text-xs leading-normal text-ink-3 m-0">
           {principle.description}
         </p>
       )}
@@ -563,7 +575,7 @@ function PrincipleCard({
             size={11}
             className="text-accent mt-0.5 flex-shrink-0"
           />
-          <span className="text-[12px] text-accent">
+          <span className="text-xs text-accent">
             {principle.planningImplication}
           </span>
         </div>
@@ -667,7 +679,7 @@ function TagList({
       {items.map((item) => (
         <span
           key={item}
-          className="inline-flex items-center px-2 py-0.5 rounded-md bg-paper-3 text-[12px] text-ink-2"
+          className="inline-flex items-center px-2 py-0.5 rounded-md bg-paper-3 text-xs text-ink-2"
         >
           {item}
         </span>
@@ -678,7 +690,7 @@ function TagList({
 
 function AvoidTag({ text }: { readonly text: string }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-danger/8 text-[12px] text-danger">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-danger/8 text-xs text-danger">
       <Icon name="X" size={10} />
       {text}
     </span>
@@ -710,7 +722,7 @@ function VisualDirectionSection({
         <FieldRow label="Brand Guardrails" text={vd.brandGuardrails} />
         {vd.keyWords?.length > 0 && (
           <div className="py-3 border-t border-rule first:border-t-0">
-            <span className="block text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
               Key Words
             </span>
             <TagList items={vd.keyWords} />
@@ -718,7 +730,7 @@ function VisualDirectionSection({
         )}
         {vd.visualMetaphors?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
               Visual Metaphors
             </span>
             <TagList items={vd.visualMetaphors} />
@@ -726,7 +738,7 @@ function VisualDirectionSection({
         )}
         {vd.thingsToAvoid?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
               Things to Avoid
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -761,10 +773,10 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         {meta.confidenceScore != null && (
           <div className="py-3 border-t border-rule first:border-t-0">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4">
+              <span className="text-xs font-medium tracking-widest uppercase text-ink-4">
                 Confidence
               </span>
-              <span className="text-[12px] font-medium text-ink-2">
+              <span className="text-xs font-medium text-ink-2">
                 {meta.confidenceScore}%
               </span>
             </div>
@@ -778,14 +790,14 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.assumptions?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
               Assumptions
             </span>
             <ul className="space-y-1">
               {meta.assumptions.map((a) => (
                 <li
                   key={a}
-                  className="flex gap-2 text-[13px] text-ink-3 leading-[1.5]"
+                  className="flex gap-2 text-xs text-ink-3 leading-normal"
                 >
                   <span className="text-accent mt-0.5 flex-shrink-0">·</span>
                   {a}
@@ -796,14 +808,14 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.warnings?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-[11px] font-medium tracking-[0.1em] uppercase text-amber-600 dark:text-amber-400 mb-2">
+            <span className="block text-xs font-medium tracking-widest uppercase text-amber-600 dark:text-amber-400 mb-2">
               Warnings
             </span>
             <ul className="space-y-1">
               {meta.warnings.map((w) => (
                 <li
                   key={w}
-                  className="flex gap-2 text-[13px] text-amber-700 dark:text-amber-300 leading-[1.5]"
+                  className="flex gap-2 text-xs text-amber-700 dark:text-amber-300 leading-normal"
                 >
                   <Icon
                     name="AlertTriangle"
@@ -818,14 +830,14 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.missingInputs?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-[11px] font-medium tracking-[0.1em] uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
               Missing Inputs
             </span>
             <ul className="space-y-1">
               {meta.missingInputs.map((m) => (
                 <li
                   key={m}
-                  className="flex gap-2 text-[13px] text-ink-3 leading-[1.5]"
+                  className="flex gap-2 text-xs text-ink-3 leading-normal"
                 >
                   <Icon
                     name="InfoCircle"
@@ -852,6 +864,7 @@ export function BigIdeaBlueprintCard({
   isRegenerating,
   onExport,
   isExporting,
+  className,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
@@ -859,11 +872,17 @@ export function BigIdeaBlueprintCard({
   readonly isRegenerating?: boolean;
   readonly onExport?: (format: "pdf" | "docx") => void;
   readonly isExporting?: boolean;
+  readonly className?: string;
 }) {
   const regenerationDisabled = bigIdea.status === "APPROVED";
 
   return (
-    <div className="mt-5 border border-rule rounded-xl overflow-hidden">
+    <div
+      className={cn(
+        "mt-4 overflow-hidden rounded-xl border border-rule sm:mt-5",
+        className,
+      )}
+    >
       <ExecutiveSummaryCard bigIdea={bigIdea} />
       <StrategicFoundationSection
         bigIdea={bigIdea}
@@ -892,7 +911,7 @@ export function BigIdeaBlueprintCard({
       />
       <AiMetadataSection bigIdea={bigIdea} />
       {onRegenerate || onExport ? (
-        <div className="flex items-center gap-2 px-6 py-4 border-t border-rule bg-paper-2">
+        <div className="flex flex-col gap-2 border-t border-rule bg-paper-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
           {onRegenerate ? (
             <button
               type="button"
@@ -903,7 +922,7 @@ export function BigIdeaBlueprintCard({
                   ? "Approved blueprints cannot be regenerated."
                   : undefined
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-ink-4 hover:text-ink hover:bg-paper-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
             >
               {isRegenerating ? (
                 <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
@@ -915,12 +934,12 @@ export function BigIdeaBlueprintCard({
           ) : null}
           {onExport ? (
             <>
-              <div className="flex-1" />
+              <div className="hidden flex-1 sm:block" />
               <button
                 type="button"
                 disabled={isExporting}
                 onClick={() => onExport("pdf")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-ink-4 hover:text-ink hover:bg-paper-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
               >
                 {isExporting ? (
                   <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
@@ -933,7 +952,7 @@ export function BigIdeaBlueprintCard({
                 type="button"
                 disabled={isExporting}
                 onClick={() => onExport("docx")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-ink-4 hover:text-ink hover:bg-paper-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
               >
                 <Icon name="FileText" size={12} />
                 Export DOCX
@@ -992,19 +1011,19 @@ export function BigIdeaSection() {
   if (isLoading) {
     return (
       <div className="h-10 flex items-center">
-        <span className="text-[13px] text-ink-4">Loading…</span>
+        <span className="text-xs text-ink-4">Loading…</span>
       </div>
     );
   }
 
   if (isGenerating) {
     return (
-      <div className="mt-4 border border-rule rounded-xl px-6 py-8 text-center bg-eo-card">
-        <div className="inline-flex items-center gap-2 text-ink-4 text-[13.5px]">
+      <div className="mt-4 rounded-xl border border-rule bg-eo-card px-4 py-7 text-center sm:px-6 sm:py-8">
+        <div className="inline-flex items-center gap-2 text-ink-4 text-sm">
           <span className="inline-block w-3.5 h-3.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
           Crafting your Big Idea Blueprint…
         </div>
-        <p className="text-[12px] text-ink-5 mt-2 m-0">
+        <p className="text-xs text-ink-5 mt-2 m-0">
           The strategy engine is analysing your brief. This takes 15–45 seconds.
         </p>
       </div>
@@ -1021,8 +1040,8 @@ export function BigIdeaSection() {
   if (!bigIdea || !hasBlueprintContent) {
     return (
       <div className="mt-4 flex flex-col gap-3">
-        <div className="border border-rule rounded-xl px-6 py-7 bg-eo-card">
-          <div className="flex items-start gap-4">
+        <div className="rounded-xl border border-rule bg-eo-card px-4 py-6 sm:px-6 sm:py-7">
+          <div className="flex items-start gap-3 sm:gap-4">
             <div
               className={`flex-shrink-0 w-8 h-8 rounded-full grid place-items-center mt-0.5 ${hasStaleBlueprintAttempt ? "bg-amber-500/10" : "bg-accent-tint"}`}
             >
@@ -1035,12 +1054,12 @@ export function BigIdeaSection() {
               />
             </div>
             <div>
-              <div className="font-medium text-[14px] text-ink mb-1">
+              <div className="font-medium text-sm text-ink mb-1">
                 {hasStaleBlueprintAttempt
                   ? "Blueprint generation incomplete — regenerate to try again"
                   : "Generate the Big Idea Blueprint"}
               </div>
-              <p className="text-[13px] leading-[1.55] text-ink-3 m-0 max-w-[520px]">
+              <p className="text-xs leading-normal text-ink-3 m-0 max-w-96">
                 {hasStaleBlueprintAttempt
                   ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
                   : "The Big Idea Blueprint is the central strategic concept that connects your business objectives to every element of the event — from opening keynote to post-event activation."}
@@ -1049,6 +1068,7 @@ export function BigIdeaSection() {
           </div>
           <div className="mt-5 flex items-center gap-3">
             <Button
+              className="w-full justify-center sm:w-auto"
               type="button"
               variant="primary"
               size="sm"
@@ -1062,7 +1082,7 @@ export function BigIdeaSection() {
             </Button>
           </div>
           {error ? (
-            <p className="text-[12px] text-danger mt-3 m-0">{error}</p>
+            <p className="text-xs text-danger mt-3 m-0">{error}</p>
           ) : null}
         </div>
       </div>
@@ -1084,7 +1104,7 @@ export function BigIdeaSection() {
         bigIdeaStatus={bigIdea.status}
         clientContacts={snapshotQuery.data?.overview.clientContacts}
       />
-      {error ? <p className="text-[12px] text-danger m-0">{error}</p> : null}
+      {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
     </div>
   );
 }
@@ -1135,7 +1155,7 @@ function BigIdeaModal({
       <div className="absolute inset-0 bg-black/20 backdrop-blur-md pointer-events-none" />
       {/* click-to-close layer + panel centering */}
       <div
-        className="absolute inset-0 flex items-start justify-center py-10 px-4"
+        className="absolute inset-0 flex items-start justify-center p-0 sm:px-4 sm:py-6 lg:py-10"
         onClick={() => onOpenChange(false)}
       >
         {/* panel — scrolls natively; no Radix scroll-lock interference */}
@@ -1143,21 +1163,23 @@ function BigIdeaModal({
           role="dialog"
           aria-modal="true"
           aria-label="Big Idea Blueprint"
-          className="relative w-full max-w-225 bg-paper rounded-2xl shadow-2xl border border-rule overflow-y-auto max-h-[calc(100vh-80px)] pb-8 hide-scrollbar"
+          className="relative h-dvh w-full overflow-y-auto bg-paper pb-6 hide-scrollbar sm:h-auto sm:max-h-[calc(100dvh-48px)] sm:max-w-225 sm:rounded-2xl sm:border sm:border-rule sm:pb-8 lg:max-h-[calc(100dvh-80px)]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* sticky header — sticks inside the panel's own scroll container */}
-          <div className="sticky top-0 z-10 flex items-center gap-3 px-6 py-4 border-b border-rule bg-paper rounded-t-2xl">
+          <div className="sticky top-0 z-10 flex min-h-14 items-center gap-2 border-b border-rule bg-paper px-4 py-3 sm:gap-3 sm:rounded-t-2xl sm:px-6 sm:py-4">
             <Icon
               name="LucideSparkles"
               size={14}
               className="text-accent shrink-0"
             />
-            <span className="text-[13.5px] font-semibold text-ink">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
               Big Idea Blueprint
             </span>
-            <StatusBadge status={bigIdea.status} />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="hidden sm:block">
+              <StatusBadge status={bigIdea.status} />
+            </div>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
@@ -1170,6 +1192,7 @@ function BigIdeaModal({
           </div>
 
           <BigIdeaBlueprintCard
+            className="mt-0 rounded-none border-x-0 border-t-0 sm:mx-5 sm:mt-5 sm:rounded-xl sm:border"
             bigIdea={bigIdea}
             planId={planId}
             onRegenerate={onGenerate}
@@ -1177,7 +1200,7 @@ function BigIdeaModal({
             onExport={onExport}
             isExporting={isExporting}
           />
-          <div className="px-5 pt-4">
+          <div className="px-4 pt-4 sm:px-5">
             <BigIdeaReviewPanel
               planId={planId}
               bigIdeaStatus={bigIdea.status}
@@ -1186,7 +1209,7 @@ function BigIdeaModal({
           </div>
 
           {error ? (
-            <p className="text-[12px] text-danger px-5 pb-4 m-0">{error}</p>
+            <p className="m-0 px-4 pb-4 text-xs text-danger sm:px-5">{error}</p>
           ) : null}
         </div>
       </div>
@@ -1250,7 +1273,7 @@ export function BigIdeaSidebarCard() {
         <div className="flex items-center justify-between px-4 py-3 border-b border-rule">
           <div className="flex items-center gap-2">
             <Icon name="LucideSparkles" size={13} className="text-accent" />
-            <span className="text-[11px] font-semibold text-ink tracking-[0.05em]">
+            <span className="text-xs font-semibold text-ink tracking-wider">
               The Big Idea
             </span>
           </div>
@@ -1261,28 +1284,28 @@ export function BigIdeaSidebarCard() {
 
         {/* body */}
         {isLoading ? (
-          <div className="px-4 py-3 text-[12px] text-ink-4">Loading…</div>
+          <div className="px-4 py-3 text-xs text-ink-4">Loading…</div>
         ) : isGenerating ? (
-          <div className="px-4 py-3 flex items-center gap-2 text-[12px] text-ink-4">
+          <div className="px-4 py-3 flex items-center gap-2 text-xs text-ink-4">
             <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
             Generating blueprint…
           </div>
         ) : bigIdea && hasBlueprintContent ? (
           <div className="px-4 py-3.5">
-            <p className="font-serif text-[14px] leading-[1.4] text-ink mb-3 line-clamp-3">
+            <p className="font-serif text-sm leading-snug text-ink mb-3 line-clamp-3">
               {bigIdea.bigIdea}
             </p>
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="w-full text-center text-[11.5px] font-medium text-accent py-1.5 rounded-md hover:bg-accent-tint border border-accent/20 transition-colors"
+              className="w-full text-center text-xs font-medium text-accent py-1.5 rounded-md hover:bg-accent-tint border border-accent/20 transition-colors"
             >
               View Blueprint
             </button>
           </div>
         ) : (
           <div className="px-4 py-3.5">
-            <p className="text-[12px] text-ink-3 leading-[1.45] mb-3">
+            <p className="text-xs text-ink-3 leading-normal mb-3">
               Generate the strategic concept for this event.
             </p>
             <Button
@@ -1297,7 +1320,7 @@ export function BigIdeaSidebarCard() {
               Generate Blueprint
             </Button>
             {error ? (
-              <p className="text-[11px] text-danger mt-2 m-0">{error}</p>
+              <p className="text-xs text-danger mt-2 m-0">{error}</p>
             ) : null}
           </div>
         )}

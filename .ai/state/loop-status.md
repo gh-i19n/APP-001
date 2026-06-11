@@ -4,7 +4,7 @@
 **Feature**: Planning Issue Resolution Engine
 **Status**: In Progress
 **Started**: 2026-06-03T08:30:00+01:00
-**Updated**: 2026-06-06T07:27:11+01:00
+**Updated**: 2026-06-11T00:00:00+01:00
 
 **Phase Gates:**
 - [x] Startup memory/state review
@@ -34,3 +34,15 @@
 
 **Next Step**: Run backend tests in a Java-enabled shell, then continue the
 remaining Open Item lifecycle/readiness integration.
+
+## 2026-06-11 Work Chunk
+
+- Consulted `CLAUDE.md` and required project memory after the user requested a
+  compliance audit.
+- Moved the reusable AI-generated marker into `@eventorch/ui`.
+- Removed arbitrary Tailwind values from the new component.
+- Replaced decorative AI-section numbers with the shared sparkle marker.
+- Targeted ESLint passed for the shared marker and all changed consumers.
+- `@eventorch/ui` and Eventorch app typechecks passed.
+- Production Next.js build passed after the compliance correction.
+- Generated Next.js and TypeScript cache files were restored.

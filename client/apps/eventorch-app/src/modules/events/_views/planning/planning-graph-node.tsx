@@ -84,23 +84,23 @@ export function PlanningGraphNodeComponent({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {data.serviceCode ? (
-            <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-5 lowercase">
+            <div className="font-mono text-xs tracking-wider text-ink-5 lowercase">
               {data.serviceCode}
             </div>
           ) : null}
-          <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink">
+          <p className="line-clamp-2 text-xs font-semibold leading-snug text-ink">
             {data.label}
           </p>
         </div>
         <Badge
-          className="shrink-0 px-1.5 py-0 text-[9px] lowercase tracking-wide"
+          className="shrink-0 px-1.5 py-0 text-xs lowercase tracking-wide"
           variant={statusVariant[data.status]}
         >
           {humanize(data.status)}
         </Badge>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-4">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-4">
         <span className="inline-flex items-center gap-1">
           <Icon name="Briefcase" size={11} />
           {data.providerName ?? "No provider"}
@@ -118,7 +118,7 @@ export function PlanningGraphNodeComponent({
         <div className="mt-2 flex flex-wrap gap-1">
           {data.blocked && (
             <Badge
-              className="px-2 py-0.5 text-[0.65rem]"
+              className="px-2 py-0.5 text-xs"
               title={data.blockedReason ?? undefined}
               variant="warningOutline"
             >
@@ -127,17 +127,14 @@ export function PlanningGraphNodeComponent({
             </Badge>
           )}
           {data.missingFieldCount > 0 && (
-            <Badge
-              className="px-2 py-0.5 text-[0.65rem]"
-              variant="warningOutline"
-            >
+            <Badge className="px-2 py-0.5 text-xs" variant="warningOutline">
               <Icon name="AlertCircle" size={10} />
               {data.missingFieldCount} missing
             </Badge>
           )}
           {data.riskCount > 0 && data.worstRiskImpact && (
             <Badge
-              className="px-2 py-0.5 text-[0.65rem]"
+              className="px-2 py-0.5 text-xs"
               variant={riskVariant[data.worstRiskImpact]}
             >
               <Icon name="AlertTriangle" size={10} />
@@ -148,7 +145,7 @@ export function PlanningGraphNodeComponent({
       )}
 
       <div className="mt-2.5 flex justify-end">
-        <span className="font-mono text-[10.5px] tabular-nums text-ink-4">
+        <span className="font-mono text-xs tabular-nums text-ink-4">
           {percent}%
         </span>
       </div>

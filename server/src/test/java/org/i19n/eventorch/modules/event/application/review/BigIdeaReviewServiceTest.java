@@ -2,9 +2,14 @@ package org.i19n.eventorch.modules.event.application.review;
 
 import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.application.extraction.export.BigIdeaExportService;
+import org.i19n.eventorch.modules.event.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BigIdeaReviewToken;
+import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BigIdeaReviewTokenRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -15,11 +20,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -47,10 +55,107 @@ class BigIdeaReviewServiceTest {
     private EventRepository eventRepository;
 
     @Mock
+    private EventClientContactRepository clientContactRepository;
+
+    @Mock
     private UserRepository userRepository;
 
     @InjectMocks
     private BigIdeaReviewService reviewService;
+
+    @Test
+    void createReviewUsesSavedEventClientContacts() {
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID createdBy = UUID.randomUUID();
+        CorporateEventPlan plan = plan(planId, eventId);
+        Event event = event(eventId);
+        EventClientContact contact = contact(
+            eventId,
+            "Ada Client",
+            "Ada.Client@Example.com"
+        );
+        BigIdea bigIdea = mock(BigIdea.class);
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(eventRepository.findByIdAndOrganizationId(eventId, organizationId))
+            .thenReturn(Optional.of(event));
+        when(clientContactRepository.findByEventIdOrderByCreatedAtAsc(eventId))
+            .thenReturn(List.of(contact));
+        when(bigIdeaGenerationService.getBigIdea(planId)).thenReturn(bigIdea);
+        when(userRepository.findById(createdBy)).thenReturn(Optional.empty());
+
+        List<BigIdeaReviewToken> tokens = reviewService.createAndSend(
+            planId,
+            organizationId,
+            createdBy,
+            List.of("  ADA.CLIENT@example.COM ")
+        );
+
+        assertThat(tokens).singleElement().satisfies(token -> {
+            assertThat(token.getClientName()).isEqualTo("Ada Client");
+            assertThat(token.getClientEmail()).isEqualTo("Ada.Client@Example.com");
+        });
+        verify(tokenRepository).saveAll(anyList());
+        verify(emailService).sendReviewEmail(
+            "Ada.Client@Example.com",
+            "Ada Client",
+            "Your event planner",
+            "Test Event",
+            tokens.getFirst().getToken(),
+            bigIdea
+        );
+    }
+
+    @Test
+    void createReviewRejectsRecipientNotSavedForEvent() {
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID createdBy = UUID.randomUUID();
+        CorporateEventPlan plan = plan(planId, eventId);
+        Event event = event(eventId);
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(eventRepository.findByIdAndOrganizationId(eventId, organizationId))
+            .thenReturn(Optional.of(event));
+        when(clientContactRepository.findByEventIdOrderByCreatedAtAsc(eventId))
+            .thenReturn(List.of(contact(eventId, "Ada Client", "ada@example.com")));
+
+        assertThatThrownBy(() -> reviewService.createAndSend(
+            planId,
+            organizationId,
+            createdBy,
+            List.of("other@example.com")
+        ))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("not saved client contacts");
+
+        verifyNoInteractions(bigIdeaGenerationService, emailService);
+        verify(tokenRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void createReviewRejectsBlankRecipientSelection() {
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        CorporateEventPlan plan = plan(planId, eventId);
+        Event event = event(eventId);
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(eventRepository.findByIdAndOrganizationId(eventId, organizationId))
+            .thenReturn(Optional.of(event));
+
+        assertThatThrownBy(() -> reviewService.createAndSend(
+            planId,
+            organizationId,
+            UUID.randomUUID(),
+            List.of(" ")
+        ))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Select at least one client contact");
+
+        verifyNoInteractions(clientContactRepository, bigIdeaGenerationService, emailService);
+    }
 
     @Test
     void approvalConsumesPendingTokenAndApprovesBigIdea() {
@@ -170,5 +275,29 @@ class BigIdeaReviewServiceTest {
         token.setToken("review-token");
         token.setExpiresAt(Instant.now().plus(1, ChronoUnit.DAYS));
         return token;
+    }
+
+    private CorporateEventPlan plan(UUID planId, UUID eventId) {
+        CorporateEventPlan plan = new CorporateEventPlan();
+        plan.setId(planId);
+        plan.setEventId(eventId);
+        plan.setEventName("Test Event");
+        return plan;
+    }
+
+    private Event event(UUID eventId) {
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Test Event");
+        return event;
+    }
+
+    private EventClientContact contact(UUID eventId, String name, String email) {
+        EventClientContact contact = new EventClientContact();
+        contact.setEventId(eventId);
+        contact.setName(name);
+        contact.setEmail(email);
+        contact.setRole("Budget approver");
+        return contact;
     }
 }

@@ -59,12 +59,12 @@ export function PlanningServiceCard({
             <h3 className="text-sm font-semibold leading-snug text-foreground">
               {service.label}
             </h3>
-            <p className="mt-1 font-mono text-[0.6rem] uppercase text-muted-foreground">
+            <p className="mt-1 font-mono text-xs uppercase text-muted-foreground">
               {service.category}
             </p>
           </Link>
           <Badge
-            className="shrink-0 gap-1 px-1.5 py-0 text-[0.6rem] normal-case"
+            className="shrink-0 gap-1 px-1.5 py-0 text-xs normal-case"
             variant={serviceStatusVariant(service.status)}
           >
             <Icon className="fill-current" name="Circle" size={2} />
@@ -99,13 +99,13 @@ export function PlanningServiceCard({
               </span>
             ) : null}
             <Badge
-              className="shrink-0 px-1.5 py-0 text-[0.6rem] normal-case"
+              className="shrink-0 px-1.5 py-0 text-xs normal-case"
               variant={readinessVariant(planningReadiness)}
             >
               {formatEnumLabel(planningReadiness)}
             </Badge>
             <Badge
-              className="ml-auto shrink-0 px-1.5 py-0 text-[0.6rem] normal-case"
+              className="ml-auto shrink-0 px-1.5 py-0 text-xs normal-case"
               variant="outline"
             >
               {service.requirements.length} reqs

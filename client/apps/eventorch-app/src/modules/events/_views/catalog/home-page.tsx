@@ -1,20 +1,24 @@
-'use client';
+"use client";
 
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { useState } from 'react';
-import { PlanGenerationLoader } from '../../components/plan-generation-loader';
-import type { PlanGenerationPhase } from '../../types/plan-generation';
-import { EventPromptInput } from './event-prompt-input';
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useState } from "react";
+import { PlanGenerationLoader } from "../../components/plan-generation-loader";
+import type { PlanGenerationPhase } from "../../types/plan-generation";
+import { EventPromptInput } from "./event-prompt-input";
 
 export function HomePageView() {
-  const [generationPhase, setGenerationPhase] = useState<PlanGenerationPhase | null>(null);
+  const [generationPhase, setGenerationPhase] =
+    useState<PlanGenerationPhase | null>(null);
   const isGenerating = generationPhase !== null;
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 right-0 h-[40rem] w-[40rem] rounded-full bg-primary/3 blur-3xl" />
-        <div className="absolute -bottom-32 left-0 h-[28rem] w-[28rem] rounded-full bg-secondary/3 blur-3xl" />
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-40 right-0 h-[40rem] w-160 rounded-full bg-primary/3 blur-3xl" />
+        <div className="absolute -bottom-32 left-0 h-112 w-112 rounded-full bg-secondary/3 blur-3xl" />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 pb-8">
@@ -36,15 +40,27 @@ export function HomePageView() {
             </h1>
 
             <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
-              Describe your event in plain language and Eventorch will
-              generate a complete planning blueprint with workstreams,
-              services, and readiness scores.
+              Describe your event in plain language and Eventorch will generate
+              a complete planning blueprint with workstreams, services, and
+              readiness scores.
             </p>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
-              <Feature icon="LucideSparkles" title="AI Extraction" desc="Reads your brief and pulls out key facts" />
-              <Feature icon="Element3" title="Plan Generation" desc="Builds workstreams, services, and dependencies" />
-              <Feature icon="CheckCircle2" title="Readiness Scoring" desc="Knows what is missing before it becomes a problem" />
+              <Feature
+                icon="LucideSparkles"
+                title="AI Extraction"
+                desc="Reads your brief and pulls out key facts"
+              />
+              <Feature
+                icon="Element3"
+                title="Plan Generation"
+                desc="Builds workstreams, services, and dependencies"
+              />
+              <Feature
+                icon="CheckCircle2"
+                title="Readiness Scoring"
+                desc="Knows what is missing before it becomes a problem"
+              />
             </div>
           </div>
         )}
@@ -59,7 +75,15 @@ export function HomePageView() {
   );
 }
 
-function Feature({ icon, title, desc }: { icon: 'LucideSparkles' | 'Element3' | 'CheckCircle2'; title: string; desc: string }) {
+function Feature({
+  icon,
+  title,
+  desc,
+}: {
+  icon: "LucideSparkles" | "Element3" | "CheckCircle2";
+  title: string;
+  desc: string;
+}) {
   return (
     <div className="rounded-xl border border-border bg-background/60 p-4 text-left backdrop-blur">
       <Icon name={icon} size={20} className="text-primary mb-2" />

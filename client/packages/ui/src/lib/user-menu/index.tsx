@@ -61,7 +61,7 @@ export function UserMenu({
         <button
           aria-label="User menu"
           className={cn(
-            "grid size-8 place-items-center rounded-full border border-rule bg-accent-tint text-[10.5px] font-semibold text-accent-ink shadow-sm transition-[background,border-color] duration-160 hover:border-accent/30 hover:bg-accent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+            "grid size-8 place-items-center rounded-full border border-rule bg-accent-tint text-xs font-semibold text-accent-ink shadow-sm transition-[background,border-color] duration-160 hover:border-accent/30 hover:bg-accent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
             className,
           )}
           title={name}
@@ -73,11 +73,9 @@ export function UserMenu({
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[13px] font-medium text-ink">{name}</span>
+            <span className="text-xs font-medium text-ink">{name}</span>
             {email ? (
-              <span className="text-[11.5px] text-ink-4 font-normal">
-                {email}
-              </span>
+              <span className="text-xs text-ink-4 font-normal">{email}</span>
             ) : null}
           </div>
         </DropdownMenuLabel>

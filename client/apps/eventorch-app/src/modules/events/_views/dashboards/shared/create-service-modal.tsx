@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@eventorch/ui/components/dialog';
-import { useCreateServiceRequirementMutation } from '../../../hooks/use-corporate-plan';
-import { AddServiceForm } from '../../planning/add-service-form';
-import type { WorkstreamOption } from '../../planning/service-edit-form';
+} from "@eventorch/ui/components/dialog";
+import { useCreateServiceRequirementMutation } from "../../../hooks/use-corporate-plan";
+import { AddServiceForm } from "../../planning/add-service-form";
+import type { WorkstreamOption } from "../../planning/service-edit-form";
 
 interface CreateServiceModalProperties {
   readonly open: boolean;
@@ -33,7 +33,7 @@ export function CreateServiceModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-paper border-rule max-w-md p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-5 py-4 border-b border-rule bg-eo-card">
-          <DialogTitle className="text-[13px] font-semibold text-ink leading-none">
+          <DialogTitle className="text-xs font-semibold text-ink leading-none">
             Create a service
           </DialogTitle>
         </DialogHeader>

@@ -23,10 +23,10 @@ function MiniCalendar() {
   return (
     <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
       <div className="bg-accent text-paper text-center py-2.5">
-        <div className="text-xs uppercase tracking-[0.14em] font-semibold">
+        <div className="text-xs uppercase tracking-widest font-semibold">
           {month}
         </div>
-        <div className="font-serif text-[34px] font-medium leading-none mt-1">
+        <div className="font-serif text-3xl font-medium leading-none mt-1">
           {day}
         </div>
       </div>
@@ -107,12 +107,12 @@ export function OrchestrationRail({
     : [];
 
   return (
-    <aside className="order-3 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-[106px] xl:order-none xl:max-h-[calc(100dvh-106px)] xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10">
+    <aside className="hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-[calc(100dvh-106px)] xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10">
       {active === "brief" && selectedWorkstream ? (
         <section className="mb-7">
           <div className="flex items-center justify-between mb-3.5">
             <div>
-              <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase">
+              <h2 className="text-ink-4 text-xs font-medium tracking-widest uppercase">
                 Workstream services
               </h2>
               <p className="text-ink text-xs font-medium mt-1">
@@ -133,7 +133,7 @@ export function OrchestrationRail({
                   key={svc.id}
                 >
                   <span
-                    className={`flex-shrink-0 w-[6px] h-[6px] mt-[6px] rounded-full ${
+                    className={`flex-shrink-0 w-1.5 h-1.5 mt-1.5 rounded-full ${
                       svc.tone === "ok"
                         ? "bg-ok"
                         : svc.tone === "warn"
@@ -157,7 +157,7 @@ export function OrchestrationRail({
                       <div className="text-xs text-ink-4 mt-1">
                         {svc.ownerInitials ? (
                           <span className="inline-flex items-center gap-1">
-                            <span className="grid place-items-center w-[18px] h-[18px] rounded-full bg-accent-tint text-accent-ink text-xs font-semibold">
+                            <span className="grid place-items-center w-4 h-4 rounded-full bg-accent-tint text-accent-ink text-xs font-semibold">
                               {svc.ownerInitials}
                             </span>
                             {svc.owner}
@@ -203,7 +203,7 @@ export function OrchestrationRail({
               background: `conic-gradient(var(--accent) ${planningProgress}%, var(--rule) 0)`,
             }}
           >
-            <span className="absolute inset-[4px] bg-eo-card rounded-full" />
+            <span className="absolute inset-1 bg-eo-card rounded-full" />
             <span className="relative z-[1] font-serif text-xs font-medium text-ink">
               {planningProgress}
             </span>
@@ -220,7 +220,7 @@ export function OrchestrationRail({
             </div>
             {unscopedNames.length > 0 ? (
               <div className="mt-2">
-                <div className="text-xs font-semibold text-warn uppercase tracking-[0.1em] mb-1.5">
+                <div className="text-xs font-semibold text-warn uppercase tracking-widest mb-1.5">
                   {unscopedNames.length} critical service
                   {unscopedNames.length > 1 ? "s" : ""} unscoped
                 </div>
@@ -248,7 +248,7 @@ export function OrchestrationRail({
               className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5"
             >
               <span
-                className={`flex-shrink-0 w-4 h-4 rounded-full grid place-items-center mt-[1px] ${
+                className={`flex-shrink-0 w-4 h-4 rounded-full grid place-items-center mt-px ${
                   item.complete
                     ? "bg-ok-tint text-ok"
                     : "bg-warn-tint text-warn"
@@ -291,7 +291,7 @@ export function OrchestrationRail({
 
       {active !== "brief" ? (
         <section className="mb-7">
-          <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase mb-3.5">
+          <h2 className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-3.5">
             Workstreams
           </h2>
           <div className="flex flex-col gap-2.5">
@@ -300,7 +300,7 @@ export function OrchestrationRail({
                 <div className="text-xs" key={ws.id}>
                   <div className="flex items-center gap-2 mb-1">
                     <span
-                      className={`inline-block flex-shrink-0 w-[3px] h-4 rounded-full ${streamClass(ws.tone)}`}
+                      className={`inline-block flex-shrink-0 w-px h-4 rounded-full ${streamClass(ws.tone)}`}
                     />
                     <span className="font-medium text-ink flex-1 truncate">
                       {ws.name}
@@ -329,7 +329,7 @@ export function OrchestrationRail({
       {/* ── Risk signals — link to graph highlighting the related service node ── */}
       {data.risks.length > 0 ? (
         <section className="mb-7">
-          <h2 className="text-ink-4 text-xs font-medium tracking-[0.14em] uppercase mb-3.5">
+          <h2 className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-3.5">
             Risk signals
           </h2>
           <div className="flex flex-col gap-1.5">
@@ -340,7 +340,7 @@ export function OrchestrationRail({
                 className="group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 hover:border-risk/30 hover:bg-risk-tint/20 transition-colors no-underline"
               >
                 <span
-                  className={`flex-shrink-0 w-[6px] h-[6px] mt-[5px] rounded-full ${risk.level === "crit" || risk.level === "high" ? "bg-warn" : "bg-accent"}`}
+                  className={`flex-shrink-0 w-1.5 h-1.5 mt-1 rounded-full ${risk.level === "crit" || risk.level === "high" ? "bg-warn" : "bg-accent"}`}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-ink-3 leading-snug m-0 line-clamp-2">
@@ -353,7 +353,7 @@ export function OrchestrationRail({
                   ) : null}
                 </div>
                 <svg
-                  className="flex-shrink-0 w-3 h-3 mt-[3px] text-ink-5 group-hover:text-risk transition-colors"
+                  className="flex-shrink-0 w-3 h-3 mt-px text-ink-5 group-hover:text-risk transition-colors"
                   viewBox="0 0 12 12"
                   fill="none"
                 >

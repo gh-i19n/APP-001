@@ -4,6 +4,26 @@
 **Status**: In Progress — Team dimension + Onboarding flow complete
 **PRD**: `docs/architecture/planning-phase-prd.md`
 
+## Current Work — AI-Augmented Planning Markers (2026-06-11)
+
+- Replaced decorative planning section numbers with a consistent Big Idea
+  sparkle marker for brief-derived planning content.
+- Added reusable `AiGeneratedMarker` to `@eventorch/ui`.
+- Applied the marker to brief understanding, strategic objectives,
+  workstreams, operational capabilities, service timeline, service
+  relationships, dependency graph, and risk register headers.
+- Preserved domain-significant numbers such as objective priority, risk
+  scores, dates, and counts.
+- Corrected an initial `CLAUDE.md` violation by moving the generic component
+  from the feature module into `packages/ui` and replacing arbitrary Tailwind
+  typography values with token-backed utilities.
+- Existing arbitrary Tailwind values in the legacy dashboard files remain
+  flagged for a dedicated visual-preserving cleanup rather than being
+  mechanically rewritten during this focused marker change.
+- Verification passed: targeted ESLint for all changed marker consumers,
+  `@eventorch/ui` typecheck, Eventorch app typecheck, production Next.js build,
+  source audit for removed numbered section markers, and `git diff --check`.
+
 ## Last Completed — Collaborators Page + Client Contacts Migration (2026-06-10) ✅
 
 Moved all people-management workflows out of the event creation/edit form and into dedicated pages. Made client contacts a structured entity.
@@ -439,3 +459,100 @@ Frontend: schemas.ts (zod), form-schemas.ts (4 new form fields), orchestration.t
   compilation passes, and the frontend production build passes.
 - The full backend test task remains blocked by existing stale tests importing
   the removed `PlanningBrief` and `PlanningBriefRepository` types.
+
+## Active work: Planning dashboard railing scrollbars
+
+- Hide visible scrollbars on the left and right planning dashboard railings
+  while preserving mouse-wheel, trackpad, keyboard, and touch scrolling.
+
+## Outcome ✅
+
+- Applied the shared `hide-scrollbar` utility to both planning dashboard
+  railing scroll containers.
+- Targeted ESLint and `git diff --check` pass.
+- Full Eventorch typecheck is blocked by the pre-existing
+  `src/lib/session/context.tsx:34` number-to-string type error.
+
+## Active work: Reusable Shadcn data-table block
+
+- Extract the data-table composition from Shadcn's `dashboard-01` registry
+  block into a reusable `@eventorch/ui/lib/data-table` module.
+- Keep the existing `Table` primitive separate from the higher-level block.
+
+## Outcome ✅
+
+- Added a reusable Shadcn `dashboard-01`-style data-table block with optional
+  drag ordering, row selection, column visibility, sorting/filtering state,
+  responsive pagination, empty state, and consumer-provided toolbar content.
+- Exported the block through `@eventorch/ui/lib/data-table`; the existing
+  `@eventorch/ui/components/table` primitive remains separate.
+- Reused the package's existing DnD, TanStack Table, Lucide, and Shadcn
+  dependencies without adding packages.
+- Targeted ESLint, UI package typecheck, and `git diff --check` pass.
+
+## Active work: Events catalog data-table migration
+
+- Replace the desktop `/events` primitive table with
+  `@eventorch/ui/lib/data-table`.
+- Preserve server-side event pagination, filters, lifecycle navigation, delete
+  actions, and the mobile event-card presentation.
+
+## Outcome ✅
+
+- Replaced the `/events` desktop primitive table and custom pager with the
+  reusable `DataTable` block.
+- Added domain-specific event columns in a separate feature module while
+  preserving lifecycle links, status pills, service progress, date formatting,
+  and delete actions.
+- Extended `DataTable` with generic controlled/manual pagination and optional
+  footer controls so server-paginated consumers remain reusable.
+- Preserved the existing mobile event-card layout.
+- UI and Eventorch typechecks, targeted ESLint, and `git diff --check` pass.
+
+## Active work: Events table width
+
+- Remove horizontal overflow from the `/events` data table by fitting its
+  columns to the available container width.
+
+## Outcome ✅
+
+- Applied a fixed table layout with explicit event-column proportions, tighter
+  cell padding, truncation, wrapping, and bounded progress content.
+- Added reusable table and data-table container class hooks.
+- Disabled horizontal overflow specifically for `/events`; other reusable data
+  tables retain their default overflow behavior.
+- Eventorch typecheck, targeted UI/app ESLint, and `git diff --check` pass.
+
+## Active work: Events service progress width
+
+- Reduce the service progress bar width in the `/events` table.
+
+## Outcome ✅
+
+- Reduced the service progress track to the compact token-backed `w-12` width.
+- Targeted ESLint and `git diff --check` pass.
+
+## Active work: Events table action overflow
+
+- Replace the clipped full-width event action inside the desktop table with a
+  compact accessible icon trigger.
+
+## Outcome ✅
+
+- Superseded: the action content was not the cause of table overflow.
+
+## Active work: Correct reusable table containment
+
+- Constrain the reusable table block itself to its parent width without relying
+  on cell-content changes.
+
+## Outcome ✅
+
+- Added `min-w-0` and `max-w-full` containment to the table primitive,
+  data-table root, bordered shell, and `/events` host.
+- Kept `table-fixed` for deterministic full-width layout and removed the
+  hand-authored percentage column workaround.
+- Restored the original labeled event action button.
+- Authenticated Chrome validation at `1155x650` reports
+  `documentWidth = bodyWidth = viewportWidth = 1155` with no overflow entries.
+- UI/Eventorch typechecks, targeted ESLint, and `git diff --check` pass.

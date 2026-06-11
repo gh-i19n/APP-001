@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import React, {
   createContext,
@@ -6,13 +6,14 @@ import React, {
   useContext,
   useEffect,
   useState,
-} from 'react';
+} from "react";
 
-import type { AppSession, SessionStatus, UseSessionReturn } from './types';
+import type { AppSession, SessionStatus, UseSessionReturn } from "./types";
+import { bffClient } from "@/lib/http/bff-client";
 
 const SessionContext = createContext<UseSessionReturn>({
   data: null,
-  status: 'loading',
+  status: "loading",
   refresh: async () => {},
 });
 
@@ -21,25 +22,27 @@ async function fetchToken(): Promise<{
   status: SessionStatus;
 }> {
   try {
-    const res = await fetch('/api/auth/token', { cache: 'no-store' });
-    if (!res.ok) return { data: null, status: 'unauthenticated' };
-    const json = await res.json();
+    const json = await bffClient.get<{
+      user: AppSession["user"];
+      accessToken: string;
+      expires: number;
+    }>("auth/token");
     return {
       data: {
         user: json.user,
         tokens: { accessToken: json.accessToken },
-        expires: json.expires,
+        expires: String(json.expires),
       },
-      status: 'authenticated',
+      status: "authenticated",
     };
   } catch {
-    return { data: null, status: 'unauthenticated' };
+    return { data: null, status: "unauthenticated" };
   }
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppSession | null>(null);
-  const [status, setStatus] = useState<SessionStatus>('loading');
+  const [status, setStatus] = useState<SessionStatus>("loading");
 
   const refresh = useCallback(async () => {
     const result = await fetchToken();
