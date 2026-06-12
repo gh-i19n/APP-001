@@ -81,6 +81,18 @@ public class PlanningIssue extends BaseEntity {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "resolution_mode", length = 16)
+    private ResolutionMode resolutionMode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "resolution_item_type", length = 32)
+    private ResolutionItemType resolutionItemType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gap_type", length = 16)
+    private GapType gapType;
+
     public enum PlanningIssueSeverity { LOW, MEDIUM, HIGH, CRITICAL }
 
     public enum PlanningIssueStatus {

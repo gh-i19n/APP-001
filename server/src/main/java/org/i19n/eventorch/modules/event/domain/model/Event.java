@@ -17,7 +17,7 @@ import org.i19n.eventorch.modules.event.domain.enums.PhaseStatus;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.domain.stateMachine.EventLifecycleStateMachine;
-import org.i19n.eventorch.shared.domain.TenantAwareEntity;
+import org.i19n.eventorch.shared.TenantAwareEntity;
 
 import java.math.BigDecimal;
 import java.time.Instant;

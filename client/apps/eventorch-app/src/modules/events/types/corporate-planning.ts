@@ -562,6 +562,9 @@ export interface PlanningIssue {
   readonly affectedObjectsJson: string | null;
   readonly readinessWeight: number;
   readonly resolutionStrategy: string;
+  readonly resolutionMode: string | null;
+  readonly resolutionItemType: string | null;
+  readonly gapType: string | null;
   readonly answerJson: string | null;
   readonly appliedPatchesJson: string | null;
   readonly resolvedBy: string | null;
@@ -596,7 +599,9 @@ export type PlanningIssueAnswerValueType =
   | "PHONE"
   | "URL"
   | "TEXT"
-  | "LONG_TEXT";
+  | "LONG_TEXT"
+  | "SINGLE_SELECT"
+  | "MULTI_SELECT";
 
 export type PlanningIssueAnswerControl =
   | "RADIO_GROUP"
@@ -616,6 +621,7 @@ export interface PlanPatch {
   readonly id: string;
   readonly eventId: string;
   readonly issueId: string;
+  readonly batchId: string | null;
   readonly operation: string;
   readonly targetType: string;
   readonly targetId: string | null;
@@ -971,4 +977,28 @@ export interface BriefIngestionResponse {
   readonly planId: string;
   readonly documentId: string;
   readonly versionNumber: number;
+}
+
+export interface PlanImpactPreviewResponse {
+  readonly previewId: string;
+  readonly preview: {
+    readonly serviceImpacts: readonly {
+      readonly serviceId: string;
+      readonly serviceName: string;
+      readonly serviceCategory: string;
+      readonly whatChanges: string;
+      readonly severity: "LOW" | "MEDIUM" | "HIGH";
+      readonly reEvaluationStrategy: string;
+      readonly costDelta: number | null;
+    }[];
+    readonly budgetDelta: {
+      readonly estimatedDelta: number;
+      readonly notes: string | null;
+    } | null;
+    readonly readinessDelta: {
+      readonly before: number;
+      readonly after: number;
+    } | null;
+    readonly blockingServiceIds: readonly string[];
+  };
 }

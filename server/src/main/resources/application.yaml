@@ -59,8 +59,16 @@ eventorch:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
   plan-agent:
     ai:
-      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER:deterministic}
+      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER}
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      base-url: ${OPENAI_BASE_URL}
+      model: ${OPENAI_MODEL}
     deepseek:
       api-key: ${DEEPSEEK_API_KEY}
-      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      base-url: ${DEEPSEEK_BASE_URL}
       model: ${DEEPSEEK_MODEL}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY}
+      base-url: ${ANTHROPIC_BASE_URL}
+      model: ${ANTHROPIC_MODEL}

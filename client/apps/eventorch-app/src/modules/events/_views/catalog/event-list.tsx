@@ -238,7 +238,9 @@ export function EventListView() {
                                 item.slug,
                               )}
                             >
-                              {item.name}
+                              {item.name && item.name !== "Drafting event\u2026"
+                                ? item.name
+                                : "Untitled event"}
                             </Link>
                             <div className="mt-1 text-xs text-ink-4">
                               {eventTypeLabel}
@@ -246,7 +248,11 @@ export function EventListView() {
                           </div>
                           <DeleteEventDialog
                             eventId={item.id}
-                            eventName={item.name ?? ""}
+                            eventName={
+                              item.name && item.name !== "Drafting event\u2026"
+                                ? item.name
+                                : "Untitled event"
+                            }
                             status={item.status ?? "PLANNING"}
                           />
                         </div>

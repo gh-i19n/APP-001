@@ -10,7 +10,7 @@ import org.i19n.eventorch.modules.provider.domain.enums.ProviderCategory;
 import org.i19n.eventorch.modules.provider.interfaces.dto.CreateProviderRequest;
 import org.i19n.eventorch.modules.provider.interfaces.dto.ProviderResponse;
 import org.i19n.eventorch.modules.provider.interfaces.dto.UpdateProviderRequest;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

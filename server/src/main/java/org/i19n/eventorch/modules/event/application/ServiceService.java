@@ -23,7 +23,7 @@ import org.i19n.eventorch.modules.invitation.application.ProviderInvitationServi
 import org.i19n.eventorch.modules.provider.application.exception.ProviderNotFoundException;
 import org.i19n.eventorch.modules.provider.domain.model.Provider;
 import org.i19n.eventorch.modules.provider.infrastructure.repository.ProviderRepository;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;

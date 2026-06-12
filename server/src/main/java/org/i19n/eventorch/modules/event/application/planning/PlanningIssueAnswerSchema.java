@@ -32,11 +32,15 @@ public record PlanningIssueAnswerSchema(
         PHONE,
         URL,
         TEXT,
-        LONG_TEXT
+        LONG_TEXT,
+        SINGLE_SELECT,
+        MULTI_SELECT
     }
 
     public enum Control {
         RADIO_GROUP,
+        SELECT,
+        MULTI_SELECT,
         NUMBER_INPUT,
         CURRENCY_INPUT,
         DATE_INPUT,

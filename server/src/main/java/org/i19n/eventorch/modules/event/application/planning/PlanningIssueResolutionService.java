@@ -2,8 +2,11 @@ package org.i19n.eventorch.modules.event.application.planning;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.application.extraction.EventProjectionService;
+import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanPatchRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResponse;
@@ -13,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +32,8 @@ public class PlanningIssueResolutionService {
     private final PlanningIssuePatchGenerator patchGenerator;
     private final PlanningIssuePatchApplier patchApplier;
     private final PlanningIssueAnswerSchemaFactory answerSchemaFactory;
+    private final EventRepository eventRepository;
+    private final List<ResolutionHandler> resolutionHandlers;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -71,13 +77,34 @@ public class PlanningIssueResolutionService {
             throw new IllegalArgumentException("Validation failed: " + String.join("; ", errors));
         }
 
-        List<PlanPatch> patches = patchGenerator.generatePatches(
-            eventId,
-            issueId,
-            issue.getResolutionStrategy(),
-            toPatchAnswer(answer),
-            issue.getAffectedObjectsJson()
-        );
+        List<PlanPatch> patches = new ArrayList<>();
+        ResolutionHandler.ResolutionExecutionResult handlerResult = null;
+
+        for (ResolutionHandler handler : resolutionHandlers) {
+            if (handler.supports(issue)) {
+                Event event = eventRepository.findById(eventId).orElse(null);
+                if (event != null) {
+                    handlerResult = handler.resolve(event, issue,
+                        new ResolutionHandler.ResolutionAnswer(answer.get("value")));
+                    if (!handlerResult.updatedFields().isEmpty()) {
+                        eventRepository.save(event);
+                        log.debug("ResolutionHandler updated event {}: {}", eventId,
+                            handlerResult.updatedFields());
+                    }
+                }
+                break;
+            }
+        }
+
+        if (handlerResult == null || handlerResult.updatedFields().isEmpty()) {
+            patches = patchGenerator.generatePatches(
+                eventId,
+                issueId,
+                issue.getResolutionStrategy(),
+                toPatchAnswer(answer),
+                issue.getAffectedObjectsJson()
+            );
+        }
 
         boolean allApplied = true;
         for (PlanPatch patch : patches) {

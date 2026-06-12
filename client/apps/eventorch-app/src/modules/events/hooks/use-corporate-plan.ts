@@ -816,3 +816,52 @@ export function useIssueEscalationStatus(eventId?: string, issueId?: string) {
     { enabled: !!eventId && !!issueId, staleTime: 30_000 },
   );
 }
+
+export function usePreviewEventImpactMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, vars: { changedFields: Record<string, unknown> }) =>
+      service.previewEventImpact(eventId!, vars.changedFields),
+  );
+}
+
+export function useApplyEventChangesMutation(eventId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (
+      service,
+      vars: { changedFields: Record<string, unknown>; previewId?: string },
+    ) =>
+      service.applyEventChanges(eventId!, vars.changedFields, vars.previewId),
+    {
+      onSuccess: () => {
+        if (eventId) {
+          void queryClient.invalidateQueries({
+            queryKey:
+              queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.planningIssues(eventId),
+          });
+        }
+      },
+    },
+  );
+}
+
+export function useRevertEventChangesMutation(eventId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, vars: { batchId: string }) =>
+      service.revertEventChanges(eventId!, vars.batchId),
+    {
+      onSuccess: () => {
+        if (eventId) {
+          void queryClient.invalidateQueries({
+            queryKey:
+              queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+          });
+        }
+      },
+    },
+  );
+}

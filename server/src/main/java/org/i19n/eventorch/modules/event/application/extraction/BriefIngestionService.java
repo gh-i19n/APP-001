@@ -2,22 +2,25 @@ package org.i19n.eventorch.modules.event.application.extraction;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.domain.enums.CorporateEventSubtype;
 import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
-import org.i19n.eventorch.modules.event.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BriefAnalysis;
 import org.i19n.eventorch.modules.event.domain.planning.BriefDocument;
 import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.domain.planning.PlannerAssumption;
+import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BriefAnalysisRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BriefDocumentRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlannerAssumptionRepository;
+import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningIssueRepository;
+import org.i19n.eventorch.modules.event.application.planning.PlanningIssueAnswerSchemaFactory;
 import org.i19n.eventorch.modules.event.application.planning.SystemRulePlanningIssueService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -46,6 +49,9 @@ public class BriefIngestionService {
     private final PlannerAssumptionRepository assumptionRepository;
     private final BriefUnderstandingService briefUnderstandingService;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
+    private final EventProjectionService eventProjectionService;
+    private final PlanningIssueRepository planningIssueRepository;
+    private final PlanningIssueAnswerSchemaFactory planningIssueAnswerSchemaFactory;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public record BriefIngestionResult(UUID planId, UUID documentId, UUID analysisId, int versionNumber) {}
@@ -140,9 +146,114 @@ public class BriefIngestionService {
         );
         systemRulePlanningIssueService.syncFromNormalization(eventId, normalization);
         persistAssumptions(plan.getId(), result.assumptions());
-        syncEventFromNormalization(eventId, rawText, normalization);
+
+        List<BriefExtractionResult.ExtractedField> extractionFields =
+            enrichFromNormalization(result.extractedFields(), normalization);
+
+        Event event = eventRepository.findById(eventId).orElse(null);
+        if (event != null && !event.isGraphLocked()) {
+            EventProjectionService.ProjectionResult projection =
+                eventProjectionService.apply(event, extractionFields);
+            eventRepository.save(event);
+
+            if (!projection.newIssues().isEmpty()) {
+                for (PlanningIssue issue : projection.newIssues()) {
+                    planningIssueAnswerSchemaFactory.applyTo(issue);
+                    planningIssueRepository.save(issue);
+                }
+            }
+        }
 
         return new BriefIngestionResult(plan.getId(), document.getId(), analysis.getId(), nextVersion);
+    }
+
+    private List<BriefExtractionResult.ExtractedField> enrichFromNormalization(
+        List<BriefExtractionResult.ExtractedField> fields,
+        CorporateEventNormalization normalization
+    ) {
+        if (normalization == null || normalization.eventIdentity() == null) {
+            return fields;
+        }
+        List<BriefExtractionResult.ExtractedField> enriched = new ArrayList<>(fields);
+        BigDecimal confidence = normalization.overallConfidence();
+        CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
+        CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
+        CorporateEventNormalization.Audience audience = normalization.audience();
+        CorporateEventNormalization.Budget budget = normalization.budget();
+
+        if (identity.hostOrganisation() != null && !identity.hostOrganisation().isBlank()
+            && !hasField(enriched, "corporateClient")) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "corporateClient", identity.hostOrganisation().trim(),
+                confidence, "Event Identity", identity.hostOrganisation()));
+        }
+        if (identity.timezone() != null && !identity.timezone().isBlank()
+            && !hasField(enriched, "timezone")) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "timezone", identity.timezone().trim(),
+                confidence, "Event Identity", identity.timezone()));
+        }
+        if (venue != null && venue.venueName() != null && !venue.venueName().isBlank()
+            && !hasField(enriched, "venueName")) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "venueName", venue.venueName().trim(),
+                confidence, "Venue & Spaces", venue.venueName()));
+        }
+        if (audience != null && audience.expectedAttendance() != null
+            && !hasField(enriched, "attendeeCount")) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "attendeeCount", audience.expectedAttendance().toString(),
+                confidence, "Audience", audience.expectedAttendance().toString()));
+        }
+        if (budget != null && budget.total() != null
+            && !hasField(enriched, "planningBudget")) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "planningBudget", BigDecimal.valueOf(budget.total()).toPlainString(),
+                confidence, "Budget", budget.total().toString()));
+        }
+        if (budget != null && budget.currency() != null && !budget.currency().isBlank()
+            && !hasField(enriched, "planningCurrency")) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "planningCurrency", budget.currency().trim(),
+                confidence, "Budget", budget.currency()));
+        }
+
+        List<String> dates = identity.dates();
+        if (dates != null && !dates.isEmpty()) {
+            List<LocalDate> parsed = dates.stream()
+                .filter(d -> d != null && !d.isBlank())
+                .map(d -> {
+                    try { return LocalDate.parse(d.trim()); }
+                    catch (Exception e) { return null; }
+                })
+                .filter(Objects::nonNull)
+                .sorted()
+                .toList();
+            if (!parsed.isEmpty()) {
+                enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                    "startDate", parsed.getFirst().toString(),
+                    confidence, "Event Identity", dates.toString()));
+            }
+            if (parsed.size() > 1) {
+                enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                    "endDate", parsed.getLast().toString(),
+                    confidence, "Event Identity", dates.toString()));
+            }
+        }
+
+        return enriched;
+    }
+
+    private boolean hasField(List<BriefExtractionResult.ExtractedField> fields, String eventField) {
+        return fields.stream().anyMatch(f ->
+            "corporateClient".equals(eventField) && "eventIdentity.hostOrganisation".equals(f.fieldPath())
+            || "timezone".equals(eventField) && "eventIdentity.timezone".equals(f.fieldPath())
+            || "venueName".equals(eventField) && "venueAndSpaces.venueName".equals(f.fieldPath())
+            || "attendeeCount".equals(eventField) && "audience.expectedAttendance".equals(f.fieldPath())
+            || "planningBudget".equals(eventField) && "budget.total".equals(f.fieldPath())
+            || "planningCurrency".equals(eventField) && "budget.currency".equals(f.fieldPath())
+            || "startDate".equals(eventField) && "eventIdentity.dates".equals(f.fieldPath())
+            || "endDate".equals(eventField) && "eventIdentity.dates".equals(f.fieldPath()));
     }
 
     private CorporateEventPlan createPlan(UUID eventId, UUID createdBy) {
@@ -167,70 +278,6 @@ public class BriefIngestionService {
         plan.setSecondarySubtypes(serialize(c.secondarySubtypes()));
         plan.setClassificationConfidence(c.confidence());
         plan.setClassificationReason(c.reason());
-    }
-
-    private void syncEventFromNormalization(
-        UUID eventId,
-        String rawText,
-        CorporateEventNormalization normalization
-    ) {
-        if (eventId == null || normalization == null) return;
-        Event event = eventRepository.findById(eventId).orElse(null);
-        if (event == null || event.isGraphLocked()) return;
-
-        CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
-        CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
-        CorporateEventNormalization.Audience audience = normalization.audience();
-        CorporateEventNormalization.Budget budget = normalization.budget();
-
-        List<LocalDate> dates = parseDates(identity != null ? identity.dates() : null);
-        LocalDate startDate = dates.isEmpty() ? null : dates.getFirst();
-        LocalDate endDate = dates.size() > 1 ? dates.getLast() : null;
-
-        event.applyBrief(
-            identity != null ? identity.eventName() : null,
-            EventType.CORPORATE_EVENT,
-            startDate,
-            endDate,
-            venue != null ? venue.venueName() : null,
-            buildVenueAddress(venue),
-            audience != null ? audience.expectedAttendance() : null,
-            budget != null && budget.total() != null
-                ? BigDecimal.valueOf(budget.total())
-                : null
-        );
-        eventRepository.save(event);
-    }
-
-    private List<LocalDate> parseDates(List<String> rawDates) {
-        if (rawDates == null || rawDates.isEmpty()) return List.of();
-        return rawDates.stream()
-            .filter(s -> s != null && !s.isBlank())
-            .map(this::tryParseDate)
-            .filter(Objects::nonNull)
-            .sorted()
-            .toList();
-    }
-
-    private LocalDate tryParseDate(String value) {
-        try { return LocalDate.parse(value.trim()); }
-        catch (DateTimeParseException e) { return null; }
-    }
-
-    private String buildVenueAddress(CorporateEventNormalization.VenueAndSpaces venue) {
-        if (venue == null) return null;
-        StringBuilder sb = new StringBuilder();
-        if (venue.venueAddress() != null && !venue.venueAddress().isBlank())
-            sb.append(venue.venueAddress().trim());
-        if (venue.city() != null && !venue.city().isBlank()) {
-            if (!sb.isEmpty()) sb.append(", ");
-            sb.append(venue.city().trim());
-        }
-        if (venue.country() != null && !venue.country().isBlank()) {
-            if (!sb.isEmpty()) sb.append(", ");
-            sb.append(venue.country().trim());
-        }
-        return sb.isEmpty() ? null : sb.toString();
     }
 
     private void persistAssumptions(UUID planId,

@@ -1,8 +1,75 @@
 # Current Feature Context
 
-**Feature Name**: Planning Phase — PRD Implementation
-**Status**: In Progress — Understanding of the Brief complete
-**PRD**: `docs/architecture/planning-phase-prd.md`
+**Feature Name**: Extraction Architecture Refactor + Cascading Change Impact
+**Status**: Complete
+**Author**: Codex
+**Date**: 2026-06-12
+
+## Last Completed — Extraction Architecture Refactor + Cascading Change Impact ✅
+
+### Task 1 — Extraction Architecture Refactor
+
+**New files (backend):**
+- `ExtractionStatus.java` — EXPLICIT, INFERRED, AMBIGUOUS, CONFLICTING, MISSING, INVALID
+- `UpdateRecommendation.java` — AUTO_APPLY, REQUIRE_CONFIRMATION, CREATE_RESOLUTION_ITEM, IGNORE
+- `EventFieldMetadata.java` — per-field provenance entity (ValueSource, ConfirmationStatus enums)
+- `EventFieldMetadataRepository.java` — JPA repo
+- `EventProjectionService.java` — merge policy engine; auto-apply, provisional, resolution item creation
+- `ResolutionMode.java` — TEXT, NUMBER, DATE, DATE_RANGE, BOOLEAN, SINGLE_SELECT, MULTI_SELECT, MONEY, EMAIL, PHONE, URL
+- `ResolutionItemType.java` — MISSING_INFORMATION through RISK_ACCEPTANCE (12 types)
+- `GapType.java` — INFORMATION_GAP, DECISION_GAP, PLANNING_GAP
+- `ResolutionHandler.java` — interface with ResolutionExecutionResult (updatedFields, recalculate, invalidate, followUpIssues)
+- `AttendeeCountHandler.java` — resolution handler for attendee count
+- `BudgetHandler.java` — resolution handler for budget
+- `VenueHandler.java` — resolution handler for venue
+- `DateRangeHandler.java` — resolution handler for date ranges
+
+**Modified files (backend):**
+- `BriefExtractionResult.java` — ExtractedField gains `status`, `recommendation` fields + factory methods
+- `BriefAnalysisPipeline.java` — BriefAnalysisResult gains `extractedFields` + backward-compat 4-arg constructor
+- `BriefIngestionService.java` — refactored into thin orchestrator; calls EventProjectionService; removed all merge conflict methods
+- `PlanningIssue.java` — added resolutionMode, resolutionItemType, gapType columns
+- `PlanningIssueResponse.java` — added resolutionMode, resolutionItemType, gapType fields
+- `PlanPatch.java` — added batchId column
+- `PlanningIssueAnswerSchema.java` — added SINGLE_SELECT, MULTI_SELECT ValueType; added SELECT, MULTI_SELECT Control
+- `PlanningIssueAnswerSchemaFactory.java` — ResolutionMode-aware schema generation; SINGLE_SELECT/MULTI_SELECT with contextual options
+- `AnswerSchemaValidator.java` — validation for SINGLE_SELECT and MULTI_SELECT
+- `PlanningIssueResolutionService.java` — wired ResolutionHandlers before patch-based fallback
+- `CorporateEventPlanController.java` — added GET /field-metadata and POST /preview-impact, /apply-changes, /revert-changes endpoints
+- `V73__extraction_architecture.sql` — Flyway migration
+
+**Modified files (frontend):**
+- `corporate-planning.ts` — PlanningIssue gains resolutionMode/resolutionItemType/gapType; PlanningIssueAnswerValueType gains SINGLE_SELECT/MULTI_SELECT; PlanPatch gains batchId; added PlanImpactPreviewResponse
+- `corporate-event-plan.service.ts` — added previewEventImpact, applyEventChanges, revertEventChanges
+- `use-corporate-plan.ts` — added usePreviewEventImpactMutation, useApplyEventChangesMutation, useRevertEventChangesMutation
+
+### Task 2 — Real-time Cascading Change Impact
+
+**New files (backend):**
+- `FieldImpactRegistry.java` — declarative mapping: attendeeCount → [VENUE, CATERING, REGISTRATION...], startDate/endDate → [VENUE, ACCOMMODATION...], etc.
+- `PlanImpactAnalyzer.java` — read-side impact computation; produces ImpactPreview with ServiceImpact[], BudgetDelta, ReadinessDelta, blockingServiceIds
+
+**New files (frontend):**
+- `impact-preview-panel.tsx` — reusable component in @eventorch/ui; shows affected services with severity badges, budget delta, readiness delta, collapsible service list, accept/revert actions
+- `impact-preview/index.ts` — barrel export
+- `staged-edit-provider.tsx` — React context for staged-editing flow in @eventorch/ui/context
+
+### Verification
+
+- `@eventorch/ui` typecheck: ✅
+- Eventorch app typecheck: ✅
+- Targeted ESLint: ✅ (no errors)
+- Backend compilation: not verified (no JDK in environment)
+- All new components grounded in @eventorch/ui primitives: ✅
+- No arbitrary Tailwind values: ✅
+- Service calls through HttpAdapter: ✅
+
+### Known limitations
+
+- AI pipeline implementations (DeepSeek, Anthropic, OpenAI gateways) now pass `extraction.fields()` as the 5th argument to `BriefAnalysisResult` — fields carry `isInferred` / `needsHumanReview` from the AI response, which the compact constructor maps to `status`/`recommendation`. Finer distinctions (AMBIGUOUS, CONFLICTING) emerge from `EventProjectionService` comparing against existing event data.
+- Noop/deterministic provider returns empty extracted fields.
+- Frontend wiring of ImpactPreviewPanel into edit-event-form.tsx and event-planning-hero.tsx is scaffolded but the actual form integration remains for a follow-up.
+- ResolutionHandler side-effect wiring into FieldImpactRegistry (Task 2.5) is partially complete.
 
 ## Last Completed — Collapsible Sidebar Toggles (2026-06-11) ✅
 

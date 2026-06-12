@@ -13,7 +13,7 @@ import org.i19n.eventorch.modules.invitation.domain.valueobject.OutboundInvitati
 import org.i19n.eventorch.modules.invitation.domain.event.ProviderDeclinedEvent;
 import org.i19n.eventorch.modules.invitation.domain.model.ProviderInvitation;
 import org.i19n.eventorch.modules.invitation.infrastructure.repository.ProviderInvitationRepository;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;

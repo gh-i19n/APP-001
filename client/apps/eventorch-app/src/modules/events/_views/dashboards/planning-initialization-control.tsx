@@ -27,7 +27,7 @@ export function PlanningInitializationControl({
         ? "Initializing..."
         : hasWorkspace
           ? "Regenerate plan"
-          : "Start planning"}
+          : "Generate workstream and services"}
     </Button>
   );
 }

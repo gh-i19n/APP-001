@@ -1,269 +1,239 @@
-{
-  "event": {
-    "id": "event-uuid",
-    "slug": "lumora-product-launch",
-    "eventCode": "EVT-001",
-    "name": "Lumora Product Launch",
-    "eventType": "CORPORATE_EVENT",
-    "corporateClient": "Lumora Technologies",
-    "leadPlannerId": "user-uuid",
-    "leadPlannerName": "Jane Planner",
-    "planningTeam": [],
-    "clientContacts": [],
-    "planningDeadline": "2026-08-15",
-    "planningCurrency": "USD",
-    "startDate": "2026-09-18",
-    "endDate": "2026-09-19",
-    "timezone": "Africa/Lagos",
-    "venueName": "Convention Centre",
-    "venueAddress": "Lagos, Nigeria",
-    "attendeeCount": 450
-  },
-  "plan": {
-    "id": "plan-uuid",
-    "eventId": "event-uuid",
-    "category": "CORPORATE_EVENT",
-    "primarySubtype": "PRODUCT_LAUNCH",
-    "secondarySubtypes": [
-      "PRESS_BRIEFING"
-    ],
-    "classificationConfidence": 0.96,
-    "classificationReason": "The event launches a new corporate product.",
-    "status": "DRAFT",
-    "eventSummary": "Launch event for Lumora's new product.",
-    "audienceProfile": "Executives, media, investors and prospective customers",
-    "planningBudget": 250000,
-    "planningReadinessScore": 75,
-    "coordinationReadinessScore": 40,
-    "executionReadinessScore": 20,
-    "approvedAt": null
-  },
-  "normalization": {
-    "eventIdentity": {
-      "eventName": "Lumora Product Launch",
-      "organizationName": "Lumora Technologies",
-      "dates": [
-        "2026-09-18",
-        "2026-09-19"
-      ],
-      "duration": "2 days",
-      "eventType": "CORPORATE_EVENT",
-      "timezone": "Africa/Lagos"
-    },
-    "objectives": {
-      "primaryObjective": "Launch the new product",
-      "successMeasures": [
-        "Generate 100 qualified leads",
-        "Secure 30 media mentions"
-      ]
-    },
-    "audience": {
-      "expectedAttendance": 450,
-      "profile": "Corporate decision makers",
-      "segments": [
-        "Executives",
-        "Media",
-        "Investors"
-      ]
-    }
-  },
-  "objectives": [
-    {
-      "id": "objective-uuid",
-      "title": "Generate qualified leads",
-      "description": "Capture at least 100 qualified leads",
-      "priority": "HIGH",
-      "status": "ACTIVE"
-    }
-  ],
-  "workstreams": [
-    {
-      "id": "workstream-uuid",
-      "planId": "plan-uuid",
-      "workstreamCode": "venue-and-space",
-      "name": "Venue & Space Planning",
-      "description": "Venue selection, layout and operational planning",
-      "ownerRole": "Venue Manager",
-      "priority": "HIGH",
-      "services": [
-        {
-          "id": "service-uuid",
-          "planId": "plan-uuid",
-          "serviceCode": "venue",
-          "serviceName": "Venue",
-          "category": "VENUE_AND_FACILITIES",
-          "status": "REQUIRED",
-          "requiredPhase": "PLANNING",
-          "priority": "HIGH",
-          "timing": "PRE_EVENT",
-          "workstreamId": "venue-and-space",
-          "description": "Source and contract the event venue",
-          "source": {
-            "type": "CATALOG"
-          },
-          "owner": {
-            "role": "Venue Manager",
-            "userId": null
-          },
-          "provider": {
-            "type": "EXTERNAL",
-            "providerId": null
-          },
-          "scope": {},
-          "requirements": [
-          ],
-          "deliverables": [
-          ],
-          "timingDetails": {},
-          "serviceDependencies": {
-            "dependsOn": []
-          },
-          "constraints": [
-          ],
-          "riskIds": [
-          ],
-          "budgetLineIds": [
-          ],
-          "programmeItemIds": [
-          ],
-          "missingFieldIds": [
-          ],
-          "coordinationRules": [
-          ],
-          "readiness": {},
-          "lifecycle": {},
-          "validationWarnings": [
-          ],
-          "riskIfMissing": "Event cannot proceed without a venue",
-          "suggestedOwnerRole": "Venue Manager",
-          "active": true
-        }
-      ]
-    }
-  ],
-  "dependencies": [
-    {
-      "id": "dependency-uuid",
-      "dependencyCode": "DEP-001",
-      "fromType": "SERVICE",
-      "fromId": "venue-service-uuid",
-      "toType": "SERVICE",
-      "toId": "catering-service-uuid",
-      "dependencyType": "FINISH_TO_START",
-      "isBlocking": true,
-      "critical": true,
-      "reason": "Venue must be confirmed before catering is contracted",
-      "phase": "PLANNING"
-    }
-  ],
-  "risks": [
-    {
-      "id": "risk-uuid",
-      "riskCode": "RISK-001",
-      "risk": "Venue unavailable on required dates",
-      "likelihood": "MEDIUM",
-      "impact": "HIGH",
-      "mitigation": "Hold a backup venue",
-      "linkedServiceIds": [
-        "venue-service-uuid"
-      ],
-      "phase": "PLANNING"
-    }
-  ],
-  "budgetStructure": {
-    "currency": "USD",
-    "totalBudget": 250000,
-    "contingencyPercentage": 10,
-    "lines": [
-      {
-        "id": "budget-line-uuid",
-        "category": "VENUE",
-        "description": "Venue hire",
-        "estimatedAmount": 50000,
-        "actualAmount": null
-      }
-    ]
-  },
-  "programmeStructure": {
-    "items": [
-      {
-        "id": "programme-item-uuid",
-        "title": "Product reveal",
-        "type": "SESSION",
-        "startTime": "2026-09-18T10:00:00",
-        "endTime": "2026-09-18T11:00:00",
-        "linkedServiceIds": [
-          "av-production-service-uuid"
-        ]
-      }
-    ]
-  },
-  "stakeholders": [
-    {
-      "id": "stakeholder-uuid",
-      "name": "Chief Marketing Officer",
-      "role": "Executive sponsor",
-      "organization": "Lumora Technologies",
-      "influence": "HIGH",
-      "interest": "HIGH"
-    }
-  ],
-  "communications": {
-    "audiences": [],
-    "channels": [],
-    "messages": [],
-    "schedule": []
-  },
-  "sustainability": {
-    "objectives": [],
-    "requirements": [],
-    "reportingCommitments": []
-  },
-  "missingFields": [
-    {
-      "id": "missing-field-uuid",
-      "fieldPath": "venue.address",
-      "label": "Venue address",
-      "severity": "HIGH",
-      "status": "OPEN",
-      "resolvedValue": null
-    }
-  ],
-  "planningIssues": [
-    {
-      "id": "issue-uuid",
-      "issueCode": "ISSUE-001",
-      "title": "Venue capacity not confirmed",
-      "status": "OPEN",
-      "severity": "HIGH",
-      "answerSchema": {},
-      "resolution": null
-    }
-  ],
-  "readiness": {
-    "planning": {
-      "score": 75,
-      "status": "READY_WITH_MINOR_GAPS",
-      "missingCriticalFields": []
-    },
-    "coordination": {
-      "score": 40,
-      "status": "PARTIALLY_READY",
-      "missingCriticalFields": []
-    },
-    "execution": {
-      "score": 20,
-      "status": "NOT_READY",
-      "missingCriticalFields": []
-    }
-  },
-  "bigIdea": {
-    "status": "DRAFT",
-    "concept": {},
-    "audienceTransformation": {},
-    "experiencePrinciples": [
-    ],
-    "visualDirection": {},
-    "applicationGuide": {}
-  }
-}
+////Task 1 — Extraction Architecture Refactor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     LSPs are disabled
+////
+////You are working on Eventorch, a Java Spring Boot / React Next.js corporate
+////event planning platform. Refactor the current "Understanding of the Brief"
+////(UOB) pipeline to match the following target architecture.
+////
+////BACKGROUND
+////
+////The current `BriefIngestionService` directly mutates the Event entity from AI
+////extraction output. The AI produces a `CorporateEventNormalization` (typed
+////domain model) but there is no field-level evidence, no deterministic projection
+////service, and no per-field provenance. Resolution items are open-ended questions
+////with auto-generated schemas rather than typed items with predefined modes,
+////options, and consequences.
+////
+////TARGET ARCHITECTURE
+////
+////1. FIELD-LEVEL EXTRACTION RESULT
+////- `BriefExtractionResult` already exists with `ExtractedField` records
+////(fieldPath, value, confidence, sourceSection, sourceText, isInferred,
+////needsHumanReview, phaseRequirement, question).
+////- Add `ExtractionStatus` enum: EXPLICIT, INFERRED, AMBIGUOUS, CONFLICTING,
+////MISSING, INVALID.
+////- Add `UpdateRecommendation` enum: AUTO_APPLY, REQUIRE_CONFIRMATION,
+////CREATE_RESOLUTION_ITEM, IGNORE.
+////- Add both fields to `ExtractedField`.
+////- The AI pipeline (`BriefAnalysisPipeline.analyze()`) must return
+////`ExtractedField[]` with populated status/recommendation fields, not just
+////`CorporateEventNormalization`.
+////
+////2. EVENT PROJECTION SERVICE (new)
+////- Create `EventProjectionService` with a single method:
+////`ProjectionResult apply(Event event, List<ExtractedField> fields)`
+////- It owns the merge policy:
+////| Extraction condition      | Event field condition    | Action                          |
+////| Explicit and valid        | Empty                    | Auto-apply                      |
+////| Explicit and valid        | Same value               | No action                       |
+////| Explicit and valid        | Different existing value | Create conflict resolution      |
+////| Inferred, high confidence | Empty, low-risk field    | Apply as provisional            |
+////| Inferred                  | Critical field           | Require confirmation            |
+////| Ambiguous                 | Any                      | Create resolution item          |
+////| Missing                   | Required field           | Create missing-information item |
+////| Invalid                   | Any                      | Create correction item          |
+////- Move ALL merge/conflict logic out of `BriefIngestionService` private
+////methods (`syncEventFromNormalization`, `resolveStringConflict`,
+////`resolveDateConflict`, etc.) into this service.
+////- `BriefIngestionService` becomes a thin orchestrator: receive brief →
+////call AI → pass extraction to projection service → save results.
+////
+////3. FIELD PROVENANCE (new)
+////- Create `EventFieldMetadata` entity with: id, eventId, fieldPath, source
+////(ValueSource enum: BRIEF_EXPLICIT, AI_INFERENCE, PLANNER_INPUT,
+////CLIENT_INPUT, SYSTEM_DERIVED, IMPORTED), confirmationStatus
+////(ConfirmationStatus enum: CONFIRMED, PROVISIONAL, REQUIRES_CONFIRMATION,
+////DISPUTED), confidence (BigDecimal), sourceBriefId, sourceEvidence,
+////updatedBy, updatedAt.
+////- Populate from `ProjectionResult` after projection.
+////- Expose via GET endpoint alongside Event data so the frontend can show
+////confidence badges and source labels on event fields.
+////
+////4. STRUCTURED RESOLUTION ITEMS
+////- Add `ResolutionMode` enum to `PlanningIssue`: TEXT, NUMBER, DATE,
+////DATE_RANGE, BOOLEAN, SINGLE_SELECT, MULTI_SELECT, MONEY, etc.
+////- Add `ResolutionItemType` enum: MISSING_INFORMATION, AMBIGUOUS_INFORMATION,
+////CONFLICTING_INFORMATION, INVALID_INFORMATION, CLIENT_DECISION,
+////PLANNER_DECISION, APPROVAL_REQUIRED, SERVICE_REQUIREMENT, SCOPE_CHANGE,
+////BUDGET_DECISION, FEASIBILITY_CHECK, RISK_ACCEPTANCE.
+////- Add `gapType` enum to `PlanningIssue`: INFORMATION_GAP, DECISION_GAP,
+////PLANNING_GAP.
+////- Extend `PlanningIssueAnswerSchemaFactory` to produce `SINGLE_SELECT`
+////and `MULTI_SELECT` schemas with explicit option lists (not just
+////keyword-heuristic guessing for text types).
+////- Populate `affectedObjectsJson` at issue creation time (currently only
+////done at patch generation).
+////
+////5. RESOLUTION HANDLERS (new)
+////- Create `ResolutionHandler` interface:
+////`boolean supports(PlanningIssue issue)`
+////`ResolutionExecutionResult resolve(Event event, PlanningIssue issue, ResolutionAnswer answer)`
+////- `ResolutionExecutionResult` contains: updatedFields[], recalculate[],
+////invalidate[], followUpIssues[].
+////- Create initial handlers: AttendeeCountHandler, BudgetHandler,
+////VenueHandler, DateRangeHandler.
+////- Each handler declares what it updates and what downstream recalculations
+////are needed.
+////- Wire into `PlanningIssueResolutionService.resolveIssue()` as an
+////alternative to the existing `PlanPatch` string-keyed strategy. Keep
+////existing patches working.
+////
+////6. API EXTENSIONS
+////- `GET /api/v1/events/{eventId}/field-metadata` — per-field provenance
+////- Extend extraction endpoint to return fields array with status + recommendation
+////- Add `resolutionMode` and `gapType` to `PlanningIssueResponse`
+////
+////CONSTRAINTS
+////- Java 21, Spring Boot 4, Jackson 3 (`tools.jackson.databind.json.JsonMapper`).
+////Never use `com.fasterxml.jackson`.
+////- `@TransactionalEventListener` methods require
+////`@Transactional(propagation = REQUIRES_NEW)`.
+////- Never edit an applied Flyway migration — add new versioned migrations.
+////- All new frontend components must use `@eventorch/ui` primitives, accept
+////props, and be reusable. No raw Tailwind values.
+////- Service calls go through `HttpAdapter`-backed service wrappers.
+////
+////KEY FILES TO REFERENCE
+////- server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/BriefIngestionService.java
+////- server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/model/BriefExtractionResult.java
+////- server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/model/CorporateEventNormalization.java
+////- server/src/main/java/org/i19n/eventorch/modules/event/domain/planning/PlanningIssue.java
+////- server/src/main/java/org/i19n/eventorch/modules/event/application/planning/PlanningIssueResolutionService.java
+////- server/src/main/java/org/i19n/eventorch/modules/event/application/planning/PlanningIssueAnswerSchema.java
+////- server/src/main/java/org/i19n/eventorch/modules/event/domain/model/Event.java
+////- client/apps/eventorch-app/src/modules/events/_views/planning/resolution-item-card.tsx
+////
+////Start with the backend models and services. Do not touch the frontend until
+////all backend pieces compile and the existing test suite passes.
+//
+//
+//• chrome-devtools Connected
+//Task 2 — Real-time Cascading Change Impact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    • playwright Connected
+//
+//You are working on Eventorch, a Java Spring Boot / React Next.js corporate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    LSP
+//event planning platform. Implement a system where a planner editing an event                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  LSPs are disabled
+//detail (e.g., attendee count, budget, dates) triggers a preview of cascading
+//downstream effects on the plan, with accept/revert capability.
+//
+//PREREQUISITE: Task 1 (Extraction Architecture Refactor) must be complete.
+//The `EventProjectionService`, `EventFieldMetadata`, `ResolutionHandler`
+//interface, and structured resolution items from that task are the foundation
+//for this one.
+//
+//TARGET BEHAVIOR
+//
+//1. Planner changes an event field (attendeeCount: 500 → 800)
+//2. System detects the change, identifies affected services
+//3. System computes what WOULD change (capacity, catering, budget, registration)
+//4. Planner sees a diff panel: "4 services would be affected"
+//5. Planner accepts → changes apply atomically → snapshot refreshes
+//6. Planner rejects → all discarded, event field reverts to previous value
+//
+//IMPLEMENTATION
+//
+//1. FIELD-TO-SERVICE IMPACT REGISTRY (new)
+//- Create `FieldImpactRegistry` — a declarative mapping from event field
+//paths to affected service categories:
+//attendeeCount → [VENUE, CATERING, REGISTRATION, SECURITY, ACCOMMODATION, TRANSPORT]
+//startDate/endDate → [VENUE, ACCOMMODATION, TRANSPORT, PROGRAMME]
+//planningBudget → [ALL services with budget implications]
+//venueName → [VENUE, CATERING, BRANDING]
+//- Each mapping includes a "re-evaluation strategy": recalculate capacity,
+//recalculate servings, recalculate cost, flag for review, etc.
+//- Extend the `ENTRY_CONDITIONS` map in `CorporateEventCatalog` from 6
+//binary conditions to parameterized ones (e.g., CAPACITY(n), BUDGET_RANGE).
+//- Build a reverse index: given any field path, return the services that
+//have conditions on it.
+//
+//2. PLAN IMPACT ANALYZER (new)
+//- Create `PlanImpactAnalyzer`:
+//`ImpactPreview analyze(Event event, Map<String, Object> changedFields)`
+//- Returns `ImpactPreview` containing:
+//- `List<ServiceImpact>` — per-service: serviceId, serviceName, what changes
+//(capacity 500→800, servings 500→800, etc.), severity (LOW/MEDIUM/HIGH)
+//- `BudgetDelta` — estimated cost impact
+//- `ReadinessDelta` — before/after readiness scores
+//- `BlockingIssues` — any services that would become blocked
+//- Uses `FieldImpactRegistry` for field→service mapping, then scans each
+//affected service's requirements against the new values.
+//- Reads current plan state from the existing `PlanningDashboardSnapshotService`
+//(this is the "before" state).
+//- Does NOT mutate anything — purely read-side computation.
+//
+//3. PREVIEW ENDPOINT
+//- `POST /api/v1/events/{eventId}/preview-impact`
+//Request body: `{ "changedFields": { "attendeeCount": 800 } }`
+//Response: `ImpactPreview` JSON
+//- This is called BEFORE the actual mutation — the frontend shows the
+//preview and the planner decides.
+//
+//4. ACCEPT ENDPOINT
+//- `POST /api/v1/events/{eventId}/apply-changes`
+//Request body: `{ "changedFields": { "attendeeCount": 800 }, "previewId": "..." }`
+//- Applies the event field changes AND all cascading service updates in one
+//`@Transactional` boundary.
+//- Records audit entries via `PlanPatch` with shared `batchId`.
+//- Returns the new `PlanningDashboardSnapshot` showing the updated state.
+//
+//5. REVERT ENDPOINT
+//- `POST /api/v1/events/{eventId}/revert-changes`
+//Request body: `{ "batchId": "..." }`
+//- Reverts all patches with that batchId by setting status to REJECTED
+//and restoring previous values.
+//- Returns the original snapshot.
+//
+//6. FRONTEND — IMPACT PREVIEW PANEL (new)
+//- Create reusable `ImpactPreviewPanel` component in `@eventorch/ui`:
+//- Shows header: "This change affects X services"
+//- Lists each affected service with: name, severity badge, what changes
+//- Shows budget delta (red/green)
+//- Shows readiness delta (before → after)
+//- Create `StagedEditProvider` context component:
+//- Snapshot the event field value before editing
+//- On change, call `preview-impact` endpoint
+//- Show `ImpactPreviewPanel` below the field
+//- "Accept changes" / "Revert" buttons
+//- Wire into the event edit form (`edit-event-form.tsx`) and the event
+//planning hero fields that allow inline editing.
+//- Follow existing patterns: `react-hook-form` + `zod`, `useMutation` hooks
+//via `HttpAdapter`, all components from `@eventorch/ui`.
+//
+//7. EXTEND ResolutionHandler SIDE EFFECTS
+//- Each `ResolutionHandler.resolve()` already returns
+//`ResolutionExecutionResult` with `recalculate[]` and `invalidate[]`
+//fields (from Task 1).
+//- Wire the `recalculate[]` entries into the `FieldImpactRegistry` so
+//resolving an issue also triggers the same impact analysis and cascading
+//update flow.
+//
+//CONSTRAINTS
+//- Same stack constraints as Task 1.
+//- Do NOT use `deleteByPlanId` + `saveAll` for incremental updates — that
+//pattern destroys all planner edits. Use targeted updates.
+//- The existing `PlanningDashboardSnapshotService` is the "before" state
+//source. Do not replace it.
+//- `PlanPatch` already has `REJECTED` status and `batchId` — use these,
+//don't create a new audit table.
+//- All new frontend components in `@eventorch/ui` must be reusable and
+//prop-driven. ImpactPreviewPanel should work with any entity that has
+//downstream effects, not just events.
+//
+//KEY FILES
+//- server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/catalog/CorporateEventCatalog.java (ENTRY_CONDITIONS)
+//- server/src/main/java/org/i19n/eventorch/modules/event/application/extraction/DependencyGraphValidator.java
+//- server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningDashboardSnapshotService.java
+//- server/src/main/java/org/i19n/eventorch/modules/event/domain/planning/PlanPatch.java
+//- client/apps/eventorch-app/src/modules/events/_views/dashboards/edit-event-form.tsx
+//- client/apps/eventorch-app/src/modules/events/_views/dashboards/event-planning-hero.tsx
+//
+//Start with the backend: FieldImpactRegistry → PlanImpactAnalyzer → endpoints.
+//Then frontend: ImpactPreviewPanel → StagedEditProvider → wiring into forms.

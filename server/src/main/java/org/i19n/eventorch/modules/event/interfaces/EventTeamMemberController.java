@@ -7,7 +7,7 @@ import org.i19n.eventorch.modules.event.application.EventTeamMemberService;
 import org.i19n.eventorch.modules.event.interfaces.dto.AddTeamMemberRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.EventTeamMemberResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateTeamMemberRequest;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

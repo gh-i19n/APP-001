@@ -2,10 +2,12 @@ package org.i19n.eventorch.modules.event.application.planning;
 
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.domain.planning.ResolutionMode;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,9 +24,19 @@ public class PlanningIssueAnswerSchemaFactory {
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public PlanningIssueAnswerSchema create(String question, String expectedAnswerType) {
+        return create(question, expectedAnswerType, null);
+    }
+
+    public PlanningIssueAnswerSchema create(
+        String question,
+        String expectedAnswerType,
+        ResolutionMode resolutionMode
+    ) {
         String normalizedQuestion = normalize(question);
         PlanningIssueAnswerSchema.ValueType valueType =
-            classify(normalizedQuestion, expectedAnswerType);
+            classify(normalizedQuestion, expectedAnswerType, resolutionMode);
+
+        List<PlanningIssueAnswerSchema.Option> options = optionsFor(valueType, question, resolutionMode);
 
         return new PlanningIssueAnswerSchema(
             1,
@@ -35,7 +47,7 @@ public class PlanningIssueAnswerSchemaFactory {
                 controlFor(valueType),
                 true,
                 placeholderFor(valueType),
-                optionsFor(valueType),
+                options,
                 constraintsFor(valueType)
             )
         );
@@ -52,7 +64,8 @@ public class PlanningIssueAnswerSchemaFactory {
 
     private boolean applyTo(PlanningIssue issue, boolean trustExpectedAnswerType) {
         String expectedAnswerType = trustExpectedAnswerType ? issue.getExpectedAnswerType() : null;
-        PlanningIssueAnswerSchema schema = create(issue.getQuestion(), expectedAnswerType);
+        ResolutionMode resolutionMode = issue.getResolutionMode();
+        PlanningIssueAnswerSchema schema = create(issue.getQuestion(), expectedAnswerType, resolutionMode);
         String schemaJson = writeJson(schema);
         expectedAnswerType = schema.field().valueType().name();
         boolean changed = !schemaJson.equals(issue.getAnswerSchemaJson())
@@ -78,8 +91,40 @@ public class PlanningIssueAnswerSchemaFactory {
         String question,
         String expectedAnswerType
     ) {
+        return classify(question, expectedAnswerType, null);
+    }
+
+    private PlanningIssueAnswerSchema.ValueType classify(
+        String question,
+        String expectedAnswerType,
+        ResolutionMode resolutionMode
+    ) {
         PlanningIssueAnswerSchema.ValueType explicit = explicitType(expectedAnswerType);
         if (explicit != null) return explicit;
+
+        if (resolutionMode != null) {
+            return switch (resolutionMode) {
+                case SINGLE_SELECT -> PlanningIssueAnswerSchema.ValueType.SINGLE_SELECT;
+                case MULTI_SELECT -> PlanningIssueAnswerSchema.ValueType.MULTI_SELECT;
+                case BOOLEAN -> PlanningIssueAnswerSchema.ValueType.BOOLEAN;
+                case NUMBER -> PlanningIssueAnswerSchema.ValueType.INTEGER;
+                case MONEY -> PlanningIssueAnswerSchema.ValueType.MONEY;
+                case DATE, DATE_RANGE -> PlanningIssueAnswerSchema.ValueType.DATE;
+                case EMAIL -> PlanningIssueAnswerSchema.ValueType.EMAIL;
+                case PHONE -> PlanningIssueAnswerSchema.ValueType.PHONE;
+                case URL -> PlanningIssueAnswerSchema.ValueType.URL;
+                case TEXT -> PlanningIssueAnswerSchema.ValueType.TEXT;
+            };
+        }
+
+        if (containsAny(question, "which of the following", "select one", "choose one",
+            "pick one", "which option")) {
+            return PlanningIssueAnswerSchema.ValueType.SINGLE_SELECT;
+        }
+        if (containsAny(question, "select all", "choose all", "which of these",
+            "select multiple", "check all")) {
+            return PlanningIssueAnswerSchema.ValueType.MULTI_SELECT;
+        }
 
         if (BOOLEAN_QUESTION.matcher(question).find()
             || endsWithAny(question, " required", " needed", " applicable", " approved",
@@ -133,6 +178,8 @@ public class PlanningIssueAnswerSchemaFactory {
             case "URL" -> PlanningIssueAnswerSchema.ValueType.URL;
             case "TEXT", "SHORT_TEXT" -> PlanningIssueAnswerSchema.ValueType.TEXT;
             case "LONG_TEXT", "FREE_TEXT" -> PlanningIssueAnswerSchema.ValueType.LONG_TEXT;
+            case "SINGLE_SELECT" -> PlanningIssueAnswerSchema.ValueType.SINGLE_SELECT;
+            case "MULTI_SELECT" -> PlanningIssueAnswerSchema.ValueType.MULTI_SELECT;
             default -> null;
         };
     }
@@ -142,6 +189,8 @@ public class PlanningIssueAnswerSchemaFactory {
     ) {
         return switch (valueType) {
             case BOOLEAN -> PlanningIssueAnswerSchema.Control.RADIO_GROUP;
+            case SINGLE_SELECT -> PlanningIssueAnswerSchema.Control.SELECT;
+            case MULTI_SELECT -> PlanningIssueAnswerSchema.Control.MULTI_SELECT;
             case INTEGER -> PlanningIssueAnswerSchema.Control.NUMBER_INPUT;
             case MONEY -> PlanningIssueAnswerSchema.Control.CURRENCY_INPUT;
             case DATE -> PlanningIssueAnswerSchema.Control.DATE_INPUT;
@@ -163,6 +212,8 @@ public class PlanningIssueAnswerSchemaFactory {
             case URL -> "Enter URL";
             case TEXT -> "Enter answer";
             case LONG_TEXT -> "Enter details";
+            case SINGLE_SELECT -> "Select an option";
+            case MULTI_SELECT -> "Select options";
             case BOOLEAN -> "";
         };
     }
@@ -170,11 +221,55 @@ public class PlanningIssueAnswerSchemaFactory {
     private List<PlanningIssueAnswerSchema.Option> optionsFor(
         PlanningIssueAnswerSchema.ValueType valueType
     ) {
-        if (valueType != PlanningIssueAnswerSchema.ValueType.BOOLEAN) return List.of();
-        return List.of(
-            new PlanningIssueAnswerSchema.Option(true, "Yes"),
-            new PlanningIssueAnswerSchema.Option(false, "No")
-        );
+        return optionsFor(valueType, null, null);
+    }
+
+    private List<PlanningIssueAnswerSchema.Option> optionsFor(
+        PlanningIssueAnswerSchema.ValueType valueType,
+        String question,
+        ResolutionMode resolutionMode
+    ) {
+        if (valueType == PlanningIssueAnswerSchema.ValueType.BOOLEAN) {
+            return List.of(
+                new PlanningIssueAnswerSchema.Option(true, "Yes"),
+                new PlanningIssueAnswerSchema.Option(false, "No")
+            );
+        }
+        if (valueType == PlanningIssueAnswerSchema.ValueType.SINGLE_SELECT
+            || valueType == PlanningIssueAnswerSchema.ValueType.MULTI_SELECT) {
+            return generateContextualOptions(question);
+        }
+        return List.of();
+    }
+
+    private List<PlanningIssueAnswerSchema.Option> generateContextualOptions(String question) {
+        if (question == null) return List.of();
+        List<PlanningIssueAnswerSchema.Option> options = new ArrayList<>();
+
+        if (containsAny(question, "venue type", "venue category", "type of venue",
+            "kind of venue")) {
+            options.add(new PlanningIssueAnswerSchema.Option("conference_center", "Conference Center"));
+            options.add(new PlanningIssueAnswerSchema.Option("hotel", "Hotel"));
+            options.add(new PlanningIssueAnswerSchema.Option("outdoor", "Outdoor Venue"));
+            options.add(new PlanningIssueAnswerSchema.Option("stadium", "Stadium/Arena"));
+            options.add(new PlanningIssueAnswerSchema.Option("office", "Office/Campus"));
+            options.add(new PlanningIssueAnswerSchema.Option("virtual", "Virtual/Hybrid"));
+        } else if (containsAny(question, "catering", "food", "meal", "dining")) {
+            options.add(new PlanningIssueAnswerSchema.Option("buffet", "Buffet"));
+            options.add(new PlanningIssueAnswerSchema.Option("plated", "Plated Dinner"));
+            options.add(new PlanningIssueAnswerSchema.Option("cocktail", "Cocktail Reception"));
+            options.add(new PlanningIssueAnswerSchema.Option("family_style", "Family Style"));
+            options.add(new PlanningIssueAnswerSchema.Option("boxed", "Boxed/Pre-packaged"));
+        } else if (containsAny(question, "format", "setup", "layout", "style")) {
+            options.add(new PlanningIssueAnswerSchema.Option("theatre", "Theatre Style"));
+            options.add(new PlanningIssueAnswerSchema.Option("classroom", "Classroom Style"));
+            options.add(new PlanningIssueAnswerSchema.Option("banquet", "Banquet/Rounds"));
+            options.add(new PlanningIssueAnswerSchema.Option("reception", "Reception/Cocktail"));
+            options.add(new PlanningIssueAnswerSchema.Option("boardroom", "Boardroom"));
+            options.add(new PlanningIssueAnswerSchema.Option("u_shape", "U-Shape"));
+        }
+
+        return options;
     }
 
     private Map<String, Object> constraintsFor(

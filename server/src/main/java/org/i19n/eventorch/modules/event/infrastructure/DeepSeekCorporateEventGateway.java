@@ -78,7 +78,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             classification,
             normalization,
             assumptions,
-            clarificationQuestions
+            clarificationQuestions,
+            extraction.fields()
         );
     }
 
@@ -358,17 +359,18 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
 
     private static final int MAX_CONTINUATIONS = 3;
     private static final String CONTINUE_INSTRUCTION =
-        "Your previous JSON response was truncated. Continue the JSON from exactly where "
-        + "you stopped. CRITICAL FORMATTING RULES:\n"
-        + "1. Output raw JSON characters only. NO markdown. NO code fences (no backticks, "
-        + "no ```json, no ```).\n"
-        + "2. NO preamble, NO explanation, NO 'Here is the continuation:'.\n"
-        + "3. Your first character MUST be the next valid JSON character following your "
-        + "previous output (e.g. a comma, a quote, a closing brace, or a continuation of "
-        + "an unfinished string).\n"
-        + "4. Do NOT repeat any prior content.\n"
-        + "5. The concatenation of your previous output and this continuation must parse "
-        + "as a single valid JSON object.";
+        """
+            Your previous JSON response was truncated. Continue the JSON from exactly where \
+            you stopped. CRITICAL FORMATTING RULES:
+            1. Output raw JSON characters only. NO markdown. NO code fences (no backticks, \
+            no ```json, no ```).
+            2. NO preamble, NO explanation, NO 'Here is the continuation:'.
+            3. Your first character MUST be the next valid JSON character following your \
+            previous output (e.g. a comma, a quote, a closing brace, or a continuation of \
+            an unfinished string).
+            4. Do NOT repeat any prior content.
+            5. The concatenation of your previous output and this continuation must parse \
+            as a single valid JSON object.""";
 
     private String sendRequest(String userContent, String systemPrompt,
                                double temperature, int maxTokens)
@@ -378,12 +380,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         messages.add(new DeepSeekMessage("user", userContent));
 
         StringBuilder aggregated = new StringBuilder();
-        for (int attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
+        for (int attempt = 0; true; attempt++) {
             ResponseFormat responseFormat = attempt == 0
                 ? new ResponseFormat("json_object") : null;
             DeepSeekResponse response = postChat(messages, temperature, maxTokens, responseFormat);
             if (response == null) {
-                return aggregated.length() == 0 ? null : aggregated.toString();
+                return aggregated.isEmpty() ? null : aggregated.toString();
             }
             String chunk = response.firstContent();
             if (chunk != null) {
@@ -404,7 +406,6 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             messages.add(new DeepSeekMessage("assistant", chunk == null ? "" : chunk));
             messages.add(new DeepSeekMessage("user", CONTINUE_INSTRUCTION));
         }
-        return aggregated.toString();
     }
 
     /**

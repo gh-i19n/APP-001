@@ -13,7 +13,7 @@ import org.i19n.eventorch.modules.event.domain.enums.ServiceTiming;
 import org.i19n.eventorch.modules.event.domain.exception.CannotAcceptWithoutProviderException;
 import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.domain.stateMachine.ServiceStatusStateMachine;
-import org.i19n.eventorch.shared.domain.TenantAwareEntity;
+import org.i19n.eventorch.shared.TenantAwareEntity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

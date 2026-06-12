@@ -8,7 +8,7 @@ import org.i19n.eventorch.modules.event.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.domain.enums.TeamMemberLayer;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventTeamMemberRepository;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

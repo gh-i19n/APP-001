@@ -4,7 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.interfaces.dto.BriefUnderstandingDecisionRequest;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

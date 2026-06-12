@@ -15,8 +15,8 @@ import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationSt
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResolutionResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.ResolveIssueRequest;
-import org.i19n.eventorch.shared.dto.ApiResponse;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -17,7 +17,7 @@ import org.i19n.eventorch.modules.event.infrastructure.repository.BlueprintRevie
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.EventSpecification;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.i19n.eventorch.shared.dto.SortParser;
 import org.springframework.data.domain.PageRequest;

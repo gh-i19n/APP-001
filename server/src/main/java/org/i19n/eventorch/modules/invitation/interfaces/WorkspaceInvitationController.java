@@ -13,10 +13,9 @@ import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationRespon
 import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.organization.domain.model.User;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
-import org.i19n.eventorch.shared.dto.ApiResponse;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;

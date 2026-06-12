@@ -1,6 +1,9 @@
 package org.i19n.eventorch.modules.event.interfaces.dto;
 
+import org.i19n.eventorch.modules.event.domain.planning.GapType;
 import org.i19n.eventorch.modules.event.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.domain.planning.ResolutionItemType;
+import org.i19n.eventorch.modules.event.domain.planning.ResolutionMode;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +22,9 @@ public record PlanningIssueResponse(
     String affectedObjectsJson,
     int readinessWeight,
     String resolutionStrategy,
+    String resolutionMode,
+    String resolutionItemType,
+    String gapType,
     String answerJson,
     String appliedPatchesJson,
     String resolvedBy,
@@ -38,6 +44,9 @@ public record PlanningIssueResponse(
         boolean overdue = issue.getDueDate() != null
             && isOpen
             && issue.getDueDate().isBefore(LocalDate.now());
+        ResolutionMode mode = issue.getResolutionMode();
+        ResolutionItemType itemType = issue.getResolutionItemType();
+        GapType gap = issue.getGapType();
         return new PlanningIssueResponse(
             issue.getId(), issue.getEventId(),
             issue.getQuestion(), issue.getReason(),
@@ -46,6 +55,9 @@ public record PlanningIssueResponse(
             issue.getExpectedAnswerType(),
             issue.getAnswerSchemaJson(), issue.getAffectedObjectsJson(),
             issue.getReadinessWeight(), issue.getResolutionStrategy(),
+            mode != null ? mode.name() : null,
+            itemType != null ? itemType.name() : null,
+            gap != null ? gap.name() : null,
             issue.getAnswerJson(), issue.getAppliedPatchesJson(),
             issue.getResolvedBy(), issue.getResolvedAt(),
             issue.getAssignedTo(), issue.getAssignedBy(), issue.getAssignedAt(),

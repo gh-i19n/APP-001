@@ -47,6 +47,12 @@ public class AnswerSchemaValidator {
                 case "BOOLEAN" -> {
                     if (!(value instanceof Boolean)) errors.add("'" + key + "' must be a boolean.");
                 }
+                case "SINGLE_SELECT" -> {
+                    if (!(value instanceof String)) errors.add("'" + key + "' must be a string option value.");
+                }
+                case "MULTI_SELECT" -> {
+                    if (!(value instanceof List<?>)) errors.add("'" + key + "' must be an array of option values.");
+                }
                 case "INTEGER" -> validateInteger(key, value, field, errors);
                 case "NUMBER", "MONEY" -> validateNumber(key, value, field, errors);
                 case "DATE" -> {

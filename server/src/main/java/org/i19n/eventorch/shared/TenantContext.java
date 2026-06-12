@@ -1,4 +1,4 @@
-package org.i19n.eventorch.shared.infrastructure;
+package org.i19n.eventorch.shared;
 
 import lombok.Getter;
 import org.springframework.stereotype.Component;

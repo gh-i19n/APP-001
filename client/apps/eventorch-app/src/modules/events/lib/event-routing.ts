@@ -2,8 +2,7 @@ import type { EventStatus } from "../types/orchestration";
 
 /**
  * Returns the lifecycle path for an event using its slug (or UUID as fallback).
- * All new event URLs are slug-based; legacy UUID routes still work because the
- * backend resolves both transparently.
+ * All new event URLs are slug-based; legacy UUID routes still work.
  */
 export function getEventLifecyclePath(
   eventId: string,

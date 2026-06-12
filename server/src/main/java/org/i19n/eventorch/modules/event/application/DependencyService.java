@@ -15,7 +15,7 @@ import org.i19n.eventorch.modules.event.domain.model.ServiceDependency;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceDependencyRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRepository;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayDeque;

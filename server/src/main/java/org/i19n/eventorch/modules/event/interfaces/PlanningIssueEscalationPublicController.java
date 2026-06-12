@@ -5,7 +5,7 @@ import org.i19n.eventorch.modules.event.application.review.PlanningIssueEscalati
 import org.i19n.eventorch.modules.event.interfaces.dto.EscalationAnswerRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueEscalationPublicData;
 import org.i19n.eventorch.modules.event.interfaces.dto.PlanningIssueResponse;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

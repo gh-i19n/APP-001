@@ -9,7 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.provider.domain.enums.ProviderCategory;
-import org.i19n.eventorch.shared.domain.TenantAwareEntity;
+import org.i19n.eventorch.shared.TenantAwareEntity;
 
 @Entity
 @Table(name = "providers")

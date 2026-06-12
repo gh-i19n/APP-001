@@ -7,7 +7,7 @@ import org.i19n.eventorch.modules.event.application.EventService;
 import org.i19n.eventorch.modules.event.interfaces.dto.ClientContactResponse;
 import org.i19n.eventorch.modules.event.interfaces.dto.CreateClientContactRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateClientContactRequest;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

@@ -6,7 +6,7 @@ import org.i19n.eventorch.modules.event.application.exception.EventNotFoundExcep
 import org.i19n.eventorch.modules.event.domain.model.BlueprintReviewItem;
 import org.i19n.eventorch.modules.event.infrastructure.repository.BlueprintReviewItemRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

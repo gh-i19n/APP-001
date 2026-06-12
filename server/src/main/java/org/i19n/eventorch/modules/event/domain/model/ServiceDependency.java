@@ -9,7 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.domain.enums.DependencyType;
-import org.i19n.eventorch.shared.domain.TenantAwareEntity;
+import org.i19n.eventorch.shared.TenantAwareEntity;
 
 import java.util.UUID;
 

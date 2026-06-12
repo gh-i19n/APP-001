@@ -3,12 +3,11 @@ package org.i19n.eventorch.modules.event.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.domain.enums.EventRole;
-import org.i19n.eventorch.modules.event.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
-import org.i19n.eventorch.shared.infrastructure.TenantContext;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Component;
 
 import java.util.EnumSet;

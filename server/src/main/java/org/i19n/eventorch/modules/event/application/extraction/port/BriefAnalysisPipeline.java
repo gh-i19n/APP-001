@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.application.extraction.port;
 
+import org.i19n.eventorch.modules.event.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 
@@ -15,6 +16,16 @@ public interface BriefAnalysisPipeline {
         CorporateEventClassification classification,
         CorporateEventNormalization normalization,
         List<CorporateEventNormalization.AssumptionItem> assumptions,
-        List<CorporateEventNormalization.ClarificationQuestionItem> clarificationQuestions
-    ) {}
+        List<CorporateEventNormalization.ClarificationQuestionItem> clarificationQuestions,
+        List<BriefExtractionResult.ExtractedField> extractedFields
+    ) {
+        public BriefAnalysisResult(
+            CorporateEventClassification classification,
+            CorporateEventNormalization normalization,
+            List<CorporateEventNormalization.AssumptionItem> assumptions,
+            List<CorporateEventNormalization.ClarificationQuestionItem> clarificationQuestions
+        ) {
+            this(classification, normalization, assumptions, clarificationQuestions, List.of());
+        }
+    }
 }

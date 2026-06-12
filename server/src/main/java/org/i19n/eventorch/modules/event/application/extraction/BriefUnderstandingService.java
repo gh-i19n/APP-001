@@ -55,7 +55,9 @@ public class BriefUnderstandingService {
 
     @Transactional(readOnly = true)
     public BriefUnderstandingResponse get(UUID planId) {
-        return response(requireUnderstanding(planId));
+        return understandingRepository.findByPlanId(planId)
+            .map(this::response)
+            .orElse(null);
     }
 
     @Transactional

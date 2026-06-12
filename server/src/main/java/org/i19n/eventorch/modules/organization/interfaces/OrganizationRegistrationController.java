@@ -9,7 +9,7 @@ import org.i19n.eventorch.modules.organization.interfaces.dto.LoginRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RefreshTokenRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegisterOrganizationRequest;
 import org.i19n.eventorch.modules.organization.interfaces.dto.RegistrationResponse;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;

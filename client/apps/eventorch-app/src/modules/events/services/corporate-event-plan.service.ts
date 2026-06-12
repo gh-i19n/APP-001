@@ -13,6 +13,7 @@ import type {
   EventBigIdea,
   ObjectiveDto,
   OpenItemServiceConversionResult,
+  PlanImpactPreviewResponse,
   PlanningIssue,
   PlanningIssueEscalationStatus,
   PlanningDashboardSnapshot,
@@ -82,13 +83,18 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to generate plan.");
   }
 
-  async getBriefUnderstanding(planId: string): Promise<BriefUnderstanding> {
+  async getBriefUnderstanding(
+    planId: string,
+  ): Promise<BriefUnderstanding | null> {
     const response = await this.http.get<ApiResponse<BriefUnderstanding>>(
       `/api/v1/planning/plans/${planId}/understanding`,
     );
-    return unwrap(
-      response?.data,
-      "Unable to get the Understanding of the Brief.",
+    if (response?.data?.status === "success") {
+      return response.data.data ?? null;
+    }
+    throw new Error(
+      response?.data?.message ??
+        "Unable to get the Understanding of the Brief.",
     );
   }
 
@@ -622,6 +628,45 @@ export class CorporateEventPlanService {
     >(`/api/v1/events/${eventId}/planning-issues/${issueId}/escalation-status`);
     if (response?.data?.status === "success") return response.data.data ?? null;
     return null;
+  }
+
+  async previewEventImpact(
+    eventId: string,
+    changedFields: Record<string, unknown>,
+  ): Promise<PlanImpactPreviewResponse> {
+    const response = await this.http.post<
+      ApiResponse<PlanImpactPreviewResponse>
+    >(`/api/v1/planning/plans/events/${eventId}/preview-impact`, {
+      changedFields,
+    });
+    return unwrap(response?.data, "Unable to preview impact.");
+  }
+
+  async applyEventChanges(
+    eventId: string,
+    changedFields: Record<string, unknown>,
+    previewId?: string,
+  ): Promise<PlanningDashboardSnapshot> {
+    const response = await this.http.post<
+      ApiResponse<PlanningDashboardSnapshot>
+    >(`/api/v1/planning/plans/events/${eventId}/apply-changes`, {
+      changedFields,
+      previewId: previewId ?? null,
+      batchId: null,
+    });
+    return unwrap(response?.data, "Unable to apply changes.");
+  }
+
+  async revertEventChanges(
+    eventId: string,
+    batchId: string,
+  ): Promise<PlanningDashboardSnapshot> {
+    const response = await this.http.post<
+      ApiResponse<PlanningDashboardSnapshot>
+    >(`/api/v1/planning/plans/events/${eventId}/revert-changes`, {
+      batchId,
+    });
+    return unwrap(response?.data, "Unable to revert changes.");
   }
 }
 

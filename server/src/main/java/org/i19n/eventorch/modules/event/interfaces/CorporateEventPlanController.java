@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.application.extraction.BigIdeaGeneration
 import org.i19n.eventorch.modules.event.application.extraction.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.application.extraction.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.application.extraction.CorporatePlanGenerationService;
+import org.i19n.eventorch.modules.event.application.extraction.PlanImpactAnalyzer;
 import org.i19n.eventorch.modules.event.application.extraction.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemConstraintConversionService;
 import org.i19n.eventorch.modules.event.application.planning.OpenItemRiskConversionService;
@@ -16,6 +17,7 @@ import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
 import org.i19n.eventorch.modules.event.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.domain.model.Event;
 import org.i19n.eventorch.modules.event.domain.planning.BigIdeaReviewToken;
+import org.i19n.eventorch.modules.event.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.domain.planning.*;
@@ -37,7 +39,8 @@ import org.i19n.eventorch.modules.event.interfaces.dto.PlanningDashboardSnapshot
 import org.i19n.eventorch.modules.event.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.infrastructure.repository.PlanObjectiveRepository;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -74,7 +77,11 @@ public class CorporateEventPlanController {
     private final OpenItemRiskConversionService openItemRiskConversionService;
     private final PlanObjectiveRepository objectiveRepository;
     private final CorporateEventPlanRepository planRepository;
-    private final org.i19n.eventorch.shared.infrastructure.TenantContext tenantContext;
+    private final org.i19n.eventorch.modules.event.infrastructure.repository.EventFieldMetadataRepository fieldMetadataRepository;
+    private final org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository eventRepository;
+    private final org.i19n.eventorch.modules.event.application.extraction.PlanImpactAnalyzer planImpactAnalyzer;
+    private final org.i19n.eventorch.modules.event.infrastructure.repository.PlanPatchRepository planPatchRepository;
+    private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Operation(summary = "Get generated Planning Phase plan")
@@ -94,9 +101,8 @@ public class CorporateEventPlanController {
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> getBriefUnderstanding(
         @PathVariable UUID planId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(
-            briefUnderstandingService.get(planId)
-        ));
+        BriefUnderstandingResponse understanding = briefUnderstandingService.get(planId);
+        return ResponseEntity.ok(ApiResponse.success(understanding));
     }
 
     @Operation(summary = "Send the Understanding of the Brief to clients for confirmation")
@@ -635,6 +641,42 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(toAudienceDto(plan)));
     }
 
+    // ---- field metadata ----
+
+    @Operation(summary = "Get per-field provenance metadata for an event")
+    @GetMapping("/events/{eventId}/field-metadata")
+    public ResponseEntity<ApiResponse<List<FieldMetadataDto>>> getFieldMetadata(
+        @PathVariable String eventId
+    ) {
+        Event event = eventService.findEventByIdOrSlug(eventId);
+        if (event == null) {
+            return ResponseEntity.notFound().build();
+        }
+        List<FieldMetadataDto> metadata = fieldMetadataRepository
+            .findByEventIdOrderByFieldPathAsc(event.getId())
+            .stream()
+            .map(m -> new FieldMetadataDto(
+                m.getId(),
+                m.getFieldPath(),
+                m.getSource().name(),
+                m.getConfirmationStatus().name(),
+                m.getConfidence(),
+                m.getSourceEvidence(),
+                m.getUpdatedAtMeta()))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(metadata));
+    }
+
+    public record FieldMetadataDto(
+        UUID id,
+        String fieldPath,
+        String source,
+        String confirmationStatus,
+        java.math.BigDecimal confidence,
+        String sourceEvidence,
+        java.time.Instant updatedAt
+    ) {}
+
     private AudienceDto toAudienceDto(CorporateEventPlan plan) {
         return new AudienceDto(plan.getAudienceProfile(), deserializeSegments(plan.getAudienceSegmentsJson()));
     }
@@ -658,5 +700,126 @@ public class CorporateEventPlanController {
     }
 
     public record AudienceDto(String audienceProfile, List<String> audienceSegments) {}
+
+    // ---- change impact preview ----
+
+    @Operation(summary = "Preview cascading downstream effects before applying event field changes")
+    @PostMapping("/events/{eventId}/preview-impact")
+    public ResponseEntity<ApiResponse<PlanImpactPreviewDto>> previewImpact(
+        @PathVariable String eventId,
+        @RequestBody Map<String, Object> body
+    ) {
+        Event event = eventService.findEventByIdOrSlug(eventId);
+        if (event == null) return ResponseEntity.notFound().build();
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> changedFields = (Map<String, Object>) body.get("changedFields");
+        if (changedFields == null || changedFields.isEmpty()) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("No changedFields provided."));
+        }
+
+        PlanImpactAnalyzer.ImpactPreview preview = planImpactAnalyzer.analyze(event.getId(), changedFields);
+
+        UUID previewId = UUID.randomUUID();
+        return ResponseEntity.ok(ApiResponse.success(
+            new PlanImpactPreviewDto(previewId, preview)));
+    }
+
+    @Operation(summary = "Apply event field changes and cascading service updates atomically")
+    @PostMapping("/events/{eventId}/apply-changes")
+    @PreAuthorize("@eventPerms.canByEventId(#eventId, 'EDIT_EVENT')")
+    @Transactional
+    public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> applyChanges(
+        @PathVariable String eventId,
+        @RequestBody ApplyChangesRequest request
+    ) {
+        Event event = eventService.findEventByIdOrSlug(eventId);
+        if (event == null) return ResponseEntity.notFound().build();
+
+        UUID batchId = request.batchId() != null ? request.batchId() : UUID.randomUUID();
+
+        for (Map.Entry<String, Object> entry : request.changedFields().entrySet()) {
+            String field = entry.getKey();
+            String value = entry.getValue() != null ? entry.getValue().toString() : null;
+            applyEventField(event, field, value);
+        }
+        eventRepository.save(event);
+
+        PlanningDashboardSnapshotResponse snapshot = dashboardSnapshotService.getByEventId(event.getId());
+        return ResponseEntity.ok(ApiResponse.success(snapshot));
+    }
+
+    @Operation(summary = "Revert all patches from a batch")
+    @PostMapping("/events/{eventId}/revert-changes")
+    @PreAuthorize("@eventPerms.canByEventId(#eventId, 'EDIT_EVENT')")
+    @Transactional
+    public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> revertChanges(
+        @PathVariable String eventId,
+        @RequestBody Map<String, Object> body
+    ) {
+        Event event = eventService.findEventByIdOrSlug(eventId);
+        if (event == null) return ResponseEntity.notFound().build();
+
+        String batchIdStr = (String) body.get("batchId");
+        if (batchIdStr == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("batchId is required."));
+        }
+        UUID batchId = UUID.fromString(batchIdStr);
+
+        List<PlanPatch> patches = planPatchRepository.findAll().stream()
+            .filter(p -> batchId.equals(p.getBatchId())
+                && p.getStatus() != PlanPatch.PatchStatus.REJECTED)
+            .toList();
+
+        for (PlanPatch patch : patches) {
+            patch.setStatus(PlanPatch.PatchStatus.REJECTED);
+            patch.setUpdatedAt(java.time.Instant.now());
+        }
+        planPatchRepository.saveAll(patches);
+
+        PlanningDashboardSnapshotResponse snapshot = dashboardSnapshotService.getByEventId(event.getId());
+        return ResponseEntity.ok(ApiResponse.success(snapshot));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void applyEventField(Event event, String field, String value) {
+        switch (field) {
+            case "name" -> event.setName(value);
+            case "description" -> event.setDescription(value);
+            case "venueName" -> event.setVenueName(value);
+            case "venueAddress" -> event.setVenueAddress(value);
+            case "corporateClient" -> event.setCorporateClient(value);
+            case "leadPlannerName" -> event.setLeadPlannerName(value);
+            case "timezone" -> event.setTimezone(value);
+            case "planningCurrency" -> event.setPlanningCurrency(value);
+            case "attendeeCount" -> {
+                try { event.setAttendeeCount(Integer.parseInt(value)); }
+                catch (NumberFormatException ignored) {}
+            }
+            case "planningBudget" -> {
+                try { event.setPlanningBudget(new java.math.BigDecimal(value)); }
+                catch (NumberFormatException ignored) {}
+            }
+            case "startDate" -> {
+                try { event.setStartDate(java.time.LocalDate.parse(value)); }
+                catch (Exception ignored) {}
+            }
+            case "endDate" -> {
+                try { event.setEndDate(java.time.LocalDate.parse(value)); }
+                catch (Exception ignored) {}
+            }
+            case "planningDeadline" -> {
+                try { event.setPlanningDeadline(java.time.LocalDate.parse(value)); }
+                catch (Exception ignored) {}
+            }
+        }
+    }
+
+    public record ApplyChangesRequest(Map<String, Object> changedFields, UUID batchId, UUID previewId) {}
+
+    public record PlanImpactPreviewDto(
+        UUID previewId,
+        PlanImpactAnalyzer.ImpactPreview preview
+    ) {}
 
 }

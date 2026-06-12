@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.application.review.BigIdeaReviewService;
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaDecisionRequest;
 import org.i19n.eventorch.modules.event.interfaces.dto.BigIdeaResponse;
-import org.i19n.eventorch.shared.dto.ApiResponse;
+import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

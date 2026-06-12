@@ -49,6 +49,9 @@ public class PlanPatch extends BaseEntity {
     @Column(name = "applied_at")
     private Instant appliedAt;
 
+    @Column(name = "batch_id")
+    private UUID batchId;
+
     public enum PatchOperation {
         UPDATE_SERVICE, ADD_SERVICE, REMOVE_SERVICE,
         UPDATE_RISK, ADD_RISK,

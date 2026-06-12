@@ -35,6 +35,12 @@ function getEventStatusLabel(status?: string | null) {
   }
 }
 
+function displayName(name: string | null): string {
+  if (name == null || name.trim().length === 0) return "Untitled event";
+  if (name === "Drafting event\u2026") return "Untitled event";
+  return name;
+}
+
 export const eventListColumns: ColumnDef<EventApiListItem>[] = [
   {
     accessorKey: "name",
@@ -49,7 +55,7 @@ export const eventListColumns: ColumnDef<EventApiListItem>[] = [
           row.original.slug,
         )}
       >
-        {row.original.name}
+        {displayName(row.original.name)}
       </Link>
     ),
   },
@@ -127,7 +133,7 @@ export const eventListColumns: ColumnDef<EventApiListItem>[] = [
       <div className="text-right">
         <DeleteEventDialog
           eventId={row.original.id}
-          eventName={row.original.name ?? ""}
+          eventName={displayName(row.original.name)}
           status={row.original.status ?? "PLANNING"}
         />
       </div>

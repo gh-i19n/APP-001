@@ -13,7 +13,7 @@ import org.i19n.eventorch.modules.invitation.domain.enums.InvitationStatus;
 import org.i19n.eventorch.modules.invitation.domain.enums.MessagingChannel;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvalidInvitationTransitionException;
 import org.i19n.eventorch.modules.invitation.domain.service.InvitationStatusStateMachine;
-import org.i19n.eventorch.shared.domain.TenantAwareEntity;
+import org.i19n.eventorch.shared.TenantAwareEntity;
 
 import java.time.Instant;
 import java.util.UUID;

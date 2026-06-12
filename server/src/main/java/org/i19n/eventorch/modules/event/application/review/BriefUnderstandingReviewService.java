@@ -67,6 +67,11 @@ public class BriefUnderstandingReviewService {
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
         Event event = eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        if (!understandingService.exists(planId)) {
+            throw new IllegalStateException(
+                "Upload a brief to create an Understanding of the Brief before sending it for review."
+            );
+        }
         List<EventClientContact> recipients = resolveRecipients(event.getId(), clientEmails);
         String snapshotJson = understandingService.getDraftJson(planId);
         String eventName = plan.getEventName() != null && !plan.getEventName().isBlank()
