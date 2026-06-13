@@ -109,6 +109,22 @@ export function useCreateBriefUnderstandingReviewLinkMutation(planId?: string) {
   );
 }
 
+export function useUpdateUobSection(planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      {
+        sectionKey,
+        fields,
+      }: { sectionKey: string; fields: Record<string, unknown> },
+    ) => service.patchUobSection(planId!, sectionKey, fields),
+    {
+      invalidateQueries: () =>
+        planId ? [queryKeyRegistry.corporate.briefUnderstanding(planId)] : [],
+    },
+  );
+}
+
 export function useBriefUnderstandingReviewStatus(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId ?? "none"),

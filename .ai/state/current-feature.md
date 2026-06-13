@@ -862,6 +862,33 @@ Frontend: schemas.ts (zod), form-schemas.ts (4 new form fields), orchestration.t
 
 ---
 
+## 2026-06-13 — UOB Section Editing ✅
+
+### Summary
+
+Added inline section editing to the Understanding of the Brief document for 4 high-value sections: `eventIdentity`, `objectives`, `audience`, `budget`. Editing a CONFIRMED UOB resets status to DRAFT, initiating a new revision cycle.
+
+### Backend
+
+- `PatchUobSectionRequest.java` (new DTO) — `sectionKey: String`, `fields: Map<String, JsonNode>`
+- `BriefUnderstandingService.patchDraftSection()` — deserializes draftJson to `ObjectNode`, merges incoming JsonNode fields into the section node, re-serializes, resets status to DRAFT if CONFIRMED
+- `CorporateEventPlanController` — `PATCH /{planId}/understanding/draft` endpoint, guarded by `EDIT_PLAN` permission
+
+### Frontend
+
+- `corporate-event-plan.service.ts` — `patchUobSection(planId, sectionKey, fields)` → `PATCH .../understanding/draft`
+- `use-corporate-plan.ts` — `useUpdateUobSection(planId)` mutation hook; invalidates `briefUnderstanding` query key
+- `uob-section-editors.tsx` (new file) — `EventIdentityEditor`, `UobObjectivesEditor`, `UobAudienceEditor`, `BudgetEditor`; each follows the edit-button → draft-state → form → Save/Cancel pattern
+- `brief-understanding-document.tsx` — `EDITABLE_SECTIONS` set + `SectionEditor` dispatcher; injected below `UnderstandingFieldList` in each editable section with a divider
+
+### Verification
+
+- Backend compileJava: ✅
+- TypeScript: ✅ (zero errors)
+- Production Next.js build: ✅
+
+---
+
 ## 2026-06-13 — Backend Server Architecture Cleanup ✅
 
 ### Summary

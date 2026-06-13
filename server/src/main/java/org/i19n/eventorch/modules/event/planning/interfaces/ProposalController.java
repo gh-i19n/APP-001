@@ -31,7 +31,7 @@ public class ProposalController {
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<List<ProposalResponse>>> list(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId
     ) {
         List<ProposalResponse> items = proposalService.listByServiceRequirement(serviceId)
@@ -42,7 +42,7 @@ public class ProposalController {
     @PostMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> create(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @RequestBody CreateProposalRequest request
     ) {
@@ -56,7 +56,7 @@ public class ProposalController {
     @PutMapping("/{proposalId}")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> update(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @PathVariable UUID proposalId,
         @RequestBody UpdateProposalRequest request
@@ -70,7 +70,7 @@ public class ProposalController {
     @PostMapping("/{proposalId}/submit")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> submit(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @PathVariable UUID proposalId
     ) {
@@ -80,7 +80,7 @@ public class ProposalController {
     @PostMapping("/{proposalId}/review")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> markUnderReview(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @PathVariable UUID proposalId
     ) {
@@ -90,7 +90,7 @@ public class ProposalController {
     @PostMapping("/{proposalId}/accept")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> accept(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @PathVariable UUID proposalId,
         @RequestBody ReviewDecisionRequest request
@@ -102,7 +102,7 @@ public class ProposalController {
     @PostMapping("/{proposalId}/reject")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> reject(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @PathVariable UUID proposalId,
         @RequestBody ReviewDecisionRequest request
@@ -114,7 +114,7 @@ public class ProposalController {
     @DeleteMapping("/{proposalId}/withdraw")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ProposalResponse>> withdraw(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID serviceId,
         @PathVariable UUID proposalId
     ) {

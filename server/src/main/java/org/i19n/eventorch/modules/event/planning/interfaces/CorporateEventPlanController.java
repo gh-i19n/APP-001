@@ -33,6 +33,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewSta
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceRequirementRequest;
@@ -106,6 +107,17 @@ public class CorporateEventPlanController {
             planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
         return ResponseEntity.ok(ApiResponse.success(
             new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+    }
+
+    @Operation(summary = "Patch a section in the draft Understanding of the Brief")
+    @PatchMapping("/{planId}/understanding/draft")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> patchUnderstandingDraftSection(
+        @PathVariable UUID planId,
+        @Valid @RequestBody PatchUobSectionRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            briefUnderstandingService.patchDraftSection(planId, request.sectionKey(), request.fields())));
     }
 
     @Operation(summary = "Get the latest client review status for the Understanding of the Brief")

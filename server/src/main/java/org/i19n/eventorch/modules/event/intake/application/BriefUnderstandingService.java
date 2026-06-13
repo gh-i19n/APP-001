@@ -10,11 +10,15 @@ import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUn
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -97,11 +101,6 @@ public class BriefUnderstandingService {
     @Transactional
     public BriefUnderstandingResponse markUnderReview(UUID planId) {
         BriefUnderstanding understanding = requireUnderstanding(planId);
-        if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
-            throw new IllegalStateException(
-                "The Understanding of the Brief has already been confirmed."
-            );
-        }
         understanding.setStatus(BriefUnderstandingStatus.UNDER_REVIEW);
         return response(understandingRepository.save(understanding));
     }
@@ -128,6 +127,73 @@ public class BriefUnderstandingService {
         return confirm(planId, userId);
     }
 
+    @Transactional
+    public BriefUnderstandingResponse patchDraftSection(
+        UUID planId,
+        String sectionKey,
+        Map<String, JsonNode> fields
+    ) {
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        JsonNode sectionNode = root.get(sectionKey);
+        ObjectNode section;
+        if (sectionNode == null || sectionNode.isNull() || !sectionNode.isObject()) {
+            section = objectMapper.createObjectNode();
+            root.set(sectionKey, section);
+        } else {
+            section = (ObjectNode) sectionNode;
+        }
+
+        fields.forEach(section::set);
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
+
+        if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED
+                || understanding.getStatus() == BriefUnderstandingStatus.DRAFT) {
+            understanding.setStatus(resolveStatusAfterEdit(understanding));
+        }
+
+        return response(understandingRepository.save(understanding));
+    }
+
+    private BriefUnderstandingStatus resolveStatusAfterEdit(BriefUnderstanding understanding) {
+        if (understanding.getLatestConfirmedVersionId() == null) {
+            return BriefUnderstandingStatus.DRAFT;
+        }
+        BriefUnderstandingVersion confirmedVersion = versionRepository
+            .findById(understanding.getLatestConfirmedVersionId())
+            .orElse(null);
+        if (confirmedVersion == null) {
+            return BriefUnderstandingStatus.DRAFT;
+        }
+        CorporateEventNormalization draft = deserialize(understanding.getDraftJson());
+        CorporateEventNormalization confirmed = deserialize(confirmedVersion.getSnapshotJson());
+        return editableSectionsEqual(draft, confirmed)
+            ? BriefUnderstandingStatus.CONFIRMED
+            : BriefUnderstandingStatus.DRAFT;
+    }
+
+    private boolean editableSectionsEqual(
+        CorporateEventNormalization draft,
+        CorporateEventNormalization confirmed
+    ) {
+        return Objects.equals(draft.eventIdentity(), confirmed.eventIdentity())
+            && Objects.equals(draft.objectives(), confirmed.objectives())
+            && Objects.equals(draft.audience(), confirmed.audience())
+            && Objects.equals(draft.budget(), confirmed.budget());
+    }
+
     @Transactional(readOnly = true)
     public String getDraftJson(UUID planId) {
         return requireUnderstanding(planId).getDraftJson();
@@ -150,8 +216,7 @@ public class BriefUnderstandingService {
         }
 
         BriefUnderstanding understanding = optional.get();
-        if (understanding.getStatus() != BriefUnderstandingStatus.CONFIRMED
-            || understanding.getLatestConfirmedVersionId() == null) {
+        if (understanding.getLatestConfirmedVersionId() == null) {
             throw new IllegalStateException(
                 "Confirm the Understanding of the Brief before generating the Big Idea."
             );

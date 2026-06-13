@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
+import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ApprovalResponse;
@@ -26,11 +27,13 @@ import java.util.UUID;
 public class ApprovalController {
 
     private final ApprovalService approvalService;
+    private final EventIdResolver eventIdResolver;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
-    public ResponseEntity<ApiResponse<List<ApprovalResponse>>> list(@PathVariable UUID eventId) {
-        List<ApprovalResponse> items = approvalService.listByEvent(eventId)
+    public ResponseEntity<ApiResponse<List<ApprovalResponse>>> list(@PathVariable String eventId) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        List<ApprovalResponse> items = approvalService.listByEvent(resolvedId)
             .stream().map(this::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(items));
     }
@@ -38,10 +41,11 @@ public class ApprovalController {
     @PostMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> create(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @RequestBody CreateApprovalRequest request
     ) {
-        Approval a = approvalService.create(eventId, new ApprovalService.CreateApprovalCommand(
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Approval a = approvalService.create(resolvedId, new ApprovalService.CreateApprovalCommand(
             request.subjectType(), request.subjectId(), request.title(), request.description(),
             request.requestedBy(), request.recipientName(), request.recipientEmail(), request.dueDate()));
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
@@ -50,7 +54,7 @@ public class ApprovalController {
     @PutMapping("/{approvalId}")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> update(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID approvalId,
         @RequestBody UpdateApprovalRequest request
     ) {
@@ -63,7 +67,7 @@ public class ApprovalController {
     @PostMapping("/{approvalId}/send")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> send(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID approvalId,
         @RequestBody SendApprovalRequest request
     ) {
@@ -74,7 +78,7 @@ public class ApprovalController {
     @PostMapping("/{approvalId}/withdraw")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> withdraw(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable UUID approvalId
     ) {
         return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.withdraw(approvalId))));

@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
@@ -36,6 +37,7 @@ import java.util.UUID;
 public class EventController {
 
     private final EventService eventService;
+    private final EventIdResolver eventIdResolver;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<EventListResponse>>> list(
@@ -81,10 +83,11 @@ public class EventController {
 
     @PutMapping("/{eventId}")
     public ResponseEntity<ApiResponse<EventResponse>> update(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @Valid @RequestBody UpdateEventRequest request
                                                             ) {
-        Event event = eventService.updateEvent(eventId, new UpdateEventCommand(
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Event event = eventService.updateEvent(resolvedId, new UpdateEventCommand(
             request.name(),
             request.description(),
             request.eventType(),
@@ -105,17 +108,19 @@ public class EventController {
     }
 
     @DeleteMapping("/{eventId}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID eventId) {
-        eventService.deleteEvent(eventId);
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String eventId) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        eventService.deleteEvent(resolvedId);
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{eventId}/status")
     public ResponseEntity<ApiResponse<EventResponse>> changeStatus(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @Valid @RequestBody ChangeEventStatusRequest request
                                                                   ) {
-        Event event = eventService.changeStatusOfAnEvent(eventId, request.newStatus());
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Event event = eventService.changeStatusOfAnEvent(resolvedId, request.newStatus());
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 

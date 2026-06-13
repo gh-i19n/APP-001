@@ -25,6 +25,12 @@ import {
 } from "../../hooks/use-corporate-plan";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
 import { UnderstandingFieldList } from "./understanding-field-list";
+import {
+  EventIdentityEditor,
+  UobObjectivesEditor,
+  UobAudienceEditor,
+  BudgetEditor,
+} from "./uob-section-editors";
 
 interface BriefUnderstandingDocumentProperties {
   readonly understanding: BriefUnderstanding;
@@ -213,6 +219,39 @@ function ContradictionList({
   );
 }
 
+const EDITABLE_SECTIONS = new Set([
+  "eventIdentity",
+  "objectives",
+  "audience",
+  "budget",
+]);
+
+function SectionEditor({
+  sectionKey,
+  planId,
+  content,
+}: {
+  readonly sectionKey: keyof CorporateEventNormalization;
+  readonly planId: string;
+  readonly content: CorporateEventNormalization;
+}) {
+  if (sectionKey === "eventIdentity") {
+    return (
+      <EventIdentityEditor content={content.eventIdentity} planId={planId} />
+    );
+  }
+  if (sectionKey === "objectives") {
+    return <UobObjectivesEditor content={content.objectives} planId={planId} />;
+  }
+  if (sectionKey === "audience") {
+    return <UobAudienceEditor content={content.audience} planId={planId} />;
+  }
+  if (sectionKey === "budget") {
+    return <BudgetEditor content={content.budget} planId={planId} />;
+  }
+  return null;
+}
+
 export function BriefUnderstandingDocument({
   understanding,
   planId,
@@ -299,6 +338,17 @@ export function BriefUnderstandingDocument({
                         />
                       )}
                     </div>
+                    {planId &&
+                    !publicReview &&
+                    EDITABLE_SECTIONS.has(section.key) ? (
+                      <div className="mt-4 border-t border-rule pt-4">
+                        <SectionEditor
+                          content={understanding.content}
+                          planId={planId}
+                          sectionKey={section.key}
+                        />
+                      </div>
+                    ) : null}
                   </section>
                 ))}
               </div>
@@ -324,9 +374,10 @@ export function BriefUnderstandingDocument({
           </AccordionItem>
         ))}
       </Accordion>
-      {!publicReview && !confirmed && planId ? (
+      {!publicReview && planId ? (
         <BriefUnderstandingReviewPanel
           clientContacts={clientContacts ?? []}
+          latestVersionNumber={understanding.latestVersionNumber}
           planId={planId}
         />
       ) : null}
@@ -337,9 +388,11 @@ export function BriefUnderstandingDocument({
 function BriefUnderstandingReviewPanel({
   clientContacts,
   planId,
+  latestVersionNumber,
 }: {
   readonly clientContacts: readonly ClientContact[];
   readonly planId: string;
+  readonly latestVersionNumber: number;
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId);
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId);
@@ -426,13 +479,14 @@ function BriefUnderstandingReviewPanel({
         onSubmit={handleSubmit}
       >
         <div className="text-xs font-medium text-ink">
-          {changes.length > 0
-            ? "Send revised understanding of the brief"
+          {changes.length > 0 || latestVersionNumber > 0
+            ? `Send revised understanding of the brief${latestVersionNumber > 0 ? ` (v${latestVersionNumber + 1})` : ""}`
             : "Send for client confirmation"}
         </div>
         <p className="m-0 mt-0.5 text-xs text-ink-3">
-          Select the saved client contacts responsible for confirming that the
-          brief has been understood correctly.
+          {latestVersionNumber > 0 && changes.length === 0
+            ? `Version ${latestVersionNumber} is confirmed. Sending will start a new review cycle.`
+            : "Select the saved client contacts responsible for confirming that the brief has been understood correctly."}
         </p>
         {clientContacts.length > 0 ? (
           <FormProvider {...form}>

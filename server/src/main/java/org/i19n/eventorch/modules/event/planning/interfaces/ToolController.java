@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.ToolActivationService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.shared.ApiResponse;
@@ -24,33 +25,37 @@ public class ToolController {
 
     private final ToolActivationService toolActivationService;
     private final TenantContext tenantContext;
+    private final EventIdResolver eventIdResolver;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<List<ToolActivationService.EventToolView>>> listTools(
-        @PathVariable UUID eventId
+        @PathVariable String eventId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(toolActivationService.getToolsForEvent(eventId)));
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        return ResponseEntity.ok(ApiResponse.success(toolActivationService.getToolsForEvent(resolvedId)));
     }
 
     @GetMapping("/capability/{capability}")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<List<ToolActivationService.EventToolView>>> listByCapability(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable EventCapability capability
     ) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
         return ResponseEntity.ok(ApiResponse.success(
-            toolActivationService.getToolsForCapability(eventId, capability)));
+            toolActivationService.getToolsForCapability(resolvedId, capability)));
     }
 
     @PostMapping("/{toolId}/activate")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ToolActivationService.EventToolView>> activate(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable String toolId
     ) {
-        toolActivationService.activate(eventId, toolId, tenantContext.getUserId());
-        List<ToolActivationService.EventToolView> views = toolActivationService.getToolsForEvent(eventId);
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        toolActivationService.activate(resolvedId, toolId, tenantContext.getUserId());
+        List<ToolActivationService.EventToolView> views = toolActivationService.getToolsForEvent(resolvedId);
         ToolActivationService.EventToolView view = views.stream()
             .filter(t -> t.toolId().equals(toolId))
             .findFirst()
@@ -61,10 +66,11 @@ public class ToolController {
     @DeleteMapping("/{toolId}")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<Void>> deactivate(
-        @PathVariable UUID eventId,
+        @PathVariable String eventId,
         @PathVariable String toolId
     ) {
-        toolActivationService.deactivate(eventId, toolId);
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        toolActivationService.deactivate(resolvedId, toolId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 }
