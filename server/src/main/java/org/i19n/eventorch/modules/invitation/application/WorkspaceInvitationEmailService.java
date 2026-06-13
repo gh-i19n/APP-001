@@ -2,11 +2,11 @@ package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.domain.model.Event;
-import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
-import org.i19n.eventorch.modules.organization.domain.model.User;
-import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
+import org.i19n.eventorch.modules.identity.domain.model.User;
+import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;

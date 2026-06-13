@@ -865,3 +865,11 @@ export function useRevertEventChangesMutation(eventId?: string) {
     },
   );
 }
+
+export function useIssueBlastRadius(eventId?: string, issueId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.issueBlastRadius(eventId ?? "", issueId ?? ""),
+    (service) => service.getIssueBlastRadius(eventId!, issueId!),
+    { staleTime: 0, enabled: !!eventId && !!issueId },
+  );
+}

@@ -218,3 +218,26 @@ Format:
 - **Options Considered**: 1. `boolean acknowledgeBudgetOverride` primitive — Jackson defaults `false` when omitted. 2. `Boolean acknowledgeBudgetOverride` with `@NotNull` — distinguishes absent from explicit false, but adds binding-time validation that's overly strict (the field is only relevant when over-budget).
 - **Decision**: Use `boolean acknowledgeBudgetOverride` (primitive). The rule `overBudget && !acknowledgeBudgetOverride` safely rejects when the field is absent (defaults `false`). After lock succeeds, persist the override to `Event.planningBudgetOverrideAcknowledged`. Snapshot reads do NOT use the override — they show the raw budget status.
 - **Consequences**: Cleaner API contract. The override flag is only meaningful during the lock call. Post-lock, the event status `PROMOTION` (next sequential phase per ADR-012) short-circuits lock-readiness before the budget rule is evaluated. No cross-field validation needed.
+
+---
+
+- **Title**: [ADR-013] Backend layer discipline — thin controllers, application service ownership, pure extraction engines
+- **Date**: 2026-06-13
+- **Status**: Accepted
+- **Context**: Three concrete drift problems surfaced during the readiness-score bug investigation:
+  1. `CorporateEventPlanController` is 1,047 lines and contains business logic (service-status cascade, impact analysis orchestration) that belongs in application services.
+  2. `PlanImpactAnalyzer` (in `application/extraction/`) injects `EventRepository`, `ServiceRequirementRepository`, `PlanningIssueRepository`, and `PlanningDashboardSnapshotService` directly — violating the "pure engine" contract that `ProgressCalculator` and `PlanReadinessEvaluator` correctly follow.
+  3. `computeProjectedReadiness` inside `PlanImpactAnalyzer` implements an ad-hoc deduction formula (flat -10 per HIGH service) with no connection to `ProgressCalculator`, causing the preview to predict one number while the real formula computes a completely different one.
+  The `intake` module is correctly structured (port interfaces, swappable gateway implementations, stateless extractors). The `planning` module started the same way but drifted as complexity grew.
+- **Decision**:
+  1. **Controllers are HTTP translators only.** Each handler: parse input → call one application service → return DTO. Hard limits: handler body ≤ 15 lines, controller file ≤ 300 lines. Any logic beyond translation moves to a dedicated application service.
+  2. **Application services own all orchestration and `@Transactional` boundaries.** Named after their use case. They may inject repositories directly only when the logic is a simple fetch-delegate; for non-trivial orchestration they depend on port interfaces.
+  3. **`application/extraction/` classes are pure computation engines.** Zero repository injection. They receive pre-loaded domain aggregates as method arguments and return computed values. `PlanImpactAnalyzer` must be refactored to this contract.
+  4. **Projection formulas must delegate to the canonical engine.** Any code that predicts readiness must compute it via `ProgressCalculator`, not implement a separate approximation.
+  5. **AI-backed engines follow the `intake` port/adapter model.** Port interface in `application/port/`, implementations in `infrastructure/`.
+- **Consequences**:
+  - `CorporateEventPlanController` must be split. Impact and change-apply endpoints move to `EventImpactController`. Plan lifecycle endpoints stay in a slimmed core controller.
+  - `ApplyEventChangesService` and `PreviewEventImpactService` must be extracted as application services that own the cascade logic.
+  - `PlanImpactAnalyzer` must be refactored: remove repository injection, accept domain aggregates as parameters (or hide behind a port). The snapshot service fetches data and passes it in; the analyzer only computes.
+  - `computeProjectedReadiness` must delegate to `ProgressCalculator` so preview and real readiness always agree.
+  - The `intake` module remains the reference implementation for all future subsystems.

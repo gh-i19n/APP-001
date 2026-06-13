@@ -39,6 +39,7 @@ export interface EventorchEventSummary {
   readonly leadPlannerName: string | null;
   readonly planningDeadline: string | null;
   readonly planningCurrency: string | null;
+  readonly description: string | null;
 }
 
 export interface EventorchMetric {

@@ -20,13 +20,14 @@ import type {
   PlanningPlanGeneration,
   ResolvePlanningIssueResult,
   RiskItem,
-  ServiceRequirementStatus,
   ServiceRequirementItem,
   ServiceTiming,
   WorkstreamCatalogResult,
   WorkstreamItem,
+  DeliverableItem,
+  TaskItem,
 } from "../types/corporate-planning";
-import type { DependencyType, ServiceStatus } from "../types/orchestration";
+import type { DependencyType } from "../types/orchestration";
 
 const unwrap = <T>(
   response: ApiResponse<T> | undefined,
@@ -439,16 +440,6 @@ export class CorporateEventPlanService {
     );
   }
 
-  async changePlanningServiceStatus(input: {
-    readonly eventId: string;
-    readonly serviceId: string;
-    readonly data: { readonly status: ServiceStatus };
-  }): Promise<ServiceRequirementItem> {
-    return this.updateServiceRequirement(input.serviceId, {
-      status: toServiceRequirementStatus(input.data.status),
-    });
-  }
-
   async lockPlanningSnapshot(input: {
     readonly eventId: string;
     readonly approval: boolean;
@@ -630,6 +621,18 @@ export class CorporateEventPlanService {
     return null;
   }
 
+  async getIssueBlastRadius(
+    eventId: string,
+    issueId: string,
+  ): Promise<PlanImpactPreviewResponse> {
+    const response = await this.http.get<
+      ApiResponse<PlanImpactPreviewResponse>
+    >(
+      `/api/v1/planning/plans/events/${eventId}/issues/${issueId}/blast-radius`,
+    );
+    return unwrap(response?.data, "Unable to load blast radius.");
+  }
+
   async previewEventImpact(
     eventId: string,
     changedFields: Record<string, unknown>,
@@ -668,22 +671,132 @@ export class CorporateEventPlanService {
     });
     return unwrap(response?.data, "Unable to revert changes.");
   }
-}
 
-function toServiceRequirementStatus(
-  status: ServiceStatus,
-): ServiceRequirementStatus {
-  switch (status) {
-    case "CONFIRMED":
-      return "VALIDATED";
-    case "IN_PROGRESS":
-    case "COMPLETED":
-      return "READY_FOR_COORDINATION";
-    case "BLOCKED":
-      return "NEEDS_REVIEW";
-    case "ASSIGNED":
-    case "NOT_ASSIGNED":
-    default:
-      return "REQUIRED";
+  // ---- Deliverables ----
+
+  async listDeliverables(
+    planId: string,
+    serviceId: string,
+  ): Promise<DeliverableItem[]> {
+    const response = await this.http.get<ApiResponse<DeliverableItem[]>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables`,
+    );
+    return unwrap(response?.data, "Unable to load deliverables.");
+  }
+
+  async createDeliverable(
+    planId: string,
+    serviceId: string,
+    payload: {
+      description: string;
+      dueDate?: string | null;
+      assignedTo?: string | null;
+      acceptanceCriteria?: string | null;
+    },
+  ): Promise<DeliverableItem> {
+    const response = await this.http.post<ApiResponse<DeliverableItem>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to create deliverable.");
+  }
+
+  async updateDeliverable(
+    planId: string,
+    serviceId: string,
+    deliverableId: string,
+    payload: {
+      description: string;
+      dueDate?: string | null;
+      assignedTo?: string | null;
+      acceptanceCriteria?: string | null;
+    },
+  ): Promise<DeliverableItem> {
+    const response = await this.http.patch<ApiResponse<DeliverableItem>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables/${deliverableId}`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to update deliverable.");
+  }
+
+  async deleteDeliverable(
+    planId: string,
+    serviceId: string,
+    deliverableId: string,
+  ): Promise<void> {
+    await this.http.delete<void>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables/${deliverableId}`,
+    );
+  }
+
+  // ---- Tasks ----
+
+  async listTasks(planId: string, serviceId: string): Promise<TaskItem[]> {
+    const response = await this.http.get<ApiResponse<TaskItem[]>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks`,
+    );
+    return unwrap(response?.data, "Unable to load tasks.");
+  }
+
+  async createTask(
+    planId: string,
+    serviceId: string,
+    payload: {
+      title: string;
+      description?: string | null;
+      priority?: string | null;
+      assignedTo?: string | null;
+      dueDate?: string | null;
+    },
+  ): Promise<TaskItem> {
+    const response = await this.http.post<ApiResponse<TaskItem>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to create task.");
+  }
+
+  async updateTask(
+    planId: string,
+    serviceId: string,
+    taskId: string,
+    payload: {
+      title?: string | null;
+      description?: string | null;
+      priority?: string | null;
+      assignedTo?: string | null;
+      dueDate?: string | null;
+    },
+  ): Promise<TaskItem> {
+    const response = await this.http.patch<ApiResponse<TaskItem>>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks/${taskId}`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to update task.");
+  }
+
+  async deleteTask(
+    planId: string,
+    serviceId: string,
+    taskId: string,
+  ): Promise<void> {
+    await this.http.delete<void>(
+      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks/${taskId}`,
+    );
+  }
+
+  // ---- Lifecycle Transition ----
+
+  async transitionLifecycle(
+    planId: string,
+    serviceId: string,
+    lifecycleStatus: string,
+  ): Promise<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]> {
+    const response = await this.http.patch<
+      ApiResponse<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]>
+    >(`/api/v1/planning/plans/${planId}/services/${serviceId}/lifecycle`, {
+      lifecycleStatus,
+    });
+    return unwrap(response?.data, "Unable to transition lifecycle.");
   }
 }

@@ -346,3 +346,25 @@ Findings from a full-application industry-standard review (backend + frontend). 
 - **Impact**: Violated architecture rule "Only import from a feature's `index.ts` barrel".
 - **Mitigation Plan**: Added `GraphView` to barrel export and updated all 3 imports.
 - **Date**: 2026-05-22
+
+---
+
+## Backend Architecture Debt (ADR-013) — 2026-06-13
+
+The following violations of the ADR-013 layer contract exist in the codebase and must be resolved in the backend cleanup pass.
+
+- **Issue**: 🟠 `CorporateEventPlanController` is 1,047 lines — violates the 300-line controller limit.
+  **Location**: `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+  **Fix**: Split into `EventImpactController` (impact preview / apply-changes / revert-changes) and keep a slimmed core controller for plan/workstream/service endpoints. Extract `ApplyEventChangesService` and `PreviewEventImpactService` as dedicated application services.
+
+- **Issue**: 🟠 `PlanImpactAnalyzer` injects 4 repositories/services directly — violates the pure-engine rule for `extraction/` classes.
+  **Location**: `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/extraction/PlanImpactAnalyzer.java`
+  **Fix**: Remove all repository injections. Refactor to accept pre-loaded domain aggregates as method arguments. Move data-fetching to a new `PlanImpactService` application service that calls the analyzer.
+
+- **Issue**: 🟠 `computeProjectedReadiness` inside `PlanImpactAnalyzer` uses an ad-hoc formula (-10 per HIGH service) that is disconnected from `ProgressCalculator`.
+  **Location**: `PlanImpactAnalyzer.java` — `computeProjectedReadiness` method.
+  **Fix**: Remove the ad-hoc formula. Simulate projected readiness by cloning affected services with `NEEDS_REVIEW` status and passing them through `ProgressCalculator.planProgress()` → `buildReadiness()`.
+
+- **Issue**: 🟠 `applyChanges` and `revertChanges` business logic lives in the controller — service-status cascade, patch reversal loops.
+  **Location**: `CorporateEventPlanController.java` lines ~760–850.
+  **Fix**: Extract to `ApplyEventChangesService` and `RevertEventChangesService`. Controller handler becomes: parse → call service → return snapshot.

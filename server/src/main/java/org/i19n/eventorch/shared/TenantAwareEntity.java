@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.MappedSuperclass;
 import lombok.Getter;
 import lombok.Setter;
-import org.i19n.eventorch.shared.domain.BaseEntity;
 
 import java.util.UUID;
 

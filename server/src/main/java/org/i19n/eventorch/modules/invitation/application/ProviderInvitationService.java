@@ -79,6 +79,46 @@ public class ProviderInvitationService {
     }
 
     @Transactional
+    public ProviderInvitation inviteForServiceRequirement(
+        UUID serviceRequirementId,
+        UUID providerId,
+        String providerName,
+        String providerPhone,
+        String serviceName,
+        String eventName,
+        LocalDate eventDate
+    ) {
+        Instant now = Instant.now(clock);
+        ProviderInvitation invitation = new ProviderInvitation();
+        invitation.setOrganizationId(tenantContext.getOrganizationId());
+        invitation.setServiceRequirementId(serviceRequirementId);
+        invitation.setProviderId(providerId);
+        invitation.setToken(generateToken());
+        invitation.setStatus(InvitationStatus.PENDING);
+        invitation.setChannel(messagingGateway.channel());
+        invitation.setPhoneSnapshot(providerPhone);
+        invitation.setSentAt(now);
+        invitation.setExpiresAt(now.plus(invitationTtl));
+
+        ProviderInvitation saved = invitationRepository.save(invitation);
+
+        messagingGateway.send(new OutboundInvitationMessage(
+            saved.getId(),
+            saved.getToken(),
+            providerName,
+            providerPhone,
+            serviceName,
+            eventName,
+            eventDate
+        ));
+
+        log.info("Created provider invitation id={} for serviceRequirement={} provider={} via channel={}",
+            saved.getId(), serviceRequirementId, providerId, saved.getChannel());
+
+        return saved;
+    }
+
+    @Transactional
     public void respond(String token, InvitationDecision decision) {
         ProviderInvitation invitation = invitationRepository.findByToken(token)
             .orElseThrow(() -> new InvitationNotFoundException(token));

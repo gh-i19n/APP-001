@@ -20,6 +20,7 @@ import { buildPlanningIssueAnswer } from "../dashboards/plan-dashboard-helpers";
 import { ConvertOpenItemToConstraintModal } from "./convert-open-item-to-constraint-modal";
 import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
 import { ConvertOpenItemToServiceModal } from "./convert-open-item-to-service-modal";
+import { IssueBlastRadiusDialog } from "./issue-blast-radius-dialog";
 import { ResolutionEngine, type OpenItem } from "./open-items-panel";
 import type { ResolvableOpenItem } from "./resolution-engine-types";
 
@@ -83,6 +84,8 @@ export function ClarificationQuestionsPanel({
   const [constraintItem, setConstraintItem] =
     useState<ResolvableOpenItem | null>(null);
   const [riskItem, setRiskItem] = useState<ResolvableOpenItem | null>(null);
+  const [blastRadiusItem, setBlastRadiusItem] =
+    useState<ResolvableOpenItem | null>(null);
 
   const conversionsBySource = new Map(
     (conversionsQuery.data ?? []).map((conversion) => [
@@ -115,6 +118,10 @@ export function ClarificationQuestionsPanel({
         assignedTo: issue.assignedTo,
         dueDate: issue.dueDate,
         overdue: issue.overdue,
+        resolutionMode: issue.resolutionMode,
+        resolutionItemType: issue.resolutionItemType,
+        gapType: issue.gapType,
+        affectedObjectsJson: issue.affectedObjectsJson,
         convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
         convertedServiceName:
           isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
@@ -150,6 +157,7 @@ export function ClarificationQuestionsPanel({
   const workstreams = snapshotQuery.data?.workstreams ?? [];
   const services = snapshotQuery.data?.serviceGraph.nodes ?? [];
   const conversionsAvailable = Boolean(effectivePlanId);
+  const workspaceReady = services.length > 0;
 
   return (
     <section className="space-y-3">
@@ -193,6 +201,7 @@ export function ClarificationQuestionsPanel({
               assigneeId: input.assigneeId,
             })
           }
+          onCheckBlastRadius={workspaceReady ? setBlastRadiusItem : undefined}
           onConvertToConstraint={
             conversionsAvailable ? setConstraintItem : undefined
           }
@@ -269,6 +278,20 @@ export function ClarificationQuestionsPanel({
         saving={convertToRisk.isPending}
         services={services}
       />
+      {blastRadiusItem && (
+        <IssueBlastRadiusDialog
+          open={blastRadiusItem !== null}
+          onClose={() => setBlastRadiusItem(null)}
+          eventId={eventId}
+          issueId={blastRadiusItem.id}
+          issueLabel={blastRadiusItem.label}
+          onLogAsRisk={
+            conversionsAvailable
+              ? () => setRiskItem(blastRadiusItem)
+              : undefined
+          }
+        />
+      )}
     </section>
   );
 }

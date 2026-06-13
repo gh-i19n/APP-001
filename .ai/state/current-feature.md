@@ -1,11 +1,143 @@
 # Current Feature Context
 
-**Feature Name**: Extraction Architecture Refactor + Cascading Change Impact
+## 2026-06-12 — Blast Radius + Cascading Change Impact ✅
+
+### Task 1a — Clarification Question Blast Radius
+
+Refactored the "Risk" dropdown action on unresolved clarification questions to show
+a blast radius panel (which services/workstreams are at risk if this question is not
+resolved) instead of jumping straight to "Convert to risk". Resolved items keep the
+existing "Convert to risk" path.
+
+**New files:**
+- `issue-blast-radius-dialog.tsx` — Dialog wrapping read-only `ImpactPreviewPanel` +
+  "Log as Risk" button that opens the existing `ConvertOpenItemToRiskModal`
+
+**Modified (backend):**
+- `PlanImpactAnalyzer.java` — added `analyzeBlastRadiusForIssue(UUID eventId, UUID issueId)`;
+  uses `issue.fieldPath` → `FieldImpactRegistry` when set, falls back to all active services;
+  maps issue severity to `ImpactSeverity`; added `PlanningIssueRepository` dependency
+- `CorporateEventPlanController.java` — added `GET /events/{eventId}/issues/{issueId}/blast-radius`
+
+**Modified (frontend):**
+- `corporate-event-plan.service.ts` — added `getIssueBlastRadius(eventId, issueId)`
+- `use-corporate-plan.ts` — added `useIssueBlastRadius(eventId?, issueId?)` query hook
+- `query-keys.ts` — added `issueBlastRadius(eventId, issueId)` key
+- `resolution-engine-types.ts` — added `onCheckBlastRadius` to `ResolutionEngineProps`
+- `resolution-item-card.tsx` — open items show "Check blast radius"; resolved items show
+  "Convert to risk"; added `onCheckBlastRadius`/`canCheckBlastRadius` to `OpenItemActions`
+- `open-items-panel.tsx` — threads `onCheckBlastRadius` through `ResolutionEngine`
+- `clarification-questions-panel.tsx` — manages `blastRadiusItem` state; renders
+  `IssueBlastRadiusDialog`; "Log as Risk" from blast radius dialog opens the risk modal
+
+### Task 2 — Staged Field Editing with Cascading Impact Preview
+
+Added inline edit controls for `attendeeCount` and `planningBudget` to the planning
+dashboard hero strip. Editing is gated on the planning workspace being generated
+(workstreams > 0). A 400ms debounce triggers the impact preview; the planner sees the
+`ImpactPreviewPanel` before committing. Accept saves atomically; Cancel/Revert discards.
+
+**New files:**
+- `staged-field-edit.tsx` — self-contained connected component; uses
+  `usePreviewEventImpactMutation`, `useApplyEventChangesMutation`; manages debounce
+  internally; shows `ImpactPreviewPanel` when preview data is available
+
+**Modified:**
+- `plan-dashboard.tsx` — imports `StagedFieldEdit`; renders two instances
+  (attendeeCount, planningBudget) in a card strip below the hero, gated on
+  `data.workstreams.length > 0 && eventId`
+
+### Verification
+
+- Eventorch app typecheck: ✅
+- `@eventorch/ui` typecheck: ✅
+- Targeted ESLint (all 9 changed files): ✅ (0 errors; 2 pre-existing warnings unrelated to this work)
+- Backend compilation: not verified (no JDK in environment)
+
+
+
+**Feature Name**: Architecture Refactor — Phase 0 + Phase 1
 **Status**: Complete
 **Author**: Codex
 **Date**: 2026-06-12
 
-## Last Completed — Extraction Architecture Refactor + Cascading Change Impact ✅
+## Phase 0 — Architecture Cleanup ✅
+
+Removed the dead legacy Service model stack (38 files), deprecated JSON blob columns from Event, and added organization type support.
+
+**Deleted (38 Java files):**
+- Old Service domain: `Service.java`, `ServiceDeliverable.java`, `ServiceDependency.java`, `BlueprintReviewItem.java`
+- Enums: `ServiceStatus.java`, `DeliverableStatus.java`
+- State machine: `ServiceStatusStateMachine.java`
+- Exceptions (7): `CannotAcceptWithoutProviderException`, `ServiceNotFoundException`, etc.
+- Application services (5): `ServiceService`, `DependencyService`, `BlueprintReviewService`, `BudgetService`, `RiskAssessmentService`
+- Commands (4): `CreateServiceCommand`, `UpdateServiceCommand`, `DeliverableCommand`, `CreateDependencyCommand`
+- Helper classes: `BudgetLine`, `BudgetSummary`, `RiskAssessment`
+- Listener: `ServiceInvitationListener`
+- Repos (4): `ServiceRepository`, `ServiceDeliverableRepository`, `ServiceDependencyRepository`, `BlueprintReviewItemRepository`
+- Controllers (5): `ServiceController`, `DependencyController`, `BlueprintReviewController`, `BudgetController`, `RiskController`
+- DTOs (13): `ServiceResponse`, `ServiceDeliverableResponse`, `DependencyResponse`, etc.
+
+**Modified (12 Java + 2 TypeScript):**
+- `GlobalExceptionHandler.java` — removed 6 dead handler methods
+- `EventService.java` — removed `BlueprintReviewItemRepository`, `planningTeamJson`, `clientContactsJson`
+- `Event.java` — removed `planningTeamJson`, `clientContactsJson` columns
+- `CreateEventCommand.java`, `UpdateEventCommand.java` — removed deprecated fields
+- `CreateEventRequest.java`, `UpdateEventRequest.java` — removed deprecated fields
+- `EventResponse.java` — removed `planningTeamJson`, `clientContactsJson`
+- `EventController.java` — removed deprecated fields from command mapping
+- `PlanningDashboardSnapshotService.java` — removed `planningTeamJson` from snapshot
+- `PlanningDashboardSnapshotResponse.java` — removed `planningTeamJson` from PlanOverview
+- `ProviderInvitation.java` — made `serviceId` nullable; added `serviceRequirementId`
+- `Organization.java` — added `orgType` field
+- `orchestration.ts` — removed `planningTeamJson`, `clientContactsJson`
+- `corporate-planning.ts` — removed `planningTeamJson` from snapshot overview
+
+**New:**
+- `V74__phase0_cleanup.sql` — drops legacy tables, adds `org_type`, removes deprecated columns
+
+## Phase 1 — Provider Offering + Provider Assignment ✅
+
+Introduced `ProviderOffering` (vendor capability separate from event service requirement) and `ProviderAssignment` (link between provider and service requirement).
+
+**New files (backend — 14):**
+- `ProviderOffering.java` — entity for `provider_offerings` table
+- `ProviderAssignment.java` — entity for `provider_assignments` table
+- `ProviderOfferingRepository.java` — JPA repo
+- `ProviderAssignmentRepository.java` — JPA repo
+- `ProviderOfferingService.java` — CRUD with tenant-safe provider lookup
+- `ProviderAssignmentService.java` — assign/update/list
+- `CreateOfferingRequest.java`, `UpdateOfferingRequest.java`, `ProviderOfferingResponse.java` — DTOs
+- `CreateAssignmentRequest.java`, `ProviderAssignmentResponse.java` — DTOs
+- `InviteProviderRequest.java`, `ProviderInvitationResponse.java` — DTOs
+
+**Modified (3):**
+- `ProviderController.java` — added 8 endpoints for offerings CRUD + assignments
+- `ProviderInvitationController.java` — added `POST /` endpoint for `inviteForServiceRequirement`
+- `ProviderInvitationService.java` — added `inviteForServiceRequirement()` method
+
+**New frontend:**
+- `types/provider.ts` — TypeScript types for offering/assignment/pricing model/status
+- `providers.service.ts` — extended with offering CRUD, assignment list, provider invite
+
+**New migration:**
+- `V75__provider_offerings.sql` — `provider_offerings` + `provider_assignments` tables
+
+## Verification
+
+- `@eventorch/ui` typecheck: ✅
+- Eventorch app typecheck: ✅
+- Production Next.js build: ✅
+- ESLint (changed files): ✅ (zero new warnings)
+- Frontend tests: 42 passed, 8 pre-existing stale failures (unchanged)
+- `git diff --check`: ✅
+- No Jackson 2 usage: ✅
+- No edited Flyway migrations: ✅
+- Service calls through HttpAdapter: ✅
+- No new packages: ✅
+- Net change: -1,783 lines (71 files)
+
+**Next**: Phase 2 — Organization type formalization + enriched provider profiles (compliance, certifications, insurance).
 
 ### Task 1 — Extraction Architecture Refactor
 
@@ -727,3 +859,46 @@ Frontend: schemas.ts (zod), form-schemas.ts (4 new form fields), orchestration.t
 - `client/apps/eventorch-app/src/modules/events/_views/planning/clarification-questions-panel.tsx`
 - `client/apps/eventorch-app/src/modules/events/_views/planning/client-clarification-survey.tsx`
 - `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-item-card.tsx`
+
+---
+
+## 2026-06-13 — Backend Server Architecture Cleanup ✅
+
+### Summary
+Full CLAUDE.md-compliant cleanup of the backend server. Eliminated all controller-layer violations and made all subsystem/tooling components pure.
+
+### Phase 1: Package Moves (completed in prior session)
+Moved 7 orchestrating services from `extraction/` sub-packages to correct `application/` packages.
+Updated imports across 8 files.
+
+### Phase 2: New Application Services Created
+- `planning/application/PlanObjectiveService.java` — getObjectives + saveObjectives (replaces direct repo in controller)
+- `planning/application/PlanAudienceService.java` — getAudience + updateAudience
+- `planning/application/PlanReadinessQueryService.java` — getReadiness
+- `planning/application/EventFieldMetadataQueryService.java` — getFieldMetadata
+- `planning/application/EventImpactService.java` — previewImpact + blastRadiusForIssue (loads context, delegates to pure PlanImpactAnalyzer)
+- `planning/application/EventChangeService.java` — applyChanges + revertChanges
+- `identity/application/OrganizationMemberService.java` — listMembers + addMember + updateMemberRole + removeMember
+- `identity/application/UserProfileService.java` — completeOnboarding with @Transactional
+
+### Phase 3: Pure Engine Refactors
+- `PlanImpactAnalyzer.java` — Removed 4 repository injections. Changed method signatures to accept pre-loaded aggregates. Fixed computeProjectedReadiness to use ProgressCalculator.planProgressWithStatusOverrides (simulates HIGH-severity services as NEEDS_REVIEW).
+- `ProgressCalculator.java` — Added planProgressWithStatusOverrides + workstreamProgressWithOverrides + serviceProgressWithStatus to support impact simulation without entity mutation.
+
+### Phase 4: Repository Additions
+- `PlanPatchRepository.java` — Added findByBatchIdAndStatusNot (replaces in-memory findAll filter)
+
+### Phase 5: Service Extensions
+- `BriefIngestionService.java` — Added listBriefDocuments(UUID eventId)
+- `WorkspaceInvitationService.java` — Added resolveUserName(UUID userId) + resolveEventName(UUID eventId)
+
+### Phase 6: Controller Rewrites
+- `CorporateEventPlanController.java` — Removed 6 repo injections. Delegates to 4 new services. Removed @Transactional from handler methods. Removed all business logic.
+- `EventImpactController.java` — NEW: thin controller for previewImpact, issueBlastRadius, applyChanges, revertChanges endpoints (extracted from CorporateEventPlanController)
+- `BriefController.java` — Removed BriefDocumentRepository injection; delegates to ingestionService.listBriefDocuments
+- `OrganizationController.java` — Removed UserRepository + PasswordEncoder; delegates to OrganizationMemberService
+- `UserProfileController.java` — Removed UserRepository injection; removed @Transactional from controller; delegates to UserProfileService
+- `WorkspaceInvitationController.java` — Removed EventRepository + UserRepository; uses invitationService.resolveEventName/resolveUserName
+
+### Compilation
+`./gradlew compileJava` — BUILD SUCCESSFUL

@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.event.interfaces;
+package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

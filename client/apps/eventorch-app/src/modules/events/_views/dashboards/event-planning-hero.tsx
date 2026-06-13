@@ -8,7 +8,6 @@ import type { EventorchData } from "./shared/design-types";
 
 interface EventPlanningHeroProps {
   readonly data: EventorchData;
-  readonly understandingStatus?: string | null;
   readonly onEdit: () => void;
 }
 
@@ -84,11 +83,7 @@ function FactCard({ fact }: { readonly fact: PlanningFact }) {
   );
 }
 
-export function EventPlanningHero({
-  data,
-  understandingStatus,
-  onEdit,
-}: EventPlanningHeroProps) {
+export function EventPlanningHero({ data, onEdit }: EventPlanningHeroProps) {
   const event = data.event;
   const dayCount = computeDayCount(event.dates);
   const deadline = formatDeadline(event.planningDeadline);
@@ -100,14 +95,6 @@ export function EventPlanningHero({
         : event.daysToGo === 0
           ? "Event day"
           : `${event.daysToGo} days to go`;
-  const understandingLabel =
-    {
-      DRAFT: "Draft",
-      UNDER_REVIEW: "Client review",
-      CHANGES_REQUESTED: "Changes requested",
-      CONFIRMED: "Confirmed",
-    }[understandingStatus ?? ""] ?? "Draft";
-
   const primaryFacts: PlanningFact[] = [
     {
       icon: "Calendar",
@@ -167,10 +154,11 @@ export function EventPlanningHero({
               {event.timezone ?? "Timezone not set"}
             </span>
           </div>
-          <p className="mb-0 mt-5 max-w-2xl text-sm leading-relaxed text-ink-3">
-            Confirm the event mandate, decision owners, and delivery constraints
-            before advancing the creative direction and executable plan.
-          </p>
+          {event.description ? (
+            <p className="mb-0 mt-5 max-w-2xl text-sm leading-relaxed text-ink-3">
+              {event.description}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex min-w-40 flex-col justify-between gap-5 border-t border-rule pt-5 lg:items-end lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
@@ -206,12 +194,6 @@ export function EventPlanningHero({
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-rule px-5 py-4 text-xs text-ink-4 sm:px-7">
-        <span>
-          <strong className="font-semibold text-ink-3">
-            Understanding of the Brief:
-          </strong>{" "}
-          {understandingLabel}
-        </span>
         <span>
           <strong className="font-semibold text-ink-3">Lead planner:</strong>{" "}
           {event.leadPlannerName ?? "Not assigned"}

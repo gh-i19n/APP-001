@@ -27,16 +27,19 @@ spring:
     default-schema: eventorch
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:i19n}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:kinxly@gmail.com}
     password: ${MAIL_PASSWORD:auhlexdmgtunpgaw}
     from: ${MAIL_FROM:kinxly@gmail.com}
     properties:
       mail:
         smtp:
           auth: true
-          starttls:
+          ssl:
             enable: true
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
   servlet:
     multipart:
       max-file-size: 50MB

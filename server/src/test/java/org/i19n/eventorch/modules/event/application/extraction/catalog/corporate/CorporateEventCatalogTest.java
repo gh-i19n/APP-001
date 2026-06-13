@@ -1,12 +1,12 @@
-package org.i19n.eventorch.modules.event.application.extraction.catalog.corporate;
+package org.i19n.eventorch.modules.event.planning.application.extraction.catalog.corporate;
 
-import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.RiskTemplate;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.ServiceCondition;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.WorkstreamDefinition;
-import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceCondition;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamDefinition;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

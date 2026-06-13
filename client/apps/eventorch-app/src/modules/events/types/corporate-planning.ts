@@ -54,6 +54,28 @@ export type ServiceRequirementStatus =
   | "MISSING"
   | "NEEDS_REVIEW";
 
+export type ServiceRequirementLifecycle =
+  | "IDENTIFIED"
+  | "DRAFT"
+  | "DEFINED"
+  | "PENDING_INTERNAL_APPROVAL"
+  | "APPROVED_FOR_SOURCING"
+  | "SOURCING"
+  | "PROPOSALS_RECEIVED"
+  | "PROVIDER_SELECTED"
+  | "PENDING_CLIENT_APPROVAL"
+  | "APPROVED"
+  | "CONTRACTING"
+  | "ASSIGNED"
+  | "IN_PROGRESS"
+  | "AT_RISK"
+  | "DELIVERED"
+  | "PENDING_ACCEPTANCE"
+  | "ACCEPTED"
+  | "INVOICED"
+  | "PAID"
+  | "CLOSED";
+
 export type PhaseScope = "PLANNING" | "PROMOTION" | "EVENT_DAY" | "POST_EVENT";
 
 export type OrgType = "INTERNAL" | "AGENCY" | "VENDOR" | "FREELANCER";
@@ -565,6 +587,7 @@ export interface PlanningIssue {
   readonly resolutionMode: string | null;
   readonly resolutionItemType: string | null;
   readonly gapType: string | null;
+  readonly fieldPath: string | null;
   readonly answerJson: string | null;
   readonly appliedPatchesJson: string | null;
   readonly resolvedBy: string | null;
@@ -706,6 +729,7 @@ export interface PlanningSnapshotOverview {
   readonly primarySubtype: CorporateEventSubtype | null;
   readonly status: EventPlanStatus;
   readonly eventSummary: string | null;
+  readonly description: string | null;
   readonly objectives: readonly string[];
   readonly audienceProfile: string | null;
   readonly audienceSegments: readonly string[];
@@ -719,7 +743,6 @@ export interface PlanningSnapshotOverview {
   readonly corporateClient: string | null;
   readonly leadPlannerName: string | null;
   readonly leadPlannerId: string | null;
-  readonly planningTeamJson: string | null;
   readonly clientContacts: ReadonlyArray<ClientContact>;
   readonly planningDeadline: string | null;
   readonly planningCurrency: string | null;
@@ -784,6 +807,7 @@ export interface PlanningServiceNode {
   readonly label: string;
   readonly category: string;
   readonly status: ServiceRequirementStatus;
+  readonly lifecycleStatus: ServiceRequirementLifecycle;
   readonly priority: string;
   readonly requiredPhase: PhaseScope;
   readonly timing: ServiceTiming;
@@ -1001,4 +1025,44 @@ export interface PlanImpactPreviewResponse {
     } | null;
     readonly blockingServiceIds: readonly string[];
   };
+}
+
+export interface DeliverableItem {
+  readonly id: string;
+  readonly serviceRequirementId: string;
+  readonly description: string;
+  readonly status:
+    | "NOT_STARTED"
+    | "IN_PROGRESS"
+    | "SUBMITTED"
+    | "UNDER_REVIEW"
+    | "APPROVED"
+    | "REJECTED"
+    | "COMPLETED";
+  readonly dueDate: string | null;
+  readonly assignedTo: string | null;
+  readonly acceptanceCriteria: string | null;
+  readonly sortOrder: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface TaskItem {
+  readonly id: string;
+  readonly serviceRequirementId: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly status:
+    | "PENDING"
+    | "READY"
+    | "IN_PROGRESS"
+    | "COMPLETED"
+    | "BLOCKED"
+    | "CANCELLED";
+  readonly priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  readonly assignedTo: string | null;
+  readonly dueDate: string | null;
+  readonly sortOrder: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
 }

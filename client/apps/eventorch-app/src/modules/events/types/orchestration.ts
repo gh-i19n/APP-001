@@ -141,7 +141,6 @@ export interface EventApiDetail extends EventApiListItem {
   readonly corporateClient: string | null;
   readonly leadPlannerName: string | null;
   readonly leadPlannerId: string | null;
-  readonly planningTeamJson: string | null;
   readonly planningDeadline: string | null;
   readonly planningCurrency: string | null;
   readonly createdBy: string | null;
@@ -163,7 +162,6 @@ export interface EventMutationPayload {
   readonly corporateClient?: string;
   readonly leadPlannerName?: string;
   readonly leadPlannerId?: string;
-  readonly planningTeamJson?: string;
   readonly planningDeadline?: string;
   readonly planningCurrency?: string;
 }

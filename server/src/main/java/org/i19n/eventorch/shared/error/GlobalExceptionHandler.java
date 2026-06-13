@@ -2,24 +2,17 @@ package org.i19n.eventorch.shared.error;
 
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.application.extraction.BriefFileExtractionService;
-import org.i19n.eventorch.modules.event.application.exception.BlueprintReviewItemNotFoundException;
-import org.i19n.eventorch.modules.event.application.exception.CircularDependencyException;
-import org.i19n.eventorch.modules.event.application.exception.DependencyNotFoundException;
-import org.i19n.eventorch.modules.event.application.exception.DuplicateDependencyException;
-import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
-import org.i19n.eventorch.modules.event.application.exception.PlanNotReadyForApprovalException;
-import org.i19n.eventorch.modules.event.application.exception.ServiceConfirmationNotReadyException;
-import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
-import org.i19n.eventorch.modules.event.application.review.ReviewEmailDeliveryException;
-import org.i19n.eventorch.modules.event.domain.exception.CannotAcceptWithoutProviderException;
-import org.i19n.eventorch.modules.event.domain.exception.InvalidScheduleException;
-import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
+import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
+import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
+import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException;
+import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvalidInvitationTransitionException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyRespondedException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
-import org.i19n.eventorch.modules.organization.application.exception.DuplicateEmailException;
-import org.i19n.eventorch.modules.provider.application.exception.ProviderNotFoundException;
+import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
+import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -90,25 +83,6 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
     }
 
-    @ExceptionHandler(ServiceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleServiceNotFound(ServiceNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(ServiceConfirmationNotReadyException.class)
-    public ResponseEntity<ErrorResponse> handleServiceConfirmationNotReady(
-        ServiceConfirmationNotReadyException exception
-    ) {
-        List<ErrorResponse.ErrorDetail> details = exception.getRequirements().stream()
-            .map(requirement -> ErrorResponse.ErrorDetail.builder()
-                .code("SERVICE_CONFIRMATION_REQUIREMENT")
-                .detail(requirement)
-                .path("service:" + exception.getServiceId())
-                .build())
-            .toList();
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);
-    }
-
     @ExceptionHandler(PlanNotReadyForApprovalException.class)
     public ResponseEntity<ErrorResponse> handlePlanNotReadyForApproval(
         PlanNotReadyForApprovalException exception
@@ -123,26 +97,6 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);
     }
 
-    @ExceptionHandler(BlueprintReviewItemNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBlueprintReviewItemNotFound(BlueprintReviewItemNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(DependencyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleDependencyNotFound(DependencyNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(DuplicateDependencyException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateDependency(DuplicateDependencyException exception) {
-        return error(HttpStatus.CONFLICT, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(CircularDependencyException.class)
-    public ResponseEntity<ErrorResponse> handleCircularDependency(CircularDependencyException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
-    }
-
     @ExceptionHandler(InvitationNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInvitationNotFound(InvitationNotFoundException exception) {
         return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
@@ -155,11 +109,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidInvitationTransitionException.class)
     public ResponseEntity<ErrorResponse> handleInvalidInvitationTransition(InvalidInvitationTransitionException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(CannotAcceptWithoutProviderException.class)
-    public ResponseEntity<ErrorResponse> handleCannotAcceptWithoutProvider(CannotAcceptWithoutProviderException exception) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
     }
 

@@ -1,8 +1,8 @@
-package org.i19n.eventorch.modules.event.application.extraction.catalog;
+package org.i19n.eventorch.modules.event.planning.application.extraction.catalog;
 
-import org.i19n.eventorch.modules.event.domain.enums.Priority;
-import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
-import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,7 +30,7 @@ class ProgressCalculatorTest {
         ServiceRequirement scoped = serviceWith(ServiceRequirementStatus.SCOPED, Priority.MEDIUM);
         scoped.setServiceName("Catering");
         scoped.setCategory("Hospitality");
-        scoped.setTiming(org.i19n.eventorch.modules.event.domain.enums.ServiceTiming.EVENT_DAY);
+        scoped.setTiming(org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming.EVENT_DAY);
         scoped.setWorkstreamId("hospitality");
         scoped.setDescription("Meals and service stations");
         scoped.setScopeJson("{\"known\":[\"Lunch\"]}");
@@ -45,7 +45,7 @@ class ProgressCalculatorTest {
         ServiceRequirement required = serviceWith(ServiceRequirementStatus.REQUIRED, Priority.MEDIUM);
         required.setServiceName("Catering");
         required.setCategory("Hospitality");
-        required.setTiming(org.i19n.eventorch.modules.event.domain.enums.ServiceTiming.EVENT_DAY);
+        required.setTiming(org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming.EVENT_DAY);
         required.setWorkstreamId("hospitality");
         required.setDescription("Meals and service stations");
         required.setScopeJson("{\"known\":[\"Lunch\"]}");

@@ -1,6 +1,6 @@
-package org.i19n.eventorch.modules.event.application.extraction;
+package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

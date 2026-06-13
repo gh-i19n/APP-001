@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.event.application.planning;
+package org.i19n.eventorch.modules.event.planning.application.planning;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

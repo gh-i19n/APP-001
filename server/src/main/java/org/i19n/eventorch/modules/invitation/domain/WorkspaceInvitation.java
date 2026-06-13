@@ -6,7 +6,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.i19n.eventorch.shared.domain.BaseEntity;
+import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
 import java.util.UUID;

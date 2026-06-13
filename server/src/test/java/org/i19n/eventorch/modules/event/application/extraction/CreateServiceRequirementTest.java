@@ -1,14 +1,14 @@
-package org.i19n.eventorch.modules.event.application.extraction;
+package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.domain.enums.EventPlanStatus;
-import org.i19n.eventorch.modules.event.domain.enums.Priority;
-import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
-import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.domain.planning.PlanningBrief;
-import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.PlanningBriefRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningBrief;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningBriefRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

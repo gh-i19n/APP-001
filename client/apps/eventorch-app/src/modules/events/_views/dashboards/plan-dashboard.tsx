@@ -14,6 +14,7 @@ import { EditEventForm } from "../catalog/edit-event-form";
 import { BriefUnderstandingDocument } from "./brief-understanding-document";
 import { EventPlanningHero } from "./event-planning-hero";
 import { PlanningInitializationControl } from "./planning-initialization-control";
+
 import { Button } from "@eventorch/ui/components/button";
 import {
   Dialog,
@@ -60,6 +61,7 @@ export function EventorchPlanDashboard() {
                 open={editOpen}
                 onOpenChange={setEditOpen}
                 eventId={overview.eventId ?? eventId}
+                planActive={data.workstreams.length > 0}
                 defaults={{
                   name: overview.eventName ?? "",
                   eventType: overview.category ?? null,
@@ -68,7 +70,7 @@ export function EventorchPlanDashboard() {
                   timezone: overview.timezone ?? null,
                   startDate: overview.startDate,
                   endDate: overview.endDate,
-                  description: null,
+                  description: overview.description ?? null,
                   attendeeCount: overview.attendeeCount,
                   planningBudget:
                     overview.planningBudget != null
@@ -114,11 +116,7 @@ export function EventorchPlanDashboard() {
               {lifecycleError ? (
                 <p className="mb-4 text-sm text-danger">{lifecycleError}</p>
               ) : null}
-              <EventPlanningHero
-                data={data}
-                onEdit={() => setEditOpen(true)}
-                understandingStatus={understandingQuery.data?.status}
-              />
+              <EventPlanningHero data={data} onEdit={() => setEditOpen(true)} />
               {understandingQuery.isLoading ? (
                 <Skeleton className="mt-8 h-64 w-full rounded-lg" />
               ) : understandingQuery.isError ? (

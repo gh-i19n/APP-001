@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.invitation.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
 
 import java.util.UUID;

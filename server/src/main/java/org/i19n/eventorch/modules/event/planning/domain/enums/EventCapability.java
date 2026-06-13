@@ -1,0 +1,13 @@
+package org.i19n.eventorch.modules.event.planning.domain.enums;
+
+public enum EventCapability {
+    EVENT_DEFINITION,
+    PROGRAMME_AND_EXPERIENCE,
+    VENUE_AND_PRODUCTION,
+    GUEST_MANAGEMENT,
+    HOSPITALITY_AND_TRAVEL,
+    MARKETING_AND_COMMS,
+    COMMERCIAL_AND_PROCUREMENT,
+    RISK_AND_COMPLIANCE,
+    TEAM_AND_DELIVERY
+}

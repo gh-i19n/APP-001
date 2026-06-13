@@ -1,11 +1,11 @@
-package org.i19n.eventorch.modules.event.application.extraction;
+package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.domain.enums.BriefUnderstandingStatus;
-import org.i19n.eventorch.modules.event.domain.planning.BriefUnderstanding;
-import org.i19n.eventorch.modules.event.domain.planning.BriefUnderstandingVersion;
-import org.i19n.eventorch.modules.event.infrastructure.repository.BriefUnderstandingRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.BriefUnderstandingVersionRepository;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
+import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
+import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
+import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
+import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingVersionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

@@ -1,13 +1,13 @@
-package org.i19n.eventorch.modules.event.application.planning;
+package org.i19n.eventorch.modules.event.planning.application.planning;
 
-import org.i19n.eventorch.modules.event.domain.enums.ServiceRequirementStatus;
-import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.domain.planning.PlanPatch;
-import org.i19n.eventorch.modules.event.domain.planning.RiskItem;
-import org.i19n.eventorch.modules.event.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.infrastructure.repository.CorporateEventPlanRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.RiskItemRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.ServiceRequirementRepository;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
+import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

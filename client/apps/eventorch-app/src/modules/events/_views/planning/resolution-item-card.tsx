@@ -56,6 +56,48 @@ const SEVERITY_ACTIVE: Record<OpenItem["severity"], string> = {
   CRITICAL: "border-risk/30 bg-risk-tint/20",
 };
 
+function parseAffectedCategories(json?: string | null): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json) as { serviceCategories?: string[] };
+    return parsed.serviceCategories ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function formatCategory(slug: string): string {
+  if (slug === "all") return "All services";
+  return slug
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+const GAP_TYPE_LABEL: Record<string, string> = {
+  INFORMATION_GAP: "Info needed",
+  DECISION_GAP: "Decision required",
+  PLANNING_GAP: "Planning gap",
+};
+
+const GAP_TYPE_CLASS: Record<string, string> = {
+  INFORMATION_GAP: "bg-paper-2 text-accent",
+  DECISION_GAP: "bg-warn-tint/20 text-warn",
+  PLANNING_GAP: "bg-paper-2 text-ink-4",
+};
+
+const ITEM_TYPE_LABEL: Record<string, string> = {
+  MISSING_INFORMATION: "Missing",
+  AMBIGUOUS_INFORMATION: "Ambiguous",
+  CONFLICTING_INFORMATION: "Conflict",
+  INVALID_INFORMATION: "Invalid",
+  CLIENT_DECISION: "Client decision",
+  PLANNER_DECISION: "Planner decision",
+  BUDGET_DECISION: "Budget",
+  FEASIBILITY_CHECK: "Feasibility",
+  RISK_ACCEPTANCE: "Risk acceptance",
+};
+
 function hasActionableAnswer(value: unknown): boolean {
   if (value === null || value === undefined || value === false) return false;
   if (typeof value === "string") return value.trim().length > 0;
@@ -91,6 +133,7 @@ function OpenItemActions({
   canConvert,
   canConvertToConstraint,
   canConvertToRisk,
+  canCheckBlastRadius,
   convertedServiceName,
   convertedTargetType,
   convertedConstraintServiceName,
@@ -103,6 +146,7 @@ function OpenItemActions({
   onConvert,
   onConvertToConstraint,
   onConvertToRisk,
+  onCheckBlastRadius,
 }: {
   readonly assigned: boolean;
   readonly escalated: boolean;
@@ -113,6 +157,7 @@ function OpenItemActions({
   readonly canConvert: boolean;
   readonly canConvertToConstraint: boolean;
   readonly canConvertToRisk: boolean;
+  readonly canCheckBlastRadius: boolean;
   readonly convertedServiceName?: string | null;
   readonly convertedTargetType?:
     | "SERVICE_REQUIREMENT"
@@ -129,6 +174,7 @@ function OpenItemActions({
   readonly onConvert: () => void;
   readonly onConvertToConstraint: () => void;
   readonly onConvertToRisk: () => void;
+  readonly onCheckBlastRadius: () => void;
 }) {
   const alreadyConverted = Boolean(
     convertedServiceName ??
@@ -219,17 +265,25 @@ function OpenItemActions({
                   <span className="ml-auto text-ink-5">Resolve first</span>
                 ) : null}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!canConvertToRisk || disabled}
-                className="cursor-pointer text-xs"
-                onSelect={onConvertToRisk}
-              >
-                <Icon name="Flame" size={14} />
-                Convert to risk
-                {!resolved ? (
-                  <span className="ml-auto text-ink-5">Resolve first</span>
-                ) : null}
-              </DropdownMenuItem>
+              {resolved ? (
+                <DropdownMenuItem
+                  disabled={!canConvertToRisk || disabled}
+                  className="cursor-pointer text-xs"
+                  onSelect={onConvertToRisk}
+                >
+                  <Icon name="Flame" size={14} />
+                  Convert to risk
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  disabled={!canCheckBlastRadius || disabled}
+                  className="cursor-pointer text-xs"
+                  onSelect={onCheckBlastRadius}
+                >
+                  <Icon name="Flame" size={14} />
+                  Check blast radius
+                </DropdownMenuItem>
+              )}
             </>
           )}
         </DropdownMenuContent>
@@ -250,6 +304,7 @@ export function ResolutionItemCard({
   onConvertToService,
   onConvertToConstraint,
   onConvertToRisk,
+  onCheckBlastRadius,
   onSetDueDate,
   onResolved,
 }: {
@@ -264,6 +319,7 @@ export function ResolutionItemCard({
   readonly onConvertToService?: ResolutionEngineProps["onConvertToService"];
   readonly onConvertToConstraint?: ResolutionEngineProps["onConvertToConstraint"];
   readonly onConvertToRisk?: ResolutionEngineProps["onConvertToRisk"];
+  readonly onCheckBlastRadius?: ResolutionEngineProps["onCheckBlastRadius"];
   readonly onSetDueDate?: ResolutionEngineProps["onSetDueDate"];
   readonly onResolved: (
     item: ResolvableOpenItem,
@@ -283,6 +339,17 @@ export function ResolutionItemCard({
   const contacts = clientContacts ?? [];
   const field =
     item.kind === "empty-workstream" ? null : resolutionFieldFor(item);
+  const affectedCategories = parseAffectedCategories(item.affectedObjectsJson);
+  const gapLabel =
+    item.gapType != null ? (GAP_TYPE_LABEL[item.gapType] ?? null) : null;
+  const gapClass =
+    item.gapType != null
+      ? (GAP_TYPE_CLASS[item.gapType] ?? "bg-paper-2 text-ink-4")
+      : null;
+  const itemLabel =
+    item.resolutionItemType != null
+      ? (ITEM_TYPE_LABEL[item.resolutionItemType] ?? null)
+      : null;
   const methods = useForm<Record<string, unknown>>({
     defaultValues: {
       [field?.key ?? "value"]:
@@ -337,6 +404,7 @@ export function ResolutionItemCard({
           !alreadyConverted &&
           Boolean(onConvertToRisk)
         }
+        canCheckBlastRadius={!resolved && Boolean(onCheckBlastRadius)}
         convertedServiceName={item.convertedServiceName}
         convertedTargetType={item.convertedTargetType}
         convertedConstraintServiceName={item.convertedConstraintServiceName}
@@ -349,6 +417,7 @@ export function ResolutionItemCard({
         onConvert={() => onConvertToService?.(item)}
         onConvertToConstraint={() => onConvertToConstraint?.(item)}
         onConvertToRisk={() => onConvertToRisk?.(item)}
+        onCheckBlastRadius={() => onCheckBlastRadius?.(item)}
       />
     ) : null;
 
@@ -589,6 +658,11 @@ export function ResolutionItemCard({
                 {item.reason}
               </p>
             ) : null}
+            {affectedCategories.length > 0 ? (
+              <p className="m-0 mt-1 text-xs text-ink-5">
+                Affects: {affectedCategories.map(formatCategory).join(" · ")}
+              </p>
+            ) : null}
           </div>
           {actions}
         </div>
@@ -719,6 +793,22 @@ export function ResolutionItemCard({
         <div className="text-xs font-medium text-ink leading-snug">
           {item.label}
         </div>
+        {gapLabel !== null || itemLabel !== null ? (
+          <div className="mt-1 flex flex-wrap gap-1">
+            {gapLabel !== null && gapClass !== null ? (
+              <span
+                className={`inline-flex items-center rounded px-1.5 py-px text-xs font-medium ${gapClass}`}
+              >
+                {gapLabel}
+              </span>
+            ) : null}
+            {itemLabel !== null ? (
+              <span className="inline-flex items-center rounded bg-paper-2 px-1.5 py-px text-xs font-medium text-ink-4">
+                {itemLabel}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         {item.overdue ? (
           <span className="mt-0.5 inline-block rounded-full bg-danger-50 px-1.5 py-px text-xs font-semibold text-danger">
             Overdue
@@ -731,6 +821,11 @@ export function ResolutionItemCard({
         {item.reason ? (
           <p className="m-0 mt-0.5 line-clamp-2 text-xs leading-snug text-ink-4">
             {item.reason}
+          </p>
+        ) : null}
+        {affectedCategories.length > 0 ? (
+          <p className="m-0 mt-1 text-xs text-ink-5">
+            Affects: {affectedCategories.map(formatCategory).join(" · ")}
           </p>
         ) : null}
       </div>

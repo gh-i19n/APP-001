@@ -81,44 +81,43 @@ export function EventSwitcher({
           />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="w-72 max-h-90 overflow-y-auto"
-      >
-        <DropdownMenuLabel>
+      <DropdownMenuContent align="start" className="w-72 flex flex-col">
+        <DropdownMenuLabel className="shrink-0">
           <span className="text-xs text-ink-4 font-medium">{title}</span>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {items.length ? (
-          items.map((item) => (
-            <DropdownMenuItem
-              className={cn(
-                "min-h-11 cursor-pointer rounded-md px-3",
-                item.isActive ? "bg-accent-tint/40" : "",
-              )}
-              key={item.id}
-              onSelect={() => onSelect(item.id)}
-            >
-              <span className="flex flex-col min-w-0">
-                <span className="text-xs font-medium text-ink truncate">
-                  {item.name}
-                </span>
-                {item.meta ? (
-                  <span className="text-xs text-ink-4 truncate">
-                    {item.meta}
+        <DropdownMenuSeparator className="shrink-0" />
+        <div className="overflow-y-auto max-h-72">
+          {items.length ? (
+            items.map((item) => (
+              <DropdownMenuItem
+                className={cn(
+                  "min-h-11 cursor-pointer rounded-md px-3",
+                  item.isActive ? "bg-accent-tint/40" : "",
+                )}
+                key={item.id}
+                onSelect={() => onSelect(item.id)}
+              >
+                <span className="flex flex-col min-w-0">
+                  <span className="text-xs font-medium text-ink truncate">
+                    {item.name}
                   </span>
-                ) : null}
-              </span>
+                  {item.meta ? (
+                    <span className="text-xs text-ink-4 truncate">
+                      {item.meta}
+                    </span>
+                  ) : null}
+                </span>
+              </DropdownMenuItem>
+            ))
+          ) : (
+            <DropdownMenuItem disabled>
+              <span className="text-xs text-ink-4">{emptyLabel}</span>
             </DropdownMenuItem>
-          ))
-        ) : (
-          <DropdownMenuItem disabled>
-            <span className="text-xs text-ink-4">{emptyLabel}</span>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
+          )}
+        </div>
+        <DropdownMenuSeparator className="shrink-0" />
         <DropdownMenuItem
-          className="min-h-10 cursor-pointer rounded-md px-3"
+          className="shrink-0 min-h-10 cursor-pointer rounded-md px-3"
           onSelect={onBrowseAll}
         >
           <span className="text-xs text-accent font-medium">{browseLabel}</span>

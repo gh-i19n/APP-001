@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { Button } from "@eventorch/ui/components/button";
@@ -8,9 +9,17 @@ import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
+  ImpactConfirmDialog,
+  type ImpactPreviewData,
+} from "@eventorch/ui/lib/impact-preview";
+import {
   useUpdateEventMutation,
   useOrganizationMembers,
 } from "../../hooks/use-planner-event";
+import {
+  usePreviewEventImpactMutation,
+  useApplyEventChangesMutation,
+} from "../../hooks/use-corporate-plan";
 import { updateEventSchema, type UpdateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
@@ -18,11 +27,34 @@ import {
   resolveFieldType,
   resolveFieldOptions,
 } from "../../form-schemas";
+import type { PlanImpactPreviewResponse } from "../../types/corporate-planning";
+import type { EventMutationPayload } from "../../types/orchestration";
+
+type ImpactState = {
+  readonly previewData: ImpactPreviewData;
+  readonly previewId: string;
+  readonly changedImpactFields: Record<string, unknown>;
+  readonly nonImpactPayload: EventMutationPayload;
+  readonly changedFieldLabel: string;
+};
+
+function mapImpactData(response: PlanImpactPreviewResponse): ImpactPreviewData {
+  const bd = response.preview.budgetDelta;
+  return {
+    serviceImpacts: response.preview.serviceImpacts,
+    budgetDelta: bd
+      ? { estimatedDelta: bd.estimatedDelta, notes: bd.notes ?? undefined }
+      : null,
+    readinessDelta: response.preview.readinessDelta ?? null,
+    blockingServiceIds: response.preview.blockingServiceIds,
+  };
+}
 
 export interface EditEventFormProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly eventId: string;
+  readonly planActive?: boolean;
   readonly defaults: {
     readonly name: string;
     readonly eventType: string | null;
@@ -46,14 +78,20 @@ export function EditEventForm({
   open,
   onOpenChange,
   eventId,
+  planActive,
   defaults,
 }: EditEventFormProps) {
   const mutation = useUpdateEventMutation();
+  const previewMutation = usePreviewEventImpactMutation(eventId);
+  const applyMutation = useApplyEventChangesMutation(eventId);
   const { data: members } = useOrganizationMembers();
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
   }));
+
+  const [impactState, setImpactState] = useState<ImpactState | null>(null);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
 
   const form = useForm<UpdateEventFormData>({
     resolver: zodResolver(updateEventSchema),
@@ -78,103 +116,224 @@ export function EditEventForm({
     },
   });
 
-  const submitForm = form.handleSubmit((payload) => {
-    const selectedMember = members?.find((m) => m.id === payload.leadPlannerId);
-    const plannerName = selectedMember
-      ? `${selectedMember.firstName} ${selectedMember.lastName}`
-      : undefined;
-    mutation.mutate(
-      {
-        eventId,
-        event: {
-          name: payload.name?.trim() || undefined,
-          description: payload.description?.trim() || undefined,
-          eventType: payload.eventType,
-          startDate: payload.startDate || undefined,
-          endDate: payload.endDate || undefined,
-          venueName: payload.venueName?.trim() || undefined,
-          venueAddress: payload.venueAddress?.trim() || undefined,
-          timezone: payload.timezone || undefined,
-          attendeeCount: payload.attendeeCount ?? undefined,
-          planningBudget: payload.planningBudget ?? undefined,
-          corporateClient: payload.corporateClient?.trim() || undefined,
-          leadPlannerName: plannerName,
-          leadPlannerId: payload.leadPlannerId || undefined,
-          planningDeadline: payload.planningDeadline || undefined,
-          planningCurrency: payload.planningCurrency?.trim() || undefined,
+  const buildEventPayload = useCallback(
+    (payload: UpdateEventFormData): EventMutationPayload => {
+      const selectedMember = members?.find(
+        (m) => m.id === payload.leadPlannerId,
+      );
+      const plannerName = selectedMember
+        ? `${selectedMember.firstName} ${selectedMember.lastName}`
+        : undefined;
+      return {
+        name: payload.name?.trim() || undefined,
+        description: payload.description?.trim() || undefined,
+        eventType: payload.eventType,
+        startDate: payload.startDate || undefined,
+        endDate: payload.endDate || undefined,
+        venueName: payload.venueName?.trim() || undefined,
+        venueAddress: payload.venueAddress?.trim() || undefined,
+        timezone: payload.timezone || undefined,
+        attendeeCount: payload.attendeeCount ?? undefined,
+        planningBudget: payload.planningBudget ?? undefined,
+        corporateClient: payload.corporateClient?.trim() || undefined,
+        leadPlannerName: plannerName,
+        leadPlannerId: payload.leadPlannerId || undefined,
+        planningDeadline: payload.planningDeadline || undefined,
+        planningCurrency: payload.planningCurrency?.trim() || undefined,
+      };
+    },
+    [members],
+  );
+
+  const submitForm = form.handleSubmit(async (payload) => {
+    const fullPayload = buildEventPayload(payload);
+
+    // Detect which impact-sensitive fields actually changed
+    const changedImpactFields: Record<string, unknown> = {};
+    if (
+      planActive &&
+      payload.attendeeCount != null &&
+      payload.attendeeCount !== (defaults.attendeeCount ?? undefined)
+    ) {
+      changedImpactFields.attendeeCount = payload.attendeeCount;
+    }
+    if (
+      planActive &&
+      payload.planningBudget != null &&
+      payload.planningBudget !== (defaults.planningBudget ?? undefined)
+    ) {
+      changedImpactFields.planningBudget = payload.planningBudget;
+    }
+
+    // No impact-sensitive changes — save directly
+    if (Object.keys(changedImpactFields).length === 0) {
+      mutation.mutate(
+        { eventId, event: fullPayload },
+        {
+          onError: (err) =>
+            form.setError("root", {
+              message:
+                err instanceof Error ? err.message : "Failed to update event.",
+            }),
+          onSuccess: () => onOpenChange(false),
         },
-      },
-      {
-        onError: (err) =>
-          form.setError("root", {
-            message:
-              err instanceof Error ? err.message : "Failed to update event.",
-          }),
-        onSuccess: () => onOpenChange(false),
-      },
-    );
+      );
+      return;
+    }
+
+    // Preview the downstream impact before saving
+    try {
+      const result = await previewMutation.mutateAsync({
+        changedFields: changedImpactFields,
+      });
+
+      // Build the non-impact payload (saved separately on accept)
+      const {
+        attendeeCount: _ac,
+        planningBudget: _pb,
+        ...nonImpact
+      } = fullPayload;
+
+      const labels: string[] = [];
+      if (changedImpactFields.attendeeCount !== undefined)
+        labels.push("attendee count");
+      if (changedImpactFields.planningBudget !== undefined)
+        labels.push("planning budget");
+
+      setImpactState({
+        previewData: mapImpactData(result),
+        previewId: result.previewId,
+        changedImpactFields,
+        nonImpactPayload: nonImpact,
+        changedFieldLabel: labels.join(" and "),
+      });
+    } catch {
+      form.setError("root", {
+        message: "Unable to preview the downstream impact. Please try again.",
+      });
+    }
   });
+
+  const handleImpactAccept = useCallback(async () => {
+    if (!impactState) return;
+    setAcceptError(null);
+
+    try {
+      await Promise.all([
+        mutation.mutateAsync({ eventId, event: impactState.nonImpactPayload }),
+        applyMutation.mutateAsync({
+          changedFields: impactState.changedImpactFields,
+          previewId: impactState.previewId,
+        }),
+      ]);
+      setImpactState(null);
+      onOpenChange(false);
+    } catch (err) {
+      setAcceptError(
+        err instanceof Error
+          ? err.message
+          : "Failed to apply changes. Please try again.",
+      );
+    }
+  }, [impactState, mutation, applyMutation, eventId, onOpenChange]);
+
+  const handleGoBack = useCallback(() => {
+    setImpactState(null);
+    setAcceptError(null);
+  }, []);
+
+  const handleFormClose = useCallback(
+    (isOpen: boolean) => {
+      if (!isOpen) {
+        setImpactState(null);
+        setAcceptError(null);
+        previewMutation.reset();
+      }
+      onOpenChange(isOpen);
+    },
+    [onOpenChange, previewMutation],
+  );
 
   const rootError = form.formState.errors.root?.message;
   const sortedFields = getSortedFields(CreateEventFormSchema);
+  const isPreviewing = previewMutation.isPending;
+  const isSaving = mutation.isPending;
 
   return (
-    <AppDialog
-      className="max-w-2xl!"
-      footer={
-        <div className="flex justify-end gap-3">
-          <Button
-            onClick={() => onOpenChange(false)}
-            type="button"
-            variant="outline"
-          >
-            Cancel
-          </Button>
-          <Button
-            disabled={mutation.isPending}
-            type="submit"
-            variant="primary"
-            form="edit-event-form"
-          >
-            {mutation.isPending ? "Saving…" : "Save changes"}
-          </Button>
-        </div>
-      }
-      onOpenChange={onOpenChange}
-      open={open}
-      title="Edit event"
-    >
-      {rootError ? (
-        <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger mb-4">
-          <Icon name="AlertTriangle" size={16} />
-          {rootError}
-        </div>
-      ) : null}
+    <>
+      <AppDialog
+        className="max-w-2xl!"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button
+              onClick={() => onOpenChange(false)}
+              type="button"
+              variant="outline"
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={isSaving || isPreviewing}
+              type="submit"
+              variant="primary"
+              form="edit-event-form"
+            >
+              {isPreviewing
+                ? "Checking impact…"
+                : isSaving
+                  ? "Saving…"
+                  : "Save changes"}
+            </Button>
+          </div>
+        }
+        onOpenChange={handleFormClose}
+        open={open}
+        title="Edit event"
+      >
+        {rootError ? (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
+            <Icon name="AlertTriangle" size={16} />
+            {rootError}
+          </div>
+        ) : null}
 
-      <FormProvider {...form}>
-        <form
-          className="grid grid-cols-2 gap-4"
-          id="edit-event-form"
-          onSubmit={submitForm}
-        >
-          {sortedFields.map(([name, fieldSchema]) => (
-            <FormField
-              key={name}
-              name={name}
-              label={fieldSchema["x-label"]}
-              type={resolveFieldType(fieldSchema["x-source"], name)}
-              placeholder={fieldSchema["x-description"]}
-              required={false}
-              options={
-                name === "leadPlannerId"
-                  ? memberOptions
-                  : resolveFieldOptions(fieldSchema["x-source"])
-              }
-              className={cn(name === "description" && "col-span-2")}
-            />
-          ))}
-        </form>
-      </FormProvider>
-    </AppDialog>
+        <FormProvider {...form}>
+          <form
+            className="grid grid-cols-2 gap-4"
+            id="edit-event-form"
+            onSubmit={submitForm}
+          >
+            {sortedFields.map(([name, fieldSchema]) => (
+              <FormField
+                key={name}
+                name={name}
+                label={fieldSchema["x-label"]}
+                type={resolveFieldType(fieldSchema["x-source"], name)}
+                placeholder={fieldSchema["x-description"]}
+                required={false}
+                options={
+                  name === "leadPlannerId"
+                    ? memberOptions
+                    : resolveFieldOptions(fieldSchema["x-source"])
+                }
+                className={cn(name === "description" && "col-span-2")}
+              />
+            ))}
+          </form>
+        </FormProvider>
+      </AppDialog>
+
+      {impactState && (
+        <ImpactConfirmDialog
+          open={true}
+          onGoBack={handleGoBack}
+          data={impactState.previewData}
+          error={acceptError}
+          onAccept={() => void handleImpactAccept()}
+          accepting={mutation.isPending || applyMutation.isPending}
+          changedFieldLabel={impactState.changedFieldLabel}
+        />
+      )}
+    </>
   );
 }

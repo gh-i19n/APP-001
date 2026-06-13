@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.event.application.review;
+package org.i19n.eventorch.modules.event.planning.application.review;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.javamail.JavaMailSender;

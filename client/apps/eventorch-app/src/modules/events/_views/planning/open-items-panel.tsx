@@ -27,6 +27,7 @@ export function ResolutionEngine({
   onConvertToService,
   onConvertToConstraint,
   onConvertToRisk,
+  onCheckBlastRadius,
   onSetDueDate,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>("ALL");
@@ -146,6 +147,7 @@ export function ResolutionEngine({
               onConvertToService={onConvertToService}
               onConvertToConstraint={onConvertToConstraint}
               onConvertToRisk={onConvertToRisk}
+              onCheckBlastRadius={onCheckBlastRadius}
               onSetDueDate={onSetDueDate}
               onResolved={markResolved}
             />

@@ -1,6 +1,6 @@
-package org.i19n.eventorch.modules.event.application.extraction;
+package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.domain.planning.DependencyEdge;
+import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

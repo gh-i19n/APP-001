@@ -1,14 +1,14 @@
-package org.i19n.eventorch.modules.event.application.extraction;
+package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.application.extraction.catalog.EventCatalogEntry;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalog;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.EventPlanningCatalogRegistry;
-import org.i19n.eventorch.modules.event.application.extraction.catalog.corporate.CorporateEventCatalog;
-import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventClassification;
-import org.i19n.eventorch.modules.event.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.application.extraction.model.PlanningPlanGeneration;
-import org.i19n.eventorch.modules.event.domain.enums.CorporateEventSubtype;
-import org.i19n.eventorch.modules.event.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.corporate.CorporateEventCatalog;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CorporateEventSubtype;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

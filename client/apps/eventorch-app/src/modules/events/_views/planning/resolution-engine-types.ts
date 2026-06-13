@@ -25,6 +25,10 @@ interface OpenItemBase {
   readonly convertedRiskDescription?: string | null;
   readonly dueDate?: string | null;
   readonly overdue?: boolean;
+  readonly resolutionMode?: string | null;
+  readonly resolutionItemType?: string | null;
+  readonly gapType?: string | null;
+  readonly affectedObjectsJson?: string | null;
 }
 
 export interface InternalAssignee {
@@ -78,6 +82,7 @@ export interface ResolutionEngineProps {
   readonly onConvertToService?: (item: ResolvableOpenItem) => void;
   readonly onConvertToConstraint?: (item: ResolvableOpenItem) => void;
   readonly onConvertToRisk?: (item: ResolvableOpenItem) => void;
+  readonly onCheckBlastRadius?: (item: ResolvableOpenItem) => void;
   readonly onSetDueDate?: (input: {
     issueId: string;
     dueDate: string | null;

@@ -25,8 +25,11 @@ import java.util.UUID;
 @NoArgsConstructor
 public class ProviderInvitation extends TenantAwareEntity {
 
-    @Column(name = "service_id", nullable = false)
+    @Column(name = "service_id")
     private UUID serviceId;
+
+    @Column(name = "service_requirement_id")
+    private UUID serviceRequirementId;
 
     @Column(name = "provider_id", nullable = false)
     private UUID providerId;

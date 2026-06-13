@@ -114,6 +114,8 @@ export const queryKeyRegistry = {
       ["corporate-planning", "workspace-invitations", eventId] as const,
     clientContacts: (eventId: string) =>
       ["corporate-planning", "client-contacts", eventId] as const,
+    issueBlastRadius: (eventId: string, issueId: string) =>
+      ["corporate-planning", "issue-blast-radius", eventId, issueId] as const,
   },
 
   organizations: {

@@ -370,6 +370,7 @@ function buildData(
       leadPlannerName: snapshot.overview.leadPlannerName ?? null,
       planningDeadline: snapshot.overview.planningDeadline ?? null,
       planningCurrency: snapshot.overview.planningCurrency ?? null,
+      description: snapshot.overview.description ?? null,
     },
     readiness: {
       overall: snapshot.readiness.planning.score,

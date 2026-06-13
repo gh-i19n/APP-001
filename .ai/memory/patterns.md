@@ -79,3 +79,23 @@ Flag any deviation to the Architect.
     3. If any existing view is found violating either of the above rules, FLAG IT to the user before proceeding with unrelated work.
   **Source**: User directive 2026-06-05: "NEVER EVER CREATE NON REUSABLE HARDCODED COMPONENT, ALL COMPONENT MUST BE REUSABLE AND NOT TIGHTLY COUPLED TO THE VIEW. NEVER EVER CREATE COMPONENT WITHOUT USING THE PACKAGE/UI OR PACKAGE/UI/LIB COMPONENT BANK."
   **Date**: 2026-06-05T00:00:00+01:00
+
+- **Pattern**: Backend layer contract — controllers are HTTP-only translators.
+  **Applies To**: All backend controllers in `modules/*/interfaces/`.
+  **Rule**: A controller handler does exactly three things: parse HTTP input, call one application service method, return a mapped DTO. No repository injection, no domain mutation, no conditional business logic. Handler > 15 lines = move logic to an application service. Controller file > 300 lines = split.
+  **Date**: 2026-06-13
+
+- **Pattern**: Application services own all business logic and transaction boundaries.
+  **Applies To**: All backend business logic in `modules/*/application/`.
+  **Rule**: Name after the use case (`ApplyEventChangesService`, `PreviewEventImpactService`). Mark `@Transactional` here, not in controllers. Depend on port interfaces, not JPA repos directly (for any non-trivial logic). Orchestrate full use cases — controllers must not re-assemble partial results.
+  **Date**: 2026-06-13
+
+- **Pattern**: Analytical engines in `extraction/` are pure computation components.
+  **Applies To**: `ProgressCalculator`, `PlanReadinessEvaluator`, `FieldImpactRegistry`, and all future `extraction/` classes.
+  **Rule**: Stateless `@Component`s only. Accept pre-loaded domain aggregates as method arguments. NEVER inject repositories. Callers fetch data; engines compute. Projection formulas must delegate to the canonical engine (ProgressCalculator), never implement ad-hoc approximations.
+  **Date**: 2026-06-13
+
+- **Pattern**: AI-backed engines use the port/adapter model from `intake/`.
+  **Applies To**: Any new AI-backed planning engine.
+  **Rule**: Define a port interface in `application/port/`, provide implementations in `infrastructure/`. See `CorporateEventAIPort` in `modules/event/intake/` as the canonical example. Never wire AI clients directly into application services.
+  **Date**: 2026-06-13

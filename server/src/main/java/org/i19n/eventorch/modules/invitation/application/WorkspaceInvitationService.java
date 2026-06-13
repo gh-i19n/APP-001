@@ -1,19 +1,19 @@
 package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.domain.enums.EventRole;
-import org.i19n.eventorch.modules.event.domain.enums.OrgType;
-import org.i19n.eventorch.modules.event.domain.enums.TeamMemberLayer;
-import org.i19n.eventorch.modules.event.domain.model.Event;
-import org.i19n.eventorch.modules.event.domain.planning.EventTeamMember;
-import org.i19n.eventorch.modules.event.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.infrastructure.repository.EventTeamMemberRepository;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.OrgType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.TeamMemberLayer;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
 import org.i19n.eventorch.modules.invitation.infrastructure.WorkspaceInvitationRepository;
-import org.i19n.eventorch.modules.organization.application.AuthenticationTokenService;
-import org.i19n.eventorch.modules.organization.application.result.AuthenticationResult;
-import org.i19n.eventorch.modules.organization.domain.model.User;
-import org.i19n.eventorch.modules.organization.infrastructure.UserRepository;
+import org.i19n.eventorch.modules.identity.application.AuthenticationTokenService;
+import org.i19n.eventorch.modules.identity.application.result.AuthenticationResult;
+import org.i19n.eventorch.modules.identity.domain.model.User;
+import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -195,6 +195,21 @@ public class WorkspaceInvitationService {
         }
         invitation.setStatus("REVOKED");
         invitationRepository.save(invitation);
+    }
+
+    @Transactional(readOnly = true)
+    public String resolveEventName(UUID eventId) {
+        return eventRepository.findById(eventId)
+            .map(e -> e.getName())
+            .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
+    }
+
+    @Transactional(readOnly = true)
+    public String resolveUserName(UUID userId) {
+        if (userId == null) return "Your team";
+        return userRepository.findById(userId)
+            .map(u -> u.getFirstName() + " " + u.getLastName())
+            .orElse("Your team");
     }
 
     private static TeamMemberLayer defaultLayer(EventRole role) {
