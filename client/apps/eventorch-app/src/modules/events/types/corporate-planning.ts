@@ -404,12 +404,24 @@ export interface PlannerAssumptionItem {
   readonly needsReview: boolean;
 }
 
+export type EventCapability =
+  | "EVENT_DEFINITION"
+  | "PROGRAMME_AND_EXPERIENCE"
+  | "VENUE_AND_PRODUCTION"
+  | "GUEST_MANAGEMENT"
+  | "HOSPITALITY_AND_TRAVEL"
+  | "MARKETING_AND_COMMS"
+  | "COMMERCIAL_AND_PROCUREMENT"
+  | "RISK_AND_COMPLIANCE"
+  | "TEAM_AND_DELIVERY";
+
 export interface WorkstreamItem {
   readonly id: string;
   readonly planId: string;
   readonly name: string;
   readonly description: string | null;
   readonly ownerRole: string | null;
+  readonly capabilityType: EventCapability | null;
   readonly priority: string;
 }
 
@@ -789,6 +801,7 @@ export interface PlanningWorkstreamNode {
   readonly name: string;
   readonly description: string | null;
   readonly ownerRole: string | null;
+  readonly capabilityType: EventCapability | null;
   readonly priority: string;
   readonly serviceIds: readonly string[];
   readonly progressPercent: number | null;
@@ -838,6 +851,9 @@ export interface PlanningServiceNode {
   readonly durationDays: number | null;
   readonly finishByOffsetDays: number | null;
   readonly assignedMember: TeamMemberRef | null;
+  readonly budgetLineId: string | null;
+  readonly acceptedProposalId: string | null;
+  readonly approvalRequestId: string | null;
 }
 
 export interface PlanningDependencyGraph {

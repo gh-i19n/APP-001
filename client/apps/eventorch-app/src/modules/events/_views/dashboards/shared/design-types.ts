@@ -6,7 +6,8 @@ export type EventorchSectionId =
   | "blueprint"
   | "risks"
   | "war-room"
-  | "team";
+  | "team"
+  | "workspace";
 
 export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";
 

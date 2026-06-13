@@ -17,6 +17,22 @@ export {
 /* Team & clients view */
 export { EventTeamAndClientsView } from "./_views/dashboards/team-clients-view";
 
+/* Workspace tool grid + capability sub-pages */
+export { WorkspaceView } from "./_views/workspace/workspace-view";
+export { CapabilityView } from "./_views/workspace/capability-view";
+
+/* Budget Builder tool */
+export { BudgetBuilderView } from "./_views/workspace/budget-builder/budget-builder-view";
+
+/* RFP Builder tool */
+export { RfpBuilderView } from "./_views/workspace/rfp-builder/rfp-builder-view";
+
+/* Client governance portal */
+export { GovernancePortal } from "./_views/governance/governance-portal";
+
+/* Vendor portal */
+export { VendorPortal } from "./_views/vendor/vendor-portal";
+
 /* Collaborators view */
 export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
 

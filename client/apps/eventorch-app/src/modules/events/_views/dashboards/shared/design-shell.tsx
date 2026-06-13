@@ -114,14 +114,21 @@ const PLANNING_SECTIONS: ReadonlyArray<{
     label: "Team & Clients",
     href: (id) => `/events/${id}/planning/team`,
   },
+  {
+    id: "workspace",
+    label: "Workspace",
+    href: (id) => `/events/${id}/workspace`,
+  },
 ];
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId;
-  readonly children: (
-    data: EventorchData,
-    actions: { selectWorkstream: (id: string | null) => void },
-  ) => ReactNode;
+  readonly children:
+    | ReactNode
+    | ((
+        data: EventorchData,
+        actions: { selectWorkstream: (id: string | null) => void },
+      ) => ReactNode);
   readonly useRail?: boolean;
 }
 
@@ -496,7 +503,11 @@ export function DesignShell({
           <PlanOpenItemsRail collapsed={!leftRailOpen} data={designData} />
         ) : null}
         <main className="order-1 flex min-w-0 overflow-hidden xl:order-none">
-          {designData ? (
+          {typeof children !== "function" ? (
+            <div className="flex w-full">
+              <div className="flex-1 min-w-0">{children}</div>
+            </div>
+          ) : designData ? (
             <div className="flex w-full">
               <div className="flex-1 min-w-0">
                 {children(designData, {
