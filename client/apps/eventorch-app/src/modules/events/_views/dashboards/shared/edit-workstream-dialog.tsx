@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/components/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -95,115 +89,21 @@ export function EditWorkstreamDialog({
 
   return (
     <>
-      <Dialog open={open && !confirmOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg bg-paper border-rule">
-          <DialogHeader>
-            <DialogTitle className="text-ink font-serif text-2xl font-medium leading-tight">
-              Edit workstream
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <label
-                className="text-xs font-medium text-ink-4 uppercase tracking-widest"
-                htmlFor="ws-name"
-              >
-                Name
-              </label>
-              <Input
-                id="ws-name"
-                value={values.name}
-                onChange={(e) => set({ name: e.target.value })}
-                placeholder="Workstream name"
-                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-              />
-            </div>
-
-            <div className="grid gap-1.5">
-              <label
-                className="text-xs font-medium text-ink-4 uppercase tracking-widest"
-                htmlFor="ws-owner"
-              >
-                Owner role
-              </label>
-              <Input
-                id="ws-owner"
-                value={values.ownerRole}
-                onChange={(e) => set({ ownerRole: e.target.value })}
-                placeholder="e.g. Venue Manager"
-                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-              />
-            </div>
-
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-                Lead
-              </label>
-              <Select
-                value={values.leadTeamMemberId ?? "__none__"}
-                onValueChange={(v) =>
-                  set({ leadTeamMemberId: v === "__none__" ? null : v })
-                }
-              >
-                <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                  <SelectValue placeholder="No lead assigned" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">
-                    <span className="text-ink-4">No lead assigned</span>
-                  </SelectItem>
-                  {planningMembers.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      <span className="flex items-center gap-2">
-                        <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
-                          {m.initials}
-                        </span>
-                        {m.name}
-                        {m.role ? (
-                          <span className="text-ink-4 text-xs">· {m.role}</span>
-                        ) : null}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {planningMembers.length === 0 && (
-                <p className="text-xs text-ink-4 mt-0.5">
-                  Add planning team members in the Team tab to assign a lead.
-                </p>
-              )}
-            </div>
-
-            <div className="grid gap-1.5">
-              <label
-                className="text-xs font-medium text-ink-4 uppercase tracking-widest"
-                htmlFor="ws-description"
-              >
-                Description
-              </label>
-              <Textarea
-                id="ws-description"
-                value={values.description}
-                onChange={(e) => set({ description: e.target.value })}
-                placeholder="What this workstream covers…"
-                rows={3}
-                className="bg-eo-card border-rule text-ink placeholder:text-ink-5 resize-none"
-              />
-            </div>
-          </div>
-
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <div>
-              <Button
-                type="button"
-                variant="destructiveOutline"
-                onClick={() => setConfirmOpen(true)}
-                disabled={saving || removing}
-              >
-                {removing ? "Removing…" : "Remove workstream"}
-              </Button>
-            </div>
+      <AppDialog
+        open={open && !confirmOpen}
+        onOpenChange={onOpenChange}
+        title="Edit workstream"
+        className="max-w-lg!"
+        footer={
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="destructiveOutline"
+              onClick={() => setConfirmOpen(true)}
+              disabled={saving || removing}
+            >
+              {removing ? "Removing…" : "Remove workstream"}
+            </Button>
             <div className="flex gap-2">
               <Button
                 type="button"
@@ -221,9 +121,99 @@ export function EditWorkstreamDialog({
                 {saving ? "Saving…" : "Save"}
               </Button>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        <div className="grid gap-4 py-2">
+          <div className="grid gap-1.5">
+            <label
+              className="text-xs font-medium text-ink-4 uppercase tracking-widest"
+              htmlFor="ws-name"
+            >
+              Name
+            </label>
+            <Input
+              id="ws-name"
+              value={values.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder="Workstream name"
+              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <label
+              className="text-xs font-medium text-ink-4 uppercase tracking-widest"
+              htmlFor="ws-owner"
+            >
+              Owner role
+            </label>
+            <Input
+              id="ws-owner"
+              value={values.ownerRole}
+              onChange={(e) => set({ ownerRole: e.target.value })}
+              placeholder="e.g. Venue Manager"
+              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              Lead
+            </label>
+            <Select
+              value={values.leadTeamMemberId ?? "__none__"}
+              onValueChange={(v) =>
+                set({ leadTeamMemberId: v === "__none__" ? null : v })
+              }
+            >
+              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+                <SelectValue placeholder="No lead assigned" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">
+                  <span className="text-ink-4">No lead assigned</span>
+                </SelectItem>
+                {planningMembers.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    <span className="flex items-center gap-2">
+                      <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+                        {m.initials}
+                      </span>
+                      {m.name}
+                      {m.role ? (
+                        <span className="text-ink-4 text-xs">· {m.role}</span>
+                      ) : null}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {planningMembers.length === 0 && (
+              <p className="text-xs text-ink-4 mt-0.5">
+                Add planning team members in the Team tab to assign a lead.
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-1.5">
+            <label
+              className="text-xs font-medium text-ink-4 uppercase tracking-widest"
+              htmlFor="ws-description"
+            >
+              Description
+            </label>
+            <Textarea
+              id="ws-description"
+              value={values.description}
+              onChange={(e) => set({ description: e.target.value })}
+              placeholder="What this workstream covers…"
+              rows={3}
+              className="bg-eo-card border-rule text-ink placeholder:text-ink-5 resize-none"
+            />
+          </div>
+        </div>
+      </AppDialog>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent className="bg-paper border-rule sm:max-w-lg">

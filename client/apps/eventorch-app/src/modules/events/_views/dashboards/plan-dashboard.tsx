@@ -16,14 +16,7 @@ import { EventPlanningHero } from "./event-planning-hero";
 import { PlanningInitializationControl } from "./planning-initialization-control";
 
 import { Button } from "@eventorch/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@eventorch/ui/components/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Empty,
   EmptyContent,
@@ -83,6 +76,23 @@ export function EventorchPlanDashboard() {
                   planningCurrency: overview.planningCurrency,
                 }}
               />
+            ) : null}
+            {eventId ? (
+              <AppDialog
+                open={briefDialogOpen}
+                onOpenChange={setBriefDialogOpen}
+                title="Upload event brief"
+              >
+                <p className="text-sm text-ink-4 mb-4">
+                  Paste your event brief below. The Brief Engine will extract
+                  event details, objectives, audience, and requirements.
+                </p>
+                <BriefEngine
+                  eventId={eventId}
+                  onCancel={() => setBriefDialogOpen(false)}
+                  onSuccess={() => setBriefDialogOpen(false)}
+                />
+              </AppDialog>
             ) : null}
             <article className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
               <div className="mb-8 flex justify-end">
@@ -156,32 +166,14 @@ export function EventorchPlanDashboard() {
                     </EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent>
-                    <Dialog
-                      open={briefDialogOpen}
-                      onOpenChange={setBriefDialogOpen}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setBriefDialogOpen(true)}
                     >
-                      <DialogTrigger asChild>
-                        <Button variant="outline" size="sm">
-                          <Icon name="Upload" className="mr-2 size-4" />
-                          Upload brief
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Upload event brief</DialogTitle>
-                          <DialogDescription>
-                            Paste your event brief below. The Brief Engine will
-                            extract event details, objectives, audience, and
-                            requirements.
-                          </DialogDescription>
-                        </DialogHeader>
-                        <BriefEngine
-                          eventId={eventId}
-                          onCancel={() => setBriefDialogOpen(false)}
-                          onSuccess={() => setBriefDialogOpen(false)}
-                        />
-                      </DialogContent>
-                    </Dialog>
+                      <Icon name="Upload" className="mr-2 size-4" />
+                      Upload brief
+                    </Button>
                   </EmptyContent>
                 </Empty>
               ) : understandingQuery.data ? (

@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/components/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
   SelectContent,
@@ -73,61 +67,12 @@ export function ClientContactDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg bg-paper border-rule">
-        <DialogHeader>
-          <DialogTitle className="text-ink font-serif text-2xl font-medium leading-tight">
-            {isEdit ? "Edit contact" : "Add client contact"}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="grid gap-3.5 py-1">
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Name *
-            </label>
-            <Input
-              value={values.name}
-              onChange={(e) => set({ name: e.target.value })}
-              placeholder="Full name"
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Email *
-            </label>
-            <Input
-              type="email"
-              value={values.email}
-              onChange={(e) => set({ email: e.target.value })}
-              placeholder="email@example.com"
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Role
-            </label>
-            <Select value={values.role} onValueChange={(v) => set({ role: v })}>
-              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CLIENT_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {localError ? (
-            <p className="text-xs text-danger">{localError}</p>
-          ) : null}
-        </div>
-
-        <DialogFooter className="gap-2">
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={isEdit ? "Edit contact" : "Add client contact"}
+      footer={
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             variant="outline"
@@ -143,8 +88,54 @@ export function ClientContactDialog({
           >
             {saving ? "Saving…" : isEdit ? "Save changes" : "Add contact"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      }
+    >
+      <div className="grid gap-3.5 py-1">
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Name *
+          </label>
+          <Input
+            value={values.name}
+            onChange={(e) => set({ name: e.target.value })}
+            placeholder="Full name"
+            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Email *
+          </label>
+          <Input
+            type="email"
+            value={values.email}
+            onChange={(e) => set({ email: e.target.value })}
+            placeholder="email@example.com"
+            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Role
+          </label>
+          <Select value={values.role} onValueChange={(v) => set({ role: v })}>
+            <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CLIENT_ROLES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {localError ? (
+          <p className="text-xs text-danger">{localError}</p>
+        ) : null}
+      </div>
+    </AppDialog>
   );
 }

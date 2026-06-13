@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/components/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 
@@ -241,101 +236,13 @@ export function WorkstreamServicesModal({
   const total = services.length;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        hideClose
-        className="bg-paper border-rule max-w-5xl! p-0 gap-0 overflow-hidden"
-      >
-        {/* Header */}
-        <DialogHeader className="flex flex-row items-center justify-between px-6 py-4 border-b border-rule bg-eo-card gap-0">
-          <div className="flex flex-col gap-0.5">
-            <DialogTitle className="text-xs font-semibold text-ink leading-none">
-              {workstreamName}
-            </DialogTitle>
-            {!isLoading && total > 0 ? (
-              <p className="text-xs text-ink-4 leading-none m-0">
-                <span className="text-ok font-medium">{activeCount}</span>
-                {` active · ${total} total — click to toggle`}
-              </p>
-            ) : (
-              <p className="text-xs text-ink-4 leading-none m-0">
-                Manage services
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="grid place-items-center w-7 h-7 rounded-md text-ink-4 hover:text-ink hover:bg-rule transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <Icon name="X" size={14} />
-          </button>
-        </DialogHeader>
-
-        {/* Grid */}
-        <div className="overflow-y-auto max-h-[60vh]">
-          {isLoading ? (
-            <div
-              className="grid border-l border-t border-rule"
-              style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
-            >
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="aspect-square p-4 border-r border-b border-rule flex flex-col gap-3"
-                >
-                  <span className="w-8 h-8 rounded-md bg-rule animate-pulse" />
-                  <span className="h-3.5 w-3/4 rounded bg-rule animate-pulse" />
-                  <span className="h-3 w-1/2 rounded bg-rule animate-pulse mt-auto" />
-                </div>
-              ))}
-            </div>
-          ) : total === 0 ? (
-            <div className="flex flex-col items-center justify-center py-14 px-8 text-center gap-4">
-              <span className="grid place-items-center w-10 h-10 rounded-full bg-eo-card border border-rule text-ink-4">
-                <Icon name="Search" size={18} />
-              </span>
-              <div className="flex flex-col gap-1">
-                <p className="text-xs font-medium text-ink m-0">
-                  No catalog services for this workstream
-                </p>
-                <p className="text-xs text-ink-4 m-0">
-                  Create a custom service and assign it to this workstream.
-                </p>
-              </div>
-              {onCreateService ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    onCreateService();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent text-paper text-xs font-medium hover:bg-accent/90 transition-colors"
-                >
-                  <Icon name="Plus" size={13} />
-                  Create a service
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            <div
-              className="grid border-l border-t border-rule"
-              style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
-            >
-              {services.map((service) => (
-                <ServiceTile
-                  key={service.slug}
-                  service={service}
-                  isToggling={togglingSlug === service.slug}
-                  onToggle={onToggle}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-3 border-t border-rule bg-eo-card">
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={workstreamName}
+      className="max-w-5xl!"
+      footer={
+        <div className="flex items-center justify-between">
           <span className="text-xs text-ink-4">
             {isLoading
               ? "Loading…"
@@ -366,7 +273,75 @@ export function WorkstreamServicesModal({
             </button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      }
+    >
+      {/* Subtitle */}
+      {!isLoading && total > 0 ? (
+        <p className="text-xs text-ink-4 m-0 mb-3">
+          <span className="text-ok font-medium">{activeCount}</span>
+          {` active · ${total} total — click to toggle`}
+        </p>
+      ) : null}
+
+      {/* Grid */}
+      {isLoading ? (
+        <div
+          className="grid border-l border-t border-rule"
+          style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
+        >
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="aspect-square p-4 border-r border-b border-rule flex flex-col gap-3"
+            >
+              <span className="w-8 h-8 rounded-md bg-rule animate-pulse" />
+              <span className="h-3.5 w-3/4 rounded bg-rule animate-pulse" />
+              <span className="h-3 w-1/2 rounded bg-rule animate-pulse mt-auto" />
+            </div>
+          ))}
+        </div>
+      ) : total === 0 ? (
+        <div className="flex flex-col items-center justify-center py-14 px-8 text-center gap-4">
+          <span className="grid place-items-center w-10 h-10 rounded-full bg-eo-card border border-rule text-ink-4">
+            <Icon name="Search" size={18} />
+          </span>
+          <div className="flex flex-col gap-1">
+            <p className="text-xs font-medium text-ink m-0">
+              No catalog services for this workstream
+            </p>
+            <p className="text-xs text-ink-4 m-0">
+              Create a custom service and assign it to this workstream.
+            </p>
+          </div>
+          {onCreateService ? (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenChange(false);
+                onCreateService();
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent text-paper text-xs font-medium hover:bg-accent/90 transition-colors"
+            >
+              <Icon name="Plus" size={13} />
+              Create a service
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div
+          className="grid border-l border-t border-rule"
+          style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
+        >
+          {services.map((service) => (
+            <ServiceTile
+              key={service.slug}
+              service={service}
+              isToggling={togglingSlug === service.slug}
+              onToggle={onToggle}
+            />
+          ))}
+        </div>
+      )}
+    </AppDialog>
   );
 }

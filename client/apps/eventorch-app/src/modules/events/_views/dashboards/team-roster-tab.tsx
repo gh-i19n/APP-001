@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/components/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
   SelectContent,
@@ -122,114 +116,13 @@ function MemberDialog({
   const canSave = values.name.trim().length > 0;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl bg-paper border-rule">
-        <DialogHeader>
-          <DialogTitle className="text-ink font-serif text-2xl font-medium leading-tight">
-            {isEdit ? "Edit member" : "Add team member"}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="grid gap-3.5 py-1">
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Name *
-            </label>
-            <Input
-              value={values.name}
-              onChange={(e) => set({ name: e.target.value })}
-              placeholder="Full name"
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Role
-            </label>
-            <Input
-              value={values.role}
-              onChange={(e) => set({ role: e.target.value })}
-              placeholder="e.g. Venue Manager"
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Email
-            </label>
-            <Input
-              type="email"
-              value={values.email}
-              onChange={(e) => set({ email: e.target.value })}
-              placeholder="email@example.com"
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-                Layer
-              </label>
-              <Select
-                value={values.layer}
-                onValueChange={(v) => set({ layer: v as TeamMemberLayer })}
-              >
-                <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LAYERS.map((l) => (
-                    <SelectItem key={l} value={l}>
-                      {LAYER_LABELS[l]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-                Org type
-              </label>
-              <Select
-                value={values.orgType}
-                onValueChange={(v) => set({ orgType: v as OrgType })}
-              >
-                <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ORG_TYPES.map((o) => (
-                    <SelectItem key={o} value={o}>
-                      {ORG_TYPE_LABELS[o]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Access role
-            </label>
-            <Select
-              value={values.eventRole}
-              onValueChange={(v) => set({ eventRole: v as EventRole })}
-            >
-              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EVENT_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {EVENT_ROLE_LABELS[r]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <DialogFooter className="gap-2">
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={isEdit ? "Edit member" : "Add team member"}
+      className="max-w-xl!"
+      footer={
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             variant="outline"
@@ -245,9 +138,108 @@ function MemberDialog({
           >
             {saving ? "Saving…" : isEdit ? "Save changes" : "Add member"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      }
+    >
+      <div className="grid gap-3.5 py-1">
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Name *
+          </label>
+          <Input
+            value={values.name}
+            onChange={(e) => set({ name: e.target.value })}
+            placeholder="Full name"
+            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Role
+          </label>
+          <Input
+            value={values.role}
+            onChange={(e) => set({ role: e.target.value })}
+            placeholder="e.g. Venue Manager"
+            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Email
+          </label>
+          <Input
+            type="email"
+            value={values.email}
+            onChange={(e) => set({ email: e.target.value })}
+            placeholder="email@example.com"
+            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              Layer
+            </label>
+            <Select
+              value={values.layer}
+              onValueChange={(v) => set({ layer: v as TeamMemberLayer })}
+            >
+              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LAYERS.map((l) => (
+                  <SelectItem key={l} value={l}>
+                    {LAYER_LABELS[l]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              Org type
+            </label>
+            <Select
+              value={values.orgType}
+              onValueChange={(v) => set({ orgType: v as OrgType })}
+            >
+              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ORG_TYPES.map((o) => (
+                  <SelectItem key={o} value={o}>
+                    {ORG_TYPE_LABELS[o]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            Access role
+          </label>
+          <Select
+            value={values.eventRole}
+            onValueChange={(v) => set({ eventRole: v as EventRole })}
+          >
+            <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {EVENT_ROLES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {EVENT_ROLE_LABELS[r]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </AppDialog>
   );
 }
 

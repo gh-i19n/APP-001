@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/components/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ImpactPreviewPanel } from "@eventorch/ui/lib/impact-preview";
 import type { ImpactPreviewData } from "@eventorch/ui/lib/impact-preview";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
@@ -52,51 +46,46 @@ export function IssueBlastRadiusDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Icon name="Flame" size={16} className="text-warn" />
-            Blast radius
-          </DialogTitle>
-          <DialogDescription className="line-clamp-2 text-xs">
-            {issueLabel}
-          </DialogDescription>
-        </DialogHeader>
+    <AppDialog
+      open={open}
+      onOpenChange={(v) => !v && onClose()}
+      title="Blast radius"
+      className="max-w-lg!"
+    >
+      <p className="text-xs text-ink-4 line-clamp-2 mb-4">{issueLabel}</p>
 
-        {blastQuery.isLoading ? (
-          <div className="space-y-3 py-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : blastQuery.error ? (
-          <p className="py-4 text-center text-sm text-danger">
-            Unable to compute blast radius.
-          </p>
-        ) : blastQuery.data ? (
-          <div className="space-y-3">
-            <ImpactPreviewPanel
-              data={mapToImpactPreviewData(blastQuery.data)}
-              changedFieldLabel="this unresolved question"
-            />
-            {onLogAsRisk && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full gap-2"
-                onClick={() => {
-                  onClose();
-                  onLogAsRisk();
-                }}
-              >
-                <Icon name="Flame" size={14} />
-                Log as risk
-              </Button>
-            )}
-          </div>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+      {blastQuery.isLoading ? (
+        <div className="space-y-3 py-2">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      ) : blastQuery.error ? (
+        <p className="py-4 text-center text-sm text-danger">
+          Unable to compute blast radius.
+        </p>
+      ) : blastQuery.data ? (
+        <div className="space-y-3">
+          <ImpactPreviewPanel
+            data={mapToImpactPreviewData(blastQuery.data)}
+            changedFieldLabel="this unresolved question"
+          />
+          {onLogAsRisk ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full gap-2"
+              onClick={() => {
+                onClose();
+                onLogAsRisk();
+              }}
+            >
+              <Icon name="Flame" size={14} />
+              Log as risk
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </AppDialog>
   );
 }
