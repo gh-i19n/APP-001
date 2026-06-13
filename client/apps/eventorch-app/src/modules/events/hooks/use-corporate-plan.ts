@@ -627,6 +627,24 @@ export function useRegenerateBigIdeaSectionMutation(planId?: string) {
   );
 }
 
+export function useUpdateBigIdeaSection(planId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, fields: Record<string, unknown>) =>
+      service.patchBigIdeaDraft(planId!, fields),
+    {
+      onSuccess: (updatedBigIdea) => {
+        if (planId && updatedBigIdea) {
+          queryClient.setQueryData(
+            queryKeyRegistry.corporate.bigIdea(planId),
+            updatedBigIdea,
+          );
+        }
+      },
+    },
+  );
+}
+
 export function useWorkstreamCatalog(planId?: string, workstreamSlug?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.workstreamCatalog(

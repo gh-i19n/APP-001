@@ -70,6 +70,12 @@ public class CorporateEventPlan extends BaseEntity {
     @Column(name = "big_idea_json", columnDefinition = "TEXT")
     private String bigIdeaJson;
 
+    @Column(name = "latest_big_idea_version_number")
+    private int latestBigIdeaVersionNumber = 0;
+
+    @Column(name = "latest_approved_big_idea_version_id")
+    private UUID latestApprovedBigIdeaVersionId;
+
     @Column(name = "audience_profile", columnDefinition = "TEXT")
     private String audienceProfile;
 

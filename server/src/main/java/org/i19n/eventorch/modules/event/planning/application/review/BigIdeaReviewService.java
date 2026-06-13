@@ -182,7 +182,7 @@ public class BigIdeaReviewService {
             boolean allApproved = !batch.isEmpty() && batch.stream()
                 .allMatch(item -> "APPROVED".equals(item.getStatus()));
             if (allApproved) {
-                bigIdeaGenerationService.approveBigIdea(reviewToken.getPlanId());
+                bigIdeaGenerationService.approveBigIdea(reviewToken.getPlanId(), reviewToken.getCreatedBy());
             }
         } else {
             bigIdeaGenerationService.updateStatus(reviewToken.getPlanId(), "CHANGES_REQUESTED");

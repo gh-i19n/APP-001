@@ -186,6 +186,7 @@ function buildServices(
       ownerInitials: initialsFromName(owner),
       readiness,
       tone: serviceTone(readiness),
+      isAtRisk: service.lifecycleStatus === "AT_RISK",
       provider:
         service.provider?.providerName ??
         (service.provider?.providerKnown === false ? "Unassigned" : "—"),

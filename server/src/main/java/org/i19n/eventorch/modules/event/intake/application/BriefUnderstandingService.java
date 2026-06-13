@@ -230,6 +230,28 @@ public class BriefUnderstandingService {
         return Optional.of(deserialize(version.getSnapshotJson()));
     }
 
+    /**
+     * Returns the current draft normalization, but only after requiring that at least one confirmed
+     * version exists. This ensures the planner has reviewed the brief at least once while still
+     * allowing any subsequent UOB edits to be reflected immediately in big idea generation.
+     */
+    @Transactional(readOnly = true)
+    public Optional<CorporateEventNormalization> currentDraftNormalizationGated(UUID planId) {
+        Optional<BriefUnderstanding> optional = understandingRepository.findByPlanId(planId);
+        if (optional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        BriefUnderstanding understanding = optional.get();
+        if (understanding.getLatestConfirmedVersionId() == null) {
+            throw new IllegalStateException(
+                "Confirm the Understanding of the Brief before generating the Big Idea."
+            );
+        }
+
+        return Optional.of(deserialize(understanding.getDraftJson()));
+    }
+
     private BriefUnderstanding requireUnderstanding(UUID planId) {
         return understandingRepository.findByPlanId(planId)
             .orElseThrow(() -> new NoSuchElementException(

@@ -33,6 +33,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewSta
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchBigIdeaDraftRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
@@ -390,7 +391,18 @@ public class CorporateEventPlanController {
     @PostMapping("/{planId}/big-idea/approve")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> approveBigIdea(@PathVariable UUID planId) {
-        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.approveBigIdea(planId))));
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.approveBigIdea(planId, tenantContext.getUserId()))));
+    }
+
+    @Operation(summary = "Manually edit fields in the Big Idea draft")
+    @PatchMapping("/{planId}/big-idea/draft")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> patchBigIdeaDraft(
+        @PathVariable UUID planId,
+        @Valid @RequestBody PatchBigIdeaDraftRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            BigIdeaResponse.from(bigIdeaGenerationService.patchDraft(planId, request.fields()))));
     }
 
     @Operation(summary = "Export the Big Idea Blueprint as a formatted PDF or DOCX document")

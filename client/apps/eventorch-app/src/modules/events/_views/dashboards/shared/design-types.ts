@@ -84,6 +84,7 @@ export interface EventorchService {
   readonly ownerInitials: string;
   readonly readiness: number;
   readonly tone: EventorchTone;
+  readonly isAtRisk: boolean;
   readonly provider: string;
   readonly risksCount: number;
   readonly requirements: readonly string[];

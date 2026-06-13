@@ -7,16 +7,23 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
+import org.i19n.eventorch.modules.event.planning.application.port.BigIdeaVersionPort;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaVersion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -26,6 +33,7 @@ public class BigIdeaGenerationService {
 
     private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
+    private final BigIdeaVersionPort bigIdeaVersionPort;
     private final BriefAnalysisService briefAnalysisService;
     private final BriefUnderstandingService briefUnderstandingService;
 
@@ -35,7 +43,8 @@ public class BigIdeaGenerationService {
     public BigIdea generateBigIdea(UUID planId) {
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
-        ensureRegenerationAllowed(getBigIdea(planId));
+        BigIdea existing = getBigIdea(planId);
+        ensureRegenerationAllowed(existing);
 
         CorporateEventNormalization norm = normalizationForBigIdea(planId);
         CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm);
@@ -50,9 +59,10 @@ public class BigIdeaGenerationService {
                 "Check that the event brief has sufficient content and the AI provider is responsive.");
         }
 
+        int newVersion = (existing != null && existing.version() != null) ? existing.version() + 1 : 1;
         BigIdea bigIdea = new BigIdea(
             "GENERATED",
-            1,
+            newVersion,
             Instant.now().toString(),
             generated.lockedSections(),
             generated.businessObjective(),
@@ -120,8 +130,9 @@ public class BigIdeaGenerationService {
 
         BigIdea merged = mergeSection(existing, partial, sectionKey);
         int newVersion = existing.version() != null ? existing.version() + 1 : 2;
+        String newStatus = "APPROVED".equals(existing.status()) ? "GENERATED" : merged.status();
         BigIdea updated = new BigIdea(
-            merged.status(),
+            newStatus,
             newVersion,
             merged.generatedAt(),
             merged.lockedSections(),
@@ -159,9 +170,7 @@ public class BigIdeaGenerationService {
     }
 
     private void ensureRegenerationAllowed(BigIdea bigIdea) {
-        if (bigIdea != null && "APPROVED".equals(bigIdea.status())) {
-            throw new IllegalStateException("Approved Big Idea blueprints cannot be regenerated.");
-        }
+        // Regeneration is always allowed; approving snapshots a version and re-generation starts a new cycle.
     }
 
     private BigIdea mergeSection(BigIdea existing, BigIdea partial, String sectionKey) {
@@ -255,7 +264,7 @@ public class BigIdeaGenerationService {
     }
 
     @Transactional
-    public BigIdea approveBigIdea(UUID planId) {
+    public BigIdea approveBigIdea(UUID planId, UUID approvedBy) {
         BigIdea existing = getBigIdea(planId);
         if (existing == null) {
             throw new NoSuchElementException("No Big Idea found for plan: " + planId);
@@ -274,15 +283,129 @@ public class BigIdeaGenerationService {
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
         try {
             plan.setBigIdeaJson(objectMapper.writeValueAsString(approved));
-            planRepository.save(plan);
         } catch (Exception e) {
             throw new RuntimeException("Failed to persist Big Idea approval", e);
         }
+
+        int versionNumber = plan.getLatestBigIdeaVersionNumber() + 1;
+        Instant approvedAt = Instant.now();
+
+        BigIdeaVersion version = new BigIdeaVersion();
+        version.setPlanId(planId);
+        version.setVersionNumber(versionNumber);
+        version.setSnapshotJson(plan.getBigIdeaJson());
+        version.setApprovedBy(approvedBy);
+        version.setApprovedAt(approvedAt);
+        bigIdeaVersionPort.save(version);
+
+        plan.setLatestBigIdeaVersionNumber(versionNumber);
+        plan.setLatestApprovedBigIdeaVersionId(version.getId());
+        planRepository.save(plan);
+
         return approved;
     }
 
+    @Transactional
+    public BigIdea patchDraft(UUID planId, Map<String, JsonNode> fields) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+
+        String existing = plan.getBigIdeaJson();
+        if (existing == null || existing.isBlank()) {
+            throw new IllegalStateException("No Big Idea found for plan: " + planId);
+        }
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(existing);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to read Big Idea.", e);
+        }
+
+        fields.forEach((key, value) -> {
+            JsonNode current = root.get(key);
+            if (value != null && value.isObject() && current != null && current.isObject()) {
+                ObjectNode source = (ObjectNode) value;
+                ObjectNode target = (ObjectNode) current;
+                for (String name : source.propertyNames()) {
+                    target.set(name, source.get(name));
+                }
+            } else {
+                root.set(key, value);
+            }
+        });
+
+        try {
+            plan.setBigIdeaJson(objectMapper.writeValueAsString(root));
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to store Big Idea.", e);
+        }
+
+        BigIdea draft = deserializeBigIdea(plan.getBigIdeaJson());
+        String status = draft.status();
+        if ("APPROVED".equals(status) || "GENERATED".equals(status)) {
+            String resolved = resolveStatusAfterEdit(plan, draft);
+            if (!resolved.equals(status)) {
+                root.put("status", resolved);
+                try {
+                    plan.setBigIdeaJson(objectMapper.writeValueAsString(root));
+                } catch (Exception e) {
+                    throw new IllegalStateException("Failed to store Big Idea.", e);
+                }
+            }
+        }
+
+        planRepository.save(plan);
+        return deserializeBigIdea(plan.getBigIdeaJson());
+    }
+
+    private String resolveStatusAfterEdit(CorporateEventPlan plan, BigIdea draft) {
+        if (plan.getLatestApprovedBigIdeaVersionId() == null) {
+            return "GENERATED";
+        }
+        BigIdeaVersion approvedVersion = bigIdeaVersionPort
+            .findById(plan.getLatestApprovedBigIdeaVersionId())
+            .orElse(null);
+        if (approvedVersion == null) {
+            return "GENERATED";
+        }
+        BigIdea approved = deserializeBigIdea(approvedVersion.getSnapshotJson());
+        return contentEquals(draft, approved) ? "APPROVED" : "GENERATED";
+    }
+
+    private boolean contentEquals(BigIdea a, BigIdea b) {
+        return Objects.equals(a.businessObjective(), b.businessObjective())
+            && Objects.equals(a.businessContext(), b.businessContext())
+            && Objects.equals(a.strategicPriority(), b.strategicPriority())
+            && Objects.equals(a.primaryAudience(), b.primaryAudience())
+            && Objects.equals(a.currentAudienceState(), b.currentAudienceState())
+            && Objects.equals(a.desiredAudienceState(), b.desiredAudienceState())
+            && Objects.equals(a.strategicTension(), b.strategicTension())
+            && Objects.equals(a.audienceInsight(), b.audienceInsight())
+            && Objects.equals(a.singleMindedProposition(), b.singleMindedProposition())
+            && Objects.equals(a.bigIdea(), b.bigIdea())
+            && Objects.equals(a.theme(), b.theme())
+            && Objects.equals(a.tagline(), b.tagline())
+            && Objects.equals(a.keyMessage(), b.keyMessage())
+            && Objects.equals(a.rationale(), b.rationale())
+            && Objects.equals(a.organizationalRelevance(), b.organizationalRelevance())
+            && Objects.equals(a.distinctiveness(), b.distinctiveness())
+            && Objects.equals(a.audienceTransformation(), b.audienceTransformation())
+            && Objects.equals(a.experiencePrinciples(), b.experiencePrinciples())
+            && Objects.equals(a.applicationGuide(), b.applicationGuide())
+            && Objects.equals(a.visualDirection(), b.visualDirection());
+    }
+
+    private BigIdea deserializeBigIdea(String json) {
+        try {
+            return objectMapper.readValue(json, BigIdea.class);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to read Big Idea.", e);
+        }
+    }
+
     private CorporateEventNormalization normalizationForBigIdea(UUID planId) {
-        return briefUnderstandingService.confirmedNormalization(planId)
+        return briefUnderstandingService.currentDraftNormalizationGated(planId)
             .orElseGet(() -> briefAnalysisService.getNormalization(planId));
     }
 

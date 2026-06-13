@@ -497,6 +497,22 @@ export class CorporateEventPlanService {
     return null;
   }
 
+  async patchBigIdeaDraft(
+    planId: string,
+    fields: Record<string, unknown>,
+  ): Promise<EventBigIdea | null> {
+    const response = await this.http.patch<ApiResponse<EventBigIdea>>(
+      `/api/v1/planning/plans/${planId}/big-idea/draft`,
+      { fields },
+    );
+    if (response?.data?.status === "success") {
+      return response.data.data ?? null;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to update the Big Idea.",
+    );
+  }
+
   async regenerateBigIdeaSection(
     planId: string,
     sectionKey: string,

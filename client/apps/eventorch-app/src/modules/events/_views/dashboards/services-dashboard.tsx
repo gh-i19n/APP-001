@@ -167,7 +167,7 @@ function ServiceDrawer({
                 <span
                   className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
                 >
-                  {readableStatus(service.tone)}
+                  {service.isAtRisk ? "At risk" : readableStatus(service.tone)}
                 </span>
                 {workstream ? (
                   <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
@@ -619,7 +619,7 @@ function ServiceTableRow({
         <span
           className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
         >
-          {readableStatus(service.tone)}
+          {service.isAtRisk ? "At risk" : readableStatus(service.tone)}
         </span>
       </TableCell>
       <TableCell
@@ -688,7 +688,7 @@ function MobileServiceCard({
         <span
           className={`inline-flex h-6 shrink-0 items-center rounded-full px-2 text-xs font-medium ${pillClass(service.tone)}`}
         >
-          {readableStatus(service.tone)}
+          {service.isAtRisk ? "At risk" : readableStatus(service.tone)}
         </span>
       </div>
 

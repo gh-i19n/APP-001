@@ -15,6 +15,13 @@ import type {
   BigIdeaStatus,
 } from "../../types/corporate-planning";
 import {
+  BigIdeaSummaryEditor,
+  BigIdeaStrategicFoundationEditor,
+  BigIdeaAudienceEditor,
+  BigIdeaApplicationGuideEditor,
+  BigIdeaVisualDirectionEditor,
+} from "./big-idea-editors";
+import {
   useBigIdea,
   useBriefUnderstanding,
   useGenerateBigIdeaMutation,
@@ -127,9 +134,15 @@ function BigIdeaReviewPanel({
 
   if (bigIdeaStatus === "APPROVED") {
     return (
-      <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
-        <Icon name="Check" size={14} />
-        Big Idea Blueprint approved - plan readiness check satisfied.
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
+          <Icon name="Check" size={14} />
+          Big Idea approved — plan readiness check satisfied.
+        </div>
+        <p className="text-xs text-ink-4 m-0">
+          To revise, regenerate any section above. This will start a new
+          revision cycle for re-approval.
+        </p>
       </div>
     );
   }
@@ -208,7 +221,7 @@ function BigIdeaReviewPanel({
       >
         <div className="text-xs font-medium text-ink">
           {changeRequests.length > 0
-            ? "Send revised blueprint"
+            ? "Re-send for approval"
             : "Send for client approval"}
         </div>
         <p className="text-xs text-ink-3 m-0 mt-0.5">
@@ -327,11 +340,7 @@ function CollapsibleSection({
                 type="button"
                 disabled={isPending || regenerationDisabled}
                 onClick={() => regenMutation.mutate(sectionKey)}
-                title={
-                  regenerationDisabled
-                    ? "Approved blueprints cannot be regenerated."
-                    : undefined
-                }
+                title={undefined}
                 className={[
                   "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
                   isPending || regenerationDisabled
@@ -364,7 +373,13 @@ function CollapsibleSection({
 
 // ---- executive summary ----
 
-function ExecutiveSummaryCard({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
+function ExecutiveSummaryCard({
+  bigIdea,
+  planId,
+}: {
+  readonly bigIdea: EventBigIdea;
+  readonly planId?: string;
+}) {
   return (
     <>
       {/* Dark header – business objective + big idea */}
@@ -428,6 +443,11 @@ function ExecutiveSummaryCard({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         </div>
       </div>
+      {planId ? (
+        <div className="border-t border-rule px-4 py-4 sm:px-6">
+          <BigIdeaSummaryEditor planId={planId} bigIdea={bigIdea} />
+        </div>
+      ) : null}
     </>
   );
 }
@@ -473,6 +493,11 @@ function StrategicFoundationSection({
           <FieldRow label="Distinctiveness" text={bigIdea.distinctiveness} />
         )}
       </div>
+      {planId ? (
+        <div className="mt-4 border-t border-rule pt-4">
+          <BigIdeaStrategicFoundationEditor planId={planId} bigIdea={bigIdea} />
+        </div>
+      ) : null}
     </CollapsibleSection>
   );
 }
@@ -550,6 +575,11 @@ function AudienceSection({
           </div>
         </div>
       )}
+      {planId ? (
+        <div className="mt-4 border-t border-rule pt-4">
+          <BigIdeaAudienceEditor planId={planId} bigIdea={bigIdea} />
+        </div>
+      ) : null}
     </CollapsibleSection>
   );
 }
@@ -661,6 +691,11 @@ function ApplicationGuideSection({
           <FieldRow key={c.key} label={c.label} text={guide[c.key] as string} />
         ))}
       </div>
+      {planId ? (
+        <div className="mt-4 border-t border-rule pt-4">
+          <BigIdeaApplicationGuideEditor planId={planId} bigIdea={bigIdea} />
+        </div>
+      ) : null}
     </CollapsibleSection>
   );
 }
@@ -750,6 +785,11 @@ function VisualDirectionSection({
           </div>
         )}
       </div>
+      {planId ? (
+        <div className="mt-4 border-t border-rule pt-4">
+          <BigIdeaVisualDirectionEditor planId={planId} bigIdea={bigIdea} />
+        </div>
+      ) : null}
     </CollapsibleSection>
   );
 }
@@ -875,7 +915,7 @@ export function BigIdeaBlueprintCard({
   readonly isExporting?: boolean;
   readonly className?: string;
 }) {
-  const regenerationDisabled = bigIdea.status === "APPROVED";
+  const regenerationDisabled = false;
 
   return (
     <div
@@ -884,7 +924,7 @@ export function BigIdeaBlueprintCard({
         className,
       )}
     >
-      <ExecutiveSummaryCard bigIdea={bigIdea} />
+      <ExecutiveSummaryCard bigIdea={bigIdea} planId={planId} />
       <StrategicFoundationSection
         bigIdea={bigIdea}
         planId={planId}
@@ -916,13 +956,8 @@ export function BigIdeaBlueprintCard({
           {onRegenerate ? (
             <button
               type="button"
-              disabled={!planId || isRegenerating || regenerationDisabled}
+              disabled={!planId || isRegenerating}
               onClick={onRegenerate}
-              title={
-                regenerationDisabled
-                  ? "Approved blueprints cannot be regenerated."
-                  : undefined
-              }
               className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
             >
               {isRegenerating ? (
@@ -930,7 +965,7 @@ export function BigIdeaBlueprintCard({
               ) : (
                 <Icon name="RefreshCw" size={12} />
               )}
-              {isRegenerating ? "Regenerating…" : "Regenerate Blueprint"}
+              {isRegenerating ? "Regenerating…" : "Regenerate"}
             </button>
           ) : null}
           {onExport ? (
@@ -1002,7 +1037,7 @@ export function BigIdeaSection() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `big-idea-blueprint.${format}`;
+      a.download = `big-idea.${format}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1025,7 +1060,7 @@ export function BigIdeaSection() {
       <div className="mt-4 rounded-xl border border-rule bg-eo-card px-4 py-7 text-center sm:px-6 sm:py-8">
         <div className="inline-flex items-center gap-2 text-ink-4 text-sm">
           <span className="inline-block w-3.5 h-3.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          Crafting your Big Idea Blueprint…
+          Crafting your Big Idea…
         </div>
         <p className="text-xs text-ink-5 mt-2 m-0">
           The strategy engine is analysing your brief. This takes 15–45 seconds.
@@ -1060,13 +1095,13 @@ export function BigIdeaSection() {
             <div>
               <div className="font-medium text-sm text-ink mb-1">
                 {hasStaleBlueprintAttempt
-                  ? "Blueprint generation incomplete — regenerate to try again"
-                  : "Generate the Big Idea Blueprint"}
+                  ? "Generation incomplete — regenerate to try again"
+                  : "Generate the Big Idea"}
               </div>
               <p className="text-xs leading-normal text-ink-3 m-0 max-w-96">
                 {hasStaleBlueprintAttempt
                   ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
-                  : "The Big Idea Blueprint is the central strategic concept that connects your business objectives to every element of the event — from opening keynote to post-event activation."}
+                  : "The Big Idea is the central strategic concept that connects your business objectives to every element of the event — from opening keynote to post-event activation."}
               </p>
             </div>
           </div>
@@ -1081,8 +1116,8 @@ export function BigIdeaSection() {
             >
               <Icon name="LucideSparkles" size={14} />
               {hasStaleBlueprintAttempt
-                ? "Regenerate Blueprint"
-                : "Generate the Big Idea Blueprint"}
+                ? "Regenerate"
+                : "Generate the Big Idea"}
             </Button>
           </div>
           {!understandingConfirmed ? (
@@ -1186,7 +1221,7 @@ function BigIdeaModal({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Big Idea Blueprint"
+          aria-label="Big Idea"
           className="relative h-dvh w-full overflow-y-auto bg-paper pb-6 hide-scrollbar sm:h-auto sm:max-h-[calc(100dvh-48px)] sm:max-w-225 sm:rounded-2xl sm:border sm:border-rule sm:pb-8 lg:max-h-[calc(100dvh-80px)]"
           onClick={(e) => e.stopPropagation()}
         >
@@ -1198,7 +1233,7 @@ function BigIdeaModal({
               className="text-accent shrink-0"
             />
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-              Big Idea Blueprint
+              The Big Idea
             </span>
             <div className="hidden sm:block">
               <StatusBadge status={bigIdea.status} />
@@ -1283,7 +1318,7 @@ export function BigIdeaSidebarCard() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `big-idea-blueprint.${format}`;
+      a.download = `big-idea.${format}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1315,7 +1350,7 @@ export function BigIdeaSidebarCard() {
         ) : isGenerating ? (
           <div className="px-4 py-3 flex items-center gap-2 text-xs text-inverse-muted">
             <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-            Generating blueprint…
+            Generating…
           </div>
         ) : bigIdea && hasBlueprintContent ? (
           <div className="px-4 py-3.5">
@@ -1327,7 +1362,7 @@ export function BigIdeaSidebarCard() {
               onClick={() => setModalOpen(true)}
               className="w-full text-center text-xs font-medium text-white bg-accent py-1.5 rounded-md hover:bg-accent/85 transition-colors"
             >
-              View Blueprint
+              View Big Idea
             </button>
           </div>
         ) : (
@@ -1344,7 +1379,7 @@ export function BigIdeaSidebarCard() {
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={13} />
-              Generate Blueprint
+              Generate Big Idea
             </Button>
             {!understandingConfirmed ? (
               <p className="text-xs text-inverse-muted mt-2 m-0">
