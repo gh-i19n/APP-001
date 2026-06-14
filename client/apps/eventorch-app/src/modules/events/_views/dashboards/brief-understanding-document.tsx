@@ -374,18 +374,11 @@ export function BriefUnderstandingDocument({
           </AccordionItem>
         ))}
       </Accordion>
-      {!publicReview && planId ? (
-        <BriefUnderstandingReviewPanel
-          clientContacts={clientContacts ?? []}
-          latestVersionNumber={understanding.latestVersionNumber}
-          planId={planId}
-        />
-      ) : null}
     </section>
   );
 }
 
-function BriefUnderstandingReviewPanel({
+export function BriefUnderstandingReviewPanel({
   clientContacts,
   planId,
   latestVersionNumber,

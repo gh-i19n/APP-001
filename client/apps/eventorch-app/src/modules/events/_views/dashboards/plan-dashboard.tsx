@@ -11,7 +11,10 @@ import {
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
 import { EditEventForm } from "../catalog/edit-event-form";
-import { BriefUnderstandingDocument } from "./brief-understanding-document";
+import {
+  BriefUnderstandingDocument,
+  BriefUnderstandingReviewPanel,
+} from "./brief-understanding-document";
 import { EventPlanningHero } from "./event-planning-hero";
 import { PlanningInitializationControl } from "./planning-initialization-control";
 
@@ -44,7 +47,18 @@ export function EventorchPlanDashboard() {
   const [briefDialogOpen, setBriefDialogOpen] = useState(false);
 
   return (
-    <DesignShell active="brief">
+    <DesignShell
+      active="brief"
+      leftRailSlot={
+        planId && understandingQuery.data ? (
+          <BriefUnderstandingReviewPanel
+            clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
+            latestVersionNumber={understandingQuery.data.latestVersionNumber}
+            planId={planId}
+          />
+        ) : null
+      }
+    >
       {(data) => {
         const overview = snapshotQuery.data?.overview;
         return (

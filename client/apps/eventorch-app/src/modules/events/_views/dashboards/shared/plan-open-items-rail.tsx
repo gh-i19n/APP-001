@@ -1,8 +1,7 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import type React from "react";
 import { BigIdeaSidebarCard } from "../../planning/big-idea-section";
-import { ClarificationQuestionsPanel } from "../../planning/clarification-questions-panel";
 import type { EventorchData } from "./design-types";
 
 function MiniCalendar() {
@@ -28,29 +27,14 @@ function MiniCalendar() {
   );
 }
 
-function ResolvedClarificationQuestions() {
-  const params = useParams<{ readonly eventId?: string }>();
-  const eventId =
-    typeof params.eventId === "string" ? params.eventId : undefined;
-
-  if (!eventId) return null;
-
-  return (
-    <ClarificationQuestionsPanel
-      emptyMessage="Resolved clarification questions will appear here."
-      eventId={eventId}
-      resolvedOnly
-      showHeader
-    />
-  );
-}
-
 export function PlanOpenItemsRail({
   data,
   collapsed = false,
+  slot,
 }: {
   readonly data: EventorchData;
   readonly collapsed?: boolean;
+  readonly slot?: React.ReactNode;
 }) {
   return (
     <aside
@@ -71,15 +55,10 @@ export function PlanOpenItemsRail({
           </div>
         </section>
 
-        <section className="mb-5">
-          <BigIdeaSidebarCard />
-        </section>
+        {slot ? <section className="mb-5">{slot}</section> : null}
 
         <section>
-          <h2 className="mb-3.5 text-xs font-medium uppercase tracking-widest text-ink-4">
-            Clarification questions
-          </h2>
-          <ResolvedClarificationQuestions />
+          <BigIdeaSidebarCard />
         </section>
       </div>
     </aside>

@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 
@@ -96,27 +97,37 @@ function resolvePhaseState(
 const PLANNING_SECTIONS: ReadonlyArray<{
   readonly id: EventorchSectionId;
   readonly label: string;
+  readonly icon: AnyIconName;
   readonly href: (eventId: string) => string;
 }> = [
-  { id: "brief", label: "Event Brief", href: (id) => `/events/${id}/planning` },
+  {
+    id: "brief",
+    label: "Event Brief",
+    icon: "ClipboardList",
+    href: (id) => `/events/${id}/planning`,
+  },
   {
     id: "blueprint",
     label: "Workstreams",
+    icon: "LayoutDashboard",
     href: (id) => `/events/${id}/planning/services`,
   },
   {
     id: "risks",
     label: "Risk Register",
+    icon: "AlertTriangle",
     href: (id) => `/events/${id}/planning/risks`,
   },
   {
     id: "team",
     label: "Team & Clients",
+    icon: "People",
     href: (id) => `/events/${id}/planning/team`,
   },
   {
     id: "workspace",
     label: "Workspace",
+    icon: "Briefcase",
     href: (id) => `/events/${id}/workspace`,
   },
 ];
@@ -130,12 +141,14 @@ interface DesignShellProperties {
         actions: { selectWorkstream: (id: string | null) => void },
       ) => ReactNode);
   readonly useRail?: boolean;
+  readonly leftRailSlot?: ReactNode;
 }
 
 export function DesignShell({
   active,
   children,
   useRail = true,
+  leftRailSlot,
 }: DesignShellProperties) {
   const router = useRouter();
   const {
@@ -230,7 +243,10 @@ export function DesignShell({
                     className="flex cursor-pointer items-center justify-between"
                     href={eventId ? section.href(eventId) : "/events"}
                   >
-                    <span>{section.label}</span>
+                    <span className="flex items-center gap-2">
+                      <Icon name={section.icon} size={14} />
+                      {section.label}
+                    </span>
                     {section.id === active ? (
                       <Icon className="text-accent" name="Check" size={14} />
                     ) : null}
@@ -264,11 +280,12 @@ export function DesignShell({
                 key={section.id}
                 className={
                   section.id === active
-                    ? "inline-flex h-full items-center border-b-2 border-accent px-4 text-sm font-semibold text-ink"
-                    : "inline-flex h-full items-center border-b-2 border-transparent px-4 text-sm font-medium text-ink-4 transition-colors hover:text-ink"
+                    ? "inline-flex h-full items-center gap-2 border-b-2 border-accent px-4 text-sm font-semibold text-ink"
+                    : "inline-flex h-full items-center gap-2 border-b-2 border-transparent px-4 text-sm font-medium text-ink-4 transition-colors hover:text-ink"
                 }
                 href={eventId ? section.href(eventId) : "/events"}
               >
+                <Icon name={section.icon} size={14} />
                 {section.label}
               </Link>
             ))}
@@ -329,11 +346,12 @@ export function DesignShell({
               key={section.id}
               className={
                 section.id === active
-                  ? "inline-flex h-8 shrink-0 items-center rounded-lg bg-ink px-3.5 text-sm font-semibold text-paper shadow-sm"
-                  : "inline-flex h-8 shrink-0 items-center rounded-lg px-3.5 text-sm font-medium text-ink-4 transition-colors hover:bg-eo-card hover:text-ink"
+                  ? "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-sm font-semibold text-paper shadow-sm"
+                  : "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium text-ink-4 transition-colors hover:bg-eo-card hover:text-ink"
               }
               href={eventId ? section.href(eventId) : "/events"}
             >
+              <Icon name={section.icon} size={13} />
               {section.label}
             </Link>
           ))}
@@ -500,7 +518,11 @@ export function DesignShell({
         }`}
       >
         {active === "brief" && useRail && designData ? (
-          <PlanOpenItemsRail collapsed={!leftRailOpen} data={designData} />
+          <PlanOpenItemsRail
+            collapsed={!leftRailOpen}
+            data={designData}
+            slot={leftRailSlot}
+          />
         ) : null}
         <main className="order-1 flex min-w-0 overflow-hidden xl:order-none">
           {typeof children !== "function" ? (
