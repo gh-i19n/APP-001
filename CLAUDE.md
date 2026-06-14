@@ -4,6 +4,52 @@
 
 ---
 
+## Authority, Product Goal & Deprecated Material (NON-NEGOTIABLE)
+
+1. **Read this file first.** `CLAUDE.md` is the highest-authority repository
+   instruction for every planning, implementation, review, refactor, and
+   documentation task.
+
+2. **Canonical product goal.** The only major product strategy is
+   `docs/product/event-operating-workspace.md`. All implementation must move
+   Eventorch toward the event operating loop defined there:
+
+   ```
+   Brief → Plan → Decisions → Assigned Work → Vendor Delivery
+   → Live Execution → Financial Closeout → Learning
+   ```
+
+3. **Preserve and connect the planning intelligence.** Understanding of the
+   Brief, Big Idea, clarification questions, workstreams, services, risks,
+   dependencies, readiness, and approvals remain first-class capabilities.
+   Refactors must connect them to accountable work and collaboration rather
+   than replace them with generic project-management features.
+
+4. **`depricated/` is quarantined and invalid.** Never use, import, copy,
+   cite, search for guidance in, or treat anything under `depricated/` as a
+   requirement, architecture decision, implementation pattern, test fixture,
+   or source of truth. It exists only for explicit human-requested historical
+   review. No runtime code, build, test, documentation, or agent memory may
+   depend on it.
+
+5. **Quarantine obsolete implementation.** During the product refactor, code,
+   snippets, documents, tests, assets, or configuration that are redundant,
+   conflicting, unreachable, incomplete, or unrelated to the canonical goal
+   must not remain active. Preserve them under `depricated/` with their
+   repository-relative path when practical. Do not silently delete them.
+
+6. **Do not quarantine blindly.** Before moving active material, verify that
+   no supported runtime, build, migration, or test path depends on it. Applied
+   Flyway migrations remain immutable in the active migration history and must
+   never be moved.
+
+7. **Resolve conflicts toward the goal.** If code, documentation, memory, or a
+   prior decision conflicts with this file or the canonical product goal, stop
+   using the conflicting material, record the conflict, and update the active
+   source of truth.
+
+---
+
 ## Component Architecture (NON-NEGOTIABLE)
 
 1. **All components must be reusable.** Never create a component that is hardcoded or tightly coupled to a single view. Every component must accept props and be generalisable.
@@ -95,3 +141,6 @@ Any class whose role is to compute, analyse, validate, generate, evaluate, or no
 
 - Always consult `.ai/memory/patterns.md`, `.ai/memory/decisions.md`, `.ai/memory/known-issues.md` before starting work.
 - Update `.ai/state/` after every meaningful work chunk.
+- Memory and state files must not reference `depricated/` as implementation
+  guidance. Supersede stale decisions instead of carrying conflicting strategy
+  forward.

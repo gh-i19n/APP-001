@@ -11,9 +11,44 @@ Format:
 
 ---
 
+- **Title**: [ADR-013] Event operating workspace is the canonical product strategy
+- **Date**: 2026-06-14
+- **Status**: Accepted — supersedes ADR-012 where it conflicts
+- **Context**: The application has strong planning intelligence but its views,
+  tools, team records, token review pages, and lifecycle surfaces do not form a
+  continuous collaboration and delivery loop. Prior strategy overemphasized
+  plugin registries and a graph-centered war room before establishing shared
+  work, contextual communication, persistent client/vendor collaboration, and
+  complete lifecycle continuity.
+- **Options Considered**:
+  1. Continue expanding the plugin/tool catalogue.
+  2. Replace Eventorch with or embed a complete project-management platform.
+  3. Preserve the planning intelligence and assemble it into one event operating
+     workspace with shared work, collaboration, delivery, finance, and history.
+- **Decision**: Adopt `docs/product/event-operating-workspace.md` as the only
+  major product goal. Preserve Understanding of the Brief, Big Idea,
+  clarification questions, workstreams, services, risks, dependencies,
+  readiness, and approvals as the planning intelligence layer. Build the
+  product around the loop `Brief → Plan → Decisions → Assigned Work → Vendor
+  Delivery → Live Execution → Financial Closeout → Learning`. Implement first
+  through the clarification-question vertical workflow. Treat `depricated/` as
+  invalid, quarantined historical material.
+- **Consequences**:
+  - Event Overview, My Work, Activity, and a shared service workspace become
+    higher priority than new specialist tools.
+  - Coordination is an operational workspace that may include dependency
+    views; the graph is not the workspace itself.
+  - Planner, team, client, and vendor surfaces project shared domain records
+    through role-specific permissions.
+  - Existing plugin/tool foundations may remain only where they support
+    contextual service capabilities and persist domain output.
+  - Conflicting, redundant, unreachable, incomplete, or unrelated active
+    material is moved to `depricated/` after dependency verification rather
+    than deleted.
+
 - **Title**: [ADR-012] Event lifecycle, plugin architecture, and team dimension
 - **Date**: 2026-06-09
-- **Status**: Accepted — supersedes ADR-007, ADR-008, ADR-009
+- **Status**: Superseded by ADR-013 where it conflicts
 - **Context**: ADR-007 modelled COORDINATION as the third sequential lifecycle phase (PLANNING → COORDINATION → EXECUTION) with a 5-slice migration to split service status enums. Three deeper gaps emerged from lifecycle modelling against Cvent and real-world event planning workflows:
   1. **Lifecycle gap** — COORDINATION as a sequential gate forced planners through a commitment phase before execution, which is not how teams work. The vendor relationship flows naturally from the service workspace tool (proposal sent) through the vendor portal (vendor responds) — no lifecycle gate is needed or correct.
   2. **Tool architecture gap** — no formal model existed for how business plugins are scoped and resolved. Tools were implicitly tied to views with no registry contract, no phase dimension, and no scope hierarchy.

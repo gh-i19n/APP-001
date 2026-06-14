@@ -1,10 +1,10 @@
 # Current Loop Status
 
-**Current Loop**: Generic Task
-**Feature**: Versioned Understanding of the Brief
+**Current Loop**: Product Governance
+**Feature**: Canonical Event Operating Workspace Strategy
 **Status**: Complete
-**Started**: 2026-06-03T08:30:00+01:00
-**Updated**: 2026-06-11T00:00:00+01:00
+**Started**: 2026-06-14
+**Updated**: 2026-06-14
 
 **Phase Gates:**
 - [x] Startup memory/state review
@@ -17,7 +17,16 @@
 - [x] Verification
 - [x] State update
 
-**Current Phase**: ResolutionEngine implementation complete
+**Current Phase**: Canonical strategy documented
+
+**Outcome**:
+- `CLAUDE.md` now defines authority, the canonical goal, and quarantine rules.
+- `docs/product/event-operating-workspace.md` is the only major product strategy.
+- `depricated/` is invalid as implementation input and retained for explicit
+  historical review only.
+- ADR-013 supersedes conflicting parts of ADR-012.
+- Future implementation starts with the clarification-question collaboration
+  vertical workflow.
 
 **Verification Notes:**
 - Frontend panel test and app typecheck passed.

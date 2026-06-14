@@ -1,5 +1,40 @@
 # Current Feature Context
 
+## 2026-06-14 — Canonical Product Goal and Deprecation Governance
+
+**Status**: Complete
+
+- Establish the event operating workspace strategy as Eventorch's only major
+  product goal.
+- Preserve the existing planning intelligence views while connecting them to
+  shared work, collaboration, client/vendor delivery, execution, and closeout.
+- Mark everything under `depricated/` as invalid implementation input.
+- Require obsolete or conflicting code removed during the refactor to be
+  quarantined under `depricated/` rather than deleted.
+- Update `CLAUDE.md`, project memory, and state so future work follows the same
+  source of truth.
+
+**Created:**
+- `docs/product/event-operating-workspace.md`
+- `depricated/README.md`
+
+**Quarantined:**
+- `.ai/state/phase5-event-crud-plan.md`
+- `.ai/memory/phase5-plan-log.txt`
+
+**Modified:**
+- `CLAUDE.md`
+- `.ai/memory/patterns.md`
+- `.ai/memory/decisions.md`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+
+**Verification:**
+- Confirmed `CLAUDE.md` was read in full before changes.
+- Confirmed the user-owned moves into `depricated/` were preserved.
+- Confirmed the canonical strategy preserves current planning intelligence and
+  prioritizes collaboration and lifecycle continuity.
+
 ## 2026-06-12 — Blast Radius + Cascading Change Impact ✅
 
 ### Task 1a — Clarification Question Blast Radius

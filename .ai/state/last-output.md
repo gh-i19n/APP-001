@@ -1,4 +1,40 @@
-# Current Work: Versioned Understanding of the Brief
+# Current Work: Canonical Event Operating Workspace Strategy
+
+**Author**: Codex
+**Date**: 2026-06-14
+**Scope**: Product governance and architecture
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Established `docs/product/event-operating-workspace.md` as Eventorch's only
+  major product strategy.
+- Updated `CLAUDE.md` with non-negotiable product authority, deprecated-folder
+  quarantine, preservation, and conflict-resolution rules.
+- Marked `depricated/` as invalid implementation input.
+- Added ADR-013 and superseded conflicting parts of ADR-012.
+- Recorded the clarification-question collaboration flow as the first vertical
+  implementation target.
+
+## Files Changed / Created
+
+- `CLAUDE.md`
+- `docs/product/event-operating-workspace.md`
+- `depricated/README.md`
+- `depricated/.ai/state/phase5-event-crud-plan.md`
+- `depricated/.ai/memory/phase5-plan-log.txt`
+- `.ai/memory/patterns.md`
+- `.ai/memory/decisions.md`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+
+---
+
+# Previous Work: Versioned Understanding of the Brief
 
 **Author**: Codex
 **Date**: 2026-06-11T00:00:00+01:00
