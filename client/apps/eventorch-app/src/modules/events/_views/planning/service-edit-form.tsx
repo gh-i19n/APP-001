@@ -6,6 +6,7 @@ import {
   type FieldType,
   type Option,
 } from "@eventorch/ui/lib/inputs";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   FormProvider,
@@ -583,45 +584,45 @@ function RepeatableInputList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium tracking-widest uppercase text-ink-4">
+      <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
         {label}
-      </h3>
-      {fields.length === 0 ? (
-        <p className="m-0 text-xs leading-snug text-ink-4">None yet.</p>
-      ) : null}
-      {fields.map((field, index) => (
-        <div key={field.id} className="flex items-start gap-2">
-          <div className="flex-1">
-            <FormField
-              name={`${name}.${index}.value`}
-              type="text"
-              placeholder={placeholder}
-              disabled={disabled}
-            />
-          </div>
-          <Button
-            type="button"
-            variant="primaryOutline"
-            size="sm"
-            aria-label={`Remove ${label} ${index + 1}`}
-            disabled={disabled}
-            onClick={() => remove(index)}
-          >
-            Remove
-          </Button>
-        </div>
-      ))}
-      <div>
-        <Button
-          type="button"
-          variant="primaryOutline"
-          size="sm"
-          disabled={disabled}
-          onClick={() => append({ value: "" })}
-        >
-          {addLabel}
-        </Button>
+      </h4>
+      <div className="flex flex-col gap-1.5">
+        {fields.length === 0 ? (
+          <p className="m-0 text-xs text-ink-4 italic">None yet.</p>
+        ) : (
+          fields.map((field, index) => (
+            <div key={field.id} className="flex items-center gap-2">
+              <div className="flex-1">
+                <FormField
+                  name={`${name}.${index}.value`}
+                  type="text"
+                  placeholder={placeholder}
+                  disabled={disabled}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => remove(index)}
+                disabled={disabled}
+                aria-label="Remove"
+                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-risk hover:bg-risk/10 transition-colors shrink-0 disabled:opacity-40"
+              >
+                <Icon name="X" size={12} />
+              </button>
+            </div>
+          ))
+        )}
       </div>
+      <button
+        type="button"
+        onClick={() => append({ value: "" })}
+        disabled={disabled}
+        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors w-fit disabled:opacity-40"
+      >
+        <Icon name="Plus" size={11} />
+        {addLabel}
+      </button>
     </section>
   );
 }
@@ -640,72 +641,72 @@ function RepeatableConstraintList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium tracking-widest uppercase text-ink-4">
+      <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
         Constraints
-      </h3>
-      {fields.length === 0 ? (
-        <p className="m-0 text-xs leading-snug text-ink-4">None yet.</p>
-      ) : null}
-      {fields.map((field, index) => (
-        <div
-          key={field.id}
-          className="flex flex-col gap-1.5 p-2.5 rounded-md border border-rule bg-eo-card"
-        >
-          <FormField
-            name={`constraints.${index}.description`}
-            type="text"
-            placeholder="Describe the constraint"
-            disabled={disabled}
-          />
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <FormField
-                name={`constraints.${index}.type`}
-                type="select"
-                options={CONSTRAINT_TYPES.map(({ value, label }) => ({
-                  value,
-                  label,
-                }))}
-                disabled={disabled}
-              />
-            </div>
-            <div className="flex-1">
-              <FormField
-                name={`constraints.${index}.severity`}
-                type="select"
-                options={CONSTRAINT_SEVERITIES.map(({ value, label }) => ({
-                  value,
-                  label,
-                }))}
-                disabled={disabled}
-              />
-            </div>
-            <Button
-              type="button"
-              variant="primaryOutline"
-              size="sm"
-              aria-label={`Remove constraint ${index + 1}`}
-              disabled={disabled}
-              onClick={() => remove(index)}
+      </h4>
+      <div className="flex flex-col gap-2">
+        {fields.length === 0 ? (
+          <p className="m-0 text-xs text-ink-4 italic">None yet.</p>
+        ) : (
+          fields.map((field, index) => (
+            <div
+              key={field.id}
+              className="flex flex-col gap-1.5 p-3 rounded-lg border border-rule bg-eo-card"
             >
-              Remove
-            </Button>
-          </div>
-        </div>
-      ))}
-      <div>
-        <Button
-          type="button"
-          variant="primaryOutline"
-          size="sm"
-          disabled={disabled}
-          onClick={() =>
-            append({ description: "", type: "OTHER", severity: "MEDIUM" })
-          }
-        >
-          Add constraint
-        </Button>
+              <div className="flex items-start gap-2">
+                <div className="flex-1">
+                  <FormField
+                    name={`constraints.${index}.description`}
+                    type="text"
+                    placeholder="Describe the constraint"
+                    disabled={disabled}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(index)}
+                  disabled={disabled}
+                  aria-label="Remove constraint"
+                  className="grid place-items-center w-6 h-6 mt-1 rounded text-ink-4 hover:text-risk hover:bg-risk/10 transition-colors shrink-0 disabled:opacity-40"
+                >
+                  <Icon name="X" size={12} />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <FormField
+                  name={`constraints.${index}.type`}
+                  type="select"
+                  options={CONSTRAINT_TYPES.map(({ value, label }) => ({
+                    value,
+                    label,
+                  }))}
+                  disabled={disabled}
+                />
+                <FormField
+                  name={`constraints.${index}.severity`}
+                  type="select"
+                  options={CONSTRAINT_SEVERITIES.map(({ value, label }) => ({
+                    value,
+                    label,
+                  }))}
+                  disabled={disabled}
+                />
+              </div>
+            </div>
+          ))
+        )}
       </div>
+      <button
+        type="button"
+        onClick={() =>
+          append({ description: "", type: "OTHER", severity: "MEDIUM" })
+        }
+        disabled={disabled}
+        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors w-fit disabled:opacity-40"
+      >
+        <Icon name="Plus" size={11} />
+        Add constraint
+      </button>
     </section>
   );
 }
@@ -723,7 +724,6 @@ export function ServiceEditForm({
     resolver: zodResolver(serviceEditSchema),
     defaultValues: toServiceEditFormValues(values),
   });
-  const formSchema = buildServiceEditFormSchema(workstreams);
   const selectedStatus = methods.watch("status");
 
   useEffect(() => {
@@ -734,87 +734,122 @@ export function ServiceEditForm({
     onSave(toServiceEditValues(formValues, values)),
   );
 
+  const workstreamOptions: Option[] = [
+    { value: UNASSIGNED_WORKSTREAM_VALUE, label: "Unassigned" },
+    ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
+  ];
+
   return (
     <FormProvider {...methods}>
       <form
         id={formId}
         onSubmit={handleSubmit}
         className={[
-          "flex flex-col gap-4",
           "[&_input]:h-8! [&_input]:text-xs! [&_input]:shadow-none! [&_input]:px-2.5!",
           "[&_textarea]:text-xs! [&_textarea]:min-h-12! [&_textarea]:shadow-none! [&_textarea]:px-2.5!",
           "[&_button[role=combobox]]:h-8! [&_button[role=combobox]]:text-xs! [&_button[role=combobox]]:shadow-none! [&_button[role=combobox]]:px-2.5!",
           "[&_label]:text-xs! [&_label]:font-medium! [&_label]:leading-none!",
         ].join(" ")}
       >
-        {formSchema.map((section) => (
-          <section key={section.title} className="flex flex-col gap-2">
-            <div>
-              <h3 className="text-xs font-medium tracking-widest uppercase text-ink-4">
-                {section.title}
-              </h3>
-              {section.description ? (
-                <p className="mt-0.5 text-xs leading-snug text-ink-4">
-                  {section.description}
+        <div className="grid grid-cols-[2fr_3fr] gap-0">
+          {/* Left column — decision metadata */}
+          <div className="pr-6 flex flex-col gap-5">
+            <section className="flex flex-col gap-3">
+              <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+                Decision
+              </h4>
+              <FormField
+                name="status"
+                label="Planning decision"
+                type="select"
+                options={PLANNER_STATUS_OPTIONS.map((o) => ({
+                  value: o.value,
+                  label: o.label,
+                }))}
+                disabled={saving}
+              />
+              {selectedStatus ? (
+                <p className="m-0 -mt-1.5 text-xs leading-snug text-ink-4">
+                  {PLANNER_STATUS_HELP[selectedStatus]}
                 </p>
               ) : null}
-            </div>
-            {section.fields.map((field) => (
-              <div key={field.name} className="flex flex-col gap-1">
+              <div className="grid grid-cols-2 gap-2">
                 <FormField
-                  name={field.name}
-                  label={field.label}
-                  type={field.type}
-                  options={field.options ? [...field.options] : undefined}
-                  placeholder={field.placeholder}
+                  name="priority"
+                  label="Priority"
+                  type="select"
+                  options={toOptions(PRIORITY_OPTIONS)}
                   disabled={saving}
                 />
-                {field.name === "status" ? (
-                  <p className="m-0 text-xs leading-snug text-ink-4">
-                    {PLANNER_STATUS_HELP[selectedStatus]}
-                  </p>
-                ) : null}
-                {field.helper ? (
-                  <p className="m-0 text-xs leading-snug text-ink-4">
-                    {field.helper}
-                  </p>
-                ) : null}
+                <FormField
+                  name="timing"
+                  label="Timing"
+                  type="select"
+                  options={toOptions(TIMING_OPTIONS)}
+                  disabled={saving}
+                />
               </div>
-            ))}
-          </section>
-        ))}
+            </section>
 
-        <RepeatableInputList
-          control={methods.control}
-          name="requirements"
-          label="Requirements"
-          addLabel="Add requirement"
-          placeholder="Describe one requirement"
-          disabled={saving}
-        />
-        <RepeatableInputList
-          control={methods.control}
-          name="deliverables"
-          label="Deliverables"
-          addLabel="Add deliverable"
-          placeholder="Describe one deliverable"
-          disabled={saving}
-        />
-        <RepeatableInputList
-          control={methods.control}
-          name="acceptanceCriteria"
-          label="Acceptance criteria"
-          addLabel="Add criterion"
-          placeholder="e.g. Contract counter-signed by venue"
-          disabled={saving}
-        />
-        <RepeatableConstraintList control={methods.control} disabled={saving} />
+            <section className="flex flex-col gap-3">
+              <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+                Assignment
+              </h4>
+              <FormField
+                name="ownerName"
+                label="Owner"
+                type="text"
+                placeholder="Planner name"
+                disabled={saving}
+              />
+              <FormField
+                name="workstreamId"
+                label="Workstream"
+                type="select"
+                options={workstreamOptions}
+                disabled={saving}
+              />
+            </section>
+          </div>
+
+          {/* Right column — repeatable content */}
+          <div className="pl-6 border-l border-rule flex flex-col gap-5">
+            <RepeatableInputList
+              control={methods.control}
+              name="requirements"
+              label="Requirements"
+              addLabel="Add requirement"
+              placeholder="Describe one requirement"
+              disabled={saving}
+            />
+            <RepeatableInputList
+              control={methods.control}
+              name="deliverables"
+              label="Deliverables"
+              addLabel="Add deliverable"
+              placeholder="Describe one deliverable"
+              disabled={saving}
+            />
+            <RepeatableInputList
+              control={methods.control}
+              name="acceptanceCriteria"
+              label="Acceptance criteria"
+              addLabel="Add criterion"
+              placeholder="e.g. Contract counter-signed by venue"
+              disabled={saving}
+            />
+            <RepeatableConstraintList
+              control={methods.control}
+              disabled={saving}
+            />
+          </div>
+        </div>
 
         {hideActions ? null : (
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-rule">
             <Button
               type="button"
-              variant="primaryOutline"
+              variant="outline"
               size="sm"
               onClick={onCancel}
               disabled={saving}

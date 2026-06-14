@@ -76,7 +76,7 @@ type ServiceFilter = "all" | "risk" | "warn";
 
 // ─── Service modal ───────────────────────────────────────────────────────────
 
-function FieldCell({
+function MetaRow({
   label,
   children,
 }: {
@@ -84,27 +84,37 @@ function FieldCell({
   readonly children: React.ReactNode;
 }) {
   return (
-    <div className="px-4 py-3 bg-paper">
-      <div className="text-xs text-ink-4 uppercase tracking-wider mb-1.5">
+    <div className="flex items-start gap-3 py-2.5 border-b border-rule last:border-b-0">
+      <span className="text-xs font-semibold uppercase tracking-widest text-ink-5 shrink-0 w-24 leading-tight mt-px">
         {label}
+      </span>
+      <div className="text-sm text-ink min-w-0 flex-1 leading-snug">
+        {children}
       </div>
-      <div className="text-sm text-ink font-medium">{children}</div>
     </div>
   );
 }
 
 function ContentSection({
   title,
+  count,
   children,
 }: {
   readonly title: string;
+  readonly count?: number;
   readonly children: React.ReactNode;
 }) {
   return (
     <div>
-      <h4 className="font-serif text-xl font-medium text-ink m-0 mb-3">
-        {title}
-      </h4>
+      <div className="flex items-center gap-3 mb-3">
+        <span className="text-xs font-semibold uppercase tracking-widest text-ink-4 shrink-0">
+          {title}
+        </span>
+        <div className="flex-1 h-px bg-rule" />
+        {count != null && count > 0 ? (
+          <span className="font-mono text-xs text-ink-5 shrink-0">{count}</span>
+        ) : null}
+      </div>
       {children}
     </div>
   );
@@ -187,257 +197,319 @@ function ServiceModal({
       open={open}
       onOpenChange={onOpenChange}
       title={service ? `${service.code} · ${service.category}` : ""}
-      className="max-w-3xl!"
+      className="max-w-5xl!"
       footer={
-        service && rawService && eventId ? (
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="primaryOutline"
-              onClick={() =>
-                router.push(
-                  `/events/${eventId}/planning/services/${rawService.id}/workspace`,
-                )
-              }
-            >
-              <Icon name="Briefcase" size={13} className="mr-1.5" />
-              Open workspace
-            </Button>
-          </div>
+        service ? (
+          editing ? (
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditing(false)}
+                disabled={updateService.isPending || addDependency.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="service-edit-form"
+                variant="primary"
+                disabled={updateService.isPending || addDependency.isPending}
+              >
+                {updateService.isPending ? "Saving…" : "Save definition"}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-end gap-2">
+              {canEdit && rawService ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditing(true)}
+                >
+                  <Icon name="Pencil" size={13} className="mr-1.5" />
+                  Edit service
+                </Button>
+              ) : null}
+              {rawService && eventId ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() =>
+                    router.push(
+                      `/events/${eventId}/planning/services/${rawService.id}/workspace`,
+                    )
+                  }
+                >
+                  <Icon name="Briefcase" size={13} className="mr-1.5" />
+                  Open workspace
+                </Button>
+              ) : null}
+            </div>
+          )
         ) : undefined
       }
     >
       {service ? (
-        <>
-          {/* ── Status pills ─────────────────────────────────────── */}
-          <div className="flex flex-wrap gap-2 mb-5">
-            <span
-              className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
-            >
-              {service.isAtRisk ? "At risk" : readableStatus(service.tone)}
-            </span>
-            {workstream ? (
-              <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
-                <span
-                  className={`inline-block shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`}
-                />
-                {workstream.name}
-              </span>
-            ) : null}
-            <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
-              Readiness {service.readiness}%
-            </span>
-          </div>
-
-          {/* ── Title + description ──────────────────────────────── */}
-          <h2 className="font-serif text-4xl font-medium leading-tight text-ink m-0 mb-2">
-            {service.name}
-          </h2>
-          <p className="text-sm leading-relaxed text-ink-4 m-0 mb-7">
-            {service.scope}
-          </p>
-
-          {editing && rawService ? (
-            <ServiceEditForm
-              values={{
-                serviceName: rawService.label,
-                category: rawService.category,
-                description: rawService.description ?? "",
-                riskIfMissing: rawService.riskIfMissing ?? "",
-                status: rawService.status,
-                priority: rawService.priority as Priority,
-                timing: rawService.timing,
-                workstreamId: rawService.workstreamId,
-                owner: rawService.owner,
-                provider: rawService.provider,
-                scope: rawService.scope,
-                requirements: rawService.requirements,
-                deliverables: rawService.deliverables,
-                acceptanceCriteria: rawService.acceptanceCriteria,
-                constraints: rawService.constraints,
-                timingDetails: rawService.timingDetails,
-                serviceDependencies: rawService.serviceDependencies,
-                newDependency: null,
-              }}
-              services={serviceOptions}
-              workstreams={workstreamOptions}
-              saving={updateService.isPending || addDependency.isPending}
-              onCancel={() => setEditing(false)}
-              onSave={(values) => {
-                if (!eventId) return;
-                updateService.mutate(
-                  {
-                    serviceRequirementId: rawService.id,
-                    fields: toServiceUpdateFields(values),
-                  },
-                  {
-                    onSuccess: () => {
-                      if (!values.newDependency) {
-                        setEditing(false);
-                        return;
-                      }
-                      addDependency.mutate(
-                        {
-                          eventId,
-                          data: {
-                            upstreamServiceId:
-                              values.newDependency.upstreamServiceId,
-                            downstreamServiceId: rawService.id,
-                            dependencyType: values.newDependency
-                              .dependencyType as DependencyType,
-                            isBlocking:
-                              values.newDependency.criticality !== "MEDIUM",
-                            lagDays: 0,
-                            critical:
-                              values.newDependency.criticality === "CRITICAL",
-                            reason: values.newDependency.reason,
-                          },
+        editing && rawService ? (
+          <ServiceEditForm
+            values={{
+              serviceName: rawService.label,
+              category: rawService.category,
+              description: rawService.description ?? "",
+              riskIfMissing: rawService.riskIfMissing ?? "",
+              status: rawService.status,
+              priority: rawService.priority as Priority,
+              timing: rawService.timing,
+              workstreamId: rawService.workstreamId,
+              owner: rawService.owner,
+              provider: rawService.provider,
+              scope: rawService.scope,
+              requirements: rawService.requirements,
+              deliverables: rawService.deliverables,
+              acceptanceCriteria: rawService.acceptanceCriteria,
+              constraints: rawService.constraints,
+              timingDetails: rawService.timingDetails,
+              serviceDependencies: rawService.serviceDependencies,
+              newDependency: null,
+            }}
+            services={serviceOptions}
+            workstreams={workstreamOptions}
+            saving={updateService.isPending || addDependency.isPending}
+            hideActions={true}
+            formId="service-edit-form"
+            onCancel={() => setEditing(false)}
+            onSave={(values) => {
+              if (!eventId) return;
+              updateService.mutate(
+                {
+                  serviceRequirementId: rawService.id,
+                  fields: toServiceUpdateFields(values),
+                },
+                {
+                  onSuccess: () => {
+                    if (!values.newDependency) {
+                      setEditing(false);
+                      return;
+                    }
+                    addDependency.mutate(
+                      {
+                        eventId,
+                        data: {
+                          upstreamServiceId:
+                            values.newDependency.upstreamServiceId,
+                          downstreamServiceId: rawService.id,
+                          dependencyType: values.newDependency
+                            .dependencyType as DependencyType,
+                          isBlocking:
+                            values.newDependency.criticality !== "MEDIUM",
+                          lagDays: 0,
+                          critical:
+                            values.newDependency.criticality === "CRITICAL",
+                          reason: values.newDependency.reason,
                         },
-                        { onSuccess: () => setEditing(false) },
-                      );
-                    },
+                      },
+                      { onSuccess: () => setEditing(false) },
+                    );
                   },
-                );
-              }}
-            />
-          ) : (
-            <>
-              {/* ── Properties grid ────────────────────────────── */}
-              <div className="border border-rule rounded-lg overflow-hidden mb-8">
-                {/* Row 1 */}
-                <div className="grid grid-cols-2 divide-x divide-rule">
-                  <FieldCell label="Assigned to">
-                    {canEdit ? (
-                      <Select
-                        value={service.assignedMember?.id ?? "__none__"}
-                        onValueChange={(v) => {
-                          if (!rawService) return;
-                          updateService.mutate({
-                            serviceRequirementId: rawService.id,
-                            fields: {
-                              assignedTeamMemberId: v === "__none__" ? null : v,
-                            },
-                          });
-                        }}
-                      >
-                        <SelectTrigger className="h-7 -my-0.5 bg-paper border-rule text-ink text-sm">
-                          <SelectValue placeholder="Unassigned" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">
-                            <span className="text-ink-4">Unassigned</span>
-                          </SelectItem>
-                          {teamMembers
-                            .filter((m) => m.layer !== "GOVERNANCE")
-                            .map((m) => (
-                              <SelectItem key={m.id} value={m.id}>
-                                <span className="flex items-center gap-2">
-                                  <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
-                                    {m.initials}
-                                  </span>
-                                  {m.name}
-                                  {m.role ? (
-                                    <span className="text-ink-4 text-xs">
-                                      · {m.role}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        {service.assignedMember ? (
-                          <>
-                            <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
-                              {service.assignedMember.initials}
-                            </span>
-                            {service.assignedMember.name}
-                          </>
-                        ) : (
-                          <span className="text-ink-4 font-normal">
-                            Unassigned
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </FieldCell>
-                  <FieldCell label="Owner">{service.owner || "—"}</FieldCell>
+                },
+              );
+            }}
+          />
+        ) : (
+          <div className="flex flex-col">
+            {/* ── Service identity strip ────────────────────────────────── */}
+            <div className="-mx-5 -mt-4 px-5 py-4 border-b border-rule">
+              <div className="flex items-start justify-between gap-6">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-serif text-2xl font-normal text-ink leading-tight m-0">
+                    {service.name}
+                  </h2>
+                  {service.scope ? (
+                    <p className="text-sm text-ink-4 leading-relaxed mt-1.5 m-0 max-w-lg">
+                      {service.scope}
+                    </p>
+                  ) : null}
                 </div>
-                {/* Row 2 */}
-                <div className="grid grid-cols-2 divide-x divide-rule border-t border-rule">
-                  <FieldCell label="Provider">
-                    {service.provider || "—"}
-                  </FieldCell>
-                  <FieldCell label="Workstream">
+                <div className="flex flex-col items-end gap-2.5 shrink-0 pt-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <span
+                      className={`inline-flex items-center h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
+                    >
+                      {service.isAtRisk
+                        ? "At risk"
+                        : readableStatus(service.tone)}
+                    </span>
                     {workstream ? (
-                      <span className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap bg-paper-2 border border-rule text-ink-3">
                         <span
-                          className={`inline-block shrink-0 w-2 h-2 rounded-full ${streamClass(workstream.tone)}`}
+                          className={`inline-block shrink-0 w-1.5 h-1.5 rounded-full ${streamClass(workstream.tone)}`}
                         />
                         {workstream.name}
                       </span>
-                    ) : (
-                      <span className="text-ink-4 font-normal">—</span>
-                    )}
-                  </FieldCell>
-                </div>
-                {/* Row 3 */}
-                <div className="grid grid-cols-2 divide-x divide-rule border-t border-rule">
-                  <FieldCell label="Linked risks">
-                    {linkedRisks.length} open
-                  </FieldCell>
-                  <div className="px-4 py-3 bg-paper flex items-end">
-                    {canEdit ? (
-                      <Button
-                        type="button"
-                        variant="primaryOutline"
-                        onClick={() => setEditing(true)}
-                      >
-                        Edit service
-                      </Button>
                     ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-32 h-1 rounded-full overflow-hidden bg-rule">
+                      <span
+                        className={`block h-full rounded-full ${toneClass(service.tone)}`}
+                        style={{ width: `${service.readiness}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-ink-4 w-8 text-right">
+                      {service.readiness}%
+                    </span>
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* ── Content sections ───────────────────────────── */}
-              <div className="space-y-8">
-                <ContentSection title="Requirements">
+            {/* ── Body: metadata sidebar | content sections ────────────── */}
+            <div className="-mx-5 grid grid-cols-[1fr_2fr]">
+              {/* Left: metadata */}
+              <div className="border-r border-rule px-5 pt-4 pb-5">
+                <div>
+                  <MetaRow label="Assigned to">
+                    {service.assignedMember ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+                          {service.assignedMember.initials}
+                        </span>
+                        <span className="truncate">
+                          {service.assignedMember.name}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-ink-4">Unassigned</span>
+                    )}
+                  </MetaRow>
+                  <MetaRow label="Owner">
+                    {service.owner ? (
+                      service.owner
+                    ) : (
+                      <span className="text-ink-4">—</span>
+                    )}
+                  </MetaRow>
+                  <MetaRow label="Provider">
+                    {service.provider ? (
+                      service.provider
+                    ) : (
+                      <span className="text-ink-4">—</span>
+                    )}
+                  </MetaRow>
+                  <MetaRow label="Workstream">
+                    {workstream ? (
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className={`inline-block shrink-0 w-1.5 h-1.5 rounded-full ${streamClass(workstream.tone)}`}
+                        />
+                        <span className="truncate">{workstream.name}</span>
+                      </span>
+                    ) : (
+                      <span className="text-ink-4">—</span>
+                    )}
+                  </MetaRow>
+                  <MetaRow label="Linked risks">
+                    {linkedRisks.length > 0 ? (
+                      <span className="text-risk font-medium">
+                        {linkedRisks.length} open
+                      </span>
+                    ) : (
+                      <span className="text-ink-4">None open</span>
+                    )}
+                  </MetaRow>
+                </div>
+                {canEdit && rawService ? (
+                  <div className="mt-4 pt-4 border-t border-rule">
+                    <label className="text-xs font-semibold uppercase tracking-widest text-ink-4 block mb-2">
+                      Assign to
+                    </label>
+                    <Select
+                      value={service.assignedMember?.id ?? "__none__"}
+                      onValueChange={(v) => {
+                        updateService.mutate({
+                          serviceRequirementId: rawService.id,
+                          fields: {
+                            assignedTeamMemberId: v === "__none__" ? null : v,
+                          },
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+                        <SelectValue placeholder="Unassigned" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">
+                          <span className="text-ink-4">Unassigned</span>
+                        </SelectItem>
+                        {teamMembers
+                          .filter((m) => m.layer !== "GOVERNANCE")
+                          .map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              <span className="flex items-center gap-2">
+                                <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+                                  {m.initials}
+                                </span>
+                                {m.name}
+                                {m.role ? (
+                                  <span className="text-ink-4 text-xs">
+                                    · {m.role}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Right: content sections */}
+              <div className="px-6 pt-4 pb-5 flex flex-col gap-5">
+                <ContentSection
+                  title="Requirements"
+                  count={service.requirements.length}
+                >
                   <BulletList
                     items={service.requirements}
                     emptyText="No requirements recorded for this service yet."
                   />
                 </ContentSection>
-
-                <ContentSection title="Deliverables">
+                <ContentSection
+                  title="Deliverables"
+                  count={service.deliverables.length}
+                >
                   <BulletList
                     items={service.deliverables}
                     emptyText="No deliverables recorded for this service yet."
                   />
                 </ContentSection>
-
-                <ContentSection title="Acceptance criteria">
+                <ContentSection
+                  title="Acceptance criteria"
+                  count={service.acceptanceCriteria.length}
+                >
                   <BulletList
                     items={service.acceptanceCriteria}
                     emptyText="No acceptance criteria defined for this service yet."
                   />
                 </ContentSection>
-
-                <ContentSection title="Constraints">
+                <ContentSection
+                  title="Constraints"
+                  count={service.constraints.length}
+                >
                   {service.constraints.length ? (
-                    <ul className="grid gap-3 m-0 p-0">
+                    <ul className="grid gap-2.5 m-0 p-0">
                       {service.constraints.map((item, index) => (
                         <li
                           key={index}
                           className="flex flex-col gap-0.5 list-none"
                         >
-                          <span className="text-sm text-ink-3">
+                          <span className="text-sm text-ink-3 leading-snug">
                             {item.description}
                           </span>
                           {(item.type ?? item.severity) ? (
-                            <span className="text-xs text-ink-4">
+                            <span className="text-xs text-ink-5">
                               {[item.type, item.severity]
                                 .filter(Boolean)
                                 .join(" · ")}
@@ -452,17 +524,19 @@ function ServiceModal({
                     </p>
                   )}
                 </ContentSection>
-
-                <ContentSection title="Dependencies">
+                <ContentSection
+                  title="Dependencies"
+                  count={service.dependencies.length}
+                >
                   <BulletList
                     items={service.dependencies}
                     emptyText="No service dependencies recorded."
                   />
                 </ContentSection>
               </div>
-            </>
-          )}
-        </>
+            </div>
+          </div>
+        )
       ) : null}
     </AppDialog>
   );
@@ -500,7 +574,7 @@ function WorkstreamGroupHeader({
               className={`text-ink-4 transition-transform duration-160 shrink-0 ${collapsed ? "" : "rotate-90"}`}
             />
             <span
-              className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${streamClass(workstream.tone)}`}
+              className={`inline-block w-2 h-2 rounded-full shrink-0 ${streamClass(workstream.tone)}`}
             />
             <span className="text-sm font-semibold text-ink truncate">
               {workstream.name}
