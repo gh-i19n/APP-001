@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Badge } from "@eventorch/ui/components/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,22 +11,39 @@ import {
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
+  useGrantClientPortalAccessMutation,
+  useRevokeClientPortalAccessMutation,
   useUpdateClientContactMutation,
   useRemoveClientContactMutation,
+  type ClientPortalAccess,
   type EventClientContact,
 } from "../../services/event-client-contact.service";
+import { useAuthStore } from "@/modules/auth";
+import {
+  useCreateApprovalMutation,
+  useSendApprovalMutation,
+} from "../../hooks/use-approvals";
 import { ClientContactDialog } from "./client-contact-dialog";
+import { ClientGovernanceDialog } from "./client-governance-dialog";
 
 export function ClientContactRow({
   contact,
   eventId,
+  portalAccess,
 }: {
   readonly contact: EventClientContact;
   readonly eventId: string;
+  readonly portalAccess: ClientPortalAccess | null;
 }) {
   const [editing, setEditing] = useState(false);
+  const [governanceOpen, setGovernanceOpen] = useState(false);
+  const user = useAuthStore((state) => state.user);
   const update = useUpdateClientContactMutation(eventId);
   const remove = useRemoveClientContactMutation(eventId);
+  const grantPortalAccess = useGrantClientPortalAccessMutation(eventId);
+  const revokePortalAccess = useRevokeClientPortalAccessMutation(eventId);
+  const createApproval = useCreateApprovalMutation(eventId);
+  const sendApproval = useSendApprovalMutation(eventId);
 
   const initials = contact.name
     .split(" ")
@@ -33,6 +51,20 @@ export function ClientContactRow({
     .slice(0, 2)
     .join("")
     .toUpperCase();
+
+  const inviteLabel =
+    portalAccess == null || portalAccess.accessStatus === "REVOKED"
+      ? "Invite to client portal"
+      : "Resend client portal access";
+
+  const portalBadge =
+    portalAccess == null
+      ? null
+      : portalAccess.accessStatus === "ACTIVE"
+        ? { label: "Portal active", variant: "success" as const }
+        : portalAccess.accessStatus === "INVITED"
+          ? { label: "Portal invited", variant: "warning" as const }
+          : { label: "Portal revoked", variant: "outline" as const };
 
   return (
     <>
@@ -53,6 +85,11 @@ export function ClientContactRow({
             {contact.role}
           </span>
         ) : null}
+        {portalBadge ? (
+          <Badge className="text-xs" variant={portalBadge.variant}>
+            {portalBadge.label}
+          </Badge>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -64,6 +101,29 @@ export function ClientContactRow({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              disabled={grantPortalAccess.isPending}
+              onClick={() => grantPortalAccess.mutate(contact.id)}
+            >
+              {grantPortalAccess.isPending ? "Sending…" : inviteLabel}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={createApproval.isPending || sendApproval.isPending}
+              onClick={() => setGovernanceOpen(true)}
+            >
+              Send governance request
+            </DropdownMenuItem>
+            {portalAccess ? (
+              <DropdownMenuItem
+                disabled={revokePortalAccess.isPending}
+                onClick={() => revokePortalAccess.mutate(portalAccess.id)}
+              >
+                {revokePortalAccess.isPending
+                  ? "Revoking…"
+                  : "Revoke portal access"}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setEditing(true)}>
               Edit
             </DropdownMenuItem>
@@ -99,6 +159,48 @@ export function ClientContactRow({
               role: values.role,
             },
             { onSuccess: () => setEditing(false) },
+          );
+        }}
+      />
+
+      <ClientGovernanceDialog
+        open={governanceOpen}
+        contactName={contact.name}
+        sending={createApproval.isPending || sendApproval.isPending}
+        onOpenChange={setGovernanceOpen}
+        onSubmit={(values) => {
+          if (!user?.id) {
+            return;
+          }
+          createApproval.mutate(
+            {
+              subjectType: "CUSTOM",
+              subjectId: null,
+              title: values.title,
+              description: values.description || null,
+              requestedBy: user.id,
+              recipientContactId: contact.id,
+              dueDate: values.dueDate,
+            },
+            {
+              onSuccess: (approval) => {
+                sendApproval.mutate(
+                  {
+                    approvalId: approval.id,
+                    payload: {
+                      snapshotJson: JSON.stringify({
+                        stakeholder: contact.name,
+                        role: contact.role,
+                        request: values.title,
+                      }),
+                    },
+                  },
+                  {
+                    onSuccess: () => setGovernanceOpen(false),
+                  },
+                );
+              },
+            },
           );
         }}
       />

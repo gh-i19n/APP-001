@@ -3,8 +3,6 @@ import type { ApiResponse } from "../types/orchestration";
 import type {
   ApprovalResponse,
   CreateApprovalPayload,
-  GovernanceApprovalView,
-  GovernanceDecisionPayload,
   SendApprovalPayload,
   UpdateApprovalPayload,
 } from "../types/approval";
@@ -74,21 +72,5 @@ export class ApprovalService {
       {},
     );
     return unwrap(response?.data, "Unable to withdraw approval.");
-  }
-
-  // ── Governance portal (public, token-based) ──────────────────────────────
-
-  async getByToken(token: string): Promise<GovernanceApprovalView> {
-    const response = await this.http.get<ApiResponse<GovernanceApprovalView>>(
-      `/api/v1/governance/${token}`,
-    );
-    return unwrap(response?.data, "Approval not found.");
-  }
-
-  async decide(
-    token: string,
-    payload: GovernanceDecisionPayload,
-  ): Promise<void> {
-    await this.http.post<void>(`/api/v1/governance/${token}/decide`, payload);
   }
 }

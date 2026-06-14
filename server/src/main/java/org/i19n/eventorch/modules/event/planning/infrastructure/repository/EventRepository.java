@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -7,7 +8,18 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface EventRepository extends JpaRepository<Event, UUID>, JpaSpecificationExecutor<Event> {
+public interface EventRepository
+    extends JpaRepository<Event, UUID>, JpaSpecificationExecutor<Event>, EventCollaborationPort {
+
+    @Override
+    default Optional<Event> findEventById(UUID id) {
+        return findById(id);
+    }
+
+    @Override
+    default Event saveEvent(Event event) {
+        return save(event);
+    }
 
     /** Tenant-scoped fetch by composite key — used for GET / PUT / DELETE / PATCH. */
     Optional<Event> findByIdAndOrganizationId(UUID id, UUID organizationId);

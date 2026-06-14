@@ -3,11 +3,13 @@ import type { TeamMemberRef } from "../../../types/corporate-planning";
 
 export type EventorchSectionId =
   | "brief"
+  | "my-work"
   | "blueprint"
   | "risks"
   | "war-room"
   | "team"
-  | "workspace";
+  | "workspace"
+  | "activity";
 
 export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";
 

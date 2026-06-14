@@ -107,6 +107,12 @@ const PLANNING_SECTIONS: ReadonlyArray<{
     href: (id) => `/events/${id}/planning`,
   },
   {
+    id: "my-work",
+    label: "My Work",
+    icon: "ClipboardList",
+    href: (id) => `/events/${id}/my-work`,
+  },
+  {
     id: "blueprint",
     label: "Workstreams",
     icon: "LayoutDashboard",
@@ -129,6 +135,12 @@ const PLANNING_SECTIONS: ReadonlyArray<{
     label: "Workspace",
     icon: "Briefcase",
     href: (id) => `/events/${id}/workspace`,
+  },
+  {
+    id: "activity",
+    label: "Activity",
+    icon: "Clock",
+    href: (id) => `/events/${id}/activity`,
   },
 ];
 

@@ -10,6 +10,7 @@ import java.util.UUID;
 public record OutboundInvitationMessage(
     UUID invitationId,
     String token,
+    String portalUrl,
     String providerName,
     String providerPhone,
     String serviceName,

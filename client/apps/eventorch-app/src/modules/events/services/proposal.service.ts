@@ -1,10 +1,8 @@
 import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
-  CreateProposalPayload,
   ProposalResponse,
   ReviewDecisionPayload,
-  UpdateProposalPayload,
 } from "../types/proposal";
 
 const unwrap = <T>(
@@ -28,43 +26,6 @@ export class ProposalService {
       this.base(eventId, serviceId),
     );
     return unwrap(response?.data, "Unable to load proposals.");
-  }
-
-  async create(
-    eventId: string,
-    serviceId: string,
-    payload: CreateProposalPayload,
-  ): Promise<ProposalResponse> {
-    const response = await this.http.post<ApiResponse<ProposalResponse>>(
-      this.base(eventId, serviceId),
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create proposal.");
-  }
-
-  async update(
-    eventId: string,
-    serviceId: string,
-    proposalId: string,
-    payload: UpdateProposalPayload,
-  ): Promise<ProposalResponse> {
-    const response = await this.http.put<ApiResponse<ProposalResponse>>(
-      `${this.base(eventId, serviceId)}/${proposalId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update proposal.");
-  }
-
-  async submit(
-    eventId: string,
-    serviceId: string,
-    proposalId: string,
-  ): Promise<ProposalResponse> {
-    const response = await this.http.post<ApiResponse<ProposalResponse>>(
-      `${this.base(eventId, serviceId)}/${proposalId}/submit`,
-      {},
-    );
-    return unwrap(response?.data, "Unable to submit proposal.");
   }
 
   async markUnderReview(
@@ -103,16 +64,5 @@ export class ProposalService {
       payload,
     );
     return unwrap(response?.data, "Unable to reject proposal.");
-  }
-
-  async withdraw(
-    eventId: string,
-    serviceId: string,
-    proposalId: string,
-  ): Promise<ProposalResponse> {
-    const response = await this.http.delete<ApiResponse<ProposalResponse>>(
-      `${this.base(eventId, serviceId)}/${proposalId}/withdraw`,
-    );
-    return unwrap(response?.data, "Unable to withdraw proposal.");
   }
 }

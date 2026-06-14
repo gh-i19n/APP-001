@@ -2,11 +2,11 @@ package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
+import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingVersionPort;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
-import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
-import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingVersionRepository;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,8 +26,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BriefUnderstandingService {
 
-    private final BriefUnderstandingRepository understandingRepository;
-    private final BriefUnderstandingVersionRepository versionRepository;
+    private final BriefUnderstandingPort understandingRepository;
+    private final BriefUnderstandingVersionPort versionRepository;
     private final BriefUnderstandingAnswerMergeService answerMergeService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -54,7 +54,7 @@ public class BriefUnderstandingService {
         understanding.setConfirmedBy(null);
         understanding.setConfirmedAt(null);
 
-        return response(understandingRepository.save(understanding));
+        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     @Transactional(readOnly = true)
@@ -62,6 +62,23 @@ public class BriefUnderstandingService {
         return understandingRepository.findByPlanId(planId)
             .map(this::response)
             .orElse(null);
+    }
+
+    @Transactional
+    public BriefUnderstandingResponse applyResolvedClarifications(UUID eventId) {
+        BriefUnderstanding understanding = understandingRepository.findByEventId(eventId)
+            .orElse(null);
+        if (understanding == null) {
+            return null;
+        }
+
+        CorporateEventNormalization current = deserialize(understanding.getDraftJson());
+        CorporateEventNormalization merged = answerMergeService.mergeResolvedAnswers(eventId, current);
+        understanding.setDraftJson(serialize(merged));
+        if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
+            understanding.setStatus(resolveStatusAfterEdit(understanding));
+        }
+        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     @Transactional
@@ -87,7 +104,7 @@ public class BriefUnderstandingService {
         version.setSnapshotJson(serialize(merged));
         version.setConfirmedBy(userId);
         version.setConfirmedAt(confirmedAt);
-        versionRepository.save(version);
+        versionRepository.saveVersion(version);
 
         understanding.setStatus(BriefUnderstandingStatus.CONFIRMED);
         understanding.setLatestVersionNumber(versionNumber);
@@ -95,21 +112,21 @@ public class BriefUnderstandingService {
         understanding.setConfirmedBy(userId);
         understanding.setConfirmedAt(confirmedAt);
 
-        return response(understandingRepository.save(understanding));
+        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     @Transactional
     public BriefUnderstandingResponse markUnderReview(UUID planId) {
         BriefUnderstanding understanding = requireUnderstanding(planId);
         understanding.setStatus(BriefUnderstandingStatus.UNDER_REVIEW);
-        return response(understandingRepository.save(understanding));
+        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     @Transactional
     public BriefUnderstandingResponse markChangesRequested(UUID planId) {
         BriefUnderstanding understanding = requireUnderstanding(planId);
         understanding.setStatus(BriefUnderstandingStatus.CHANGES_REQUESTED);
-        return response(understandingRepository.save(understanding));
+        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     @Transactional
@@ -164,7 +181,7 @@ public class BriefUnderstandingService {
             understanding.setStatus(resolveStatusAfterEdit(understanding));
         }
 
-        return response(understandingRepository.save(understanding));
+        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     private BriefUnderstandingStatus resolveStatusAfterEdit(BriefUnderstanding understanding) {
@@ -172,7 +189,7 @@ public class BriefUnderstandingService {
             return BriefUnderstandingStatus.DRAFT;
         }
         BriefUnderstandingVersion confirmedVersion = versionRepository
-            .findById(understanding.getLatestConfirmedVersionId())
+            .findVersionById(understanding.getLatestConfirmedVersionId())
             .orElse(null);
         if (confirmedVersion == null) {
             return BriefUnderstandingStatus.DRAFT;
@@ -223,7 +240,7 @@ public class BriefUnderstandingService {
         }
 
         BriefUnderstandingVersion version = versionRepository
-            .findById(understanding.getLatestConfirmedVersionId())
+            .findVersionById(understanding.getLatestConfirmedVersionId())
             .orElseThrow(() -> new IllegalStateException(
                 "The confirmed Understanding version could not be found."
             ));

@@ -4,10 +4,7 @@ import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { ProposalService } from "../services/proposal.service";
-import type {
-  CreateProposalPayload,
-  ReviewDecisionPayload,
-} from "../types/proposal";
+import type { ReviewDecisionPayload } from "../types/proposal";
 
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks<ProposalService>(dependencies.PROPOSAL_SERVICE);
@@ -27,32 +24,20 @@ export function useProposals(
   );
 }
 
-export function useCreateProposal(eventId: string | undefined) {
-  return useServiceMutation(
-    (
-      service,
-      {
-        serviceId,
-        payload,
-      }: { serviceId: string; payload: CreateProposalPayload },
-    ) => service.create(eventId!, serviceId, payload),
-    {
-      invalidateQueries: (_, { serviceId }) => [
-        proposalKeys(eventId ?? "", serviceId),
-      ],
-    },
-  );
-}
-
-export function useSubmitProposal(eventId: string | undefined) {
+export function useMarkProposalUnderReview(eventId: string | undefined) {
   return useServiceMutation(
     (
       service,
       { serviceId, proposalId }: { serviceId: string; proposalId: string },
-    ) => service.submit(eventId!, serviceId, proposalId),
+    ) => service.markUnderReview(eventId!, serviceId, proposalId),
     {
       invalidateQueries: (_, { serviceId }) => [
         proposalKeys(eventId ?? "", serviceId),
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId,
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
       ],
     },
   );
@@ -75,6 +60,11 @@ export function useAcceptProposal(eventId: string | undefined) {
     {
       invalidateQueries: (_, { serviceId }) => [
         proposalKeys(eventId ?? "", serviceId),
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId,
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
       ],
     },
   );
@@ -97,20 +87,11 @@ export function useRejectProposal(eventId: string | undefined) {
     {
       invalidateQueries: (_, { serviceId }) => [
         proposalKeys(eventId ?? "", serviceId),
-      ],
-    },
-  );
-}
-
-export function useWithdrawProposal(eventId: string | undefined) {
-  return useServiceMutation(
-    (
-      service,
-      { serviceId, proposalId }: { serviceId: string; proposalId: string },
-    ) => service.withdraw(eventId!, serviceId, proposalId),
-    {
-      invalidateQueries: (_, { serviceId }) => [
-        proposalKeys(eventId ?? "", serviceId),
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId,
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
       ],
     },
   );

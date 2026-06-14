@@ -29,28 +29,6 @@ export interface ProposalResponse {
   readonly updatedAt: string;
 }
 
-export interface CreateProposalPayload {
-  readonly providerId: string;
-  readonly offeringId?: string | null;
-  readonly invitationId?: string | null;
-  readonly title: string;
-  readonly proposedScope?: string | null;
-  readonly proposedAmount?: number | null;
-  readonly currency?: string;
-  readonly validUntil?: string | null;
-  readonly terms?: string | null;
-}
-
-export interface UpdateProposalPayload {
-  readonly title?: string;
-  readonly proposedScope?: string | null;
-  readonly proposedAmount?: number | null;
-  readonly currency?: string;
-  readonly validUntil?: string | null;
-  readonly terms?: string | null;
-}
-
 export interface ReviewDecisionPayload {
-  readonly reviewerId: string;
   readonly notes?: string | null;
 }

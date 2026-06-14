@@ -1,0 +1,66 @@
+package org.i19n.eventorch.modules.event.planning.domain.collaboration;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.i19n.eventorch.shared.TenantAwareEntity;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+@Entity
+@Table(name = "work_items", schema = "eventorch")
+@Getter
+@Setter
+@NoArgsConstructor
+public class WorkItem extends TenantAwareEntity {
+
+    @Column(name = "event_id", nullable = false)
+    private UUID eventId;
+
+    @Column(name = "conversation_id")
+    private UUID conversationId;
+
+    @Column(name = "context_type", nullable = false, length = 40)
+    private String contextType;
+
+    @Column(name = "context_id", nullable = false)
+    private UUID contextId;
+
+    @Column(name = "parent_context_type", length = 40)
+    private String parentContextType;
+
+    @Column(name = "parent_context_id")
+    private UUID parentContextId;
+
+    @Column(name = "item_type", nullable = false, length = 40)
+    private String itemType;
+
+    @Column(nullable = false, length = 500)
+    private String title;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(nullable = false, length = 30)
+    private String status;
+
+    @Column(nullable = false, length = 20)
+    private String priority;
+
+    @Column(name = "assigned_to")
+    private UUID assignedTo;
+
+    @Column(name = "reported_by")
+    private UUID reportedBy;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+}

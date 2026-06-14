@@ -47,7 +47,7 @@ public class ApprovalController {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         Approval a = approvalService.create(resolvedId, new ApprovalService.CreateApprovalCommand(
             request.subjectType(), request.subjectId(), request.title(), request.description(),
-            request.requestedBy(), request.recipientName(), request.recipientEmail(), request.dueDate()));
+            request.requestedBy(), request.recipientContactId(), request.dueDate()));
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
     }
 
@@ -60,7 +60,7 @@ public class ApprovalController {
     ) {
         Approval a = approvalService.update(approvalId, new ApprovalService.UpdateApprovalCommand(
             request.title(), request.description(),
-            request.recipientName(), request.recipientEmail(), request.dueDate()));
+            request.recipientContactId(), request.dueDate()));
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
     }
 
@@ -92,16 +92,14 @@ public class ApprovalController {
         String title,
         String description,
         UUID requestedBy,
-        String recipientName,
-        String recipientEmail,
+        UUID recipientContactId,
         LocalDate dueDate
     ) {}
 
     public record UpdateApprovalRequest(
         String title,
         String description,
-        String recipientName,
-        String recipientEmail,
+        UUID recipientContactId,
         LocalDate dueDate
     ) {}
 
@@ -112,7 +110,7 @@ public class ApprovalController {
     private ApprovalResponse toResponse(Approval a) {
         return new ApprovalResponse(
             a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
-            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(),
+            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(), a.getRecipientContactId(),
             a.getRecipientName(), a.getRecipientEmail(), a.getDueDate(),
             a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
             a.getDecision(), a.getDecisionComment(),

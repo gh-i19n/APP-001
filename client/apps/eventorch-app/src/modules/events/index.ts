@@ -27,14 +27,12 @@ export { BudgetBuilderView } from "./_views/workspace/budget-builder/budget-buil
 /* RFP Builder tool */
 export { RfpBuilderView } from "./_views/workspace/rfp-builder/rfp-builder-view";
 
-/* Client governance portal */
-export { GovernancePortal } from "./_views/governance/governance-portal";
-
-/* Vendor portal */
-export { VendorPortal } from "./_views/vendor/vendor-portal";
-
 /* Collaborators view */
 export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
+
+/* Collaboration core */
+export { MyWorkView } from "./_views/collaboration/my-work-view";
+export { ActivityView } from "./_views/collaboration/activity-view";
 
 /* Public brief intake */
 export { ExternalBriefPage } from "./_views/brief/external-brief-page";

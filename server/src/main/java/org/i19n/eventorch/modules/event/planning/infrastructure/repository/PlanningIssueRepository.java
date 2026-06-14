@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -8,7 +9,19 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
-public interface PlanningIssueRepository extends JpaRepository<PlanningIssue, UUID> {
+public interface PlanningIssueRepository
+    extends JpaRepository<PlanningIssue, UUID>, PlanningIssuePort {
+
+    @Override
+    default java.util.Optional<PlanningIssue> findIssueById(UUID id) {
+        return findById(id);
+    }
+
+    @Override
+    default PlanningIssue saveIssue(PlanningIssue issue) {
+        return save(issue);
+    }
+
     List<PlanningIssue> findByEventIdOrderByCreatedAtDesc(UUID eventId);
     List<PlanningIssue> findByEventIdAndStatusOrderBySeverityAscCreatedAtAsc(UUID eventId, PlanningIssue.PlanningIssueStatus status);
     long countByEventIdAndStatus(UUID eventId, PlanningIssue.PlanningIssueStatus status);

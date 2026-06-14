@@ -1,0 +1,185 @@
+"use client";
+
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { queryKeyRegistry } from "@/lib/react-query/query-keys";
+import { dependencies } from "@/lib/tools/dependencies";
+import type { CollaborationService } from "../services/collaboration.service";
+
+const { useServiceQuery, useServiceMutation } =
+  createServiceHooks<CollaborationService>(dependencies.COLLABORATION_SERVICE);
+
+export function useMyWork(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+    (service) => service.getMyWork(eventId!),
+    { enabled: Boolean(eventId) },
+  );
+}
+
+export function useWorkComments(
+  eventId?: string,
+  contextType?: string,
+  contextId?: string,
+) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.comments(
+      eventId ?? "",
+      contextType ?? "",
+      contextId ?? "",
+    ),
+    (service) => service.getComments(eventId!, contextType!, contextId!),
+    { enabled: Boolean(eventId && contextType && contextId) },
+  );
+}
+
+export function useAddWorkComment(
+  eventId?: string,
+  contextType?: string,
+  contextId?: string,
+) {
+  return useServiceMutation(
+    (service, body: string) =>
+      service.addComment(eventId!, contextType!, contextId!, body),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.comments(
+          eventId ?? "",
+          contextType ?? "",
+          contextId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useEventActivity(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.activity(eventId ?? ""),
+    (service) => service.getActivity(eventId!),
+    { enabled: Boolean(eventId) },
+  );
+}
+
+export function useEventNotifications(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+    (service) => service.getNotifications(eventId!),
+    { enabled: Boolean(eventId) },
+  );
+}
+
+export function useServiceCoordination(eventId?: string, serviceId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.serviceWorkspace(
+      eventId ?? "",
+      serviceId ?? "",
+    ),
+    (service) => service.getServiceWorkspace(eventId!, serviceId!),
+    { enabled: Boolean(eventId && serviceId) },
+  );
+}
+
+export function useAssignServiceOwner(eventId?: string, serviceId?: string) {
+  return useServiceMutation(
+    (service, teamMemberId: string | null) =>
+      service.assignServiceOwner(eventId!, serviceId!, teamMemberId),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId ?? "",
+        ),
+        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useSaveServiceBrief(eventId?: string, serviceId?: string) {
+  return useServiceMutation(
+    (service, briefJson: string) =>
+      service.saveServiceBrief(eventId!, serviceId!, briefJson),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useCreateServiceTask(eventId?: string, serviceId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      payload: {
+        readonly title: string;
+        readonly description?: string | null;
+        readonly priority?: string | null;
+        readonly assignedTo?: string | null;
+        readonly dueDate?: string | null;
+      },
+    ) => service.createServiceTask(eventId!, serviceId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId ?? "",
+        ),
+        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useUpdateServiceTask(eventId?: string, serviceId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly taskId: string;
+        readonly title?: string;
+        readonly description?: string | null;
+        readonly clearDescription?: boolean;
+        readonly status?: string;
+        readonly blockedReason?: string | null;
+        readonly clearBlockedReason?: boolean;
+        readonly priority?: string;
+        readonly assignedTo?: string | null;
+        readonly clearAssignedTo?: boolean;
+        readonly dueDate?: string | null;
+        readonly clearDueDate?: boolean;
+      },
+    ) =>
+      service.updateServiceTask(eventId!, serviceId!, input.taskId, {
+        title: input.title,
+        description: input.description,
+        clearDescription: input.clearDescription,
+        status: input.status,
+        blockedReason: input.blockedReason,
+        clearBlockedReason: input.clearBlockedReason,
+        priority: input.priority,
+        assignedTo: input.assignedTo,
+        clearAssignedTo: input.clearAssignedTo,
+        dueDate: input.dueDate,
+        clearDueDate: input.clearDueDate,
+      }),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.serviceWorkspace(
+          eventId ?? "",
+          serviceId ?? "",
+        ),
+        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}

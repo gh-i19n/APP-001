@@ -27,16 +27,19 @@ spring:
     default-schema: eventorch
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
-    port: ${MAIL_PORT:465}
-    username: ${MAIL_USERNAME:kinxly@gmail.com}
-    password: ${MAIL_PASSWORD:auhlexdmgtunpgaw}
-    from: ${MAIL_FROM:kinxly@gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:noreply@eventorch.io}
     properties:
       mail:
         smtp:
           auth: true
-          ssl:
+          starttls:
             enable: true
+            required: true
+          ssl:
+            enable: false
           connectiontimeout: 10000
           timeout: 10000
           writetimeout: 10000
@@ -49,7 +52,7 @@ server:
   port: 8080
 
 cors:
-  allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://localhost:3003}
+  allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://localhost:3003,http://localhost:3004,http://localhost:3005}
 
 jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}

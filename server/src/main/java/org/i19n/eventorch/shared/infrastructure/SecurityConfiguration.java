@@ -43,7 +43,8 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/api/v1/authentication/**").permitAll()
                 .requestMatchers("/api/v1/public/**").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/invitations/*/respond").permitAll()
+                .requestMatchers("/api/v1/client/**").permitAll()
+                .requestMatchers("/api/v1/vendor/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/workspace-invitations/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/workspace-invitations/*/accept").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
@@ -69,9 +70,8 @@ public class SecurityConfiguration {
         if (path.startsWith("/api/v1/public/")) {
             return true;
         }
-        if ("POST".equals(method)
-            && path.startsWith("/api/v1/invitations/")
-            && path.endsWith("/respond")) {
+        if (path.startsWith("/api/v1/client/")
+            || path.startsWith("/api/v1/vendor/")) {
             return true;
         }
         if (path.startsWith("/api-docs/") || path.startsWith("/swagger-ui/")) return true;

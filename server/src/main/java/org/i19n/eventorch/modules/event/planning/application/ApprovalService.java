@@ -4,7 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
+import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +22,8 @@ import java.util.UUID;
 public class ApprovalService {
 
     private final ApprovalRepository approvalRepository;
+    private final EventClientContactRepository clientContactRepository;
+    private final ExternalPortalAccessService externalPortalAccessService;
 
     public record CreateApprovalCommand(
         ApprovalSubjectType subjectType,
@@ -26,28 +31,20 @@ public class ApprovalService {
         String title,
         String description,
         UUID requestedBy,
-        String recipientName,
-        String recipientEmail,
+        UUID recipientContactId,
         LocalDate dueDate
     ) {}
 
     public record UpdateApprovalCommand(
         String title,
         String description,
-        String recipientName,
-        String recipientEmail,
+        UUID recipientContactId,
         LocalDate dueDate
     ) {}
 
     @Transactional(readOnly = true)
     public List<Approval> listByEvent(UUID eventId) {
         return approvalRepository.findByEventIdOrderByCreatedAtDesc(eventId);
-    }
-
-    @Transactional(readOnly = true)
-    public Approval getByToken(String token) {
-        return approvalRepository.findByToken(token)
-            .orElseThrow(() -> new IllegalArgumentException("Approval not found"));
     }
 
     @Transactional
@@ -59,8 +56,7 @@ public class ApprovalService {
         a.setTitle(cmd.title());
         a.setDescription(cmd.description());
         a.setRequestedBy(cmd.requestedBy());
-        a.setRecipientName(cmd.recipientName());
-        a.setRecipientEmail(cmd.recipientEmail());
+        applyRecipient(a, eventId, cmd.recipientContactId());
         a.setDueDate(cmd.dueDate());
         return approvalRepository.save(a);
     }
@@ -71,8 +67,9 @@ public class ApprovalService {
         requireDraft(a);
         if (cmd.title() != null && !cmd.title().isBlank()) a.setTitle(cmd.title());
         if (cmd.description() != null) a.setDescription(cmd.description());
-        if (cmd.recipientName() != null) a.setRecipientName(cmd.recipientName());
-        if (cmd.recipientEmail() != null) a.setRecipientEmail(cmd.recipientEmail());
+        if (cmd.recipientContactId() != null) {
+            applyRecipient(a, a.getEventId(), cmd.recipientContactId());
+        }
         if (cmd.dueDate() != null) a.setDueDate(cmd.dueDate());
         return approvalRepository.save(a);
     }
@@ -81,15 +78,21 @@ public class ApprovalService {
     public Approval send(UUID approvalId, String snapshotJson) {
         Approval a = load(approvalId);
         requireDraft(a);
-        if (a.getRecipientEmail() == null || a.getRecipientEmail().isBlank()) {
-            throw new IllegalStateException("A recipient email is required before sending");
+        if (a.getRecipientContactId() == null) {
+            throw new IllegalStateException("A saved client contact is required before sending");
         }
         a.setToken(generateToken());
         a.setSnapshotJson(snapshotJson);
         a.setStatus(ApprovalStatus.SENT);
         a.setSentAt(Instant.now());
         a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
-        return approvalRepository.save(a);
+        Approval saved = approvalRepository.save(a);
+        externalPortalAccessService.grantClientPortalAccess(
+            saved.getEventId(),
+            saved.getRecipientContactId(),
+            saved.getRequestedBy()
+        );
+        return saved;
     }
 
     @Transactional
@@ -102,14 +105,43 @@ public class ApprovalService {
         return approvalRepository.save(a);
     }
 
+    @Transactional(readOnly = true)
+    public List<Approval> listByRecipientContact(UUID recipientContactId) {
+        return approvalRepository.findByRecipientContactIdOrderByCreatedAtDesc(recipientContactId);
+    }
+
     @Transactional
-    public Approval recordDecision(String token, String decision, String comment) {
-        Approval a = approvalRepository.findByToken(token)
-            .orElseThrow(() -> new IllegalArgumentException("Approval not found"));
-        if (a.isExpired()) {
+    public Approval recordDecisionForRecipient(
+        UUID approvalId,
+        UUID recipientContactId,
+        String decision,
+        String comment
+    ) {
+        Approval approval = load(approvalId);
+        if (!recipientContactId.equals(approval.getRecipientContactId())) {
+            throw new IllegalArgumentException("Approval does not belong to this client portal");
+        }
+        validateDecisionState(approval, decision, comment);
+        approval.setDecision(decision);
+        approval.setDecisionComment(comment);
+        approval.setDecidedAt(Instant.now());
+        approval.setStatus(ApprovalStatus.valueOf(decision));
+        return approvalRepository.save(approval);
+    }
+
+    private void applyRecipient(Approval approval, UUID eventId, UUID recipientContactId) {
+        EventClientContact contact = clientContactRepository.findByIdAndEventId(recipientContactId, eventId)
+            .orElseThrow(() -> new IllegalArgumentException("Client contact not found: " + recipientContactId));
+        approval.setRecipientContactId(contact.getId());
+        approval.setRecipientName(contact.getName());
+        approval.setRecipientEmail(contact.getEmail());
+    }
+
+    private void validateDecisionState(Approval approval, String decision, String comment) {
+        if (approval.isExpired()) {
             throw new IllegalStateException("This approval link has expired");
         }
-        if (!a.isPending()) {
+        if (!approval.isPending()) {
             throw new IllegalStateException("A decision has already been recorded for this approval");
         }
         if (!"APPROVED".equals(decision)
@@ -120,11 +152,6 @@ public class ApprovalService {
         if ("CHANGES_REQUESTED".equals(decision) && (comment == null || comment.isBlank())) {
             throw new IllegalArgumentException("A comment is required when requesting changes");
         }
-        a.setDecision(decision);
-        a.setDecisionComment(comment);
-        a.setDecidedAt(Instant.now());
-        a.setStatus(ApprovalStatus.valueOf(decision));
-        return approvalRepository.save(a);
     }
 
     private Approval load(UUID approvalId) {

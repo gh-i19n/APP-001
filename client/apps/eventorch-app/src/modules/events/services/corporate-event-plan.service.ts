@@ -322,7 +322,7 @@ export class CorporateEventPlanService {
   ): Promise<OpenItemServiceConversionResult[]> {
     const response = await this.http.get<
       ApiResponse<OpenItemServiceConversionResult[]>
-    >(`/api/v1/planning/plans/${planId}/open-item-service-conversions`);
+    >(`/api/v1/planning/plans/${planId}/open-items/service-conversions`);
     return unwrap(response?.data, "Unable to load converted open items.");
   }
 
@@ -713,7 +713,7 @@ export class CorporateEventPlanService {
     serviceId: string,
   ): Promise<DeliverableItem[]> {
     const response = await this.http.get<ApiResponse<DeliverableItem[]>>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables`,
+      `/api/v1/planning/services/${serviceId}/deliverables`,
     );
     return unwrap(response?.data, "Unable to load deliverables.");
   }
@@ -729,7 +729,7 @@ export class CorporateEventPlanService {
     },
   ): Promise<DeliverableItem> {
     const response = await this.http.post<ApiResponse<DeliverableItem>>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables`,
+      `/api/v1/planning/services/${serviceId}/deliverables`,
       payload,
     );
     return unwrap(response?.data, "Unable to create deliverable.");
@@ -747,7 +747,7 @@ export class CorporateEventPlanService {
     },
   ): Promise<DeliverableItem> {
     const response = await this.http.patch<ApiResponse<DeliverableItem>>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables/${deliverableId}`,
+      `/api/v1/planning/services/${serviceId}/deliverables/${deliverableId}`,
       payload,
     );
     return unwrap(response?.data, "Unable to update deliverable.");
@@ -759,7 +759,7 @@ export class CorporateEventPlanService {
     deliverableId: string,
   ): Promise<void> {
     await this.http.delete<void>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/deliverables/${deliverableId}`,
+      `/api/v1/planning/services/${serviceId}/deliverables/${deliverableId}`,
     );
   }
 
@@ -767,7 +767,7 @@ export class CorporateEventPlanService {
 
   async listTasks(planId: string, serviceId: string): Promise<TaskItem[]> {
     const response = await this.http.get<ApiResponse<TaskItem[]>>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks`,
+      `/api/v1/planning/services/${serviceId}/tasks`,
     );
     return unwrap(response?.data, "Unable to load tasks.");
   }
@@ -784,7 +784,7 @@ export class CorporateEventPlanService {
     },
   ): Promise<TaskItem> {
     const response = await this.http.post<ApiResponse<TaskItem>>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks`,
+      `/api/v1/planning/services/${serviceId}/tasks`,
       payload,
     );
     return unwrap(response?.data, "Unable to create task.");
@@ -803,7 +803,7 @@ export class CorporateEventPlanService {
     },
   ): Promise<TaskItem> {
     const response = await this.http.patch<ApiResponse<TaskItem>>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks/${taskId}`,
+      `/api/v1/planning/services/${serviceId}/tasks/${taskId}`,
       payload,
     );
     return unwrap(response?.data, "Unable to update task.");
@@ -815,7 +815,7 @@ export class CorporateEventPlanService {
     taskId: string,
   ): Promise<void> {
     await this.http.delete<void>(
-      `/api/v1/planning/plans/${planId}/services/${serviceId}/tasks/${taskId}`,
+      `/api/v1/planning/services/${serviceId}/tasks/${taskId}`,
     );
   }
 
@@ -828,7 +828,7 @@ export class CorporateEventPlanService {
   ): Promise<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]> {
     const response = await this.http.patch<
       ApiResponse<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]>
-    >(`/api/v1/planning/plans/${planId}/services/${serviceId}/lifecycle`, {
+    >(`/api/v1/planning/services/${serviceId}/lifecycle`, {
       lifecycleStatus,
     });
     return unwrap(response?.data, "Unable to transition lifecycle.");

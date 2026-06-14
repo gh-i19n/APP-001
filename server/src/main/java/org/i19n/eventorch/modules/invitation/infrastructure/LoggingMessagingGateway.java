@@ -29,11 +29,6 @@ import java.nio.file.StandardOpenOption;
 public class LoggingMessagingGateway implements MessagingGateway {
 
     private static final Path OUTPUT_PATH = Path.of("var", "dev-messages.jsonl");
-    private static final String CURL_TEMPLATE =
-        "curl -X POST http://localhost:8080/api/v1/invitations/%s/respond "
-            + "-H 'Content-Type: application/json' "
-            + "-d '{\"decision\":\"%s\"}'";
-
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Override
@@ -44,13 +39,8 @@ public class LoggingMessagingGateway implements MessagingGateway {
     @Override
     public void send(OutboundInvitationMessage message) {
         log.info("Provider invitation dispatched (LOGGING channel): {}", message);
-        log.info("Accept URL: {}", curlFor(message.token(), "ACCEPTED"));
-        log.info("Decline URL: {}", curlFor(message.token(), "DECLINED"));
+        log.info("Vendor portal URL: {}", message.portalUrl());
         appendJsonLine(message);
-    }
-
-    private String curlFor(String token, String decision) {
-        return CURL_TEMPLATE.formatted(token, decision);
     }
 
     private void appendJsonLine(OutboundInvitationMessage message) {

@@ -5,6 +5,10 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
+      "@eventorch/public-portals": [
+        "../../packages/public-portals/src/index.ts"
+      ],
+      "@eventorch/public-portals/*": ["../../packages/public-portals/src/*"],
       "@eventorch/ui/*": ["../../packages/ui/src/*"]
     }
   },

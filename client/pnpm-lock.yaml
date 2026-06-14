@@ -152,6 +152,9 @@ importers:
 
   apps/portal:
     dependencies:
+      "@eventorch/public-portals":
+        specifier: workspace:*
+        version: link:../../packages/public-portals
       "@eventorch/ui":
         specifier: workspace:*
         version: link:../../packages/ui
@@ -231,6 +234,9 @@ importers:
 
   apps/vendor:
     dependencies:
+      "@eventorch/public-portals":
+        specifier: workspace:*
+        version: link:../../packages/public-portals
       "@eventorch/ui":
         specifier: workspace:*
         version: link:../../packages/ui
@@ -361,6 +367,37 @@ importers:
       typescript-eslint:
         specifier: ^8.39.0
         version: 8.59.2(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3)
+
+  packages/public-portals:
+    dependencies:
+      "@eventorch/ui":
+        specifier: workspace:*
+        version: link:../ui
+      "@tanstack/react-query":
+        specifier: ">=5"
+        version: 5.100.9(react@19.2.6)
+      axios:
+        specifier: ">=1"
+        version: 1.16.0
+      next:
+        specifier: ">=14"
+        version: 16.2.6(@babel/core@7.29.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      react:
+        specifier: ">=18"
+        version: 19.2.6
+      react-dom:
+        specifier: ">=18"
+        version: 19.2.6(react@19.2.6)
+    devDependencies:
+      "@eventorch/typescript-config":
+        specifier: workspace:*
+        version: link:../typescript-config
+      "@types/react":
+        specifier: ^19.1.9
+        version: 19.2.14
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
 
   packages/test-utils:
     dependencies:

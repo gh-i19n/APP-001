@@ -35,14 +35,6 @@ export const queryKeyRegistry = {
     approvals: (eventId: string) => ["planning", eventId, "approvals"] as const,
   },
 
-  governance: {
-    approval: (token: string) => ["governance", token] as const,
-  },
-
-  vendor: {
-    portal: (token: string) => ["vendor", token] as const,
-  },
-
   providers: {
     all: ["providers"] as const,
     search: (parameters?: Record<string, string>) =>
@@ -75,6 +67,18 @@ export const queryKeyRegistry = {
     unreadCount: () => ["notifications", "unread-count"] as const,
   },
 
+  collaboration: {
+    myWork: (eventId: string) => ["collaboration", eventId, "my-work"] as const,
+    comments: (eventId: string, contextType: string, contextId: string) =>
+      ["collaboration", eventId, "comments", contextType, contextId] as const,
+    activity: (eventId: string) =>
+      ["collaboration", eventId, "activity"] as const,
+    notifications: (eventId: string) =>
+      ["collaboration", eventId, "notifications"] as const,
+    serviceWorkspace: (eventId: string, serviceId: string) =>
+      ["collaboration", eventId, "service-workspace", serviceId] as const,
+  },
+
   corporate: {
     all: ["corporate-planning"] as const,
     detail: (planId: string) => ["corporate-planning", "plan", planId] as const,
@@ -98,7 +102,7 @@ export const queryKeyRegistry = {
     planningIssues: (eventId: string) =>
       ["corporate-planning", "planning-issues", eventId] as const,
     openItemServiceConversions: (planId: string) =>
-      ["corporate-planning", "open-item-service-conversions", planId] as const,
+      ["corporate-planning", "open-items-conversions", planId] as const,
     bigIdea: (planId: string) =>
       ["corporate-planning", "big-idea", planId] as const,
     briefUnderstanding: (planId: string) =>

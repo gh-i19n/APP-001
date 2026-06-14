@@ -33,6 +33,7 @@ interface ClarificationQuestionsPanelProps {
   readonly showHeader?: boolean;
   readonly showSectionIntro?: boolean;
   readonly emptyMessage?: string;
+  readonly issueIds?: readonly string[];
 }
 
 const ISSUE_SEVERITIES: ReadonlySet<OpenItem["severity"]> = new Set([
@@ -56,11 +57,15 @@ export function ClarificationQuestionsPanel({
   showHeader = true,
   showSectionIntro = false,
   emptyMessage = "Resolved clarification questions will appear here.",
+  issueIds,
 }: ClarificationQuestionsPanelProps) {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const effectivePlanId = planId ?? snapshotQuery.data?.overview.planId;
   const issuesQuery = usePlanningIssues(eventId);
-  const resolveIssue = useResolvePlanningIssueMutation(eventId);
+  const resolveIssue = useResolvePlanningIssueMutation(
+    eventId,
+    effectivePlanId,
+  );
   const assignIssue = useAssignPlanningIssueMutation(eventId);
   const escalateIssue = useEscalatePlanningIssueMutation(eventId);
   const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
@@ -97,6 +102,7 @@ export function ClarificationQuestionsPanel({
     .filter(
       (issue) =>
         issue.source === "SYSTEM_RULE" &&
+        (!issueIds || issueIds.includes(issue.id)) &&
         (!resolvedOnly || issue.status === "RESOLVED"),
     )
     .map((issue) => {

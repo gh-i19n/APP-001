@@ -11,5 +11,5 @@ public interface ApprovalRepository extends JpaRepository<Approval, UUID> {
 
     List<Approval> findByEventIdOrderByCreatedAtDesc(UUID eventId);
 
-    Optional<Approval> findByToken(String token);
+    List<Approval> findByRecipientContactIdOrderByCreatedAtDesc(UUID recipientContactId);
 }

@@ -16,6 +16,7 @@ public record ApprovalResponse(
     String description,
     ApprovalStatus status,
     UUID requestedBy,
+    UUID recipientContactId,
     String recipientName,
     String recipientEmail,
     LocalDate dueDate,

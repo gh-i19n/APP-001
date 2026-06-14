@@ -37,6 +37,7 @@ import {
   useUpdateServiceRequirementMutation,
   useUpdateWorkstreamMutation,
 } from "../../hooks/use-corporate-plan";
+import { useAssignServiceOwner } from "../../hooks/use-collaboration";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import {
   DropdownMenu,
@@ -66,12 +67,7 @@ import type {
   EventorchTone,
   EventorchWorkstream,
 } from "./shared/design-types";
-import {
-  pillClass,
-  readableStatus,
-  streamClass,
-  toneClass,
-} from "./shared/design-utils";
+import { pillClass, readableStatus, streamClass } from "./shared/design-utils";
 type ServiceFilter = "all" | "risk" | "warn";
 
 // ─── Service modal ───────────────────────────────────────────────────────────
@@ -118,6 +114,12 @@ function ContentSection({
       {children}
     </div>
   );
+}
+
+function readinessProgressClass(tone: EventorchTone): string {
+  if (tone === "risk") return "accent-risk";
+  if (tone === "warn") return "accent-warn";
+  return "accent-ok";
 }
 
 function BulletList({
@@ -170,6 +172,7 @@ function ServiceModal({
   const [editing, setEditing] = useState(false);
   const router = useRouter();
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
+  const assignServiceOwner = useAssignServiceOwner(eventId, rawService?.id);
   const addDependency = useAddPlanningDependencyMutation(eventId, planId);
   const serviceOptions = useMemo<readonly ServiceOption[]>(
     () =>
@@ -350,12 +353,12 @@ function ServiceModal({
                     ) : null}
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="w-32 h-1 rounded-full overflow-hidden bg-rule">
-                      <span
-                        className={`block h-full rounded-full ${toneClass(service.tone)}`}
-                        style={{ width: `${service.readiness}%` }}
-                      />
-                    </div>
+                    <progress
+                      aria-label={`${service.name} readiness`}
+                      className={`h-1 w-32 overflow-hidden rounded-full ${readinessProgressClass(service.tone)}`}
+                      max={100}
+                      value={service.readiness}
+                    />
                     <span className="font-mono text-xs tabular-nums text-ink-4 w-8 text-right">
                       {service.readiness}%
                     </span>
@@ -425,15 +428,13 @@ function ServiceModal({
                       Assign to
                     </label>
                     <Select
+                      disabled={assignServiceOwner.isPending}
                       value={service.assignedMember?.id ?? "__none__"}
-                      onValueChange={(v) => {
-                        updateService.mutate({
-                          serviceRequirementId: rawService.id,
-                          fields: {
-                            assignedTeamMemberId: v === "__none__" ? null : v,
-                          },
-                        });
-                      }}
+                      onValueChange={(value) =>
+                        assignServiceOwner.mutate(
+                          value === "__none__" ? null : value,
+                        )
+                      }
                     >
                       <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
                         <SelectValue placeholder="Unassigned" />
@@ -657,13 +658,13 @@ function ServiceTableRow({
       </TableCell>
       <TableCell className="text-sm text-ink-3">{service.provider}</TableCell>
       <TableCell>
-        <div className="grid grid-cols-[minmax(70px,1fr)_28px] items-center gap-2">
-          <div className="h-1 rounded-full overflow-hidden bg-rule">
-            <span
-              className={`block h-full rounded-full ${toneClass(service.tone)}`}
-              style={{ width: `${service.readiness}%` }}
-            />
-          </div>
+        <div className="grid grid-cols-6 items-center gap-2">
+          <progress
+            aria-label={`${service.name} readiness`}
+            className={`col-span-5 h-1 w-full overflow-hidden rounded-full ${readinessProgressClass(service.tone)}`}
+            max={100}
+            value={service.readiness}
+          />
           <span className="font-mono tabular-nums text-xs text-ink-3">
             {service.readiness}
           </span>
@@ -770,12 +771,12 @@ function MobileServiceCard({
       </div>
 
       <div className="mt-3 flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-rule">
-          <span
-            className={`block h-full rounded-full ${toneClass(service.tone)}`}
-            style={{ width: `${service.readiness}%` }}
-          />
-        </div>
+        <progress
+          aria-label={`${service.name} readiness`}
+          className={`h-1.5 flex-1 overflow-hidden rounded-full ${readinessProgressClass(service.tone)}`}
+          max={100}
+          value={service.readiness}
+        />
         <span className="font-mono text-xs tabular-nums text-ink-3">
           {service.readiness}%
         </span>
@@ -969,7 +970,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           data-tour="workstreams"
           className="hidden overflow-hidden rounded-lg border border-rule bg-eo-card md:block"
         >
-          <Table className="min-w-[880px]">
+          <Table className="min-w-full">
             <TableHeader>
               <TableRow className="bg-paper-2 hover:bg-paper-2">
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-24 pl-10">

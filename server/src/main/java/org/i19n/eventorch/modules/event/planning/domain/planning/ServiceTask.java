@@ -39,6 +39,9 @@ public class ServiceTask extends BaseEntity {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Column(name = "blocked_reason", columnDefinition = "TEXT")
+    private String blockedReason;
+
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 

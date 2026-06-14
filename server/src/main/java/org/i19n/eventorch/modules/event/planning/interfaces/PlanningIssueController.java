@@ -18,6 +18,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.ResolveIssueRequ
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -44,6 +45,7 @@ public class PlanningIssueController {
     private final TenantContext tenantContext;
 
     @GetMapping
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     @Operation(summary = "List all planning issues for an event")
     public ResponseEntity<ApiResponse<List<PlanningIssueResponse>>> listIssues(
         @PathVariable String eventId
@@ -53,6 +55,7 @@ public class PlanningIssueController {
     }
 
     @GetMapping("/open")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     @Operation(summary = "List open planning issues")
     public ResponseEntity<ApiResponse<List<PlanningIssueResponse>>> listOpenIssues(
         @PathVariable String eventId
@@ -62,6 +65,7 @@ public class PlanningIssueController {
     }
 
     @PostMapping("/{issueId}/resolve")
+    @PreAuthorize("@eventPerms.canResolvePlanningIssue(#eventId, #issueId)")
     @Operation(summary = "Resolve a planning issue with an answer")
     public ResponseEntity<ApiResponse<PlanningIssueResolutionResponse>> resolveIssue(
         @PathVariable String eventId,
@@ -69,7 +73,12 @@ public class PlanningIssueController {
         @RequestBody ResolveIssueRequest request
     ) {
         UUID id = eventService.findEventByIdOrSlug(eventId).getId();
-        var result = resolutionService.resolveIssue(id, issueId, request.answer(), "planner");
+        var result = resolutionService.resolveIssue(
+            id,
+            issueId,
+            request.answer(),
+            tenantContext.getUserId().toString()
+        );
         return ResponseEntity.ok(ApiResponse.success(new PlanningIssueResolutionResponse(
             result.issue(),
             result.appliedPatches().stream().map(PlanPatchResponse::from).toList(),
@@ -79,26 +88,33 @@ public class PlanningIssueController {
     }
 
     @PostMapping("/{issueId}/dismiss")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     @Operation(summary = "Dismiss a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> dismissIssue(
         @PathVariable String eventId,
         @PathVariable UUID issueId
     ) {
         UUID id = eventService.findEventByIdOrSlug(eventId).getId();
-        return ResponseEntity.ok(ApiResponse.success(resolutionService.dismissIssue(id, issueId)));
+        return ResponseEntity.ok(ApiResponse.success(
+            resolutionService.dismissIssue(id, issueId, tenantContext.getUserId())
+        ));
     }
 
     @PostMapping("/{issueId}/reopen")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     @Operation(summary = "Reopen a resolved or dismissed planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> reopenIssue(
         @PathVariable String eventId,
         @PathVariable UUID issueId
     ) {
         UUID id = eventService.findEventByIdOrSlug(eventId).getId();
-        return ResponseEntity.ok(ApiResponse.success(resolutionService.reopenIssue(id, issueId)));
+        return ResponseEntity.ok(ApiResponse.success(
+            resolutionService.reopenIssue(id, issueId, tenantContext.getUserId())
+        ));
     }
 
     @PostMapping("/{issueId}/escalate")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     @Operation(summary = "Escalate a planning issue to a client contact via email")
     public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> escalateIssue(
         @PathVariable String eventId,
@@ -113,6 +129,7 @@ public class PlanningIssueController {
     }
 
     @GetMapping("/{issueId}/escalation-status")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     @Operation(summary = "Get the latest escalation status for a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> getEscalationStatus(
         @PathVariable String eventId,
@@ -122,6 +139,7 @@ public class PlanningIssueController {
     }
 
     @PutMapping("/{issueId}/assignee")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     @Operation(summary = "Assign a planning issue to an organization member")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> assignIssue(
         @PathVariable String eventId,
@@ -139,6 +157,7 @@ public class PlanningIssueController {
     }
 
     @PatchMapping("/{issueId}/due-date")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     @Operation(summary = "Set or clear the due date on a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> setDueDate(
         @PathVariable String eventId,
@@ -147,16 +166,24 @@ public class PlanningIssueController {
     ) {
         UUID id = eventService.findEventByIdOrSlug(eventId).getId();
         return ResponseEntity.ok(ApiResponse.success(
-            dueDateService.setDueDate(id, issueId, request.dueDate())));
+            dueDateService.setDueDate(
+                id,
+                issueId,
+                request.dueDate(),
+                tenantContext.getUserId()
+            )));
     }
 
     @DeleteMapping("/{issueId}/assignee")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     @Operation(summary = "Remove the internal assignee from a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> unassignIssue(
         @PathVariable String eventId,
         @PathVariable UUID issueId
     ) {
         UUID id = eventService.findEventByIdOrSlug(eventId).getId();
-        return ResponseEntity.ok(ApiResponse.success(assignmentService.unassign(id, issueId)));
+        return ResponseEntity.ok(ApiResponse.success(
+            assignmentService.unassign(id, issueId, tenantContext.getUserId())
+        ));
     }
 }

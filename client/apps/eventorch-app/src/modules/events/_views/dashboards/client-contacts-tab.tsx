@@ -6,6 +6,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useEventClientContacts,
   useAddClientContactMutation,
+  useClientPortalAccess,
 } from "../../services/event-client-contact.service";
 import { ClientContactRow } from "./client-contact-row";
 import {
@@ -15,8 +16,14 @@ import {
 
 export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   const { data: contacts = [], isLoading } = useEventClientContacts(eventId);
+  const { data: accessRecords = [] } = useClientPortalAccess(eventId);
   const [addOpen, setAddOpen] = useState(false);
   const add = useAddClientContactMutation(eventId);
+  const portalAccessByContactId = new Map(
+    accessRecords
+      .filter((record) => record.clientContactId != null)
+      .map((record) => [record.clientContactId, record] as const),
+  );
 
   return (
     <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
@@ -57,6 +64,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
               key={contact.id}
               contact={contact}
               eventId={eventId}
+              portalAccess={portalAccessByContactId.get(contact.id) ?? null}
             />
           ))}
         </div>

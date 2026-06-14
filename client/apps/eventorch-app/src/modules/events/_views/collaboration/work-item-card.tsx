@@ -1,0 +1,80 @@
+import { Badge } from "@eventorch/ui/components/badge";
+import { Button } from "@eventorch/ui/components/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import type { WorkItemDto } from "../../types/collaboration";
+
+interface WorkItemCardProps {
+  readonly item: WorkItemDto;
+  readonly selected?: boolean;
+  readonly onSelect: (item: WorkItemDto) => void;
+}
+
+function statusLabel(status: string): string {
+  return status.replaceAll("_", " ").toLowerCase();
+}
+
+function badgeVariant(
+  item: WorkItemDto,
+): "success" | "warning" | "danger" | "info" {
+  if (item.status === "RESOLVED") return "success";
+  if (item.priority === "CRITICAL" || item.priority === "HIGH") return "danger";
+  if (item.dueDate && new Date(item.dueDate) < new Date()) return "warning";
+  return "info";
+}
+
+export function WorkItemCard({
+  item,
+  selected = false,
+  onSelect,
+}: WorkItemCardProps) {
+  return (
+    <Button
+      aria-pressed={selected}
+      className={cn(
+        "h-auto w-full items-start whitespace-normal rounded-xl border p-4 text-left",
+        selected
+          ? "border-accent bg-accent-tint text-ink"
+          : "border-rule bg-eo-card text-ink hover:bg-paper-2",
+      )}
+      onClick={() => onSelect(item)}
+      type="button"
+      variant="ghost"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <Badge
+            className="px-2 py-0.5 capitalize"
+            variant={badgeVariant(item)}
+          >
+            {statusLabel(item.status)}
+          </Badge>
+          <span className="text-xs font-medium uppercase tracking-wider text-ink-5">
+            {item.priority}
+          </span>
+        </span>
+        <span className="mt-2 block text-sm font-semibold leading-snug">
+          {item.title}
+        </span>
+        {item.description ? (
+          <span className="mt-1 line-clamp-2 block text-xs font-normal leading-relaxed text-ink-4">
+            {item.description}
+          </span>
+        ) : null}
+        <span className="mt-3 flex items-center gap-1.5 text-xs font-normal text-ink-5">
+          <Icon name="Calendar" size={12} />
+          {item.dueDate
+            ? `Due ${new Intl.DateTimeFormat(undefined, {
+                dateStyle: "medium",
+              }).format(new Date(item.dueDate))}`
+            : "No due date"}
+        </span>
+      </span>
+      <Icon
+        className="mt-1 shrink-0 text-ink-5"
+        name="ChevronRight"
+        size={14}
+      />
+    </Button>
+  );
+}

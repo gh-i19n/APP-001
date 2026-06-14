@@ -3,8 +3,8 @@ package org.i19n.eventorch.modules.event.intake.application;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -37,7 +37,7 @@ public class BriefUnderstandingAnswerMergeService {
         "contradictions", "overallConfidence"
     );
 
-    private final PlanningIssueRepository issueRepository;
+    private final PlanningIssuePort issueRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)

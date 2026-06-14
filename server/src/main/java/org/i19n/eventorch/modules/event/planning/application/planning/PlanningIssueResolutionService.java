@@ -2,13 +2,14 @@ package org.i19n.eventorch.modules.event.planning.application.planning;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.intake.application.EventProjectionService;
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanPatchPort;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanPatchRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,14 +27,16 @@ import java.util.UUID;
 @Slf4j
 public class PlanningIssueResolutionService {
 
-    private final PlanningIssueRepository issueRepository;
-    private final PlanPatchRepository patchRepository;
+    private final PlanningIssuePort issueRepository;
+    private final PlanPatchPort patchRepository;
     private final AnswerSchemaValidator answerValidator;
     private final PlanningIssuePatchGenerator patchGenerator;
     private final PlanningIssuePatchApplier patchApplier;
     private final PlanningIssueAnswerSchemaFactory answerSchemaFactory;
-    private final EventRepository eventRepository;
+    private final EventCollaborationPort eventRepository;
     private final List<ResolutionHandler> resolutionHandlers;
+    private final BriefUnderstandingService briefUnderstandingService;
+    private final EventCollaborationService collaborationService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -59,7 +62,7 @@ public class PlanningIssueResolutionService {
 
     @Transactional
     public ResolutionResult resolveIssue(UUID eventId, UUID issueId, Map<String, Object> answer, String resolvedBy) {
-        PlanningIssue issue = issueRepository.findById(issueId)
+        PlanningIssue issue = issueRepository.findIssueById(issueId)
             .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
 
         if (!issue.getEventId().equals(eventId)) {
@@ -82,7 +85,7 @@ public class PlanningIssueResolutionService {
 
         for (ResolutionHandler handler : resolutionHandlers) {
             if (handler.supports(issue)) {
-                Event event = eventRepository.findById(eventId).orElse(null);
+                Event event = eventRepository.findEventById(eventId).orElse(null);
                 if (event != null) {
                     Object rawValue = answer.containsKey("value")
                         ? answer.get("value")
@@ -90,7 +93,7 @@ public class PlanningIssueResolutionService {
                     handlerResult = handler.resolve(event, issue,
                         new ResolutionHandler.ResolutionAnswer(rawValue));
                     if (!handlerResult.updatedFields().isEmpty()) {
-                        eventRepository.save(event);
+                        eventRepository.saveEvent(event);
                         log.debug("ResolutionHandler updated event {}: {}", eventId,
                             handlerResult.updatedFields());
                     }
@@ -118,7 +121,7 @@ public class PlanningIssueResolutionService {
             } else {
                 allApplied = false;
             }
-            patchRepository.save(patch);
+            patchRepository.savePatch(patch);
         }
 
         boolean isClientResponse = resolvedBy != null && resolvedBy.startsWith("client:");
@@ -133,7 +136,27 @@ public class PlanningIssueResolutionService {
         if (allApplied || isClientResponse || isBriefClarification) {
             issue.setResolvedAt(Instant.now());
         }
-        issueRepository.save(issue);
+        issueRepository.saveIssue(issue);
+        Event event = eventRepository.findEventById(eventId)
+            .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
+        if (issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED && isBriefClarification) {
+            briefUnderstandingService.applyResolvedClarifications(eventId);
+        }
+        UUID actorId = parseActorId(resolvedBy);
+        collaborationService.synchronizePlanningIssue(
+            issue,
+            event,
+            actorId,
+            issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED
+                ? "CLARIFICATION_RESOLVED"
+                : "CLARIFICATION_ESCALATED",
+            issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED
+                ? "Clarification resolved"
+                : "Clarification requires review"
+        );
+        if (issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED) {
+            collaborationService.notifyPlannerResolved(issue, event, actorId);
+        }
 
         return new ResolutionResult(
             PlanningIssueResponse.from(issue),
@@ -146,21 +169,22 @@ public class PlanningIssueResolutionService {
     }
 
     @Transactional
-    public PlanningIssueResponse dismissIssue(UUID eventId, UUID issueId) {
-        PlanningIssue issue = issueRepository.findById(issueId)
+    public PlanningIssueResponse dismissIssue(UUID eventId, UUID issueId, UUID actorId) {
+        PlanningIssue issue = issueRepository.findIssueById(issueId)
             .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
         if (!issue.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Issue does not belong to this event.");
         }
         issue.setStatus(PlanningIssue.PlanningIssueStatus.DISMISSED);
         issue.setResolvedAt(Instant.now());
-        issueRepository.save(issue);
-        return PlanningIssueResponse.from(issue);
+        PlanningIssue saved = issueRepository.saveIssue(issue);
+        synchronize(saved, actorId, "CLARIFICATION_DISMISSED", "Clarification dismissed");
+        return PlanningIssueResponse.from(saved);
     }
 
     @Transactional
-    public PlanningIssueResponse reopenIssue(UUID eventId, UUID issueId) {
-        PlanningIssue issue = issueRepository.findById(issueId)
+    public PlanningIssueResponse reopenIssue(UUID eventId, UUID issueId, UUID actorId) {
+        PlanningIssue issue = issueRepository.findIssueById(issueId)
             .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
         if (!issue.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Issue does not belong to this event.");
@@ -168,13 +192,14 @@ public class PlanningIssueResolutionService {
         issue.setStatus(PlanningIssue.PlanningIssueStatus.REOPENED);
         issue.setResolvedAt(null);
         issue.setResolvedBy(null);
-        issueRepository.save(issue);
-        return PlanningIssueResponse.from(issue);
+        PlanningIssue saved = issueRepository.saveIssue(issue);
+        synchronize(saved, actorId, "CLARIFICATION_REOPENED", "Clarification reopened");
+        return PlanningIssueResponse.from(saved);
     }
 
     private PlanningIssue ensureSchema(PlanningIssue issue) {
         if (answerSchemaFactory.applyTo(issue)) {
-            issueRepository.save(issue);
+            issueRepository.saveIssue(issue);
         }
         return issue;
     }
@@ -195,6 +220,31 @@ public class PlanningIssueResolutionService {
             log.warn("Failed to serialize resolution data: {}", e.getMessage());
             return "{}";
         }
+    }
+
+    private UUID parseActorId(String resolvedBy) {
+        try {
+            return resolvedBy == null ? null : UUID.fromString(resolvedBy);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private void synchronize(
+        PlanningIssue issue,
+        UUID actorId,
+        String activityType,
+        String summary
+    ) {
+        Event event = eventRepository.findEventById(issue.getEventId())
+            .orElseThrow(() -> new IllegalArgumentException("Event not found: " + issue.getEventId()));
+        collaborationService.synchronizePlanningIssue(
+            issue,
+            event,
+            actorId,
+            activityType,
+            summary
+        );
     }
 
     public record ResolutionResult(

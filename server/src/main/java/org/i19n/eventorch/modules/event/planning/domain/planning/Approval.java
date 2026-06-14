@@ -55,6 +55,9 @@ public class Approval extends BaseEntity {
     @Column(name = "snapshot_json", columnDefinition = "TEXT")
     private String snapshotJson;
 
+    @Column(name = "recipient_contact_id")
+    private UUID recipientContactId;
+
     @Column(name = "recipient_name", length = 255)
     private String recipientName;
 

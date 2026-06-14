@@ -4,10 +4,21 @@
     "plugins": [{ "name": "next" }],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"],
+      "@/*": ["../eventorch-app/src/*", "./src/*"],
+      "@eventorch/event-app/*": ["../eventorch-app/src/*"],
+      "@eventorch/public-portals": [
+        "../../packages/public-portals/src/index.ts"
+      ],
+      "@eventorch/public-portals/*": ["../../packages/public-portals/src/*"],
       "@eventorch/ui/*": ["../../packages/ui/src/*"]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    "../eventorch-app/src/types/**/*.d.ts"
+  ],
   "exclude": ["node_modules"]
 }

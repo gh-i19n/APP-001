@@ -141,7 +141,7 @@ export class ProvidersService {
     providerPhone: string;
     serviceName: string;
     eventName: string;
-    eventDate: string;
+    eventDate: string | null;
   }): Promise<{ id: string; token: string; status: string }> {
     const response = await this.http.post<
       ApiResponse<{ id: string; token: string; status: string }>

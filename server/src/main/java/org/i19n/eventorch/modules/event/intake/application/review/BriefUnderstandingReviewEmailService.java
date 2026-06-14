@@ -4,6 +4,7 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
+import org.i19n.eventorch.shared.email.EventorchEmailTemplateRenderer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -42,17 +43,16 @@ public class BriefUnderstandingReviewEmailService {
         String clientName,
         String plannerName,
         String eventName,
-        String token
+        String portalUrl
     ) {
         validateConfiguration();
-        String reviewUrl = appUrl + "/review/brief-understanding/" + token;
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(fromAddress, "Eventorch");
             helper.setTo(clientEmail);
             helper.setSubject("Confirm our understanding of your brief - " + eventName);
-            helper.setText(buildHtml(clientName, plannerName, eventName, reviewUrl), true);
+            helper.setText(buildHtml(clientName, plannerName, eventName, portalUrl), true);
             mailSender.send(message);
             log.info("Brief understanding review email sent to {} for event '{}'",
                 clientEmail, eventName);
@@ -77,34 +77,21 @@ public class BriefUnderstandingReviewEmailService {
         String eventName,
         String reviewUrl
     ) {
-        return "<!doctype html><html><body style=\"margin:0;background:#f3f4f6;"
-            + "font-family:Arial,sans-serif;color:#111827\"><table width=\"100%\"><tr><td "
-            + "align=\"center\" style=\"padding:48px 20px\"><table width=\"600\" style=\""
-            + "max-width:600px;width:100%;background:#fff;border-radius:14px\"><tr><td "
-            + "style=\"padding:40px\"><div style=\"font-size:11px;font-weight:700;"
-            + "letter-spacing:.16em;text-transform:uppercase;color:#6b7280\">eventorch</div>"
-            + "<h1 style=\"font-family:Georgia,serif;font-size:28px;margin:22px 0 12px\">"
-            + "Understanding of the Brief</h1><p style=\"font-size:14px;line-height:1.7;"
-            + "color:#4b5563\">Hi " + esc(clientName) + ",</p><p style=\"font-size:14px;"
-            + "line-height:1.7;color:#4b5563\">" + esc(plannerName)
-            + " has documented Eventorch's understanding of the brief for <strong>"
-            + esc(eventName) + "</strong>. Please review the full document, confirm that it "
-            + "reflects your intent, or explain what needs to change.</p><p style=\""
-            + "text-align:center;margin:32px 0\"><a href=\"" + reviewUrl + "\" style=\""
-            + "display:inline-block;background:#111;color:#fff;text-decoration:none;"
-            + "padding:14px 28px;border-radius:8px;font-weight:600\">Review understanding"
-            + "</a></p><p style=\"font-size:12px;color:#9ca3af\">This secure link expires "
-            + "in 30 days. Creative development begins only after the selected client "
-            + "reviewers confirm the understanding.</p></td></tr></table></td></tr></table>"
-            + "</body></html>";
-    }
-
-    private String esc(String value) {
-        if (value == null || value.isBlank()) return "";
-        return value.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
+        String safePlannerName =
+            plannerName == null || plannerName.isBlank() ? "Your planner" : plannerName;
+        return EventorchEmailTemplateRenderer.render(
+            "Understanding of the Brief",
+            clientName,
+            EventorchEmailTemplateRenderer.paragraphHtml(
+                EventorchEmailTemplateRenderer.esc(safePlannerName)
+                    + " has documented Eventorch's understanding of the brief for "
+                    + EventorchEmailTemplateRenderer.strong(eventName) + "."
+            ) + EventorchEmailTemplateRenderer.paragraph(
+                "Please review the full document, confirm that it reflects your intent, or explain what needs to change."
+            ),
+            "Open client portal",
+            reviewUrl,
+            "This secure link expires in 30 days. Review and respond from the client portal."
+        );
     }
 }

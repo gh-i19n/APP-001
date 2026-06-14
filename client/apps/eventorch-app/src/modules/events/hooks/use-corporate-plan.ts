@@ -508,7 +508,10 @@ export function usePlanningIssues(eventId?: string) {
   );
 }
 
-export function useResolvePlanningIssueMutation(eventId?: string) {
+export function useResolvePlanningIssueMutation(
+  eventId?: string,
+  planId?: string,
+) {
   return useServiceMutation(
     (
       service,
@@ -529,6 +532,9 @@ export function useResolvePlanningIssueMutation(eventId?: string) {
           eventId
             ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
             : null,
+          eventId ? queryKeyRegistry.collaboration.myWork(eventId) : null,
+          eventId ? queryKeyRegistry.collaboration.activity(eventId) : null,
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
@@ -571,7 +577,13 @@ export function useAssignPlanningIssueMutation(eventId?: string) {
           }),
     {
       invalidateQueries: () =>
-        eventId ? [queryKeyRegistry.corporate.planningIssues(eventId)] : [],
+        eventId
+          ? [
+              queryKeyRegistry.corporate.planningIssues(eventId),
+              queryKeyRegistry.collaboration.myWork(eventId),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
+          : [],
     },
   );
 }
@@ -589,7 +601,13 @@ export function useSetPlanningIssueDueDateMutation(eventId?: string) {
       }),
     {
       invalidateQueries: () =>
-        eventId ? [queryKeyRegistry.corporate.planningIssues(eventId)] : [],
+        eventId
+          ? [
+              queryKeyRegistry.corporate.planningIssues(eventId),
+              queryKeyRegistry.collaboration.myWork(eventId),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
+          : [],
     },
   );
 }

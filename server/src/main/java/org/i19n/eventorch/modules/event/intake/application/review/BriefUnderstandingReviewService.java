@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.intake.application.review;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueResolutionService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
@@ -17,6 +18,8 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Plann
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
+import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +49,10 @@ public class BriefUnderstandingReviewService {
     private final UserRepository userRepository;
     private final PlanningIssueRepository issueRepository;
     private final PlanningIssueResolutionService issueResolutionService;
+    private final ExternalPortalAccessService externalPortalAccessService;
+
+    @Value("${eventorch.client-portal-url:http://localhost:3004}")
+    private String clientPortalUrl;
 
     public record ReviewData(
         String eventName,
@@ -100,13 +107,18 @@ public class BriefUnderstandingReviewService {
         }).toList();
         tokenRepository.saveAll(tokens);
         understandingService.markUnderReview(planId);
-        tokens.forEach(token -> emailService.sendReviewEmail(
-            token.getClientEmail(),
-            token.getClientName(),
-            plannerName,
-            eventName,
-            token.getToken()
-        ));
+        for (int index = 0; index < tokens.size(); index++) {
+            BigIdeaReviewToken token = tokens.get(index);
+            EventClientContact recipient = recipients.get(index);
+            String portalUrl = portalUrlFor(event.getId(), recipient.getId());
+            emailService.sendReviewEmail(
+                token.getClientEmail(),
+                token.getClientName(),
+                plannerName,
+                eventName,
+                portalUrl
+            );
+        }
         return tokens;
     }
 
@@ -208,6 +220,18 @@ public class BriefUnderstandingReviewService {
             .orElseGet(List::of);
     }
 
+    @Transactional(readOnly = true)
+    public BriefUnderstandingReviewStatusResponse getReviewStatus(UUID planId, UUID organizationId) {
+        List<BigIdeaReviewToken> tokens = getLatestBatch(planId, organizationId);
+        if (tokens.isEmpty()) return null;
+        List<BriefUnderstandingReviewStatusResponse.Recipient> recipients = tokens.stream()
+            .map(t -> new BriefUnderstandingReviewStatusResponse.Recipient(
+                t.getStatus(), t.getClientName(), t.getClientEmail(),
+                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired()))
+            .toList();
+        return new BriefUnderstandingReviewStatusResponse(tokens.getFirst().getBatchId(), recipients);
+    }
+
     private BigIdeaReviewToken requireToken(String tokenValue) {
         BigIdeaReviewToken token = tokenRepository.findByToken(tokenValue)
             .orElseThrow(() -> new NoSuchElementException("Review link not found."));
@@ -267,5 +291,10 @@ public class BriefUnderstandingReviewService {
             );
         }
         return recipients;
+    }
+
+    private String portalUrlFor(UUID eventId, UUID clientContactId) {
+        return clientPortalUrl + "/client/"
+            + externalPortalAccessService.ensureClientPortalAccess(eventId, clientContactId).getToken();
     }
 }

@@ -1,65 +1,71 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useSession } from "@/lib/session";
 import { usePlanningDashboardSnapshotByEvent } from "../../../hooks/use-corporate-plan";
+import { useServiceCoordination } from "../../../hooks/use-collaboration";
+import { useInviteProviderMutation } from "../../../hooks/use-providers";
 import {
-  useProposals,
-  useCreateProposal,
-  useSubmitProposal,
   useAcceptProposal,
+  useMarkProposalUnderReview,
   useRejectProposal,
-  useWithdrawProposal,
 } from "../../../hooks/use-proposals";
 import { DesignShell } from "../../dashboards/shared/design-shell";
 import { ServicePicker } from "./service-picker";
 import { ProposalCard } from "./proposal-card";
-import { CreateProposalDialog } from "./create-proposal-dialog";
+import { InviteVendorDialog } from "./create-proposal-dialog";
+
+function formatDate(value: string | null): string | null {
+  if (!value) return null;
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export function RfpBuilderView() {
   const params = useParams<{ readonly eventId?: string }>();
+  const searchParams = useSearchParams();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
-
-  const { data: session } = useSession();
-  const reviewerId = session?.user?.id ?? "unknown";
-
+  const initialServiceId = searchParams.get("serviceId");
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
-    null,
+    initialServiceId,
   );
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const { data: snapshot, isLoading: snapshotLoading } =
     usePlanningDashboardSnapshotByEvent(eventId);
+  const { data: workspace, isLoading: workspaceLoading } =
+    useServiceCoordination(eventId, selectedServiceId ?? undefined);
 
-  const services = snapshot?.serviceGraph.nodes ?? [];
-
-  const { data: proposals, isLoading: proposalsLoading } = useProposals(
+  const markUnderReview = useMarkProposalUnderReview(eventId);
+  const acceptProposal = useAcceptProposal(eventId);
+  const rejectProposal = useRejectProposal(eventId);
+  const inviteProvider = useInviteProviderMutation(
     eventId,
     selectedServiceId ?? undefined,
   );
 
-  const createProposal = useCreateProposal(eventId);
-  const submitProposal = useSubmitProposal(eventId);
-  const acceptProposal = useAcceptProposal(eventId);
-  const rejectProposal = useRejectProposal(eventId);
-  const withdrawProposal = useWithdrawProposal(eventId);
+  const services = snapshot?.serviceGraph.nodes ?? [];
+  const selectedService =
+    services.find((service) => service.id === selectedServiceId) ?? null;
 
   const isTransitioning =
-    submitProposal.isPending ||
+    markUnderReview.isPending ||
     acceptProposal.isPending ||
     rejectProposal.isPending ||
-    withdrawProposal.isPending;
+    inviteProvider.isPending;
 
   return (
     <DesignShell active="workspace" useRail={false}>
       <section className="flex w-full flex-col">
-        {/* Page header */}
         <div className="border-b border-rule px-4 pb-4 pt-6 sm:px-6 lg:px-8">
           {eventId ? (
             <Link
@@ -71,17 +77,16 @@ export function RfpBuilderView() {
             </Link>
           ) : null}
           <h1 className="font-serif text-xl font-semibold text-ink">
-            RFP Builder
+            Vendor sourcing
           </h1>
           <p className="mt-1 text-sm text-ink-4">
-            Manage proposals from providers for each service requirement.
+            Invite vendors into the standalone vendor portal, track responses,
+            and compare submitted quotes for each service.
           </p>
         </div>
 
-        {/* Two-panel body */}
-        <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
-          {/* Left: service list */}
-          <div className="overflow-y-auto lg:h-[calc(100vh-280px)]">
+        <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="overflow-y-auto lg:h-[calc(100vh-18rem)]">
             <div className="sticky top-0 z-10 border-b border-rule bg-paper px-3 py-2">
               <span className="text-xs font-semibold uppercase tracking-widest text-ink-5">
                 Services
@@ -95,104 +100,192 @@ export function RfpBuilderView() {
             />
           </div>
 
-          {/* Right: proposals panel */}
-          <div className="min-w-0 overflow-y-auto px-4 py-4 sm:px-6 lg:h-[calc(100vh-280px)]">
-            {!selectedServiceId ? (
+          <div className="min-w-0 overflow-y-auto px-4 py-4 sm:px-6 lg:h-[calc(100vh-18rem)]">
+            {!selectedServiceId || !selectedService ? (
               <div className="flex h-40 flex-col items-center justify-center gap-2 text-center">
                 <Icon className="text-ink-5" name="ArrowLeft" size={20} />
                 <p className="text-sm text-ink-4">
-                  Select a service to view its proposals.
+                  Select a service to manage vendor sourcing.
                 </p>
               </div>
             ) : (
-              <>
-                <div className="mb-4 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-ink">
-                    {services.find((s) => s.id === selectedServiceId)?.label ??
-                      "Service"}
-                  </span>
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-ink">
+                        {selectedService.label}
+                      </span>
+                      <Badge className="text-xs" variant="secondary">
+                        {selectedService.category}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-ink-4">
+                      Invite candidate vendors first. Quotes only appear after
+                      vendors submit them through the vendor portal.
+                    </p>
+                  </div>
                   <Button
                     size="sm"
                     variant="primary"
                     onClick={() => setDialogOpen(true)}
                   >
-                    <Icon name="Plus" size={12} />
-                    Add proposal
+                    <Icon name="Send" size={12} className="mr-1.5" />
+                    Invite vendor
                   </Button>
                 </div>
 
-                {proposalsLoading ? (
+                {workspaceLoading ? (
                   <div className="space-y-3">
                     <Skeleton className="h-28 rounded-xl" />
                     <Skeleton className="h-28 rounded-xl" />
-                  </div>
-                ) : !proposals || proposals.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-rule py-12 text-center">
-                    <Icon className="text-ink-5" name="FileText" size={24} />
-                    <p className="text-sm text-ink-4">
-                      No proposals yet for this service.
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="primaryOutline"
-                      onClick={() => setDialogOpen(true)}
-                    >
-                      Add first proposal
-                    </Button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {proposals.map((proposal) => (
-                      <ProposalCard
-                        key={proposal.id}
-                        isPending={isTransitioning}
-                        proposal={proposal}
-                        reviewerId={reviewerId}
-                        serviceId={selectedServiceId}
-                        onAccept={(svcId, propId) =>
-                          acceptProposal.mutate({
-                            serviceId: svcId,
-                            proposalId: propId,
-                            payload: { reviewerId },
-                          })
-                        }
-                        onReject={(svcId, propId, notes) =>
-                          rejectProposal.mutate({
-                            serviceId: svcId,
-                            proposalId: propId,
-                            payload: { reviewerId, notes },
-                          })
-                        }
-                        onSubmit={(svcId, propId) =>
-                          submitProposal.mutate({
-                            serviceId: svcId,
-                            proposalId: propId,
-                          })
-                        }
-                        onWithdraw={(svcId, propId) =>
-                          withdrawProposal.mutate({
-                            serviceId: svcId,
-                            proposalId: propId,
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
+                  <>
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-semibold text-ink">
+                          Outstanding invitations
+                        </h2>
+                        <span className="text-xs text-ink-5">
+                          {workspace?.invitations.length ?? 0}
+                        </span>
+                      </div>
+                      {!workspace || workspace.invitations.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-rule py-10 text-center">
+                          <p className="text-sm text-ink-4">
+                            No vendor invitations have been sent for this
+                            service yet.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {workspace.invitations.map((invitation) => (
+                            <div
+                              key={invitation.id}
+                              className="rounded-xl border border-rule bg-paper p-4"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                  <p className="text-sm font-medium text-ink">
+                                    {invitation.providerName}
+                                  </p>
+                                  <p className="mt-1 text-xs text-ink-5">
+                                    {invitation.phoneSnapshot}
+                                  </p>
+                                </div>
+                                <Badge
+                                  className="text-xs"
+                                  variant={
+                                    invitation.status === "PENDING"
+                                      ? "warning"
+                                      : invitation.status === "ACCEPTED"
+                                        ? "success"
+                                        : "outline"
+                                  }
+                                >
+                                  {invitation.status === "PENDING"
+                                    ? "Awaiting portal response"
+                                    : invitation.status === "ACCEPTED"
+                                      ? "Quote received"
+                                      : invitation.status}
+                                </Badge>
+                              </div>
+                              <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-5">
+                                <span>
+                                  Sent {formatDate(invitation.sentAt)}
+                                </span>
+                                {invitation.respondedAt ? (
+                                  <span>
+                                    Responded{" "}
+                                    {formatDate(invitation.respondedAt)}
+                                  </span>
+                                ) : null}
+                                <span>
+                                  Expires {formatDate(invitation.expiresAt)}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-semibold text-ink">
+                          Submitted quotes
+                        </h2>
+                        <span className="text-xs text-ink-5">
+                          {workspace?.proposals.length ?? 0}
+                        </span>
+                      </div>
+                      {!workspace || workspace.proposals.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-rule py-10 text-center">
+                          <p className="text-sm text-ink-4">
+                            No vendor quotes have been submitted yet.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {workspace.proposals.map((proposal) => (
+                            <ProposalCard
+                              key={proposal.id}
+                              isPending={isTransitioning}
+                              proposal={proposal}
+                              providerName={proposal.providerName}
+                              serviceId={selectedServiceId}
+                              onAccept={(serviceId, proposalId, notes) =>
+                                acceptProposal.mutate({
+                                  serviceId,
+                                  proposalId,
+                                  payload: { notes },
+                                })
+                              }
+                              onMarkUnderReview={(serviceId, proposalId) =>
+                                markUnderReview.mutate({
+                                  serviceId,
+                                  proposalId,
+                                })
+                              }
+                              onReject={(serviceId, proposalId, notes) =>
+                                rejectProposal.mutate({
+                                  serviceId,
+                                  proposalId,
+                                  payload: { notes },
+                                })
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </>
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>
 
-        <CreateProposalDialog
-          isPending={createProposal.isPending}
+        <InviteVendorDialog
+          isPending={inviteProvider.isPending}
           open={dialogOpen}
           onClose={() => setDialogOpen(false)}
-          onSubmit={(payload) => {
-            if (!selectedServiceId) return;
-            createProposal.mutate(
-              { serviceId: selectedServiceId, payload },
-              { onSuccess: () => setDialogOpen(false) },
+          onInvite={(provider) => {
+            if (!selectedServiceId || !selectedService) return;
+            inviteProvider.mutate(
+              {
+                serviceRequirementId: selectedServiceId,
+                providerId: provider.id,
+                providerName: provider.name,
+                providerPhone: provider.contactPhone ?? "",
+                serviceName: selectedService.label,
+                eventName: "Event",
+                eventDate: null,
+              },
+              {
+                onSuccess: () => setDialogOpen(false),
+              },
             );
           }}
         />

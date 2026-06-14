@@ -13,8 +13,11 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BigId
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewStatusResponse;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
+import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +48,10 @@ public class BigIdeaReviewService {
     private final EventRepository eventRepository;
     private final EventClientContactRepository clientContactRepository;
     private final UserRepository userRepository;
+    private final ExternalPortalAccessService externalPortalAccessService;
+
+    @Value("${eventorch.client-portal-url:http://localhost:3004}")
+    private String clientPortalUrl;
 
     public record ReviewData(
         String eventName,
@@ -103,14 +110,18 @@ public class BigIdeaReviewService {
 
         bigIdeaGenerationService.updateStatus(planId, "UNDER_REVIEW");
 
-        reviewTokens.forEach(reviewToken -> emailService.sendReviewEmail(
-            reviewToken.getClientEmail(),
-            reviewToken.getClientName(),
-            plannerName,
-            eventName,
-            reviewToken.getToken(),
-            bigIdea
-        ));
+        for (int index = 0; index < reviewTokens.size(); index++) {
+            BigIdeaReviewToken reviewToken = reviewTokens.get(index);
+            EventClientContact recipient = recipients.get(index);
+            emailService.sendReviewEmail(
+                reviewToken.getClientEmail(),
+                reviewToken.getClientName(),
+                plannerName,
+                eventName,
+                portalUrlFor(event.getId(), recipient.getId()),
+                bigIdea
+            );
+        }
 
         return reviewTokens;
     }
@@ -207,6 +218,17 @@ public class BigIdeaReviewService {
             .orElseGet(List::of);
     }
 
+    public BigIdeaReviewStatusResponse getReviewStatus(UUID planId, UUID organizationId) {
+        List<BigIdeaReviewToken> tokens = getLatestBatch(planId, organizationId);
+        if (tokens.isEmpty()) return null;
+        List<BigIdeaReviewStatusResponse.Recipient> recipients = tokens.stream()
+            .map(t -> new BigIdeaReviewStatusResponse.Recipient(
+                t.getStatus(), t.getClientName(), t.getClientEmail(),
+                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired()))
+            .toList();
+        return new BigIdeaReviewStatusResponse(tokens.getFirst().getBatchId(), recipients);
+    }
+
     private BigIdeaReviewToken requireToken(String tokenValue) {
         BigIdeaReviewToken token = tokenRepository.findByToken(tokenValue)
             .orElseThrow(() -> new NoSuchElementException("Review link not found."));
@@ -273,5 +295,10 @@ public class BigIdeaReviewService {
         return eventRepository.findById(plan.getEventId())
             .map(e -> e.getName())
             .orElse("Your event");
+    }
+
+    private String portalUrlFor(UUID eventId, UUID clientContactId) {
+        return clientPortalUrl + "/client/"
+            + externalPortalAccessService.ensureClientPortalAccess(eventId, clientContactId).getToken();
     }
 }

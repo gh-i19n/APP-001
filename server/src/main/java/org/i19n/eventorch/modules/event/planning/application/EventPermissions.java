@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
+import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -23,6 +25,8 @@ public class EventPermissions {
     private final EventTeamMemberRepository teamMemberRepository;
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
+    private final PlanningIssuePort planningIssueRepository;
+    private final ServiceRequirementPort serviceRequirementPort;
 
     /** Checks permission against a direct event ID. */
     public boolean can(UUID eventId, String permission) {
@@ -52,6 +56,38 @@ public class EventPermissions {
     public boolean canByPlan(UUID planId, String permission) {
         return planRepository.findById(planId)
             .map(plan -> plan.getEventId() != null && can(plan.getEventId(), permission))
+            .orElse(false);
+    }
+
+    /** Checks permission via a service requirement ID — resolves the plan from the service. */
+    public boolean canByServiceRequirementId(UUID serviceId, String permission) {
+        return serviceRequirementPort.findServiceRequirementById(serviceId)
+            .map(sr -> sr.getPlanId() != null && canByPlan(sr.getPlanId(), permission))
+            .orElse(false);
+    }
+
+    public boolean canResolvePlanningIssue(String idOrSlug, UUID issueId) {
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        if (canByEventIdOrSlug(idOrSlug, EventPermission.EDIT_PLAN.name())) return true;
+
+        UUID eventId;
+        try {
+            eventId = UUID.fromString(idOrSlug);
+        } catch (IllegalArgumentException exception) {
+            eventId = eventRepository
+                .findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
+                .map(event -> event.getId())
+                .orElse(null);
+        }
+        if (eventId == null || !can(eventId, EventPermission.COMMENT.name())) return false;
+
+        UUID resolvedEventId = eventId;
+        return planningIssueRepository.findIssueById(issueId)
+            .map(issue ->
+                issue.getEventId().equals(resolvedEventId)
+                    && userId.equals(issue.getAssignedTo())
+            )
             .orElse(false);
     }
 

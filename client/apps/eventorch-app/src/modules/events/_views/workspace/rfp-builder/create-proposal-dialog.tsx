@@ -1,131 +1,133 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Textarea } from "@eventorch/ui/components/textarea";
-import type { CreateProposalPayload } from "../../../types/proposal";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useProviderSearch } from "../../../hooks/use-providers";
+import type { ProviderApiItem } from "../../../types/orchestration";
 
-interface CreateProposalDialogProperties {
+interface InviteVendorDialogProperties {
   readonly open: boolean;
   readonly onClose: () => void;
-  readonly onSubmit: (payload: CreateProposalPayload) => void;
   readonly isPending: boolean;
+  readonly onInvite: (provider: ProviderApiItem) => void;
 }
 
-export function CreateProposalDialog({
+export function InviteVendorDialog({
   open,
   onClose,
-  onSubmit,
   isPending,
-}: CreateProposalDialogProperties) {
-  const [title, setTitle] = useState("");
-  const [providerId, setProviderId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [scope, setScope] = useState("");
+  onInvite,
+}: InviteVendorDialogProperties) {
+  const [search, setSearch] = useState("");
+  const { data, isLoading } = useProviderSearch({
+    search: search.trim() || undefined,
+    size: 8,
+    sort: "updatedAt,desc",
+  });
 
-  function handleSubmit() {
-    const trimmedTitle = title.trim();
-    const trimmedProvider = providerId.trim();
-    if (!trimmedTitle || !trimmedProvider) return;
-    const parsed = parseFloat(amount.replace(/,/g, ""));
-    onSubmit({
-      title: trimmedTitle,
-      providerId: trimmedProvider,
-      proposedAmount: Number.isFinite(parsed) ? parsed : null,
-      proposedScope: scope.trim() || null,
-    });
-    setTitle("");
-    setProviderId("");
-    setAmount("");
-    setScope("");
-  }
-
-  const isValid = title.trim().length > 0 && providerId.trim().length > 0;
+  const providers = useMemo(() => data?.content ?? [], [data]);
 
   return (
     <AppDialog
       open={open}
-      onOpenChange={(v) => !v && onClose()}
-      title="Add proposal"
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          setSearch("");
+          onClose();
+        }
+      }}
+      title="Invite vendor"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            disabled={!isValid || isPending}
-            variant="primary"
-            onClick={handleSubmit}
-          >
-            Add proposal
+            Close
           </Button>
         </div>
       }
     >
-      <div className="space-y-3 py-1">
+      <div className="space-y-4 py-1">
         <div className="space-y-1.5">
           <label
             className="text-xs font-medium text-ink-4"
-            htmlFor="proposal-title"
+            htmlFor="vendor-search"
           >
-            Title <span className="text-danger">*</span>
+            Search providers
           </label>
           <Input
-            id="proposal-title"
-            placeholder="e.g. Catering proposal from ABC"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            id="vendor-search"
+            placeholder="Search by vendor name or category"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            className="text-xs font-medium text-ink-4"
-            htmlFor="provider-id"
-          >
-            Provider ID <span className="text-danger">*</span>
-          </label>
-          <Input
-            id="provider-id"
-            placeholder="Provider UUID"
-            value={providerId}
-            onChange={(e) => setProviderId(e.target.value)}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            className="text-xs font-medium text-ink-4"
-            htmlFor="proposal-amount"
-          >
-            Proposed amount
-          </label>
-          <Input
-            id="proposal-amount"
-            placeholder="e.g. 12500"
-            type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            className="text-xs font-medium text-ink-4"
-            htmlFor="proposal-scope"
-          >
-            Scope
-          </label>
-          <Textarea
-            id="proposal-scope"
-            className="resize-none border-rule bg-eo-card text-ink placeholder:text-ink-5"
-            placeholder="Brief description of what is included…"
-            rows={3}
-            value={scope}
-            onChange={(e) => setScope(e.target.value)}
-          />
+        <div className="rounded-xl border border-rule bg-paper">
+          {isLoading ? (
+            <div className="space-y-2 p-3">
+              {Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={index} className="h-16 rounded-lg" />
+              ))}
+            </div>
+          ) : providers.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-ink-4">
+              No providers match this search yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-rule">
+              {providers.map((provider) => {
+                const canInvite = Boolean(provider.contactPhone);
+                return (
+                  <div
+                    key={provider.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-ink">
+                          {provider.name}
+                        </p>
+                        <Badge className="text-xs" variant="secondary">
+                          {provider.category}
+                        </Badge>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-3 text-xs text-ink-5">
+                        {provider.contactEmail ? (
+                          <span>{provider.contactEmail}</span>
+                        ) : null}
+                        {provider.contactPhone ? (
+                          <span>{provider.contactPhone}</span>
+                        ) : null}
+                        {!provider.contactPhone ? (
+                          <span className="text-danger">
+                            Add a phone number before inviting this vendor
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      disabled={isPending || !canInvite}
+                      onClick={() => onInvite(provider)}
+                    >
+                      {isPending ? (
+                        "Sending…"
+                      ) : (
+                        <>
+                          <Icon name="Send" size={14} className="mr-1.5" />
+                          Invite
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </AppDialog>

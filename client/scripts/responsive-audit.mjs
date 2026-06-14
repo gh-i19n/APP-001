@@ -8,6 +8,7 @@ const outputDirectory =
   process.env.AUDIT_OUTPUT ?? "/tmp/eventorch-responsive-audit";
 const viewportWidth = Number(process.env.AUDIT_WIDTH ?? 390);
 const viewportHeight = Number(process.env.AUDIT_HEIGHT ?? 844);
+const serviceWorkspaceId = process.env.AUDIT_SERVICE_ID;
 
 if (!email || !password) {
   throw new Error("EVENTORCH_EMAIL and EVENTORCH_PASSWORD are required.");
@@ -272,7 +273,15 @@ if (eventHref) {
     [`${eventRoot}/planning/team`, "team"],
     [`${eventRoot}/planning/graph`, "graph"],
     [`${eventRoot}/coordination`, "coordination"],
+    [`${eventRoot}/my-work`, "my-work"],
+    [`${eventRoot}/activity`, "activity"],
   );
+  if (serviceWorkspaceId) {
+    routes.push([
+      `${eventRoot}/planning/services/${serviceWorkspaceId}/workspace`,
+      "service-workspace",
+    ]);
+  }
 }
 
 const report = [];

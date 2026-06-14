@@ -1,0 +1,80 @@
+"use client";
+
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useParams } from "next/navigation";
+import { useEventActivity } from "../../hooks/use-collaboration";
+import { useOrganizationMembers } from "../../hooks/use-planner-event";
+import { DesignShell } from "../dashboards/shared/design-shell";
+
+export function ActivityView() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const activity = useEventActivity(eventId);
+  const members = useOrganizationMembers();
+
+  return (
+    <DesignShell active="activity" useRail={false}>
+      <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
+        <div className="mb-6">
+          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+            Shared event history
+          </p>
+          <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+            Activity
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+            Assignment, discussion, and resolution changes across this event.
+          </p>
+        </div>
+
+        <div className="max-w-3xl rounded-xl border border-rule bg-eo-card">
+          {activity.isLoading ? (
+            <p className="p-6 text-sm text-ink-4">Loading event activity...</p>
+          ) : activity.isError ? (
+            <p className="p-6 text-sm text-danger">
+              Event activity could not be loaded.
+            </p>
+          ) : !activity.data?.length ? (
+            <div className="p-10 text-center">
+              <Icon className="mx-auto text-ink-5" name="Clock" size={20} />
+              <p className="mt-3 text-sm text-ink-4">
+                Collaboration activity will appear here.
+              </p>
+            </div>
+          ) : (
+            <ol className="divide-y divide-rule">
+              {activity.data.map((entry) => {
+                const actor = members.data?.find(
+                  (member) => member.id === entry.actorId,
+                );
+                return (
+                  <li className="flex gap-3 p-4" key={entry.id}>
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-accent">
+                      <Icon name="Check" size={13} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink">
+                        {entry.summary}
+                      </p>
+                      <p className="mt-1 text-xs text-ink-5">
+                        {actor
+                          ? `${actor.firstName} ${actor.lastName}`.trim()
+                          : "Event collaborator"}
+                        {" · "}
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }).format(new Date(entry.createdAt))}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      </section>
+    </DesignShell>
+  );
+}
