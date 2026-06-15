@@ -7,18 +7,23 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
+import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useState } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
 import { useEventList } from "../../../hooks/use-planner-event";
 import { getEventLifecyclePath } from "../../../lib/event-routing";
+import {
+  EVENT_NAVIGATION,
+  eventSubNavigation,
+  isNavigationPathActive,
+} from "../../../lib/event-navigation";
 import { useEventorchDesignData } from "./use-design-dashboard-data";
 import { OrchestrationRail } from "./orchestration-rail";
 import { PlanOpenItemsRail } from "./plan-open-items-rail";
@@ -42,7 +47,7 @@ const LIFECYCLE_PHASES: ReadonlyArray<{
     label: "Planning",
     phase: "PLANNING",
     stateKey: "planning",
-    href: (id) => `/events/${id}/planning`,
+    href: (id) => `/events/${id}/plan/understanding`,
   },
   {
     id: "PROMOTION",
@@ -94,56 +99,6 @@ function resolvePhaseState(
   return "INACTIVE";
 }
 
-const PLANNING_SECTIONS: ReadonlyArray<{
-  readonly id: EventorchSectionId;
-  readonly label: string;
-  readonly icon: AnyIconName;
-  readonly href: (eventId: string) => string;
-}> = [
-  {
-    id: "brief",
-    label: "Event Brief",
-    icon: "ClipboardList",
-    href: (id) => `/events/${id}/planning`,
-  },
-  {
-    id: "my-work",
-    label: "My Work",
-    icon: "ClipboardList",
-    href: (id) => `/events/${id}/my-work`,
-  },
-  {
-    id: "blueprint",
-    label: "Workstreams",
-    icon: "LayoutDashboard",
-    href: (id) => `/events/${id}/planning/services`,
-  },
-  {
-    id: "risks",
-    label: "Risk Register",
-    icon: "AlertTriangle",
-    href: (id) => `/events/${id}/planning/risks`,
-  },
-  {
-    id: "team",
-    label: "Team & Clients",
-    icon: "People",
-    href: (id) => `/events/${id}/planning/team`,
-  },
-  {
-    id: "workspace",
-    label: "Workspace",
-    icon: "Briefcase",
-    href: (id) => `/events/${id}/workspace`,
-  },
-  {
-    id: "activity",
-    label: "Activity",
-    icon: "Clock",
-    href: (id) => `/events/${id}/activity`,
-  },
-];
-
 interface DesignShellProperties {
   readonly active: EventorchSectionId;
   readonly children:
@@ -154,6 +109,7 @@ interface DesignShellProperties {
       ) => ReactNode);
   readonly useRail?: boolean;
   readonly leftRailSlot?: ReactNode;
+  readonly showPlanOpenItemsRail?: boolean;
 }
 
 export function DesignShell({
@@ -161,8 +117,10 @@ export function DesignShell({
   children,
   useRail = true,
   leftRailSlot,
+  showPlanOpenItemsRail = false,
 }: DesignShellProperties) {
   const router = useRouter();
+  const pathname = usePathname();
   const {
     data: designData,
     eventId,
@@ -186,17 +144,17 @@ export function DesignShell({
   >(null);
   const [leftRailOpen, setLeftRailOpen] = useState(true);
   const [rightRailOpen, setRightRailOpen] = useState(true);
-  const hasLeftRail = active === "brief" && useRail;
+  const hasLeftRail = showPlanOpenItemsRail && useRail;
   const hasRightRail = useRail;
   const activeSection =
-    PLANNING_SECTIONS.find((section) => section.id === active) ??
-    (active === "war-room"
-      ? {
-          id: "war-room" as const,
-          label: "Co-ordination",
-          href: (id: string) => `/events/${id}/coordination`,
-        }
-      : PLANNING_SECTIONS[0]);
+    EVENT_NAVIGATION.find((section) => section.id === active) ??
+    EVENT_NAVIGATION[0];
+  const subNavigation = eventSubNavigation(active);
+  const activeSubSection = eventId
+    ? subNavigation.find((section) =>
+        isNavigationPathActive(pathname, section.href(eventId)),
+      )
+    : undefined;
   const activePhaseIndex = LIFECYCLE_PHASES.findIndex(
     (phase, index) =>
       resolvePhaseState(
@@ -212,7 +170,7 @@ export function DesignShell({
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-rule bg-paper/95 backdrop-blur-md">
-        <div className="mx-auto grid h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 xl:grid-cols-[220px_1fr_auto]">
+        <div className="mx-auto flex h-16 items-center gap-1.5 px-4 sm:gap-3 sm:px-6">
           <Link className="inline-flex items-center gap-2.5" href="/events">
             <span className="grid size-8 place-items-center rounded-lg bg-ink font-serif text-base italic text-paper shadow-sm sm:size-7 sm:rounded-md">
               e
@@ -225,16 +183,18 @@ export function DesignShell({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                className="flex min-w-0 items-center gap-2 rounded-lg border border-rule bg-eo-card px-3 py-2 text-left sm:hidden"
+              <Button
+                className="min-w-0 flex-1 basis-0 justify-between overflow-hidden border-rule bg-eo-card px-3 text-left shadow-none sm:hidden"
+                variant="outline"
                 type="button"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium uppercase tracking-widest text-ink-5">
-                    Workspace
+                    {eventName}
                   </span>
                   <span className="block truncate text-sm font-semibold text-ink">
                     {activeSection?.label}
+                    {activeSubSection ? ` / ${activeSubSection.label}` : ""}
                   </span>
                 </span>
                 <Icon
@@ -242,10 +202,10 @@ export function DesignShell({
                   name="ChevronsUpDown"
                   size={14}
                 />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64">
-              {PLANNING_SECTIONS.map((section) => (
+              {EVENT_NAVIGATION.map((section) => (
                 <DropdownMenuItem
                   asChild
                   className="min-h-10 rounded-md px-3"
@@ -265,29 +225,68 @@ export function DesignShell({
                   </Link>
                 </DropdownMenuItem>
               ))}
+              {subNavigation.length ? <DropdownMenuSeparator /> : null}
+              {subNavigation.map((section) => (
+                <DropdownMenuItem
+                  asChild
+                  className="min-h-10 rounded-md px-3"
+                  key={section.id}
+                >
+                  <Link
+                    className="flex cursor-pointer items-center justify-between pl-6"
+                    href={eventId ? section.href(eventId) : "/events"}
+                  >
+                    {section.label}
+                    {eventId &&
+                    isNavigationPathActive(pathname, section.href(eventId)) ? (
+                      <Icon className="text-accent" name="Check" size={14} />
+                    ) : null}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild className="min-h-10 rounded-md px-3">
                 <Link
-                  className="flex cursor-pointer items-center justify-between"
-                  href={eventId ? `/events/${eventId}/coordination` : "/events"}
+                  className="flex cursor-pointer items-center gap-2"
+                  href="/events"
                 >
-                  <span className="flex items-center gap-2">
-                    <Icon name="Diagram" size={14} />
-                    Co-ordination
-                  </span>
-                  {active === "war-room" ? (
-                    <Icon className="text-accent" name="Check" size={14} />
-                  ) : null}
+                  <Icon name="ChevronsUpDown" size={14} />
+                  Browse all events
                 </Link>
               </DropdownMenuItem>
+              {(eventList?.content ?? [])
+                .filter(
+                  (event) => event.id !== eventId && event.slug !== eventId,
+                )
+                .slice(0, 4)
+                .map((event) => (
+                  <DropdownMenuItem
+                    className="min-h-10 cursor-pointer rounded-md px-3"
+                    key={event.id}
+                    onSelect={() =>
+                      router.push(
+                        getEventLifecyclePath(
+                          event.id,
+                          event.status ?? "PLANNING",
+                          event.slug,
+                        ),
+                      )
+                    }
+                  >
+                    <Icon name="Calendar" size={14} />
+                    <span className="truncate">
+                      {event.name ?? "Untitled event"}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
 
           <nav
             aria-label="Sections"
-            className="hidden h-16 items-center justify-center xl:flex"
+            className="hidden h-16 min-w-0 flex-1 items-center justify-center xl:flex"
           >
-            {PLANNING_SECTIONS.map((section) => (
+            {EVENT_NAVIGATION.map((section) => (
               <Link
                 key={section.id}
                 className={
@@ -303,7 +302,7 @@ export function DesignShell({
             ))}
           </nav>
 
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
+          <div className="ml-auto flex items-center justify-end gap-1.5 sm:gap-2.5">
             <div className="hidden lg:block">
               <EventSwitcher
                 badge={eventClient.slice(0, 2).toUpperCase()}
@@ -311,7 +310,7 @@ export function DesignShell({
                   id: ev.id,
                   name: ev.name ?? "Untitled event",
                   meta: ev.eventType?.replaceAll("_", " ") ?? "Event",
-                  isActive: ev.id === eventId,
+                  isActive: ev.id === eventId || ev.slug === eventId,
                 }))}
                 label={eventClient}
                 onBrowseAll={() => router.push("/events")}
@@ -353,7 +352,7 @@ export function DesignShell({
           aria-label="Sections"
           className="hidden h-12 items-center gap-1 overflow-x-auto px-6 sm:flex xl:hidden"
         >
-          {PLANNING_SECTIONS.map((section) => (
+          {EVENT_NAVIGATION.map((section) => (
             <Link
               key={section.id}
               className={
@@ -369,7 +368,7 @@ export function DesignShell({
           ))}
         </nav>
       </header>
-      <div className="sticky top-16 z-49 flex h-12 items-center gap-3 border-b border-rule bg-paper/95 px-4 shadow-xs backdrop-blur-md sm:top-28 sm:px-6 xl:top-16">
+      <div className="sticky top-16 z-40 flex h-12 items-center gap-3 border-b border-rule bg-paper/95 px-4 shadow-xs backdrop-blur-md sm:top-28 sm:px-6 xl:top-16">
         {hasLeftRail ? (
           <button
             type="button"
@@ -413,54 +412,68 @@ export function DesignShell({
         </div>
 
         <div className="hidden min-w-0 flex-1 items-center sm:flex">
-          <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-rule bg-eo-card p-1">
-            {LIFECYCLE_PHASES.map((phase, index) => {
-              const phaseState = resolvePhaseState(
-                phase.stateKey,
-                eventPhaseStates,
-                eventStatus,
-                index,
-              );
-              return (
-                <Fragment key={phase.id}>
-                  <span
-                    className={`inline-flex h-7 items-center rounded-lg px-2.5 ${
-                      phaseState === "ACTIVE" ? "bg-paper ring-1 ring-rule" : ""
-                    }`}
+          {subNavigation.length ? (
+            <nav
+              aria-label={`${activeSection.label} sections`}
+              className="flex min-w-0 items-center gap-1 overflow-x-auto"
+            >
+              {subNavigation.map((section) => {
+                const href = eventId ? section.href(eventId) : "/events";
+                const isActive =
+                  eventId !== undefined &&
+                  isNavigationPathActive(pathname, href);
+                return (
+                  <Link
+                    className={
+                      isActive
+                        ? "inline-flex h-8 shrink-0 items-center rounded-lg bg-ink px-3 text-xs font-semibold text-paper"
+                        : "inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-xs font-medium text-ink-4 transition-colors hover:bg-eo-card hover:text-ink"
+                    }
+                    href={href}
+                    key={section.id}
                   >
-                    <PhaseChip
-                      label={phase.label}
-                      phase={phase.phase}
-                      phaseState={phaseState}
-                      href={
-                        eventId
-                          ? phase.href
-                            ? phase.href(eventId)
-                            : null
-                          : null
-                      }
-                      eventId={eventId}
-                    />
-                  </span>
-                  {phase.id === "PROMOTION" ? (
-                    <Link
-                      className={
-                        active === "war-room"
-                          ? "inline-flex h-7 items-center gap-1.5 rounded-lg bg-paper px-2.5 text-xs font-semibold text-ink ring-1 ring-rule"
-                          : "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
-                      }
-                      href={
-                        eventId ? `/events/${eventId}/coordination` : "/events"
-                      }
+                    {section.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          ) : (
+            <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-rule bg-eo-card p-1">
+              {LIFECYCLE_PHASES.map((phase, index) => {
+                const phaseState = resolvePhaseState(
+                  phase.stateKey,
+                  eventPhaseStates,
+                  eventStatus,
+                  index,
+                );
+                return (
+                  <Fragment key={phase.id}>
+                    <span
+                      className={`inline-flex h-7 items-center rounded-lg px-2.5 ${
+                        phaseState === "ACTIVE"
+                          ? "bg-paper ring-1 ring-rule"
+                          : ""
+                      }`}
                     >
-                      <Icon name="Diagram" size={12} />
-                      Co-ordination
-                    </Link>
-                  ) : null}
-                </Fragment>
-              );
-            })}
-          </div>
+                      <PhaseChip
+                        label={phase.label}
+                        phase={phase.phase}
+                        phaseState={phaseState}
+                        href={
+                          eventId
+                            ? phase.href
+                              ? phase.href(eventId)
+                              : null
+                            : null
+                        }
+                        eventId={eventId}
+                      />
+                    </span>
+                  </Fragment>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className="hidden items-center justify-center gap-4 overflow-hidden lg:flex">
           <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
@@ -529,7 +542,7 @@ export function DesignShell({
               : "grid-cols-[minmax(0,1fr)]"
         }`}
       >
-        {active === "brief" && useRail && designData ? (
+        {hasLeftRail && designData ? (
           <PlanOpenItemsRail
             collapsed={!leftRailOpen}
             data={designData}
@@ -551,23 +564,20 @@ export function DesignShell({
             </div>
           ) : (
             <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
-              <div className="p-4 rounded-lg bg-eo-card border border-rule">
-                <h3 className="font-serif text-base font-medium text-ink m-0 mb-2">
+              <div className="rounded-lg border border-rule bg-eo-card p-4">
+                <h3 className="m-0 mb-2 font-serif text-base font-medium text-ink">
                   {isFetching
                     ? "Loading event snapshot"
                     : "No planning snapshot available"}
                 </h3>
-                <p className="text-ink-4 text-sm leading-normal m-0 mb-3.5">
+                <p className="m-0 mb-3.5 text-sm leading-normal text-ink-4">
                   {isFetching
                     ? "Fetching the server planning snapshot for this event."
                     : "Open an event with a generated planning snapshot to view this workspace."}
                 </p>
-                <Link
-                  className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-sm font-medium bg-ink border-ink text-paper hover:bg-ink-2 hover:border-ink-2 transition-all duration-160"
-                  href="/events"
-                >
-                  Open events
-                </Link>
+                <Button asChild size="sm">
+                  <Link href="/events">Open events</Link>
+                </Button>
               </div>
             </section>
           )}

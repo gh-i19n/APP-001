@@ -1,9 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useBudget,
   useUpsertBudget,
@@ -11,10 +9,17 @@ import {
   useUpdateBudgetLine,
   useRemoveBudgetLine,
 } from "../../../hooks/use-budget";
+import {
+  useCreateFinancialRecord,
+  useFinancialControl,
+} from "../../../hooks/use-financial-control";
 import { DesignShell } from "../../dashboards/shared/design-shell";
 import { BudgetSummaryBar } from "./budget-summary-bar";
 import { BudgetLineRow } from "./budget-line-row";
 import { AddLineForm } from "./add-line-form";
+import { FinancialRecordForm } from "./financial-record-form";
+import { FinancialRecordTable } from "./financial-record-table";
+import { FinancialSummary } from "./financial-summary";
 
 export function BudgetBuilderView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -26,6 +31,8 @@ export function BudgetBuilderView() {
   const addLine = useAddBudgetLine(eventId);
   const updateLine = useUpdateBudgetLine(eventId);
   const removeLine = useRemoveBudgetLine(eventId);
+  const { data: financials } = useFinancialControl(eventId);
+  const createFinancialRecord = useCreateFinancialRecord(eventId);
 
   const isPending =
     upsert.isPending ||
@@ -34,23 +41,10 @@ export function BudgetBuilderView() {
     removeLine.isPending;
 
   return (
-    <DesignShell active="workspace" useRail={false}>
+    <DesignShell active="budget" useRail={false}>
       <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
-        {/* Back to workspace */}
-        {eventId ? (
-          <Link
-            className="mb-4 inline-flex items-center gap-1.5 text-xs text-ink-4 hover:text-ink"
-            href={`/events/${eventId}/workspace`}
-          >
-            <Icon name="ChevronLeft" size={12} />
-            Workspace
-          </Link>
-        ) : null}
-
         <div className="mb-6">
-          <h1 className="font-serif text-xl font-semibold text-ink">
-            Budget Builder
-          </h1>
+          <h1 className="font-serif text-xl font-semibold text-ink">Budget</h1>
           <p className="mt-1 text-sm text-ink-4">
             Define the total budget and break it down into line items by
             capability.
@@ -109,6 +103,34 @@ export function BudgetBuilderView() {
                 />
               </div>
             </div>
+
+            {financials ? (
+              <div className="mt-8 space-y-4">
+                <div>
+                  <h2 className="font-serif text-lg font-semibold text-ink">
+                    Financial control
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-4">
+                    Track estimates, commitments, invoices, payments, and budget
+                    variance.
+                  </p>
+                </div>
+                <FinancialSummary financials={financials} />
+                <FinancialRecordForm
+                  invoices={financials.records.filter(
+                    (record) => record.recordType === "INVOICE",
+                  )}
+                  isPending={createFinancialRecord.isPending}
+                  lines={budget.lines}
+                  onSubmit={(payload) => createFinancialRecord.mutate(payload)}
+                />
+                <FinancialRecordTable
+                  currency={financials.currency}
+                  lines={budget.lines}
+                  records={financials.records}
+                />
+              </div>
+            ) : null}
           </>
         )}
       </section>

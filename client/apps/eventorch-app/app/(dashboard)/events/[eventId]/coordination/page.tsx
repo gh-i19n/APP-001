@@ -1,7 +1,10 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { EventorchDependenciesDashboard } from "@/modules/events";
-
-export default function EventWarRoomPage() {
-  return <EventorchDependenciesDashboard />;
+export default async function EventWarRoomPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/delivery/services`);
 }

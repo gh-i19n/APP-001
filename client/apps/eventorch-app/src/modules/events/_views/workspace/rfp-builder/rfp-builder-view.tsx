@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
@@ -64,18 +63,9 @@ export function RfpBuilderView() {
     inviteProvider.isPending;
 
   return (
-    <DesignShell active="workspace" useRail={false}>
+    <DesignShell active="delivery" useRail={false}>
       <section className="flex w-full flex-col">
         <div className="border-b border-rule px-4 pb-4 pt-6 sm:px-6 lg:px-8">
-          {eventId ? (
-            <Link
-              className="mb-3 inline-flex items-center gap-1.5 text-xs text-ink-4 hover:text-ink"
-              href={`/events/${eventId}/workspace`}
-            >
-              <Icon name="ChevronLeft" size={12} />
-              Workspace
-            </Link>
-          ) : null}
           <h1 className="font-serif text-xl font-semibold text-ink">
             Vendor sourcing
           </h1>
@@ -85,8 +75,8 @@ export function RfpBuilderView() {
           </p>
         </div>
 
-        <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <div className="overflow-y-auto lg:h-[calc(100vh-18rem)]">
+        <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-4">
+          <div className="overflow-y-auto lg:col-span-1">
             <div className="sticky top-0 z-10 border-b border-rule bg-paper px-3 py-2">
               <span className="text-xs font-semibold uppercase tracking-widest text-ink-5">
                 Services
@@ -100,7 +90,7 @@ export function RfpBuilderView() {
             />
           </div>
 
-          <div className="min-w-0 overflow-y-auto px-4 py-4 sm:px-6 lg:h-[calc(100vh-18rem)]">
+          <div className="min-w-0 overflow-y-auto px-4 py-4 sm:px-6 lg:col-span-3">
             {!selectedServiceId || !selectedService ? (
               <div className="flex h-40 flex-col items-center justify-center gap-2 text-center">
                 <Icon className="text-ink-5" name="ArrowLeft" size={20} />

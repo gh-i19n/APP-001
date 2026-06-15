@@ -69,7 +69,7 @@ export function EventPromptInput({
 
       reportPhase("generating");
       reportPhase("done");
-      router.push(`/events/${event.id}/planning`);
+      router.push(`/events/${event.id}/overview`);
     } catch (e) {
       if (createdEventId)
         await deleteEvent.mutateAsync(createdEventId).catch(() => {});

@@ -31,6 +31,7 @@ public class ProposalService {
     private final EventCollaborationPort eventPort;
     private final ProviderAssignmentPort assignmentPort;
     private final EventCollaborationService collaborationService;
+    private final FinancialControlService financialControlService;
     private final TenantContext tenantContext;
 
     @Transactional(readOnly = true)
@@ -124,6 +125,8 @@ public class ProposalService {
         serviceRequirementPort.saveServiceRequirement(service);
 
         synchronizeAssignmentFromAcceptedProposal(saved, reviewerId);
+        financialControlService.recordAcceptedProposal(
+            context.event(), service, saved, reviewerId);
         collaborationService.trackActivity(
             organizationId,
             eventId,

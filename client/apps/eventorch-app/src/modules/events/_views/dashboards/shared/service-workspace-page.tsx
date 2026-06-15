@@ -11,7 +11,7 @@ export function ServiceWorkspacePage() {
   const params = useParams<{ eventId: string; serviceId: string }>();
   const eventId = params.eventId;
   const serviceId = params.serviceId;
-  const servicesHref = `/events/${eventId}/planning/services`;
+  const servicesHref = `/events/${eventId}/delivery/services`;
 
   const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
 

@@ -1,9 +1,10 @@
-import { redirect } from 'next/navigation';
+import { redirect } from "next/navigation";
 
-export default function AddServicePage({
+export default async function AddServicePage({
   params,
 }: {
-  readonly params: { readonly eventId: string };
+  readonly params: Promise<{ readonly eventId: string }>;
 }) {
-  redirect(`/events/${params.eventId}/planning/services`);
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/plan/services`);
 }

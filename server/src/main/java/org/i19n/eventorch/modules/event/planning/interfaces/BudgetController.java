@@ -2,11 +2,9 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.BudgetService;
-import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
-import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -30,14 +27,12 @@ import java.util.UUID;
 public class BudgetController {
 
     private final BudgetService budgetService;
-    private final EventIdResolver eventIdResolver;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<BudgetResponse>> getBudget(@PathVariable String eventId) {
-        UUID resolvedId = eventIdResolver.resolve(eventId);
-        BudgetService.BudgetWithLines result = budgetService.getBudget(resolvedId);
-        return ResponseEntity.ok(ApiResponse.success(toResponse(result)));
+        return ResponseEntity.ok(ApiResponse.success(
+            BudgetResponse.from(budgetService.getBudget(eventId))));
     }
 
     @PutMapping
@@ -46,11 +41,9 @@ public class BudgetController {
         @PathVariable String eventId,
         @RequestBody UpsertBudgetRequest request
     ) {
-        UUID resolvedId = eventIdResolver.resolve(eventId);
-        budgetService.upsertBudget(resolvedId, new BudgetService.UpsertBudgetCommand(
-            request.totalAmount(), request.currency(), request.status(), request.notes()));
-        BudgetService.BudgetWithLines result = budgetService.getBudget(resolvedId);
-        return ResponseEntity.ok(ApiResponse.success(toResponse(result)));
+        return ResponseEntity.ok(ApiResponse.success(BudgetResponse.from(
+            budgetService.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
+                request.totalAmount(), request.currency(), request.status(), request.notes())))));
     }
 
     @PostMapping("/lines")
@@ -59,11 +52,10 @@ public class BudgetController {
         @PathVariable String eventId,
         @RequestBody AddLineRequest request
     ) {
-        UUID resolvedId = eventIdResolver.resolve(eventId);
-        BudgetLine line = budgetService.addLine(resolvedId, new BudgetService.AddLineCommand(
+        BudgetLine line = budgetService.addLine(eventId, new BudgetService.AddLineCommand(
             request.label(), request.category(), request.capabilityType(),
             request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
-        return ResponseEntity.ok(ApiResponse.success(toLineDto(line)));
+        return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
     }
 
     @PutMapping("/lines/{lineId}")
@@ -73,11 +65,10 @@ public class BudgetController {
         @PathVariable UUID lineId,
         @RequestBody UpdateLineRequest request
     ) {
-        UUID resolvedId = eventIdResolver.resolve(eventId);
-        BudgetLine line = budgetService.updateLine(resolvedId, lineId, new BudgetService.UpdateLineCommand(
+        BudgetLine line = budgetService.updateLine(eventId, lineId, new BudgetService.UpdateLineCommand(
             request.label(), request.category(), request.capabilityType(),
             request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
-        return ResponseEntity.ok(ApiResponse.success(toLineDto(line)));
+        return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
     }
 
     @DeleteMapping("/lines/{lineId}")
@@ -86,8 +77,7 @@ public class BudgetController {
         @PathVariable String eventId,
         @PathVariable UUID lineId
     ) {
-        UUID resolvedId = eventIdResolver.resolve(eventId);
-        budgetService.removeLine(resolvedId, lineId);
+        budgetService.removeLine(eventId, lineId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -98,7 +88,7 @@ public class BudgetController {
         @PathVariable UUID serviceId,
         @RequestBody LinkServiceRequest request
     ) {
-        budgetService.linkService(serviceId, request.budgetLineId());
+        budgetService.linkService(eventId, serviceId, request.budgetLineId());
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -108,7 +98,7 @@ public class BudgetController {
         @PathVariable String eventId,
         @PathVariable UUID serviceId
     ) {
-        budgetService.unlinkService(serviceId);
+        budgetService.unlinkService(eventId, serviceId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -143,30 +133,4 @@ public class BudgetController {
 
     public record LinkServiceRequest(UUID budgetLineId) {}
 
-    // ── Mappers ──────────────────────────────────────────────────────────────
-
-    private BudgetResponse toResponse(BudgetService.BudgetWithLines result) {
-        EventBudget b = result.budget();
-        List<BudgetLine> lines = result.lines();
-        BigDecimal allocatedTotal = lines.stream()
-            .map(BudgetLine::getAllocatedAmount)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal unallocated = b.getTotalAmount() != null
-            ? b.getTotalAmount().subtract(allocatedTotal)
-            : null;
-        return new BudgetResponse(
-            b.getId(), b.getEventId(), b.getTotalAmount(), b.getCurrency(),
-            b.getStatus(), b.getNotes(), allocatedTotal, unallocated,
-            lines.stream().map(this::toLineDto).toList(),
-            b.getCreatedAt(), b.getUpdatedAt()
-        );
-    }
-
-    private BudgetResponse.BudgetLineDto toLineDto(BudgetLine l) {
-        return new BudgetResponse.BudgetLineDto(
-            l.getId(), l.getLabel(), l.getCategory(), l.getCapabilityType(),
-            l.getWorkstreamId(), l.getAllocatedAmount(), l.getSortOrder(),
-            l.getNotes(), l.getCreatedAt(), l.getUpdatedAt()
-        );
-    }
 }

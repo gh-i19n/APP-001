@@ -1,6 +1,6 @@
 const TOOL_PATHS: Record<string, (eventId: string) => string> = {
-  BUDGET_BUILDER: (id) => `/events/${id}/workspace/budget-builder`,
-  RFP_BUILDER: (id) => `/events/${id}/workspace/rfp-builder`,
+  BUDGET_BUILDER: (id) => `/events/${id}/budget`,
+  RFP_BUILDER: (id) => `/events/${id}/delivery/vendors`,
 };
 
 export function getToolPath(toolId: string, eventId: string): string | null {

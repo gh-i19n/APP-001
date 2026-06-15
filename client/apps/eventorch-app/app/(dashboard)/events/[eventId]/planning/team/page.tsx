@@ -1,5 +1,10 @@
-import { EventTeamAndClientsView } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function EventTeamPage() {
-  return <EventTeamAndClientsView />;
+export default async function EventTeamPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/people`);
 }

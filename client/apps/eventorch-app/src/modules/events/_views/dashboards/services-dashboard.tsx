@@ -239,9 +239,7 @@ function ServiceModal({
                   type="button"
                   variant="primary"
                   onClick={() =>
-                    router.push(
-                      `/events/${eventId}/planning/services/${rawService.id}/workspace`,
-                    )
+                    router.push(`/events/${eventId}/services/${rawService.id}`)
                   }
                 >
                   <Icon name="Briefcase" size={13} className="mr-1.5" />
@@ -1176,9 +1174,13 @@ function ServiceTimeline({ data }: { readonly data: EventorchData }) {
 
 // ─── Page export ─────────────────────────────────────────────────────────────
 
-export function EventorchServicesDashboard() {
+export function EventorchServicesDashboard({
+  section = "plan",
+}: {
+  readonly section?: "plan" | "delivery";
+}) {
   return (
-    <DesignShell active="blueprint">
+    <DesignShell active={section}>
       {(data) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">

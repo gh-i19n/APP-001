@@ -11,14 +11,14 @@ function checklistHref(code: string, eventId: string): string {
     case "SERVICES_DEFINED":
     case "WORKSTREAMS_SERVICED":
     case "PLANNING_PROGRESS_THRESHOLD":
-      return `/events/${eventId}/planning/services`;
+      return `/events/${eventId}/plan/services`;
     case "DEPENDENCY_GRAPH_VALID":
     case "DEPENDENCY_REASONS_COMPLETE":
-      return `/events/${eventId}/coordination`;
+      return `/events/${eventId}/plan/dependencies`;
     case "SEVERE_RISKS_MITIGATED":
-      return `/events/${eventId}/planning/risks`;
+      return `/events/${eventId}/plan/risks`;
     default:
-      return `/events/${eventId}/planning`;
+      return `/events/${eventId}/plan/understanding`;
   }
 }
 

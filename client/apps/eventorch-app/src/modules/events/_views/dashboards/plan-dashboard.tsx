@@ -48,7 +48,8 @@ export function EventorchPlanDashboard() {
 
   return (
     <DesignShell
-      active="brief"
+      active="plan"
+      showPlanOpenItemsRail
       leftRailSlot={
         planId && understandingQuery.data ? (
           <BriefUnderstandingReviewPanel
@@ -131,7 +132,7 @@ export function EventorchPlanDashboard() {
                           ),
                         ),
                       onSuccess: () => {
-                        router.push(`/events/${eventId}/planning/services`);
+                        router.push(`/events/${eventId}/plan/services`);
                       },
                     });
                   }}

@@ -9,6 +9,7 @@ import { BudgetService } from "@/modules/events/services/budget.service";
 import { ProposalService } from "@/modules/events/services/proposal.service";
 import { ApprovalService } from "@/modules/events/services/approval.service";
 import { CollaborationService } from "@/modules/events/services/collaboration.service";
+import { FinancialControlService } from "@/modules/events/services/financial-control.service";
 
 const dependencies = {
   HTTP_ADAPTER: Symbol("httpAdapter"),
@@ -21,6 +22,7 @@ const dependencies = {
   PROPOSAL_SERVICE: Symbol("ProposalService"),
   APPROVAL_SERVICE: Symbol("ApprovalService"),
   COLLABORATION_SERVICE: Symbol("CollaborationService"),
+  FINANCIAL_CONTROL_SERVICE: Symbol("FinancialControlService"),
 };
 
 const httpAdapter = new HttpAdapter();
@@ -33,6 +35,7 @@ const budgetService = new BudgetService(httpAdapter);
 const proposalService = new ProposalService(httpAdapter);
 const approvalService = new ApprovalService(httpAdapter);
 const collaborationService = new CollaborationService(httpAdapter);
+const financialControlService = new FinancialControlService(httpAdapter);
 
 class DependencyContainer implements IDependencyContainer {
   private readonly dependencies = new Map<symbol, unknown>();
@@ -61,5 +64,6 @@ container.add(dependencies.BUDGET_SERVICE, budgetService);
 container.add(dependencies.PROPOSAL_SERVICE, proposalService);
 container.add(dependencies.APPROVAL_SERVICE, approvalService);
 container.add(dependencies.COLLABORATION_SERVICE, collaborationService);
+container.add(dependencies.FINANCIAL_CONTROL_SERVICE, financialControlService);
 
 export { container, dependencies };

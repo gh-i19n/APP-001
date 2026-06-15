@@ -51,7 +51,7 @@ export function GraphView() {
       <header className="flex shrink-0 flex-col gap-3 border-b border-rule bg-eo-card px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto">
           <Button asChild size="sm" variant="outline">
-            <Link href={`/events/${eventId}/planning`}>
+            <Link href={`/events/${eventId}/plan/dependencies`}>
               <Icon name="ArrowLeft" size={14} />
               Planning
             </Link>

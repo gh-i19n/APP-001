@@ -39,7 +39,7 @@ export function WorkspaceShell({
 
   const owner = session?.user?.employee?.fullName ?? "Planner";
   const userEmail = session?.user?.employee?.email;
-  const servicesHref = `/events/${eventId}/planning/services`;
+  const servicesHref = `/events/${eventId}/delivery/services`;
 
   return (
     <>
@@ -59,8 +59,8 @@ export function WorkspaceShell({
             className="flex items-center gap-1 text-sm min-w-0"
           >
             <Link
-              href={`/events/${eventId}/planning`}
-              className="text-ink-4 hover:text-ink transition-colors truncate max-w-28"
+              href={`/events/${eventId}/overview`}
+              className="max-w-xs truncate text-ink-4 transition-colors hover:text-ink"
             >
               {eventName}
             </Link>
@@ -80,7 +80,7 @@ export function WorkspaceShell({
               size={13}
               className="text-ink-6 flex-shrink-0"
             />
-            <span className="text-ink font-medium truncate max-w-56">
+            <span className="max-w-sm truncate font-medium text-ink">
               {service.label}
             </span>
           </nav>
@@ -103,7 +103,7 @@ export function WorkspaceShell({
         </div>
       </header>
 
-      <div className="sticky top-16 z-49 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-rule bg-paper px-4 text-xs sm:px-6">
+      <div className="sticky top-16 z-40 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-rule bg-paper px-4 text-xs sm:px-6">
         <span className="text-ink-4 uppercase tracking-wider font-medium">
           {categoryLabel(service.category)}
         </span>
@@ -130,7 +130,7 @@ export function WorkspaceShell({
         </Link>
       </div>
 
-      <main className="min-h-[calc(100vh-6.625rem)] bg-paper">
+      <main className="min-h-screen bg-paper">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
           {children}
         </div>

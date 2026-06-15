@@ -11,6 +11,5 @@ export function getEventLifecyclePath(
 ): string {
   const segment = slug ?? eventId;
 
-  // PROMOTION, EVENT_DAY, POST_EVENT phases not yet built — land at planning
-  return `/events/${segment}/planning`;
+  return `/events/${segment}/overview`;
 }

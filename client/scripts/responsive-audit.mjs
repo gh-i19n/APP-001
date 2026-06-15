@@ -253,7 +253,7 @@ const eventHref = await evaluate(
   client,
   `([...document.querySelectorAll('a[href*="/events/"]')]
     .map((link) => link.getAttribute("href"))
-    .find((href) => /^\\/events\\/[^/]+\\/(planning|coordination)$/.test(href))) || null`,
+    .find((href) => /^\\/events\\/[^/]+\\/(overview|plan\\/understanding)$/.test(href))) || null`,
 );
 
 const routes = [
@@ -265,20 +265,28 @@ const routes = [
 ];
 
 if (eventHref) {
-  const eventRoot = eventHref.replace(/\/(planning|coordination)$/, "");
+  const eventRoot = eventHref.replace(/\/(overview|plan\/understanding)$/, "");
   routes.push(
-    [`${eventRoot}/planning`, "planning"],
-    [`${eventRoot}/planning/services`, "services"],
-    [`${eventRoot}/planning/risks`, "risks"],
-    [`${eventRoot}/planning/team`, "team"],
-    [`${eventRoot}/planning/graph`, "graph"],
-    [`${eventRoot}/coordination`, "coordination"],
+    [`${eventRoot}/overview`, "overview"],
     [`${eventRoot}/my-work`, "my-work"],
+    [`${eventRoot}/plan/understanding`, "plan-understanding"],
+    [`${eventRoot}/plan/strategy`, "plan-strategy"],
+    [`${eventRoot}/plan/open-items`, "plan-open-items"],
+    [`${eventRoot}/plan/services`, "plan-services"],
+    [`${eventRoot}/plan/risks`, "plan-risks"],
+    [`${eventRoot}/plan/dependencies`, "plan-dependencies"],
+    [`${eventRoot}/delivery/services`, "delivery-services"],
+    [`${eventRoot}/delivery/schedule`, "delivery-schedule"],
+    [`${eventRoot}/delivery/vendors`, "delivery-vendors"],
+    [`${eventRoot}/delivery/run-of-show`, "delivery-run-of-show"],
+    [`${eventRoot}/budget`, "budget"],
+    [`${eventRoot}/files`, "files"],
+    [`${eventRoot}/people`, "people"],
     [`${eventRoot}/activity`, "activity"],
   );
   if (serviceWorkspaceId) {
     routes.push([
-      `${eventRoot}/planning/services/${serviceWorkspaceId}/workspace`,
+      `${eventRoot}/services/${serviceWorkspaceId}`,
       "service-workspace",
     ]);
   }

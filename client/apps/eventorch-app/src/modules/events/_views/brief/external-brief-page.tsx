@@ -101,7 +101,7 @@ export function ExternalBriefPage() {
       });
 
       setPhase("generating");
-      router.push(`/events/${event.id}/planning`);
+      router.push(`/events/${event.id}/overview`);
     } catch (generationError) {
       if (createdEventId)
         await deleteEvent.mutateAsync(createdEventId).catch(() => {});

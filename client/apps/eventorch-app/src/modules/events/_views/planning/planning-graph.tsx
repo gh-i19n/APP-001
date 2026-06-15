@@ -1244,12 +1244,16 @@ export function PlanningGraph({
   if (snapshotQuery.isLoading) return <LoadingPanel />;
   if (snapshotQuery.isError || !snapshot) {
     return (
-      <ErrorPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />
+      <ErrorPanel
+        fallbackHref={emptyHref ?? `/events/${eventId}/plan/dependencies`}
+      />
     );
   }
   if (snapshot.serviceGraph.nodes.length === 0) {
     return (
-      <EmptyPanel fallbackHref={emptyHref ?? `/events/${eventId}/planning`} />
+      <EmptyPanel
+        fallbackHref={emptyHref ?? `/events/${eventId}/plan/dependencies`}
+      />
     );
   }
 

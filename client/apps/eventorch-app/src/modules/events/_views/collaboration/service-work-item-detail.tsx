@@ -18,7 +18,7 @@ export function ServiceWorkItemDetail({
 }: ServiceWorkItemDetailProps) {
   const serviceId =
     item.itemType === "SERVICE_TASK" ? item.parentContextId : item.contextId;
-  const workspaceHref = `/events/${eventId}/planning/services/${serviceId}/workspace`;
+  const workspaceHref = `/events/${eventId}/services/${serviceId}`;
 
   return (
     <section className="rounded-xl border border-rule bg-eo-card p-5">

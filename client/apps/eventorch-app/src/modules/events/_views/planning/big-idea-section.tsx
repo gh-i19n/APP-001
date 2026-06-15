@@ -66,11 +66,13 @@ function FieldRow({
 }) {
   if (!text) return null;
   return (
-    <div className="grid grid-cols-1 gap-1.5 border-t border-rule py-3 first:border-t-0 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
-      <span className="pt-0.5 text-xs font-medium uppercase tracking-widest text-ink-4 sm:text-xs">
+    <div className="grid grid-cols-1 gap-1.5 border-t border-rule py-3 first:border-t-0 sm:grid-cols-3 sm:gap-4">
+      <span className="pt-0.5 text-xs font-medium uppercase tracking-widest text-ink-4 sm:col-span-1">
         {label}
       </span>
-      <span className="text-sm leading-normal text-ink-2">{text}</span>
+      <span className="text-sm leading-normal text-ink-2 sm:col-span-2">
+        {text}
+      </span>
     </div>
   );
 }
@@ -81,15 +83,15 @@ function StatusBadge({ status }: { readonly status: BigIdeaStatus | null }) {
     GENERATED: { label: "Generated", cls: "bg-accent-tint text-accent" },
     UNDER_REVIEW: {
       label: "Under Review",
-      cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      cls: "bg-warn-tint text-warn",
     },
     APPROVED: {
       label: "Approved",
-      cls: "bg-green-500/10 text-green-700 dark:text-green-400",
+      cls: "bg-ok-tint text-ok",
     },
     CHANGES_REQUESTED: {
       label: "Changes Requested",
-      cls: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
+      cls: "bg-warn-tint text-warn",
     },
   };
   const { label, cls } = map[status] ?? {
@@ -157,12 +159,8 @@ function BigIdeaReviewPanel({
 
   if (pendingRecipients.length > 0 && changeRequests.length === 0) {
     return (
-      <div className="flex items-start gap-3 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
-        <Icon
-          name="Clock"
-          size={14}
-          className="text-amber-600 mt-0.5 shrink-0"
-        />
+      <div className="flex items-start gap-3 rounded-lg border border-warn/20 bg-warn-tint px-4 py-3">
+        <Icon name="Clock" size={14} className="mt-0.5 shrink-0 text-warn" />
         <div>
           <div className="text-xs font-medium text-ink">
             Awaiting client review
@@ -193,8 +191,8 @@ function BigIdeaReviewPanel({
   return (
     <div className="space-y-3">
       {changeRequests.length > 0 ? (
-        <div className="px-4 py-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
-          <div className="flex items-center gap-2 text-xs font-medium text-orange-700 dark:text-orange-400">
+        <div className="rounded-lg border border-warn/20 bg-warn-tint px-4 py-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-warn">
             <Icon name="AlertTriangle" size={14} />
             Client changes requested
           </div>
@@ -422,7 +420,7 @@ function ExecutiveSummaryCard({
 
       {/* Theme / tagline / rationale */}
       <div className="border-t border-rule bg-eo-card px-4 py-5 sm:px-6">
-        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-8">
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8">
           <div className="min-w-0">
             <SectionLabel>Theme</SectionLabel>
             <div className="break-words font-serif text-xl font-medium leading-tight tracking-tight text-ink sm:text-2xl">
@@ -849,14 +847,14 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.warnings?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium tracking-widest uppercase text-amber-600 dark:text-amber-400 mb-2">
+            <span className="mb-2 block text-xs font-medium uppercase tracking-widest text-warn">
               Warnings
             </span>
             <ul className="space-y-1">
               {meta.warnings.map((w) => (
                 <li
                   key={w}
-                  className="flex gap-2 text-xs text-amber-700 dark:text-amber-300 leading-normal"
+                  className="flex gap-2 text-xs leading-normal text-warn"
                 >
                   <Icon
                     name="AlertTriangle"
@@ -1082,13 +1080,13 @@ export function BigIdeaSection() {
         <div className="rounded-xl border border-rule bg-eo-card px-4 py-6 sm:px-6 sm:py-7">
           <div className="flex items-start gap-3 sm:gap-4">
             <div
-              className={`flex-shrink-0 w-8 h-8 rounded-full grid place-items-center mt-0.5 ${hasStaleBlueprintAttempt ? "bg-amber-500/10" : "bg-accent-tint"}`}
+              className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${hasStaleBlueprintAttempt ? "bg-warn-tint" : "bg-accent-tint"}`}
             >
               <Icon
                 name={hasStaleBlueprintAttempt ? "AlertTriangle" : "InfoCircle"}
                 size={16}
                 className={
-                  hasStaleBlueprintAttempt ? "text-amber-500" : "text-accent"
+                  hasStaleBlueprintAttempt ? "text-warn" : "text-accent"
                 }
               />
             </div>
@@ -1222,7 +1220,7 @@ function BigIdeaModal({
           role="dialog"
           aria-modal="true"
           aria-label="Big Idea"
-          className="relative h-dvh w-full overflow-y-auto bg-paper pb-6 hide-scrollbar sm:h-auto sm:max-h-[calc(100dvh-48px)] sm:max-w-225 sm:rounded-2xl sm:border sm:border-rule sm:pb-8 lg:max-h-[calc(100dvh-80px)]"
+          className="hide-scrollbar relative h-dvh w-full overflow-y-auto bg-paper pb-6 sm:h-auto sm:max-h-screen sm:max-w-4xl sm:rounded-2xl sm:border sm:border-rule sm:pb-8"
           onClick={(e) => e.stopPropagation()}
         >
           {/* sticky header — sticks inside the panel's own scroll container */}

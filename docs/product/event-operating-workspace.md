@@ -74,6 +74,107 @@ Event
 └── Activity
 ```
 
+The event workspace is the complete event-scoped application shell represented
+by this information architecture. **Workspace is not a top-level navigation
+item.** A page that only lists activatable, unavailable, or future tools is not
+an event workspace and must not remain an active destination.
+
+The term **service workspace** is valid and intentionally narrower. It is the
+contextual operating surface for one service record and is reached from Plan /
+Workstreams and Services, Delivery / Services, or an assigned item in My Work.
+It must not be presented as a second event-level workspace.
+
+### Canonical Frontend Navigation
+
+The authenticated planner application uses one event switcher and one
+event-scoped primary navigation:
+
+| Navigation item | Canonical route | Purpose |
+|---|---|---|
+| Overview | `/events/:eventId/overview` | Attention summary, readiness, deadlines, decisions, vendor responses, budget exposure, and recent activity |
+| My Work | `/events/:eventId/my-work` | Work assigned to the signed-in planner or team member |
+| Plan | `/events/:eventId/plan/:section` | Understanding, strategy, open items, services, risks, and dependencies |
+| Delivery | `/events/:eventId/delivery/:section` | Service delivery, schedule, vendors, and run of show |
+| Budget | `/events/:eventId/budget` | Allocations, quotes, commitments, invoices, payments, changes, and variance |
+| Files | `/events/:eventId/files` | Event and context-linked files |
+| People | `/events/:eventId/people` | Planning team, client contacts, vendor contacts, roles, access, and assignments |
+| Activity | `/events/:eventId/activity` | Chronological event history |
+
+`/events/:eventId` redirects to Overview. Plan and Delivery may use nested
+routes or tabs, but they must preserve the hierarchy and labels above. Mobile
+navigation may collapse the same items; it must not introduce a second sitemap.
+
+The canonical Plan sections are:
+
+```text
+/plan/understanding
+/plan/strategy
+/plan/open-items
+/plan/services
+/plan/risks
+/plan/dependencies
+```
+
+The canonical Delivery sections are:
+
+```text
+/delivery/services
+/delivery/schedule
+/delivery/vendors
+/delivery/run-of-show
+```
+
+Service records have one canonical contextual destination:
+
+```text
+/events/:eventId/services/:serviceId
+```
+
+That destination is the service workspace. Its Overview, Requirements, Tasks,
+Conversation, Vendors, Files, Costs, Approvals, and Activity sections are
+sub-navigation inside the service context, not additions to the event primary
+navigation.
+
+### Navigation and Terminology Rules
+
+1. Use **event workspace** only for the complete event-scoped shell, never for a
+   tool catalogue or a single page.
+2. Use **service workspace** only for the contextual surface of one service.
+3. Specialist tools do not receive top-level navigation. They render inside the
+   Plan, Delivery, Budget, or service context that owns their persisted output.
+4. Unavailable tools are not primary navigation. A future capability may be
+   described in product documentation but must not create a dead-end route.
+5. Overview answers "what needs attention next"; My Work answers "what is
+   assigned to me"; Plan answers "what are we deciding"; Delivery answers "what
+   are we executing".
+6. People owns planning-team membership, client contacts, vendor contacts,
+   access, roles, and assignments. These must not be split across Planning and
+   organization settings.
+7. A user must always be able to identify the current event, current section,
+   current record, and the next valid action.
+
+### Legacy Route Convergence
+
+Active routes that predate this information architecture must converge through
+redirects and incremental view moves:
+
+| Current route or label | Canonical destination |
+|---|---|
+| `/events/:eventId/planning` or "Event Brief" | `/events/:eventId/plan/understanding` |
+| `/events/:eventId/planning/services` or "Workstreams" | `/events/:eventId/plan/services` |
+| `/events/:eventId/planning/risks` | `/events/:eventId/plan/risks` |
+| `/events/:eventId/planning/graph` | `/events/:eventId/plan/dependencies` |
+| `/events/:eventId/planning/team` or "Team & Clients" | `/events/:eventId/people` |
+| `/events/:eventId/workspace/budget-builder` | `/events/:eventId/budget` |
+| `/events/:eventId/workspace/rfp-builder` | `/events/:eventId/delivery/vendors`, preserving the selected service |
+| `/events/:eventId/planning/services/:serviceId/workspace` | `/events/:eventId/services/:serviceId` |
+| `/events/:eventId/workspace` | Remove from navigation and redirect to Overview |
+| `/events/:eventId/workspace/:capability` | Redirect to the owning Plan, Delivery, Budget, or service context |
+| `/events/:eventId/coordination` | `/events/:eventId/delivery/services` until the Phase 5 coordination dashboard is complete |
+
+Compatibility redirects may remain while links, breadcrumbs, tests, and saved
+bookmarks migrate. New code must link only to canonical destinations.
+
 The event lifecycle is:
 
 ```text
@@ -168,6 +269,22 @@ application services. A callback or console log is not a valid tool handoff.
 - Budget exposure
 - Recent event activity
 
+Planner entry and flow:
+
+```text
+Events
+→ Event Overview
+→ Plan / Understanding
+→ Plan / Strategy and Open Items
+→ Plan / Workstreams and Services
+→ assign planning-team work
+→ request client decisions
+→ source vendors from a service
+→ compare and award vendor quotes
+→ manage Delivery and Budget
+→ execute, reconcile, and close the event
+```
+
 ### Team Member
 
 - Assigned work
@@ -175,6 +292,11 @@ application services. A callback or console log is not a valid tool handoff.
 - Due and overdue work
 - Blocked work
 - Decisions and approvals requiring action
+
+Planning-team members use the same authenticated event application as the
+planner. Their default event entry is My Work, and their access to Plan,
+Delivery, Budget, People, and individual service workspaces is permission and
+assignment scoped. They do not receive a separate generic team workspace.
 
 ### Client
 
@@ -185,6 +307,21 @@ application services. A callback or console log is not a valid tool handoff.
 - Shared documents
 - Contextual planner conversation
 
+Clients use the client portal, projected from the same event, decision,
+approval, conversation, file, and budget-change records. Their primary
+navigation is:
+
+```text
+Overview
+→ Decisions and Approvals
+→ Shared Files
+→ Conversation
+```
+
+Review links may deep-link into a specific decision, but successful access must
+retain a route back to the persistent client portal. Clients do not enter the
+planner's Plan, Delivery, or service administration views.
+
 ### Vendor
 
 - Assigned services
@@ -193,6 +330,40 @@ application services. A callback or console log is not a valid tool handoff.
 - Documents and invoices
 - Planner conversation
 - On-site status
+
+Vendors use the vendor portal, projected from the same service, invitation,
+proposal, deliverable, file, invoice, and conversation records. Their primary
+navigation is:
+
+```text
+Assigned Services
+→ Request or RFP
+→ Quote
+→ Requirements and Deliverables
+→ Files and Invoices
+→ Conversation and Delivery Status
+```
+
+Vendors never see the event's internal plan, other vendors' quotes, client
+decisions, or the full event budget.
+
+### Actor Handoffs
+
+Actor experiences are not separate workflows. They are permissioned views of
+one workflow:
+
+```text
+Planner defines and assigns work
+→ planning-team member executes or escalates it
+→ client responds to a requested decision or approval
+→ planner applies the decision to Plan, Delivery, or Budget
+→ vendor responds to a service request and delivers the awarded scope
+→ planner and team verify delivery and reconcile cost
+→ all mutations appear in the same event Activity history
+```
+
+No handoff may require copying a service, proposal, decision, task, file, or
+financial record into another "workspace".
 
 ## Procurement Flow
 
@@ -292,6 +463,31 @@ Clarification question
 - Approvals and commitments
 - Invoices and payments
 - Budget changes and variance
+
+### Immediate Navigation Convergence Gate
+
+This gate is required after Phase 4 and before further Phase 5 frontend
+expansion. It corrects navigation debt that should have been resolved when the
+Event Overview and service coordination surfaces were introduced.
+
+1. Replace the current primary navigation with the canonical event navigation.
+2. Introduce a real Event Overview as the default event route.
+3. Remove the event-level tool catalogue from navigation and add compatibility
+   redirects from its routes.
+4. Move Budget, RFP/vendor sourcing, People, risks, dependencies, and services
+   to their canonical locations without duplicating domain records.
+5. Preserve the service workspace as the single contextual service surface and
+   give it canonical breadcrumbs back to Plan and Delivery.
+6. Make planning-team members land on My Work and enforce assignment-scoped
+   navigation.
+7. Ensure client and vendor deep links return to their persistent portals.
+8. Add navigation tests for planner, team member, client, and vendor permission
+   boundaries.
+9. Verify desktop and mobile navigation with the required browser tooling.
+
+This is a route and information-architecture refactor, not a broad feature
+rewrite. Existing working views should be moved or linked into the canonical
+shell before obsolete routes are quarantined.
 
 ### Phase 5: Full Lifecycle
 

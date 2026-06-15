@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { Progress } from "@eventorch/ui/components/progress";
 import type { EventorchData, EventorchSectionId } from "./design-types";
 import { streamClass, toneClass } from "./design-utils";
 import { WorkstreamServicesModal } from "./workstream-services-modal";
@@ -111,10 +112,10 @@ export function OrchestrationRail({
   return (
     <aside
       aria-hidden={collapsed}
-      className={`hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-[calc(100dvh-106px)] xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10 ${collapsed ? "!overflow-hidden !p-0 !border-0 !min-w-0 xl:!overflow-y-hidden xl:!p-0 xl:!pb-0 xl:!border-l-0" : ""}`}
+      className={`hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-screen xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
     >
-      <div style={collapsed ? { minWidth: 391 } : undefined}>
-        {active === "brief" && selectedWorkstream ? (
+      <div>
+        {active === "plan" && selectedWorkstream ? (
           <section className="mb-7">
             <div className="flex items-center justify-between mb-3.5">
               <div>
@@ -135,7 +136,7 @@ export function OrchestrationRail({
                 workstreamServices.map((svc) => (
                   <Link
                     className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 hover:border-accent/40 hover:bg-accent-tint/30 transition-colors no-underline"
-                    href={`/events/${eventId}/planning/services?service=${svc.id}`}
+                    href={`/events/${eventId}/plan/services?service=${svc.id}`}
                     key={svc.id}
                   >
                     <span
@@ -205,14 +206,8 @@ export function OrchestrationRail({
         <section className="mb-7">
           {/* Summary card: dial + title + unscoped services */}
           <div className="grid grid-cols-[auto_1fr] gap-3.5 p-3.5 bg-eo-card border border-rule rounded-lg mb-3">
-            <div
-              className="relative grid place-items-center w-12 h-12 rounded-full flex-shrink-0 self-start"
-              style={{
-                background: `conic-gradient(var(--accent) ${planningProgress}%, var(--rule) 0)`,
-              }}
-            >
-              <span className="absolute inset-1 bg-eo-card rounded-full" />
-              <span className="relative z-[1] font-serif text-xs font-medium text-ink">
+            <div className="grid size-12 shrink-0 place-items-center self-start rounded-full border border-accent bg-accent-tint">
+              <span className="font-serif text-xs font-medium text-ink">
                 {planningProgress}
               </span>
             </div>
@@ -236,7 +231,7 @@ export function OrchestrationRail({
                     {unscopedNames.map((name) => (
                       <Link
                         key={name}
-                        href={`/events/${eventId}/planning/services`}
+                        href={`/events/${eventId}/plan/services`}
                         className="inline-flex items-center px-1.5 py-0.5 rounded bg-warn/8 border border-warn/20 text-xs text-warn hover:bg-warn/15 transition-colors no-underline leading-snug"
                       >
                         {name}
@@ -286,7 +281,7 @@ export function OrchestrationRail({
           </div>
         </section>
 
-        {active !== "brief" ? (
+        {active !== "plan" ? (
           <section className="mb-7">
             <MiniCalendar />
             <div className="mt-2 text-center text-xs text-ink-4 font-mono tabular-nums bg-eo-card border border-rule rounded-lg py-1.5">
@@ -297,7 +292,7 @@ export function OrchestrationRail({
           </section>
         ) : null}
 
-        {active !== "brief" ? (
+        {active !== "plan" ? (
           <section className="mb-7">
             <h2 className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-3.5">
               Workstreams
@@ -317,12 +312,10 @@ export function OrchestrationRail({
                         {ws.progress}%
                       </span>
                     </div>
-                    <div className="h-1 rounded-full overflow-hidden bg-rule">
-                      <span
-                        className={`block h-full rounded-full ${toneClass(ws.status)}`}
-                        style={{ width: `${ws.progress}%` }}
-                      />
-                    </div>
+                    <Progress
+                      className={`h-1 ${toneClass(ws.status)}`}
+                      value={ws.progress}
+                    />
                   </div>
                 ))
               ) : (
@@ -344,7 +337,7 @@ export function OrchestrationRail({
               {data.risks.slice(0, 5).map((risk) => (
                 <Link
                   key={risk.code}
-                  href={`/events/${eventId}/coordination`}
+                  href={`/events/${eventId}/plan/dependencies`}
                   className="group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 hover:border-risk/30 hover:bg-risk-tint/20 transition-colors no-underline"
                 >
                   <span

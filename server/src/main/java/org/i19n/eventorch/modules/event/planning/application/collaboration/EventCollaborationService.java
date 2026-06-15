@@ -30,6 +30,9 @@ public class EventCollaborationService {
     public static final String PROPOSAL = "PROPOSAL";
     public static final String PROVIDER_ASSIGNMENT = "PROVIDER_ASSIGNMENT";
     public static final String PROVIDER_INVITATION = "PROVIDER_INVITATION";
+    public static final String EVENT_BUDGET = "EVENT_BUDGET";
+    public static final String BUDGET_LINE = "BUDGET_LINE";
+    public static final String FINANCIAL_RECORD = "FINANCIAL_RECORD";
 
     private final ConversationPort conversationPort;
     private final WorkItemPort workItemPort;

@@ -39,13 +39,13 @@ export function PlanOpenItemsRail({
   return (
     <aside
       aria-hidden={collapsed}
-      className={`hide-scrollbar order-2 border-t border-rule bg-paper p-4 pb-8 sm:p-6 xl:sticky xl:top-24 xl:order-none xl:max-h-screen xl:overflow-y-auto xl:border-r xl:border-t-0 xl:p-7 xl:pb-10 ${
+      className={`hide-scrollbar order-2 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-24 xl:order-none xl:max-h-screen xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-r xl:border-t-0 xl:p-7 xl:pb-10 ${
         collapsed
-          ? "!overflow-hidden !p-0 !border-0 !min-w-0 xl:!overflow-y-hidden xl:!p-0 xl:!pb-0 xl:!border-r-0"
+          ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-r-0 xl:!p-0 xl:!pb-0"
           : ""
       }`}
     >
-      <div style={collapsed ? { minWidth: 391 } : undefined}>
+      <div>
         <section className="mb-5">
           <MiniCalendar />
           <div className="mt-2 rounded-lg border border-rule bg-eo-card py-1.5 text-center font-mono text-xs tabular-nums text-ink-4">

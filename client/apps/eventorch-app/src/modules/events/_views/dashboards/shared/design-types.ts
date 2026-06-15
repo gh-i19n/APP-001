@@ -2,13 +2,13 @@ import type { Schedule } from "../../planning/scheduling-engine";
 import type { TeamMemberRef } from "../../../types/corporate-planning";
 
 export type EventorchSectionId =
-  | "brief"
+  | "overview"
   | "my-work"
-  | "blueprint"
-  | "risks"
-  | "war-room"
-  | "team"
-  | "workspace"
+  | "plan"
+  | "delivery"
+  | "budget"
+  | "files"
+  | "people"
   | "activity";
 
 export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";

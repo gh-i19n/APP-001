@@ -9,5 +9,6 @@ public interface ServiceRequirementPort {
     Optional<ServiceRequirement> findServiceRequirementById(UUID id);
 
     ServiceRequirement saveServiceRequirement(ServiceRequirement serviceRequirement);
-}
 
+    void clearBudgetLineId(UUID budgetLineId);
+}

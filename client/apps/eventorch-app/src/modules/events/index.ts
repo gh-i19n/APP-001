@@ -5,6 +5,16 @@ export { CreateEventFormView } from "./_views/catalog/create-event-form";
 
 /* Planning views */
 export { GraphView } from "./_views/planning/graph-view";
+export {
+  PlanOpenItemsView,
+  PlanStrategyView,
+} from "./_views/navigation/plan-section-views";
+export { EventOverviewView } from "./_views/navigation/event-overview-view";
+export { EventFilesView } from "./_views/navigation/event-files-view";
+export {
+  DeliveryRunOfShowView,
+  DeliveryScheduleView,
+} from "./_views/navigation/delivery-section-views";
 
 /* Lifecycle dashboards */
 export {

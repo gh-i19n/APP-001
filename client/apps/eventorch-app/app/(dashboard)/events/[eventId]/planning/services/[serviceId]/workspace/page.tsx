@@ -1,5 +1,13 @@
-import { ServiceWorkspacePage } from "@/modules/events/_views/dashboards/shared/service-workspace-page";
+import { redirect } from "next/navigation";
 
-export default function Page() {
-  return <ServiceWorkspacePage />;
+export default async function Page({
+  params,
+}: {
+  readonly params: Promise<{
+    readonly eventId: string;
+    readonly serviceId: string;
+  }>;
+}) {
+  const { eventId, serviceId } = await params;
+  redirect(`/events/${eventId}/services/${serviceId}`);
 }

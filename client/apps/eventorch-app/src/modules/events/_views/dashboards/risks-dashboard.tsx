@@ -140,7 +140,7 @@ function MobileRiskCard({ risk }: { readonly risk: EventorchRisk }) {
 
 export function EventorchRisksDashboard() {
   return (
-    <DesignShell active="risks">
+    <DesignShell active="plan">
       {}
       {(data: EventorchData) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">

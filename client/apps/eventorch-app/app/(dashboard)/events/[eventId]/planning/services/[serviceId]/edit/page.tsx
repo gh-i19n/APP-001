@@ -1,12 +1,13 @@
-import { redirect } from 'next/navigation';
+import { redirect } from "next/navigation";
 
-export default function EditServicePage({
+export default async function EditServicePage({
   params,
 }: {
-  readonly params: {
+  readonly params: Promise<{
     readonly eventId: string;
     readonly serviceId: string;
-  };
+  }>;
 }) {
-  redirect(`/events/${params.eventId}/planning/services/${params.serviceId}`);
+  const { eventId, serviceId } = await params;
+  redirect(`/events/${eventId}/services/${serviceId}`);
 }

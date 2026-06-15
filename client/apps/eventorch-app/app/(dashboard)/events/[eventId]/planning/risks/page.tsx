@@ -1,5 +1,10 @@
-import { EventorchRisksDashboard } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function PlanningRisksPage() {
-  return <EventorchRisksDashboard />;
+export default async function PlanningRisksPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/plan/risks`);
 }

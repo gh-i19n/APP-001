@@ -106,24 +106,28 @@ export function BudgetLineRow({
         {formatCurrency(line.allocatedAmount, currency)}
       </span>
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-        <button
+        <Button
           aria-label={`Edit ${line.label}`}
-          className="flex size-7 items-center justify-center rounded-md text-ink-4 hover:bg-eo-card hover:text-ink"
+          className="size-7 text-ink-4 hover:bg-eo-card hover:text-ink"
           disabled={isPending}
+          size="icon"
           type="button"
+          variant="ghost"
           onClick={startEdit}
         >
           <Icon name="Pencil" size={12} />
-        </button>
-        <button
+        </Button>
+        <Button
           aria-label={`Remove ${line.label}`}
-          className="flex size-7 items-center justify-center rounded-md text-ink-4 hover:bg-danger/10 hover:text-danger"
+          className="size-7 text-ink-4 hover:bg-danger/10 hover:text-danger"
           disabled={isPending}
+          size="icon"
           type="button"
+          variant="ghost"
           onClick={() => onRemove(line.id)}
         >
           <Icon name="Trash2" size={12} />
-        </button>
+        </Button>
       </div>
     </div>
   );

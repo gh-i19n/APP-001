@@ -1,5 +1,166 @@
 # Current Loop Status
 
+**Current Loop**: Navigation convergence repair (continued)
+**Feature**: Canonical event routes and responsive navigation
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Re-read `CLAUDE.md`, required memory/state, and current worktree
+- [x] Identify root cause: flex body layout cannot collapse rails with min-w-96 children
+- [x] Restore CSS grid body layout with explicit column widths
+- [x] Replace Button toggle components with plain button elements
+- [x] Verify typecheck, lint, tests, redirects, and rendered navigation
+- [x] Run authenticated browser audits at 390x844, 1155x650, 1400x900
+- [x] Record outcome and changed files
+
+**Root Cause:**
+The DesignShell body used `flex flex-col xl:flex-row` with rail widths set to
+`xl:!w-0` when collapsed. CSS flex items default to `min-width: auto`, which
+prevents shrinking below the content's minimum size. The inner `xl:min-w-96`
+div in each rail forced a minimum width of 384px, making `w-0` ineffective.
+
+**Fix:**
+Restored the old CSS grid layout (`grid-cols-[391px_minmax(0,1fr)_391px]` →
+`grid-cols-[0px_minmax(0,1fr)_0px]` etc.) which forces grid column widths to
+exact pixel values regardless of child content min-width. Also replaced `Button`
+toggle components with plain `<button>` elements using the proven old styling.
+
+**Outcome:**
+- Plan page sidebar toggles collapse and expand correctly in both directions.
+- All canonical navigation items and Plan/Delivery sub-navigation intact.
+- No overflow at any tested viewport.
+- All unrelated financial-control and backend changes preserved.
+
+**Verification Notes:**
+- `pnpm --filter eventorch typecheck`: passed.
+- Targeted ESLint: passed (no errors).
+- Focused Vitest: 3 passed.
+- `git diff --check`: passed.
+- Browser audit at 390x844: no overflow, stacked rails correct.
+- Browser audit at 1155x650: no overflow, stacked rails correct.
+- Browser audit at 1400x900: 3-column grid, left/right rails toggle correctly.
+
+---
+
+**Current Loop**: Navigation convergence implementation
+**Feature**: Canonical event routes and actor navigation
+**Status**: In progress
+**Started**: 2026-06-15
+
+- [x] Read `CLAUDE.md`, required memory/state, and canonical roadmap
+- [x] Map current views to canonical routes and navigation state
+- [x] Implement event Overview and canonical event navigation
+- [x] Add Plan, Delivery, Budget, People, and service routes
+- [x] Add compatibility redirects and update internal links
+- [ ] Verify typecheck, lint, tests, routes, and rendered navigation
+- [ ] Record outcome and changed files
+
+**Implementation Notes:**
+- The primary event shell now exposes Overview, My Work, Plan, Delivery,
+  Budget, Files, People, and Activity.
+- Plan and Delivery use contextual sub-navigation instead of parallel top-level
+  route concepts.
+- Canonical pages reuse the current planning, services, risks, dependencies,
+  financial-control, people, activity, RFP, and service-workspace views.
+- Legacy planning, coordination, and event-level tool-catalogue routes redirect
+  to canonical destinations.
+- Event creation, event switching, service links, vendor sourcing links, and
+  service breadcrumbs now generate canonical URLs.
+- TypeScript typecheck passes.
+
+---
+
+**Current Loop**: Canonical navigation convergence
+**Feature**: Event workspace information architecture and actor flow
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read `CLAUDE.md`, required memory, and canonical product goal
+- [x] Confirm the event-level tool catalogue conflicts with canonical IA
+- [x] Map planner, team, client, and vendor entry points and handoffs
+- [x] Add explicit frontend route and redirect rules to the roadmap
+- [x] Verify documentation consistency and record the outcome
+
+**Outcome:**
+- The event workspace is now defined as the complete event shell, not a
+  top-level tool-catalogue route.
+- The service workspace remains the one valid contextual workspace for a
+  service shared across planning, delivery, vendors, tasks, costs, and history.
+- Canonical planner navigation is Overview, My Work, Plan, Delivery, Budget,
+  Files, People, and Activity.
+- Legacy planner routes have explicit canonical destinations and redirect
+  requirements.
+- Planner, planning-team, client, and vendor handoffs now have explicit
+  navigation and permission boundaries.
+- Navigation convergence is a required gate before Phase 5 frontend work.
+
+---
+
+**Current Loop**: V88 Flyway checksum recovery
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Confirm checksum mismatch and applied migration version
+- [x] Identify post-application edits to V88
+- [x] Restore V88 original definition
+- [x] Move follow-up constraints to V89
+- [x] Verify Flyway validation and application startup
+
+**Outcome:**
+- V88 again matches the applied checksum `2024591218`.
+- V89 applied successfully.
+- Spring Boot completed startup in 9.172 seconds on port 8080.
+- Verification server was stopped after startup confirmation.
+
+---
+
+**Current Loop**: Phase 4 Financial Control
+**Feature**: Financial ledger and closeout workflow
+**Status**: Complete
+**Started**: 2026-06-14
+**Updated**: 2026-06-14
+
+**Phase Gates:**
+- [x] Read `CLAUDE.md` and canonical product goal
+- [x] Consult required memory and state
+- [x] Inspect existing budget, proposal, approval, and activity foundations
+- [x] Introduce financial persistence through a new Flyway migration
+- [x] Refactor budget persistence behind application ports
+- [x] Implement financial-control application service and HTTP API
+- [x] Synchronize accepted vendor proposals into commitments
+- [x] Extend the planner Budget workspace
+- [x] Add principal workflow and permission-boundary tests
+- [x] Run backend, frontend, and diff verification
+- [x] Record final outcome and changed files
+
+**Architecture Notes:**
+- Controllers remain HTTP-only translators with one application-service call
+  per handler.
+- Application services depend on ports, not infrastructure repositories.
+- Frontend service calls remain behind `HttpAdapter`.
+- New UI composition must reuse `@eventorch/ui` and token-backed utilities.
+
+**Outcome:**
+- Phase 4 financial records persist estimates, quotes, commitments, invoices,
+  payments, and signed allocation changes.
+- Accepted vendor proposals automatically create one commitment and create a
+  linked allocation when needed.
+- Financial summaries expose allocation, commitment, invoice, payment,
+  outstanding, and variance totals.
+- Event activity records budget and financial mutations.
+- Planner Budget workspace can enter and inspect financial records.
+
+**Verification Notes:**
+- Backend production compilation passed.
+- Eventorch typecheck and targeted ESLint passed.
+- `git diff --check` passed.
+- Full frontend tests remain red only on 8 known stale Open Items assertions.
+- Backend tests remain blocked by unrelated stale test compilation.
+- Browser verification was unavailable because the Chrome DevTools browser
+  tool is not installed in this environment.
+
+---
+
 **Current Loop**: Architecture Compliance Fixes
 **Feature**: Audit Finding Remediation
 **Status**: Complete

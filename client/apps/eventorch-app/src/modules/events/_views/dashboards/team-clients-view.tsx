@@ -17,7 +17,7 @@ export function EventTeamAndClientsView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
 
   return (
-    <DesignShell active="team" useRail={false}>
+    <DesignShell active="people" useRail={false}>
       {() => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">

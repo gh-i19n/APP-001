@@ -40,7 +40,7 @@ export function PlanningServiceCard({
   eventId,
   service,
 }: PlanningServiceCardProperties) {
-  const serviceHref = `/events/${eventId}/planning/services/${service.id}`;
+  const serviceHref = `/events/${eventId}/services/${service.id}`;
   const hasRisk =
     service.riskIfMissing !== null && service.riskIfMissing.length > 0;
   const ownerRole = service.owner?.ownerRole ?? service.suggestedOwnerRole;
