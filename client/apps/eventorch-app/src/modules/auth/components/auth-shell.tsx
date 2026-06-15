@@ -47,7 +47,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                 { value: "03", label: "Operate" },
               ].map((item) => (
                 <span key={item.label}>
-                  <span className="block font-serif text-3xl leading-none text-auth-panel-ink">
+                  <span className="block text-3xl leading-none text-auth-panel-ink">
                     {item.value}
                   </span>
                   <span className="block text-xs uppercase tracking-widest text-auth-panel-muted mt-2">
@@ -59,7 +59,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="relative z-[1]">
-            <p className="font-serif text-lg leading-relaxed text-auth-panel-muted max-w-md m-0">
+            <p className="text-lg leading-relaxed text-auth-panel-muted max-w-md m-0">
               Coordinate services, dependencies, risks, and readiness from a
               workspace shaped for repeated planning work.
             </p>

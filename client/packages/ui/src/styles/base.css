@@ -61,7 +61,7 @@ html {
     /*}*/
     h1,
     h2 {
-        font-family: var(--font-family-serif);
+        font-family: var(--font-family-serif), serif;
         font-weight: 400;
     }
 

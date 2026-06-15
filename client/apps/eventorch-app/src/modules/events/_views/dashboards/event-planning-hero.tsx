@@ -146,7 +146,7 @@ export function EventPlanningHero({ data, onEdit }: EventPlanningHeroProps) {
             {event.name}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="font-serif text-lg italic text-accent">
+            <span className="text-lg italic text-accent">
               {event.classification}
             </span>
             <span className="hidden size-1 rounded-full bg-ink-5 sm:block" />
@@ -166,8 +166,8 @@ export function EventPlanningHero({ data, onEdit }: EventPlanningHeroProps) {
             <div
               className={
                 event.isDatePast
-                  ? "font-serif text-2xl font-medium text-danger"
-                  : "font-serif text-2xl font-medium text-ink"
+                  ? "text-2xl font-medium text-danger"
+                  : "text-2xl font-medium text-ink"
               }
             >
               {countdown}

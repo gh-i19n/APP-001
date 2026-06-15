@@ -176,7 +176,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
       </div>
 
       {!hasItems && !editing ? (
-        <p className="font-serif text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
+        <p className="text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
           No objectives are present in the current plan.
         </p>
       ) : (

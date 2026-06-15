@@ -246,7 +246,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                               </h3>
                             </div>
                             {request.quote.amount != null ? (
-                              <span className="font-serif text-lg font-semibold text-ink">
+                              <span className="text-lg font-semibold text-ink">
                                 {formatCurrency(
                                   request.quote.amount,
                                   request.quote.currency,

@@ -218,7 +218,7 @@ export function EditWorkstreamDialog({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent className="bg-paper border-rule sm:max-w-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-ink font-serif text-2xl font-medium leading-tight">
+            <AlertDialogTitle className="text-ink text-2xl font-medium leading-tight">
               Remove &ldquo;{initialValues.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-ink-3 text-sm leading-relaxed">

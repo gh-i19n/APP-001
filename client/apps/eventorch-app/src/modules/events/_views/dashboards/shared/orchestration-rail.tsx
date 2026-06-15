@@ -27,9 +27,7 @@ function MiniCalendar() {
         <div className="text-xs uppercase tracking-widest font-semibold">
           {month}
         </div>
-        <div className="font-serif text-3xl font-medium leading-none mt-1">
-          {day}
-        </div>
+        <div className="text-3xl font-medium leading-none mt-1">{day}</div>
       </div>
       <div className="py-2 text-center">
         <div className="text-xs text-ink-4 font-medium">{dayName}</div>
@@ -112,7 +110,7 @@ export function OrchestrationRail({
   return (
     <aside
       aria-hidden={collapsed}
-      className={`hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-screen xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
+      className={`hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-[calc(100vh-7rem)] xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
     >
       <div>
         {active === "plan" && selectedWorkstream ? (
@@ -207,7 +205,7 @@ export function OrchestrationRail({
           {/* Summary card: dial + title + unscoped services */}
           <div className="grid grid-cols-[auto_1fr] gap-3.5 p-3.5 bg-eo-card border border-rule rounded-lg mb-3">
             <div className="grid size-12 shrink-0 place-items-center self-start rounded-full border border-accent bg-accent-tint">
-              <span className="font-serif text-xs font-medium text-ink">
+              <span className="text-xs font-medium text-ink">
                 {planningProgress}
               </span>
             </div>

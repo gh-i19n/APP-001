@@ -35,12 +35,10 @@ export function EventNavigationCard({
             <Icon name={icon} size={16} />
           </span>
           {value ? (
-            <span className="font-serif text-2xl font-semibold text-ink">
-              {value}
-            </span>
+            <span className="text-2xl font-semibold text-ink">{value}</span>
           ) : null}
         </div>
-        <CardTitle className="font-serif text-lg text-ink">{title}</CardTitle>
+        <CardTitle className="text-lg text-ink">{title}</CardTitle>
         <CardDescription className="leading-relaxed text-ink-4">
           {description}
         </CardDescription>

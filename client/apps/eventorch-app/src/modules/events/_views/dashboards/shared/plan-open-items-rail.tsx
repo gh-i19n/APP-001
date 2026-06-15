@@ -16,9 +16,7 @@ function MiniCalendar() {
         <div className="text-xs font-semibold uppercase tracking-widest">
           {month}
         </div>
-        <div className="mt-1 font-serif text-4xl font-medium leading-none">
-          {day}
-        </div>
+        <div className="mt-1 text-4xl font-medium leading-none">{day}</div>
       </div>
       <div className="py-2 text-center">
         <div className="text-xs font-medium text-ink-4">{dayName}</div>
@@ -39,7 +37,7 @@ export function PlanOpenItemsRail({
   return (
     <aside
       aria-hidden={collapsed}
-      className={`hide-scrollbar order-2 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-24 xl:order-none xl:max-h-screen xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-r xl:border-t-0 xl:p-7 xl:pb-10 ${
+      className={`hide-scrollbar order-2 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-[calc(100vh-7rem)] xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-r xl:border-t-0 xl:p-7 xl:pb-10 ${
         collapsed
           ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-r-0 xl:!p-0 xl:!pb-0"
           : ""

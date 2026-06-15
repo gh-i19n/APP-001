@@ -175,7 +175,7 @@ export function DesignShell({
             <span className="grid size-8 place-items-center rounded-lg bg-ink font-serif text-base italic text-paper shadow-sm sm:size-7 sm:rounded-md">
               e
             </span>
-            <span className="hidden font-serif text-lg font-medium italic tracking-tight text-ink sm:inline">
+            <span className="hidden text-lg font-medium italic tracking-tight text-ink sm:inline">
               Event
               <span className="not-italic font-normal text-accent">orch</span>
             </span>
@@ -526,7 +526,7 @@ export function DesignShell({
         ) : null}
       </div>
       <div
-        className={`grid bg-paper max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 transition-[grid-template-columns] duration-300 ease-out ${
+        className={`grid bg-paper xl:min-h-[calc(100vh+7rem)] max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 transition-[grid-template-columns] duration-300 ease-out ${
           hasLeftRail
             ? leftRailOpen && rightRailOpen
               ? "grid-cols-[391px_minmax(0,1fr)_391px]"
@@ -565,7 +565,7 @@ export function DesignShell({
           ) : (
             <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
               <div className="rounded-lg border border-rule bg-eo-card p-4">
-                <h3 className="m-0 mb-2 font-serif text-base font-medium text-ink">
+                <h3 className="m-0 mb-2 text-base font-medium text-ink">
                   {isFetching
                     ? "Loading event snapshot"
                     : "No planning snapshot available"}

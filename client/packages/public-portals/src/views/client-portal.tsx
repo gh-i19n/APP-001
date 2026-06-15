@@ -258,7 +258,7 @@ export function ClientPortal({ token }: { readonly token: string }) {
                     name="ClipboardList"
                     size={28}
                   />
-                  <h3 className="font-serif text-lg font-semibold text-ink">
+                  <h3 className="text-lg font-semibold text-ink">
                     No active review loops
                   </h3>
                   <p className="mt-1 text-sm text-ink-4">
@@ -281,7 +281,7 @@ export function ClientPortal({ token }: { readonly token: string }) {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <h3 className="font-serif text-xl font-semibold text-ink">
+                            <h3 className="text-xl font-semibold text-ink">
                               {review.title}
                             </h3>
                             <p className="mt-2 text-sm text-ink-4">

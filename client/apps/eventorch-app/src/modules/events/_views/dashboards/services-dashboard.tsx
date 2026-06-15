@@ -1161,7 +1161,7 @@ function ServiceTimeline({ data }: { readonly data: EventorchData }) {
         granularity="week"
         emptyState={
           <>
-            <h3 className="font-serif text-base font-medium text-ink m-0 mb-2">
+            <h3 className="text-base font-medium text-ink m-0 mb-2">
               {emptyTitle}
             </h3>
             <p className="text-ink-4 text-sm leading-snug m-0">{emptyBody}</p>

@@ -299,7 +299,7 @@ export function BriefUnderstandingDocument({
       >
         {chapters.map((chapter, chapterIndex) => (
           <AccordionItem key={chapter.title} value={`chapter-${chapterIndex}`}>
-            <AccordionTrigger className="font-serif text-lg text-ink hover:no-underline">
+            <AccordionTrigger className="text-lg text-ink hover:no-underline">
               {chapter.title}
             </AccordionTrigger>
             <AccordionContent>
@@ -317,7 +317,7 @@ export function BriefUnderstandingDocument({
                   >
                     <div className="mb-4 flex items-center gap-2">
                       <AiGeneratedMarker iconOnly />
-                      <h3 className="m-0 font-serif text-lg font-medium text-ink">
+                      <h3 className="m-0 text-lg font-medium text-ink">
                         {section.title}
                       </h3>
                     </div>

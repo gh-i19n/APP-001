@@ -169,7 +169,7 @@ export function ClarificationQuestionsPanel({
     <section className="space-y-3">
       {showSectionIntro ? (
         <div>
-          <h3 className="m-0 font-serif text-2xl font-medium text-ink">
+          <h3 className="m-0 text-2xl font-medium text-ink">
             Clarification questions
           </h3>
           <p className="m-0 mt-1 text-sm leading-relaxed text-ink-4">

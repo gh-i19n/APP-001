@@ -1,4 +1,31 @@
-# Current Work: Canonical Event Operating Workspace Strategy
+# Current Work: Planning Readiness Strategy Review
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Planning-to-coordination handover
+
+## Status
+
+Strategy defined; implementation not started.
+
+## Outcome
+
+- Identified the hardcoded open-items readiness defect.
+- Identified the mismatch between visual checklist progress and approval-gate
+  semantics.
+- Defined an evidence-based readiness direction centered on controllable
+  services and workstreams rather than closure of every clarification.
+- Recommended blocker/warning severity, affected-record details, and direct
+  resolution links.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+
+---
+
+# Previous Work: Canonical Event Operating Workspace Strategy
 
 **Author**: Codex
 **Date**: 2026-06-14

@@ -1,5 +1,24 @@
 # Current Feature Context
 
+## 2026-06-15 — Planning Readiness Strategy Review
+
+**Status**: Strategy defined; implementation not started
+
+- Confirmed the current readiness checklist is not truthful:
+  `OPEN_ITEMS_RESOLVED` is hardcoded to `true`, and `PlanReadinessEvaluator`
+  does not receive planning issues.
+- Confirmed the sidebar percentage and approval gate use different semantics:
+  `PLANNER_APPROVED` is counted in visual progress but excluded from
+  `canApprove`.
+- Recommended replacing the flat definition-of-done list with an
+  evidence-backed coordination handover checklist grouped by plan intent,
+  service scope, accountability, dependency/schedule control, risk control,
+  and commercial/approval baseline.
+- Recommended separating blocking checks from advisory warnings and making
+  every failed check identify affected records and link to its resolution
+  surface.
+- No production code was changed in this review.
+
 ## 2026-06-15 — Navigation Convergence Repair (Continued)
 
 **Status**: Complete

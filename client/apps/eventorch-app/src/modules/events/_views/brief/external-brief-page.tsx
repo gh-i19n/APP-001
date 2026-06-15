@@ -149,32 +149,26 @@ export function ExternalBriefPage() {
               </em>
               .
             </h1>
-            <p className="mt-6 max-w-xl font-serif text-xl leading-normal text-ink-3">
+            <p className="mt-6 max-w-xl text-xl leading-normal text-ink-3">
               Upload or paste the client brief. Eventorch creates the event,
               extracts planning facts, classifies the event, normalizes the
               brief, and opens a reviewable Understanding of the Brief.
             </p>
             <div className="grid grid-cols-3 gap-4 py-5 border-t border-b border-rule mt-9">
               <span>
-                <span className="block font-serif text-2xl leading-none text-ink">
-                  01
-                </span>
+                <span className="block text-2xl leading-none text-ink">01</span>
                 <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
                   Capture
                 </span>
               </span>
               <span>
-                <span className="block font-serif text-2xl leading-none text-ink">
-                  02
-                </span>
+                <span className="block text-2xl leading-none text-ink">02</span>
                 <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
                   Extract
                 </span>
               </span>
               <span>
-                <span className="block font-serif text-2xl leading-none text-ink">
-                  03
-                </span>
+                <span className="block text-2xl leading-none text-ink">03</span>
                 <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
                   Understand
                 </span>
@@ -252,7 +246,7 @@ export function ExternalBriefPage() {
                     htmlFor="brief-file-input"
                   >
                     <Icon name="UploadCloud" size={26} />
-                    <strong className="block font-serif text-lg font-medium text-ink mt-3">
+                    <strong className="block text-lg font-medium text-ink mt-3">
                       Choose a brief document
                     </strong>
                     <span className="block text-ink-4 text-xs mt-1.5">

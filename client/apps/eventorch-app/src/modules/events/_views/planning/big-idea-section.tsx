@@ -413,7 +413,7 @@ function ExecutiveSummaryCard({
         <div className="mt-5 mb-1 text-xs font-medium tracking-widest uppercase text-inverse-muted">
           The Big Idea
         </div>
-        <p className="m-0 text-balance font-serif text-lg leading-snug text-inverse-ink sm:text-xl sm:leading-snug">
+        <p className="m-0 text-balance text-lg leading-snug text-inverse-ink sm:text-xl sm:leading-snug">
           {bigIdea.bigIdea}
         </p>
       </div>
@@ -423,7 +423,7 @@ function ExecutiveSummaryCard({
         <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8">
           <div className="min-w-0">
             <SectionLabel>Theme</SectionLabel>
-            <div className="break-words font-serif text-xl font-medium leading-tight tracking-tight text-ink sm:text-2xl">
+            <div className="break-words text-xl font-medium leading-tight tracking-tight text-ink sm:text-2xl">
               {bigIdea.theme}
             </div>
             <div className="text-xs text-accent mt-1 font-medium italic">
@@ -1352,7 +1352,7 @@ export function BigIdeaSidebarCard() {
           </div>
         ) : bigIdea && hasBlueprintContent ? (
           <div className="px-4 py-3.5">
-            <p className="font-serif text-sm leading-snug text-inverse-ink mb-3 line-clamp-3">
+            <p className="text-sm leading-snug text-inverse-ink mb-3 line-clamp-3">
               {bigIdea.bigIdea}
             </p>
             <button

@@ -293,7 +293,7 @@ export default function PlanningIssueReviewPage() {
                 <div className="text-xs font-semibold tracking-widest uppercase text-ink-3 mb-4">
                   Planning Question &nbsp;·&nbsp; {data.eventName}
                 </div>
-                <p className="font-serif text-xl font-bold text-white leading-snug m-0">
+                <p className="text-xl font-bold text-white leading-snug m-0">
                   {data.question}
                 </p>
               </div>

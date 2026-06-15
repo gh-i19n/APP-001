@@ -187,7 +187,7 @@ export function AudienceEditor({ planId, eventId }: AudienceEditorProps) {
       ) : hasContent ? (
         <div className="space-y-3">
           {currentProfile && (
-            <p className="font-serif text-sm leading-relaxed text-ink-2 max-w-2xl">
+            <p className="text-sm leading-relaxed text-ink-2 max-w-2xl">
               {currentProfile}
             </p>
           )}
@@ -205,7 +205,7 @@ export function AudienceEditor({ planId, eventId }: AudienceEditorProps) {
           )}
         </div>
       ) : (
-        <p className="font-serif text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
+        <p className="text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
           No audience profile has been defined for this event.
         </p>
       )}
