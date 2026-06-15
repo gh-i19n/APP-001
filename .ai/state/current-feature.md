@@ -2,22 +2,25 @@
 
 ## 2026-06-15 — Planning Readiness Strategy Review
 
-**Status**: Strategy defined; implementation not started
+**Status**: In progress
 
-- Confirmed the current readiness checklist is not truthful:
-  `OPEN_ITEMS_RESOLVED` is hardcoded to `true`, and `PlanReadinessEvaluator`
-  does not receive planning issues.
-- Confirmed the sidebar percentage and approval gate use different semantics:
-  `PLANNER_APPROVED` is counted in visual progress but excluded from
-  `canApprove`.
-- Recommended replacing the flat definition-of-done list with an
-  evidence-backed coordination handover checklist grouped by plan intent,
-  service scope, accountability, dependency/schedule control, risk control,
-  and commercial/approval baseline.
-- Recommended separating blocking checks from advisory warnings and making
-  every failed check identify affected records and link to its resolution
-  surface.
-- No production code was changed in this review.
+- Compliance repair completed for the readiness slice:
+  `PlanningDashboardSnapshotService` now depends on a dedicated application
+  read port, with repository loading isolated in an infrastructure adapter.
+- Removed the remaining arbitrary Tailwind max-height value from the touched
+  orchestration rail.
+- Preserved the replaced generation-time readiness test under quarantine at
+  its repository-relative path.
+- Browser verification was explicitly excluded by the user for this repair.
+- Replaced the flat readiness model with grouped Coordination Handover checks
+  in the backend evaluator and dashboard snapshot contract.
+- Snapshot loading now pulls the evidence needed for foundation, service scope,
+  accountability, operational control, risk/decision, and commercial checks.
+- The sidebar now renders grouped readiness checks and labels instead of the
+  old flat checklist semantics.
+- Backend compile passed; frontend typecheck and the new sidebar test passed.
+- Full backend test execution is currently blocked by unrelated stale test
+  import errors elsewhere in `server/src/test/java`.
 
 ## 2026-06-15 — Navigation Convergence Repair (Continued)
 

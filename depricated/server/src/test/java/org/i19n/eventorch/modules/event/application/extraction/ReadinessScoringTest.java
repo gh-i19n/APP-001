@@ -15,8 +15,6 @@ class ReadinessScoringTest {
 
     @Test
     void readinessStartsAtZeroAtGeneration() {
-        // A freshly generated plan has nothing scoped; live readiness is derived from
-        // service progress at read time, not a generation-time fact-counting heuristic.
         var scores = service.buildReadinessScores(
             normalization("Leadership Summit", List.of("2026-06-15"), 300, "Drive alignment"));
         assertThat(scores.planning().score()).isZero();

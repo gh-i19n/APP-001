@@ -1,66 +1,73 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
+import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
+import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
+import org.i19n.eventorch.modules.event.planning.application.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningBrief;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetLineRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningBriefRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventBudgetRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkstreamRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Verifies that {@link CorporatePlanGenerationService#approvePlan(UUID)} hard-gates approval on the
- * readiness checklist: a PLANNING_READY plan that fails any checklist item must be rejected, while a
- * fully-ready plan must flip to PLANNING_APPROVED. Fixtures are seeded directly through repositories
- * so the readiness conditions are fully deterministic.
- */
 @SpringBootTest
 class ApprovePlanGateTest {
 
     @Autowired private CorporatePlanGenerationService service;
     @Autowired private CorporateEventPlanRepository planRepository;
-    @Autowired private PlanningBriefRepository briefRepository;
+    @Autowired private EventRepository eventRepository;
+    @Autowired private BriefUnderstandingRepository understandingRepository;
     @Autowired private WorkstreamRepository workstreamRepository;
     @Autowired private ServiceRequirementRepository serviceRequirementRepository;
+    @Autowired private EventBudgetRepository eventBudgetRepository;
+    @Autowired private BudgetLineRepository budgetLineRepository;
+    @Autowired private PlanObjectiveRepository objectiveRepository;
 
     @Test
     void rejectsApprovalWhenChecklistIncomplete() {
-        // PLANNING_READY plan with a HIGH-priority service still unscoped (REQUIRED) and 0% progress.
-        CorporateEventPlan plan = seedPlan();
-        seedWorkstream(plan.getId(), "WS-01");
-        seedService(plan.getId(), "WS-01", Priority.HIGH, ServiceRequirementStatus.REQUIRED);
+        CorporateEventPlan plan = seedPlan(ServiceRequirementStatus.SCOPED);
 
         assertThatThrownBy(() -> service.approvePlan(plan.getId()))
             .isInstanceOf(PlanNotReadyForApprovalException.class);
 
         CorporateEventPlan reloaded = planRepository.findById(plan.getId()).orElseThrow();
-        assertThat(reloaded.getStatus()).isNotEqualTo(EventPlanStatus.PLANNING_APPROVED);
         assertThat(reloaded.getStatus()).isEqualTo(EventPlanStatus.PLANNING_READY);
         assertThat(reloaded.getApprovedAt()).isNull();
     }
 
     @Test
     void approvesWhenChecklistComplete() {
-        // All critical services CONFIRMED (scoped+, progress 100%), no dependencies or risks to fail.
-        CorporateEventPlan plan = seedPlan();
-        seedWorkstream(plan.getId(), "WS-01");
-        seedService(plan.getId(), "WS-01", Priority.CRITICAL, ServiceRequirementStatus.CONFIRMED);
+        CorporateEventPlan plan = seedPlan(ServiceRequirementStatus.READY_FOR_COORDINATION);
 
         CorporateEventPlan result = service.approvePlan(plan.getId());
 
@@ -71,56 +78,101 @@ class ApprovePlanGateTest {
         assertThat(reloaded.getStatus()).isEqualTo(EventPlanStatus.PLANNING_APPROVED);
     }
 
-    private CorporateEventPlan seedPlan() {
-        PlanningBrief brief = new PlanningBrief();
-        brief.setOrganizationId(UUID.randomUUID());
-        brief.setSourceType("TEXT");
-        brief.setRawText("Seed brief");
-        brief.setStatus(EventPlanStatus.PLANNING_READY);
-        brief.setCreatedBy(UUID.randomUUID());
-        brief.setCreatedAt(Instant.now());
-        brief.setUpdatedAt(Instant.now());
-        brief = briefRepository.save(brief);
+    private CorporateEventPlan seedPlan(ServiceRequirementStatus serviceStatus) {
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+        UUID budgetLineId = UUID.randomUUID();
+        UUID workstreamId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Gate Test Summit");
+        event.setSlug("gate-test-summit");
+        event.setEventCode("EVT-001");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setVenueName("Grand Hall");
+        event.setStartDate(LocalDate.of(2026, 6, 15));
+        event.setEndDate(LocalDate.of(2026, 6, 16));
+        eventRepository.save(event);
+
+        EventBudget budget = new EventBudget();
+        budget.setId(budgetId);
+        budget.setEventId(eventId);
+        budget.setTotalAmount(BigDecimal.valueOf(50_000));
+        budget.setCurrency("GBP");
+        eventBudgetRepository.save(budget);
+
+        BudgetLine budgetLine = new BudgetLine();
+        budgetLine.setId(budgetLineId);
+        budgetLine.setEventBudgetId(budgetId);
+        budgetLine.setLabel("Core services");
+        budgetLine.setAllocatedAmount(BigDecimal.valueOf(25_000));
+        budgetLineRepository.save(budgetLine);
 
         CorporateEventPlan plan = new CorporateEventPlan();
-        plan.setBriefId(brief.getId());
+        plan.setId(planId);
+        plan.setEventId(eventId);
         plan.setEventName("Gate Test Summit");
+        plan.setEventSummary("Ready for coordination");
         plan.setCategory("CORPORATE_EVENT");
         plan.setStatus(EventPlanStatus.PLANNING_READY);
-        // PLAN_GENERATED checks getPlan(planId) != null, which deserializes generatedPlanJson.
-        plan.setGeneratedPlanJson("{\"eventSummary\":\"Gate Test Summit\"}");
+        plan.setBigIdeaJson("{\"status\":\"APPROVED\"}");
         plan.setCreatedBy(UUID.randomUUID());
-        plan.setCreatedAt(Instant.now());
-        plan.setUpdatedAt(Instant.now());
-        return planRepository.save(plan);
-    }
+        planRepository.save(plan);
 
-    private void seedWorkstream(UUID planId, String code) {
-        Workstream w = new Workstream();
-        w.setPlanId(planId);
-        w.setWorkstreamCode(code);
-        w.setName("Workstream " + code);
-        w.setPriority(Priority.HIGH);
-        w.setCreatedAt(Instant.now());
-        w.setUpdatedAt(Instant.now());
-        workstreamRepository.save(w);
-    }
+        BriefUnderstanding understanding = new BriefUnderstanding();
+        understanding.setId(UUID.randomUUID());
+        understanding.setPlanId(planId);
+        understanding.setEventId(eventId);
+        understanding.setCurrentDocumentId(UUID.randomUUID());
+        understanding.setStatus(BriefUnderstandingStatus.CONFIRMED);
+        understanding.setLatestVersionNumber(1);
+        try {
+            understanding.setDraftJson(
+                JsonMapper.builder().build().writeValueAsString(CorporateEventNormalization.empty())
+            );
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to seed the brief understanding fixture.", exception);
+        }
+        understanding.setCreatedBy(UUID.randomUUID());
+        understandingRepository.saveUnderstanding(understanding);
 
-    private void seedService(
-        UUID planId, String workstreamCode, Priority priority, ServiceRequirementStatus status
-    ) {
-        ServiceRequirement sr = new ServiceRequirement();
-        sr.setPlanId(planId);
-        sr.setServiceName("Service for " + workstreamCode);
-        sr.setServiceCode("svc-" + workstreamCode.toLowerCase());
-        sr.setCategory("CORE");
-        sr.setStatus(status);
-        sr.setPriority(priority);
-        sr.setRequiredPhase(PhaseScope.PLANNING);
-        sr.setTiming(ServiceTiming.PRE_EVENT);
-        sr.setWorkstreamId(workstreamCode);
-        sr.setCreatedAt(Instant.now());
-        sr.setUpdatedAt(Instant.now());
-        serviceRequirementRepository.save(sr);
+        PlanObjective objective = new PlanObjective();
+        objective.setId(UUID.randomUUID());
+        objective.setPlanId(planId);
+        objective.setSortOrder(1);
+        objective.setText("Deliver a controlled handover");
+        objectiveRepository.save(objective);
+
+        Workstream workstream = new Workstream();
+        workstream.setId(workstreamId);
+        workstream.setPlanId(planId);
+        workstream.setName("Workstream Operations");
+        workstream.setWorkstreamCode("WS-1");
+        workstream.setPriority(Priority.CRITICAL);
+        workstream.setLeadTeamMemberId(UUID.randomUUID());
+        workstreamRepository.save(workstream);
+
+        ServiceRequirement serviceRequirement = new ServiceRequirement();
+        serviceRequirement.setId(UUID.randomUUID());
+        serviceRequirement.setPlanId(planId);
+        serviceRequirement.setServiceName("Service Operations");
+        serviceRequirement.setServiceCode("svc-operations");
+        serviceRequirement.setCategory("CORE");
+        serviceRequirement.setStatus(serviceStatus);
+        serviceRequirement.setLifecycleStatus(ServiceRequirementLifecycle.IDENTIFIED);
+        serviceRequirement.setRequiredPhase(PhaseScope.PLANNING);
+        serviceRequirement.setPriority(Priority.CRITICAL);
+        serviceRequirement.setTiming(ServiceTiming.PRE_EVENT);
+        serviceRequirement.setWorkstreamId("WS-1");
+        serviceRequirement.setAssignedTeamMemberId(UUID.randomUUID());
+        serviceRequirement.setBudgetLineId(budgetLineId);
+        serviceRequirement.setRequirementsJson("[\"Setup\"]");
+        serviceRequirement.setDeliverablesJson("[\"Run sheet\"]");
+        serviceRequirement.setAcceptanceCriteriaJson("[\"Signed off\"]");
+        serviceRequirementRepository.save(serviceRequirement);
+
+        return plan;
     }
 }

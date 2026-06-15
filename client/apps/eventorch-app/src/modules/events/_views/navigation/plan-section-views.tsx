@@ -7,7 +7,7 @@ import { ClarificationQuestionsPanel } from "../planning/clarification-questions
 
 export function PlanStrategyView() {
   return (
-    <DesignShell active="plan" useRail={false}>
+    <DesignShell active="plan">
       <section className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           Plan
@@ -33,7 +33,7 @@ export function PlanOpenItemsView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
 
   return (
-    <DesignShell active="plan" useRail={false}>
+    <DesignShell active="plan">
       <section className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           Plan

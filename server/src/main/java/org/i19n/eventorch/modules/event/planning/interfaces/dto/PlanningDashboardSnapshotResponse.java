@@ -21,6 +21,7 @@ import java.util.UUID;
 public record PlanningDashboardSnapshotResponse(
     PlanOverview overview,
     Readiness readiness,
+    CoordinationHandover coordinationHandover,
     DefinitionOfDone definitionOfDone,
     List<WorkstreamNode> workstreams,
     PlanningServiceGraph serviceGraph,
@@ -79,6 +80,49 @@ public record PlanningDashboardSnapshotResponse(
         boolean canApprove,
         List<DefinitionOfDoneItem> items
     ) {}
+
+    public record CoordinationHandover(
+        ReadinessOutcome outcome,
+        int coveragePercent,
+        int blockerCount,
+        int warningCount,
+        boolean canApprove,
+        List<ReadinessGroup> groups
+    ) {}
+
+    public record ReadinessGroup(
+        String code,
+        String label,
+        List<ReadinessCheck> checks
+    ) {}
+
+    public record ReadinessCheck(
+        String code,
+        String group,
+        String label,
+        String detail,
+        ReadinessSeverity severity,
+        boolean complete,
+        List<ReadinessReference> references,
+        String route
+    ) {}
+
+    public record ReadinessReference(
+        String type,
+        UUID id,
+        String label
+    ) {}
+
+    public enum ReadinessSeverity {
+        BLOCKER,
+        WARNING
+    }
+
+    public enum ReadinessOutcome {
+        NOT_READY,
+        READY_WITH_GAPS,
+        READY_FOR_COORDINATION
+    }
 
     public record DefinitionOfDoneItem(
         String code,

@@ -1,4 +1,4 @@
-# Current Work: Planning Readiness Strategy Review
+# Current Work: Planning Readiness Implementation
 
 **Author**: Codex
 **Date**: 2026-06-15
@@ -6,17 +6,27 @@
 
 ## Status
 
-Strategy defined; implementation not started.
+In progress.
 
 ## Outcome
 
-- Identified the hardcoded open-items readiness defect.
-- Identified the mismatch between visual checklist progress and approval-gate
-  semantics.
-- Defined an evidence-based readiness direction centered on controllable
-  services and workstreams rather than closure of every clarification.
-- Recommended blocker/warning severity, affected-record details, and direct
-  resolution links.
+- Corrected the readiness slice's repository-boundary violation with
+  `PlanningDashboardSnapshotPort` and `PlanningDashboardSnapshotAdapter`.
+- Removed the touched orchestration rail's arbitrary Tailwind max-height.
+- Quarantined the replaced `ReadinessScoringTest` instead of silently deleting
+  it.
+- Browser verification was explicitly excluded by the user for this repair.
+- Implemented grouped Coordination Handover readiness in the canonical
+  `PlanReadinessEvaluator`.
+- Snapshot loading now includes planning issues, tasks, deliverables,
+  approvals, budget lines, workstreams, services, risks, objectives, and brief
+  confirmation.
+- The readiness sidebar now renders grouped blockers/warnings and the three
+  readiness outcomes.
+- Added focused backend evaluator tests and a sidebar render test.
+- Backend compile passed; frontend typecheck and the new sidebar test passed.
+- Full backend test execution is still blocked by unrelated stale test import
+  errors elsewhere in the server test tree.
 
 ## Files Changed
 

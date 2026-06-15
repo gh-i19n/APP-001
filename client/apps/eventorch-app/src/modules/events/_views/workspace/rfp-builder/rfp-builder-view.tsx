@@ -63,7 +63,7 @@ export function RfpBuilderView() {
     inviteProvider.isPending;
 
   return (
-    <DesignShell active="delivery" useRail={false}>
+    <DesignShell active="delivery">
       <section className="flex w-full flex-col">
         <div className="border-b border-rule px-4 pb-4 pt-6 sm:px-6 lg:px-8">
           <h1 className="font-serif text-xl font-semibold text-ink">

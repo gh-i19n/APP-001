@@ -14,7 +14,7 @@ export function ActivityView() {
   const members = useOrganizationMembers();
 
   return (
-    <DesignShell active="activity" useRail={false}>
+    <DesignShell active="activity">
       <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">

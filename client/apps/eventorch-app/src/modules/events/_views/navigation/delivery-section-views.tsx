@@ -15,7 +15,7 @@ export function DeliveryScheduleView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
 
   return (
-    <DesignShell active="delivery" useRail={false}>
+    <DesignShell active="delivery">
       {(data) => (
         <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
           <div className="mb-6">
@@ -83,7 +83,7 @@ export function DeliveryRunOfShowView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
 
   return (
-    <DesignShell active="delivery" useRail={false}>
+    <DesignShell active="delivery">
       {(data) => {
         const scheduledItems = [...(data.schedule?.items ?? [])].sort(
           (left, right) => left.start.getTime() - right.start.getTime(),

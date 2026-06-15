@@ -10,7 +10,7 @@ export function EventFilesView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
 
   return (
-    <DesignShell active="files" useRail={false}>
+    <DesignShell active="files">
       <section className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           Event files

@@ -178,7 +178,7 @@ export function CapabilityView() {
 
   if (!capability) {
     return (
-      <DesignShell active="overview" useRail={false}>
+      <DesignShell active="overview">
         <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8">
           <p className="text-sm text-ink-4">Capability not found.</p>
         </section>

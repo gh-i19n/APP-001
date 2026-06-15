@@ -381,6 +381,31 @@ function buildData(
         tone: workstream.status,
       })),
     },
+    coordinationHandover: {
+      outcome: snapshot.coordinationHandover.outcome,
+      coveragePercent: snapshot.coordinationHandover.coveragePercent,
+      blockerCount: snapshot.coordinationHandover.blockerCount,
+      warningCount: snapshot.coordinationHandover.warningCount,
+      canApprove: snapshot.coordinationHandover.canApprove,
+      groups: snapshot.coordinationHandover.groups.map((group) => ({
+        code: group.code,
+        label: group.label,
+        checks: group.checks.map((check) => ({
+          code: check.code,
+          group: check.group,
+          label: check.label,
+          detail: check.detail,
+          severity: check.severity,
+          complete: check.complete,
+          route: check.route ?? null,
+          references: (check.references ?? []).map((reference) => ({
+            type: reference.type,
+            id: reference.id,
+            label: reference.label,
+          })),
+        })),
+      })),
+    },
     definitionOfDone: {
       canApprove: snapshot.definitionOfDone.canApprove,
       items: snapshot.definitionOfDone.items.map(

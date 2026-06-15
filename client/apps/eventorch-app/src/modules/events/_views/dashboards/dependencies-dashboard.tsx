@@ -12,7 +12,7 @@ export function EventorchDependenciesDashboard() {
   const eventId = params?.eventId ?? null;
 
   return (
-    <DesignShell active="plan" useRail={false}>
+    <DesignShell active="plan">
       {(data) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">

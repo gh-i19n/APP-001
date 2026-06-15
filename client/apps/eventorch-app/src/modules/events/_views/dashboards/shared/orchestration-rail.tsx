@@ -54,27 +54,28 @@ export function OrchestrationRail({
   const [servicesModalOpen, setServicesModalOpen] = useState(false);
   const [createServiceModalOpen, setCreateServiceModalOpen] = useState(false);
 
-  const dodItems = data.definitionOfDone.items;
-  const completedItems = dodItems.filter((item) => item.complete).length;
-  const totalItems = dodItems.length;
-  const planningProgress = data.readiness.overall;
-
-  // Parse unscoped critical service names from the DoD item detail string
-  const criticalDodItem = dodItems.find(
-    (i) => i.code === "CRITICAL_SERVICES_SCOPED",
-  );
-  const unscopedNames: string[] = [];
-  if (criticalDodItem && !criticalDodItem.complete) {
-    const match = criticalDodItem.detail.match(/still unscoped:\s*(.+)\.$/);
-    if (match?.[1]) {
-      unscopedNames.push(
-        ...match[1]
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      );
-    }
-  }
+  const handover = data.coordinationHandover;
+  const coveragePercent = handover.coveragePercent;
+  const blockerCount = handover.blockerCount;
+  const warningCount = handover.warningCount;
+  const outcomeLabel =
+    handover.outcome === "READY_FOR_COORDINATION"
+      ? "Ready for coordination"
+      : handover.outcome === "READY_WITH_GAPS"
+        ? "Ready with gaps"
+        : "Not ready";
+  const outcomeTone =
+    handover.outcome === "READY_FOR_COORDINATION"
+      ? "ok"
+      : handover.outcome === "READY_WITH_GAPS"
+        ? "warn"
+        : "risk";
+  const outcomeClass =
+    outcomeTone === "ok"
+      ? "text-ok"
+      : outcomeTone === "warn"
+        ? "text-warn"
+        : "text-risk";
 
   const selectedWorkstream = selectedWorkstreamId
     ? (data.workstreams.find((w) => w.id === selectedWorkstreamId) ?? null)
@@ -110,7 +111,7 @@ export function OrchestrationRail({
   return (
     <aside
       aria-hidden={collapsed}
-      className={`hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 xl:sticky xl:top-28 xl:order-none xl:max-h-[calc(100vh-7rem)] xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
+      className={`hide-scrollbar order-3 border-t border-rule bg-paper pt-4 transition-all sm:border-t sm:pt-6 xl:sticky xl:top-28 xl:order-none xl:max-h-screen xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-t-0 xl:pt-7 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
     >
       <div>
         {active === "plan" && selectedWorkstream ? (
@@ -200,82 +201,133 @@ export function OrchestrationRail({
           </section>
         ) : null}
 
-        {/* ── Plan readiness + checklist ── */}
+        {/* ── Coordination handover ── */}
         <section className="mb-7">
-          {/* Summary card: dial + title + unscoped services */}
-          <div className="grid grid-cols-[auto_1fr] gap-3.5 p-3.5 bg-eo-card border border-rule rounded-lg mb-3">
-            <div className="grid size-12 shrink-0 place-items-center self-start rounded-full border border-accent bg-accent-tint">
+          <div className="mb-3 flex gap-3.5 rounded-lg border border-rule bg-eo-card p-3.5">
+            <div
+              className={`grid size-12 shrink-0 place-items-center self-start rounded-full border ${outcomeTone === "ok" ? "border-ok bg-ok-tint" : outcomeTone === "warn" ? "border-warn bg-warn-tint" : "border-risk bg-risk-tint"}`}
+            >
               <span className="text-xs font-medium text-ink">
-                {planningProgress}
+                {coveragePercent}
               </span>
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-ink">
-                {data.definitionOfDone.canApprove
-                  ? "Ready to approve"
-                  : "Planning in progress"}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className={`text-xs font-semibold ${outcomeClass}`}>
+                  {outcomeLabel}
+                </div>
+                <span className="text-xs text-ink-4">
+                  {blockerCount} blocker{blockerCount === 1 ? "" : "s"} ·{" "}
+                  {warningCount} warning{warningCount === 1 ? "" : "s"}
+                </span>
               </div>
               <div className="text-ink-4 text-xs mt-0.5">
-                {planningProgress}% scoped · {completedItems}/{totalItems}{" "}
-                checks passed
+                {coveragePercent}% checklist coverage
               </div>
-              {unscopedNames.length > 0 ? (
-                <div className="mt-2">
-                  <div className="text-xs font-semibold text-warn uppercase tracking-widest mb-1.5">
-                    {unscopedNames.length} critical service
-                    {unscopedNames.length > 1 ? "s" : ""} unscoped
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {unscopedNames.map((name) => (
-                      <Link
-                        key={name}
-                        href={`/events/${eventId}/plan/services`}
-                        className="inline-flex items-center px-1.5 py-0.5 rounded bg-warn/8 border border-warn/20 text-xs text-warn hover:bg-warn/15 transition-colors no-underline leading-snug"
-                      >
-                        {name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {handover.groups.map((group) => {
+                  const groupCount = group.checks.filter(
+                    (check) => !check.complete,
+                  ).length;
+                  return (
+                    <Link
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-xs text-ink-4 no-underline transition-colors hover:border-accent/40 hover:text-ink"
+                      href={
+                        eventId
+                          ? `/events/${eventId}/plan/understanding`
+                          : "/events"
+                      }
+                      key={group.code}
+                    >
+                      <span>{group.label}</span>
+                      <span className="font-mono text-xs">{groupCount}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {/* Full checklist — all items with check/clock icon bullets */}
-          <div className="flex flex-col gap-1.5">
-            {dodItems.map((item) => (
+          <div className="flex flex-col gap-2">
+            {handover.groups.map((group) => (
               <div
-                key={item.code}
-                className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5"
+                className="rounded-md border border-rule bg-eo-card p-3"
+                key={group.code}
               >
-                <span
-                  className={`flex-shrink-0 w-4 h-4 rounded-full grid place-items-center mt-px ${
-                    item.complete
-                      ? "bg-ok-tint text-ok"
-                      : "bg-warn-tint text-warn"
-                  }`}
-                >
-                  <Icon name={item.complete ? "Check" : "Clock"} size={9} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div
-                    className={`text-xs font-medium leading-snug ${item.complete ? "text-ink-4" : "text-ink"}`}
-                  >
-                    {item.label}
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+                      {group.label}
+                    </div>
+                    <div className="text-xs text-ink-4 mt-0.5">
+                      {group.checks.length} check
+                      {group.checks.length === 1 ? "" : "s"}
+                    </div>
                   </div>
-                  {item.detail && item.code !== "CRITICAL_SERVICES_SCOPED" ? (
-                    <p className="text-xs text-ink-4 leading-snug mt-0.5 m-0">
-                      {item.detail}
-                    </p>
-                  ) : null}
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.checks.some(
+                      (check) =>
+                        !check.complete && check.severity === "BLOCKER",
+                    ) ? (
+                      <span className="rounded-full bg-warn-tint px-2 py-0.5 text-xs font-medium text-warn">
+                        blockers
+                      </span>
+                    ) : null}
+                    {group.checks.some(
+                      (check) =>
+                        !check.complete && check.severity === "WARNING",
+                    ) ? (
+                      <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-medium text-ink-4">
+                        warnings
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {group.checks.slice(0, 3).map((check) => (
+                    <Link
+                      className={`flex items-start gap-2.5 rounded-md border p-2.5 no-underline transition-colors ${
+                        check.complete
+                          ? "border-rule bg-paper hover:border-ok/30"
+                          : check.severity === "BLOCKER"
+                            ? "border-warn/20 bg-warn-tint/15 hover:border-warn/40"
+                            : "border-rule bg-paper hover:border-accent/20"
+                      }`}
+                      href={
+                        check.route ??
+                        (eventId
+                          ? `/events/${eventId}/plan/understanding`
+                          : "/events")
+                      }
+                      key={check.code}
+                    >
+                      <span
+                        className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full ${
+                          check.complete
+                            ? "bg-ok-tint text-ok"
+                            : check.severity === "BLOCKER"
+                              ? "bg-warn-tint text-warn"
+                              : "bg-ink/10 text-ink-4"
+                        }`}
+                      >
+                        <Icon
+                          name={check.complete ? "Check" : "Clock"}
+                          size={8}
+                        />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium text-ink">
+                          {check.label}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-snug text-ink-4">
+                          {check.detail}
+                        </span>
+                      </span>
+                    </Link>
+                  ))}
                 </div>
               </div>
             ))}
-            <div className="mt-0.5 px-1">
-              <span className="text-xs text-ink-5">
-                {completedItems} of {totalItems} checks passed
-              </span>
-            </div>
           </div>
         </section>
 

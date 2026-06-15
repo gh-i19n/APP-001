@@ -62,6 +62,7 @@ public class CorporatePlanGenerationService {
     private final PlanReadinessEvaluator planReadinessEvaluator;
     private final DependencyGraphValidator dependencyGraphValidator;
     private final ProgressCalculator progressCalculator;
+    private final PlanningDashboardSnapshotService planningDashboardSnapshotService;
     private final PlanObjectiveRepository objectiveRepository;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -154,18 +155,9 @@ public class CorporatePlanGenerationService {
                 "Plan must be in PLANNING_READY status to approve. Current: " + plan.getStatus());
         }
 
-        var services = serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId);
-        var dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
-        var risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
-        var workstreams = workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
-        var graph = dependencyGraphValidator.validate(dependencies);
-        Integer progress = progressCalculator.planProgress(workstreams, services);
-
-        boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
-        var doneItems = planReadinessEvaluator.evaluate(plan, services, workstreams,
-            dependencies, risks, graph.valid(), graph.issues(), progress, bigIdeaApproved);
-        if (!planReadinessEvaluator.canApprove(doneItems)) {
-            throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(doneItems));
+        var readiness = planningDashboardSnapshotService.getByPlanId(planId).coordinationHandover();
+        if (!planReadinessEvaluator.canApprove(readiness)) {
+            throw new PlanNotReadyForApprovalException(planReadinessEvaluator.incompleteLabels(readiness));
         }
 
         plan.setStatus(EventPlanStatus.PLANNING_APPROVED);

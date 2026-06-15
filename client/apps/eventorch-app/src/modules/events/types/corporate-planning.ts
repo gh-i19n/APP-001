@@ -575,6 +575,17 @@ export interface PlanningPlanGeneration {
 export interface PlanningDashboardSnapshot {
   readonly overview: PlanningSnapshotOverview;
   readonly readiness: PlanningSnapshotReadiness;
+  readonly coordinationHandover: {
+    readonly outcome:
+      | "NOT_READY"
+      | "READY_WITH_GAPS"
+      | "READY_FOR_COORDINATION";
+    readonly coveragePercent: number;
+    readonly blockerCount: number;
+    readonly warningCount: number;
+    readonly canApprove: boolean;
+    readonly groups: readonly PlanningReadinessGroup[];
+  };
   readonly definitionOfDone: PlanningDefinitionOfDone;
   readonly workstreams: readonly PlanningWorkstreamNode[];
   readonly serviceGraph: PlanningServiceGraph;
@@ -768,6 +779,29 @@ export interface PlanningSnapshotReadiness {
   readonly planning: PhaseScoreDef;
   readonly coordination: PhaseScoreDef;
   readonly execution: PhaseScoreDef;
+}
+
+export interface PlanningReadinessGroup {
+  readonly code: string;
+  readonly label: string;
+  readonly checks: readonly PlanningReadinessCheck[];
+}
+
+export interface PlanningReadinessCheck {
+  readonly code: string;
+  readonly group: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly severity: "BLOCKER" | "WARNING";
+  readonly complete: boolean;
+  readonly references: readonly PlanningReadinessReference[];
+  readonly route: string | null;
+}
+
+export interface PlanningReadinessReference {
+  readonly type: string;
+  readonly id: string;
+  readonly label: string;
 }
 
 export interface PlanningDefinitionOfDone {

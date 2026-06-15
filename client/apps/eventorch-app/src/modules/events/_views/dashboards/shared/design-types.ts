@@ -141,6 +141,29 @@ export interface EventorchDoDItem {
   readonly detail: string;
 }
 
+export interface PlanningReadinessGroup {
+  readonly code: string;
+  readonly label: string;
+  readonly checks: readonly PlanningReadinessCheck[];
+}
+
+export interface PlanningReadinessCheck {
+  readonly code: string;
+  readonly group: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly severity: "BLOCKER" | "WARNING";
+  readonly complete: boolean;
+  readonly references: readonly PlanningReadinessReference[];
+  readonly route: string | null;
+}
+
+export interface PlanningReadinessReference {
+  readonly type: string;
+  readonly id: string;
+  readonly label: string;
+}
+
 export interface EventorchDependencyNode {
   readonly code: string;
   readonly name: string;
@@ -166,6 +189,17 @@ export interface EventorchData {
       readonly value: number;
       readonly tone: EventorchTone;
     }[];
+  };
+  readonly coordinationHandover: {
+    readonly outcome:
+      | "NOT_READY"
+      | "READY_WITH_GAPS"
+      | "READY_FOR_COORDINATION";
+    readonly coveragePercent: number;
+    readonly blockerCount: number;
+    readonly warningCount: number;
+    readonly canApprove: boolean;
+    readonly groups: readonly PlanningReadinessGroup[];
   };
   readonly definitionOfDone: {
     readonly canApprove: boolean;

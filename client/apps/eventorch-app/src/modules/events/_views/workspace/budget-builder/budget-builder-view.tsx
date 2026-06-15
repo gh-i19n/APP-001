@@ -41,7 +41,7 @@ export function BudgetBuilderView() {
     removeLine.isPending;
 
   return (
-    <DesignShell active="budget" useRail={false}>
+    <DesignShell active="budget">
       <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
         <div className="mb-6">
           <h1 className="font-serif text-xl font-semibold text-ink">Budget</h1>

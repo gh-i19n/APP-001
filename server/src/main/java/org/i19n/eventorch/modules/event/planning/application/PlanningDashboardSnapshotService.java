@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.Dependen
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
@@ -19,19 +20,10 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.DependencyEdgeRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlannerAssumptionRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanObjectiveRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkstreamRepository;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
-import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -48,65 +40,76 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PlanningDashboardSnapshotService {
 
-    private final CorporateEventPlanRepository planRepository;
-    private final WorkstreamRepository workstreamRepository;
-    private final ServiceRequirementRepository serviceRequirementRepository;
-    private final DependencyEdgeRepository dependencyEdgeRepository;
-    private final RiskItemRepository riskItemRepository;
-    private final PlannerAssumptionRepository assumptionRepository;
-    private final EventRepository eventRepository;
-    private final EventTeamMemberRepository teamMemberRepository;
-    private final EventClientContactRepository clientContactRepository;
-    private final UserRepository userRepository;
+    private final PlanningDashboardSnapshotPort snapshotPort;
+    private final BriefUnderstandingService briefUnderstandingService;
     private final ProgressCalculator progressCalculator;
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final DependencyGraphValidator dependencyGraphValidator;
     private final PlanReadinessEvaluator planReadinessEvaluator;
-    private final PlanObjectiveRepository objectiveRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
     public PlanningDashboardSnapshotResponse getByPlanId(UUID planId) {
-        CorporateEventPlan plan = planRepository.findById(planId)
+        PlanningDashboardSnapshotPort.SnapshotData data = snapshotPort.findByPlanId(planId)
             .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
-        return buildSnapshot(plan);
+        return buildSnapshot(data);
     }
 
     @Transactional(readOnly = true)
     public PlanningDashboardSnapshotResponse getByEventId(UUID eventId) {
-        CorporateEventPlan plan = planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)
+        PlanningDashboardSnapshotPort.SnapshotData data = snapshotPort.findByEventId(eventId)
             .orElseThrow(() -> new IllegalArgumentException("Planning plan not found for event: " + eventId));
-        return buildSnapshot(plan);
+        return buildSnapshot(data);
     }
 
-    private PlanningDashboardSnapshotResponse buildSnapshot(CorporateEventPlan plan) {
+    private PlanningDashboardSnapshotResponse buildSnapshot(
+        PlanningDashboardSnapshotPort.SnapshotData data
+    ) {
+        CorporateEventPlan plan = data.plan();
         UUID planId = plan.getId();
         UUID eventId = plan.getEventId();
-        Event event = eventId != null ? eventRepository.findById(eventId).orElse(null) : null;
-        List<Workstream> workstreams = workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
-        List<ServiceRequirement> services =
-            serviceRequirementRepository.findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId);
-        List<DependencyEdge> dependencies = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
-        List<RiskItem> risks = riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId);
-        List<PlannerAssumption> assumptions = assumptionRepository.findByPlanIdOrderByCreatedAtAsc(planId);
-        List<PlanObjective> objectives = objectiveRepository.findByPlanIdOrderByPriorityAscSortOrderAsc(planId);
+        Event event = data.event();
+        List<Workstream> workstreams = data.workstreams();
+        List<ServiceRequirement> services = data.services();
+        List<DependencyEdge> dependencies = data.dependencies();
+        List<RiskItem> risks = data.risks();
+        List<PlannerAssumption> assumptions = data.assumptions();
+        List<PlanObjective> objectives = data.objectives();
+        BriefUnderstandingResponse understanding = briefUnderstandingService.get(planId);
 
         Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
-        Map<UUID, EventTeamMember> teamMembersById = eventId != null
-            ? teamMemberRepository.findByEventIdOrderByCreatedAtAsc(eventId).stream()
-                .collect(Collectors.toMap(EventTeamMember::getId, m -> m, (a, b) -> a))
-            : Map.of();
+        Map<UUID, EventTeamMember> teamMembersById = data.teamMembers().stream()
+            .collect(Collectors.toMap(EventTeamMember::getId, member -> member, (a, b) -> a));
 
         DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
+        PlanningDashboardSnapshotResponse.CoordinationHandover coordinationHandover =
+            planReadinessEvaluator.evaluate(
+                new PlanReadinessEvaluator.PlanReadinessContext(
+                    plan,
+                    event,
+                    understanding != null
+                        && understanding.status() == org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus.CONFIRMED,
+                    bigIdeaApproved,
+                    objectives,
+                    workstreams,
+                    services,
+                    data.issues(),
+                    data.tasks(),
+                    data.deliverables(),
+                    data.approvals(),
+                    data.budgetLines(),
+                    dependencies,
+                    risks,
+                    graphValidation.valid(),
+                    graphValidation.issues(),
+                    planProgressPercent
+                )
+            );
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems =
-            planReadinessEvaluator.evaluate(plan, services, workstreams,
-                dependencies, risks, graphValidation.valid(), graphValidation.issues(),
-                planProgressPercent, bigIdeaApproved);
-        boolean canApprove = planReadinessEvaluator.canApprove(doneItems);
-
-        String createdByName = resolveCreatorName(event);
+            planReadinessEvaluator.toDefinitionOfDoneItems(coordinationHandover);
+        boolean canApprove = planReadinessEvaluator.canApprove(coordinationHandover);
 
         return new PlanningDashboardSnapshotResponse(
             new PlanningDashboardSnapshotResponse.PlanOverview(
@@ -114,7 +117,7 @@ public class PlanningDashboardSnapshotService {
                 eventId,
                 event != null ? event.getSlug() : null,
                 event != null ? event.getEventCode() : null,
-                createdByName,
+                data.createdByName(),
                 plan.getEventName(),
                 plan.getCategory(),
                 plan.getPrimarySubtype(),
@@ -134,7 +137,13 @@ public class PlanningDashboardSnapshotService {
                 event != null ? event.getCorporateClient() : null,
                 event != null ? event.getLeadPlannerName() : null,
                 event != null ? event.getLeadPlannerId() : null,
-                event != null ? buildClientContacts(event.getId()) : List.of(),
+                data.clientContacts().stream()
+                    .map(contact -> new PlanningDashboardSnapshotResponse.ClientContactEntry(
+                        contact.getName(),
+                        contact.getEmail(),
+                        contact.getRole()
+                    ))
+                    .toList(),
                 event != null ? event.getPlanningDeadline() : null,
                 event != null ? event.getPlanningCurrency() : null,
                 plan.getCreatedAt(),
@@ -143,6 +152,7 @@ public class PlanningDashboardSnapshotService {
                 planProgressPercent
             ),
             buildReadiness(planProgressPercent, canApprove),
+            coordinationHandover,
             new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
             workstreams.stream().map(w -> toWorkstreamNode(w, services, risks, teamMembersById)).toList(),
             new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
@@ -233,13 +243,6 @@ public class PlanningDashboardSnapshotService {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    private String resolveCreatorName(Event event) {
-        if (event == null || event.getCreatedBy() == null) return null;
-        return userRepository.findById(event.getCreatedBy())
-            .map(user -> user.getFirstName() + " " + user.getLastName())
-            .orElse(null);
     }
 
     /** Index the corporate catalog by slug, tolerating absence so non-corporate or
@@ -409,13 +412,6 @@ public class PlanningDashboardSnapshotService {
         if (serviceDependencies == null) return deserializeStringList(legacyDependenciesJson);
         return serviceDependencies.dependsOn().stream()
             .map(PlanningPlanGeneration.ServiceDependencyRefDef::serviceId)
-            .toList();
-    }
-
-    private List<PlanningDashboardSnapshotResponse.ClientContactEntry> buildClientContacts(UUID eventId) {
-        return clientContactRepository.findByEventIdOrderByCreatedAtAsc(eventId).stream()
-            .map(c -> new PlanningDashboardSnapshotResponse.ClientContactEntry(
-                c.getName(), c.getEmail(), c.getRole()))
             .toList();
     }
 
