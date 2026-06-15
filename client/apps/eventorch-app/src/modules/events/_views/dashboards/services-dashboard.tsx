@@ -1,12 +1,5 @@
 "use client";
 
-import { Gantt } from "@eventorch/ui/lib/gantt";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/components/tabs";
 import { Button } from "@eventorch/ui/components/button";
 import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
@@ -30,12 +23,16 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   useAddPlanningDependencyMutation,
+  useAddCatalogServiceMutation,
   useDeleteServiceMutation,
   useDuplicateServiceMutation,
+  useGeneratePlanMutation,
   usePlanningDashboardSnapshotByEvent,
+  useRemoveCatalogServiceMutation,
   useRemoveWorkstreamMutation,
   useUpdateServiceRequirementMutation,
   useUpdateWorkstreamMutation,
+  useWorkstreamCatalog,
 } from "../../hooks/use-corporate-plan";
 import { useAssignServiceOwner } from "../../hooks/use-collaboration";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
@@ -61,6 +58,10 @@ import {
   type WorkstreamOption,
 } from "../planning/service-edit-form";
 import { DesignShell } from "./shared/design-shell";
+import { PlanningInitializationControl } from "./planning-initialization-control";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { WorkstreamServicesModal } from "./shared/workstream-services-modal";
+import { CreateServiceModal } from "./shared/create-service-modal";
 import type {
   EventorchData,
   EventorchService,
@@ -548,15 +549,19 @@ function WorkstreamGroupHeader({
   visibleCount,
   collapsed,
   canEdit,
+  canAddServices,
   onToggle,
   onEdit,
+  onAddServices,
 }: {
   readonly workstream: EventorchWorkstream;
   readonly visibleCount: number;
   readonly collapsed: boolean;
   readonly canEdit: boolean;
+  readonly canAddServices: boolean;
   readonly onToggle: () => void;
   readonly onEdit: () => void;
+  readonly onAddServices: () => void;
 }) {
   return (
     <TableRow
@@ -570,7 +575,7 @@ function WorkstreamGroupHeader({
             <Icon
               name="ChevronRight"
               size={13}
-              className={`text-ink-4 transition-transform duration-160 shrink-0 ${collapsed ? "" : "rotate-90"}`}
+              className={`text-ink-4 transition-transform duration-150 shrink-0 ${collapsed ? "" : "rotate-90"}`}
             />
             <span
               className={`inline-block w-2 h-2 rounded-full shrink-0 ${streamClass(workstream.tone)}`}
@@ -583,7 +588,7 @@ function WorkstreamGroupHeader({
             </span>
           </div>
 
-          {/* Right: progress + lead + edit */}
+          {/* Right: lead + workstream actions */}
           <div className="flex items-center gap-3 shrink-0">
             {workstream.lead && (
               <span className="flex items-center gap-1.5 text-xs text-ink-4">
@@ -593,11 +598,26 @@ function WorkstreamGroupHeader({
                 <span className="text-ink-3">{workstream.lead.name}</span>
               </span>
             )}
+            {canAddServices ? (
+              <Button
+                aria-label={`Add services to ${workstream.name}`}
+                size="sm"
+                type="button"
+                variant="outline"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onAddServices();
+                }}
+              >
+                <Icon name="Plus" size={12} />
+                Add service
+              </Button>
+            ) : null}
             {canEdit && (
               <button
                 type="button"
                 aria-label="Edit workstream"
-                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-120"
+                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-150"
                 onClick={(e) => {
                   e.stopPropagation();
                   onEdit();
@@ -632,7 +652,7 @@ function ServiceTableRow({
 
   return (
     <TableRow
-      className="cursor-pointer hover:bg-paper transition-[background] duration-160"
+      className="cursor-pointer transition-colors duration-150 hover:bg-paper"
       onClick={onOpen}
     >
       <TableCell className="text-ink-5 font-mono text-xs tracking-widest pl-10">
@@ -803,9 +823,31 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   );
   const [editingWorkstream, setEditingWorkstream] =
     useState<PlanningWorkstreamNode | null>(null);
+  const [serviceCatalogWorkstream, setServiceCatalogWorkstream] =
+    useState<EventorchWorkstream | null>(null);
+  const [createServiceWorkstream, setCreateServiceWorkstream] =
+    useState<EventorchWorkstream | null>(null);
+  const [createServiceModalOpen, setCreateServiceModalOpen] = useState(false);
+  const [togglingServiceSlug, setTogglingServiceSlug] = useState<string | null>(
+    null,
+  );
 
   const updateWorkstream = useUpdateWorkstreamMutation(eventId, planId);
   const removeWorkstream = useRemoveWorkstreamMutation(eventId, planId);
+  const catalogQuery = useWorkstreamCatalog(
+    serviceCatalogWorkstream ? planId : undefined,
+    serviceCatalogWorkstream?.id,
+  );
+  const addCatalogService = useAddCatalogServiceMutation(
+    planId,
+    serviceCatalogWorkstream?.id,
+    eventId,
+  );
+  const removeCatalogService = useRemoveCatalogServiceMutation(
+    planId,
+    serviceCatalogWorkstream?.id,
+    eventId,
+  );
   const { data: teamMembers = [] } = useEventTeamMembers(eventId ?? "");
 
   const selected = selectedId
@@ -834,8 +876,8 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     }> = [];
 
     for (const ws of data.workstreams) {
-      const services = byWorkstream.get(ws.id);
-      if (services && services.length > 0) {
+      const services = byWorkstream.get(ws.id) ?? [];
+      if (filter === "all" || services.length > 0) {
         result.push({ workstream: ws, workstreamId: ws.id, services });
       }
     }
@@ -850,7 +892,15 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     }
 
     return result;
-  }, [filteredServices, data.workstreams]);
+  }, [filteredServices, data.workstreams, filter]);
+
+  function toggleCatalogService(serviceSlug: string, currentlyActive: boolean) {
+    setTogglingServiceSlug(serviceSlug);
+    const mutation = currentlyActive ? removeCatalogService : addCatalogService;
+    mutation.mutate(serviceSlug, {
+      onSettled: () => setTogglingServiceSlug(null),
+    });
+  }
 
   const rawServiceById = useMemo(() => {
     const map = new Map<string, PlanningServiceNode>();
@@ -946,6 +996,18 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                     {services.length}
                   </span>
                 </div>
+                {workstream && !approved ? (
+                  <Button
+                    className="mb-2"
+                    onClick={() => setServiceCatalogWorkstream(workstream)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    <Icon name="Plus" className="mr-1 size-3" />
+                    Add service
+                  </Button>
+                ) : null}
                 <div className="space-y-2">
                   {services.map((service) => (
                     <MobileServiceCard
@@ -1021,10 +1083,16 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                         visibleCount={services.length}
                         collapsed={collapsed}
                         canEdit={!approved && snapshotWorkstream !== null}
+                        canAddServices={
+                          !approved && snapshotWorkstream !== null
+                        }
                         onToggle={() => toggleCollapse(workstreamId)}
                         onEdit={() =>
                           snapshotWorkstream &&
                           setEditingWorkstream(snapshotWorkstream)
+                        }
+                        onAddServices={() =>
+                          workstream && setServiceCatalogWorkstream(workstream)
                         }
                       />
                       {!collapsed &&
@@ -1120,55 +1188,36 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
           );
         }}
       />
-    </>
-  );
-}
-
-// ─── Timeline ────────────────────────────────────────────────────────────────
-
-function ServiceTimeline({ data }: { readonly data: EventorchData }) {
-  const schedule = data.schedule;
-  const emptyTitle =
-    !schedule && data.event.dates === null
-      ? "Event dates not set"
-      : !schedule
-        ? "Planning snapshot unavailable"
-        : schedule.lanes.length === 0
-          ? "No services to schedule yet"
-          : "No timeline data available";
-  const emptyBody =
-    !schedule && data.event.dates === null
-      ? "Set the event start and end dates to generate a service timeline."
-      : !schedule
-        ? "The planning snapshot has not been generated yet."
-        : schedule.lanes.length === 0
-          ? "Add services to this plan to see the workstream timeline."
-          : "The current snapshot does not contain enough service timing data to render the timeline.";
-
-  return (
-    <div className="overflow-x-auto px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-8">
-      <div className="mb-5">
-        <AiGeneratedMarker className="mb-2" label="Service timeline" />
-        <h2 className="font-serif text-2xl font-normal tracking-tight text-ink m-0">
-          Workstream schedule
-        </h2>
-      </div>
-      <Gantt
-        range={schedule?.range ?? { start: new Date(), end: new Date() }}
-        lanes={schedule?.lanes ?? []}
-        items={schedule?.items ?? []}
-        nowMarker={schedule?.nowMarker}
-        granularity="week"
-        emptyState={
-          <>
-            <h3 className="text-base font-medium text-ink m-0 mb-2">
-              {emptyTitle}
-            </h3>
-            <p className="text-ink-4 text-sm leading-snug m-0">{emptyBody}</p>
-          </>
-        }
+      <WorkstreamServicesModal
+        open={serviceCatalogWorkstream !== null}
+        onOpenChange={(open) => {
+          if (!open) setServiceCatalogWorkstream(null);
+        }}
+        workstreamName={serviceCatalogWorkstream?.name ?? ""}
+        services={catalogQuery.data?.services ?? []}
+        isLoading={catalogQuery.isLoading}
+        togglingSlug={togglingServiceSlug}
+        onToggle={toggleCatalogService}
+        onCreateService={() => {
+          setCreateServiceWorkstream(serviceCatalogWorkstream);
+          setCreateServiceModalOpen(true);
+        }}
       />
-    </div>
+      <CreateServiceModal
+        open={createServiceModalOpen}
+        onOpenChange={(open) => {
+          setCreateServiceModalOpen(open);
+          if (!open) setCreateServiceWorkstream(null);
+        }}
+        planId={planId}
+        eventId={eventId ?? ""}
+        defaultWorkstreamId={createServiceWorkstream?.id ?? null}
+        workstreams={data.workstreams.map((workstream) => ({
+          id: workstream.id,
+          label: workstream.name,
+        }))}
+      />
+    </>
   );
 }
 
@@ -1179,12 +1228,20 @@ export function EventorchServicesDashboard({
 }: {
   readonly section?: "plan" | "delivery";
 }) {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const planId = snapshotQuery.data?.overview.planId;
+  const generatePlanning = useGeneratePlanMutation(eventId);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+
   return (
     <DesignShell active={section}>
       {(data) => (
-        <div className="animate-[eo-fade-in_180ms_ease-out]">
+        <div className="animate-in fade-in duration-200">
           <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-            <div className="flex justify-between items-end gap-4">
+            <div className="flex items-end justify-between gap-4">
               <div>
                 <AiGeneratedMarker
                   className="mb-2"
@@ -1198,30 +1255,34 @@ export function EventorchServicesDashboard({
                   the server planning snapshot.
                 </p>
               </div>
+              {planId ? (
+                <PlanningInitializationControl
+                  alwaysAvailable
+                  understandingGenerated
+                  bigIdeaGenerated
+                  hasWorkspace={data.workstreams.length > 0}
+                  initializing={generatePlanning.isPending}
+                  label="Generate workstream and services"
+                  onInitialize={() => {
+                    setGenerationError(null);
+                    generatePlanning.mutate(planId, {
+                      onError: (error) =>
+                        setGenerationError(
+                          getApiErrorMessage(
+                            error,
+                            "Unable to generate workstreams and services.",
+                          ),
+                        ),
+                    });
+                  }}
+                />
+              ) : null}
             </div>
+            {generationError ? (
+              <p className="mt-3 text-sm text-danger">{generationError}</p>
+            ) : null}
           </div>
-          <Tabs defaultValue="services" className="gap-0">
-            <TabsList className="h-10.5 w-full justify-start gap-0 rounded-none border-b border-rule bg-transparent px-4 sm:px-6 lg:px-10">
-              <TabsTrigger
-                value="services"
-                className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"
-              >
-                Services
-              </TabsTrigger>
-              <TabsTrigger
-                value="timeline"
-                className="h-full rounded-none px-4 text-sm font-medium text-ink-4 border-b-2 border-transparent data-[state=active]:text-ink data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=inactive]:border-transparent"
-              >
-                Timeline
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="services" className="mt-0">
-              <ServiceRows data={data} />
-            </TabsContent>
-            <TabsContent value="timeline" className="mt-0">
-              <ServiceTimeline data={data} />
-            </TabsContent>
-          </Tabs>
+          <ServiceRows data={data} />
         </div>
       )}
     </DesignShell>

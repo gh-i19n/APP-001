@@ -1,5 +1,33 @@
 # Current Loop Status
 
+**Current Loop**: Planning artifact and workspace gate correction
+**Feature**: Planning lifecycle and coordination handover readiness
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Trace manual event, UOB, Big Idea, workspace, and readiness gates
+- [x] Allow Big Idea generation from a generated UOB draft
+- [x] Allow workspace initialization after UOB and Big Idea generation
+- [x] Keep UOB and Big Idea approvals in coordination handover readiness
+- [x] Prevent empty workstreams/services from inflating readiness coverage
+- [x] Add focused backend and frontend regression tests
+- [x] Run compilation, typecheck, lint, focused tests, and diff checks
+- [x] Record verification limits and outcome
+
+**Outcome:**
+- Artifact existence controls when planning work can begin.
+- Approval controls when the plan can be handed to coordination.
+- Manual events without generated planning artifacts are explicitly not ready.
+
+**Verification Notes:**
+- Backend production compilation passed.
+- Eventorch typecheck and targeted ESLint passed.
+- Focused frontend tests passed: 3 tests.
+- `git diff --check` passed.
+- Backend tests remain blocked by unrelated stale test imports.
+
+---
+
 **Current Loop**: Navigation convergence repair (continued)
 **Feature**: Canonical event routes and responsive navigation
 **Status**: Complete

@@ -41,7 +41,7 @@ export function EventorchPlanDashboard() {
   const planId = snapshotQuery.data?.overview.planId;
   const understandingQuery = useBriefUnderstanding(planId);
   const bigIdeaQuery = useBigIdea(planId);
-  const initializePlanning = useGeneratePlanMutation();
+  const initializePlanning = useGeneratePlanMutation(eventId);
   const [editOpen, setEditOpen] = useState(false);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [briefDialogOpen, setBriefDialogOpen] = useState(false);
@@ -112,11 +112,11 @@ export function EventorchPlanDashboard() {
             <article className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
               <div className="mb-8 flex justify-end">
                 <PlanningInitializationControl
-                  bigIdeaApproved={bigIdeaQuery.data?.status === "APPROVED"}
+                  understandingGenerated={understandingQuery.data != null}
+                  bigIdeaGenerated={bigIdeaQuery.data != null}
                   disabled={
-                    understandingQuery.data?.status !== "CONFIRMED" ||
-                    (data.workstreams.length > 0 &&
-                      overview?.status !== "NEEDS_PLANNER_REVIEW")
+                    data.workstreams.length > 0 &&
+                    overview?.status !== "NEEDS_PLANNER_REVIEW"
                   }
                   hasWorkspace={data.workstreams.length > 0}
                   initializing={initializePlanning.isPending}

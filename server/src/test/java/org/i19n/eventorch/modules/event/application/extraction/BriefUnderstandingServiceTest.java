@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
@@ -57,6 +58,20 @@ class BriefUnderstandingServiceTest {
         assertThatThrownBy(() -> service.confirmedNormalization(planId))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("Confirm the Understanding");
+    }
+
+    @Test
+    void generatedDraftCanFeedPlanningBeforeConfirmation() throws Exception {
+        UUID planId = UUID.randomUUID();
+        BriefUnderstanding understanding = understanding(
+            planId,
+            BriefUnderstandingStatus.DRAFT,
+            0
+        );
+        when(understandingRepository.findByPlanId(planId))
+            .thenReturn(Optional.of(understanding));
+
+        assertThat(service.currentDraftNormalization(planId)).isPresent();
     }
 
     @Test

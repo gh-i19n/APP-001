@@ -526,7 +526,7 @@ export function DesignShell({
         ) : null}
       </div>
       <div
-        className={`grid bg-paper xl:min-h-[calc(100vh+7rem)] max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 transition-[grid-template-columns] duration-300 ease-out ${
+        className={`grid bg-paper max-xl:grid-cols-1 max-xl:[&>aside]:static max-xl:[&>aside]:max-h-none max-xl:[&>aside]:w-full max-xl:[&>aside]:border-x-0 transition-[grid-template-columns] duration-300 ease-out ${
           hasLeftRail
             ? leftRailOpen && rightRailOpen
               ? "grid-cols-[391px_minmax(0,1fr)_391px]"

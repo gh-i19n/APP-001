@@ -1,36 +1,29 @@
-# Current Work: Planning Readiness Implementation
+# Current Work: Workstream Service Selection
 
 **Author**: Codex
 **Date**: 2026-06-15
-**Scope**: Planning-to-coordination handover
+**Scope**: Workstream accordion actions on the canonical Services page
 
 ## Status
 
-In progress.
+Complete.
 
 ## Outcome
 
-- Corrected the readiness slice's repository-boundary violation with
-  `PlanningDashboardSnapshotPort` and `PlanningDashboardSnapshotAdapter`.
-- Removed the touched orchestration rail's arbitrary Tailwind max-height.
-- Quarantined the replaced `ReadinessScoringTest` instead of silently deleting
-  it.
-- Browser verification was explicitly excluded by the user for this repair.
-- Implemented grouped Coordination Handover readiness in the canonical
-  `PlanReadinessEvaluator`.
-- Snapshot loading now includes planning issues, tasks, deliverables,
-  approvals, budget lines, workstreams, services, risks, objectives, and brief
-  confirmation.
-- The readiness sidebar now renders grouped blockers/warnings and the three
-  readiness outcomes.
-- Added focused backend evaluator tests and a sidebar render test.
-- Backend compile passed; frontend typecheck and the new sidebar test passed.
-- Full backend test execution is still blocked by unrelated stale test import
-  errors elsewhere in the server test tree.
+- Restored the existing catalog service-selection workflow from each workstream
+  row.
+- Added desktop and mobile `Add service` actions.
+- Empty workstreams remain visible and can receive their first service.
+- Catalog services toggle through existing HttpAdapter-backed hooks.
+- Custom service creation retains the selected workstream.
+- Typecheck, targeted lint, four focused tests, and `git diff --check` passed.
+- Browser audit was attempted but blocked by a `404` session endpoint in the
+  running local frontend.
 
 ## Files Changed
 
 - `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
 - `.ai/state/last-output.md`
 
 ---

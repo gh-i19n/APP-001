@@ -2,7 +2,6 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.intake.application.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -34,7 +33,6 @@ public class BigIdeaGenerationService {
     private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
     private final BigIdeaVersionPort bigIdeaVersionPort;
-    private final BriefAnalysisService briefAnalysisService;
     private final BriefUnderstandingService briefUnderstandingService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -405,8 +403,10 @@ public class BigIdeaGenerationService {
     }
 
     private CorporateEventNormalization normalizationForBigIdea(UUID planId) {
-        return briefUnderstandingService.currentDraftNormalizationGated(planId)
-            .orElseGet(() -> briefAnalysisService.getNormalization(planId));
+        return briefUnderstandingService.currentDraftNormalization(planId)
+            .orElseThrow(() -> new IllegalStateException(
+                "Generate the Understanding of the Brief before generating the Big Idea."
+            ));
     }
 
     @Transactional

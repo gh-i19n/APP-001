@@ -171,7 +171,7 @@ export function EventOverviewView() {
                           Planning readiness
                         </span>
                         <Badge
-                          className="ml-2 shrink-0 text-xs"
+                          className="ml-2 shrink-0 px-2 py-0.5 text-xs"
                           variant={
                             readinessTone === "ok"
                               ? "successOutline"

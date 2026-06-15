@@ -89,9 +89,12 @@ public class PlanningDashboardSnapshotService {
                 new PlanReadinessEvaluator.PlanReadinessContext(
                     plan,
                     event,
+                    understanding != null,
                     understanding != null
                         && understanding.status() == org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus.CONFIRMED,
+                    plan.getBigIdeaJson() != null && !plan.getBigIdeaJson().isBlank(),
                     bigIdeaApproved,
+                    !workstreams.isEmpty() && !services.isEmpty(),
                     objectives,
                     workstreams,
                     services,

@@ -247,6 +247,14 @@ public class BriefUnderstandingService {
         return Optional.of(deserialize(version.getSnapshotJson()));
     }
 
+    @Transactional(readOnly = true)
+    public Optional<CorporateEventNormalization> currentDraftNormalization(UUID planId) {
+        return understandingRepository.findByPlanId(planId)
+            .map(BriefUnderstanding::getDraftJson)
+            .filter(json -> json != null && !json.isBlank())
+            .map(this::deserialize);
+    }
+
     /**
      * Returns the current draft normalization, but only after requiring that at least one confirmed
      * version exists. This ensures the planner has reviewed the brief at least once while still

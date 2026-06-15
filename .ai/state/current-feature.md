@@ -1,5 +1,76 @@
 # Current Feature Context
 
+## 2026-06-15 — Workstream Service Selection Restored
+
+**Status**: Complete
+
+- Added an `Add service` CTA beside the workstream edit action in the Services
+  table and within each mobile workstream section.
+- Reused the existing `WorkstreamServicesModal`, workstream catalog query, and
+  add/remove catalog service mutations.
+- Preserved the existing custom-service workflow with the selected workstream
+  carried into `CreateServiceModal`.
+- Empty workstreams now remain visible in the All filter so planners can add
+  their first service.
+- Replaced touched raw modal actions with `@eventorch/ui` buttons and removed
+  raw grid-column styling from the catalog modal.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused modal and initialization tests: 4 passed.
+- `git diff --check`: passed.
+- Authenticated browser verification was attempted, but the running app
+  returned `404` from `/api/auth/session`, preventing login.
+
+## 2026-06-15 — Services Generation Action
+
+**Status**: Complete
+
+- Added the reusable workstream/service generation control to the canonical
+  Services page header.
+- Removed the Services/Timeline tabs and the local timeline/Gantt presentation;
+  the page now renders the service list directly.
+- The Services-page action is always visible and enabled regardless of UOB,
+  Big Idea, approval, or existing workspace state.
+- The button retains the stable label `Generate workstream and services`.
+- The action uses the existing `HttpAdapter`-backed plan generation mutation
+  and refreshes the event snapshot after completion.
+- Backend lifecycle validation remains authoritative and any rejection is
+  rendered beside the action.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused initialization-control tests: 3 passed.
+- `git diff --check`: passed.
+
+## 2026-06-15 — Planning Artifact and Workspace Gate Correction
+
+**Status**: Complete
+
+- Separated planning artifact generation from coordination handover approval.
+- A generated UOB draft can now feed Big Idea generation before confirmation.
+- Workspace initialization now requires generated UOB and Big Idea artifacts,
+  but no longer requires UOB confirmation or Big Idea approval.
+- UOB confirmation and Big Idea approval remain blocking Coordination Handover
+  checks.
+- Added explicit planning-workspace evidence to readiness evaluation.
+- Service scope, accountability, operational control, and commercial checks
+  now fail closed before workstreams and services exist instead of passing on
+  empty collections.
+- A manual event with no brief analysis, Big Idea, or workspace now reports
+  `NOT_READY` with low evidence coverage rather than approximately 80%.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused initialization/readiness UI tests: 3 passed.
+- `git diff --check`: passed.
+- Backend test execution remains blocked by unrelated stale imports in the
+  shared test source set.
+
 ## 2026-06-15 — Planning Readiness Strategy Review
 
 **Status**: In progress

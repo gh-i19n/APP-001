@@ -63,19 +63,23 @@ export function usePlanningDashboardSnapshotByEvent(eventId?: string) {
   );
 }
 
-export function useGeneratePlanMutation() {
+export function useGeneratePlanMutation(eventId?: string) {
   return useServiceMutation(
     (service, planId: string) => service.generatePlan(planId),
     {
-      invalidateQueries: (_, planId) => [
-        queryKeyRegistry.corporate.generatedPlan(planId),
-        queryKeyRegistry.corporate.workstreams(planId),
-        queryKeyRegistry.corporate.services(planId),
-        queryKeyRegistry.corporate.dependencies(planId),
-        queryKeyRegistry.corporate.risks(planId),
-        queryKeyRegistry.corporate.readiness(planId),
-        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
-      ],
+      invalidateQueries: (_, planId) =>
+        [
+          queryKeyRegistry.corporate.generatedPlan(planId),
+          queryKeyRegistry.corporate.workstreams(planId),
+          queryKeyRegistry.corporate.services(planId),
+          queryKeyRegistry.corporate.dependencies(planId),
+          queryKeyRegistry.corporate.risks(planId),
+          queryKeyRegistry.corporate.readiness(planId),
+          queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }

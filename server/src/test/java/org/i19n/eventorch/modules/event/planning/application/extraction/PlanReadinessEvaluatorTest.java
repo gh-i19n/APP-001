@@ -33,6 +33,47 @@ class PlanReadinessEvaluatorTest {
     private final PlanReadinessEvaluator evaluator = new PlanReadinessEvaluator();
 
     @Test
+    void uninitializedManualPlanDoesNotReceiveInflatedReadinessCoverage() {
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        CorporateEventPlan plan = plan(planId, eventId);
+        plan.setEventSummary(null);
+        plan.setBigIdeaJson(null);
+
+        PlanReadinessEvaluator.PlanReadinessContext context =
+            new PlanReadinessEvaluator.PlanReadinessContext(
+                plan,
+                event(eventId),
+                false,
+                false,
+                false,
+                false,
+                false,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                true,
+                List.of(),
+                0
+            );
+
+        PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
+
+        assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.NOT_READY);
+        assertThat(readiness.coveragePercent()).isLessThan(25);
+        assertThat(check(readiness, "PLANNING_WORKSPACE_INITIALIZED").complete()).isFalse();
+        assertThat(check(readiness, "WORKSTREAMS_HAVE_SERVICES").complete()).isFalse();
+        assertThat(check(readiness, "CRITICAL_SERVICES_READY").complete()).isFalse();
+    }
+
+    @Test
     void openCriticalPlanningIssuesBlockReadiness() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
             List.of(issue(PlanningIssue.PlanningIssueSeverity.CRITICAL, PlanningIssue.PlanningIssueStatus.OPEN, "Fix venue access")),
@@ -353,6 +394,9 @@ class PlanReadinessEvaluatorTest {
         return new PlanReadinessEvaluator.PlanReadinessContext(
             plan,
             event,
+            true,
+            true,
+            true,
             true,
             true,
             List.of(objective),

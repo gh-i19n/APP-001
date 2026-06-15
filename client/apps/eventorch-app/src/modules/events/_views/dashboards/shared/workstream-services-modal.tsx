@@ -1,6 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 
@@ -252,25 +253,27 @@ export function WorkstreamServicesModal({
           </span>
           <div className="flex items-center gap-3">
             {onCreateService && !isLoading ? (
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant="ghost"
                 onClick={() => {
                   onOpenChange(false);
                   onCreateService();
                 }}
-                className="flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors"
               >
                 <Icon name="Plus" size={12} />
                 Create service
-              </button>
+              </Button>
             ) : null}
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="ghost"
               onClick={() => onOpenChange(false)}
-              className="px-3 py-1.5 text-xs font-medium text-ink-4 hover:text-ink transition-colors"
             >
               Done
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -285,10 +288,7 @@ export function WorkstreamServicesModal({
 
       {/* Grid */}
       {isLoading ? (
-        <div
-          className="grid border-l border-t border-rule"
-          style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
-        >
+        <div className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
@@ -314,24 +314,21 @@ export function WorkstreamServicesModal({
             </p>
           </div>
           {onCreateService ? (
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={() => {
                 onOpenChange(false);
                 onCreateService();
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent text-paper text-xs font-medium hover:bg-accent/90 transition-colors"
             >
               <Icon name="Plus" size={13} />
               Create a service
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : (
-        <div
-          className="grid border-l border-t border-rule"
-          style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
-        >
+        <div className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
           {services.map((service) => (
             <ServiceTile
               key={service.slug}

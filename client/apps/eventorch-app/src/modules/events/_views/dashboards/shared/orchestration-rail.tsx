@@ -59,17 +59,13 @@ export function OrchestrationRail({
   const blockerCount = handover.blockerCount;
   const warningCount = handover.warningCount;
   const outcomeLabel =
-    handover.outcome === "READY_FOR_COORDINATION"
-      ? "Ready for coordination"
-      : handover.outcome === "READY_WITH_GAPS"
-        ? "Ready with gaps"
-        : "Not ready";
+    coveragePercent >= 80
+      ? "Ready for handover"
+      : coveragePercent >= 50
+        ? "In progress"
+        : "Needs attention";
   const outcomeTone =
-    handover.outcome === "READY_FOR_COORDINATION"
-      ? "ok"
-      : handover.outcome === "READY_WITH_GAPS"
-        ? "warn"
-        : "risk";
+    coveragePercent >= 80 ? "ok" : coveragePercent >= 50 ? "warn" : "risk";
   const outcomeClass =
     outcomeTone === "ok"
       ? "text-ok"
@@ -111,7 +107,7 @@ export function OrchestrationRail({
   return (
     <aside
       aria-hidden={collapsed}
-      className={`hide-scrollbar order-3 border-t border-rule bg-paper pt-4 transition-all sm:border-t sm:pt-6 xl:sticky xl:top-28 xl:order-none xl:max-h-screen xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-t-0 xl:pt-7 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
+      className={`hide-scrollbar order-3 border-t border-rule bg-paper p-4 pb-8 transition-all sm:p-6 sm:border-t xl:sticky xl:top-28 xl:order-none xl:max-h-[calc(100vh-7rem)] xl:w-96 xl:shrink-0 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:p-7 xl:pb-10 ${collapsed ? "!overflow-hidden !border-0 !p-0 xl:!w-0 xl:!overflow-y-hidden xl:!border-l-0 xl:!p-0 xl:!pb-0" : ""}`}
     >
       <div>
         {active === "plan" && selectedWorkstream ? (
@@ -226,12 +222,13 @@ export function OrchestrationRail({
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {handover.groups.map((group) => {
-                  const groupCount = group.checks.filter(
+                  const incompleteCount = group.checks.filter(
                     (check) => !check.complete,
                   ).length;
+                  if (incompleteCount === 0) return null;
                   return (
                     <Link
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-xs text-ink-4 no-underline transition-colors hover:border-accent/40 hover:text-ink"
+                      className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-1.5 py-px text-[0.625rem] text-ink-4 no-underline transition-colors hover:border-accent/40 hover:text-ink"
                       href={
                         eventId
                           ? `/events/${eventId}/plan/understanding`
@@ -240,7 +237,9 @@ export function OrchestrationRail({
                       key={group.code}
                     >
                       <span>{group.label}</span>
-                      <span className="font-mono text-xs">{groupCount}</span>
+                      <span className="font-mono text-xs">
+                        {incompleteCount}
+                      </span>
                     </Link>
                   );
                 })}

@@ -19,7 +19,6 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.domain.enums.*;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
-import org.i19n.eventorch.modules.event.intake.application.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
@@ -55,7 +54,6 @@ public class CorporatePlanGenerationService {
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
     private final EventRepository eventRepository;
-    private final BriefAnalysisService briefAnalysisService;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
@@ -73,11 +71,13 @@ public class CorporatePlanGenerationService {
                                                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
         CorporateEventNormalization normalization = briefUnderstandingService
-            .confirmedNormalization(planId)
-            .orElseGet(() -> briefAnalysisService.getNormalization(planId));
-        if (briefUnderstandingService.exists(planId) && !isBigIdeaApproved(plan.getBigIdeaJson())) {
+            .currentDraftNormalization(planId)
+            .orElseThrow(() -> new IllegalStateException(
+                "Generate the Understanding of the Brief before initializing the planning workspace."
+            ));
+        if (parseBigIdea(plan.getBigIdeaJson()) == null) {
             throw new IllegalStateException(
-                "Approve the Big Idea before initializing the planning workspace."
+                "Generate the Big Idea before initializing the planning workspace."
             );
         }
         CorporateEventClassification classification = new CorporateEventClassification(
