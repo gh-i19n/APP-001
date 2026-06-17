@@ -215,9 +215,7 @@ public class Event extends TenantAwareEntity {
         BigDecimal planningBudget
     ) {
         if (eventName != null && !eventName.isBlank()) {
-            this.name = eventName.trim();
-            this.slug = generateSlug(this.name, this.getId());
-            this.eventCode = generateEventCode(this.name, this.getId());
+            rename(eventName);
         }
         if (eventType != null) this.eventType = eventType;
         if (startDate != null) this.startDate = startDate;
@@ -226,6 +224,15 @@ public class Event extends TenantAwareEntity {
         if (venueAddress != null && !venueAddress.isBlank()) this.venueAddress = venueAddress.trim();
         if (attendeeCount != null) this.attendeeCount = attendeeCount;
         if (planningBudget != null) this.planningBudget = planningBudget;
+    }
+
+    public void rename(String eventName) {
+        if (eventName == null || eventName.isBlank()) {
+            return;
+        }
+        this.name = eventName.trim();
+        this.slug = generateSlug(this.name, this.getId());
+        this.eventCode = generateEventCode(this.name, this.getId());
     }
 
     /**

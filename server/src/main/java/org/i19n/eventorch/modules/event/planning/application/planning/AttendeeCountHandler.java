@@ -14,13 +14,10 @@ public class AttendeeCountHandler implements ResolutionHandler {
     @Override
     public boolean supports(PlanningIssue issue) {
         if ("audience.expectedAttendance".equals(issue.getFieldPath())) return true;
+        if ("attendeeCount".equals(issue.getFieldPath())) return true;
         if (issue.getResolutionItemType() == null) return false;
         String question = issue.getQuestion() != null ? issue.getQuestion().toLowerCase() : "";
-        return issue.getResolutionItemType() ==
-            org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType.MISSING_INFORMATION
-            || issue.getResolutionItemType() ==
-                org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType.AMBIGUOUS_INFORMATION
-            || question.contains("attendee") || question.contains("attendance")
+        return question.contains("attendee") || question.contains("attendance")
             || question.contains("guest count") || question.contains("participant");
     }
 

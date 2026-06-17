@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyR
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
 import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
 import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -139,6 +140,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+        log.error("Data integrity violation", exception);
+        return error(HttpStatus.CONFLICT, "This record conflicts with existing data. Check for duplicates.", null);
     }
 
     @ExceptionHandler(RuntimeException.class)

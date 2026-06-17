@@ -186,7 +186,7 @@ public class PlanReadinessEvaluator {
                 check(
                     "EVENT_BASELINE_DEFINED",
                     "PLAN_FOUNDATION",
-                    "Event baseline defined",
+                    "Core event details confirmed",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     hasEventBaseline(context.plan(), context.event()),
                     baselineDetail(context.plan(), context.event()),
@@ -562,10 +562,9 @@ public class PlanReadinessEvaluator {
         if (plan == null || event == null) {
             return false;
         }
-        return hasText(plan.getEventName())
-            && hasText(plan.getEventSummary())
+        return (hasText(event.getName()) || hasText(plan.getEventName()))
+            && (hasText(event.getDescription()) || hasText(plan.getEventSummary()))
             && event.getStartDate() != null
-            && event.getEndDate() != null
             && (hasText(event.getVenueName()) || hasText(event.getVenueAddress()));
     }
 
@@ -574,14 +573,16 @@ public class PlanReadinessEvaluator {
         if (plan == null || event == null) {
             return "Load the event before evaluating the planning baseline.";
         }
-        if (!hasText(plan.getEventName())) missing.add("event name");
-        if (!hasText(plan.getEventSummary())) missing.add("planning summary");
-        if (event.getStartDate() == null || event.getEndDate() == null) missing.add("event dates");
+        if (!(hasText(event.getName()) || hasText(plan.getEventName()))) missing.add("event name");
+        if (!(hasText(event.getDescription()) || hasText(plan.getEventSummary()))) {
+            missing.add("event summary");
+        }
+        if (event.getStartDate() == null) missing.add("event date");
         if (!(hasText(event.getVenueName()) || hasText(event.getVenueAddress()))) missing.add("location");
         if (missing.isEmpty()) {
-            return "Event name, summary, dates, location, and planning baseline are present.";
+            return "Event name, summary, date, and location are confirmed.";
         }
-        return "Missing baseline field(s): " + String.join(", ", missing) + ".";
+        return "Missing core event detail(s): " + String.join(", ", missing) + ".";
     }
 
     private boolean hasServiceDefinition(ServiceRequirement service) {

@@ -94,14 +94,14 @@ export function ExternalBriefPage() {
       createdEventId = event.id;
 
       setPhase("analyzing");
-      await submitBrief.mutateAsync({
+      const ingestion = await submitBrief.mutateAsync({
         eventId: event.id,
         rawText: combinedBrief.trim(),
         source: uploadedFile ? "UPLOADED" : "PASTED",
       });
 
       setPhase("generating");
-      router.push(`/events/${event.id}/overview`);
+      router.push(`/events/${ingestion.eventSlug}/overview`);
     } catch (generationError) {
       if (createdEventId)
         await deleteEvent.mutateAsync(createdEventId).catch(() => {});

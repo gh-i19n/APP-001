@@ -17,6 +17,18 @@ public class UserProfileService {
     private final UserRepository userRepository;
 
     @Transactional
+    public RegistrationResponse.UserSummary setUserType(UUID userId, UUID organizationId, String userType) {
+        User user = userRepository.findByIdAndOrganizationId(userId, organizationId)
+            .orElseThrow(() -> new IllegalStateException("User not found"));
+        user.setUserType(userType);
+        userRepository.save(user);
+        return new RegistrationResponse.UserSummary(
+            user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
+            user.getRole(), user.isOnboardingCompleted(), user.getUserType()
+        );
+    }
+
+    @Transactional
     public RegistrationResponse.UserSummary completeOnboarding(UUID userId, UUID organizationId, CompleteOnboardingRequest request) {
         User user = userRepository.findByIdAndOrganizationId(userId, organizationId)
             .orElseThrow(() -> new IllegalStateException("User not found"));

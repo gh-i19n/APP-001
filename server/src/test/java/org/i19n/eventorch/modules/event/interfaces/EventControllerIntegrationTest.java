@@ -266,6 +266,7 @@ class EventControllerIntegrationTest {
         @DisplayName("updates event fields")
         void shouldUpdateEvent() throws Exception {
             String eventId = createEvent("Original Name", "CORPORATE_EVENT");
+            String originalSlug = "original-name-" + eventId.replace("-", "").substring(0, 6);
 
             String updateBody = """
                 {
@@ -280,7 +281,14 @@ class EventControllerIntegrationTest {
                     .content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("Updated Name"))
+                .andExpect(jsonPath("$.data.slug").value(org.hamcrest.Matchers.startsWith("updated-name-")))
                 .andExpect(jsonPath("$.data.venueName").value("New Venue"));
+
+            mockMvc.perform(get("/api/v1/events/" + originalSlug)
+                    .with(validJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Updated Name"))
+                .andExpect(jsonPath("$.data.slug").value(org.hamcrest.Matchers.startsWith("updated-name-")));
         }
 
         @Test

@@ -48,6 +48,17 @@ function clarificationSeverity(severity: string): OpenItem["severity"] {
   return ISSUE_SEVERITIES.has(normalized) ? normalized : "MEDIUM";
 }
 
+function isClarificationQuestion(issue: {
+  readonly source: string;
+  readonly resolutionItemType: string | null;
+}) {
+  if (issue.source === "SYSTEM_RULE") return true;
+  return (
+    issue.source === "AI_INFERRED" &&
+    issue.resolutionItemType === "CONFLICTING_INFORMATION"
+  );
+}
+
 export function ClarificationQuestionsPanel({
   eventId,
   planId,
@@ -101,7 +112,7 @@ export function ClarificationQuestionsPanel({
   const items: OpenItem[] = (issuesQuery.data ?? [])
     .filter(
       (issue) =>
-        issue.source === "SYSTEM_RULE" &&
+        isClarificationQuestion(issue) &&
         (!issueIds || issueIds.includes(issue.id)) &&
         (!resolvedOnly || issue.status === "RESOLVED"),
     )

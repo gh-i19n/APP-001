@@ -36,11 +36,21 @@ export function useSubmitBriefMutation(eventId?: string) {
         input.source ?? "PASTED",
       ),
     {
-      invalidateQueries: (_, input) => {
+      invalidateQueries: (result, input) => {
         const id = input.eventId ?? eventId;
         return [
           id ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(id) : null,
+          id ? queryKeyRegistry.corporate.planningIssues(id) : null,
+          result.planId
+            ? queryKeyRegistry.corporate.briefUnderstanding(result.planId)
+            : null,
+          result.planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(
+                result.planId,
+              )
+            : null,
           queryKeyRegistry.corporate.all,
+          queryKeyRegistry.events.all,
         ].filter((key): key is NonNullable<typeof key> => key !== null);
       },
     },
@@ -59,7 +69,7 @@ export function usePlanningDashboardSnapshotByEvent(eventId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId ?? "none"),
     (service) => service.getDashboardSnapshotByEvent(eventId!),
-    { staleTime: 15_000, enabled: !!eventId },
+    { staleTime: 15_000, enabled: !!eventId, retry: false },
   );
 }
 
@@ -516,6 +526,7 @@ export function useResolvePlanningIssueMutation(
   eventId?: string,
   planId?: string,
 ) {
+  const queryClient = useQueryClient();
   return useServiceMutation(
     (
       service,
@@ -536,10 +547,71 @@ export function useResolvePlanningIssueMutation(
           eventId
             ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
             : null,
+          eventId ? queryKeyRegistry.events.detail(eventId) : null,
+          eventId ? queryKeyRegistry.events.plannerBlueprint(eventId) : null,
+          queryKeyRegistry.events.all,
           eventId ? queryKeyRegistry.collaboration.myWork(eventId) : null,
           eventId ? queryKeyRegistry.collaboration.activity(eventId) : null,
           planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
+      onSuccess: async (result) => {
+        if (eventId) {
+          queryClient.setQueryData(
+            queryKeyRegistry.corporate.planningIssues(eventId),
+            (current: unknown) =>
+              Array.isArray(current)
+                ? current.map((issue) =>
+                    typeof issue === "object" &&
+                    issue !== null &&
+                    "id" in issue &&
+                    issue.id === result.issue.id
+                      ? result.issue
+                      : issue,
+                  )
+                : current,
+          );
+        }
+        const effectivePlanId =
+          planId ??
+          (
+            queryClient.getQueryData(
+              queryKeyRegistry.corporate.dashboardSnapshotByEvent(
+                eventId ?? "",
+              ),
+            ) as { overview?: { planId?: string } } | undefined
+          )?.overview?.planId;
+        await Promise.all(
+          [
+            eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+            eventId
+              ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+              : null,
+            eventId ? queryKeyRegistry.events.detail(eventId) : null,
+            eventId ? queryKeyRegistry.events.plannerBlueprint(eventId) : null,
+            effectivePlanId
+              ? queryKeyRegistry.corporate.briefUnderstanding(effectivePlanId)
+              : null,
+          ]
+            .filter((key): key is NonNullable<typeof key> => key !== null)
+            .map((queryKey) =>
+              queryClient.refetchQueries({
+                queryKey,
+                type: "all",
+              }),
+            ),
+        );
+        if (effectivePlanId) {
+          await queryClient.invalidateQueries({
+            queryKey:
+              queryKeyRegistry.corporate.briefUnderstandingReviewStatus(
+                effectivePlanId,
+              ),
+          });
+        }
+      },
     },
   );
 }

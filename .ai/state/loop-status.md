@@ -1,5 +1,299 @@
 # Current Loop Status
 
+**Current Loop**: Real-time clarification resolution updates
+**Feature**: Planning issue resolution and UOB refresh
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Trace why resolved conflict answers did not update all form values
+- [x] Add event-field resolution support for canonical conflict field paths
+- [x] Treat AI-inferred conflicts as brief clarifications during resolution
+- [x] Merge resolved conflict answers into the draft UOB normalization
+- [x] Expand React Query invalidation after issue resolution
+- [x] Preserve date answers as canonical date-only values and format resolved
+      date answers for display
+- [x] Actively refetch visible event/UOB queries after resolving a planning
+      issue
+- [x] Run backend/frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Answering conflict questions now updates Event fields and UOB values without
+  requiring a manual refresh, and unsupported canonical fields no longer fall
+  through to `Awaiting client response`.
+- Date conflict answers update as date-only values instead of timestamp or
+  partial display strings.
+
+**Verification Notes:**
+- Backend compile, Eventorch typecheck, targeted ESLint, and `git diff --check`
+  passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: UOB contradictions and open questions wiring
+**Feature**: Brief mismatch projection
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Trace why Access Bank brief conflicts did not appear in UOB
+- [x] Append projection-created conflicts into the draft Understanding
+- [x] Include AI-inferred conflict issues in planner/public clarification filters
+- [x] Invalidate UOB and planning issue queries after brief upload
+- [x] Run backend/frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Manual event form vs uploaded brief mismatches now surface as both UOB
+  contradictions and open clarification questions for planner action.
+
+**Verification Notes:**
+- Backend compile, Eventorch typecheck, targeted ESLint, and `git diff --check`
+  passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: Brief upload modal width
+**Feature**: Plan dashboard brief upload dialog
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Inspect shared UI dialog primitives and the dashboard usage
+- [x] Widen only the `Upload event brief` dialog instance
+- [x] Run frontend typecheck, targeted ESLint, and whitespace checks
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- The brief-upload modal now uses `sm:max-w-4xl`, giving the text area and
+  uploaded filename row substantially more horizontal space.
+
+**Verification Notes:**
+- Eventorch typecheck, targeted ESLint, and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: Manual event fields vs brief conflict correction
+**Feature**: Brief ingestion
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Read repository rules, memory, state, and current worktree
+- [x] Trace brief normalization, projection, and PlanningIssue creation
+- [x] Preserve non-empty manual event fields during brief upload
+- [x] Convert manual-vs-brief mismatches into conflict clarification issues
+- [x] Add focused regression coverage
+- [x] Run available backend verification and record test blocker
+
+**Outcome:**
+- Uploaded brief facts no longer override manually entered event form values.
+- Conflicts become planner-facing `CONFLICTING_INFORMATION` open items through
+  the existing `PlanningIssue` pipeline.
+
+**Verification Notes:**
+- Backend production compilation and `git diff --check` passed.
+- Focused test execution is blocked by unrelated stale backend test imports
+  during `compileTestJava`.
+
+---
+
+**Current Loop**: Onboarding team and client directory
+**Feature**: Planner onboarding
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Inspect organization/client ownership and onboarding contracts
+- [x] Add organization client-directory persistence and API
+- [x] Add reusable team and client setup sections to onboarding
+- [x] Connect saved clients to event-level client contacts
+- [x] Run backend, frontend, migration, and production-build verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- Planners can prepare their organization team and client directory before
+  entering the dashboard.
+- Event-specific client contacts can be selected from the saved directory,
+  preserving correct ownership without repeated data entry.
+
+**Verification Notes:**
+- Backend compilation and runtime startup passed.
+- Flyway validated 90 migrations and V90 is applied successfully.
+- Frontend typecheck, targeted ESLint, focused Vitest, Prettier, production
+  build, and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Core event details readiness correction
+**Feature**: Plan foundation
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Trace the readiness check and its loaded records
+- [x] Compare generated Event Details with persisted plan fields
+- [x] Align readiness with canonical Event Details
+- [x] Rename the planner-facing checklist label
+- [x] Add regression coverage and run available verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Existing generated events no longer fail because
+  `corporate_event_plans.event_summary` is blank while `events.description`
+  contains the generated summary.
+- Single-day events no longer require a duplicate end date.
+- The checklist now says `Core event details confirmed`.
+
+**Verification Notes:**
+- Backend production compilation and `git diff --check` passed.
+- Focused test execution is blocked by unrelated stale backend test imports
+  during `compileTestJava`.
+
+---
+
+**Current Loop**: Planner-facing contradiction copy
+**Feature**: Understanding of the Brief
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Trace contradiction generation and rendering
+- [x] Prefer planner-facing resolution copy over schema field comparisons
+- [x] Add focused regression coverage and run verification
+- [x] Audit clarification-question eligibility and recent stored analysis
+- [x] Record outcome and changed files
+
+**Outcome:**
+- Contradictions display planner-facing resolution copy without a duplicated
+  schema field comparison.
+- Technical comparisons are used only as fallback copy and map
+  `budget.categories` to `Estimated spend`.
+- Clarification questions are currently limited to five missing blocker fields.
+  Assumptions marked `needsReview=true` do not become questions.
+
+**Verification Notes:**
+- Focused Vitest passed: 2 tests.
+- Typecheck, targeted ESLint, Prettier, and `git diff --check` passed.
+- The package test script unintentionally ran the full suite and found eight
+  unrelated stale failures in `open-items-panel.test.tsx`.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Plan Engine event identity correction
+**Feature**: Brief-created event naming and routing
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Trace slug generation and query the current event record
+- [x] Synchronize event name, slug, and code during brief projection
+- [x] Return and route with the final brief-derived event slug
+- [x] Invalidate stale event-list data after brief ingestion
+- [x] Canonicalize historical generated slug URLs
+- [x] Add focused regression coverage and run verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- The temporary `Drafting event…` identity no longer leaks into Plan Engine
+  navigation after brief analysis.
+- Event identity cannot drift because renaming regenerates slug and event code.
+- Previously leaked slugs remain compatible through their UUID suffix and are
+  replaced in the browser with the current canonical slug.
+
+**Verification Notes:**
+- Backend production compilation, frontend typecheck, targeted ESLint, three
+  focused tests, production build, and `git diff --check` passed.
+- Live authenticated API verification confirmed the historical drafting slug
+  resolves to the current event identity.
+- Focused backend tests are blocked by unrelated stale imports across the
+  shared test source set.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Service status semantics and request retry correction
+**Feature**: Event overview and session/event request handling
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, logs, and current worktree
+- [x] Trace service status, refresh rotation, and missing-event retries
+- [x] Restore distinct on-track, not-ready, and at-risk semantics
+- [x] Coalesce refresh requests and stop missing-event query retries
+- [x] Add focused regression coverage and run verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- `Not ready` is not treated as a semantic alias for `At risk`.
+- The overview shows only actual `ok` and `risk` counts; warning services remain
+  represented in the Services table.
+- Concurrent 401 responses share one refresh operation.
+- Missing event identifiers fail once per event data source instead of being
+  retried repeatedly.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, two focused tests, Prettier, production build,
+  and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Overview service health count correction
+**Feature**: Event overview
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Trace Overview and Services status calculations
+- [x] Align the at-risk count with readiness tone
+- [x] Add regression coverage and run frontend verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- `ok` services count as on track.
+- Every other service tone counts as at risk, so the two counts always cover
+  all services and services needing attention cannot be reported as zero.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, focused Vitest, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no local Eventorch runtime was active.
+
+---
+
+**Current Loop**: Overview service health simplification
+**Feature**: Event overview
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Locate the overview service-health card
+- [x] Remove percentage readiness and secondary card details
+- [x] Run frontend verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- The Overview service-health card contains only the on-track and at-risk
+  service counts.
+- Percentage readiness and all other details were removed from that card.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no Eventorch runtime was active.
+
+---
+
 **Current Loop**: Planning artifact and workspace gate correction
 **Feature**: Planning lifecycle and coordination handover readiness
 **Status**: Complete

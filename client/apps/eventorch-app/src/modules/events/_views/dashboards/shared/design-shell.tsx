@@ -14,11 +14,14 @@ import { UserMenu } from "@eventorch/ui/lib/user-menu";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
 import { useEventList } from "../../../hooks/use-planner-event";
-import { getEventLifecyclePath } from "../../../lib/event-routing";
+import {
+  canonicalizeEventPath,
+  getEventLifecyclePath,
+} from "../../../lib/event-routing";
 import {
   EVENT_NAVIGATION,
   eventSubNavigation,
@@ -166,6 +169,12 @@ export function DesignShell({
   );
   const activePhase =
     LIFECYCLE_PHASES[activePhaseIndex >= 0 ? activePhaseIndex : 0];
+
+  useEffect(() => {
+    const canonicalSlug = designData?.event.slug;
+    if (!eventId || !canonicalSlug || eventId === canonicalSlug) return;
+    router.replace(canonicalizeEventPath(pathname, eventId, canonicalSlug));
+  }, [designData?.event.slug, eventId, pathname, router]);
 
   return (
     <>

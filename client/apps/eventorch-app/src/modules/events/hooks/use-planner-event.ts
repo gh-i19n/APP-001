@@ -32,6 +32,7 @@ export function usePlannerEventBlueprint(eventId?: string) {
     {
       placeholderData: undefined,
       staleTime: 30_000,
+      retry: false,
     },
   );
 }

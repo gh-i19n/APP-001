@@ -94,6 +94,7 @@ export function EventorchPlanDashboard() {
             ) : null}
             {eventId ? (
               <AppDialog
+                className="sm:max-w-4xl"
                 open={briefDialogOpen}
                 onOpenChange={setBriefDialogOpen}
                 title="Upload event brief"

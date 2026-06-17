@@ -1051,6 +1051,8 @@ export interface BriefIngestionResponse {
   readonly planId: string;
   readonly documentId: string;
   readonly versionNumber: number;
+  readonly eventName: string;
+  readonly eventSlug: string;
 }
 
 export interface PlanImpactPreviewResponse {

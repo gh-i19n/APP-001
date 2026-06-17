@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.identity.application.UserProfileService;
 import org.i19n.eventorch.modules.identity.interfaces.dto.CompleteOnboardingRequest;
 import org.i19n.eventorch.modules.identity.interfaces.dto.RegistrationResponse;
+import org.i19n.eventorch.modules.identity.interfaces.dto.SetUserTypeRequest;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,19 @@ public class UserProfileController {
 
     private final UserProfileService userProfileService;
     private final TenantContext tenantContext;
+
+    @PatchMapping("/user-type")
+    public ResponseEntity<ApiResponse<RegistrationResponse.UserSummary>> setUserType(
+        @RequestBody SetUserTypeRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            userProfileService.setUserType(
+                tenantContext.getUserId(),
+                tenantContext.getOrganizationId(),
+                request.userType()
+            )
+        ));
+    }
 
     @PostMapping("/onboarding-complete")
     public ResponseEntity<ApiResponse<RegistrationResponse.UserSummary>> completeOnboarding(

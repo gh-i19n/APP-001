@@ -13,3 +13,18 @@ export function getEventLifecyclePath(
 
   return `/events/${segment}/overview`;
 }
+
+export function canonicalizeEventPath(
+  pathname: string,
+  currentIdentifier: string,
+  canonicalSlug: string,
+): string {
+  const currentSegment = `/events/${currentIdentifier}`;
+  if (
+    pathname !== currentSegment &&
+    !pathname.startsWith(`${currentSegment}/`)
+  ) {
+    return pathname;
+  }
+  return `/events/${canonicalSlug}${pathname.slice(currentSegment.length)}`;
+}

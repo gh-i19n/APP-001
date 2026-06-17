@@ -27,11 +27,15 @@ public class OrganizationMemberService {
 
     @Transactional
     public MemberDto addMember(UUID organizationId, String firstName, String lastName, String email) {
+        String normalizedEmail = email.trim().toLowerCase();
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new IllegalArgumentException("A user with email " + email + " is already registered.");
+        }
         User user = new User();
         user.setOrganizationId(organizationId);
         user.setFirstName(firstName.trim());
         user.setLastName(lastName.trim());
-        user.setEmail(email.trim().toLowerCase());
+        user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
         user.setRole("ORG_MEMBER");
         User saved = userRepository.save(user);

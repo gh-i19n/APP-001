@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -10,6 +9,7 @@ import { EditEventForm } from "../catalog/edit-event-form";
 import { EventPlanningHero } from "../dashboards/event-planning-hero";
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
 import { EventNavigationCard } from "./event-navigation-card";
+import { summarizeServiceHealth } from "./event-overview-health";
 
 export function EventOverviewView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -22,31 +22,9 @@ export function EventOverviewView() {
     <DesignShell active="overview">
       {(data) => {
         const overview = snapshotQuery.data?.overview;
-        const atRiskServices = data.services.filter(
-          (service) => service.isAtRisk,
-        ).length;
         const totalServices = data.services.length;
-        const onTrackServices = data.services.filter(
-          (service) => service.tone === "ok",
-        ).length;
-        const dodComplete = data.definitionOfDone.items.filter(
-          (item) => item.complete,
-        ).length;
-        const dodTotal = data.definitionOfDone.items.length;
-        const readinessOverall = data.readiness.overall;
-        const readinessTone: "ok" | "warn" | "risk" =
-          readinessOverall >= 70
-            ? "ok"
-            : readinessOverall >= 40
-              ? "warn"
-              : "risk";
-        const readinessLabel =
-          readinessOverall >= 70
-            ? "Ready to proceed"
-            : readinessOverall >= 40
-              ? "Needs attention"
-              : "Blocked";
-
+        const { atRisk: atRiskServices, onTrack: onTrackServices } =
+          summarizeServiceHealth(data.services);
         const nextHref = !eventId
           ? "/events"
           : data.workstreams.length === 0
@@ -126,104 +104,22 @@ export function EventOverviewView() {
                 </Link>
 
                 <div className="overflow-hidden rounded-xl border border-rule bg-eo-card">
-                  <div className="flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center">
-                    <div className="relative shrink-0">
-                      <svg
-                        className="size-[7.5rem] -rotate-90"
-                        viewBox="0 0 120 120"
-                      >
-                        <circle
-                          className="stroke-rule"
-                          cx="60"
-                          cy="60"
-                          fill="none"
-                          r="52"
-                          strokeWidth="8"
-                        />
-                        <circle
-                          className={
-                            readinessTone === "ok"
-                              ? "stroke-ok"
-                              : readinessTone === "warn"
-                                ? "stroke-warn"
-                                : "stroke-risk"
-                          }
-                          cx="60"
-                          cy="60"
-                          fill="none"
-                          r="52"
-                          strokeDasharray={`${readinessOverall * 3.267} 326.7`}
-                          strokeLinecap="round"
-                          strokeWidth="8"
-                        />
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-2xl font-semibold tabular-nums leading-none text-ink">
-                          {readinessOverall}
-                        </span>
-                        <span className="text-xs text-ink-4">%</span>
-                      </div>
+                  <div className="grid gap-4 p-6 sm:grid-cols-2">
+                    <div className="rounded-lg border border-rule bg-paper p-4 text-center">
+                      <span className="block text-2xl font-semibold tabular-nums text-ok">
+                        {onTrackServices}
+                      </span>
+                      <span className="block text-sm text-ink-5">
+                        Services on track
+                      </span>
                     </div>
-
-                    <div className="min-w-0 flex-1 space-y-4">
-                      <div>
-                        <span className="text-xs font-semibold uppercase tracking-widest text-ink-5">
-                          Planning readiness
-                        </span>
-                        <Badge
-                          className="ml-2 shrink-0 px-2 py-0.5 text-xs"
-                          variant={
-                            readinessTone === "ok"
-                              ? "successOutline"
-                              : readinessTone === "warn"
-                                ? "warningOutline"
-                                : "dangerOutline"
-                          }
-                        >
-                          {readinessLabel}
-                        </Badge>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-4">
-                        <div className="rounded-lg border border-rule bg-paper p-3 text-center">
-                          <span className="block text-xl font-semibold tabular-nums text-ink">
-                            {totalServices}
-                          </span>
-                          <span className="block text-xs text-ink-5">
-                            Services
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-rule bg-paper p-3 text-center">
-                          <span className="block text-xl font-semibold tabular-nums text-ok">
-                            {onTrackServices}
-                          </span>
-                          <span className="block text-xs text-ink-5">
-                            On track
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-rule bg-paper p-3 text-center">
-                          <span className="block text-xl font-semibold tabular-nums text-risk">
-                            {atRiskServices}
-                          </span>
-                          <span className="block text-xs text-ink-5">
-                            At risk
-                          </span>
-                        </div>
-                      </div>
-
-                      {dodTotal > 0 ? (
-                        <div className="flex items-center gap-2">
-                          <Icon
-                            className="text-ink-4"
-                            name="ClipboardList"
-                            size={13}
-                          />
-                          <span className="text-xs text-ink-4">
-                            {dodComplete} of {dodTotal} readiness checks
-                            complete
-                          </span>
-                        </div>
-                      ) : null}
+                    <div className="rounded-lg border border-rule bg-paper p-4 text-center">
+                      <span className="block text-2xl font-semibold tabular-nums text-risk">
+                        {atRiskServices}
+                      </span>
+                      <span className="block text-sm text-ink-5">
+                        Services at risk
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -240,7 +136,6 @@ export function EventOverviewView() {
                   }
                   icon="LayoutDashboard"
                   title="Plan"
-                  value={`${data.workstreams.length}`}
                 />
                 <EventNavigationCard
                   actionLabel="Open Delivery"
@@ -250,7 +145,6 @@ export function EventOverviewView() {
                   }
                   icon="Briefcase"
                   title="Delivery"
-                  value={`${data.services.length}`}
                 />
                 <EventNavigationCard
                   actionLabel="Open My Work"
@@ -265,7 +159,6 @@ export function EventOverviewView() {
                   href={eventId ? `/events/${eventId}/plan/risks` : "/events"}
                   icon="AlertTriangle"
                   title="Needs attention"
-                  value={`${data.risks.length}`}
                 />
                 <EventNavigationCard
                   actionLabel="Open Budget"
@@ -273,7 +166,6 @@ export function EventOverviewView() {
                   href={eventId ? `/events/${eventId}/budget` : "/events"}
                   icon="Wallet"
                   title="Budget"
-                  value={data.event.budgetLabel ?? undefined}
                 />
                 <EventNavigationCard
                   actionLabel="Open People"

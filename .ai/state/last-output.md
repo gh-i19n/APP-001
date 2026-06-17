@@ -1,4 +1,453 @@
-# Current Work: Workstream Service Selection
+# Current Work: Real-Time Clarification Resolution Updates
+
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Planning issue resolution and UOB/event query refresh
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Canonical event-field conflict questions now update their target Event fields
+  immediately instead of falling through to `Awaiting client response`.
+- AI-inferred conflict questions now count as brief clarifications during
+  resolution, so resolving them triggers the UOB answer merge.
+- Resolved conflict answers are mapped back into the UOB draft normalization
+  and the matching contradiction entry is removed.
+- React Query invalidation after resolving an issue now refreshes event detail,
+  planner blueprint, event list, dashboard snapshot, UOB, review status,
+  planning issues, my-work, and activity.
+- Date conflict answers now stay as `YYYY-MM-DD` on submit, render as readable
+  dates in resolved cards, and are accepted by the backend if older local answer
+  data is still an ISO timestamp.
+- The resolved planning issue is written into the active planning-issues cache
+  and the visible event/UOB queries are actively refetched after resolution.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for `resolution-schema.ts`, `resolution-item-card.tsx`, and
+  `use-corporate-plan.ts` passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-schema.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-item-card.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/BriefUnderstandingAnswerMergeService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/planning/EventFieldResolutionHandler.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/planning/PlanningIssueResolutionService.java`
+
+---
+
+# Previous Work: UOB Contradictions and Open Questions Wiring
+
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Brief mismatch projection into UOB and clarification questions
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Event-form-vs-brief conflicts now become visible UOB contradiction entries.
+- The same conflicts appear as planner-facing clarification questions by
+  including AI-inferred `CONFLICTING_INFORMATION` issues in the clarification
+  filters.
+- Public-review approval gates now count those conflict questions too.
+- Brief upload invalidates the exact UOB and planning issue queries so the
+  screenshot state refetches after upload instead of showing stale empty
+  sections.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for `clarification-questions-panel.tsx` and
+  `use-corporate-plan.ts` passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/clarification-questions-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/BriefUnderstandingService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/BriefIngestionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/review/BriefUnderstandingReviewService.java`
+
+---
+
+# Previous Work: Brief Upload Modal Width
+
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Plan dashboard brief upload dialog
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Increased the specific `Upload event brief` dashboard dialog to
+  `sm:max-w-4xl`.
+- The shared `AppDialog` default remains unchanged, so other modals keep their
+  existing width.
+- The mobile width constraint from the shared dialog remains in place.
+
+## Verification
+
+- Eventorch typecheck passed.
+- Targeted ESLint for `plan-dashboard.tsx` passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard.tsx`
+
+---
+
+# Previous Work: Manual Event Fields vs Brief Conflict Correction
+
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Brief ingestion and planner clarification questions
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Brief upload no longer overwrites non-empty canonical event fields that were
+  manually set during event creation.
+- Explicit brief values still fill empty event fields and confirm matching
+  values.
+- A mismatch between a manual event value and the uploaded brief value becomes
+  a `CONFLICTING_INFORMATION` `PlanningIssue` with the normalized field path,
+  answer mode, and planner-facing question.
+- Added a focused regression test for attendee-count conflicts.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes (`MissingFieldRepository`, `PlanningBriefRepository`,
+  old `BigIdeaGenerationService` paths).
+- Browser verification was not applicable; this was a backend projection
+  behavior change.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionServiceTest.java`
+
+---
+
+# Previous Work: Onboarding Team and Client Directory
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Planner onboarding and reusable people setup
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Planners can add organization team members during onboarding.
+- Planners can build a reusable organization client directory during
+  onboarding.
+- Saved clients can be attached to an event from the Client Contacts tab
+  without re-entering their details.
+- Client directory data remains organization-owned while event contacts remain
+  event-specific.
+- The touched onboarding actions now use `@eventorch/ui` primitives.
+
+## Verification
+
+- Backend compilation and runtime startup passed.
+- Flyway V90 applied and the new table was verified.
+- Frontend typecheck, targeted lint, focused tests, formatting, production
+  build, and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/client-contacts-tab.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_components/onboarding-client-setup.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_components/onboarding-people-setup.test.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_components/onboarding-team-setup.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_views/setup/index.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/services/onboarding.service.ts`
+- `client/apps/eventorch-app/src/modules/organization/services/organization-client-contact.service.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/application/OrganizationClientContactService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/application/OrganizationPermissions.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/domain/model/OrganizationClientContact.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/infrastructure/OrganizationClientContactRepository.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/interfaces/OrganizationClientContactController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/interfaces/dto/CreateOrganizationClientContactRequest.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/interfaces/dto/OrganizationClientContactResponse.java`
+- `server/src/main/resources/db/migration/V90__organization_client_contacts.sql`
+
+---
+
+# Previous Work: Core Event Details Readiness Correction
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Plan foundation readiness
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Renamed `Event baseline defined` to `Core event details confirmed`.
+- Made the check consume canonical Event Details instead of requiring duplicate
+  CorporateEventPlan values.
+- Event description satisfies the summary requirement.
+- A start date satisfies a one-day event; a duplicate end date is no longer
+  required.
+- Confirmed the false blocker against current database records.
+
+## Verification
+
+- Backend production compilation passed.
+- `git diff --check` passed.
+- Focused tests are blocked by unrelated stale imports in the shared backend
+  test source set.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/extraction/PlanReadinessEvaluator.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/extraction/PlanReadinessEvaluatorTest.java`
+
+---
+
+# Previous Work: Planner-Facing Contradiction Copy
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Understanding of the Brief contradiction presentation
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Removed the duplicated schema-oriented contradiction line whenever a
+  planner-facing resolution is available.
+- Kept technical field comparison as fallback-only behavior.
+- Added a readable `Estimated spend` fallback for `budget.categories`.
+- Confirmed the clarification-question pipeline is restricted to five missing
+  planning blockers and ignores assumptions marked `needsReview=true`.
+- Confirmed the latest stored analysis had zero questions and two review-needed
+  assumptions.
+
+## Verification
+
+- Focused Vitest: 2 passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint: passed.
+- Prettier: passed after formatting.
+- `git diff --check`: passed.
+- Full frontend tests remain affected by eight unrelated stale
+  `open-items-panel.test.tsx` failures.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-contradiction.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-contradiction.test.ts`
+
+---
+
+# Previous Work: Plan Engine Event Identity Correction
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Brief-created event identity and canonical routing
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Fixed the temporary `Drafting event…` slug leaking from Plan Engine creation.
+- Event renaming now updates name, slug, and event code atomically.
+- Brief ingestion returns the final event identity.
+- Plan Engine routes with the final slug and refreshes the event-list cache.
+- Historical stale slugs resolve by their stable UUID suffix and are replaced
+  with the current canonical URL.
+- Live authenticated API verification confirmed `drafting-event-45cb7c`
+  resolves to `rooted-for-tomorrow-aginnovate-2026-45cb7c`.
+- Backend compilation, frontend typecheck/lint, three focused tests, production
+  build, and `git diff --check` passed.
+- Focused backend tests remain blocked by unrelated stale test imports.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/brief/external-brief-page.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/catalog/event-prompt-input.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/design-shell.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/lib/event-routing.ts`
+- `client/apps/eventorch-app/src/modules/events/lib/event-routing.test.ts`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/BriefIngestionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/interfaces/BriefController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/interfaces/dto/BriefIngestionResponse.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/EventService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/domain/model/Event.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/infrastructure/repository/EventRepository.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/EventControllerIntegrationTest.java`
+
+---
+
+# Previous Work: Service Status Semantics and Request Retry Correction
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Overview service health, refresh rotation, and stale event requests
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Restored `Not ready` and `At risk` as distinct service readiness states.
+- The overview counts only `risk` services as at risk.
+- Concurrent refresh attempts now share one rotating-token request.
+- Event blueprint and dashboard snapshot queries no longer retry stale UUIDs or
+  slugs.
+- Typecheck, targeted ESLint, two focused tests, Prettier, production build,
+  and `git diff --check` passed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/lib/http/token-manager.ts`
+- `client/apps/eventorch-app/src/lib/http/token-manager.test.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.test.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-planner-event.ts`
+
+---
+
+# Previous Work: Overview Service Health Count Correction
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Event overview service-health classification
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Replaced the narrow lifecycle-only at-risk count with readiness-tone
+  classification.
+- Services with `ok` tone are on track; every non-`ok` service is at risk.
+- Added a focused regression test for the two-category summary.
+- Typecheck, targeted ESLint, focused Vitest, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no local Eventorch runtime was active.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.test.ts`
+
+---
+
+# Previous Work: Overview Service Health Simplification
+
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Event overview service-health card
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Removed the planning-readiness percentage ring and score.
+- Removed the readiness status, total-service count, and readiness-check detail.
+- Kept only `Services on track` and `Services at risk`.
+- Typecheck, targeted ESLint, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no local Eventorch runtime was active.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
+
+---
+
+# Previous Work: Workstream Service Selection
 
 **Author**: Codex
 **Date**: 2026-06-15

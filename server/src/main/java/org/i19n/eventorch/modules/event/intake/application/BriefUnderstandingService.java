@@ -8,14 +8,18 @@ import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingSt
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -53,6 +57,61 @@ public class BriefUnderstandingService {
         understanding.setStatus(BriefUnderstandingStatus.DRAFT);
         understanding.setConfirmedBy(null);
         understanding.setConfirmedAt(null);
+
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    @Transactional
+    public BriefUnderstandingResponse appendConflictContradictions(
+        UUID planId,
+        List<PlanningIssue> issues
+    ) {
+        List<PlanningIssue> conflicts = issues == null
+            ? List.of()
+            : issues.stream()
+                .filter(issue -> issue.getResolutionItemType()
+                    == ResolutionItemType.CONFLICTING_INFORMATION)
+                .filter(issue -> issue.getQuestion() != null && !issue.getQuestion().isBlank())
+                .toList();
+        if (conflicts.isEmpty()) {
+            return get(planId);
+        }
+
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        JsonNode contradictionsNode = root.get("contradictions");
+        ArrayNode contradictions;
+        if (contradictionsNode != null && contradictionsNode.isArray()) {
+            contradictions = (ArrayNode) contradictionsNode;
+        } else {
+            contradictions = objectMapper.createArrayNode();
+            root.set("contradictions", contradictions);
+        }
+
+        for (PlanningIssue issue : conflicts) {
+            if (hasContradictionResolution(contradictions, issue.getQuestion())) {
+                continue;
+            }
+            ObjectNode contradiction = objectMapper.createObjectNode();
+            if (issue.getFieldPath() != null && !issue.getFieldPath().isBlank()) {
+                contradiction.put("field1", issue.getFieldPath());
+                contradiction.put("field2", "eventForm." + issue.getFieldPath());
+            }
+            contradiction.put("resolution", issue.getQuestion());
+            contradictions.add(contradiction);
+        }
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
 
         return response(understandingRepository.saveUnderstanding(understanding));
     }
@@ -182,6 +241,19 @@ public class BriefUnderstandingService {
         }
 
         return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    private boolean hasContradictionResolution(
+        ArrayNode contradictions,
+        String resolution
+    ) {
+        for (JsonNode item : contradictions) {
+            JsonNode existing = item.get("resolution");
+            if (existing != null && resolution.equals(existing.asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private BriefUnderstandingStatus resolveStatusAfterEdit(BriefUnderstanding understanding) {

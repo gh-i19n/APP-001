@@ -16,6 +16,7 @@ public class DateRangeHandler implements ResolutionHandler {
     @Override
     public boolean supports(PlanningIssue issue) {
         if ("eventIdentity.dates".equals(issue.getFieldPath())) return true;
+        if ("startDate".equals(issue.getFieldPath()) || "endDate".equals(issue.getFieldPath())) return true;
         if (issue.getResolutionItemType() == null) return false;
         String question = issue.getQuestion() != null ? issue.getQuestion().toLowerCase() : "";
         return (question.contains("date") || question.contains("when")

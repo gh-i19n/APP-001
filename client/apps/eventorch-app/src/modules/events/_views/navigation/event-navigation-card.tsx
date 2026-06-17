@@ -16,7 +16,6 @@ interface EventNavigationCardProps {
   readonly href: string;
   readonly actionLabel: string;
   readonly icon: AnyIconName;
-  readonly value?: string;
 }
 
 export function EventNavigationCard({
@@ -25,7 +24,6 @@ export function EventNavigationCard({
   href,
   actionLabel,
   icon,
-  value,
 }: EventNavigationCardProps) {
   return (
     <Card className="gap-4 border border-rule bg-eo-card py-5">
@@ -34,9 +32,6 @@ export function EventNavigationCard({
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-tint text-accent">
             <Icon name={icon} size={16} />
           </span>
-          {value ? (
-            <span className="text-2xl font-semibold text-ink">{value}</span>
-          ) : null}
         </div>
         <CardTitle className="text-lg text-ink">{title}</CardTitle>
         <CardDescription className="leading-relaxed text-ink-4">
@@ -44,7 +39,7 @@ export function EventNavigationCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="px-5">
-        <Button asChild size="sm" variant="outline">
+        <Button asChild size="sm" variant="primary">
           <Link href={href}>
             {actionLabel}
             <Icon name="ArrowRight" size={13} />

@@ -31,9 +31,14 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -56,7 +61,14 @@ public class BriefIngestionService {
     private final PlanningIssueAnswerSchemaFactory planningIssueAnswerSchemaFactory;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
-    public record BriefIngestionResult(UUID planId, UUID documentId, UUID analysisId, int versionNumber) {}
+    public record BriefIngestionResult(
+        UUID planId,
+        UUID documentId,
+        UUID analysisId,
+        int versionNumber,
+        String eventName,
+        String eventSlug
+    ) {}
 
     @Transactional
     public BriefIngestionResult ingest(
@@ -158,38 +170,109 @@ public class BriefIngestionService {
                 eventProjectionService.apply(event, extractionFields);
             eventRepository.save(event);
 
-            if (!projection.newIssues().isEmpty()) {
-                for (PlanningIssue issue : projection.newIssues()) {
+            List<PlanningIssue> newIssues = newProjectionIssues(projection.newIssues(), eventId);
+            if (!newIssues.isEmpty()) {
+                for (PlanningIssue issue : newIssues) {
                     planningIssueAnswerSchemaFactory.applyTo(issue);
                     planningIssueRepository.save(issue);
                 }
             }
+            briefUnderstandingService.appendConflictContradictions(
+                plan.getId(),
+                projection.newIssues()
+            );
         }
 
-        return new BriefIngestionResult(plan.getId(), document.getId(), analysis.getId(), nextVersion);
+        // Plan Engine creates events with temporary placeholder names (e.g. "Drafting event…",
+        // "Planning brief intake"). Rename from the normalized event name so the response slug
+        // and subsequent navigation target the real event identity.
+        if (event != null
+            && normalization != null
+            && normalization.eventIdentity() != null
+            && normalization.eventIdentity().eventName() != null
+            && !normalization.eventIdentity().eventName().isBlank()) {
+            String normalizedName = normalization.eventIdentity().eventName().trim();
+            if (!normalizedName.equals(event.getName())) {
+                event.rename(normalizedName);
+                eventRepository.save(event);
+            }
+        }
+
+        return new BriefIngestionResult(
+            plan.getId(),
+            document.getId(),
+            analysis.getId(),
+            nextVersion,
+            event != null ? event.getName() : plan.getEventName(),
+            event != null ? event.getSlug() : null
+        );
+    }
+
+    private List<PlanningIssue> newProjectionIssues(
+        List<PlanningIssue> candidates,
+        UUID eventId
+    ) {
+        if (candidates == null || candidates.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, PlanningIssue> byFieldPath = candidates.stream()
+            .filter(issue -> issue.getFieldPath() != null && !issue.getFieldPath().isBlank())
+            .collect(Collectors.toMap(
+                PlanningIssue::getFieldPath,
+                Function.identity(),
+                (first, ignored) -> first,
+                LinkedHashMap::new
+            ));
+        if (byFieldPath.isEmpty()) {
+            return candidates;
+        }
+
+        Collection<String> fieldPaths = byFieldPath.keySet();
+        List<PlanningIssue> existing = planningIssueRepository
+            .findByEventIdAndSourceAndStatusAndFieldPathIn(
+                eventId,
+                PlanningIssue.PlanningIssueSource.AI_INFERRED,
+                PlanningIssue.PlanningIssueStatus.OPEN,
+                fieldPaths
+            );
+        existing.stream()
+            .map(PlanningIssue::getFieldPath)
+            .filter(Objects::nonNull)
+            .forEach(byFieldPath::remove);
+
+        List<PlanningIssue> withoutFieldPath = candidates.stream()
+            .filter(issue -> issue.getFieldPath() == null || issue.getFieldPath().isBlank())
+            .toList();
+        List<PlanningIssue> result = new ArrayList<>(withoutFieldPath);
+        result.addAll(byFieldPath.values());
+        return result;
     }
 
     private List<BriefExtractionResult.ExtractedField> enrichFromNormalization(
         List<BriefExtractionResult.ExtractedField> fields,
         CorporateEventNormalization normalization
     ) {
-        if (normalization == null || normalization.eventIdentity() == null) {
+        if (normalization == null) {
             return fields;
         }
-        List<BriefExtractionResult.ExtractedField> enriched = new ArrayList<>(fields);
+        List<BriefExtractionResult.ExtractedField> enriched =
+            new ArrayList<>(fields != null ? fields : List.of());
         BigDecimal confidence = normalization.overallConfidence();
         CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
         CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
         CorporateEventNormalization.Audience audience = normalization.audience();
         CorporateEventNormalization.Budget budget = normalization.budget();
 
-        if (identity.hostOrganisation() != null && !identity.hostOrganisation().isBlank()
+        if (identity != null
+            && identity.hostOrganisation() != null && !identity.hostOrganisation().isBlank()
             && !hasField(enriched, "corporateClient")) {
             enriched.add(BriefExtractionResult.ExtractedField.explicitField(
                 "corporateClient", identity.hostOrganisation().trim(),
                 confidence, "Event Identity", identity.hostOrganisation()));
         }
-        if (identity.timezone() != null && !identity.timezone().isBlank()
+        if (identity != null
+            && identity.timezone() != null && !identity.timezone().isBlank()
             && !hasField(enriched, "timezone")) {
             enriched.add(BriefExtractionResult.ExtractedField.explicitField(
                 "timezone", identity.timezone().trim(),
@@ -220,7 +303,7 @@ public class BriefIngestionService {
                 confidence, "Budget", budget.currency()));
         }
 
-        List<String> dates = identity.dates();
+        List<String> dates = identity != null ? identity.dates() : null;
         if (dates != null && !dates.isEmpty()) {
             List<LocalDate> parsed = dates.stream()
                 .filter(d -> d != null && !d.isBlank())
@@ -243,12 +326,88 @@ public class BriefIngestionService {
             }
         }
 
+        if (normalization.clarificationQuestions() != null) {
+            for (CorporateEventNormalization.ClarificationQuestionItem gap
+                : normalization.clarificationQuestions()) {
+                if (gap == null || gap.fieldPath() == null || gap.fieldPath().isBlank()
+                    || hasField(enriched, gap.fieldPath())) {
+                    continue;
+                }
+                enriched.add(BriefExtractionResult.ExtractedField.missingField(
+                    gap.fieldPath(),
+                    gap.phase(),
+                    gap.question()
+                ));
+            }
+        }
+
+        if (normalization.contradictions() != null) {
+            for (CorporateEventNormalization.ContradictionItem contradiction
+                : normalization.contradictions()) {
+                String fieldPath = contradictionFieldPath(contradiction);
+                if (fieldPath == null || hasField(enriched, fieldPath)) {
+                    continue;
+                }
+                enriched.add(BriefExtractionResult.ExtractedField.conflictingField(
+                    fieldPath,
+                    contradictionValue(contradiction),
+                    "Contradictions",
+                    contradictionEvidence(contradiction),
+                    contradictionQuestion(contradiction)
+                ));
+            }
+        }
+
         return enriched;
+    }
+
+    private String contradictionFieldPath(
+        CorporateEventNormalization.ContradictionItem contradiction
+    ) {
+        if (contradiction == null) return null;
+        if (contradiction.field1() != null && !contradiction.field1().isBlank()) {
+            return contradiction.field1();
+        }
+        if (contradiction.field2() != null && !contradiction.field2().isBlank()) {
+            return contradiction.field2();
+        }
+        return null;
+    }
+
+    private String contradictionValue(
+        CorporateEventNormalization.ContradictionItem contradiction
+    ) {
+        if (contradiction == null) return null;
+        if (contradiction.value1() != null && !contradiction.value1().isBlank()) {
+            return contradiction.value1();
+        }
+        return contradiction.value2();
+    }
+
+    private String contradictionQuestion(
+        CorporateEventNormalization.ContradictionItem contradiction
+    ) {
+        if (contradiction != null
+            && contradiction.resolution() != null
+            && !contradiction.resolution().isBlank()) {
+            return contradiction.resolution();
+        }
+        return "This brief contains conflicting information. Which value should the plan use?";
+    }
+
+    private String contradictionEvidence(
+        CorporateEventNormalization.ContradictionItem contradiction
+    ) {
+        if (contradiction == null) return null;
+        return List.of(contradiction.value1(), contradiction.value2()).stream()
+            .filter(value -> value != null && !value.isBlank())
+            .collect(Collectors.joining(" / "));
     }
 
     private boolean hasField(List<BriefExtractionResult.ExtractedField> fields, String eventField) {
         return fields.stream().anyMatch(f ->
-            "corporateClient".equals(eventField) && "eventIdentity.hostOrganisation".equals(f.fieldPath())
+            eventField.equals(f.fieldPath())
+            || "corporateClient".equals(eventField) && "eventIdentity.hostOrganisation".equals(f.fieldPath())
             || "timezone".equals(eventField) && "eventIdentity.timezone".equals(f.fieldPath())
             || "venueName".equals(eventField) && "venueAndSpaces.venueName".equals(f.fieldPath())
             || "attendeeCount".equals(eventField) && "audience.expectedAttendance".equals(f.fieldPath())

@@ -28,6 +28,7 @@ import { ResolutionField } from "./resolution-field-registry";
 import {
   answerValue,
   coerceResolutionValue,
+  formatResolutionAnswerValue,
   parseResolutionSchema,
   type ResolutionFieldSchema,
   validateResolutionValue,
@@ -465,14 +466,7 @@ export function ResolutionItemCard({
   }
 
   if (resolved) {
-    const resolvedAnswer =
-      resolvedValue === null ||
-      resolvedValue === undefined ||
-      resolvedValue === ""
-        ? null
-        : Array.isArray(resolvedValue)
-          ? resolvedValue.join(", ")
-          : String(resolvedValue);
+    const resolvedAnswer = formatResolutionAnswerValue(resolvedValue, field);
     return (
       <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
         <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok" />

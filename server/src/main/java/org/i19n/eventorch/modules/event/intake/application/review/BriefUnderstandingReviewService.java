@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewTo
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BigIdeaReviewTokenRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
@@ -242,26 +243,30 @@ public class BriefUnderstandingReviewService {
     }
 
     private List<PlanningIssueResponse> clarificationQuestions(UUID eventId) {
-        return issueRepository.findByEventIdAndSource(
-                eventId,
-                PlanningIssue.PlanningIssueSource.SYSTEM_RULE
-            )
+        return issueRepository.findByEventIdOrderByCreatedAtDesc(eventId)
             .stream()
+            .filter(this::isClarificationQuestion)
             .map(PlanningIssueResponse::from)
             .toList();
     }
 
     private boolean hasUnresolvedClarificationQuestions(UUID eventId) {
-        return issueRepository.findByEventIdAndSource(
-                eventId,
-                PlanningIssue.PlanningIssueSource.SYSTEM_RULE
-            )
+        return issueRepository.findByEventIdOrderByCreatedAtDesc(eventId)
             .stream()
+            .filter(this::isClarificationQuestion)
             .anyMatch(issue ->
                 issue.getStatus() == PlanningIssue.PlanningIssueStatus.OPEN
                     || issue.getStatus() == PlanningIssue.PlanningIssueStatus.REOPENED
                     || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ESCALATED
             );
+    }
+
+    private boolean isClarificationQuestion(PlanningIssue issue) {
+        if (issue.getSource() == PlanningIssue.PlanningIssueSource.SYSTEM_RULE) {
+            return true;
+        }
+        return issue.getSource() == PlanningIssue.PlanningIssueSource.AI_INFERRED
+            && issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION;
     }
 
     private List<EventClientContact> resolveRecipients(

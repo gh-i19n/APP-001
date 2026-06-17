@@ -29,7 +29,8 @@ public class OrganizationRegistrationService {
         String firstName,
         String lastName,
         String email,
-        String password
+        String password,
+        String userType
     ) {
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateEmailException(email);
@@ -47,6 +48,7 @@ public class OrganizationRegistrationService {
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setRole("ORG_ADMIN");
+        user.setUserType(userType);
         user = userRepository.save(user);
 
         return authenticationTokenService.issueTokens(user, organization.getId());

@@ -1,10 +1,19 @@
-import { redirect } from "next/navigation";
+"use client";
 
-export default async function EventPage({
+import { useRouter } from "next/navigation";
+import { use, useEffect } from "react";
+
+export default function EventPage({
   params,
 }: {
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
-  const { eventId } = await params;
-  redirect(`/events/${eventId}/overview`);
+  const { eventId } = use(params);
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace(`/events/${eventId}/overview`);
+  }, [eventId, router]);
+
+  return null;
 }

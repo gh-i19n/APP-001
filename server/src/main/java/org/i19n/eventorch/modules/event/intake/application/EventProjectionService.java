@@ -71,16 +71,28 @@ public class EventProjectionService {
             if (fieldPath == null) continue;
 
             String eventField = normalizeFieldPath(fieldPath);
-            if (eventField == null) continue;
+            if (eventField == null && recommendation != UpdateRecommendation.CREATE_RESOLUTION_ITEM) {
+                continue;
+            }
 
             switch (recommendation) {
                 case AUTO_APPLY -> {
                     if (status == ExtractionStatus.EXPLICIT) {
-                        boolean changed = applyField(event, eventField, value);
-                        if (changed) appliedFields.add(eventField);
+                        if (isEventFieldEmpty(event, eventField)) {
+                            boolean changed = applyField(event, eventField, value);
+                            if (changed) appliedFields.add(eventField);
+                        } else if (!eventFieldMatches(event, eventField, value)) {
+                            newIssues.add(createIssue(
+                                event.getId(),
+                                conflictingEventField(event, eventField, field),
+                                ResolutionItemType.CONFLICTING_INFORMATION
+                            ));
+                        }
                     }
                     recordMetadata(event.getId(), field,
-                        EventFieldMetadata.ConfirmationStatus.CONFIRMED,
+                        !isEventFieldEmpty(event, eventField) && !eventFieldMatches(event, eventField, value)
+                            ? EventFieldMetadata.ConfirmationStatus.DISPUTED
+                            : EventFieldMetadata.ConfirmationStatus.CONFIRMED,
                         EventFieldMetadata.ValueSource.BRIEF_EXPLICIT,
                         metadataUpdates);
                 }
@@ -151,7 +163,7 @@ public class EventProjectionService {
             if (existing != null && existing.equals(value)) return false;
 
             return switch (fieldPath) {
-                case "name" -> applyIfDifferent(event.getName(), value, v -> { event.setName(v); });
+                case "name" -> applyIfDifferent(event.getName(), value, event::rename);
                 case "attendeeCount" -> {
                     try {
                         int count = Integer.parseInt(value.trim());
@@ -212,6 +224,53 @@ public class EventProjectionService {
         return true;
     }
 
+    private boolean eventFieldMatches(Event event, String fieldPath, String value) {
+        if (value == null || value.isBlank()) {
+            return isEventFieldEmpty(event, fieldPath);
+        }
+        try {
+            return switch (fieldPath) {
+                case "attendeeCount" ->
+                    event.getAttendeeCount() != null
+                        && event.getAttendeeCount().equals(Integer.parseInt(value.trim()));
+                case "planningBudget" ->
+                    event.getPlanningBudget() != null
+                        && event.getPlanningBudget().compareTo(new BigDecimal(value.trim())) == 0;
+                case "startDate" ->
+                    Objects.equals(event.getStartDate(), LocalDate.parse(value.trim()));
+                case "endDate" ->
+                    Objects.equals(event.getEndDate(), LocalDate.parse(value.trim()));
+                case "planningDeadline" ->
+                    Objects.equals(event.getPlanningDeadline(), LocalDate.parse(value.trim()));
+                default -> {
+                    String existing = eventValue(event, fieldPath);
+                    yield existing != null && existing.trim().equals(value.trim());
+                }
+            };
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private BriefExtractionResult.ExtractedField conflictingEventField(
+        Event event,
+        String eventField,
+        BriefExtractionResult.ExtractedField field
+    ) {
+        String existing = eventValue(event, eventField);
+        String label = humanLabel(eventField);
+        String question = "The uploaded brief says " + label + " is \""
+            + field.value() + "\", but the event form currently says \""
+            + existing + "\". Which value should the plan use?";
+        return BriefExtractionResult.ExtractedField.conflictingField(
+            eventField,
+            field.value(),
+            field.sourceSection(),
+            field.sourceText(),
+            question
+        );
+    }
+
     private String eventValue(Event event, String fieldPath) {
         return switch (fieldPath) {
             case "name" -> event.getName();
@@ -234,6 +293,7 @@ public class EventProjectionService {
 
     private static final Map<String, String> AI_PATH_TO_EVENT_FIELD = Map.ofEntries(
         Map.entry("eventIdentity.eventName", "name"),
+        Map.entry("eventIdentity.dates", "startDate"),
         Map.entry("eventIdentity.timezone", "timezone"),
         Map.entry("eventIdentity.hostOrganisation", "corporateClient"),
         Map.entry("audience.expectedAttendance", "attendeeCount"),
@@ -292,6 +352,8 @@ public class EventProjectionService {
         BriefExtractionResult.ExtractedField field,
         ResolutionItemType itemType
     ) {
+        String eventField = normalizeFieldPath(field.fieldPath());
+        String fieldPath = eventField != null ? eventField : field.fieldPath();
         PlanningIssue issue = new PlanningIssue();
         issue.setEventId(eventId);
         issue.setQuestion(buildQuestion(field));
@@ -304,8 +366,9 @@ public class EventProjectionService {
         issue.setGapType(itemType == ResolutionItemType.MISSING_INFORMATION
             ? GapType.INFORMATION_GAP
             : GapType.DECISION_GAP);
-        issue.setResolutionMode(resolutionModeFor(field.fieldPath()));
-        issue.setAffectedObjectsJson(affectedObjectsJsonFor(field.fieldPath()));
+        issue.setResolutionMode(resolutionModeFor(fieldPath));
+        issue.setAffectedObjectsJson(affectedObjectsJsonFor(fieldPath));
+        issue.setFieldPath(fieldPath);
         issue.setReadinessWeight(5);
         return issue;
     }
@@ -334,7 +397,8 @@ public class EventProjectionService {
         if (field.question() != null && !field.question().isBlank()) {
             return field.question();
         }
-        String label = humanLabel(field.fieldPath());
+        String eventField = normalizeFieldPath(field.fieldPath());
+        String label = humanLabel(eventField != null ? eventField : field.fieldPath());
         return switch (field.status()) {
             case MISSING -> "What is the " + label + " for this event?";
             case AMBIGUOUS -> "The " + label + " is ambiguous in the brief. Please clarify.";

@@ -74,6 +74,51 @@ class PlanReadinessEvaluatorTest {
     }
 
     @Test
+    void coreEventDetailsUseCanonicalEventDescriptionAndAllowSingleDayDates() {
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        CorporateEventPlan plan = plan(planId, eventId);
+        plan.setEventSummary(null);
+
+        Event event = event(eventId);
+        event.setDescription("A one-day forum for enterprise customers.");
+        event.setEndDate(null);
+
+        PlanReadinessEvaluator.PlanReadinessContext context =
+            new PlanReadinessEvaluator.PlanReadinessContext(
+                plan,
+                event,
+                true,
+                true,
+                true,
+                true,
+                false,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                true,
+                List.of(),
+                0
+            );
+
+        PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
+        PlanningDashboardSnapshotResponse.ReadinessCheck baseline =
+            check(readiness, "EVENT_BASELINE_DEFINED");
+
+        assertThat(baseline.complete()).isTrue();
+        assertThat(baseline.label()).isEqualTo("Core event details confirmed");
+        assertThat(baseline.detail())
+            .isEqualTo("Event name, summary, date, and location are confirmed.");
+    }
+
+    @Test
     void openCriticalPlanningIssuesBlockReadiness() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
             List.of(issue(PlanningIssue.PlanningIssueSeverity.CRITICAL, PlanningIssue.PlanningIssueStatus.OPEN, "Fix venue access")),

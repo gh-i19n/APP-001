@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useOrganizationClientContacts } from "../../../organization/services/organization-client-contact.service";
 import {
   useEventClientContacts,
   useAddClientContactMutation,
@@ -17,12 +18,20 @@ import {
 export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   const { data: contacts = [], isLoading } = useEventClientContacts(eventId);
   const { data: accessRecords = [] } = useClientPortalAccess(eventId);
+  const { data: savedContacts = [] } = useOrganizationClientContacts();
   const [addOpen, setAddOpen] = useState(false);
   const add = useAddClientContactMutation(eventId);
   const portalAccessByContactId = new Map(
     accessRecords
       .filter((record) => record.clientContactId != null)
       .map((record) => [record.clientContactId, record] as const),
+  );
+  const availableSavedContacts = savedContacts.filter(
+    (savedContact) =>
+      !contacts.some(
+        (contact) =>
+          contact.email.toLowerCase() === savedContact.email.toLowerCase(),
+      ),
   );
 
   return (
@@ -43,31 +52,83 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
         </Button>
       </div>
 
+      {availableSavedContacts.length > 0 ? (
+        <div className="mb-6">
+          <div className="mb-2">
+            <div className="text-xs font-semibold text-ink uppercase tracking-widest">
+              Saved contacts
+            </div>
+            <div className="text-xs text-ink-4">
+              Contacts from your organization directory. Add them to make them
+              visible to this event.
+            </div>
+          </div>
+          <div className="bg-eo-card border border-dashed border-accent/40 rounded-lg overflow-hidden divide-y divide-rule">
+            {availableSavedContacts.map((contact) => (
+              <div
+                key={contact.id}
+                className="flex items-center justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium text-ink">
+                    {contact.name}
+                  </div>
+                  <div className="text-xs text-ink-4">
+                    {contact.email}
+                    {contact.role ? ` · ${contact.role}` : ""}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    add.mutate({
+                      name: contact.name,
+                      email: contact.email,
+                      role: contact.role ?? undefined,
+                    });
+                  }}
+                  disabled={add.isPending}
+                >
+                  Add to event
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {isLoading ? (
         <div className="text-ink-4 text-sm py-8 text-center">
           Loading contacts…
         </div>
-      ) : contacts.length === 0 ? (
-        <div className="bg-eo-card border border-rule rounded-lg p-8 text-center">
-          <div className="text-ink-4 text-sm">
-            No client contacts added yet.
-          </div>
-          <div className="text-ink-5 text-xs mt-1">
-            Add client-side stakeholders who should have visibility into this
-            event.
-          </div>
-        </div>
       ) : (
-        <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
-          {contacts.map((contact) => (
-            <ClientContactRow
-              key={contact.id}
-              contact={contact}
-              eventId={eventId}
-              portalAccess={portalAccessByContactId.get(contact.id) ?? null}
-            />
-          ))}
-        </div>
+        <>
+          {contacts.length === 0 && availableSavedContacts.length === 0 ? (
+            <div className="bg-eo-card border border-rule rounded-lg p-8 text-center">
+              <div className="text-ink-4 text-sm">
+                No client contacts added yet.
+              </div>
+              <div className="text-ink-5 text-xs mt-1">
+                Add client-side stakeholders who should have visibility into
+                this event.
+              </div>
+            </div>
+          ) : null}
+          {contacts.length > 0 ? (
+            <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
+              {contacts.map((contact) => (
+                <ClientContactRow
+                  key={contact.id}
+                  contact={contact}
+                  eventId={eventId}
+                  portalAccess={portalAccessByContactId.get(contact.id) ?? null}
+                />
+              ))}
+            </div>
+          ) : null}
+        </>
       )}
 
       <ClientContactDialog

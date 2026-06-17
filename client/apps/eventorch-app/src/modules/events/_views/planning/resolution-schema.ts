@@ -1,7 +1,7 @@
 import type {
   PlanningIssueAnswerControl,
   PlanningIssueAnswerValueType,
-} from '../../types/corporate-planning';
+} from "../../types/corporate-planning";
 
 export interface ResolutionOption {
   readonly label: string;
@@ -34,11 +34,6 @@ export interface ResolutionAnswerSchema {
   readonly field: ResolutionFieldSchema;
 }
 
-const BOOLEAN_OPTIONS: readonly ResolutionOption[] = [
-  { label: 'Yes', value: true },
-  { label: 'No', value: false },
-];
-
 export function parseResolutionSchema(
   answerSchemaJson?: string | null,
 ): ResolutionAnswerSchema | null {
@@ -47,12 +42,12 @@ export function parseResolutionSchema(
     const value = JSON.parse(answerSchemaJson) as Record<string, unknown>;
     const field = value.field as Record<string, unknown> | undefined;
     if (
-      typeof value.version !== 'number' ||
+      typeof value.version !== "number" ||
       !field ||
-      typeof field.key !== 'string' ||
-      typeof field.label !== 'string' ||
-      typeof field.valueType !== 'string' ||
-      typeof field.control !== 'string'
+      typeof field.key !== "string" ||
+      typeof field.label !== "string" ||
+      typeof field.valueType !== "string" ||
+      typeof field.control !== "string"
     ) {
       return null;
     }
@@ -64,12 +59,13 @@ export function parseResolutionSchema(
         valueType: field.valueType as PlanningIssueAnswerValueType,
         control: field.control,
         required: field.required === true,
-        placeholder: typeof field.placeholder === 'string' ? field.placeholder : null,
+        placeholder:
+          typeof field.placeholder === "string" ? field.placeholder : null,
         options: Array.isArray(field.options)
           ? field.options.filter(isResolutionOption)
           : [],
         constraints: isRecord(field.constraints)
-          ? field.constraints as ResolutionConstraints
+          ? (field.constraints as ResolutionConstraints)
           : {},
       },
     };
@@ -82,25 +78,66 @@ export function coerceResolutionValue(
   rawValue: unknown,
   valueType: PlanningIssueAnswerValueType,
 ): unknown {
-  if (valueType === 'BOOLEAN') {
-    if (rawValue === true || rawValue === 'true') return true;
-    if (rawValue === false || rawValue === 'false') return false;
-    throw new Error('Select Yes or No.');
+  if (valueType === "BOOLEAN") {
+    if (rawValue === true || rawValue === "true") return true;
+    if (rawValue === false || rawValue === "false") return false;
+    throw new Error("Select Yes or No.");
   }
-  if (valueType === 'NUMBER' || valueType === 'INTEGER' || valueType === 'MONEY') {
+  if (
+    valueType === "NUMBER" ||
+    valueType === "INTEGER" ||
+    valueType === "MONEY"
+  ) {
     const value = Number(rawValue);
-    if (!Number.isFinite(value)) throw new Error('Enter a valid number.');
-    if (valueType === 'INTEGER' && !Number.isInteger(value)) {
-      throw new Error('Enter a whole number.');
+    if (!Number.isFinite(value)) throw new Error("Enter a valid number.");
+    if (valueType === "INTEGER" && !Number.isInteger(value)) {
+      throw new Error("Enter a whole number.");
     }
     return value;
   }
-  if (valueType === 'DATE') {
-    const value = new Date(String(rawValue));
-    if (Number.isNaN(value.getTime())) throw new Error('Enter a valid date.');
-    return value.toISOString();
+  if (valueType === "DATE") {
+    const text = String(rawValue).trim();
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (dateOnly) return text;
+    const isoDateTime = /^(\d{4})-(\d{2})-(\d{2})T/.exec(text);
+    if (isoDateTime) return text.slice(0, 10);
+    const value = new Date(text);
+    if (Number.isNaN(value.getTime())) throw new Error("Enter a valid date.");
+    return value.toISOString().slice(0, 10);
   }
   return String(rawValue);
+}
+
+export function formatResolutionAnswerValue(
+  value: unknown,
+  field?: ResolutionFieldSchema | null,
+): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (Array.isArray(value)) {
+    const text = value
+      .map((entry) => formatResolutionAnswerValue(entry, field))
+      .filter((entry): entry is string => Boolean(entry))
+      .join(", ");
+    return text || null;
+  }
+  if (field?.valueType === "DATE") {
+    const text = String(value);
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    if (dateOnly) {
+      return new Intl.DateTimeFormat("en", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(
+        new Date(
+          Number(dateOnly[1]),
+          Number(dateOnly[2]) - 1,
+          Number(dateOnly[3]),
+        ),
+      );
+    }
+  }
+  return String(value);
 }
 
 export function validateResolutionValue(
@@ -109,21 +146,21 @@ export function validateResolutionValue(
 ): string | null {
   const empty =
     rawValue == null ||
-    rawValue === '' ||
+    rawValue === "" ||
     (Array.isArray(rawValue) && rawValue.length === 0);
-  if (field.required && empty) return 'This field is required.';
+  if (field.required && empty) return "This field is required.";
   if (empty) return null;
 
   let value: unknown;
   try {
     value = coerceResolutionValue(rawValue, field.valueType);
   } catch (error) {
-    return error instanceof Error ? error.message : 'Enter a valid value.';
+    return error instanceof Error ? error.message : "Enter a valid value.";
   }
 
   const minimum = field.constraints.min ?? field.constraints.minimum;
   const maximum = field.constraints.max ?? field.constraints.maximum;
-  if (typeof value === 'number') {
+  if (typeof value === "number") {
     if (minimum !== undefined && value < minimum) {
       return `Value must be at least ${minimum}.`;
     }
@@ -132,7 +169,7 @@ export function validateResolutionValue(
     }
   }
 
-  const text = typeof value === 'string' ? value : null;
+  const text = typeof value === "string" ? value : null;
   if (text !== null) {
     if (
       field.constraints.minLength !== undefined &&
@@ -149,30 +186,33 @@ export function validateResolutionValue(
     if (field.constraints.pattern) {
       try {
         if (!new RegExp(field.constraints.pattern).test(text)) {
-          return 'Enter a value in the required format.';
+          return "Enter a value in the required format.";
         }
       } catch {
-        return 'This field has an invalid validation pattern.';
+        return "This field has an invalid validation pattern.";
       }
     }
   }
   return null;
 }
 
-export function answerValue(answerJson: string | null | undefined, key: string): unknown {
-  if (!answerJson) return '';
+export function answerValue(
+  answerJson: string | null | undefined,
+  key: string,
+): unknown {
+  if (!answerJson) return "";
   try {
     const answer = JSON.parse(answerJson) as Record<string, unknown>;
-    return answer[key] ?? '';
+    return answer[key] ?? "";
   } catch {
-    return '';
+    return "";
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
+  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function isResolutionOption(value: unknown): value is ResolutionOption {
-  return isRecord(value) && typeof value.label === 'string' && 'value' in value;
+  return isRecord(value) && typeof value.label === "string" && "value" in value;
 }

@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssueP
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,8 +126,7 @@ public class PlanningIssueResolutionService {
         }
 
         boolean isClientResponse = resolvedBy != null && resolvedBy.startsWith("client:");
-        boolean isBriefClarification =
-            issue.getSource() == PlanningIssue.PlanningIssueSource.SYSTEM_RULE;
+        boolean isBriefClarification = isBriefClarification(issue);
         issue.setAnswerJson(writeJson(answer));
         issue.setAppliedPatchesJson(writeJson(patches.stream().map(PlanPatch::getId).toList()));
         issue.setStatus(allApplied || isClientResponse || isBriefClarification
@@ -228,6 +228,14 @@ public class PlanningIssueResolutionService {
         } catch (IllegalArgumentException ignored) {
             return null;
         }
+    }
+
+    private boolean isBriefClarification(PlanningIssue issue) {
+        if (issue.getSource() == PlanningIssue.PlanningIssueSource.SYSTEM_RULE) {
+            return true;
+        }
+        return issue.getSource() == PlanningIssue.PlanningIssueSource.AI_INFERRED
+            && issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION;
     }
 
     private void synchronize(

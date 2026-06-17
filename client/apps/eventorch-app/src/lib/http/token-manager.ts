@@ -4,6 +4,7 @@ import { bffClient } from "./bff-client";
 class TokenManager {
   private cache: CachedToken | null = null;
   private pendingRequest: Promise<string | null> | null = null;
+  private pendingRefreshRequest: Promise<string | null> | null = null;
   private readonly REFRESH_BUFFER = 60 * 1000;
 
   async getAccessToken(): Promise<string | null> {
@@ -49,6 +50,17 @@ class TokenManager {
   }
 
   async refreshAccessToken(): Promise<string | null> {
+    if (this.pendingRefreshRequest) return this.pendingRefreshRequest;
+
+    this.pendingRefreshRequest = this.fetchRefreshedAccessToken();
+    try {
+      return await this.pendingRefreshRequest;
+    } finally {
+      this.pendingRefreshRequest = null;
+    }
+  }
+
+  private async fetchRefreshedAccessToken(): Promise<string | null> {
     try {
       const json = await bffClient.post<{
         accessToken: string;
@@ -75,6 +87,7 @@ class TokenManager {
   invalidate(): void {
     this.cache = null;
     this.pendingRequest = null;
+    this.pendingRefreshRequest = null;
   }
 
   setToken(accessToken: string, expiresAt: number): void {

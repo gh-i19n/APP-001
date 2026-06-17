@@ -9,5 +9,6 @@ public record RegisterOrganizationRequest(
     @NotBlank @Size(min = 8) String password,
     @NotBlank String firstName,
     @NotBlank String lastName,
-    @NotBlank String organizationName
+    @NotBlank String organizationName,
+    String userType
 ) {}

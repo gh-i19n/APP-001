@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -47,12 +48,20 @@ public class BriefUnderstandingAnswerMergeService {
     ) {
         if (normalization == null) return CorporateEventNormalization.empty();
 
-        List<PlanningIssue> resolvedIssues = issueRepository
-            .findByEventIdAndSourceAndStatus(
+        List<PlanningIssue> resolvedIssues = new ArrayList<>();
+        resolvedIssues.addAll(issueRepository.findByEventIdAndSourceAndStatus(
                 eventId,
                 PlanningIssue.PlanningIssueSource.SYSTEM_RULE,
                 PlanningIssue.PlanningIssueStatus.RESOLVED
-            );
+            ));
+        resolvedIssues.addAll(issueRepository.findByEventIdAndSourceAndStatus(
+                eventId,
+                PlanningIssue.PlanningIssueSource.AI_INFERRED,
+                PlanningIssue.PlanningIssueStatus.RESOLVED
+            ).stream()
+            .filter(issue -> issue.getResolutionItemType()
+                == ResolutionItemType.CONFLICTING_INFORMATION)
+            .toList());
 
         if (resolvedIssues.isEmpty()) return normalization;
 
@@ -99,8 +108,20 @@ public class BriefUnderstandingAnswerMergeService {
             }
 
             applyAnswerToNode(root, fieldPath, answer);
+            removeContradiction(root, resolved.getQuestion());
             iterator.remove();
             log.debug("Merged answer for issue {} at path {}", resolved.getId(), fieldPath);
+        }
+
+        for (PlanningIssue issue : resolvedIssues) {
+            JsonNode answer = parseAnswerJsonSafely(issue.getAnswerJson());
+            String fieldPath = normalizationFieldPath(issue.getFieldPath());
+            if (answer == null || fieldPath == null || !isValidFieldPath(fieldPath)) {
+                continue;
+            }
+            applyAnswerToNode(root, fieldPath, answer);
+            removeContradiction(root, issue.getQuestion());
+            log.debug("Merged resolved issue {} at path {}", issue.getId(), fieldPath);
         }
 
         try {
@@ -130,6 +151,24 @@ public class BriefUnderstandingAnswerMergeService {
             ? fieldPath.substring(0, fieldPath.indexOf('.'))
             : fieldPath;
         return SAFE_FIELD_PATHS.contains(topLevel);
+    }
+
+    private String normalizationFieldPath(String fieldPath) {
+        if (fieldPath == null || fieldPath.isBlank()) return null;
+        return switch (fieldPath) {
+            case "name" -> "eventIdentity.eventName";
+            case "attendeeCount" -> "audience.expectedAttendance";
+            case "planningBudget" -> "budget.total";
+            case "startDate", "endDate" -> "eventIdentity.dates";
+            case "venueName" -> "venueAndSpaces.venueName";
+            case "venueAddress" -> "venueAndSpaces.venueAddress";
+            case "description" -> "objectives.primaryObjective";
+            case "corporateClient" -> "eventIdentity.hostOrganisation";
+            case "timezone" -> "eventIdentity.timezone";
+            case "planningCurrency" -> "budget.currency";
+            case "planningDeadline" -> "eventIdentity.dates";
+            default -> fieldPath;
+        };
     }
 
     private boolean isSubstantiveAndNotFalse(String answerJson) {
@@ -168,7 +207,11 @@ public class BriefUnderstandingAnswerMergeService {
 
         String leaf = segments[segments.length - 1];
         if (current instanceof ObjectNode objectNode) {
-            if (answer.isNumber() && answer.canConvertToInt()) {
+            if ("dates".equals(leaf) && answer.isTextual()) {
+                ArrayNode dates = objectMapper.createArrayNode();
+                dates.add(answer.asText());
+                objectNode.set(leaf, dates);
+            } else if (answer.isNumber() && answer.canConvertToInt()) {
                 objectNode.put(leaf, answer.asInt());
             } else if (answer.isNumber()) {
                 objectNode.put(leaf, answer.asDouble());
@@ -181,6 +224,23 @@ public class BriefUnderstandingAnswerMergeService {
             } else {
                 objectNode.set(leaf, answer);
             }
+        }
+    }
+
+    private void removeContradiction(JsonNode root, String resolution) {
+        if (resolution == null || resolution.isBlank()) return;
+        JsonNode contradictionsNode = root.get("contradictions");
+        if (!(contradictionsNode instanceof ArrayNode contradictions)) return;
+
+        ArrayNode retained = objectMapper.createArrayNode();
+        for (JsonNode item : contradictions) {
+            JsonNode existing = item.get("resolution");
+            if (existing == null || !resolution.equals(existing.asText())) {
+                retained.add(item);
+            }
+        }
+        if (root instanceof ObjectNode objectNode) {
+            objectNode.set("contradictions", retained);
         }
     }
 }

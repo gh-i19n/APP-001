@@ -37,7 +37,13 @@ public class BriefController {
             event.getId(), tenantContext.getOrganizationId(), tenantContext.getUserId(),
             request.rawText(), request.source());
         return ResponseEntity.ok(ApiResponse.success(
-            new BriefIngestionResponse(result.planId(), result.documentId(), result.versionNumber())));
+            new BriefIngestionResponse(
+                result.planId(),
+                result.documentId(),
+                result.versionNumber(),
+                result.eventName(),
+                result.eventSlug()
+            )));
     }
 
     @GetMapping("/api/v1/events/{eventId}/briefs")

@@ -35,7 +35,8 @@ public class OrganizationRegistrationController {
             request.firstName(),
             request.lastName(),
             request.email(),
-            request.password()
+            request.password(),
+            request.userType()
         ));
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.success(response));

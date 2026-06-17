@@ -38,6 +38,7 @@ import {
   useRevokeWorkspaceInviteMutation,
 } from "@/modules/invitations/services/workspace-invitation.service";
 import type { WorkspaceInvitationDetails } from "@/modules/invitations/services/workspace-invitation.service";
+import { useOnboardingTeamMembers } from "@/modules/onboarding/services/onboarding.service";
 
 const LAYER_LABELS: Record<TeamMemberLayer, string> = {
   GOVERNANCE: "Governance",
@@ -405,9 +406,17 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const { data: members = [], isLoading } = useEventTeamMembers(eventId);
   const { data: pendingInvitations = [] } =
     useEventWorkspaceInvitations(eventId);
+  const { data: orgMembers = [] } = useOnboardingTeamMembers();
   const [addOpen, setAddOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const add = useAddTeamMemberMutation(eventId);
+  const orgMembersWithoutSelf = orgMembers.slice(1);
+  const memberEmails = new Set(
+    members.map((m) => m.email?.toLowerCase()).filter(Boolean),
+  );
+  const availableOrgMembers = orgMembersWithoutSelf.filter(
+    (org) => !memberEmails.has(org.email.toLowerCase()),
+  );
 
   return (
     <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
@@ -439,39 +448,94 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
 
       {isLoading ? (
         <div className="text-ink-4 text-sm py-8 text-center">Loading team…</div>
-      ) : members.length === 0 ? (
-        <div className="bg-eo-card border border-rule rounded-lg p-8 text-center">
-          <div className="text-ink-4 text-sm">No team members added yet.</div>
-          <div className="text-ink-5 text-xs mt-1">
-            Add members to assign workstream leads and service owners.
-          </div>
-        </div>
       ) : (
-        <div className="grid gap-5">
-          {LAYERS.map((layer) => {
-            const layerMembers = members.filter(
-              (m: EventTeamMemberResponse) => m.layer === layer,
-            );
-            if (layerMembers.length === 0) return null;
-            return (
-              <div key={layer}>
-                <div className="mb-2">
-                  <div className="text-xs font-semibold text-ink uppercase tracking-widest">
-                    {LAYER_LABELS[layer]}
-                  </div>
-                  <div className="text-xs text-ink-4">
-                    {LAYER_DESCRIPTION[layer]}
-                  </div>
+        <>
+          {availableOrgMembers.length > 0 ? (
+            <div className="mb-6">
+              <div className="mb-2">
+                <div className="text-xs font-semibold text-ink uppercase tracking-widest">
+                  Organization directory
                 </div>
-                <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
-                  {layerMembers.map((m: EventTeamMemberResponse) => (
-                    <MemberRow key={m.id} member={m} eventId={eventId} />
-                  ))}
+                <div className="text-xs text-ink-4">
+                  Members added during setup. Add them to this event to assign
+                  workstreams and services.
                 </div>
               </div>
-            );
-          })}
-        </div>
+              <div className="bg-eo-card border border-dashed border-accent/40 rounded-lg overflow-hidden divide-y divide-rule">
+                {availableOrgMembers.map((org) => (
+                  <div
+                    key={org.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-ink">
+                        {org.firstName} {org.lastName}
+                      </div>
+                      <div className="text-xs text-ink-4">{org.email}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        add.mutate({
+                          name: `${org.firstName} ${org.lastName}`,
+                          email: org.email,
+                          role: null,
+                          orgType: "INTERNAL",
+                          layer: "PLANNING",
+                          eventRole: "COLLABORATOR",
+                        })
+                      }
+                      disabled={add.isPending}
+                    >
+                      Add to event
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {members.length === 0 && availableOrgMembers.length === 0 ? (
+            <div className="bg-eo-card border border-rule rounded-lg p-8 text-center">
+              <div className="text-ink-4 text-sm">
+                No team members added yet.
+              </div>
+              <div className="text-ink-5 text-xs mt-1">
+                Add members to assign workstream leads and service owners.
+              </div>
+            </div>
+          ) : null}
+
+          {members.length > 0 ? (
+            <div className="grid gap-5">
+              {LAYERS.map((layer) => {
+                const layerMembers = members.filter(
+                  (m: EventTeamMemberResponse) => m.layer === layer,
+                );
+                if (layerMembers.length === 0) return null;
+                return (
+                  <div key={layer}>
+                    <div className="mb-2">
+                      <div className="text-xs font-semibold text-ink uppercase tracking-widest">
+                        {LAYER_LABELS[layer]}
+                      </div>
+                      <div className="text-xs text-ink-4">
+                        {LAYER_DESCRIPTION[layer]}
+                      </div>
+                    </div>
+                    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
+                      {layerMembers.map((m: EventTeamMemberResponse) => (
+                        <MemberRow key={m.id} member={m} eventId={eventId} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </>
       )}
 
       {pendingInvitations.length > 0 ? (

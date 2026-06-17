@@ -1,0 +1,130 @@
+package org.i19n.eventorch.modules.event.intake.application;
+
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
+import org.i19n.eventorch.modules.event.intake.infrastructure.repository.EventFieldMetadataRepository;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionMode;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+
+class EventProjectionServiceTest {
+
+    private final EventFieldMetadataRepository metadataRepository =
+        mock(EventFieldMetadataRepository.class);
+
+    private final EventProjectionService service =
+        new EventProjectionService(metadataRepository);
+
+    @Test
+    void explicitBriefFieldsDoNotOverrideManualEventValues() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Manual Launch Event");
+        event.setSlug("manual-launch-event");
+        event.setEventCode("MANU-1234");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setAttendeeCount(250);
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "audience.expectedAttendance",
+                "400",
+                null,
+                "Audience",
+                "Expected attendance: 400"
+            ))
+        );
+
+        assertThat(event.getAttendeeCount()).isEqualTo(250);
+        assertThat(result.appliedFields()).isEmpty();
+        assertThat(result.newIssues()).hasSize(1);
+
+        PlanningIssue issue = result.newIssues().getFirst();
+        assertThat(issue.getEventId()).isEqualTo(eventId);
+        assertThat(issue.getResolutionItemType())
+            .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
+        assertThat(issue.getFieldPath()).isEqualTo("attendeeCount");
+        assertThat(issue.getResolutionMode()).isEqualTo(ResolutionMode.NUMBER);
+        assertThat(issue.getQuestion())
+            .contains("uploaded brief")
+            .contains("400")
+            .contains("event form")
+            .contains("250");
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void conflictingBriefFieldsBecomePlanningIssuesWithoutMutatingEvent() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Existing event");
+        event.setSlug("existing-event");
+        event.setEventCode("EXISTING");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setStartDate(LocalDate.parse("2026-09-25"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.conflictingField(
+                "eventIdentity.dates",
+                "2026-09-26",
+                "Contradictions",
+                "2026-09-25 / 2026-09-26",
+                "Which event date should the plan use?"
+            ))
+        );
+
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2026-09-25"));
+        assertThat(result.appliedFields()).isEmpty();
+        assertThat(result.newIssues()).hasSize(1);
+
+        PlanningIssue issue = result.newIssues().getFirst();
+        assertThat(issue.getEventId()).isEqualTo(eventId);
+        assertThat(issue.getQuestion()).isEqualTo("Which event date should the plan use?");
+        assertThat(issue.getResolutionItemType())
+            .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
+        assertThat(issue.getResolutionMode()).isEqualTo(ResolutionMode.DATE);
+        assertThat(issue.getFieldPath()).isEqualTo("startDate");
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void unmappedContradictionsStillBecomePlanningIssues() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.conflictingField(
+                "budget.categories",
+                "Two different allocations",
+                "Contradictions",
+                "Venue 40% / Venue 25%",
+                "Which budget allocation is correct?"
+            ))
+        );
+
+        assertThat(result.newIssues()).hasSize(1);
+        PlanningIssue issue = result.newIssues().getFirst();
+        assertThat(issue.getQuestion()).isEqualTo("Which budget allocation is correct?");
+        assertThat(issue.getResolutionItemType())
+            .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
+        assertThat(issue.getFieldPath()).isEqualTo("budget.categories");
+        assertThat(issue.getResolutionMode()).isEqualTo(ResolutionMode.TEXT);
+    }
+}

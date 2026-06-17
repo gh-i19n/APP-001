@@ -38,6 +38,8 @@ public class EventService {
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("name", "startDate", "updatedAt", "createdAt");
     private static final Pattern UUID_PATTERN =
         Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+    private static final Pattern SLUG_ID_SUFFIX_PATTERN =
+        Pattern.compile(".*-([0-9a-fA-F]{6})$");
 
     private final EventRepository eventRepository;
     private final EventLifecycleStateMachine eventLifecycleStateMachine;
@@ -49,7 +51,6 @@ public class EventService {
     public Event createEvent(CreateEventCommand command) {
         Event event = new Event();
         event.setOrganizationId(tenantContext.getOrganizationId());
-        event.setName(command.getName());
         event.setDescription(command.getDescription());
         event.setEventType(command.getEventType() != null ? command.getEventType() : EventType.CORPORATE_EVENT);
         event.setStatus(EventStatus.PLANNING);
@@ -72,8 +73,7 @@ public class EventService {
         // Pre-assign the UUID so slug/code can be derived before the first save.
         UUID newId = UUID.randomUUID();
         event.setId(newId);
-        event.setSlug(generateSlug(event.getName(), newId));
-        event.setEventCode(generateEventCode(event.getName(), newId));
+        event.rename(command.getName());
         Event saved = eventRepository.save(event);
 
         CorporateEventPlan plan = new CorporateEventPlan();
@@ -100,8 +100,23 @@ public class EventService {
         if (UUID_PATTERN.matcher(idOrSlug).matches()) {
             return findEventById(UUID.fromString(idOrSlug));
         }
-        return eventRepository.findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
-            .orElseThrow(() -> new EventNotFoundException("No event found for identifier: " + idOrSlug));
+        UUID organizationId = tenantContext.getOrganizationId();
+        var exactMatch = eventRepository.findBySlugAndOrganizationId(idOrSlug, organizationId);
+        if (exactMatch.isPresent()) {
+            return exactMatch.get();
+        }
+
+        var suffixMatcher = SLUG_ID_SUFFIX_PATTERN.matcher(idOrSlug);
+        if (suffixMatcher.matches()) {
+            return eventRepository.findByIdPrefixAndOrganizationId(
+                    suffixMatcher.group(1).toLowerCase(),
+                    organizationId
+                )
+                .orElseThrow(() -> new EventNotFoundException(
+                    "No event found for identifier: " + idOrSlug));
+        }
+
+        throw new EventNotFoundException("No event found for identifier: " + idOrSlug);
     }
 
     @Transactional(readOnly = true)
@@ -134,9 +149,7 @@ public class EventService {
         Set<String> updatedFields = new HashSet<>();
 
         if (command.getName() != null) {
-            event.setName(command.getName());
-            event.setSlug(generateSlug(command.getName(), event.getId()));
-            event.setEventCode(generateEventCode(command.getName(), event.getId()));
+            event.rename(command.getName());
         }
         if (command.getDescription() != null) {
             event.setDescription(command.getDescription());
@@ -227,32 +240,6 @@ public class EventService {
         Event event = findEventByIdOrSlug(idOrSlug);
         event.completePhase(phase);
         return eventRepository.save(event);
-    }
-
-    // ---- slug / code generation ----
-
-    /** Builds a URL-safe slug from the event name with a 6-char UUID suffix for uniqueness. */
-    static String generateSlug(String name, UUID id) {
-        String base = name.toLowerCase()
-            .replaceAll("[^a-z0-9\\s-]", "")
-            .trim()
-            .replaceAll("\\s+", "-")
-            .replaceAll("-+", "-")
-            .replaceAll("^-|-$", "");
-        if (base.isEmpty()) base = "event";
-        if (base.length() > 80) base = base.substring(0, 80).replaceAll("-$", "");
-        String suffix = id.toString().replace("-", "").substring(0, 6).toLowerCase();
-        return base + "-" + suffix;
-    }
-
-    /** Builds a short display code — 4 alpha chars from the name + dash + 4 UUID hex chars. */
-    static String generateEventCode(String name, UUID id) {
-        String alpha = name.toUpperCase().replaceAll("[^A-Z]", "");
-        String prefix = alpha.isEmpty() ? "EVNT"
-            : alpha.length() >= 4 ? alpha.substring(0, 4)
-            : (alpha + "XXXX").substring(0, 4);
-        String idHex = id.toString().replace("-", "").toUpperCase();
-        return prefix + "-" + idHex.substring(0, 4);
     }
 
 }

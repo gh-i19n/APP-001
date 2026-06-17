@@ -15,12 +15,14 @@ public class BudgetHandler implements ResolutionHandler {
     @Override
     public boolean supports(PlanningIssue issue) {
         if ("budget.total".equals(issue.getFieldPath())) return true;
+        if ("planningBudget".equals(issue.getFieldPath())) return true;
         if (issue.getResolutionItemType() == null) return false;
+        if (issue.getResolutionItemType() ==
+            org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType.BUDGET_DECISION)
+            return true;
         String question = issue.getQuestion() != null ? issue.getQuestion().toLowerCase() : "";
-        return issue.getResolutionItemType() ==
-            org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType.BUDGET_DECISION
-            || question.contains("budget") || question.contains("cost")
-            || question.contains("amount") || question.contains("funding");
+        return question.contains("budget") || question.contains("cost")
+            || question.contains("planning budget") || question.contains("funding");
     }
 
     @Override

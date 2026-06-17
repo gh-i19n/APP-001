@@ -1,5 +1,296 @@
 # Current Feature Context
 
+## 2026-06-16 — Real-Time Clarification Resolution Updates
+
+**Status**: Complete
+
+- Fixing clarification answers that resolve card state but do not immediately
+  update event/UOB field values without a browser refresh.
+- Fixing conflict questions that incorrectly move to `ESCALATED` / awaiting
+  client response because canonical event-field paths do not have resolution
+  handlers.
+- Added a stateless event-field resolution handler for canonical event fields
+  such as dates, timezone, venue, address, budget, and audience count.
+- AI-inferred conflict issues now trigger the same UOB merge path as
+  system-rule clarification questions.
+- Resolved conflict answers are mapped back into UOB normalization fields and
+  remove the corresponding contradiction entry from the draft UOB.
+- Resolving a planning issue now invalidates event detail, planner blueprint,
+  event list, UOB, review-status, dashboard snapshot, planning issues, my-work,
+  and activity queries.
+- Date answers are now submitted as canonical `YYYY-MM-DD` values, displayed as
+  readable dates, and accepted by the backend even if older local answer JSON
+  still contains ISO timestamp-shaped values.
+- Resolving a planning issue also writes the returned issue into the active
+  planning-issues cache and actively refetches the visible event/UOB queries so
+  the header cards and UOB sections do not wait for a manual refresh.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint for `resolution-schema.ts`, `resolution-item-card.tsx`, and
+  `use-corporate-plan.ts`: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — UOB Contradictions and Open Questions Wiring
+
+**Status**: Complete
+
+- Fixed the Access Bank brief mismatch path where event-form-vs-brief conflicts
+  were not visible in the UOB `Contradictions` section or as open
+  clarification questions.
+- Projection-created `CONFLICTING_INFORMATION` issues are now appended back
+  into the draft Understanding as contradiction entries with planner-facing
+  resolution copy.
+- Planner and public-review clarification filters now include AI-inferred
+  conflict issues, not only `SYSTEM_RULE` questions.
+- Brief upload now invalidates the exact Understanding and planning issue
+  queries so the screen refetches contradictions/open questions immediately.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint for `clarification-questions-panel.tsx` and
+  `use-corporate-plan.ts`: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — Brief Upload Modal Width
+
+**Status**: Complete
+
+- Increasing the dashboard brief-upload modal width shown in the provided
+  screenshot so uploaded brief filenames and the input surface have more room.
+- Scope is the specific `Upload event brief` dialog, not the shared dialog
+  default for every modal.
+- The modal now uses `sm:max-w-4xl` so it expands substantially on desktop and
+  tablet while preserving the shared mobile constraint.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted ESLint for `plan-dashboard.tsx`: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — Manual Event Fields vs Brief Conflict Correction
+
+**Status**: Complete
+
+- Correcting brief ingestion so values manually set during event creation are
+  not overwritten by later brief upload facts.
+- Desired flow: detect contradiction between canonical event fields and brief
+  normalization, preserve the manual event value, convert the mismatch into a
+  `CONFLICTING_INFORMATION` planning issue, and surface it as an open
+  clarification question for the planner.
+- Explicit brief values now only fill empty canonical event fields or confirm
+  matching values.
+- A non-empty manual event value that differs from an uploaded brief value is
+  left untouched and converted into an AI-inferred conflict issue with the
+  affected field path and answer mode.
+- Added regression coverage for the manual attendee-count vs brief attendee
+  count mismatch.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes (`MissingFieldRepository`, `PlanningBriefRepository`,
+  old `BigIdeaGenerationService` paths).
+
+## 2026-06-16 — Brief Contradictions as Clarifications
+
+**Status**: Complete
+
+- Investigating brief upload conflicts where contradictions currently surface as
+  a generic duplicate/data-integrity error instead of becoming planner
+  clarification questions through the existing PlanningIssue pipeline.
+- Normalized UOB clarification questions and contradictions now enter the
+  projection path as structured PlanningIssue candidates instead of remaining
+  display-only normalization data.
+- Projection issues now persist their field path so typed resolution, duplicate
+  suppression, and open-item routing can identify the affected fact.
+- Re-uploading the same unresolved AI-inferred field no longer creates another
+  open issue for the same event/field path.
+- Unmapped nested contradictions still become `CONFLICTING_INFORMATION`
+  planning issues, while mappable event-date contradictions use the date answer
+  mode.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes.
+- `git diff --check`: passed.
+
+## 2026-06-15 — Onboarding Team and Client Directory
+
+**Status**: Complete
+
+- Planner onboarding now includes organization team-member setup and reusable
+  client-contact setup before entering the event dashboard.
+- Team members are persisted through the existing organization member API.
+- Added an organization-level client directory because event contacts cannot
+  be owned by an event before that event exists.
+- Event Client Contacts can import a saved organization client with one
+  selection instead of retyping contact details.
+- Replaced raw onboarding action buttons in the touched setup screen with
+  `@eventorch/ui` components.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Spring runtime startup on port `8081`: passed.
+- Flyway V90 applied successfully and the client-directory table was verified.
+- Eventorch typecheck and targeted ESLint: passed.
+- Focused onboarding Vitest: 2 passed.
+- Prettier and `git diff --check`: passed.
+- Eventorch production build: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Core Event Details Readiness Correction
+
+**Status**: Complete
+
+- Renamed the Plan foundation check from `Event baseline defined` to
+  `Core event details confirmed`.
+- Corrected the readiness source mismatch: the check now reads the canonical
+  Event name and description written by Plan Engine, with CorporateEventPlan
+  fields retained only as fallback values.
+- A populated start date now satisfies the date requirement for a single-day
+  event; a duplicate end date is not required.
+- Existing generated events had complete Event Details but blank duplicate
+  `corporate_event_plans.event_summary` values and null `events.end_date`
+  values, which caused the false blocker.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused readiness tests could not execute because unrelated stale tests fail
+  during shared `compileTestJava` on removed classes.
+
+## 2026-06-15 — Planner-Facing Contradiction Copy
+
+**Status**: Complete
+
+- Understanding of the Brief contradictions now show the planner-facing
+  resolution as the primary and only message when one is available.
+- Technical field comparisons remain fallback copy only.
+- The fallback label for `budget.categories` is `Estimated spend`, so internal
+  schema vocabulary is not exposed to planners.
+- Clarification-question audit found that normalization currently permits only
+  five missing blocker fields to become questions: dates, attendance, total
+  budget, venue name, and primary objective.
+- The latest stored analysis had zero clarification questions but three
+  assumptions, including two marked `needsReview=true`; review-needed
+  assumptions are persisted but are not promoted into clarification questions.
+
+**Verification:**
+- Focused Vitest: 2 passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint: passed.
+- Prettier check: passed after formatting the new test.
+- `git diff --check`: passed.
+- The package test script also ran the full suite and encountered eight
+  unrelated stale failures in `open-items-panel.test.tsx`.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Plan Engine Event Identity Correction
+
+**Status**: Complete
+
+- Confirmed Plan Engine creates a temporary `Drafting event…` record before
+  brief analysis and the event list could cache that temporary slug.
+- Event renaming is now one domain operation that updates name, slug, and event
+  code together.
+- Brief ingestion returns the final event name and slug.
+- Both Plan Engine entry points navigate with the final brief-derived slug and
+  invalidate the event list after ingestion.
+- Historical generated slugs resolve through their stable UUID suffix and the
+  event shell replaces them with the current canonical slug while preserving
+  the selected sub-route.
+
+**Verification:**
+- Live database confirmed event UUID `45cb7c…` currently maps to
+  `rooted-for-tomorrow-aginnovate-2026-45cb7c`.
+- A fresh backend on port `8081` resolved the historical
+  `drafting-event-45cb7c` identifier and returned that canonical event slug.
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused Vitest: 3 passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Focused backend tests remain blocked by unrelated stale test imports in the
+  shared test source set.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Service Status Semantics and Request Retry Correction
+
+**Status**: Complete
+
+- Restored the distinction between `Not ready` and `At risk`; the overview now
+  counts only readiness tone `risk` as at risk and tone `ok` as on track.
+- `Not ready` services remain a separate warning state and are intentionally
+  omitted from the two-metric overview card.
+- Coalesced concurrent refresh-token attempts so rotating one refresh token
+  cannot make sibling requests submit the revoked token.
+- Disabled retries for the two event identity reads, preventing repeated
+  requests when a UUID or slug no longer resolves.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused Vitest: 2 passed.
+- Prettier check: passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Overview Service Health Count Correction
+
+**Status**: Superseded by Service Status Semantics and Request Retry Correction
+
+- This intermediate change incorrectly grouped every non-`ok` readiness tone
+  under `At risk`.
+- The later service-status correction restored the canonical distinction:
+  `ok` is on track, `warn` is not ready, and only `risk` is at risk.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused Vitest: 1 passed.
+- Prettier check: passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed and no local Eventorch runtime is active.
+
+## 2026-06-15 — Overview Service Health Simplification
+
+**Status**: Complete
+
+- Removed the percentage-based planning readiness ring, readiness label,
+  aggregate service count, and checklist progress from the event Overview.
+- The service-health card now shows only services on track and services at
+  risk.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Prettier check: passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Browser verification could not run because no local runtime was active and
+  the Chrome DevTools browser connector is unavailable in this environment.
+
 ## 2026-06-15 — Workstream Service Selection Restored
 
 **Status**: Complete

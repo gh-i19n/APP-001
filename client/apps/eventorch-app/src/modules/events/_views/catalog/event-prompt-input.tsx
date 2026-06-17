@@ -61,7 +61,7 @@ export function EventPromptInput({
       createdEventId = event.id;
 
       reportPhase("analyzing");
-      await submitBrief.mutateAsync({
+      const ingestion = await submitBrief.mutateAsync({
         eventId: event.id,
         rawText: combinedBrief.trim(),
         source: uploadedFile ? "UPLOADED" : "PASTED",
@@ -69,7 +69,7 @@ export function EventPromptInput({
 
       reportPhase("generating");
       reportPhase("done");
-      router.push(`/events/${event.id}/overview`);
+      router.push(`/events/${ingestion.eventSlug}/overview`);
     } catch (e) {
       if (createdEventId)
         await deleteEvent.mutateAsync(createdEventId).catch(() => {});
