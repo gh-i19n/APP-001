@@ -54,6 +54,7 @@ export function EventorchPlanDashboard() {
         planId && understandingQuery.data ? (
           <BriefUnderstandingReviewPanel
             clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
+            eventId={eventId}
             latestVersionNumber={understandingQuery.data.latestVersionNumber}
             planId={planId}
           />

@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.ExtractionStatus;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CorporateEventSubtype;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
@@ -165,7 +166,29 @@ public class BriefIngestionService {
             enrichFromNormalization(result.extractedFields(), normalization);
 
         Event event = eventRepository.findById(eventId).orElse(null);
+        boolean isPlanEngineEvent = event != null
+            && ("Drafting event\u2026".equals(event.getName())
+                || "Planning brief intake".equals(event.getName()));
+
         if (event != null && !event.isGraphLocked()) {
+            // For Plan Engine events, suppress AI-detected normalization
+            // contradictions. These are contradictions the AI found within the
+            // brief itself, not planner-form vs brief conflicts. They should not
+            // appear as UOB contradictions or CONFLICTING_INFORMATION issues
+            // because there was no manual event form to compare against.
+            if (isPlanEngineEvent && extractionFields != null) {
+                extractionFields = extractionFields.stream()
+                    .filter(f -> f.status() != ExtractionStatus.CONFLICTING)
+                    .toList();
+            }
+
+            // Pre-apply normalization values to the Event so the projection engine
+            // sees matching data and does not create false CONFLICTING_INFORMATION
+            // issues against system defaults (e.g. timezone "UTC", placeholder name).
+            // This is essential for Plan Engine events that are created entirely
+            // from the brief without any manual planner input.
+            preApplyNormalizationToEvent(event, normalization, isPlanEngineEvent);
+
             EventProjectionService.ProjectionResult projection =
                 eventProjectionService.apply(event, extractionFields);
             eventRepository.save(event);
@@ -183,21 +206,6 @@ public class BriefIngestionService {
             );
         }
 
-        // Plan Engine creates events with temporary placeholder names (e.g. "Drafting event…",
-        // "Planning brief intake"). Rename from the normalized event name so the response slug
-        // and subsequent navigation target the real event identity.
-        if (event != null
-            && normalization != null
-            && normalization.eventIdentity() != null
-            && normalization.eventIdentity().eventName() != null
-            && !normalization.eventIdentity().eventName().isBlank()) {
-            String normalizedName = normalization.eventIdentity().eventName().trim();
-            if (!normalizedName.equals(event.getName())) {
-                event.rename(normalizedName);
-                eventRepository.save(event);
-            }
-        }
-
         return new BriefIngestionResult(
             plan.getId(),
             document.getId(),
@@ -206,6 +214,72 @@ public class BriefIngestionService {
             event != null ? event.getName() : plan.getEventName(),
             event != null ? event.getSlug() : null
         );
+    }
+
+    /**
+     * Pre-apply normalization values to event fields that hold system defaults.
+     * This prevents {@code EventProjectionService} from creating false
+     * CONFLICTING_INFORMATION issues when a Plan Engine event (no manual planner
+     * input) is compared against brief-derived values. Only system-default values
+     * are overwritten; manually set planner values are left untouched.
+     * <p>
+     * The event name is the canonical signal: placeholder names like
+     * {@code "Drafting event…"} and {@code "Planning brief intake"} indicate the
+     * event was created by the Plan Engine, not manually by a planner.
+     */
+    private void preApplyNormalizationToEvent(
+        Event event,
+        CorporateEventNormalization normalization,
+        boolean isPlanEngineEvent
+    ) {
+        if (normalization == null || normalization.eventIdentity() == null) {
+            return;
+        }
+        CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
+
+        if (isPlanEngineEvent
+            && identity.eventName() != null && !identity.eventName().isBlank()
+            && !identity.eventName().trim().equals(event.getName())) {
+            event.rename(identity.eventName().trim());
+        }
+
+        if (isPlanEngineEvent
+            && identity.timezone() != null && !identity.timezone().isBlank()
+            && !identity.timezone().trim().equals(event.getTimezone())) {
+            event.setTimezone(identity.timezone().trim());
+        }
+
+        if (isPlanEngineEvent
+            && event.getStartDate() == null
+            && identity.dates() != null && !identity.dates().isEmpty()) {
+            String first = identity.dates().stream()
+                .filter(d -> d != null && !d.isBlank())
+                .findFirst().orElse(null);
+            if (first != null) {
+                try { event.setStartDate(LocalDate.parse(first.trim())); }
+                catch (Exception ignored) { }
+            }
+        }
+
+        if (isPlanEngineEvent) {
+            CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
+            if (event.getVenueName() == null
+                && venue != null && venue.venueName() != null && !venue.venueName().isBlank()) {
+                event.setVenueName(venue.venueName().trim());
+            }
+
+            CorporateEventNormalization.Audience audience = normalization.audience();
+            if (event.getAttendeeCount() == null
+                && audience != null && audience.expectedAttendance() != null) {
+                event.setAttendeeCount(audience.expectedAttendance());
+            }
+
+            CorporateEventNormalization.Budget budget = normalization.budget();
+            if (event.getPlanningBudget() == null
+                && budget != null && budget.total() != null) {
+                event.setPlanningBudget(BigDecimal.valueOf(budget.total()));
+            }
+        }
     }
 
     private List<PlanningIssue> newProjectionIssues(

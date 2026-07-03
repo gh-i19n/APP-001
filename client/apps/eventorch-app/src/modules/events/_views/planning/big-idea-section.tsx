@@ -7,6 +7,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { FormProvider, useForm } from "react-hook-form";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import type {
@@ -111,10 +112,12 @@ function BigIdeaReviewPanel({
   planId,
   bigIdeaStatus,
   clientContacts,
+  eventId,
 }: {
   readonly planId?: string;
   readonly bigIdeaStatus: BigIdeaStatus | null;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
+  readonly eventId?: string;
 }) {
   const reviewQuery = useBigIdeaReviewStatus(planId);
   const createReviewMutation = useCreateBigIdeaReviewLinkMutation(planId);
@@ -242,8 +245,18 @@ function BigIdeaReviewPanel({
           </FormProvider>
         ) : (
           <p className="text-xs text-danger m-0 mt-3">
-            No client contacts are saved for this event. Add contacts in the
-            event details first.
+            No client contacts are saved for this event.{" "}
+            {eventId ? (
+              <Link
+                className="underline underline-offset-2 hover:text-danger/80"
+                href={`/events/${eventId}/people`}
+              >
+                Add contacts in the People page
+              </Link>
+            ) : (
+              <span>Add contacts in the People page</span>
+            )}
+            .
           </p>
         )}
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1146,6 +1159,7 @@ export function BigIdeaSection() {
         planId={planId}
         bigIdeaStatus={bigIdea.status}
         clientContacts={snapshotQuery.data?.overview.clientContacts}
+        eventId={eventId}
       />
       {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
     </div>
@@ -1160,6 +1174,7 @@ function BigIdeaModal({
   bigIdea,
   planId,
   clientContacts,
+  eventId,
   onGenerate,
   isGenerating,
   onExport,
@@ -1171,6 +1186,7 @@ function BigIdeaModal({
   readonly bigIdea: EventBigIdea;
   readonly planId: string | undefined;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
+  readonly eventId?: string;
   readonly onGenerate: () => void;
   readonly isGenerating: boolean;
   readonly onExport: (format: "pdf" | "docx") => void;
@@ -1262,6 +1278,7 @@ function BigIdeaModal({
               planId={planId}
               bigIdeaStatus={bigIdea.status}
               clientContacts={clientContacts}
+              eventId={eventId}
             />
           </div>
 
@@ -1398,6 +1415,7 @@ export function BigIdeaSidebarCard() {
           bigIdea={bigIdea}
           planId={planId}
           clientContacts={snapshotQuery.data?.overview.clientContacts}
+          eventId={eventId}
           onGenerate={handleGenerate}
           isGenerating={isGenerating}
           onExport={handleExport}

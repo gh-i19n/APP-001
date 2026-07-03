@@ -12,6 +12,7 @@ import { Button } from "@eventorch/ui/components/button";
 import { MultiSelect } from "@eventorch/ui/lib/inputs/multi-select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { FormProvider, useForm } from "react-hook-form";
+import Link from "next/link";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import type {
@@ -318,10 +319,12 @@ export function BriefUnderstandingDocument({
 
 export function BriefUnderstandingReviewPanel({
   clientContacts,
+  eventId,
   planId,
   latestVersionNumber,
 }: {
   readonly clientContacts: readonly ClientContact[];
+  readonly eventId?: string;
   readonly planId: string;
   readonly latestVersionNumber: number;
 }) {
@@ -435,8 +438,18 @@ export function BriefUnderstandingReviewPanel({
           </FormProvider>
         ) : (
           <p className="m-0 mt-3 text-xs text-danger">
-            No client contacts are saved for this event. Add contacts in event
-            details first.
+            No client contacts are saved for this event.{" "}
+            {eventId ? (
+              <Link
+                className="underline underline-offset-2 hover:text-danger/80"
+                href={`/events/${eventId}/people`}
+              >
+                Add contacts in the People page
+              </Link>
+            ) : (
+              <span>Add contacts in the People page</span>
+            )}
+            .
           </p>
         )}
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -45,7 +45,7 @@ export function EventorchDependenciesDashboard() {
           </div>
 
           <div className="px-4 pb-8 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-6">
-            <div className="min-h-screen overflow-hidden rounded-lg border border-rule bg-eo-card">
+            <div className="h-[calc(100vh-14rem)] min-h-[480px] overflow-hidden rounded-lg border border-rule bg-eo-card">
               {eventId ? (
                 <PlanningGraph
                   eventId={eventId}
