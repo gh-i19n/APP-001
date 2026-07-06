@@ -1,5 +1,35 @@
 # Current Loop Status
 
+**Current Loop**: Required frontend environment URLs
+**Feature**: Frontend deployment configuration
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Locate frontend base URL fallbacks
+- [x] Add required public env helper
+- [x] Replace localhost fallbacks with required env reads
+- [x] Add active ignored `.env.local` files for local Next.js apps
+- [x] Replace auth route server fallbacks with required server env reads
+- [x] Run frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Missing deployment env must be visible at build/runtime immediately.
+- Backend and portal/vendor base URLs must come from active environment
+  variables, not hardcoded localhost defaults.
+- App and public portal HTTP clients now require `NEXT_PUBLIC_API_URL`.
+- Planner app portal/vendor redirects now require `NEXT_PUBLIC_PORTAL_URL` and
+  `NEXT_PUBLIC_VENDOR_URL`.
+- Auth route handlers now require `BACKEND_API_URL` and `SESSION_SECRET`.
+- Next build confirmed it loaded `.env.local`.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, targeted Prettier, production build with explicit
+  env values, production build from active `.env.local`, and `git diff --check`
+  passed.
+
+---
+
 **Current Loop**: UOB audience section width
 **Feature**: Understanding of the Brief layout
 **Status**: Complete

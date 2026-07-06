@@ -11,11 +11,16 @@ import { useCompleteOnboardingMutation } from "../../services/onboarding.service
 import { PLANNER_TOUR_STEPS } from "../../tour/planner-tour-steps";
 import { OnboardingClientSetup } from "../../_components/onboarding-client-setup";
 import { OnboardingTeamSetup } from "../../_components/onboarding-team-setup";
+import { requiredPublicEnv } from "@/lib/env";
 
-const PORTAL_URL =
-  process.env.NEXT_PUBLIC_PORTAL_URL ?? "http://localhost:3004";
-const VENDOR_URL =
-  process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3005";
+const PORTAL_URL = requiredPublicEnv(
+  "NEXT_PUBLIC_PORTAL_URL",
+  process.env.NEXT_PUBLIC_PORTAL_URL,
+);
+const VENDOR_URL = requiredPublicEnv(
+  "NEXT_PUBLIC_VENDOR_URL",
+  process.env.NEXT_PUBLIC_VENDOR_URL,
+);
 
 const PLANNER_EVENT_TYPES = [
   "Corporate events",

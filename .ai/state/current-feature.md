@@ -1,5 +1,34 @@
 # Current Feature Context
 
+## 2026-07-06 — Required Frontend Environment URLs
+
+**Status**: Complete
+
+- Removing hardcoded localhost fallbacks for frontend API and portal/vendor
+  base URLs.
+- Frontend deployment must fail fast when required `NEXT_PUBLIC_*` environment
+  variables are missing instead of silently calling localhost in production.
+- Added required public env helpers for the app and public portal package.
+- Added required server env helper for App Router auth routes.
+- `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_PORTAL_URL`, and
+  `NEXT_PUBLIC_VENDOR_URL` are now required in the active environment.
+- `BACKEND_API_URL` and `SESSION_SECRET` are now required server-side instead
+  of using public env or a hardcoded dev secret in auth route handlers.
+- Added ignored local env files at each Next app root:
+  `apps/eventorch-app/.env.local`, `apps/portal/.env.local`, and
+  `apps/vendor/.env.local`.
+- Updated `.env.example` to list every required public frontend URL.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Public portals typecheck: passed.
+- Targeted ESLint for changed app and public portal files: passed.
+- Targeted Prettier check for changed TypeScript files: passed.
+- Eventorch production build with explicit env values: passed.
+- Eventorch production build using active `.env.local`: passed.
+- `git diff --check`: passed.
+- Browser verification was not applicable; this was configuration plumbing.
+
 ## 2026-07-06 — UOB Audience Section Width
 
 **Status**: Complete
