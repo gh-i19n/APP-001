@@ -1,5 +1,63 @@
 # Current Loop Status
 
+**Current Loop**: Venue address fragment conflict fix
+**Feature**: Understanding of the Brief venue projection
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Trace why `San Jose` and `United States` become venue-address conflicts
+- [x] Stop mapping venue city/country fields into the event address field
+- [x] Treat venue-address fragments contained in the full form address as
+      compatible, not contradictory
+- [x] Add focused regression coverage
+- [x] Run available verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- The full event-form address remains the more precise canonical address.
+- Brief city/country facts stay available in UOB venue fields without creating
+  planner resolution questions.
+- `San Jose` and `United States` no longer compete with
+  `150 West San Carlos Street, San Jose, California, USA` as replacement venue
+  addresses.
+
+**Verification Notes:**
+- Backend compile and `git diff --check` passed.
+- Focused backend test execution remains blocked by unrelated stale test imports
+  during shared `compileTestJava`.
+
+---
+
+**Current Loop**: Audience breakdown and false conflict fix
+**Feature**: Understanding of the Brief audience modeling
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Read repository rules, memory, state, and current worktree
+- [x] Add structured audience breakdown and derived count support
+- [x] Suppress false attendee-count contradictions when the form matches an
+      in-person audience segment
+- [x] Render audience breakdown and derived counts in the UOB
+- [x] Run backend/frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- A brief that says `2000 in person; 75000 online registrations; 250 speakers,
+  partners, media and production personnel onsite` no longer conflicts with an
+  event form value of `2000` when that value is the in-person audience segment.
+- The UOB preserves richer audience semantics with segment rows and derived
+  onsite, online, and total-reach counts.
+
+**Verification Notes:**
+- Backend compile, Eventorch typecheck, targeted ESLint, targeted Prettier, and
+  `git diff --check` passed.
+- Focused backend test execution remains blocked by unrelated stale test imports
+  during shared `compileTestJava`.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
 **Current Loop**: Real-time clarification resolution updates
 **Feature**: Planning issue resolution and UOB refresh
 **Status**: Complete

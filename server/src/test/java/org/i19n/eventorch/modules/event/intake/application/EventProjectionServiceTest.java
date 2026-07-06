@@ -67,6 +67,95 @@ class EventProjectionServiceTest {
     }
 
     @Test
+    void attendeeCountDoesNotConflictWhenBriefContainsMatchingInPersonSegment() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Hybrid Forum");
+        event.setSlug("hybrid-forum");
+        event.setEventCode("HYBRID");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setAttendeeCount(2000);
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "audience.expectedAttendance",
+                "2000 in person; 75000 online registrations; 250 speakers, partners, media and production personnel onsite",
+                null,
+                "Audience",
+                "2000 in person; 75000 online registrations; 250 speakers, partners, media and production personnel onsite"
+            ))
+        );
+
+        assertThat(event.getAttendeeCount()).isEqualTo(2000);
+        assertThat(result.appliedFields()).isEmpty();
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void venueAddressDoesNotConflictWhenBriefOnlyContainsCityFragment() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Partner Forum");
+        event.setSlug("partner-forum");
+        event.setEventCode("PARTNER");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setVenueAddress("150 West San Carlos Street, San Jose, California, USA");
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "venueAndSpaces.venueAddress",
+                "San Jose",
+                null,
+                "Venue",
+                "San Jose"
+            ))
+        );
+
+        assertThat(event.getVenueAddress())
+            .isEqualTo("150 West San Carlos Street, San Jose, California, USA");
+        assertThat(result.appliedFields()).isEmpty();
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void venueAddressDoesNotConflictWhenBriefOnlyContainsCountryAlias() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Partner Forum");
+        event.setSlug("partner-forum");
+        event.setEventCode("PARTNER");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setVenueAddress("150 West San Carlos Street, San Jose, California, USA");
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "venueAndSpaces.venueAddress",
+                "United States",
+                null,
+                "Venue",
+                "United States"
+            ))
+        );
+
+        assertThat(event.getVenueAddress())
+            .isEqualTo("150 West San Carlos Street, San Jose, California, USA");
+        assertThat(result.appliedFields()).isEmpty();
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
     void conflictingBriefFieldsBecomePlanningIssuesWithoutMutatingEvent() {
         UUID eventId = UUID.randomUUID();
         Event event = new Event();

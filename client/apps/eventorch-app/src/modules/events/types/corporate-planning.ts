@@ -468,10 +468,30 @@ export interface EventIdentity {
   readonly timezone: string | null;
 }
 
+export interface AudienceBreakdownItem {
+  readonly label: string | null;
+  readonly count: number | null;
+  readonly mode: "ONSITE" | "ONLINE" | "HYBRID" | "SUPPORT" | string | null;
+  readonly planningUses: readonly string[];
+}
+
+export interface AudienceUnderstanding {
+  readonly expectedAttendance: number | null;
+  readonly attendanceRange: string | null;
+  readonly audienceProfile: string | null;
+  readonly audienceSegments: readonly string[];
+  readonly breakdown: readonly AudienceBreakdownItem[];
+  readonly onsitePlanningCount: number | null;
+  readonly onlinePlanningCount: number | null;
+  readonly totalReach: number | null;
+  readonly language: string | null;
+  readonly demographics: string | null;
+}
+
 export interface CorporateEventNormalization {
   readonly eventIdentity: EventIdentity | null;
   readonly objectives: Record<string, unknown> | null;
-  readonly audience: Record<string, unknown> | null;
+  readonly audience: AudienceUnderstanding | null;
   readonly stakeholders: readonly Record<string, unknown>[];
   readonly venueAndSpaces: Record<string, unknown> | null;
   readonly programme: Record<string, unknown> | null;

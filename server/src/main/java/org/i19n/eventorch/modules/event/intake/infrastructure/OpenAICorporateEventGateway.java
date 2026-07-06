@@ -391,7 +391,8 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Extract ALL of the following categories when present in the brief:
             eventIdentity (eventName, hostOrganisation, dates, duration, eventType, timezone)
             objectives (primaryObjective, secondaryObjectives, kpis, successCriteria)
-            audience (expectedAttendance, attendanceRange, audienceProfile, audienceSegments)
+            audience (expectedAttendance, attendanceRange, audienceProfile, audienceSegments,
+            breakdown, onsitePlanningCount, onlinePlanningCount, totalReach)
             venueAndSpaces (venueName, venueAddress, city, country, capacity, isConfirmed)
             programme (format, startTime, endTime, sessions, speakers)
             budget (total, currency, categories, notes)
@@ -493,7 +494,8 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             The response must include these 22 top-level sections (use null for empty/missing sections):
             - eventIdentity: { eventName, hostOrganisation, dates[], duration, eventType, timezone }
             - objectives: { primaryObjective, secondaryObjectives[], kpis[], successCriteria }
-            - audience: { expectedAttendance, attendanceRange, audienceProfile, audienceSegments[], language, demographics }
+            - audience: { expectedAttendance, attendanceRange, audienceProfile, audienceSegments[],
+              breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language, demographics }
             - stakeholders: array of { role, name, organisation, involvement, isDecisionMaker }
             - venueAndSpaces: { venueName, venueAddress, city, country, requiredSpaces[], capacity, isConfirmed, accessibilityNotes }
             - programme: { format, duration, startTime, endTime, sessions[], speakers[], agendaSummary }
@@ -536,6 +538,12 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             - Do not hallucinate. Set fields to null if unknown.
             - Mark assumptions explicitly. Report contradictions only for directly conflicting facts.
             - Minimum Planning Phase fields: eventName, dates, expectedAttendance, primaryObjective.
+            - If the brief lists multiple audience counts, do not collapse them into one
+              number. Set expectedAttendance to the primary in-person attendee count,
+              add each count to audience.breakdown as { label, count, mode, planningUses[] },
+              derive onsitePlanningCount from onsite/support/hybrid counts, derive
+              onlinePlanningCount from online/hybrid counts, and derive totalReach
+              from all audience counts. Use mode values ONSITE, ONLINE, HYBRID, or SUPPORT.
             """;
     }
 
@@ -898,9 +906,27 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             attendance == null ? stringValue(n.get("attendanceRange")) : null,
             stringValue(n.get("audienceProfile")),
             stringList(n.get("audienceSegments")),
+            parseAudienceBreakdown(n.get("breakdown")),
+            intValue(n.get("onsitePlanningCount")),
+            intValue(n.get("onlinePlanningCount")),
+            intValue(n.get("totalReach")),
             stringValue(n.get("language")),
             stringValue(n.get("demographics"))
         );
+    }
+
+    private List<CorporateEventNormalization.AudienceBreakdownItem> parseAudienceBreakdown(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<CorporateEventNormalization.AudienceBreakdownItem> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new CorporateEventNormalization.AudienceBreakdownItem(
+                stringValue(item.get("label")),
+                intValue(item.get("count")),
+                stringValue(item.get("mode")),
+                stringList(item.get("planningUses"))
+            ));
+        }
+        return List.copyOf(list);
     }
 
     private List<CorporateEventNormalization.StakeholderGroup> parseStakeholders(JsonNode n) {

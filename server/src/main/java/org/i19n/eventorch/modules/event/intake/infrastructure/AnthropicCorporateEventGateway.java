@@ -430,6 +430,9 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance,
             assumptions, clarificationQuestions, contradictions, overallConfidence.
+            audience must include expectedAttendance, attendanceRange, audienceProfile,
+            audienceSegments[], breakdown[], onsitePlanningCount, onlinePlanningCount,
+            totalReach, language and demographics.
 
             CLARIFICATION QUESTIONS — strict rules:
             Only generate clarification questions for fields that directly block the PLANNING phase.
@@ -454,6 +457,12 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             - Do not hallucinate missing values. Set fields to null if unknown.
             - Report contradictions only for directly conflicting facts in the brief.
             - Minimum Planning Phase fields: eventName, dates, expectedAttendance, primaryObjective.
+            - If the brief lists multiple audience counts, do not collapse them into one
+              number. Set expectedAttendance to the primary in-person attendee count,
+              add each count to audience.breakdown as { label, count, mode, planningUses[] },
+              derive onsitePlanningCount from onsite/support/hybrid counts, derive
+              onlinePlanningCount from online/hybrid counts, and derive totalReach
+              from all audience counts. Use mode values ONSITE, ONLINE, HYBRID, or SUPPORT.
             """;
     }
 
@@ -767,9 +776,27 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             attendance == null ? stringValue(n.get("attendanceRange")) : null,
             stringValue(n.get("audienceProfile")),
             stringList(n.get("audienceSegments")),
+            parseAudienceBreakdown(n.get("breakdown")),
+            intValue(n.get("onsitePlanningCount")),
+            intValue(n.get("onlinePlanningCount")),
+            intValue(n.get("totalReach")),
             stringValue(n.get("language")),
             stringValue(n.get("demographics"))
         );
+    }
+
+    private List<CorporateEventNormalization.AudienceBreakdownItem> parseAudienceBreakdown(JsonNode n) {
+        if (n == null || !n.isArray()) return List.of();
+        List<CorporateEventNormalization.AudienceBreakdownItem> list = new ArrayList<>();
+        for (JsonNode item : n) {
+            list.add(new CorporateEventNormalization.AudienceBreakdownItem(
+                stringValue(item.get("label")),
+                intValue(item.get("count")),
+                stringValue(item.get("mode")),
+                stringList(item.get("planningUses"))
+            ));
+        }
+        return List.copyOf(list);
     }
 
     private List<CorporateEventNormalization.StakeholderGroup> parseStakeholders(JsonNode n) {

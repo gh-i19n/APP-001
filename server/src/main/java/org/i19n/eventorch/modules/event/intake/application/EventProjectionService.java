@@ -231,8 +231,7 @@ public class EventProjectionService {
         try {
             return switch (fieldPath) {
                 case "attendeeCount" ->
-                    event.getAttendeeCount() != null
-                        && event.getAttendeeCount().equals(Integer.parseInt(value.trim()));
+                    attendeeCountMatches(event.getAttendeeCount(), value);
                 case "planningBudget" ->
                     event.getPlanningBudget() != null
                         && event.getPlanningBudget().compareTo(new BigDecimal(value.trim())) == 0;
@@ -242,6 +241,7 @@ public class EventProjectionService {
                     Objects.equals(event.getEndDate(), LocalDate.parse(value.trim()));
                 case "planningDeadline" ->
                     Objects.equals(event.getPlanningDeadline(), LocalDate.parse(value.trim()));
+                case "venueAddress" -> venueAddressMatches(event.getVenueAddress(), value);
                 default -> {
                     String existing = eventValue(event, fieldPath);
                     yield existing != null && existing.trim().equals(value.trim());
@@ -291,6 +291,63 @@ public class EventProjectionService {
         };
     }
 
+    private boolean attendeeCountMatches(Integer existing, String value) {
+        if (existing == null || value == null || value.isBlank()) return false;
+        String trimmed = value.trim();
+        try {
+            return existing.equals(Integer.parseInt(trimmed));
+        } catch (NumberFormatException ignored) {
+            return textContainsComparableAudienceCount(existing, trimmed);
+        }
+    }
+
+    private boolean textContainsComparableAudienceCount(Integer existing, String value) {
+        String normalized = value.toLowerCase();
+        String count = existing.toString();
+        if (!normalized.matches(".*\\b" + java.util.regex.Pattern.quote(count) + "\\b.*")) {
+            return false;
+        }
+        return normalized.contains("in person")
+            || normalized.contains("in-person")
+            || normalized.contains("onsite")
+            || normalized.contains("on-site")
+            || normalized.contains("attendee")
+            || normalized.contains("guest")
+            || normalized.contains("participant");
+    }
+
+    private boolean venueAddressMatches(String existing, String value) {
+        if (existing == null || existing.isBlank() || value == null || value.isBlank()) {
+            return false;
+        }
+        String normalizedExisting = normalizeAddressText(existing);
+        String normalizedValue = normalizeAddressText(value);
+        if (normalizedExisting.equals(normalizedValue)) {
+            return true;
+        }
+        if (normalizedValue.length() >= 4 && normalizedExisting.contains(normalizedValue)) {
+            return true;
+        }
+        return normalizedValue.equals("united states")
+            && (containsAddressWord(normalizedExisting, "usa")
+                || normalizedExisting.contains("u s a")
+                || containsAddressWord(normalizedExisting, "us")
+                || normalizedExisting.contains("u s"));
+    }
+
+    private String normalizeAddressText(String value) {
+        return value.toLowerCase()
+            .replace("u.s.a.", "usa")
+            .replace("u.s.", "us")
+            .replaceAll("[^a-z0-9]+", " ")
+            .trim()
+            .replaceAll("\\s+", " ");
+    }
+
+    private boolean containsAddressWord(String haystack, String needle) {
+        return haystack.matches(".*\\b" + java.util.regex.Pattern.quote(needle) + "\\b.*");
+    }
+
     private static final Map<String, String> AI_PATH_TO_EVENT_FIELD = Map.ofEntries(
         Map.entry("eventIdentity.eventName", "name"),
         Map.entry("eventIdentity.dates", "startDate"),
@@ -301,8 +358,6 @@ public class EventProjectionService {
         Map.entry("budget.currency", "planningCurrency"),
         Map.entry("venueAndSpaces.venueName", "venueName"),
         Map.entry("venueAndSpaces.venueAddress", "venueAddress"),
-        Map.entry("venueAndSpaces.city", "venueAddress"),
-        Map.entry("venueAndSpaces.country", "venueAddress"),
         Map.entry("objectives.primaryObjective", "description")
     );
 

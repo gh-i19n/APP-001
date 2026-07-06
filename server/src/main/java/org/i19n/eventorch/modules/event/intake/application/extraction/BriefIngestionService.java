@@ -338,6 +338,19 @@ public class BriefIngestionService {
         CorporateEventNormalization.Audience audience = normalization.audience();
         CorporateEventNormalization.Budget budget = normalization.budget();
 
+        if (audience != null && audience.hasBreakdown() && audience.expectedAttendance() != null) {
+            enriched.removeIf(f ->
+                "attendeeCount".equals(f.fieldPath())
+                    || "audience.expectedAttendance".equals(f.fieldPath()));
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "attendeeCount",
+                audience.expectedAttendance().toString(),
+                confidence,
+                "Audience",
+                "Primary in-person audience count derived from audience breakdown"
+            ));
+        }
+
         if (identity != null
             && identity.hostOrganisation() != null && !identity.hostOrganisation().isBlank()
             && !hasField(enriched, "corporateClient")) {

@@ -1,5 +1,66 @@
 # Current Feature Context
 
+## 2026-07-06 — Venue Address Fragment Conflict Fix
+
+**Status**: Complete
+
+- Fixing false UOB contradictions where brief-level venue city/country values
+  such as `San Jose` or `United States` are compared against the event form's
+  full venue address.
+- Root cause: projection maps `venueAndSpaces.city` and
+  `venueAndSpaces.country` into the canonical `venueAddress` event field.
+- Desired behavior: preserve city/country in the UOB, but do not treat them as
+  competing replacements for a more precise event-form address.
+- Removed city/country mapping into `venueAddress`; those values remain UOB
+  venue facts only.
+- Added venue-address compatibility matching so city fragments and country
+  aliases inside a fuller address do not generate conflict questions.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes.
+
+## 2026-07-06 — Audience Breakdown and False Conflict Fix
+
+**Status**: Complete
+
+- Implementing richer audience representation for briefs that contain multiple
+  audience counts, such as in-person attendees, online registrations, and
+  onsite support/stakeholder personnel.
+- Goal: stop treating a matching in-person event-form count as a contradiction
+  when the brief includes additional audience segments.
+- Planned shape: preserve audience breakdown in the UOB, derive onsite,
+  online, and total-reach counts, and keep the simple event form count aligned
+  to the in-person / primary onsite attendee value.
+- UI goal: show audience segments and derived planning counts in UOB instead
+  of asking the planner to resolve a false conflict.
+- Added `AudienceBreakdownItem` plus derived `onsitePlanningCount`,
+  `onlinePlanningCount`, and `totalReach` fields to the UOB normalization
+  model.
+- Updated all AI gateway normalization prompts/parsers to preserve audience
+  breakdowns instead of collapsing mixed audience counts into one number.
+- Brief ingestion now projects `attendeeCount` from the primary in-person
+  audience count when a breakdown exists.
+- Event projection no longer creates a conflict when the event-form count
+  appears as a comparable in-person/onsite audience count inside richer brief
+  text.
+- The UOB audience section now renders summary counts and a segment table.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint for changed frontend files: passed.
+- Targeted Prettier check for changed frontend files: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
 ## 2026-06-16 — Real-Time Clarification Resolution Updates
 
 **Status**: Complete

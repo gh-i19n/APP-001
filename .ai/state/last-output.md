@@ -1,4 +1,96 @@
-# Current Work: Real-Time Clarification Resolution Updates
+# Current Work: Venue Address Fragment Conflict Fix
+
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: UOB venue projection and false address contradictions
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Stop treating brief city/country values as replacements for the event form's
+  full venue address.
+- Preserve city/country in the UOB venue section.
+- Avoid conflict questions when a brief venue-address value is a contained
+  fragment or country alias of the full event address.
+- The event form's full address remains authoritative when the brief only
+  contains city/country fragments.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check` passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale imports for removed
+  planning classes (`MissingFieldRepository`, `PlanningBriefRepository`, old
+  `BigIdeaGenerationService` paths).
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionServiceTest.java`
+
+---
+
+# Previous Work: Audience Breakdown and False Conflict Fix
+
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: UOB audience modeling, brief projection, and attendee conflict logic
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Preserve multiple audience counts from uploaded briefs as structured audience
+  segments.
+- Derive onsite planning count, online planning count, and total reach from the
+  segment list.
+- Avoid creating a contradiction when the event form attendee count matches the
+  in-person segment while the brief contains extra audience groups.
+- Update the UOB UI to show audience breakdown and derived counts.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for changed frontend files passed.
+- Targeted Prettier check for changed frontend files passed.
+- `git diff --check` passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale imports for removed
+  planning classes (`MissingFieldRepository`, `PlanningBriefRepository`, old
+  `BigIdeaGenerationService` paths).
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/audience-understanding-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/uob-section-editors.tsx`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/BriefIngestionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/model/CorporateEventNormalization.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/infrastructure/AnthropicCorporateEventGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/infrastructure/DeepSeekCorporateEventGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/infrastructure/OpenAICorporateEventGateway.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionServiceTest.java`
+
+---
+
+# Previous Work: Real-Time Clarification Resolution Updates
 
 **Author**: Codex
 **Date**: 2026-06-16

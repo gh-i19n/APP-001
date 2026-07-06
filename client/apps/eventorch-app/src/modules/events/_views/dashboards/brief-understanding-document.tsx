@@ -36,6 +36,7 @@ import {
   UobAudienceEditor,
   BudgetEditor,
 } from "./uob-section-editors";
+import { AudienceUnderstandingView } from "./audience-understanding-view";
 
 interface BriefUnderstandingDocumentProperties {
   readonly understanding: BriefUnderstanding;
@@ -267,6 +268,10 @@ export function BriefUnderstandingDocument({
                             (understanding.content.contradictions ??
                               []) as readonly ContradictionEntry[]
                           }
+                        />
+                      ) : section.key === "audience" ? (
+                        <AudienceUnderstandingView
+                          audience={understanding.content.audience}
                         />
                       ) : (
                         <UnderstandingFieldList

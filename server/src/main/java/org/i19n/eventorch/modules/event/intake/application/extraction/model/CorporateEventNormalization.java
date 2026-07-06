@@ -52,8 +52,125 @@ public record CorporateEventNormalization(
     public record Audience(
         Integer expectedAttendance, String attendanceRange,
         String audienceProfile, List<String> audienceSegments,
+        List<AudienceBreakdownItem> breakdown,
+        Integer onsitePlanningCount,
+        Integer onlinePlanningCount,
+        Integer totalReach,
         String language, String demographics
-    ) {}
+    ) {
+        public Audience {
+            breakdown = breakdown != null ? List.copyOf(breakdown) : List.of();
+            audienceSegments = audienceSegments != null ? List.copyOf(audienceSegments) : List.of();
+            Integer derivedOnsite = onsitePlanningCount != null
+                ? onsitePlanningCount
+                : sumCountsForModes(breakdown, List.of("ONSITE", "SUPPORT", "HYBRID"));
+            Integer derivedOnline = onlinePlanningCount != null
+                ? onlinePlanningCount
+                : sumCountsForModes(breakdown, List.of("ONLINE", "HYBRID"));
+            Integer derivedReach = totalReach != null ? totalReach : sumAllCounts(breakdown);
+            Integer derivedExpected = expectedAttendance != null
+                ? expectedAttendance
+                : primaryOnsiteAudienceCount(breakdown);
+
+            onsitePlanningCount = derivedOnsite;
+            onlinePlanningCount = derivedOnline;
+            totalReach = derivedReach;
+            expectedAttendance = derivedExpected;
+        }
+
+        public boolean hasBreakdown() {
+            return breakdown != null && !breakdown.isEmpty();
+        }
+
+        public Audience(
+            Integer expectedAttendance,
+            String attendanceRange,
+            String audienceProfile,
+            List<String> audienceSegments,
+            String language,
+            String demographics
+        ) {
+            this(
+                expectedAttendance,
+                attendanceRange,
+                audienceProfile,
+                audienceSegments,
+                List.of(),
+                null,
+                null,
+                null,
+                language,
+                demographics
+            );
+        }
+    }
+
+    public record AudienceBreakdownItem(
+        String label,
+        Integer count,
+        String mode,
+        List<String> planningUses
+    ) {
+        public AudienceBreakdownItem {
+            mode = normalizeAudienceMode(mode);
+            planningUses = planningUses != null ? List.copyOf(planningUses) : List.of();
+        }
+    }
+
+    private static String normalizeAudienceMode(String mode) {
+        if (mode == null || mode.isBlank()) return "ONSITE";
+        String normalized = mode.trim().toUpperCase().replace('-', '_').replace(' ', '_');
+        if (normalized.contains("ONLINE") || normalized.contains("VIRTUAL") || normalized.contains("DIGITAL")) {
+            return "ONLINE";
+        }
+        if (normalized.contains("HYBRID")) return "HYBRID";
+        if (normalized.contains("SUPPORT")
+            || normalized.contains("CREW")
+            || normalized.contains("PRODUCTION")
+            || normalized.contains("SPEAKER")
+            || normalized.contains("MEDIA")
+            || normalized.contains("PARTNER")) {
+            return "SUPPORT";
+        }
+        return "ONSITE";
+    }
+
+    private static Integer sumCountsForModes(
+        List<AudienceBreakdownItem> items,
+        List<String> modes
+    ) {
+        if (items == null || items.isEmpty()) return null;
+        int total = items.stream()
+            .filter(item -> item != null && item.count() != null)
+            .filter(item -> modes.contains(item.mode()))
+            .mapToInt(AudienceBreakdownItem::count)
+            .sum();
+        return total > 0 ? total : null;
+    }
+
+    private static Integer sumAllCounts(List<AudienceBreakdownItem> items) {
+        if (items == null || items.isEmpty()) return null;
+        int total = items.stream()
+            .filter(item -> item != null && item.count() != null)
+            .mapToInt(AudienceBreakdownItem::count)
+            .sum();
+        return total > 0 ? total : null;
+    }
+
+    private static Integer primaryOnsiteAudienceCount(List<AudienceBreakdownItem> items) {
+        if (items == null || items.isEmpty()) return null;
+        return items.stream()
+            .filter(item -> item != null && item.count() != null)
+            .filter(item -> "ONSITE".equals(item.mode()))
+            .findFirst()
+            .map(AudienceBreakdownItem::count)
+            .orElseGet(() -> items.stream()
+                .filter(item -> item != null && item.count() != null)
+                .filter(item -> !"ONLINE".equals(item.mode()))
+                .findFirst()
+                .map(AudienceBreakdownItem::count)
+                .orElse(null));
+    }
 
     public record StakeholderGroup(
         String role, String name, String organisation,

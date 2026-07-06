@@ -291,11 +291,10 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
 
   function startEditing() {
     setDraft({
-      audienceProfile:
-        (content?.["audienceProfile"] as string | null | undefined) ?? "",
+      audienceProfile: content?.audienceProfile ?? "",
       expectedAttendance:
-        content?.["expectedAttendance"] != null
-          ? String(content["expectedAttendance"])
+        content?.expectedAttendance != null
+          ? String(content.expectedAttendance)
           : "",
     });
     setEditing(true);
