@@ -6,11 +6,16 @@ import { AuthService } from "./auth.service";
 import { useAuthStore } from "@/modules/auth";
 import type { LoginPayload, RegisterOrganizationPayload } from "../types";
 import { establishSession } from "../hooks/establish-connection";
+import { requiredPublicEnv } from "@/lib/env";
 
-const PORTAL_URL =
-  process.env.NEXT_PUBLIC_PORTAL_URL ?? "http://localhost:3004";
-const VENDOR_URL =
-  process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3005";
+const PORTAL_URL = requiredPublicEnv(
+  "NEXT_PUBLIC_PORTAL_URL",
+  process.env.NEXT_PUBLIC_PORTAL_URL,
+);
+const VENDOR_URL = requiredPublicEnv(
+  "NEXT_PUBLIC_VENDOR_URL",
+  process.env.NEXT_PUBLIC_VENDOR_URL,
+);
 
 const { useServiceMutation } = createServiceHooks<AuthService>(
   dependencies.AUTH_SERVICE,

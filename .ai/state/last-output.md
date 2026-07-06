@@ -1,4 +1,64 @@
-# Current Work: UOB Audience Section Width
+# Current Work: Required Frontend Environment URLs
+
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: Frontend base URL configuration
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Remove hardcoded localhost fallbacks for frontend API, portal, and vendor
+  URLs.
+- Require `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_PORTAL_URL`, and
+  `NEXT_PUBLIC_VENDOR_URL` from the active environment.
+- Added required-env helpers in the app and public portal package.
+- Added a server-only required-env helper for App Router auth routes.
+- Updated `.env.example` so local and Vercel setup has the complete required
+  public URL list.
+- Created ignored local env files in the Next app roots so local builds use
+  active env files instead of inline command variables or code fallbacks.
+- Removed the hardcoded auth route `SESSION_SECRET` fallback.
+
+## Verification
+
+- Eventorch typecheck passed.
+- Public portals typecheck passed.
+- Targeted ESLint for changed app and public portal files passed.
+- Targeted Prettier check for changed TypeScript files passed.
+- Eventorch production build with explicit env values passed.
+- Eventorch production build using active `.env.local` passed and printed
+  `Environments: .env.local`.
+- `git diff --check` passed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/.env.example`
+- `client/apps/eventorch-app/.env.local` (ignored)
+- `client/apps/portal/.env.local` (ignored)
+- `client/apps/vendor/.env.local` (ignored)
+- `client/apps/eventorch-app/src/lib/env.ts`
+- `client/apps/eventorch-app/src/lib/server-env.ts`
+- `client/apps/eventorch-app/app/api/auth/logout/route.ts`
+- `client/apps/eventorch-app/app/api/auth/refresh/route.ts`
+- `client/apps/eventorch-app/app/api/auth/session/route.ts`
+- `client/apps/eventorch-app/app/api/auth/token/route.ts`
+- `client/apps/eventorch-app/app/(onboarding)/choose-role/page.tsx`
+- `client/apps/eventorch-app/src/lib/http/httpConfig.ts`
+- `client/apps/eventorch-app/src/modules/auth/services/use-auth-service.ts`
+- `client/apps/eventorch-app/src/modules/onboarding/_views/setup/index.tsx`
+- `client/turbo.json`
+- `client/packages/public-portals/src/http/env.ts`
+- `client/packages/public-portals/src/http/http-config.ts`
+
+---
+
+# Previous Work: UOB Audience Section Width
 
 **Author**: Codex
 **Date**: 2026-07-06

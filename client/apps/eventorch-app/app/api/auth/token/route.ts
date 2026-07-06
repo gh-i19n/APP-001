@@ -6,9 +6,10 @@ import {
   COOKIE_SESSION_META,
 } from "@/lib/session/cookie-names";
 import { verifyMeta } from "@/lib/session/session-manager";
+import { requiredServerEnv } from "@/lib/server-env";
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
+  return requiredServerEnv("SESSION_SECRET", process.env.SESSION_SECRET);
 }
 
 function cookieOptions(): {

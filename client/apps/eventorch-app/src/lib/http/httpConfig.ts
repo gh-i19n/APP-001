@@ -6,8 +6,12 @@ import axios, {
 
 import { tokenManager } from "./token-manager";
 import { bffClient } from "./bff-client";
+import { requiredPublicEnv } from "../env";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+const BASE_URL = requiredPublicEnv(
+  "NEXT_PUBLIC_API_URL",
+  process.env.NEXT_PUBLIC_API_URL,
+);
 const AUTHENTICATION_ENDPOINT_PREFIX = "/api/v1/authentication/";
 
 const http = axios.create({

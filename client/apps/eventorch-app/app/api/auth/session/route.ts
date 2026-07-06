@@ -7,10 +7,11 @@ import {
 } from "@/lib/session/cookie-names";
 import { signMeta, verifyMeta } from "@/lib/session/session-manager";
 import type { SetSessionBody } from "@/lib/session/types";
+import { requiredServerEnv } from "@/lib/server-env";
 import { runGET } from "../token/route";
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
+  return requiredServerEnv("SESSION_SECRET", process.env.SESSION_SECRET);
 }
 
 function cookieOptions(): {
