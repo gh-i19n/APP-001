@@ -1,7 +1,8 @@
-import { useRouter } from 'next/navigation';
-import { tokenManager } from '@/lib/http/token-manager';
-import { useSession } from '@/lib/session';
-import { useAuthStore } from '../stores/auth-store';
+import { useRouter } from "next/navigation";
+import { tokenManager } from "@/lib/http/token-manager";
+import { bffClient } from "@/lib/http/bff-client";
+import { useSession } from "@/lib/session";
+import { useAuthStore } from "../stores/auth-store";
 
 export function useLogout() {
   const clearUser = useAuthStore((state) => state.clearUser);
@@ -9,12 +10,10 @@ export function useLogout() {
   const router = useRouter();
 
   return async () => {
-    await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' }).catch(
-      () => undefined
-    );
+    bffClient.post("auth/logout").catch(() => undefined);
     tokenManager.invalidate();
     clearUser();
     await refresh();
-    router.push('/login');
+    router.replace("/login");
   };
 }

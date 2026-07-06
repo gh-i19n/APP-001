@@ -1,4 +1,4 @@
-import type { Employee, AuthTokens, Role } from '@/lib/auth-types';
+import type { Employee, AuthTokens, Role } from "@/lib/auth-types";
 
 /** Stored in __evt_meta cookie — HMAC-SHA256 signed */
 export interface SessionMeta {
@@ -7,6 +7,8 @@ export interface SessionMeta {
   email: string;
   role: { id: string; name: string };
   permissions: string[];
+  onboardingCompleted: boolean;
+  userType: string | null;
   exp: number; // Unix seconds
 }
 
@@ -17,12 +19,14 @@ export interface AppSession {
     employee: Employee;
     role: Role;
     permissions: string[];
+    onboardingCompleted: boolean;
+    userType: string | null;
   };
-  tokens: Pick<AuthTokens, 'accessToken'>;
+  tokens: Pick<AuthTokens, "accessToken">;
   expires: string;
 }
 
-export type SessionStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type SessionStatus = "loading" | "authenticated" | "unauthenticated";
 
 export interface UseSessionReturn {
   data: AppSession | null;
@@ -38,6 +42,8 @@ export interface SetSessionBody {
     fullName: string;
     email: string;
     role: { id: string; name: string };
+    onboardingCompleted: boolean;
+    userType?: string | null;
   };
   tokens: {
     accessToken: string;
@@ -50,6 +56,6 @@ export interface SetSessionBody {
 export interface TokenResponse {
   accessToken: string;
   expiresAt: number;
-  user: AppSession['user'];
+  user: AppSession["user"];
   expires: string;
 }

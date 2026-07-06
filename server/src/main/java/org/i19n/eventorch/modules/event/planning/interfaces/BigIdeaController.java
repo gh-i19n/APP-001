@@ -1,0 +1,101 @@
+package org.i19n.eventorch.modules.event.planning.interfaces;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.BigIdeaGenerationService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.export.BigIdeaExportService;
+import org.i19n.eventorch.modules.event.planning.application.review.BigIdeaReviewService;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewStatusResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchBigIdeaDraftRequest;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/planning/plans/{planId}/big-idea")
+@RequiredArgsConstructor
+public class BigIdeaController {
+
+    private final BigIdeaGenerationService bigIdeaGenerationService;
+    private final BigIdeaExportService bigIdeaExportService;
+    private final BigIdeaReviewService bigIdeaReviewService;
+    private final TenantContext tenantContext;
+
+    @PostMapping("/generate")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> generateBigIdea(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.generateBigIdea(planId))));
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> getBigIdea(@PathVariable UUID planId) {
+        var bigIdea = bigIdeaGenerationService.getBigIdea(planId);
+        if (bigIdea == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdea)));
+    }
+
+    @PostMapping("/sections/{sectionKey}/regenerate")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> regenerateBigIdeaSection(
+        @PathVariable UUID planId, @PathVariable String sectionKey
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.regenerateSection(planId, sectionKey))));
+    }
+
+    @PostMapping("/approve")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> approveBigIdea(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.approveBigIdea(planId, tenantContext.getUserId()))));
+    }
+
+    @PatchMapping("/draft")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaResponse>> patchBigIdeaDraft(
+        @PathVariable UUID planId,
+        @Valid @RequestBody PatchBigIdeaDraftRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            BigIdeaResponse.from(bigIdeaGenerationService.patchDraft(planId, request.fields()))));
+    }
+
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> exportBigIdea(
+        @PathVariable UUID planId, @RequestParam(defaultValue = "pdf") String format
+    ) {
+        byte[] content = bigIdeaExportService.export(planId, format);
+        String contentType = "docx".equalsIgnoreCase(format)
+            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            : "application/pdf";
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(contentType))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + bigIdeaExportService.getFilename(planId, format) + "\"")
+            .body(content);
+    }
+
+    @PostMapping("/review-link")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createReviewLink(
+        @PathVariable UUID planId, @Valid @RequestBody CreateReviewLinkRequest request
+    ) {
+        List<BigIdeaReviewToken> tokens = bigIdeaReviewService.createAndSend(
+            planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
+        return ResponseEntity.ok(ApiResponse.success(
+            new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+    }
+
+    @GetMapping("/review-status")
+    public ResponseEntity<ApiResponse<BigIdeaReviewStatusResponse>> getReviewStatus(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(bigIdeaReviewService.getReviewStatus(planId, tenantContext.getOrganizationId())));
+    }
+}

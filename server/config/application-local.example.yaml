@@ -1,0 +1,8 @@
+spring:
+  mail:
+    username: your-account@gmail.com
+    password: your-16-character-app-password
+    from: your-account@gmail.com
+
+# Copy this file to application-local.yaml for local development.
+# Gmail requires an app password when two-step verification is enabled.

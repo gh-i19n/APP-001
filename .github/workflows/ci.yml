@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: server/eventorch
+        working-directory: server
     services:
       postgres:
         image: postgres:16-alpine
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: client/eventorch
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: '20'
           cache: pnpm
-          cache-dependency-path: client/eventorch/pnpm-lock.yaml
+          cache-dependency-path: client/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
       - run: pnpm run typecheck

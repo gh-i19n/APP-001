@@ -1,8 +1,10 @@
-import { type CachedToken } from './types';
+import { type CachedToken } from "./types";
+import { bffClient } from "./bff-client";
 
 class TokenManager {
   private cache: CachedToken | null = null;
   private pendingRequest: Promise<string | null> | null = null;
+  private pendingRefreshRequest: Promise<string | null> | null = null;
   private readonly REFRESH_BUFFER = 60 * 1000;
 
   async getAccessToken(): Promise<string | null> {
@@ -25,12 +27,14 @@ class TokenManager {
 
   private async fetchAccessToken(): Promise<string | null> {
     try {
-      const res = await fetch('/api/auth/token', { cache: 'no-store' });
-      if (!res.ok) {
+      const json = await bffClient.get<{
+        accessToken: string;
+        expiresAt: number;
+      }>("auth/token");
+      if (!json) {
         this.invalidate();
         return null;
       }
-      const json = await res.json();
       const accessToken = json.accessToken as string;
       const expiresAt = (json.expiresAt as number) * 1000;
       if (!accessToken || !Number.isFinite(expiresAt)) {
@@ -46,16 +50,26 @@ class TokenManager {
   }
 
   async refreshAccessToken(): Promise<string | null> {
+    if (this.pendingRefreshRequest) return this.pendingRefreshRequest;
+
+    this.pendingRefreshRequest = this.fetchRefreshedAccessToken();
     try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        cache: 'no-store',
-      });
-      if (!res.ok) {
+      return await this.pendingRefreshRequest;
+    } finally {
+      this.pendingRefreshRequest = null;
+    }
+  }
+
+  private async fetchRefreshedAccessToken(): Promise<string | null> {
+    try {
+      const json = await bffClient.post<{
+        accessToken: string;
+        expiresAt: number;
+      }>("auth/refresh");
+      if (!json) {
         this.invalidate();
         return null;
       }
-      const json = await res.json();
       const accessToken = json.accessToken as string;
       const expiresAt = (json.expiresAt as number) * 1000;
       if (!accessToken || !Number.isFinite(expiresAt)) {
@@ -73,6 +87,7 @@ class TokenManager {
   invalidate(): void {
     this.cache = null;
     this.pendingRequest = null;
+    this.pendingRefreshRequest = null;
   }
 
   setToken(accessToken: string, expiresAt: number): void {

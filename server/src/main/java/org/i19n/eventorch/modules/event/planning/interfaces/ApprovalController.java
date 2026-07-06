@@ -1,0 +1,120 @@
+package org.i19n.eventorch.modules.event.planning.interfaces;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
+import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
+import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.ApprovalResponse;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/planning/events/{eventId}/approvals")
+@RequiredArgsConstructor
+public class ApprovalController {
+
+    private final ApprovalService approvalService;
+    private final EventIdResolver eventIdResolver;
+
+    @GetMapping
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<List<ApprovalResponse>>> list(@PathVariable String eventId) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        List<ApprovalResponse> items = approvalService.listByEvent(resolvedId)
+            .stream().map(this::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(items));
+    }
+
+    @PostMapping
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> create(
+        @PathVariable String eventId,
+        @RequestBody CreateApprovalRequest request
+    ) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Approval a = approvalService.create(resolvedId, new ApprovalService.CreateApprovalCommand(
+            request.subjectType(), request.subjectId(), request.title(), request.description(),
+            request.requestedBy(), request.recipientContactId(), request.dueDate()));
+        return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
+    }
+
+    @PutMapping("/{approvalId}")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> update(
+        @PathVariable String eventId,
+        @PathVariable UUID approvalId,
+        @RequestBody UpdateApprovalRequest request
+    ) {
+        Approval a = approvalService.update(approvalId, new ApprovalService.UpdateApprovalCommand(
+            request.title(), request.description(),
+            request.recipientContactId(), request.dueDate()));
+        return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
+    }
+
+    @PostMapping("/{approvalId}/send")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> send(
+        @PathVariable String eventId,
+        @PathVariable UUID approvalId,
+        @RequestBody SendApprovalRequest request
+    ) {
+        Approval a = approvalService.send(approvalId, request.snapshotJson());
+        return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
+    }
+
+    @PostMapping("/{approvalId}/withdraw")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> withdraw(
+        @PathVariable String eventId,
+        @PathVariable UUID approvalId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.withdraw(approvalId))));
+    }
+
+    // ── Request records ──────────────────────────────────────────────────────
+
+    public record CreateApprovalRequest(
+        ApprovalSubjectType subjectType,
+        UUID subjectId,
+        String title,
+        String description,
+        UUID requestedBy,
+        UUID recipientContactId,
+        LocalDate dueDate
+    ) {}
+
+    public record UpdateApprovalRequest(
+        String title,
+        String description,
+        UUID recipientContactId,
+        LocalDate dueDate
+    ) {}
+
+    public record SendApprovalRequest(String snapshotJson) {}
+
+    // ── Mapper ───────────────────────────────────────────────────────────────
+
+    private ApprovalResponse toResponse(Approval a) {
+        return new ApprovalResponse(
+            a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
+            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(), a.getRecipientContactId(),
+            a.getRecipientName(), a.getRecipientEmail(), a.getDueDate(),
+            a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
+            a.getDecision(), a.getDecisionComment(),
+            a.getCreatedAt(), a.getUpdatedAt()
+        );
+    }
+}

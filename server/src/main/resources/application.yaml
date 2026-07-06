@@ -1,6 +1,10 @@
 spring:
   application:
     name: eventorch
+  config:
+    import:
+      - optional:file:./config/application-local.yaml
+      - optional:file:./server/config/application-local.yaml
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/eventorch}
     username: ${SPRING_DATASOURCE_USERNAME:eventorch}
@@ -21,11 +25,34 @@ spring:
     locations: classpath:db/migration
     schemas: eventorch
     default-schema: eventorch
-  modulith:
-    detection-strategy: explicitly-annotated
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:noreply@eventorch.io}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            enable: false
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
 
 server:
   port: 8080
+
+cors:
+  allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://localhost:3003,http://localhost:3004,http://localhost:3005}
 
 jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
@@ -33,5 +60,21 @@ jwt:
   refresh-token-duration: P7D
 
 eventorch:
+  app-url: ${APP_URL:http://localhost:3003}
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
+  plan-agent:
+    ai:
+      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER}
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      base-url: ${OPENAI_BASE_URL}
+      model: ${OPENAI_MODEL}
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: ${DEEPSEEK_BASE_URL}
+      model: ${DEEPSEEK_MODEL}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY}
+      base-url: ${ANTHROPIC_BASE_URL}
+      model: ${ANTHROPIC_MODEL}

@@ -25,7 +25,7 @@ export const FilterDropdown = ({
   onValueChange,
   options,
   placeholder = "Filter",
-  width = "w-[123px]",
+  width = "w-28",
   disabled = false,
 }: FilterDropdownProperties) => {
   return (

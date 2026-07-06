@@ -1,9 +1,6 @@
-import { HttpAdapter } from '@/lib/http/http-adapter';
-import {
-  buildPlannerBlueprint,
-  type PlannerEventSource,
-} from '../_views/orchestration-dashboard/mapper';
+import { HttpAdapter } from "@/lib/http/http-adapter";
 import type {
+  ActivatePhasePayload,
   ApiResponse,
   ChangeEventStatusPayload,
   CreateEventPayload,
@@ -11,9 +8,16 @@ import type {
   EventApiListItem,
   EventBlueprint,
   EventStatus,
+  OrganizationMember,
   PaginatedResponse,
   UpdateEventPayload,
-} from '../types/orchestration';
+} from "../types/orchestration";
+import type {
+  AddTeamMemberPayload,
+  EventTeamMemberResponse,
+  UpdateTeamMemberPayload,
+} from "../types/corporate-planning";
+import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
   readonly page?: number;
@@ -25,9 +29,9 @@ export interface EventListParameters {
 
 const unwrapApiResponse = <TData>(
   response: ApiResponse<TData> | undefined,
-  fallbackMessage: string
+  fallbackMessage: string,
 ): TData => {
-  if (response?.status === 'success' && response.data) {
+  if (response?.status === "success" && response.data) {
     return response.data;
   }
 
@@ -35,7 +39,7 @@ const unwrapApiResponse = <TData>(
 };
 
 const toQueryParameters = (
-  parameters: EventListParameters
+  parameters: EventListParameters,
 ): Record<string, string | number | boolean> => {
   const query: Record<string, string | number | boolean> = {};
 
@@ -52,33 +56,33 @@ export class EventsService {
   constructor(private readonly http: HttpAdapter) {}
 
   async listEvents(
-    parameters: EventListParameters = {}
+    parameters: EventListParameters = {},
   ): Promise<PaginatedResponse<EventApiListItem>> {
     const response = await this.http.get<
       ApiResponse<PaginatedResponse<EventApiListItem>>
-    >('/api/v1/events', toQueryParameters(parameters));
+    >("/api/v1/events", toQueryParameters(parameters));
 
-    return unwrapApiResponse(response?.data, 'Unable to load events.');
+    return unwrapApiResponse(response?.data, "Unable to load events.");
   }
 
   async getEvent(eventId: string): Promise<EventApiDetail> {
     const response = await this.http.get<ApiResponse<EventApiDetail>>(
-      `/api/v1/events/${eventId}`
+      `/api/v1/events/${eventId}`,
     );
 
     return unwrapApiResponse(
       response?.data,
-      'Unable to load the selected event.'
+      "Unable to load the selected event.",
     );
   }
 
   async createEvent(payload: CreateEventPayload): Promise<EventApiDetail> {
     const response = await this.http.post<ApiResponse<EventApiDetail>>(
-      '/api/v1/events',
-      payload
+      "/api/v1/events",
+      payload,
     );
 
-    return unwrapApiResponse(response?.data, 'Unable to create event.');
+    return unwrapApiResponse(response?.data, "Unable to create event.");
   }
 
   async updateEvent({
@@ -87,14 +91,55 @@ export class EventsService {
   }: UpdateEventPayload): Promise<EventApiDetail> {
     const response = await this.http.put<ApiResponse<EventApiDetail>>(
       `/api/v1/events/${eventId}`,
-      event
+      event,
     );
 
-    return unwrapApiResponse(response?.data, 'Unable to update event.');
+    return unwrapApiResponse(response?.data, "Unable to update event.");
   }
 
   async deleteEvent(eventId: string): Promise<void> {
     await this.http.delete<void>(`/api/v1/events/${eventId}`);
+  }
+
+  async getOrganizationMembers(): Promise<OrganizationMember[]> {
+    const response = await this.http.get<ApiResponse<OrganizationMember[]>>(
+      "/api/v1/organization/members",
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load organization members.",
+    );
+  }
+
+  async addOrganizationMember(payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: string;
+  }): Promise<OrganizationMember> {
+    const response = await this.http.post<ApiResponse<OrganizationMember>>(
+      "/api/v1/organization/members",
+      payload,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to add organization member.",
+    );
+  }
+
+  async updateOrganizationMember(
+    memberId: string,
+    role: string,
+  ): Promise<OrganizationMember> {
+    const response = await this.http.patch<ApiResponse<OrganizationMember>>(
+      `/api/v1/organization/members/${memberId}`,
+      { role },
+    );
+    return unwrapApiResponse(response?.data, "Failed to update member.");
+  }
+
+  async removeOrganizationMember(memberId: string): Promise<void> {
+    await this.http.delete(`/api/v1/organization/members/${memberId}`);
   }
 
   async changeEventStatus({
@@ -104,10 +149,65 @@ export class EventsService {
   }: ChangeEventStatusPayload): Promise<EventApiDetail> {
     const response = await this.http.patch<ApiResponse<EventApiDetail>>(
       `/api/v1/events/${eventId}/status`,
-      { newStatus, reason }
+      { newStatus, reason },
     );
 
-    return unwrapApiResponse(response?.data, 'Unable to change event status.');
+    return unwrapApiResponse(response?.data, "Unable to change event status.");
+  }
+
+  async activatePhase({
+    eventId,
+    phase,
+  }: ActivatePhasePayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/phases/${phase}/activate`,
+      {},
+    );
+    return unwrapApiResponse(response?.data, "Unable to activate phase.");
+  }
+
+  async completePhase({
+    eventId,
+    phase,
+  }: ActivatePhasePayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/phases/${phase}/complete`,
+      {},
+    );
+    return unwrapApiResponse(response?.data, "Unable to complete phase.");
+  }
+
+  async listTeamMembers(eventId: string): Promise<EventTeamMemberResponse[]> {
+    const response = await this.http.get<
+      ApiResponse<EventTeamMemberResponse[]>
+    >(`/api/v1/events/${eventId}/team`);
+    return unwrapApiResponse(response?.data, "Unable to load team members.");
+  }
+
+  async addTeamMember(
+    eventId: string,
+    payload: AddTeamMemberPayload,
+  ): Promise<EventTeamMemberResponse> {
+    const response = await this.http.post<ApiResponse<EventTeamMemberResponse>>(
+      `/api/v1/events/${eventId}/team`,
+      payload,
+    );
+    return unwrapApiResponse(response?.data, "Unable to add team member.");
+  }
+
+  async updateTeamMember(
+    eventId: string,
+    memberId: string,
+    payload: UpdateTeamMemberPayload,
+  ): Promise<EventTeamMemberResponse> {
+    const response = await this.http.patch<
+      ApiResponse<EventTeamMemberResponse>
+    >(`/api/v1/events/${eventId}/team/${memberId}`, payload);
+    return unwrapApiResponse(response?.data, "Unable to update team member.");
+  }
+
+  async removeTeamMember(eventId: string, memberId: string): Promise<void> {
+    await this.http.delete<void>(`/api/v1/events/${eventId}/team/${memberId}`);
   }
 
   async getPlannerBlueprint(eventId?: string): Promise<EventBlueprint> {
@@ -123,7 +223,7 @@ export class EventsService {
     const events = await this.listEvents({
       page: 0,
       size: 1,
-      sort: 'createdAt,desc',
+      sort: "createdAt,desc",
     });
     const selectedEvent = events.content[0];
 

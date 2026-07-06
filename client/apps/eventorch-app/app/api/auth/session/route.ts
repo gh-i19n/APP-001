@@ -1,29 +1,29 @@
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import {
   COOKIE_ACCESS_TOKEN,
   COOKIE_REFRESH_TOKEN,
   COOKIE_SESSION_META,
-} from '@/lib/session/cookie-names';
-import { signMeta, verifyMeta } from '@/lib/session/session-manager';
-import type { SetSessionBody } from '@/lib/session/types';
-import { runGET } from '../token/route';
+} from "@/lib/session/cookie-names";
+import { signMeta, verifyMeta } from "@/lib/session/session-manager";
+import type { SetSessionBody } from "@/lib/session/types";
+import { runGET } from "../token/route";
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? 'dev-secret-change-in-production';
+  return process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
 }
 
 function cookieOptions(): {
   httpOnly: boolean;
   secure: boolean;
-  sameSite: 'lax';
+  sameSite: "lax";
   path: string;
 } {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
   };
 }
 
@@ -40,8 +40,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     !body?.employee
   ) {
     return NextResponse.json(
-      { error: 'invalid session body' },
-      { status: 400 }
+      { error: "invalid session body" },
+      { status: 400 },
     );
   }
 
@@ -55,11 +55,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     email: body.employee.email,
     role: body.employee.role,
     permissions: body.permissions,
+    onboardingCompleted: body.employee.onboardingCompleted ?? false,
+    userType: body.employee.userType ?? null,
     exp: metaExp,
   };
   const signedMeta = await signMeta(metaPayload, getSecret());
 
-  const response = NextResponse.json({ status: 'ok' });
+  const response = NextResponse.json({ status: "ok" });
 
   const atOpts = { ...cookieOptions(), maxAge: accessExpiresIn };
   const rtOpts = { ...cookieOptions(), maxAge: refreshMaxAge };
@@ -76,14 +78,49 @@ export async function POST(request: Request): Promise<NextResponse> {
   return response;
 }
 
+export async function PATCH(request: Request): Promise<NextResponse> {
+  const cookieStore = await cookies();
+  const metaCookie = cookieStore.get(COOKIE_SESSION_META)?.value;
+
+  if (!metaCookie) {
+    return NextResponse.json({ error: "no session" }, { status: 401 });
+  }
+
+  const secret = getSecret();
+  const existing = await verifyMeta(metaCookie, secret);
+  if (!existing) {
+    return NextResponse.json({ error: "invalid session" }, { status: 401 });
+  }
+
+  const patch = (await request.json()) as Partial<{
+    onboardingCompleted: boolean;
+    userType: string | null;
+  }>;
+
+  const updated = { ...existing, ...patch };
+  const signedMeta = await signMeta(updated, secret);
+
+  const accessExpiresIn = Math.max(
+    0,
+    existing.exp - Math.floor(Date.now() / 1000),
+  );
+  const response = NextResponse.json({ status: "ok" });
+  response.cookies.set(COOKIE_SESSION_META, signedMeta, {
+    ...cookieOptions(),
+    httpOnly: false,
+    maxAge: accessExpiresIn || 3600,
+  });
+  return response;
+}
+
 export async function DELETE(): Promise<NextResponse> {
   const opts = { ...cookieOptions(), maxAge: 0 };
 
-  const response = NextResponse.json({ status: 'ok' });
+  const response = NextResponse.json({ status: "ok" });
 
-  response.cookies.set(COOKIE_ACCESS_TOKEN, '', opts);
-  response.cookies.set(COOKIE_REFRESH_TOKEN, '', opts);
-  response.cookies.set(COOKIE_SESSION_META, '', { ...opts, httpOnly: false });
+  response.cookies.set(COOKIE_ACCESS_TOKEN, "", opts);
+  response.cookies.set(COOKIE_REFRESH_TOKEN, "", opts);
+  response.cookies.set(COOKIE_SESSION_META, "", { ...opts, httpOnly: false });
 
   return response;
 }

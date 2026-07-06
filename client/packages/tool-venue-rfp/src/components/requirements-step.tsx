@@ -1,0 +1,241 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@eventorch/ui/components/button";
+import { Checkbox } from "@eventorch/ui/components/checkbox";
+import { Input } from "@eventorch/ui/components/input";
+import { Label } from "@eventorch/ui/components/label";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { FormField } from "@eventorch/ui/lib/inputs/form-field";
+import { FormProvider, useForm } from "react-hook-form";
+import { z } from "zod";
+import { useWizard } from "../context";
+import {
+  VENUE_TYPE_LABELS,
+  type VenueRequirements,
+  type VenueType,
+} from "../types";
+import { generateRfpDocument } from "../generate-rfp";
+
+const schema = z
+  .object({
+    eventType: z.string().min(1, "Event type is required"),
+    estimatedAttendance: z.coerce.number().int().min(1, "Must be at least 1"),
+    startDate: z.string().min(1, "Start date is required"),
+    endDate: z.string().min(1, "End date is required"),
+    preferredLocation: z.string().min(1, "Location is required"),
+    budgetMin: z.coerce.number().min(0),
+    budgetMax: z.coerce.number().min(0),
+    venueTypes: z.array(z.string()).min(1, "Select at least one venue type"),
+    breakoutRoomsNeeded: z.boolean(),
+    breakoutRoomCount: z.coerce.number().int().min(0),
+    cateringRequired: z.boolean(),
+    accommodationRequired: z.boolean(),
+    avEquipmentRequired: z.boolean(),
+    accessibilityRequirements: z.string(),
+    additionalNotes: z.string(),
+  })
+  .refine((d) => d.budgetMax >= d.budgetMin, {
+    message: "Max budget must be ≥ min budget",
+    path: ["budgetMax"],
+  });
+
+type FormValues = z.infer<typeof schema>;
+
+const EVENT_TYPE_OPTIONS = [
+  "Corporate Conference",
+  "Team Away Day",
+  "Annual General Meeting (AGM)",
+  "Product Launch",
+  "Training & Development",
+  "Awards Ceremony",
+  "Board Meeting",
+  "Gala Dinner",
+  "Trade Exhibition",
+  "Incentive Trip",
+  "Other",
+].map((t) => ({ value: t, label: t }));
+
+const ALL_VENUE_TYPES = Object.entries(VENUE_TYPE_LABELS) as [
+  VenueType,
+  string,
+][];
+
+const FACILITY_FIELDS = [
+  { name: "breakoutRoomsNeeded", label: "Breakout rooms" },
+  { name: "cateringRequired", label: "Catering" },
+  { name: "accommodationRequired", label: "Accommodation" },
+  { name: "avEquipmentRequired", label: "AV equipment" },
+] as const;
+
+export function RequirementsStep() {
+  const { state, dispatch } = useWizard();
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: state.requirements ?? {
+      eventType: state.seedRequirements.eventType ?? "",
+      estimatedAttendance: state.seedRequirements.estimatedAttendance ?? 0,
+      startDate: state.seedRequirements.startDate ?? "",
+      endDate: state.seedRequirements.endDate ?? "",
+      preferredLocation: state.seedRequirements.preferredLocation ?? "",
+      budgetMin: state.seedRequirements.budgetMin ?? 0,
+      budgetMax: state.seedRequirements.budgetMax ?? 0,
+      venueTypes: state.seedRequirements.venueTypes ?? [],
+      breakoutRoomsNeeded: state.seedRequirements.breakoutRoomsNeeded ?? false,
+      breakoutRoomCount: state.seedRequirements.breakoutRoomCount ?? 2,
+      cateringRequired: state.seedRequirements.cateringRequired ?? false,
+      accommodationRequired:
+        state.seedRequirements.accommodationRequired ?? false,
+      avEquipmentRequired: state.seedRequirements.avEquipmentRequired ?? false,
+      accessibilityRequirements:
+        state.seedRequirements.accessibilityRequirements ?? "",
+      additionalNotes: state.seedRequirements.additionalNotes ?? "",
+    },
+  });
+
+  const breakoutRoomsNeeded = form.watch("breakoutRoomsNeeded");
+  const venueTypes = form.watch("venueTypes");
+
+  function onSubmit(values: FormValues) {
+    const requirements = values as VenueRequirements;
+    dispatch({ type: "SET_REQUIREMENTS", requirements });
+    dispatch({ type: "SET_RFP", document: generateRfpDocument(requirements) });
+    dispatch({ type: "SET_STEP", step: "candidates" });
+  }
+
+  return (
+    <FormProvider {...form}>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="flex flex-col gap-6"
+      >
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            name="eventType"
+            label="Event type"
+            type="select"
+            required
+            options={EVENT_TYPE_OPTIONS}
+          />
+          <FormField
+            name="estimatedAttendance"
+            label="Expected attendance"
+            type="number"
+            required
+            placeholder="150"
+          />
+          <FormField name="startDate" label="Start date" type="date" required />
+          <FormField name="endDate" label="End date" type="date" required />
+          <div className="col-span-2">
+            <FormField
+              name="preferredLocation"
+              label="Preferred location / city"
+              required
+              placeholder="e.g. London, UK"
+            />
+          </div>
+          <FormField
+            name="budgetMin"
+            label="Budget min (£)"
+            type="number"
+            placeholder="5000"
+          />
+          <FormField
+            name="budgetMax"
+            label="Budget max (£)"
+            type="number"
+            placeholder="15000"
+          />
+        </div>
+
+        {/* Venue types — multi-checkbox; no FormField equivalent */}
+        <div className="flex flex-col gap-3">
+          <Label>Preferred venue types *</Label>
+          <div className="grid grid-cols-3 gap-2">
+            {ALL_VENUE_TYPES.map(([key, label]) => (
+              <label
+                key={key}
+                className="flex items-center gap-2 p-2.5 rounded-md border border-rule bg-paper hover:bg-paper-2 cursor-pointer text-sm text-ink-2"
+              >
+                <Checkbox
+                  checked={venueTypes.includes(key)}
+                  onCheckedChange={(checked) => {
+                    const next = checked
+                      ? [...venueTypes, key]
+                      : venueTypes.filter((v) => v !== key);
+                    form.setValue("venueTypes", next, { shouldValidate: true });
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {form.formState.errors.venueTypes && (
+            <p className="text-xs text-risk">
+              {form.formState.errors.venueTypes.message}
+            </p>
+          )}
+        </div>
+
+        {/* Facilities — boolean checkboxes; no FormField equivalent */}
+        <div className="flex flex-col gap-3">
+          <Label>Facilities required</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {FACILITY_FIELDS.map(({ name, label }) => (
+              <label
+                key={name}
+                className="flex items-center gap-2 p-2.5 rounded-md border border-rule bg-paper cursor-pointer text-sm text-ink-2"
+              >
+                <Checkbox
+                  checked={form.watch(name)}
+                  onCheckedChange={(val) => form.setValue(name, !!val)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
+          {breakoutRoomsNeeded && (
+            <div className="flex items-center gap-3 pl-1">
+              <Label
+                htmlFor="breakoutRoomCount"
+                className="text-sm whitespace-nowrap"
+              >
+                Number of breakout rooms
+              </Label>
+              <Input
+                id="breakoutRoomCount"
+                type="number"
+                min={1}
+                className="w-20"
+                {...form.register("breakoutRoomCount")}
+              />
+            </div>
+          )}
+        </div>
+
+        <FormField
+          name="accessibilityRequirements"
+          label="Accessibility & special requirements"
+          type="textarea"
+          placeholder="Wheelchair access, hearing loops, dietary requirements, etc."
+        />
+
+        <FormField
+          name="additionalNotes"
+          label="Additional notes"
+          type="textarea"
+          placeholder="Anything else venues should know about this event…"
+        />
+
+        <div className="flex justify-end pt-2 border-t border-rule">
+          <Button type="submit">
+            Save requirements
+            <Icon name="ArrowRight" size={14} className="ml-1.5" />
+          </Button>
+        </div>
+      </form>
+    </FormProvider>
+  );
+}

@@ -1,5 +1,6 @@
-export { Register } from './_views/register';
-export { Login } from './_views/login';
+export { AuthService } from './services/auth.service';
+export { LogoutButton } from './components/logout-button';
+export { useLogout } from './hooks/use-logout';
 export type {
   ApiResponse,
   AuthenticatedUser,

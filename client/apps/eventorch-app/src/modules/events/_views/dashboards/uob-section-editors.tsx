@@ -1,0 +1,485 @@
+"use client";
+
+import { useState } from "react";
+import { Input } from "@eventorch/ui/components/input";
+import { Textarea } from "@eventorch/ui/components/textarea";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@eventorch/ui/components/select";
+import { useUpdateUobSection } from "../../hooks/use-corporate-plan";
+import type { CorporateEventNormalization } from "../../types/corporate-planning";
+import { EditorShell } from "./editor-shell";
+
+const CURRENCY_OPTIONS = [
+  { value: "GBP", label: "GBP — Pound sterling" },
+  { value: "USD", label: "USD — US dollar" },
+  { value: "EUR", label: "EUR — Euro" },
+  { value: "AED", label: "AED — UAE dirham" },
+  { value: "SGD", label: "SGD — Singapore dollar" },
+  { value: "AUD", label: "AUD — Australian dollar" },
+  { value: "CAD", label: "CAD — Canadian dollar" },
+];
+
+const EVENT_TYPE_OPTIONS = [
+  { value: "CONFERENCE", label: "Conference" },
+  { value: "SUMMIT", label: "Summit" },
+  { value: "GALA", label: "Gala / awards dinner" },
+  { value: "EXHIBITION", label: "Exhibition / trade show" },
+  { value: "PRODUCT_LAUNCH", label: "Product launch" },
+  { value: "INCENTIVE", label: "Incentive / retreat" },
+  { value: "TRAINING", label: "Training / workshop" },
+  { value: "WEBINAR", label: "Webinar / virtual event" },
+  { value: "HYBRID", label: "Hybrid event" },
+  { value: "CORPORATE_PARTY", label: "Corporate party" },
+  { value: "OTHER", label: "Other" },
+];
+
+// ─── Event Identity ───────────────────────────────────────────────────────────
+
+interface EventIdentityEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["eventIdentity"];
+}
+
+interface EventIdentityDraft {
+  eventName: string;
+  hostOrganisation: string;
+  eventType: string;
+  duration: string;
+  timezone: string;
+}
+
+export function EventIdentityEditor({
+  planId,
+  content,
+}: EventIdentityEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<EventIdentityDraft>({
+    eventName: "",
+    hostOrganisation: "",
+    eventType: "",
+    duration: "",
+    timezone: "",
+  });
+
+  function startEditing() {
+    setDraft({
+      eventName: content?.eventName ?? "",
+      hostOrganisation: content?.hostOrganisation ?? "",
+      eventType: content?.eventType ?? "",
+      duration: content?.duration ?? "",
+      timezone: content?.timezone ?? "",
+    });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+  }
+
+  function handleSave() {
+    mutation.mutate(
+      {
+        sectionKey: "eventIdentity",
+        fields: {
+          eventName: draft.eventName.trim() || null,
+          hostOrganisation: draft.hostOrganisation.trim() || null,
+          eventType: draft.eventType || null,
+          duration: draft.duration.trim() || null,
+          timezone: draft.timezone.trim() || null,
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  const field = (key: keyof EventIdentityDraft) => (value: string) =>
+    setDraft((prev) => ({ ...prev, [key]: value }));
+
+  return (
+    <EditorShell
+      editing={editing}
+      isPending={mutation.isPending}
+      label="Event identity"
+      onCancel={cancelEditing}
+      onEdit={startEditing}
+      onSave={handleSave}
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Event name</p>
+              <Input
+                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                onChange={(e) => field("eventName")(e.target.value)}
+                placeholder="Event name"
+                value={draft.eventName}
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Host organisation</p>
+              <Input
+                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                onChange={(e) => field("hostOrganisation")(e.target.value)}
+                placeholder="Host organisation"
+                value={draft.hostOrganisation}
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Event type</p>
+              <Select
+                onValueChange={field("eventType")}
+                value={draft.eventType || undefined}
+              >
+                <SelectTrigger className="h-9 w-full border-rule bg-paper-2 text-sm shadow-none">
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {EVENT_TYPE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Duration</p>
+              <Input
+                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                onChange={(e) => field("duration")(e.target.value)}
+                placeholder="e.g. 1 day, 2.5 hours"
+                value={draft.duration}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <p className="mb-1.5 text-xs text-ink-4">Timezone</p>
+              <Input
+                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                onChange={(e) => field("timezone")(e.target.value)}
+                placeholder="e.g. Europe/London"
+                value={draft.timezone}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}
+
+// ─── UOB Objectives ───────────────────────────────────────────────────────────
+
+interface UobObjectivesEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["objectives"];
+}
+
+interface ObjectivesDraft {
+  primaryObjective: string;
+  successCriteria: string;
+}
+
+export function UobObjectivesEditor({
+  planId,
+  content,
+}: UobObjectivesEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ObjectivesDraft>({
+    primaryObjective: "",
+    successCriteria: "",
+  });
+
+  function startEditing() {
+    setDraft({
+      primaryObjective:
+        (content?.["primaryObjective"] as string | null | undefined) ?? "",
+      successCriteria:
+        (content?.["successCriteria"] as string | null | undefined) ?? "",
+    });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+  }
+
+  function handleSave() {
+    mutation.mutate(
+      {
+        sectionKey: "objectives",
+        fields: {
+          primaryObjective: draft.primaryObjective.trim() || null,
+          successCriteria: draft.successCriteria.trim() || null,
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  return (
+    <EditorShell
+      editing={editing}
+      isPending={mutation.isPending}
+      label="Objectives"
+      onCancel={cancelEditing}
+      onEdit={startEditing}
+      onSave={handleSave}
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">Primary objective</p>
+            <Textarea
+              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  primaryObjective: e.target.value,
+                }))
+              }
+              placeholder="The primary objective of this event…"
+              value={draft.primaryObjective}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">Success criteria</p>
+            <Textarea
+              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  successCriteria: e.target.value,
+                }))
+              }
+              placeholder="How success will be measured…"
+              value={draft.successCriteria}
+            />
+          </div>
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}
+
+// ─── UOB Audience ─────────────────────────────────────────────────────────────
+
+interface UobAudienceEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["audience"];
+}
+
+interface AudienceDraft {
+  audienceProfile: string;
+  expectedAttendance: string;
+}
+
+export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<AudienceDraft>({
+    audienceProfile: "",
+    expectedAttendance: "",
+  });
+
+  function startEditing() {
+    setDraft({
+      audienceProfile: content?.audienceProfile ?? "",
+      expectedAttendance:
+        content?.expectedAttendance != null
+          ? String(content.expectedAttendance)
+          : "",
+    });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+  }
+
+  function handleSave() {
+    const parsedAttendance = draft.expectedAttendance.trim()
+      ? parseInt(draft.expectedAttendance, 10)
+      : null;
+    mutation.mutate(
+      {
+        sectionKey: "audience",
+        fields: {
+          audienceProfile: draft.audienceProfile.trim() || null,
+          expectedAttendance:
+            parsedAttendance != null && !isNaN(parsedAttendance)
+              ? parsedAttendance
+              : null,
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  return (
+    <EditorShell
+      editing={editing}
+      isPending={mutation.isPending}
+      label="Audience"
+      onCancel={cancelEditing}
+      onEdit={startEditing}
+      onSave={handleSave}
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">Audience profile</p>
+            <Textarea
+              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  audienceProfile: e.target.value,
+                }))
+              }
+              placeholder="Describe the target audience…"
+              value={draft.audienceProfile}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">Expected attendance</p>
+            <Input
+              className="h-9 w-40 border-rule bg-paper-2 text-sm shadow-none"
+              inputMode="numeric"
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  expectedAttendance: e.target.value.replace(/\D/g, ""),
+                }))
+              }
+              placeholder="e.g. 250"
+              value={draft.expectedAttendance}
+            />
+          </div>
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}
+
+// ─── Budget ───────────────────────────────────────────────────────────────────
+
+interface BudgetEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["budget"];
+}
+
+interface BudgetDraft {
+  total: string;
+  currency: string;
+  notes: string;
+}
+
+export function BudgetEditor({ planId, content }: BudgetEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<BudgetDraft>({
+    total: "",
+    currency: "GBP",
+    notes: "",
+  });
+
+  function startEditing() {
+    setDraft({
+      total: content?.["total"] != null ? String(content["total"]) : "",
+      currency: (content?.["currency"] as string | null | undefined) ?? "GBP",
+      notes: (content?.["notes"] as string | null | undefined) ?? "",
+    });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+  }
+
+  function handleSave() {
+    const parsedTotal = draft.total.trim()
+      ? parseFloat(draft.total.replace(/,/g, ""))
+      : null;
+    mutation.mutate(
+      {
+        sectionKey: "budget",
+        fields: {
+          total:
+            parsedTotal != null && !isNaN(parsedTotal) ? parsedTotal : null,
+          currency: draft.currency || null,
+          notes: draft.notes.trim() || null,
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  return (
+    <EditorShell
+      editing={editing}
+      isPending={mutation.isPending}
+      label="Budget"
+      onCancel={cancelEditing}
+      onEdit={startEditing}
+      onSave={handleSave}
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Total budget</p>
+              <Input
+                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                inputMode="decimal"
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, total: e.target.value }))
+                }
+                placeholder="e.g. 150000"
+                value={draft.total}
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Currency</p>
+              <Select
+                onValueChange={(v) =>
+                  setDraft((prev) => ({ ...prev, currency: v }))
+                }
+                value={draft.currency}
+              >
+                <SelectTrigger className="h-9 w-full border-rule bg-paper-2 text-sm shadow-none">
+                  <SelectValue placeholder="Currency" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCY_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">Budget notes</p>
+            <Textarea
+              className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, notes: e.target.value }))
+              }
+              placeholder="Any notes or caveats about the budget…"
+              value={draft.notes}
+            />
+          </div>
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}

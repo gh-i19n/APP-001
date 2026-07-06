@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // lib/react-query/queryClient.ts
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -8,7 +8,8 @@ export const queryClient = new QueryClient({
       staleTime: 1000 * 60 * 5, // 5 minutes
       refetchOnWindowFocus: false,
       retry: (failureCount, error: any) => {
-        if (error?.response?.status === 401) return false;
+        const status = error?.response?.status;
+        if (status === 401 || status === 403 || status === 404) return false;
         return failureCount < 3;
       },
     },

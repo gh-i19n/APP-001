@@ -39,7 +39,7 @@ public class JsonWebTokenService {
             .claim("role", role)
             .issuedAt(Date.from(Instant.now()))
             .expiration(Date.from(Instant.now().plus(accessTokenDuration)))
-            .signWith(secretKey)
+            .signWith(secretKey, Jwts.SIG.HS256)
             .compact();
     }
 
@@ -49,7 +49,7 @@ public class JsonWebTokenService {
             .id(UUID.randomUUID().toString())
             .issuedAt(Date.from(Instant.now()))
             .expiration(Date.from(Instant.now().plus(refreshTokenDuration)))
-            .signWith(secretKey)
+            .signWith(secretKey, Jwts.SIG.HS256)
             .compact();
     }
 

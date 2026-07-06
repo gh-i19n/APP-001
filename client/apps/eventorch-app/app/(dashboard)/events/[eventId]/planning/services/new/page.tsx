@@ -1,5 +1,10 @@
-import { AddServiceFormView } from '@/modules/events';
+import { redirect } from "next/navigation";
 
-export default function AddServicePage() {
-  return <AddServiceFormView />;
+export default async function AddServicePage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/plan/services`);
 }

@@ -1,5 +1,10 @@
-import { RisksView } from '@/modules/events';
+import { redirect } from "next/navigation";
 
-export default function RisksPage() {
-  return <RisksView />;
+export default async function PlanningRisksPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/plan/risks`);
 }

@@ -1,16 +1,697 @@
 # Current Loop Status
 
-**Current Loop**: task
-**Feature**: Planning graph edge labels
-**Current Phase**: Complete
-**Started**: 2026-05-19T19:42:18+01:00
-**Completed**: 2026-05-19T19:43:28+01:00
+**Current Loop**: UOB audience section width
+**Feature**: Understanding of the Brief layout
+**Status**: Complete
+**Started**: 2026-07-06
 
-**Blocking Issues**: none
+- [x] Inspect current UOB chapter grid implementation
+- [x] Make audience section span full width in the two-column chapter grid
+- [x] Run targeted frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- The audience breakdown needs horizontal room, so the audience section should
+  span the full width of the `Who it is for and what they should experience`
+  chapter.
+- Added a section-level `wide` flag and applied it to the audience section.
+
+**Verification Notes:**
+- Eventorch typecheck, targeted ESLint, targeted Prettier, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: Venue address fragment conflict fix
+**Feature**: Understanding of the Brief venue projection
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Trace why `San Jose` and `United States` become venue-address conflicts
+- [x] Stop mapping venue city/country fields into the event address field
+- [x] Treat venue-address fragments contained in the full form address as
+      compatible, not contradictory
+- [x] Add focused regression coverage
+- [x] Run available verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- The full event-form address remains the more precise canonical address.
+- Brief city/country facts stay available in UOB venue fields without creating
+  planner resolution questions.
+- `San Jose` and `United States` no longer compete with
+  `150 West San Carlos Street, San Jose, California, USA` as replacement venue
+  addresses.
+
+**Verification Notes:**
+- Backend compile and `git diff --check` passed.
+- Focused backend test execution remains blocked by unrelated stale test imports
+  during shared `compileTestJava`.
+
+---
+
+**Current Loop**: Audience breakdown and false conflict fix
+**Feature**: Understanding of the Brief audience modeling
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Read repository rules, memory, state, and current worktree
+- [x] Add structured audience breakdown and derived count support
+- [x] Suppress false attendee-count contradictions when the form matches an
+      in-person audience segment
+- [x] Render audience breakdown and derived counts in the UOB
+- [x] Run backend/frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- A brief that says `2000 in person; 75000 online registrations; 250 speakers,
+  partners, media and production personnel onsite` no longer conflicts with an
+  event form value of `2000` when that value is the in-person audience segment.
+- The UOB preserves richer audience semantics with segment rows and derived
+  onsite, online, and total-reach counts.
+
+**Verification Notes:**
+- Backend compile, Eventorch typecheck, targeted ESLint, targeted Prettier, and
+  `git diff --check` passed.
+- Focused backend test execution remains blocked by unrelated stale test imports
+  during shared `compileTestJava`.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: Real-time clarification resolution updates
+**Feature**: Planning issue resolution and UOB refresh
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Trace why resolved conflict answers did not update all form values
+- [x] Add event-field resolution support for canonical conflict field paths
+- [x] Treat AI-inferred conflicts as brief clarifications during resolution
+- [x] Merge resolved conflict answers into the draft UOB normalization
+- [x] Expand React Query invalidation after issue resolution
+- [x] Preserve date answers as canonical date-only values and format resolved
+      date answers for display
+- [x] Actively refetch visible event/UOB queries after resolving a planning
+      issue
+- [x] Run backend/frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Answering conflict questions now updates Event fields and UOB values without
+  requiring a manual refresh, and unsupported canonical fields no longer fall
+  through to `Awaiting client response`.
+- Date conflict answers update as date-only values instead of timestamp or
+  partial display strings.
+
+**Verification Notes:**
+- Backend compile, Eventorch typecheck, targeted ESLint, and `git diff --check`
+  passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: UOB contradictions and open questions wiring
+**Feature**: Brief mismatch projection
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Trace why Access Bank brief conflicts did not appear in UOB
+- [x] Append projection-created conflicts into the draft Understanding
+- [x] Include AI-inferred conflict issues in planner/public clarification filters
+- [x] Invalidate UOB and planning issue queries after brief upload
+- [x] Run backend/frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Manual event form vs uploaded brief mismatches now surface as both UOB
+  contradictions and open clarification questions for planner action.
+
+**Verification Notes:**
+- Backend compile, Eventorch typecheck, targeted ESLint, and `git diff --check`
+  passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: Brief upload modal width
+**Feature**: Plan dashboard brief upload dialog
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Inspect shared UI dialog primitives and the dashboard usage
+- [x] Widen only the `Upload event brief` dialog instance
+- [x] Run frontend typecheck, targeted ESLint, and whitespace checks
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- The brief-upload modal now uses `sm:max-w-4xl`, giving the text area and
+  uploaded filename row substantially more horizontal space.
+
+**Verification Notes:**
+- Eventorch typecheck, targeted ESLint, and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
+**Current Loop**: Manual event fields vs brief conflict correction
+**Feature**: Brief ingestion
+**Status**: Complete
+**Started**: 2026-06-16
+
+- [x] Read repository rules, memory, state, and current worktree
+- [x] Trace brief normalization, projection, and PlanningIssue creation
+- [x] Preserve non-empty manual event fields during brief upload
+- [x] Convert manual-vs-brief mismatches into conflict clarification issues
+- [x] Add focused regression coverage
+- [x] Run available backend verification and record test blocker
+
+**Outcome:**
+- Uploaded brief facts no longer override manually entered event form values.
+- Conflicts become planner-facing `CONFLICTING_INFORMATION` open items through
+  the existing `PlanningIssue` pipeline.
+
+**Verification Notes:**
+- Backend production compilation and `git diff --check` passed.
+- Focused test execution is blocked by unrelated stale backend test imports
+  during `compileTestJava`.
+
+---
+
+**Current Loop**: Onboarding team and client directory
+**Feature**: Planner onboarding
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Inspect organization/client ownership and onboarding contracts
+- [x] Add organization client-directory persistence and API
+- [x] Add reusable team and client setup sections to onboarding
+- [x] Connect saved clients to event-level client contacts
+- [x] Run backend, frontend, migration, and production-build verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- Planners can prepare their organization team and client directory before
+  entering the dashboard.
+- Event-specific client contacts can be selected from the saved directory,
+  preserving correct ownership without repeated data entry.
+
+**Verification Notes:**
+- Backend compilation and runtime startup passed.
+- Flyway validated 90 migrations and V90 is applied successfully.
+- Frontend typecheck, targeted ESLint, focused Vitest, Prettier, production
+  build, and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Core event details readiness correction
+**Feature**: Plan foundation
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Trace the readiness check and its loaded records
+- [x] Compare generated Event Details with persisted plan fields
+- [x] Align readiness with canonical Event Details
+- [x] Rename the planner-facing checklist label
+- [x] Add regression coverage and run available verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- Existing generated events no longer fail because
+  `corporate_event_plans.event_summary` is blank while `events.description`
+  contains the generated summary.
+- Single-day events no longer require a duplicate end date.
+- The checklist now says `Core event details confirmed`.
+
+**Verification Notes:**
+- Backend production compilation and `git diff --check` passed.
+- Focused test execution is blocked by unrelated stale backend test imports
+  during `compileTestJava`.
+
+---
+
+**Current Loop**: Planner-facing contradiction copy
+**Feature**: Understanding of the Brief
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Trace contradiction generation and rendering
+- [x] Prefer planner-facing resolution copy over schema field comparisons
+- [x] Add focused regression coverage and run verification
+- [x] Audit clarification-question eligibility and recent stored analysis
+- [x] Record outcome and changed files
+
+**Outcome:**
+- Contradictions display planner-facing resolution copy without a duplicated
+  schema field comparison.
+- Technical comparisons are used only as fallback copy and map
+  `budget.categories` to `Estimated spend`.
+- Clarification questions are currently limited to five missing blocker fields.
+  Assumptions marked `needsReview=true` do not become questions.
+
+**Verification Notes:**
+- Focused Vitest passed: 2 tests.
+- Typecheck, targeted ESLint, Prettier, and `git diff --check` passed.
+- The package test script unintentionally ran the full suite and found eight
+  unrelated stale failures in `open-items-panel.test.tsx`.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Plan Engine event identity correction
+**Feature**: Brief-created event naming and routing
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Trace slug generation and query the current event record
+- [x] Synchronize event name, slug, and code during brief projection
+- [x] Return and route with the final brief-derived event slug
+- [x] Invalidate stale event-list data after brief ingestion
+- [x] Canonicalize historical generated slug URLs
+- [x] Add focused regression coverage and run verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- The temporary `Drafting event…` identity no longer leaks into Plan Engine
+  navigation after brief analysis.
+- Event identity cannot drift because renaming regenerates slug and event code.
+- Previously leaked slugs remain compatible through their UUID suffix and are
+  replaced in the browser with the current canonical slug.
+
+**Verification Notes:**
+- Backend production compilation, frontend typecheck, targeted ESLint, three
+  focused tests, production build, and `git diff --check` passed.
+- Live authenticated API verification confirmed the historical drafting slug
+  resolves to the current event identity.
+- Focused backend tests are blocked by unrelated stale imports across the
+  shared test source set.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Service status semantics and request retry correction
+**Feature**: Event overview and session/event request handling
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, logs, and current worktree
+- [x] Trace service status, refresh rotation, and missing-event retries
+- [x] Restore distinct on-track, not-ready, and at-risk semantics
+- [x] Coalesce refresh requests and stop missing-event query retries
+- [x] Add focused regression coverage and run verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- `Not ready` is not treated as a semantic alias for `At risk`.
+- The overview shows only actual `ok` and `risk` counts; warning services remain
+  represented in the Services table.
+- Concurrent 401 responses share one refresh operation.
+- Missing event identifiers fail once per event data source instead of being
+  retried repeatedly.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, two focused tests, Prettier, production build,
+  and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+---
+
+**Current Loop**: Overview service health count correction
+**Feature**: Event overview
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Trace Overview and Services status calculations
+- [x] Align the at-risk count with readiness tone
+- [x] Add regression coverage and run frontend verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- `ok` services count as on track.
+- Every other service tone counts as at risk, so the two counts always cover
+  all services and services needing attention cannot be reported as zero.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, focused Vitest, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no local Eventorch runtime was active.
+
+---
+
+**Current Loop**: Overview service health simplification
+**Feature**: Event overview
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read repository rules, required memory/state, and current worktree
+- [x] Locate the overview service-health card
+- [x] Remove percentage readiness and secondary card details
+- [x] Run frontend verification
+- [x] Record outcome and changed files
+
+**Outcome:**
+- The Overview service-health card contains only the on-track and at-risk
+  service counts.
+- Percentage readiness and all other details were removed from that card.
+
+**Verification Notes:**
+- Typecheck, targeted ESLint, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no Eventorch runtime was active.
+
+---
+
+**Current Loop**: Planning artifact and workspace gate correction
+**Feature**: Planning lifecycle and coordination handover readiness
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Trace manual event, UOB, Big Idea, workspace, and readiness gates
+- [x] Allow Big Idea generation from a generated UOB draft
+- [x] Allow workspace initialization after UOB and Big Idea generation
+- [x] Keep UOB and Big Idea approvals in coordination handover readiness
+- [x] Prevent empty workstreams/services from inflating readiness coverage
+- [x] Add focused backend and frontend regression tests
+- [x] Run compilation, typecheck, lint, focused tests, and diff checks
+- [x] Record verification limits and outcome
+
+**Outcome:**
+- Artifact existence controls when planning work can begin.
+- Approval controls when the plan can be handed to coordination.
+- Manual events without generated planning artifacts are explicitly not ready.
+
+**Verification Notes:**
+- Backend production compilation passed.
+- Eventorch typecheck and targeted ESLint passed.
+- Focused frontend tests passed: 3 tests.
+- `git diff --check` passed.
+- Backend tests remain blocked by unrelated stale test imports.
+
+---
+
+**Current Loop**: Navigation convergence repair (continued)
+**Feature**: Canonical event routes and responsive navigation
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Re-read `CLAUDE.md`, required memory/state, and current worktree
+- [x] Identify root cause: flex body layout cannot collapse rails with min-w-96 children
+- [x] Restore CSS grid body layout with explicit column widths
+- [x] Replace Button toggle components with plain button elements
+- [x] Verify typecheck, lint, tests, redirects, and rendered navigation
+- [x] Run authenticated browser audits at 390x844, 1155x650, 1400x900
+- [x] Record outcome and changed files
+
+**Root Cause:**
+The DesignShell body used `flex flex-col xl:flex-row` with rail widths set to
+`xl:!w-0` when collapsed. CSS flex items default to `min-width: auto`, which
+prevents shrinking below the content's minimum size. The inner `xl:min-w-96`
+div in each rail forced a minimum width of 384px, making `w-0` ineffective.
+
+**Fix:**
+Restored the old CSS grid layout (`grid-cols-[391px_minmax(0,1fr)_391px]` →
+`grid-cols-[0px_minmax(0,1fr)_0px]` etc.) which forces grid column widths to
+exact pixel values regardless of child content min-width. Also replaced `Button`
+toggle components with plain `<button>` elements using the proven old styling.
+
+**Outcome:**
+- Plan page sidebar toggles collapse and expand correctly in both directions.
+- All canonical navigation items and Plan/Delivery sub-navigation intact.
+- No overflow at any tested viewport.
+- All unrelated financial-control and backend changes preserved.
+
+**Verification Notes:**
+- `pnpm --filter eventorch typecheck`: passed.
+- Targeted ESLint: passed (no errors).
+- Focused Vitest: 3 passed.
+- `git diff --check`: passed.
+- Browser audit at 390x844: no overflow, stacked rails correct.
+- Browser audit at 1155x650: no overflow, stacked rails correct.
+- Browser audit at 1400x900: 3-column grid, left/right rails toggle correctly.
+
+---
+
+**Current Loop**: Navigation convergence implementation
+**Feature**: Canonical event routes and actor navigation
+**Status**: In progress
+**Started**: 2026-06-15
+
+- [x] Read `CLAUDE.md`, required memory/state, and canonical roadmap
+- [x] Map current views to canonical routes and navigation state
+- [x] Implement event Overview and canonical event navigation
+- [x] Add Plan, Delivery, Budget, People, and service routes
+- [x] Add compatibility redirects and update internal links
+- [ ] Verify typecheck, lint, tests, routes, and rendered navigation
+- [ ] Record outcome and changed files
+
+**Implementation Notes:**
+- The primary event shell now exposes Overview, My Work, Plan, Delivery,
+  Budget, Files, People, and Activity.
+- Plan and Delivery use contextual sub-navigation instead of parallel top-level
+  route concepts.
+- Canonical pages reuse the current planning, services, risks, dependencies,
+  financial-control, people, activity, RFP, and service-workspace views.
+- Legacy planning, coordination, and event-level tool-catalogue routes redirect
+  to canonical destinations.
+- Event creation, event switching, service links, vendor sourcing links, and
+  service breadcrumbs now generate canonical URLs.
+- TypeScript typecheck passes.
+
+---
+
+**Current Loop**: Canonical navigation convergence
+**Feature**: Event workspace information architecture and actor flow
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Read `CLAUDE.md`, required memory, and canonical product goal
+- [x] Confirm the event-level tool catalogue conflicts with canonical IA
+- [x] Map planner, team, client, and vendor entry points and handoffs
+- [x] Add explicit frontend route and redirect rules to the roadmap
+- [x] Verify documentation consistency and record the outcome
+
+**Outcome:**
+- The event workspace is now defined as the complete event shell, not a
+  top-level tool-catalogue route.
+- The service workspace remains the one valid contextual workspace for a
+  service shared across planning, delivery, vendors, tasks, costs, and history.
+- Canonical planner navigation is Overview, My Work, Plan, Delivery, Budget,
+  Files, People, and Activity.
+- Legacy planner routes have explicit canonical destinations and redirect
+  requirements.
+- Planner, planning-team, client, and vendor handoffs now have explicit
+  navigation and permission boundaries.
+- Navigation convergence is a required gate before Phase 5 frontend work.
+
+---
+
+**Current Loop**: V88 Flyway checksum recovery
+**Status**: Complete
+**Started**: 2026-06-15
+
+- [x] Confirm checksum mismatch and applied migration version
+- [x] Identify post-application edits to V88
+- [x] Restore V88 original definition
+- [x] Move follow-up constraints to V89
+- [x] Verify Flyway validation and application startup
+
+**Outcome:**
+- V88 again matches the applied checksum `2024591218`.
+- V89 applied successfully.
+- Spring Boot completed startup in 9.172 seconds on port 8080.
+- Verification server was stopped after startup confirmation.
+
+---
+
+**Current Loop**: Phase 4 Financial Control
+**Feature**: Financial ledger and closeout workflow
+**Status**: Complete
+**Started**: 2026-06-14
+**Updated**: 2026-06-14
 
 **Phase Gates:**
-- [x] Phase 0: Startup memory/state/context consulted
-- [x] Phase 1: Inspect current graph edge projection
-- [x] Phase 2: Make edge label resolution-aware
-- [x] Phase 3: Verify frontend checks
-- [x] Phase 4: Checkpoint outcome
+- [x] Read `CLAUDE.md` and canonical product goal
+- [x] Consult required memory and state
+- [x] Inspect existing budget, proposal, approval, and activity foundations
+- [x] Introduce financial persistence through a new Flyway migration
+- [x] Refactor budget persistence behind application ports
+- [x] Implement financial-control application service and HTTP API
+- [x] Synchronize accepted vendor proposals into commitments
+- [x] Extend the planner Budget workspace
+- [x] Add principal workflow and permission-boundary tests
+- [x] Run backend, frontend, and diff verification
+- [x] Record final outcome and changed files
+
+**Architecture Notes:**
+- Controllers remain HTTP-only translators with one application-service call
+  per handler.
+- Application services depend on ports, not infrastructure repositories.
+- Frontend service calls remain behind `HttpAdapter`.
+- New UI composition must reuse `@eventorch/ui` and token-backed utilities.
+
+**Outcome:**
+- Phase 4 financial records persist estimates, quotes, commitments, invoices,
+  payments, and signed allocation changes.
+- Accepted vendor proposals automatically create one commitment and create a
+  linked allocation when needed.
+- Financial summaries expose allocation, commitment, invoice, payment,
+  outstanding, and variance totals.
+- Event activity records budget and financial mutations.
+- Planner Budget workspace can enter and inspect financial records.
+
+**Verification Notes:**
+- Backend production compilation passed.
+- Eventorch typecheck and targeted ESLint passed.
+- `git diff --check` passed.
+- Full frontend tests remain red only on 8 known stale Open Items assertions.
+- Backend tests remain blocked by unrelated stale test compilation.
+- Browser verification was unavailable because the Chrome DevTools browser
+  tool is not installed in this environment.
+
+---
+
+**Current Loop**: Architecture Compliance Fixes
+**Feature**: Audit Finding Remediation
+**Status**: Complete
+**Started**: 2026-06-14
+**Updated**: 2026-06-14
+
+**Phase Gates:**
+- [x] Startup memory/state review
+- [x] Codebase discovery
+- [x] Fix 1: Application services → port interfaces
+- [x] Fix 2a: ProposalController refactor
+- [x] Fix 2b: ClientPortalController refactor
+- [x] Fix 2c: CorporateEventPlanController split (620→256 lines)
+- [x] Fix 4: Quarantine deleted routes
+- [x] Fix 5: Portal pages use service wrappers
+- [x] Fix 6: Arbitrary Tailwind values
+- [x] Fix 8: State documentation update
+- [x] Verification
+
+**Outcome:**
+- All 6 CLAUDE.md rule violations from the audit addressed.
+- `ExternalPortalAccessService` and `ClientPortalService` now depend on port interfaces.
+- `ProposalController` and `ClientPortalController` each call exactly one service per handler.
+- `CorporateEventPlanController` split from 620 to 256 lines across 6 controllers.
+- 4 deleted routes recovered from git and quarantined under `depricated/`.
+- Portal review pages now use `BigIdeaReviewService`/`BriefUnderstandingReviewService` wrappers.
+- Arbitrary Tailwind values replaced with token-backed alternatives.
+- `EventCollaborationPort` extended with `findEventByIdOrSlug()` for cross-controller slug resolution.
+- New backend controllers: `BigIdeaController`, `PlanIntelligenceController`, `OpenItemConversionController`, `ServiceDeliverableController`, `ServiceTaskController`, `ServiceLifecycleController`.
+- New port interfaces: `EventClientContactPort`, `BigIdeaReviewTokenPort`.
+- New service: `ServiceLifecycleTransitionService`.
+
+**Known Remaining Technical Debt:**
+- Portal review pages still import rendering components from `@eventorch/event-app` (BigIdeaBlueprintCard, BriefUnderstandingDocument, ClientClarificationSurvey) - requires extracting to `@eventorch/public-portals`.
+- Portal `tsconfig.json` still couples to eventorch-app source paths for component resolution.
+- Fix 3 (principal workflow and permission-boundary tests) deferred to a dedicated testing sprint.
+- Backend compilation not verified (no JDK in environment).
+- Frontend tests not run (pre-existing stale test dependencies).
+
+**Verification Notes:**
+- `pnpm --filter eventorch typecheck`: ✅
+- `pnpm --filter @eventorch/ui typecheck`: ✅
+- `pnpm --filter @eventorch/public-portals typecheck`: ✅
+- `pnpm --filter @eventorch/portal typecheck`: ✅
+- `pnpm --filter @eventorch/vendor typecheck`: ✅
+- `git diff --check`: ✅
+- Applied Flyway migrations not modified: ✅
+- No imports from `depricated/`: ✅
+
+---
+- [x] Incomplete task gate
+- [x] Skill workflow loaded
+- [x] Codebase discovery
+- [x] Architecture proposal
+- [x] Backend implementation
+- [x] Frontend implementation
+- [x] Verification
+- [x] State update
+
+**Current Phase**: Canonical client stakeholder portal, vendor portal, and
+internal planner-team flows are now unified around one external collaboration
+model
+
+**Outcome**:
+- Internal planning-team users remain in the authenticated planner dashboard,
+  with workspace invites as their only team-access flow.
+- Client stakeholders now receive portal membership from saved client contacts
+  and handle governance requests in the standalone client portal.
+- Vendors now receive service invitations that land in the standalone vendor
+  portal, where they submit or decline quotes tied to the service request.
+- Planner-side proposal authoring was removed from the active RFP flow so
+  vendors, not planners, originate quotes.
+- Legacy public governance/vendor routes and dead duplicate handlers were
+  removed from active code and quarantined under `depricated/`.
+
+**Verification Notes:**
+- Backend `compileJava --rerun-tasks` passed.
+- Eventorch app, public-portals package, portal app, and vendor app typechecks
+  passed.
+- Targeted ESLint for the planner governance UI passed.
+- `git diff --check` passed.
+- Full Eventorch app lint still reports unrelated pre-existing warnings in
+  unchanged files.
+- Standalone production builds remain blocked in this sandbox by a Turbopack
+  child-process `Operation not permitted` error while processing app CSS.
+- Browser-tool verification was not run because the Chrome DevTools browser
+  tool is not available in this environment.
+
+**Next Step**: Start Phase 4 Financial Control with the first invoice,
+commitment, and payment workflow slice.
+
+## 2026-06-11 Work Chunk
+
+- Consulted `CLAUDE.md` and required project memory after the user requested a
+  compliance audit.
+- Moved the reusable AI-generated marker into `@eventorch/ui`.
+- Removed arbitrary Tailwind values from the new component.
+- Replaced decorative AI-section numbers with the shared sparkle marker.
+- Targeted ESLint passed for the shared marker and all changed consumers.
+- `@eventorch/ui` and Eventorch app typechecks passed.
+- Production Next.js build passed after the compliance correction.
+- Generated Next.js and TypeScript cache files were restored.
+
+## 2026-06-11 Understanding of the Brief — Completion
+
+- Verified all 28 changed/new files (13 untracked, 15 modified) form a coherent
+  feature spanning backend domain + persistence + API + frontend dashboards.
+- Backend: `BriefUnderstanding`, `BriefUnderstandingVersion` entities;
+  `BriefUnderstandingStatus` enum; JPA repos; `BriefUnderstandingService`
+  (create/get/confirm/confirmedNormalization); `BriefUnderstandingResponse` DTO;
+  `V70__brief_understanding_versions.sql` migration; controller endpoints
+  (`GET /understanding`, `POST /understanding/confirm`).
+- Integration: `BriefIngestionService` creates/updates draft on every brief
+  submit; `BigIdeaGenerationService` gates on confirmed understanding;
+  `CorporatePlanGenerationService` gates on confirmed understanding + approved
+  Big Idea; backward-compat fallback to `BriefAnalysisService.getNormalization`
+  for plans without understanding records.
+- Frontend: `BriefUnderstandingDocument`, `PlanningInitializationControl`,
+  `UnderstandingFieldList` components; `BriefUnderstanding` TypeScript type;
+  service methods + React Query hooks; `plan-dashboard.tsx` lifecycle flow
+  (draft → confirm → Big Idea → initialize workspace); `external-brief-page.tsx`
+  and `event-prompt-input.tsx` no longer call `generatePlan` during intake.
+- Tests: `BriefUnderstandingServiceTest` (3 tests: legacy path, unconfirmed
+  gate, confirmation snapshot); `ReadinessScoringTest` constructor updated.
+- Verification: `@eventorch/ui` typecheck ✅, Eventorch app typecheck ✅,
+  targeted ESLint (new components) ✅, production Next.js build ✅, no arbitrary
+  Tailwind values in new components ✅.
+- Backend compilation not run (no JDK in this environment); pre-existing
+  backend test blocker (stale tests importing removed `PlanningBrief` types)
+  remains.

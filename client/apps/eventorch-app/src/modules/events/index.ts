@@ -1,33 +1,53 @@
-export { CoordinationView } from './_views/coordination';
-export { DependenciesView } from './_views/dependencies';
-export { ExecutionView } from './_views/execution';
-export { OrchestrationDashboardView } from './_views/orchestration-dashboard';
-export { ProvidersView } from './_views/providers';
-export { ServiceLibraryView } from './_views/service-library';
-export { EventListView } from './_views/event-list';
-export { CreateEventFormView } from './_views/create-event-form';
+/* Catalog views */
+export { EventListView } from "./_views/catalog/event-list";
+export { HomePageView } from "./_views/catalog/home-page";
+export { CreateEventFormView } from "./_views/catalog/create-event-form";
 
 /* Planning views */
-export { PlanningOverviewView } from './_views/planning/planning-overview';
-export { BlueprintServicesView } from './_views/planning/blueprint-services';
-export { AddServiceFormView } from './_views/planning/add-service-form';
-export { EditServiceFormView } from './_views/planning/edit-service-form';
-export { ServiceDetailView } from './_views/planning/service-detail';
-export { PlanningDependenciesView } from './_views/planning/planning-dependencies';
-export { BudgetView } from './_views/planning/budget-view';
-export { DeliverablesView } from './_views/planning/deliverables-view';
-export { RisksView } from './_views/planning/risks-view';
-export { BlueprintReviewView } from './_views/planning/blueprint-review';
-export { LockBlueprintView } from './_views/planning/lock-blueprint';
+export { GraphView } from "./_views/planning/graph-view";
+export {
+  PlanOpenItemsView,
+  PlanStrategyView,
+} from "./_views/navigation/plan-section-views";
+export { EventOverviewView } from "./_views/navigation/event-overview-view";
+export { EventFilesView } from "./_views/navigation/event-files-view";
+export {
+  DeliveryRunOfShowView,
+  DeliveryScheduleView,
+} from "./_views/navigation/delivery-section-views";
+
+/* Lifecycle dashboards */
+export {
+  EventorchDependenciesDashboard,
+  EventorchPlanDashboard,
+  EventorchRisksDashboard,
+  EventorchServicesDashboard,
+} from "./_views/dashboards";
+
+/* Team & clients view */
+export { EventTeamAndClientsView } from "./_views/dashboards/team-clients-view";
+
+/* Workspace tool grid + capability sub-pages */
+export { WorkspaceView } from "./_views/workspace/workspace-view";
+export { CapabilityView } from "./_views/workspace/capability-view";
+
+/* Budget Builder tool */
+export { BudgetBuilderView } from "./_views/workspace/budget-builder/budget-builder-view";
+
+/* RFP Builder tool */
+export { RfpBuilderView } from "./_views/workspace/rfp-builder/rfp-builder-view";
+
+/* Collaborators view */
+export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
+
+/* Collaboration core */
+export { MyWorkView } from "./_views/collaboration/my-work-view";
+export { ActivityView } from "./_views/collaboration/activity-view";
+
+/* Public brief intake */
+export { ExternalBriefPage } from "./_views/brief/external-brief-page";
 
 /* Services */
-export { EventsService } from './services/events.service';
-export { MockBlueprintService } from './services/mock-blueprint.service';
-export { ProvidersService } from './services/providers.service';
-export { ServicesService } from './services/services.service';
-export { DependenciesService } from './services/dependencies.service';
-export { PlanEngineService } from './services/plan-engine.service';
-export { PlanningBudgetService } from './services/planning-budget.service';
-export { PlanningSnapshotService } from './services/planning-snapshot.service';
-export { RisksService } from './services/risks.service';
-export { ReviewService } from './services/review.service';
+export { EventsService } from "./services/events.service";
+export { ProvidersService } from "./services/providers.service";
+export { CorporateEventPlanService } from "./services/corporate-event-plan.service";

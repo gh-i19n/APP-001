@@ -1,16 +1,20 @@
-import { queryKeyRegistry } from '@/lib/http/query-keys';
-import { createServiceHooks } from '@/lib/react-query/use-service-query';
-import { dependencies } from '@/lib/tools/dependencies';
-import { eventBlueprint } from '../_views/orchestration-dashboard/data';
+import { queryKeyRegistry } from "@/lib/react-query/query-keys";
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { dependencies } from "@/lib/tools/dependencies";
 import {
   EventsService,
   type EventListParameters,
-} from '../services/events.service';
+} from "../services/events.service";
 import type {
+  ActivatePhasePayload,
   ChangeEventStatusPayload,
   CreateEventPayload,
   UpdateEventPayload,
-} from '../types/orchestration';
+} from "../types/orchestration";
+import type {
+  AddTeamMemberPayload,
+  UpdateTeamMemberPayload,
+} from "../types/corporate-planning";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
@@ -18,6 +22,7 @@ const { useServiceMutation, useServiceQuery } =
 const eventQueriesToRefresh = () => [
   queryKeyRegistry.events.all,
   queryKeyRegistry.events.plannerBlueprint(),
+  queryKeyRegistry.corporate.all,
 ];
 
 export function usePlannerEventBlueprint(eventId?: string) {
@@ -25,21 +30,22 @@ export function usePlannerEventBlueprint(eventId?: string) {
     queryKeyRegistry.events.plannerBlueprint(eventId),
     (service) => service.getPlannerBlueprint(eventId),
     {
-      placeholderData: eventBlueprint,
+      placeholderData: undefined,
       staleTime: 30_000,
-    }
+      retry: false,
+    },
   );
 }
 
 export function useEventList(parameters: EventListParameters = {}) {
   return useServiceQuery(
     queryKeyRegistry.events.list(
-      parameters as unknown as Record<string, string>
+      parameters as unknown as Record<string, string>,
     ),
     (service) => service.listEvents(parameters),
     {
       staleTime: 30_000,
-    }
+    },
   );
 }
 
@@ -48,7 +54,7 @@ export function useCreateEventMutation() {
     (service, payload: CreateEventPayload) => service.createEvent(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }
 
@@ -57,7 +63,7 @@ export function useUpdateEventMutation() {
     (service, payload: UpdateEventPayload) => service.updateEvent(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }
 
@@ -66,7 +72,7 @@ export function useDeleteEventMutation() {
     (service, eventId: string) => service.deleteEvent(eventId),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
   );
 }
 
@@ -76,6 +82,118 @@ export function useChangeEventStatusMutation() {
       service.changeEventStatus(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
-    }
+    },
+  );
+}
+
+export function useOrganizationMembers() {
+  return useServiceQuery(
+    queryKeyRegistry.organizations.users("current"),
+    (service) => service.getOrganizationMembers(),
+    { staleTime: 60_000 },
+  );
+}
+
+export function useActivatePhaseMutation() {
+  return useServiceMutation(
+    (service, payload: ActivatePhasePayload) => service.activatePhase(payload),
+    { invalidateQueries: eventQueriesToRefresh },
+  );
+}
+
+export function useCompletePhaseMutation() {
+  return useServiceMutation(
+    (service, payload: ActivatePhasePayload) => service.completePhase(payload),
+    { invalidateQueries: eventQueriesToRefresh },
+  );
+}
+
+export function useAddOrganizationMemberMutation() {
+  return useServiceMutation(
+    (
+      service,
+      payload: {
+        firstName: string;
+        lastName: string;
+        email: string;
+        role: string;
+      },
+    ) => service.addOrganizationMember(payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
+
+export function useUpdateOrgMemberMutation() {
+  return useServiceMutation(
+    (service, payload: { memberId: string; role: string }) =>
+      service.updateOrganizationMember(payload.memberId, payload.role),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
+
+export function useRemoveOrgMemberMutation() {
+  return useServiceMutation(
+    (service, memberId: string) => service.removeOrganizationMember(memberId),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.organizations.users("current"),
+      ],
+    },
+  );
+}
+
+export function useEventTeamMembers(eventId: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.teamMembers(eventId),
+    (service) => service.listTeamMembers(eventId),
+    { staleTime: 60_000 },
+  );
+}
+
+export function useAddTeamMemberMutation(eventId: string) {
+  return useServiceMutation(
+    (service, payload: AddTeamMemberPayload) =>
+      service.addTeamMember(eventId, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.teamMembers(eventId),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+      ],
+    },
+  );
+}
+
+export function useUpdateTeamMemberMutation(eventId: string) {
+  return useServiceMutation(
+    (
+      service,
+      { memberId, ...payload }: UpdateTeamMemberPayload & { memberId: string },
+    ) => service.updateTeamMember(eventId, memberId, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.teamMembers(eventId),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+      ],
+    },
+  );
+}
+
+export function useRemoveTeamMemberMutation(eventId: string) {
+  return useServiceMutation(
+    (service, memberId: string) => service.removeTeamMember(eventId, memberId),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.corporate.teamMembers(eventId),
+        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+      ],
+    },
   );
 }

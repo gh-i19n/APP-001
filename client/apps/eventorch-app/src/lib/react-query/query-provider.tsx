@@ -2,7 +2,6 @@
 
 import { queryClient } from '@/lib/react-query/query-client';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
 export function ReactQueryProvider({
   children,
@@ -12,7 +11,6 @@ export function ReactQueryProvider({
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );
 }

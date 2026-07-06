@@ -1,0 +1,829 @@
+"use client";
+
+import { Button } from "@eventorch/ui/components/button";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@eventorch/ui/components/dropdown-menu";
+import { FormProvider, useForm } from "react-hook-form";
+import { useState } from "react";
+import type {
+  OpenItem,
+  ResolvableOpenItem,
+  ResolutionEngineProps,
+} from "./resolution-engine-types";
+import { isResolvedItem } from "./resolution-engine-types";
+import { ResolutionField } from "./resolution-field-registry";
+import {
+  answerValue,
+  coerceResolutionValue,
+  formatResolutionAnswerValue,
+  parseResolutionSchema,
+  type ResolutionFieldSchema,
+  validateResolutionValue,
+} from "./resolution-schema";
+import { IssueAssigneeControl } from "./issue-assignee-control";
+import type { ClientContact } from "../../types/corporate-planning";
+
+const SEVERITY_DOT: Record<OpenItem["severity"], string> = {
+  LOW: "bg-ink-5",
+  MEDIUM: "bg-warn",
+  HIGH: "bg-warn",
+  CRITICAL: "bg-risk",
+};
+
+const SEVERITY_HOVER: Record<OpenItem["severity"], string> = {
+  LOW: "hover:border-ink-5/30 hover:bg-paper-2",
+  MEDIUM: "hover:border-warn/40 hover:bg-warn-tint/20",
+  HIGH: "hover:border-warn/40 hover:bg-warn-tint/20",
+  CRITICAL: "hover:border-risk/30 hover:bg-risk-tint/20",
+};
+
+const SEVERITY_ACTIVE: Record<OpenItem["severity"], string> = {
+  LOW: "border-ink-5/30 bg-paper-2",
+  MEDIUM: "border-warn/40 bg-warn-tint/20",
+  HIGH: "border-warn/40 bg-warn-tint/20",
+  CRITICAL: "border-risk/30 bg-risk-tint/20",
+};
+
+function parseAffectedCategories(json?: string | null): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json) as { serviceCategories?: string[] };
+    return parsed.serviceCategories ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function formatCategory(slug: string): string {
+  if (slug === "all") return "All services";
+  return slug
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+const GAP_TYPE_LABEL: Record<string, string> = {
+  INFORMATION_GAP: "Info needed",
+  DECISION_GAP: "Decision required",
+  PLANNING_GAP: "Planning gap",
+};
+
+const GAP_TYPE_CLASS: Record<string, string> = {
+  INFORMATION_GAP: "bg-paper-2 text-accent",
+  DECISION_GAP: "bg-warn-tint/20 text-warn",
+  PLANNING_GAP: "bg-paper-2 text-ink-4",
+};
+
+const ITEM_TYPE_LABEL: Record<string, string> = {
+  MISSING_INFORMATION: "Missing",
+  AMBIGUOUS_INFORMATION: "Ambiguous",
+  CONFLICTING_INFORMATION: "Conflict",
+  INVALID_INFORMATION: "Invalid",
+  CLIENT_DECISION: "Client decision",
+  PLANNER_DECISION: "Planner decision",
+  BUDGET_DECISION: "Budget",
+  FEASIBILITY_CHECK: "Feasibility",
+  RISK_ACCEPTANCE: "Risk acceptance",
+};
+
+function hasActionableAnswer(value: unknown): boolean {
+  if (value === null || value === undefined || value === false) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true;
+}
+
+export function resolutionFieldFor(
+  item: ResolvableOpenItem,
+): ResolutionFieldSchema {
+  return (
+    parseResolutionSchema(item.answerSchemaJson)?.field ?? {
+      key: "value",
+      label: item.label,
+      valueType: "STRING",
+      control: "INVALID_SCHEMA",
+      required: true,
+      placeholder: null,
+      options: [],
+      constraints: {},
+    }
+  );
+}
+
+function OpenItemActions({
+  assigned,
+  escalated,
+  canAssign,
+  canEscalate,
+  resolved,
+  disabled,
+  canConvert,
+  canConvertToConstraint,
+  canConvertToRisk,
+  canCheckBlastRadius,
+  convertedServiceName,
+  convertedTargetType,
+  convertedConstraintServiceName,
+  convertedRiskDescription,
+  hasDueDate,
+  canSetDueDate,
+  onAssign,
+  onEscalate,
+  onSetDueDate,
+  onConvert,
+  onConvertToConstraint,
+  onConvertToRisk,
+  onCheckBlastRadius,
+}: {
+  readonly assigned: boolean;
+  readonly escalated: boolean;
+  readonly canAssign: boolean;
+  readonly canEscalate: boolean;
+  readonly resolved: boolean;
+  readonly disabled: boolean;
+  readonly canConvert: boolean;
+  readonly canConvertToConstraint: boolean;
+  readonly canConvertToRisk: boolean;
+  readonly canCheckBlastRadius: boolean;
+  readonly convertedServiceName?: string | null;
+  readonly convertedTargetType?:
+    | "SERVICE_REQUIREMENT"
+    | "CONSTRAINT"
+    | "RISK"
+    | null;
+  readonly convertedConstraintServiceName?: string | null;
+  readonly convertedRiskDescription?: string | null;
+  readonly hasDueDate: boolean;
+  readonly canSetDueDate: boolean;
+  readonly onAssign: () => void;
+  readonly onEscalate: () => void;
+  readonly onSetDueDate: () => void;
+  readonly onConvert: () => void;
+  readonly onConvertToConstraint: () => void;
+  readonly onConvertToRisk: () => void;
+  readonly onCheckBlastRadius: () => void;
+}) {
+  const alreadyConverted = Boolean(
+    convertedServiceName ??
+    convertedConstraintServiceName ??
+    convertedRiskDescription,
+  );
+  const convertedLabel =
+    convertedTargetType === "CONSTRAINT"
+      ? `Added as constraint to ${convertedConstraintServiceName ?? "service"}`
+      : convertedTargetType === "RISK"
+        ? "Added to risk graph"
+        : convertedServiceName
+          ? `Added to ${convertedServiceName}`
+          : null;
+
+  return (
+    <div onClick={(event) => event.stopPropagation()}>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Open item actions"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
+          >
+            <Icon name="MoreHorizontal" size={15} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="min-w-52 border-rule bg-paper"
+        >
+          {canAssign ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onAssign}
+            >
+              <Icon name="User" size={14} />
+              {assigned ? "Change assignment" : "Assign internally"}
+            </DropdownMenuItem>
+          ) : null}
+          {canSetDueDate ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onSetDueDate}
+            >
+              <Icon name="Calendar" size={14} />
+              {hasDueDate ? "Change due date" : "Set due date"}
+            </DropdownMenuItem>
+          ) : null}
+          {canEscalate ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onEscalate}
+            >
+              <Icon name="ExternalLink" size={14} />
+              {escalated ? "Resend to client" : "Escalate to client"}
+            </DropdownMenuItem>
+          ) : null}
+          {alreadyConverted ? (
+            <DropdownMenuItem disabled className="text-xs">
+              <Icon name="Check" size={14} />
+              {convertedLabel}
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem
+                disabled={!canConvert || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvert}
+              >
+                <Icon name="Plus" size={14} />
+                Convert to service requirement
+                {!resolved ? (
+                  <span className="ml-auto text-ink-5">Resolve first</span>
+                ) : null}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!canConvertToConstraint || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvertToConstraint}
+              >
+                <Icon name="AlertTriangle" size={14} />
+                Convert to constraint
+                {!resolved ? (
+                  <span className="ml-auto text-ink-5">Resolve first</span>
+                ) : null}
+              </DropdownMenuItem>
+              {resolved ? (
+                <DropdownMenuItem
+                  disabled={!canConvertToRisk || disabled}
+                  className="cursor-pointer text-xs"
+                  onSelect={onConvertToRisk}
+                >
+                  <Icon name="Flame" size={14} />
+                  Convert to risk
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  disabled={!canCheckBlastRadius || disabled}
+                  className="cursor-pointer text-xs"
+                  onSelect={onCheckBlastRadius}
+                >
+                  <Icon name="Flame" size={14} />
+                  Check blast radius
+                </DropdownMenuItem>
+              )}
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+export function ResolutionItemCard({
+  item,
+  saving,
+  clientContacts,
+  onResolveIssue,
+  onAddService,
+  onEscalateIssue,
+  internalAssignees = [],
+  onAssignIssue,
+  onConvertToService,
+  onConvertToConstraint,
+  onConvertToRisk,
+  onCheckBlastRadius,
+  onSetDueDate,
+  onResolved,
+}: {
+  readonly item: OpenItem;
+  readonly saving: boolean;
+  readonly clientContacts?: ReadonlyArray<ClientContact>;
+  readonly onResolveIssue: ResolutionEngineProps["onResolveIssue"];
+  readonly onAddService: ResolutionEngineProps["onAddService"];
+  readonly onEscalateIssue?: ResolutionEngineProps["onEscalateIssue"];
+  readonly internalAssignees?: ResolutionEngineProps["internalAssignees"];
+  readonly onAssignIssue?: ResolutionEngineProps["onAssignIssue"];
+  readonly onConvertToService?: ResolutionEngineProps["onConvertToService"];
+  readonly onConvertToConstraint?: ResolutionEngineProps["onConvertToConstraint"];
+  readonly onConvertToRisk?: ResolutionEngineProps["onConvertToRisk"];
+  readonly onCheckBlastRadius?: ResolutionEngineProps["onCheckBlastRadius"];
+  readonly onSetDueDate?: ResolutionEngineProps["onSetDueDate"];
+  readonly onResolved: (
+    item: ResolvableOpenItem,
+    answer: Readonly<Record<string, unknown>>,
+    resolvedAt: string,
+  ) => void;
+}) {
+  const resolved = isResolvedItem(item);
+  const [mode, setMode] = useState<
+    "idle" | "resolve" | "assign" | "escalate" | "due-date"
+  >("idle");
+  const [localEscalated, setLocalEscalated] = useState(false);
+  const isEscalated = item.status === "ESCALATED" || localEscalated;
+  const [selectedContactEmail, setSelectedContactEmail] = useState("");
+  const [escSaving, setEscSaving] = useState(false);
+  const [escError, setEscError] = useState<string | null>(null);
+  const contacts = clientContacts ?? [];
+  const field =
+    item.kind === "empty-workstream" ? null : resolutionFieldFor(item);
+  const affectedCategories = parseAffectedCategories(item.affectedObjectsJson);
+  const gapLabel =
+    item.gapType != null ? (GAP_TYPE_LABEL[item.gapType] ?? null) : null;
+  const gapClass =
+    item.gapType != null
+      ? (GAP_TYPE_CLASS[item.gapType] ?? "bg-paper-2 text-ink-4")
+      : null;
+  const itemLabel =
+    item.resolutionItemType != null
+      ? (ITEM_TYPE_LABEL[item.resolutionItemType] ?? null)
+      : null;
+  const methods = useForm<Record<string, unknown>>({
+    defaultValues: {
+      [field?.key ?? "value"]:
+        resolved && field ? answerValue(item.answerJson, field.key) : "",
+    },
+  });
+  const assigneeControl =
+    item.kind !== "empty-workstream" && onAssignIssue ? (
+      <IssueAssigneeControl
+        assignees={internalAssignees}
+        value={item.assignedTo}
+        disabled={saving}
+        onValueChange={(assigneeId) => {
+          void onAssignIssue({ issueId: item.id, kind: item.kind, assigneeId });
+        }}
+        onClose={() => setMode("idle")}
+      />
+    ) : null;
+  const alreadyConverted = Boolean(
+    item.kind !== "empty-workstream" &&
+    (item.convertedServiceName ??
+      item.convertedConstraintServiceName ??
+      item.convertedRiskId),
+  );
+  const resolvedValue =
+    resolved && field ? answerValue(item.answerJson, field.key) : null;
+  const actionableAnswer = !resolved || hasActionableAnswer(resolvedValue);
+  const actions =
+    item.kind !== "empty-workstream" ? (
+      <OpenItemActions
+        assigned={Boolean(item.assignedTo)}
+        escalated={isEscalated}
+        canAssign={Boolean(onAssignIssue)}
+        canEscalate={Boolean(onEscalateIssue) && !resolved}
+        resolved={resolved}
+        disabled={saving || escSaving || !actionableAnswer}
+        canConvert={
+          item.status === "RESOLVED" &&
+          actionableAnswer &&
+          !alreadyConverted &&
+          Boolean(onConvertToService)
+        }
+        canConvertToConstraint={
+          item.status === "RESOLVED" &&
+          actionableAnswer &&
+          !alreadyConverted &&
+          Boolean(onConvertToConstraint)
+        }
+        canConvertToRisk={
+          item.status === "RESOLVED" &&
+          actionableAnswer &&
+          !alreadyConverted &&
+          Boolean(onConvertToRisk)
+        }
+        canCheckBlastRadius={!resolved && Boolean(onCheckBlastRadius)}
+        convertedServiceName={item.convertedServiceName}
+        convertedTargetType={item.convertedTargetType}
+        convertedConstraintServiceName={item.convertedConstraintServiceName}
+        convertedRiskDescription={item.convertedRiskDescription}
+        hasDueDate={Boolean(item.dueDate)}
+        canSetDueDate={item.kind === "issue" && Boolean(onSetDueDate)}
+        onAssign={() => setMode("assign")}
+        onEscalate={() => setMode("escalate")}
+        onSetDueDate={() => setMode("due-date")}
+        onConvert={() => onConvertToService?.(item)}
+        onConvertToConstraint={() => onConvertToConstraint?.(item)}
+        onConvertToRisk={() => onConvertToRisk?.(item)}
+        onCheckBlastRadius={() => onCheckBlastRadius?.(item)}
+      />
+    ) : null;
+
+  const resolve = methods.handleSubmit(async (values) => {
+    if (!field || item.kind === "empty-workstream") return;
+    const rawValue = values[field.key];
+    const error = validateResolutionValue(rawValue, field);
+    if (error) {
+      methods.setError(field.key, { type: "validate", message: error });
+      return;
+    }
+    const value = coerceResolutionValue(rawValue, field.valueType);
+    const answer = { [field.key]: value };
+    await onResolveIssue({ issueId: item.id, answer });
+    const resolvedAt = new Date().toISOString();
+    onResolved(item, answer, resolvedAt);
+    setMode("idle");
+  });
+
+  async function handleEscalate(e: React.FormEvent) {
+    e.preventDefault();
+    const contact = contacts.find((c) => c.email === selectedContactEmail);
+    if (!contact) {
+      setEscError("Select a client contact.");
+      return;
+    }
+    setEscError(null);
+    setEscSaving(true);
+    try {
+      await onEscalateIssue?.({
+        issueId: item.id,
+        kind: "issue",
+        clientEmail: contact.email,
+        clientName: contact.name,
+        answerSchemaJson: item.kind === "issue" ? item.answerSchemaJson : null,
+      });
+      setLocalEscalated(true);
+      setMode("idle");
+      setSelectedContactEmail("");
+    } catch {
+      setEscError("Failed to send escalation. Please try again.");
+    } finally {
+      setEscSaving(false);
+    }
+  }
+
+  if (resolved) {
+    const resolvedAnswer = formatResolutionAnswerValue(resolvedValue, field);
+    return (
+      <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
+        <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok" />
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-ink-4 leading-snug line-through decoration-ink-5">
+            {item.label}
+          </div>
+          {resolvedAnswer ? (
+            <p className="m-0 mt-1 text-xs leading-relaxed text-ink-2">
+              <span className="font-semibold text-ink-4">Answer: </span>
+              {resolvedAnswer}
+            </p>
+          ) : null}
+          {item.convertedTargetType === "CONSTRAINT" &&
+          item.convertedConstraintServiceName ? (
+            <span className="mt-0.5 block text-xs font-medium text-ok">
+              Added as constraint to {item.convertedConstraintServiceName}
+            </span>
+          ) : item.convertedTargetType === "RISK" ? (
+            <span className="mt-0.5 block text-xs font-medium text-ok">
+              Added to risk graph
+            </span>
+          ) : item.convertedServiceName ? (
+            <span className="mt-0.5 block text-xs font-medium text-ok">
+              Added to {item.convertedServiceName}
+            </span>
+          ) : item.resolvedAt ? (
+            <span className="mt-0.5 block font-mono text-xs text-ink-5">
+              resolved
+            </span>
+          ) : null}
+          {mode === "assign" && assigneeControl ? (
+            <div className="mt-2">{assigneeControl}</div>
+          ) : null}
+        </div>
+        {actions}
+      </li>
+    );
+  }
+
+  if (isEscalated && mode === "idle") {
+    return (
+      <li className="rounded-md border border-warn/20 bg-eo-card p-2.5">
+        <div className="flex items-start gap-2.5">
+          <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-warn" />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-ink leading-snug">
+              {item.label}
+            </div>
+            <span className="mt-0.5 block text-xs text-warn">
+              Awaiting client response
+            </span>
+          </div>
+          {actions}
+        </div>
+      </li>
+    );
+  }
+
+  if (item.kind === "empty-workstream") {
+    return (
+      <li
+        className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}
+      >
+        <span
+          className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-ink leading-snug">
+            {item.label}
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => onAddService({ workstreamId: item.workstreamId! })}
+          className="mt-0.5 flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
+        >
+          <Icon name="Plus" size={10} />
+          Add
+        </button>
+      </li>
+    );
+  }
+
+  if (!field) return null;
+
+  if (mode === "escalate") {
+    return (
+      <li className="flex flex-col gap-2.5 rounded-md border border-warn/20 bg-eo-card p-2.5">
+        <div className="flex items-start gap-2.5">
+          <span
+            className={`shrink-0 w-1.5 h-1.5 mt-1.25 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-ink leading-snug">
+              {item.label}
+            </div>
+            {item.reason ? (
+              <p className="m-0 mt-0.5 text-xs leading-snug text-ink-4">
+                {item.reason}
+              </p>
+            ) : null}
+          </div>
+          {actions}
+        </div>
+        <form onSubmit={handleEscalate} className="flex flex-col gap-2 pl-4.5">
+          <div className="text-xs font-semibold uppercase tracking-widest text-warn">
+            Escalate to client
+          </div>
+          {contacts.length > 0 ? (
+            <Select
+              value={selectedContactEmail}
+              onValueChange={setSelectedContactEmail}
+              disabled={escSaving}
+            >
+              <SelectTrigger className="h-7 w-full border-rule bg-paper text-xs shadow-none">
+                <SelectValue placeholder="Select client contact" />
+              </SelectTrigger>
+              <SelectContent>
+                {contacts.map((c) => (
+                  <SelectItem key={c.email} value={c.email} className="text-xs">
+                    {c.name} · {c.role}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="m-0 text-xs text-danger">
+              No client contacts saved. Add contacts in the event details first.
+            </p>
+          )}
+          {escError ? (
+            <p className="m-0 text-xs text-danger">{escError}</p>
+          ) : null}
+          <div className="flex gap-1.5">
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              className="h-6 px-2.5 text-xs"
+              aria-label={`escalate-${item.id}`}
+              disabled={
+                escSaving || !selectedContactEmail || contacts.length === 0
+              }
+            >
+              {escSaving ? "Sending…" : "Send"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              disabled={escSaving}
+              onClick={() => {
+                setMode("idle");
+                setEscError(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
+  if (mode === "resolve") {
+    return (
+      <li
+        className={`bg-eo-card border rounded-md p-2.5 flex flex-col gap-2.5 ${SEVERITY_ACTIVE[item.severity]}`}
+      >
+        <div className="flex items-start gap-2.5">
+          <span
+            className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-ink leading-snug">
+              {item.label}
+            </div>
+            {item.reason ? (
+              <p className="m-0 mt-0.5 text-xs leading-snug text-ink-4">
+                {item.reason}
+              </p>
+            ) : null}
+            {affectedCategories.length > 0 ? (
+              <p className="m-0 mt-1 text-xs text-ink-5">
+                Affects: {affectedCategories.map(formatCategory).join(" · ")}
+              </p>
+            ) : null}
+          </div>
+          {actions}
+        </div>
+        <FormProvider {...methods}>
+          <form onSubmit={resolve} className="flex flex-col gap-2 pl-4.5">
+            <ResolutionField field={field} disabled={saving} />
+            <div className="flex gap-1.5 flex-wrap">
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                className="h-6 px-2.5 text-xs"
+                aria-label={`resolve-${item.id}`}
+                disabled={saving}
+              >
+                Confirm
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                disabled={saving}
+                onClick={() => setMode("idle")}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </FormProvider>
+      </li>
+    );
+  }
+
+  if (mode === "assign") {
+    return (
+      <li
+        className={`flex flex-col gap-2.5 rounded-md border bg-eo-card p-2.5 ${SEVERITY_ACTIVE[item.severity]}`}
+      >
+        <div className="flex items-start gap-2.5">
+          <span
+            className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium leading-snug text-ink">
+              {item.label}
+            </div>
+            {item.reason ? (
+              <p className="m-0 mt-0.5 text-xs leading-snug text-ink-4">
+                {item.reason}
+              </p>
+            ) : null}
+          </div>
+          {actions}
+        </div>
+        {assigneeControl}
+      </li>
+    );
+  }
+
+  if (mode === "due-date") {
+    return (
+      <li
+        className={`flex flex-col gap-2.5 rounded-md border bg-eo-card p-2.5 ${SEVERITY_ACTIVE[item.severity]}`}
+      >
+        <div className="flex items-start gap-2.5">
+          <span
+            className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium leading-snug text-ink">
+              {item.label}
+            </div>
+          </div>
+          {actions}
+        </div>
+        <div className="flex flex-col gap-2 pl-4.5">
+          <div className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+            Due date
+          </div>
+          <DatePicker
+            value={item.dueDate ?? undefined}
+            placeholder="Select due date"
+            onChange={(iso) => {
+              void onSetDueDate?.({ issueId: item.id, dueDate: iso || null });
+              setMode("idle");
+            }}
+          />
+          <div className="flex gap-1.5">
+            {item.dueDate ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-danger"
+                onClick={() => {
+                  void onSetDueDate?.({ issueId: item.id, dueDate: null });
+                  setMode("idle");
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              onClick={() => setMode("idle")}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li
+      className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors cursor-pointer ${SEVERITY_HOVER[item.severity]}`}
+      onClick={() => setMode("resolve")}
+    >
+      <span
+        className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium text-ink leading-snug">
+          {item.label}
+        </div>
+        {gapLabel !== null || itemLabel !== null ? (
+          <div className="mt-1 flex flex-wrap gap-1">
+            {gapLabel !== null && gapClass !== null ? (
+              <span
+                className={`inline-flex items-center rounded px-1.5 py-px text-xs font-medium ${gapClass}`}
+              >
+                {gapLabel}
+              </span>
+            ) : null}
+            {itemLabel !== null ? (
+              <span className="inline-flex items-center rounded bg-paper-2 px-1.5 py-px text-xs font-medium text-ink-4">
+                {itemLabel}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {item.overdue ? (
+          <span className="mt-0.5 inline-block rounded-full bg-danger-50 px-1.5 py-px text-xs font-semibold text-danger">
+            Overdue
+          </span>
+        ) : item.dueDate ? (
+          <span className="mt-0.5 block text-xs text-ink-4">
+            Due {item.dueDate}
+          </span>
+        ) : null}
+        {item.reason ? (
+          <p className="m-0 mt-0.5 line-clamp-2 text-xs leading-snug text-ink-4">
+            {item.reason}
+          </p>
+        ) : null}
+        {affectedCategories.length > 0 ? (
+          <p className="m-0 mt-1 text-xs text-ink-5">
+            Affects: {affectedCategories.map(formatCategory).join(" · ")}
+          </p>
+        ) : null}
+      </div>
+      {actions}
+    </li>
+  );
+}

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { ExternalBriefPage } from '@/modules/events';
 
 export default function HomePage() {
-  redirect('/login');
+  return <ExternalBriefPage />;
 }

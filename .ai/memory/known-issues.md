@@ -9,10 +9,82 @@ Format:
 
 ---
 
+- **Issue**: Flyway checksum mismatch recurred when an already-applied planning migration was edited after local database application.
+- **Impact**: Spring Boot startup failed during Flyway validation before Hibernate initialized. V19 was applied in the local database with checksum `-1176081516`, while the edited local file resolved to `1327454596`.
+- **Workaround**: Restore the applied migration bytes and place follow-up schema changes in the next versioned migration. Do not use `flyway repair` as a code fix unless the operator explicitly chooses to repair a local-only database.
+- **Mitigation Plan**: Resolved on 2026-05-26 by restoring V19 to the applied checksum and adding `V20__plan_patch_application_metadata.sql` for `plan_patch.failure_reason` and `plan_patch.updated_at`.
+- **Date**: 2026-05-26
+
+---
+
+- **Issue**: Plan Agent document-style brief extraction dropped labeled event names and missed budget/attendance ranges from professional briefs.
+- **Impact**: A pasted event brief containing explicit `EVENT NAME`, budget, and attendance sections could still produce a generic event name or repeated missing-field prompts, making the agent appear to hallucinate.
+- **Workaround**: Use deterministic label/value parsing for structured brief text before conversational fallback extraction.
+- **Mitigation Plan**: Resolved on 2026-05-24 by adding event-name support to the draft contract, generic label parsing for event name / budget / attendance fields, `/plan-engine/propose` reuse of deterministic brief interpretation, and regression coverage for a professional launch brief.
+- **Date**: 2026-05-24
+
+---
+
+- **Issue**: Plan Agent draft merging can preserve stale facts when the user later corrects attendee count, budget, or event type.
+- **Impact**: The agent can acknowledge a corrected value in AI budget notes while the authoritative draft and deterministic reply still show the old value, making the conversation appear memoryless or inconsistent.
+- **Workaround**: Latest high-confidence AI values and deterministic fallback values should override existing draft values for correction-friendly fields. Location is more conservative: deterministic fallback fills missing location, while existing location is preserved unless AI supplies a trusted correction.
+- **Mitigation Plan**: Resolved on 2026-05-22 by changing `PlanDraftMerger` precedence, adding loose venue phrase extraction, and adding regression coverage for the conference 300-to-5000 attendee correction transcript plus birthday-party recognition.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: Plan Agent location extraction can feel memoryless or wrong when bare fallback parsing accepts greetings as locations.
+- **Impact**: A greeting like `hi there` can be stored as `location hi there`, so the agent appears to remember the wrong thing from the current conversation.
+- **Workaround**: Bare location extraction must only accept location-shaped text such as names ending in `nigeria`, `state`, `town`, or `city`. Greeting and free-form text should require explicit location cues like `in Lagos`, `at ...`, or venue phrases.
+- **Mitigation Plan**: Resolved on 2026-05-22 by making bare location suffixes mandatory and adding regression coverage for `hi there`.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: Plan Agent intake feels memoryless when deterministic replies do not echo captured draft facts, and attendee extraction is too brittle for approximate participant phrasing.
+- **Impact**: Users can provide context such as `school end of year party` and `about 2000 kids`, but the agent may repeat attendee questions or fail to show what it has already remembered.
+- **Workaround**: Deterministic replies should summarize captured facts and remaining required fields on every incomplete turn. Attendee extraction should require participant intent nouns, not a tiny event-specific noun list.
+- **Mitigation Plan**: Resolved on 2026-05-22 by broadening attendee extraction around participant nouns, preserving ambiguity safeguards, and changing incomplete-turn replies to state captured facts plus missing details.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: Plan Agent optional-answer loop can recur if deterministic extraction misses natural Nigerian party phrasing or lets AI optional prompts outrank required missing fields.
+- **Impact**: A user can provide event type, guest count, and budget, then answer a style detail such as `casual gathering` and see the intake reset to generic questions or a tiny incorrect budget.
+- **Workaround**: Keep required-field prompts deterministic: parser facts are authoritative, greetings are not locations, and AI `reply` / `plannerQuestions` must not override required missing-field flow.
+- **Mitigation Plan**: Resolved on 2026-05-22 by accepting singular `guest`, birthday/social event phrasing, `casual` complexity, removing `with` as a budget trigger, ignoring greeting-only locations, and adding a transcript regression test.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: Plan Agent natural-language extraction can regress when broad budget patterns capture nearby date numbers or when venue/date phrasing lacks explicit keywords.
+- **Impact**: User facts can be acknowledged in one turn and then treated as missing later, causing repeated questions and a poor intake experience.
+- **Workaround**: Keep budget extraction split by safe intent patterns: budget-prefixed plain numbers, personal budget phrases, and explicit currency/multiplier amounts. Add transcript-level tests for real user phrasing before changing parser regexes.
+- **Mitigation Plan**: Resolved on 2026-05-22 by adding targeted parser paths for `5 million naira`, `budget of 8000000`, month/day dates without year, and venue phrases such as `using ikorodu town hall`.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: DeepSeek Plan Agent follow-up questions can create a stale question loop if AI output is treated as authoritative after deterministic required fields are complete.
+- **Impact**: Planners who already supplied event type, attendees, budget, and location can still be asked for the same or optional details, blocking a smooth plan preview experience.
+- **Workaround**: Keep deterministic `missingFields` as the only readiness/question gate; use AI for budget notes and optional service suggestions, not for blocking readiness once `missingFields` is empty.
+- **Mitigation Plan**: Resolved on 2026-05-22 by suppressing `nextQuestion` and `plannerQuestions` when deterministic required fields are complete, using deterministic completion copy, and adding regression coverage for the two-turn Lagos wedding scenario.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: DeepSeek Plan Agent responses may return list-valued JSON fields such as `budgetNotes` or `plannerQuestions` as a blank string or single string, despite the prompt asking for arrays.
+- **Impact**: Direct record binding can fail with Jackson coercion errors and force the Plan Agent to discard AI insight.
+- **Workaround**: Normalize AI response content through a JSON-tree adapter before building `PlanningAgentInsight`.
+- **Mitigation Plan**: Resolved on 2026-05-22 by parsing DeepSeek content defensively and adding regression coverage for `budgetNotes: ""` and scalar list fields.
+- **Date**: 2026-05-22
+
+---
+
 - **Issue**: Frontend full lint currently fails because `apps/eventorch-app/app/api/auth/session/route.ts` has unused `cookies` and `verifyMeta` imports.
 - **Impact**: `pnpm --filter eventorch lint` exits non-zero with warnings-as-errors, even when targeted event-module lint passes.
 - **Workaround**: Run targeted ESLint for changed files when verifying unrelated frontend work, or remove the unused imports in a cleanup chunk.
-- **Mitigation Plan**: Clean up the auth session route imports before using full app lint as a merge gate again.
+- **Mitigation Plan**: Resolved on 2026-05-20 by removing the dead imports and verifying `pnpm --filter eventorch lint`.
 - **Date**: 2026-05-13
 
 ---
@@ -151,7 +223,7 @@ Findings from a full-application industry-standard review (backend + frontend). 
 
 - **Issue**: 🟠 Full-app frontend lint fails because `apps/eventorch-app/app/api/auth/session/route.ts` has unused `cookies` and `verifyMeta` imports (already tracked above, 2026-05-13). Re-stating here because it blocks using `pnpm --filter eventorch lint` as a CI merge gate.
 - **Impact**: Cannot enable full-app lint in CI.
-- **Mitigation Plan**: Remove dead imports.
+- **Mitigation Plan**: Resolved on 2026-05-20 by removing dead imports and verifying `pnpm --filter eventorch lint`.
 - **File**: `client/apps/eventorch-app/app/api/auth/session/route.ts`
 - **Date**: 2026-05-14
 
@@ -194,7 +266,7 @@ Findings from a full-application industry-standard review (backend + frontend). 
 
 - **Issue**: 🟡 Typo in filename — `extablish-connection.ts` should be `establish-connection.ts`.
 - **File**: `client/apps/eventorch-app/src/modules/auth/hooks/extablish-connection.ts`
-- **Mitigation Plan**: Rename + update imports.
+- **Mitigation Plan**: Resolved on 2026-05-22 — renamed to `establish-connection.ts` and updated import in `use-auth-service.ts`.
 - **Date**: 2026-05-14
 
 ---
@@ -253,3 +325,46 @@ Findings from a full-application industry-standard review (backend + frontend). 
 - **Fix**: Removed the unused `authenticationManager` `@Bean` method and its imports from `SecurityConfiguration.java`.
 - **File**: `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java:69-73`
 - **Date**: 2026-05-15
+
+---
+
+- **Issue**: 🟡 Dead code removed across backend and frontend — dead exception class, empty scaffold modules, unused singleton export, accidental directory, empty frontend scaffolding directories, CI path references fixed.
+- **Impact**: Smaller codebase, faster build, no CI failure from obsolete paths.
+- **Mitigation Plan**: Removed `InvariantViolationException.java` and its `GlobalExceptionHandler` method (never thrown). Deleted empty scaffold modules (`actor`, `audit`, `notification`, `resource`, `task`) and `generated_tests` dir. Deleted frontend empty scaffolding (`stores/`, `kbar/`, `msw/`, auth unused view dirs) and accidental `{http,auth,websocket}/` directory. Removed unused `mockBlueprintService` singleton export. Fixed `query-keys.ts` stub to re-export from the real location. Fixed CI workflow paths from `server/eventorch` → `server` and `client/eventorch` → `client`.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: 🟡 Java files moved to proper package locations — `ApiResponse.java` from `shared.config` → `shared.dto`, `TenantContext.java` from `shared.config` → `shared.infrastructure`.
+- **Impact**: Better adherence to layered architecture; config package now only contains actual `@Configuration` beans.
+- **Mitigation Plan**: Moved both files and updated all 20 import references across controllers and services.
+- **Date**: 2026-05-22
+
+---
+
+- **Issue**: 🟡 Graph page imports bypassed events module barrel — 3 page files imported `GraphView` directly from `_views/planning/graph-view`.
+- **Impact**: Violated architecture rule "Only import from a feature's `index.ts` barrel".
+- **Mitigation Plan**: Added `GraphView` to barrel export and updated all 3 imports.
+- **Date**: 2026-05-22
+
+---
+
+## Backend Architecture Debt (ADR-013) — 2026-06-13
+
+The following violations of the ADR-013 layer contract exist in the codebase and must be resolved in the backend cleanup pass.
+
+- **Issue**: 🟠 `CorporateEventPlanController` is 1,047 lines — violates the 300-line controller limit.
+  **Location**: `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+  **Fix**: Split into `EventImpactController` (impact preview / apply-changes / revert-changes) and keep a slimmed core controller for plan/workstream/service endpoints. Extract `ApplyEventChangesService` and `PreviewEventImpactService` as dedicated application services.
+
+- **Issue**: 🟠 `PlanImpactAnalyzer` injects 4 repositories/services directly — violates the pure-engine rule for `extraction/` classes.
+  **Location**: `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/extraction/PlanImpactAnalyzer.java`
+  **Fix**: Remove all repository injections. Refactor to accept pre-loaded domain aggregates as method arguments. Move data-fetching to a new `PlanImpactService` application service that calls the analyzer.
+
+- **Issue**: 🟠 `computeProjectedReadiness` inside `PlanImpactAnalyzer` uses an ad-hoc formula (-10 per HIGH service) that is disconnected from `ProgressCalculator`.
+  **Location**: `PlanImpactAnalyzer.java` — `computeProjectedReadiness` method.
+  **Fix**: Remove the ad-hoc formula. Simulate projected readiness by cloning affected services with `NEEDS_REVIEW` status and passing them through `ProgressCalculator.planProgress()` → `buildReadiness()`.
+
+- **Issue**: 🟠 `applyChanges` and `revertChanges` business logic lives in the controller — service-status cascade, patch reversal loops.
+  **Location**: `CorporateEventPlanController.java` lines ~760–850.
+  **Fix**: Extract to `ApplyEventChangesService` and `RevertEventChangesService`. Controller handler becomes: parse → call service → return snapshot.

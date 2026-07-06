@@ -1,16 +1,30 @@
-import type { EventStatus } from '../types/orchestration';
+import type { EventStatus } from "../types/orchestration";
 
+/**
+ * Returns the lifecycle path for an event using its slug (or UUID as fallback).
+ * All new event URLs are slug-based; legacy UUID routes still work.
+ */
 export function getEventLifecyclePath(
   eventId: string,
-  status: EventStatus | null | undefined
+  status: EventStatus | null | undefined,
+  slug?: string | null,
 ): string {
-  if (status === 'COORDINATION') {
-    return `/events/${eventId}/coordination`;
-  }
+  const segment = slug ?? eventId;
 
-  if (status === 'EXECUTION' || status === 'COMPLETED') {
-    return `/events/${eventId}/execution`;
-  }
+  return `/events/${segment}/overview`;
+}
 
-  return `/events/${eventId}/planning`;
+export function canonicalizeEventPath(
+  pathname: string,
+  currentIdentifier: string,
+  canonicalSlug: string,
+): string {
+  const currentSegment = `/events/${currentIdentifier}`;
+  if (
+    pathname !== currentSegment &&
+    !pathname.startsWith(`${currentSegment}/`)
+  ) {
+    return pathname;
+  }
+  return `/events/${canonicalSlug}${pathname.slice(currentSegment.length)}`;
 }

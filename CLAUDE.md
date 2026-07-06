@@ -1,0 +1,146 @@
+# Eventorch — Claude Code Session Rules
+
+> These rules are LAW. They override default behavior and apply to every session, every persona (frontend · backend · fullstack).
+
+---
+
+## Authority, Product Goal & Deprecated Material (NON-NEGOTIABLE)
+
+1. **Read this file first.** `CLAUDE.md` is the highest-authority repository
+   instruction for every planning, implementation, review, refactor, and
+   documentation task.
+
+2. **Canonical product goal.** The only major product strategy is
+   `docs/product/event-operating-workspace.md`. All implementation must move
+   Eventorch toward the event operating loop defined there:
+
+   ```
+   Brief → Plan → Decisions → Assigned Work → Vendor Delivery
+   → Live Execution → Financial Closeout → Learning
+   ```
+
+3. **Preserve and connect the planning intelligence.** Understanding of the
+   Brief, Big Idea, clarification questions, workstreams, services, risks,
+   dependencies, readiness, and approvals remain first-class capabilities.
+   Refactors must connect them to accountable work and collaboration rather
+   than replace them with generic project-management features.
+
+4. **`depricated/` is quarantined and invalid.** Never use, import, copy,
+   cite, search for guidance in, or treat anything under `depricated/` as a
+   requirement, architecture decision, implementation pattern, test fixture,
+   or source of truth. It exists only for explicit human-requested historical
+   review. No runtime code, build, test, documentation, or agent memory may
+   depend on it.
+
+5. **Quarantine obsolete implementation.** During the product refactor, code,
+   snippets, documents, tests, assets, or configuration that are redundant,
+   conflicting, unreachable, incomplete, or unrelated to the canonical goal
+   must not remain active. Preserve them under `depricated/` with their
+   repository-relative path when practical. Do not silently delete them.
+
+6. **Do not quarantine blindly.** Before moving active material, verify that
+   no supported runtime, build, migration, or test path depends on it. Applied
+   Flyway migrations remain immutable in the active migration history and must
+   never be moved.
+
+7. **Resolve conflicts toward the goal.** If code, documentation, memory, or a
+   prior decision conflicts with this file or the canonical product goal, stop
+   using the conflicting material, record the conflict, and update the active
+   source of truth.
+
+---
+
+## Component Architecture (NON-NEGOTIABLE)
+
+1. **All components must be reusable.** Never create a component that is hardcoded or tightly coupled to a single view. Every component must accept props and be generalisable.
+
+2. **All components must be grounded in `@eventorch/ui`.** Before writing any UI component, check `packages/ui/src/components` and `packages/ui/src/lib` for an existing base. All new components must compose from or extend a shadcn/ui primitive from `@eventorch/ui` — unless the user explicitly says otherwise.
+
+3. **Domain-specific composition only in feature modules.** Feature views may own components that wire domain data to `@eventorch/ui` primitives. They may not reinvent base UI from scratch.
+
+4. **Flag violations.** If any existing view breaks rules 1–3, flag it to the user before proceeding with unrelated work.
+
+---
+
+## Styling
+
+- Never use raw style values. Route all style values through the established CSS variables / design tokens and token-backed Tailwind utilities.
+- When using Tailwind, never use arbitrary direct values in `px`, `rem`, `em`, or other units (for example, `text-[10px]` or `text-[10rem]`). Always use the established token-backed utilities such as `text-xs` or `text-sm`, unless the user explicitly states otherwise.
+- If an inspected or edited file violates this Tailwind rule, correct the violation immediately as part of the current work. The user has granted standing permission for these corrections; do not leave or reproduce arbitrary direct values.
+
+---
+
+## Frontend Stack
+
+- Service calls go through `HttpAdapter`-backed service wrappers — never raw `fetch` in pages/components.
+- Do not add frontend packages without explicit user approval. Prefer existing abstractions from `@eventorch/ui`.
+- Separate components into their own files unless the component is under 20 lines and non-reusable.
+- **Use the Chrome DevTools browser tool to verify every frontend view or component change.** After implementing a UI change, navigate to the relevant page, take a snapshot, and confirm the rendered output matches the intent before handing off.
+
+---
+
+## Backend Architecture (NON-NEGOTIABLE)
+
+### Tech constraints
+- Spring Boot 4 / Java. Jackson 3 (`tools.jackson.databind.json.JsonMapper`). Never use `com.fasterxml.jackson.databind.ObjectMapper`.
+- `@TransactionalEventListener` methods require `@Transactional(propagation = REQUIRES_NEW)`.
+- Never edit an applied Flyway migration — add a new versioned migration instead.
+
+### Layer ownership
+
+The backend follows a Hexagonal/DDD structure. Every layer has a strict contract. Crossing these boundaries is treated as a bug, not a style issue.
+
+```
+interfaces/       HTTP only. Parse → delegate to one application service → map to DTO.
+application/      Business logic, orchestration, transaction boundaries. No infra imports.
+domain/           Pure Java. No Spring annotations except @Entity / @MappedSuperclass / @Embeddable.
+infrastructure/   JPA repos, external API clients. Never imported from domain/.
+```
+
+### Controllers (`interfaces/`)
+
+- **One responsibility per handler**: parse the HTTP request → call exactly one application service method → return a mapped response DTO. Nothing else.
+- **Forbidden in controllers**: repository injection, domain mutation, conditional business logic, loops over domain objects, any operation that could move to an application service.
+- A handler method exceeding **15 lines** is a hard flag — extract to an application service immediately.
+- A controller file exceeding **300 lines** is a hard flag — it owns multiple concerns and must be split or delegated.
+- DTOs live in `interfaces/dto/`. Never expose domain entities as response bodies.
+- Permission annotations (`@PreAuthorize`) belong on controllers, not services. Use `@eventPerms.canByEventIdOrSlug` — the `canByEventId` method does not exist.
+
+### Application services (`application/`)
+
+- Own all business logic, `@Transactional` boundaries, and domain event publishing.
+- **Forbidden**: direct imports from any `infrastructure/` package. Depend on port interfaces (`application/port/`) instead of JPA repositories directly, unless the service is a thin façade that only fetches and delegates.
+- Name after the use case: `ApplyEventChangesService`, `PreviewEventImpactService`, `GeneratePlanService`.
+- When a use case touches multiple aggregates, the application service owns the full orchestration — controllers must not re-assemble partial results across multiple service calls.
+
+### Subsystems and tooling components
+
+Any class whose role is to compute, analyse, validate, generate, evaluate, or normalise — regardless of which package it lives in — is a **subsystem component**. This includes anything whose name ends in *Analyzer*, *Calculator*, *Evaluator*, *Validator*, *Generator*, *Normalizer*, *Registry*, *Handler*, *Resolver*, *Scorer*, or *Engine*. All subsystem components share the same contract:
+
+- Must be stateless `@Component`s that accept pre-loaded domain aggregates as method arguments.
+- **Forbidden**: repository injection in any subsystem component. Callers (application services) fetch data and pass it in; subsystem components only compute.
+- Must never call other subsystems through a side-channel — compose them inside a dedicated application service.
+- Any preview, projection, estimation, or approximation **must** delegate to the canonical subsystem that owns that calculation. Writing a parallel ad-hoc formula that can diverge from the authoritative implementation is forbidden regardless of which subsystem is involved — not just ProgressCalculator and PlanReadinessEvaluator, but all canonical engines.
+
+`application/extraction/` is the canonical home for these components. Classes that orchestrate (fetch, compute, persist) belong in `application/` directly, not in `extraction/`.
+
+### Ports & adapters
+
+- AI-backed engines and external service clients require a port interface in `application/port/` and at least one implementation in `infrastructure/`.
+- Canonical reference: `modules/event/intake/` — `CorporateEventAIPort` → `AnthropicCorporateEventGateway`, `OpenAICorporateEventGateway`, `DeepSeekCorporateEventGateway`, `NoopCorporateEventGateway`.
+- Apply the same pattern when adding AI or ML-backed planning engines.
+
+### Domain (`domain/`)
+
+- No Spring annotations except `@Entity`, `@MappedSuperclass`, `@Embeddable`.
+- No imports from `application/`, `infrastructure/`, or `interfaces/`.
+
+---
+
+## Memory & State
+
+- Always consult `.ai/memory/patterns.md`, `.ai/memory/decisions.md`, `.ai/memory/known-issues.md` before starting work.
+- Update `.ai/state/` after every meaningful work chunk.
+- Memory and state files must not reference `depricated/` as implementation
+  guidance. Supersede stale decisions instead of carrying conflicting strategy
+  forward.

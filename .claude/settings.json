@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(JAVA_HOME=/home/i19n/.jdks/temurin-21.0.11 ./gradlew compileJava *)",
+      "Bash(JAVA_HOME=/opt/intellij/jbr ./gradlew compileJava *)",
+      "Bash(./gradlew compileJava *)",
+      "Bash(pnpm --filter * tsc *)",
+      "Bash(pnpm --filter * exec tsc *)",
+      "Bash(node_modules/.bin/tsc *)",
+      "Bash(npx tsc *)",
+      "Bash(PGPASSWORD=eventorch_dev psql *)",
+      "Bash(pnpm run typecheck *)",
+      "Bash(pnpm run test *)",
+      "Bash(pnpm vitest *)"
+    ]
+  }
+}

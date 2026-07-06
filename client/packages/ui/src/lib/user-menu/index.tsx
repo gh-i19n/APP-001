@@ -1,127 +1,132 @@
-'use client';
+"use client";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@workspace/ui/components/dropdown-menu';
-import { cn } from '../utils';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@workspace/ui/components/avatar';
-import { Icon } from '@workspace/ui/lib/icons/icon';
-import { ModeToggle } from '@workspace/ui/components/core/layout/ThemeToggle/theme-toggle';
+} from "@eventorch/ui/components/dropdown-menu";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { useTheme } from "next-themes";
+import { cn } from "../utils";
 
-export interface UserMenuProperties {
-  userName: string;
-  userEmail?: string;
-  userAvatar?: string;
-  userRole?: string;
-  onProfileClick?: () => void;
-  onSettingsClick?: () => void;
-  onLogout?: () => void;
-  className?: string;
+export interface UserMenuLink {
+  readonly label: string;
+  readonly href: string;
+  readonly icon?: AnyIconName;
 }
 
-export function UserMenu({
-  userName,
-  userEmail,
-  userAvatar,
-  userRole,
-  onProfileClick,
-  onSettingsClick,
-  onLogout,
-  className,
-}: UserMenuProperties) {
-  const initials = userName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
+export interface UserMenuProperties {
+  /** Full name shown in the menu and used to derive initials. */
+  readonly name: string;
+  /** Optional email shown under the name. */
+  readonly email?: string;
+  /** Pre-computed initials. Derived from `name` when omitted. */
+  readonly initials?: string;
+  /** Invoked when the user selects "Log out". */
+  readonly onLogout: () => void;
+  /** Optional navigation links rendered above the log-out action. */
+  readonly links?: readonly UserMenuLink[];
+  /** Extra classes merged onto the avatar trigger button. */
+  readonly className?: string;
+  /** Show a theme toggle item in the dropdown. */
+  readonly showThemeToggle?: boolean;
+}
 
+function deriveInitials(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part[0] ?? "")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+/**
+ * Editorial top-bar avatar/profile menu: an initials avatar that opens a
+ * dropdown showing the signed-in user and a log-out action. Presentational —
+ * the host wires session data and the logout handler via props.
+ */
+export function UserMenu({
+  name,
+  email,
+  initials,
+  onLogout,
+  links,
+  className,
+  showThemeToggle = false,
+}: UserMenuProperties) {
+  const { resolvedTheme, setTheme } = useTheme();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        data-testid="user-menu-trigger"
-        className={cn(
-          ' flex items-center gap-2 rounded-lg px-2 py-1.5 ' +
-            'transition-colors focus:outline-none',
-          className
-        )}
-      >
-        <Avatar className="size-8">
-          <AvatarImage src={userAvatar} alt={userName} />
-          <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
-        <div className="hidden flex-col items-start text-left md:flex">
-          <span className="text-sm leading-none font-medium">{userName}</span>
-          {userEmail && (
-            <p className="text-muted-foreground text-[10px] font-normal">
-              {userEmail}
-            </p>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-label="User menu"
+          className={cn(
+            "grid size-8 place-items-center rounded-full border border-rule bg-accent-tint text-xs font-semibold text-accent-ink shadow-sm transition-[background,border-color] duration-160 hover:border-accent/30 hover:bg-accent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+            className,
           )}
-        </div>
-        <Icon
-          name={`ArrowDown2`}
-          className="size-4 transition-transform text-primary/75 duration-200 group-data-[state=open]:rotate-180"
-        />
+          title={name}
+          type="button"
+        >
+          {initials ?? deriveInitials(name)}
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        sideOffset={14}
-        align="end"
-        className="min-w-56 shadow-none"
-      >
-        <DropdownMenuLabel className={`flex items-center justify-between`}>
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium">{userName}</p>
-            {userRole && (
-              <span className="text-gray mt-1 text-[11px] capitalize">
-                {userRole}
-              </span>
-            )}
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs font-medium text-ink">{name}</span>
+            {email ? (
+              <span className="text-xs text-ink-4 font-normal">{email}</span>
+            ) : null}
           </div>
-          <ModeToggle />
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={onProfileClick} className="cursor-pointer">
-            <Icon name={`User`} className="mr-2 size-4" variant={`Outline`} />
-            <span>My Profile</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={onSettingsClick}
-            className="cursor-pointer"
-          >
-            <Icon
-              name={`Setting2`}
-              variant={`Outline`}
-              className="mr-2 size-4"
-            />
-            <span>Account Settings</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        {links && links.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {links.map((link) => (
+              <DropdownMenuItem
+                key={link.href}
+                asChild
+                className="min-h-10 rounded-md px-3"
+              >
+                <a href={link.href} className="cursor-pointer">
+                  {link.icon ? <Icon name={link.icon} size={15} /> : null}
+                  <span>{link.label}</span>
+                </a>
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
+        {showThemeToggle ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="min-h-10 cursor-pointer rounded-md px-3"
+              onSelect={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+            >
+              <Icon
+                name={resolvedTheme === "dark" ? "Sun" : "Moon"}
+                size={15}
+              />
+              <span>
+                {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+              </span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={onLogout}
-          className="text-destructive focus:text-destructive cursor-pointer"
-          variant="destructive"
-          data-testid="logout-button"
+          className="min-h-10 cursor-pointer rounded-md px-3 text-risk"
+          onSelect={() => onLogout()}
         >
-          <Icon
-            name={`LogoutCurve`}
-            variant={`Outline`}
-            className="mr-2 size-4"
-          />
-          <span>Logout</span>
+          <Icon name="LogoutCurve" size={15} />
+          <span>Log out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -9,5 +9,4 @@ class EventorchApplicationTests {
     @Test
     void contextLoads() {
     }
-
 }

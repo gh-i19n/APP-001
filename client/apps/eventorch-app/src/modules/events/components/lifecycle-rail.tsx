@@ -1,3 +1,4 @@
+import { Progress } from '@eventorch/ui/components/progress';
 import type { EventStatus } from '../types/orchestration';
 
 const lifecycleStages = [
@@ -8,8 +9,13 @@ const lifecycleStages = [
 
 export function LifecycleRail({
   activeStatus,
+  planningProgress,
 }: {
   readonly activeStatus: EventStatus;
+  readonly planningProgress?: {
+    readonly score: number;
+    readonly status: string;
+  };
 }) {
   return (
     <section
@@ -18,10 +24,11 @@ export function LifecycleRail({
     >
       {lifecycleStages.map(([status, label, detail], index) => {
         const active = status === activeStatus;
+        const showPlanningProgress = status === 'PLANNING' && planningProgress;
 
         return (
           <div
-            className="flex items-center gap-3 border-border px-4 py-3 sm:border-r sm:px-6 lg:px-8"
+            className="flex min-w-0 items-center gap-3 border-border px-4 py-3 sm:border-r sm:px-6 lg:px-8"
             key={label}
           >
             <span
@@ -34,9 +41,23 @@ export function LifecycleRail({
             >
               {index + 1}
             </span>
-            <div>
-              <p className="text-sm font-semibold">{label}</p>
-              <p className="text-xs text-muted-foreground">{detail}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold">{label}</p>
+                {showPlanningProgress ? (
+                  <span className="text-sm font-semibold text-foreground">
+                    {planningProgress.score}%
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {showPlanningProgress
+                  ? planningProgress.status.replaceAll('_', ' ')
+                  : detail}
+              </p>
+              {showPlanningProgress ? (
+                <Progress className="mt-2 h-1.5" value={planningProgress.score} />
+              ) : null}
             </div>
           </div>
         );

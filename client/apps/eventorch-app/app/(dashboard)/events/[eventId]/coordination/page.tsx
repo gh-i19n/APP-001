@@ -1,5 +1,10 @@
-import { CoordinationView } from '@/modules/events';
+import { redirect } from "next/navigation";
 
-export default function EventCoordinationPage() {
-  return <CoordinationView />;
+export default async function EventWarRoomPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/delivery/services`);
 }

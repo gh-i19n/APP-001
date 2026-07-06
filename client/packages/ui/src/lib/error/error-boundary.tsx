@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, ErrorInfo, ReactNode } from "react";
 
 interface Properties {
   children: ReactNode;
@@ -22,7 +22,7 @@ class ErrorBoundary extends Component<Properties, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Error caught by Error Boundary:', error, errorInfo);
+    console.error("Error caught by Error Boundary:", error, errorInfo);
   }
 
   handleRetry = () => {
@@ -32,7 +32,7 @@ class ErrorBoundary extends Component<Properties, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg bg-gray-100 p-6 shadow-md">
+        <div className="flex min-h-72 flex-col items-center justify-center rounded-lg bg-gray-100 p-6 shadow-md">
           <h2 className="text-xl font-semibold text-red-600">
             Something went wrong.
           </h2>

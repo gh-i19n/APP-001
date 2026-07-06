@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.event.interfaces;
+package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +50,30 @@ class EventControllerIntegrationTest {
             .subject(TEST_USER_ID.toString())
             .claim("organization_id", TEST_ORG_ID.toString())
             .claim("email", TEST_EMAIL));
+    }
+
+    private String registerAndReturnAccessToken() throws Exception {
+        String email = "events-token-%s@example.com".formatted(UUID.randomUUID());
+        String body = """
+            {
+                "email": "%s",
+                "password": "password123",
+                "firstName": "Events",
+                "lastName": "Token",
+                "organizationName": "Events Token Org"
+            }
+            """.formatted(email);
+
+        String response = mockMvc.perform(post("/api/v1/authentication/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.accessToken", notNullValue()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        return response.replaceAll(".*\"accessToken\":\"([^\"]+)\".*", "$1");
     }
 
     @Nested
@@ -139,7 +163,7 @@ class EventControllerIntegrationTest {
         @DisplayName("returns paginated list of events")
         void shouldListEvents() throws Exception {
             createEvent("Alpha Event", "CONFERENCE");
-            createEvent("Beta Event", "WEDDING");
+            createEvent("Beta Event", "CORPORATE_EVENT");
 
             mockMvc.perform(get("/api/v1/events")
                     .with(validJwt())
@@ -150,6 +174,20 @@ class EventControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.content", notNullValue()))
                 .andExpect(jsonPath("$.data.page").value(0))
                 .andExpect(jsonPath("$.data.size").value(10));
+        }
+
+        @Test
+        @DisplayName("accepts access token issued by registration")
+        void shouldListEventsWithIssuedAccessToken() throws Exception {
+            String accessToken = registerAndReturnAccessToken();
+
+            mockMvc.perform(get("/api/v1/events")
+                    .header("Authorization", "Bearer " + accessToken)
+                    .param("page", "0")
+                    .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.data.content", notNullValue()));
         }
 
         @Test
@@ -228,6 +266,7 @@ class EventControllerIntegrationTest {
         @DisplayName("updates event fields")
         void shouldUpdateEvent() throws Exception {
             String eventId = createEvent("Original Name", "CORPORATE_EVENT");
+            String originalSlug = "original-name-" + eventId.replace("-", "").substring(0, 6);
 
             String updateBody = """
                 {
@@ -242,7 +281,14 @@ class EventControllerIntegrationTest {
                     .content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("Updated Name"))
+                .andExpect(jsonPath("$.data.slug").value(org.hamcrest.Matchers.startsWith("updated-name-")))
                 .andExpect(jsonPath("$.data.venueName").value("New Venue"));
+
+            mockMvc.perform(get("/api/v1/events/" + originalSlug)
+                    .with(validJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Updated Name"))
+                .andExpect(jsonPath("$.data.slug").value(org.hamcrest.Matchers.startsWith("updated-name-")));
         }
 
         @Test

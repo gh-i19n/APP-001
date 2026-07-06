@@ -2,21 +2,18 @@ package org.i19n.eventorch.shared.error;
 
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.event.application.exception.BlueprintReviewItemNotFoundException;
-import org.i19n.eventorch.modules.event.application.exception.CircularDependencyException;
-import org.i19n.eventorch.modules.event.application.exception.DependencyNotFoundException;
-import org.i19n.eventorch.modules.event.application.exception.DuplicateDependencyException;
-import org.i19n.eventorch.modules.event.application.exception.EventNotFoundException;
-import org.i19n.eventorch.modules.event.application.exception.ServiceConfirmationNotReadyException;
-import org.i19n.eventorch.modules.event.application.exception.ServiceNotFoundException;
-import org.i19n.eventorch.modules.event.domain.exception.CannotAcceptWithoutProviderException;
-import org.i19n.eventorch.modules.event.domain.exception.InvalidScheduleException;
-import org.i19n.eventorch.modules.event.domain.exception.InvalidTransitionException;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
+import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
+import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
+import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException;
+import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvalidInvitationTransitionException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyRespondedException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
-import org.i19n.eventorch.modules.organization.application.DuplicateEmailException;
-import org.i19n.eventorch.modules.provider.application.ProviderNotFoundException;
+import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
+import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,22 +23,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
-
-    @ExceptionHandler(InvariantViolationException.class)
-    public ResponseEntity<ErrorResponse> handleInvariantViolation(InvariantViolationException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), List.of(
-            ErrorResponse.ErrorDetail.builder()
-                                     .code("INVARIANT_VIOLATION")
-                                     .invariant(exception.getInvariant())
-                                     .detail(exception.getMessage())
-                                     .path(exception.getPath() != null ? exception.getPath() : "")
-                                     .build()
-                                                                                     ));
-    }
 
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateEmail(DuplicateEmailException exception) {
@@ -98,43 +84,18 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
     }
 
-    @ExceptionHandler(ServiceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleServiceNotFound(ServiceNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(ServiceConfirmationNotReadyException.class)
-    public ResponseEntity<ErrorResponse> handleServiceConfirmationNotReady(
-        ServiceConfirmationNotReadyException exception
+    @ExceptionHandler(PlanNotReadyForApprovalException.class)
+    public ResponseEntity<ErrorResponse> handlePlanNotReadyForApproval(
+        PlanNotReadyForApprovalException exception
     ) {
-        List<ErrorResponse.ErrorDetail> details = exception.getRequirements().stream()
-            .map(requirement -> ErrorResponse.ErrorDetail.builder()
-                .code("SERVICE_CONFIRMATION_REQUIREMENT")
-                .detail(requirement)
-                .path("service:" + exception.getServiceId())
+        List<ErrorResponse.ErrorDetail> details = exception.getIncompleteItems().stream()
+            .map(label -> ErrorResponse.ErrorDetail.builder()
+                .code("PLAN_NOT_READY")
+                .detail(label)
+                .path("plan")
                 .build())
             .toList();
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);
-    }
-
-    @ExceptionHandler(BlueprintReviewItemNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBlueprintReviewItemNotFound(BlueprintReviewItemNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(DependencyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleDependencyNotFound(DependencyNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(DuplicateDependencyException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateDependency(DuplicateDependencyException exception) {
-        return error(HttpStatus.CONFLICT, exception.getMessage(), null);
-    }
-
-    @ExceptionHandler(CircularDependencyException.class)
-    public ResponseEntity<ErrorResponse> handleCircularDependency(CircularDependencyException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
     }
 
     @ExceptionHandler(InvitationNotFoundException.class)
@@ -152,9 +113,39 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
     }
 
-    @ExceptionHandler(CannotAcceptWithoutProviderException.class)
-    public ResponseEntity<ErrorResponse> handleCannotAcceptWithoutProvider(CannotAcceptWithoutProviderException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    @ExceptionHandler(BriefFileExtractionService.UnsupportedBriefFileException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedBriefFile(
+        BriefFileExtractionService.UnsupportedBriefFileException exception
+    ) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NoSuchElementException exception) {
+        return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(ReviewEmailDeliveryException.class)
+    public ResponseEntity<ErrorResponse> handleReviewEmailDelivery(
+        ReviewEmailDeliveryException exception
+    ) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException exception) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+        log.error("Data integrity violation", exception);
+        return error(HttpStatus.CONFLICT, "This record conflicts with existing data. Check for duplicates.", null);
     }
 
     @ExceptionHandler(RuntimeException.class)

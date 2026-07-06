@@ -3,6 +3,9 @@ export interface AuthenticatedUser {
   email: string;
   firstName: string;
   lastName: string;
+  role: string;
+  onboardingCompleted: boolean;
+  userType: string | null;
 }
 
 export interface AuthenticationResponse {
@@ -26,7 +29,7 @@ export interface RegisterOrganizationPayload {
 }
 
 export interface ApiResponse<T> {
-  status: 'success' | 'error';
+  status: "success" | "error";
   message?: string;
   data?: T;
   errors?: unknown[];
@@ -46,6 +49,7 @@ export interface SetSessionBody {
     fullName: string;
     email: string;
     role: { id: string; name: string };
+    onboardingCompleted: boolean;
   };
   tokens: {
     accessToken: string;

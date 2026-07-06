@@ -1,1 +1,1 @@
-npx --no -- commitlint --edit ${1}
+client/node_modules/.bin/commitlint --edit "$1" --config client/commitlint.config.js

@@ -1,31 +1,31 @@
-'use client';
+"use client";
 
-import { cn } from '../utils';
-import { Input } from '@eventorch/ui/components/input';
-import { Label } from '@eventorch/ui/components/label';
-import { Textarea } from '@eventorch/ui/components/textarea';
+import { cn } from "../utils";
+import { Input } from "@eventorch/ui/components/input";
+import { Label } from "@eventorch/ui/components/label";
+import { Textarea } from "@eventorch/ui/components/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@eventorch/ui/components/select';
-import { Icon } from '../utils/icons/icon';
-import { useState, type ReactNode } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
-import Link from 'next/link';
-import { DatePicker } from './date-picker';
+} from "@eventorch/ui/components/select";
+import { Icon } from "../utils/icons/icon";
+import { useState, type ReactNode } from "react";
+import { Controller, useFormContext } from "react-hook-form";
+import Link from "next/link";
+import { DatePicker } from "./date-picker";
 
 type FieldType =
-  | 'text'
-  | 'textarea'
-  | 'select'
-  | 'number'
-  | 'password'
-  | 'email'
-  | 'date'
-  | 'tel';
+  | "text"
+  | "textarea"
+  | "select"
+  | "number"
+  | "password"
+  | "email"
+  | "date"
+  | "tel";
 
 interface Option {
   value: string;
@@ -56,14 +56,14 @@ interface FormFieldProps {
 export function FormField({
   label,
   name,
-  type = 'text',
+  type = "text",
   placeholder,
   required = false,
   hideRequiredIndicator = false,
   disabled = false,
   readOnly = false,
   options = [],
-  className = '',
+  className = "",
   containerClassName,
   leftAddon,
   rightAddon,
@@ -79,19 +79,15 @@ export function FormField({
   const error = errors[name];
   const [showPassword, setShowPassword] = useState(false);
 
-  const inputBase = cn(
-    'flex h-12! w-full rounded-md border-none bg-background px-3 py-2',
-    'text-sm! placeholder:text-muted-foreground placeholder:text-sm',
-    'focus:ring-2 focus:ring-ring',
-    'disabled:cursor-not-allowed disabled:opacity-50 transition-colors',
-    error && 'border-destructive'
-  );
+  const errorCls = error
+    ? "border-destructive"
+    : "placeholder:text-xs! text-xs!";
 
   return (
-    <div className={cn('space-y-2', className)}>
+    <div className={cn("space-y-2", className)}>
       {label && (
         <div>
-          <Label htmlFor={name} className="text-sm font-medium">
+          <Label htmlFor={name}>
             {label}
             {required && !hideRequiredIndicator && (
               <span className="text-destructive ml-0.5">*</span>
@@ -109,7 +105,7 @@ export function FormField({
         render={({ field }) => {
           const shared = {
             id: name,
-            'data-testid': name,
+            "data-testid": name,
             placeholder,
             disabled,
             readOnly,
@@ -117,18 +113,18 @@ export function FormField({
 
           const fieldContent = (() => {
             switch (type) {
-              case 'textarea':
+              case "textarea":
                 return (
                   <Textarea
                     {...field}
                     {...shared}
-                    className={cn(inputBase, 'min-h-20 resize-y')}
+                    className={cn("min-h-20 resize-y", errorCls)}
                   />
                 );
 
-              case 'select': {
-                const val = field.value == null ? '' : String(field.value);
-                const key = `${options.map((o) => o.value).join('|')}::${val}`;
+              case "select": {
+                const val = field.value == null ? "" : String(field.value);
+                const key = `${options.map((o) => o.value).join("|")}::${val}`;
                 return (
                   <Select
                     key={key}
@@ -139,9 +135,9 @@ export function FormField({
                     <SelectTrigger
                       data-testid={name}
                       className={cn(
-                        inputBase,
-                        "w-full transition-colors hover:bg-accent/50",
+                        "w-full",
                         readOnly && "pointer-events-none opacity-100",
+                        errorCls,
                       )}
                     >
                       <SelectValue
@@ -159,14 +155,14 @@ export function FormField({
                 );
               }
 
-              case 'number':
+              case "number":
                 return (
                   <Input
                     {...field}
                     {...shared}
                     type="number"
-                    className={inputBase}
-                    value={field.value ?? ''}
+                    className={errorCls}
+                    value={field.value ?? ""}
                     onChange={(e) => {
                       const v = e.target.valueAsNumber;
                       field.onChange(Number.isNaN(v) ? undefined : v);
@@ -174,15 +170,15 @@ export function FormField({
                   />
                 );
 
-              case 'password':
+              case "password":
                 return (
                   <section className="relative w-full">
                     <div className="relative">
                       <Input
                         {...field}
                         {...shared}
-                        type={showPassword ? 'text' : 'password'}
-                        className={cn(inputBase, 'pr-10')}
+                        type={showPassword ? "text" : "password"}
+                        className={cn("pr-10", errorCls)}
                         onChange={(e) => {
                           field.onChange(e.target.value);
                           onChange?.(e);
@@ -193,11 +189,11 @@ export function FormField({
                         onClick={() => setShowPassword((p) => !p)}
                         className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         aria-label={
-                          showPassword ? 'Hide password' : 'Show password'
+                          showPassword ? "Hide password" : "Show password"
                         }
                       >
                         <Icon
-                          name={showPassword ? 'EyeOff' : 'Eye'}
+                          name={showPassword ? "EyeOff" : "Eye"}
                           size={18}
                         />
                       </button>
@@ -216,23 +212,24 @@ export function FormField({
                   </section>
                 );
 
-              case 'date':
+              case "date":
                 return (
                   <DatePicker
                     value={field.value as string | undefined}
                     onChange={field.onChange}
                     placeholder={placeholder}
                     disabled={disabled}
+                    className={errorCls}
                   />
                 );
 
-              case 'tel':
+              case "tel":
                 return (
                   <Input
                     {...field}
                     {...shared}
                     type="tel"
-                    className={inputBase}
+                    className={errorCls}
                   />
                 );
 
@@ -242,7 +239,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type={type}
-                    className={inputBase}
+                    className={errorCls}
                   />
                 );
             }
@@ -250,7 +247,7 @@ export function FormField({
 
           return (
             <div
-              className={cn('flex items-center gap-2', containerClassName)}
+              className={cn("flex items-center gap-2", containerClassName)}
               {...rest}
             >
               {leftAddon && (

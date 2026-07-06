@@ -1,7 +1,10 @@
-'use client';
+import { redirect } from "next/navigation";
 
-import { GraphView } from '@/modules/events/_views/planning/graph-view';
-
-export default function GraphTimingPage() {
-  return <GraphView mode="timing" />;
+export default async function PlanningGraphPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/plan/dependencies/fullscreen`);
 }

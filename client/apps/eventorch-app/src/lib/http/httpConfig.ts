@@ -2,38 +2,47 @@ import axios, {
   AxiosError,
   type AxiosResponse,
   type InternalAxiosRequestConfig,
-} from 'axios';
+} from "axios";
 
-import { tokenManager } from './token-manager';
+import { tokenManager } from "./token-manager";
+import { bffClient } from "./bff-client";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+const AUTHENTICATION_ENDPOINT_PREFIX = "/api/v1/authentication/";
 
 const http = axios.create({
   baseURL: BASE_URL,
-  timeoutErrorMessage: 'Waiting for too long...Aborted!',
-  headers: { 'Content-Type': 'application/json' },
+  timeoutErrorMessage: "Waiting for too long...Aborted!",
+  headers: { "Content-Type": "application/json" },
 });
 
 const redirectToLogin = () => {
-  if (typeof window === 'undefined') return;
-  if (window.location.pathname !== '/login') {
-    window.location.replace('/login');
+  if (typeof window === "undefined") return;
+  if (window.location.pathname !== "/login") {
+    window.location.replace("/login");
   }
+};
+
+const isAuthenticationEndpoint = (url?: string): boolean => {
+  if (!url) return false;
+  return url.startsWith(AUTHENTICATION_ENDPOINT_PREFIX);
 };
 
 http.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const accessToken = await tokenManager.getAccessToken();
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
+    if (!isAuthenticationEndpoint(config.url)) {
+      const accessToken = await tokenManager.getAccessToken();
+      if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`;
+      }
     }
     // Let the browser set Content-Type (with boundary) for multipart requests
     if (config.data instanceof FormData) {
-      config.headers.delete('Content-Type');
+      config.headers.delete("Content-Type");
     }
     return config;
   },
-  (error: AxiosError) => Promise.reject(error)
+  (error: AxiosError) => Promise.reject(error),
 );
 
 /**
@@ -59,12 +68,12 @@ http.interceptors.response.use(
 
       // Refresh failed — clear server-side cookies then navigate to login
       tokenManager.invalidate();
-      await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+      bffClient.deleteQuiet("auth/session");
       redirectToLogin();
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default http;

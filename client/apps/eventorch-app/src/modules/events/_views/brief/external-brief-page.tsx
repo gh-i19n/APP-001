@@ -1,0 +1,315 @@
+"use client";
+
+import { Button } from "@eventorch/ui/components/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChangeEvent, useState } from "react";
+import {
+  useExtractBriefFileMutation,
+  useSubmitBriefMutation,
+} from "../../hooks/use-corporate-plan";
+import {
+  useCreateEventMutation,
+  useDeleteEventMutation,
+} from "../../hooks/use-planner-event";
+
+type IntakePhase =
+  | "idle"
+  | "reading"
+  | "creating-event"
+  | "analyzing"
+  | "generating";
+
+const steps: ReadonlyArray<{
+  readonly phase: IntakePhase;
+  readonly label: string;
+}> = [
+  { phase: "creating-event", label: "Create event shell" },
+  { phase: "analyzing", label: "Analyse brief" },
+  { phase: "generating", label: "Draft understanding of the brief" },
+];
+
+function phaseIndex(phase: IntakePhase) {
+  return steps.findIndex((step) => step.phase === phase);
+}
+
+export function ExternalBriefPage() {
+  const router = useRouter();
+  const createEvent = useCreateEventMutation();
+  const deleteEvent = useDeleteEventMutation();
+  const submitBrief = useSubmitBriefMutation();
+  const extractBriefFile = useExtractBriefFileMutation();
+  const [brief, setBrief] = useState("");
+  const [uploadedFile, setUploadedFile] = useState<{
+    readonly name: string;
+    readonly content: string;
+  } | null>(null);
+  const [phase, setPhase] = useState<IntakePhase>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const isBusy = phase !== "idle";
+  const combinedBrief = uploadedFile
+    ? brief.trim()
+      ? `${uploadedFile.content}\n\n${brief}`
+      : uploadedFile.content
+    : brief;
+
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setError(null);
+    setPhase("reading");
+    try {
+      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+      if (extension === "txt") {
+        setUploadedFile({ name: file.name, content: await file.text() });
+      } else {
+        const extracted = await extractBriefFile.mutateAsync(file);
+        setUploadedFile({ name: file.name, content: extracted.text });
+      }
+    } catch (fileError) {
+      setError(
+        fileError instanceof Error
+          ? fileError.message
+          : "Could not read the uploaded brief.",
+      );
+    } finally {
+      setPhase("idle");
+    }
+  };
+
+  const generate = async () => {
+    if (!combinedBrief.trim() || isBusy) return;
+
+    setError(null);
+    let createdEventId: string | null = null;
+    try {
+      setPhase("creating-event");
+      const event = await createEvent.mutateAsync({
+        name: "Planning brief intake",
+        eventType: "CORPORATE_EVENT",
+      });
+      createdEventId = event.id;
+
+      setPhase("analyzing");
+      const ingestion = await submitBrief.mutateAsync({
+        eventId: event.id,
+        rawText: combinedBrief.trim(),
+        source: uploadedFile ? "UPLOADED" : "PASTED",
+      });
+
+      setPhase("generating");
+      router.push(`/events/${ingestion.eventSlug}/overview`);
+    } catch (generationError) {
+      if (createdEventId)
+        await deleteEvent.mutateAsync(createdEventId).catch(() => {});
+      setError(
+        generationError instanceof Error
+          ? generationError.message
+          : "Failed to create the understanding of the brief.",
+      );
+      setPhase("idle");
+    }
+  };
+
+  return (
+    <main className="min-h-dvh bg-paper p-4 sm:p-6">
+      <div className="mx-auto grid min-h-dvh max-w-6xl gap-8">
+        <header className="flex items-center justify-between">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
+              e
+            </span>
+            <span className="font-serif text-lg italic font-medium tracking-tight text-ink">
+              Event
+              <span className="text-accent not-italic font-normal">orch</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/login">Sign in</Link>
+            </Button>
+            <Button asChild size="sm" variant="primary">
+              <Link href="/events">Open workspace</Link>
+            </Button>
+          </div>
+        </header>
+
+        <section className="grid items-center gap-10 lg:grid-cols-2">
+          <div>
+            <div className="text-accent text-xs font-semibold uppercase tracking-widest mb-3.5">
+              Professional brief intake
+            </div>
+            <h1 className="m-0 text-balance font-serif text-5xl font-normal leading-none tracking-tight text-ink sm:text-6xl lg:text-7xl">
+              Turn the event brief into a{" "}
+              <em className="text-accent italic">
+                shared understanding of the brief
+              </em>
+              .
+            </h1>
+            <p className="mt-6 max-w-xl text-xl leading-normal text-ink-3">
+              Upload or paste the client brief. Eventorch creates the event,
+              extracts planning facts, classifies the event, normalizes the
+              brief, and opens a reviewable Understanding of the Brief.
+            </p>
+            <div className="grid grid-cols-3 gap-4 py-5 border-t border-b border-rule mt-9">
+              <span>
+                <span className="block text-2xl leading-none text-ink">01</span>
+                <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
+                  Capture
+                </span>
+              </span>
+              <span>
+                <span className="block text-2xl leading-none text-ink">02</span>
+                <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
+                  Extract
+                </span>
+              </span>
+              <span>
+                <span className="block text-2xl leading-none text-ink">03</span>
+                <span className="block text-xs uppercase tracking-widest text-ink-4 mt-1.5">
+                  Understand
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+            {isBusy ? (
+              <div className="grid place-items-center min-h-96 p-10 text-center">
+                <div className="grid place-items-center w-10 h-10 rounded-lg bg-accent-tint text-accent">
+                  <Icon name="LucideSparkles" size={22} />
+                </div>
+                <h2 className="mb-1.5 mt-5 font-serif text-3xl font-medium text-ink">
+                  {phase === "reading"
+                    ? "Reading brief"
+                    : "Drafting understanding of the brief"}
+                </h2>
+                <p className="text-ink-4 text-sm m-0">
+                  Eventorch is organising the submitted brief into a reviewable
+                  professional document.
+                </p>
+                <div className="grid gap-2.5 mt-6 max-w-96 w-full">
+                  {steps.map((step, index) => {
+                    const currentIndex = phaseIndex(phase);
+                    let stepClass =
+                      "flex items-center gap-2.5 text-xs text-ink-5 text-left";
+                    let dotClass =
+                      "flex-shrink-0 w-4 h-4 rounded-full border-2 border-rule-2 grid place-items-center";
+                    if (index < currentIndex) {
+                      stepClass =
+                        "flex items-center gap-2.5 text-xs text-ink-2 text-left";
+                      dotClass =
+                        "flex-shrink-0 w-4 h-4 rounded-full bg-ok border-ok text-paper grid place-items-center";
+                    } else if (index === currentIndex) {
+                      stepClass =
+                        "flex items-center gap-2.5 text-xs text-ink text-left";
+                      dotClass =
+                        "flex-shrink-0 w-4 h-4 rounded-full border-2 border-accent grid place-items-center";
+                    }
+
+                    return (
+                      <div className={stepClass} key={step.phase}>
+                        <span className={dotClass}>
+                          {index < currentIndex ? (
+                            <span className="text-xs leading-tight">✓</span>
+                          ) : index === currentIndex ? (
+                            <span className="w-1.5 h-1.5 rounded-full bg-accent mt-1" />
+                          ) : null}
+                        </span>
+                        <span>{step.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="p-6 border-b border-rule">
+                  <div className="grid place-items-center w-10 h-10 rounded-lg bg-accent-tint text-accent">
+                    <Icon name="Upload" size={22} />
+                  </div>
+                  <h2 className="font-serif text-2xl font-medium text-ink mt-2.5 mb-2">
+                    Upload the brief
+                  </h2>
+                  <p className="text-ink-4 text-sm leading-normal m-0">
+                    Use a document or paste the brief text. The next screen is
+                    the generated Understanding of the Brief for the real event
+                    record.
+                  </p>
+                </div>
+                <div className="grid gap-4 p-6">
+                  <label
+                    className="grid place-items-center min-h-40 p-5 rounded-lg bg-paper border border-dashed border-rule-2 text-center cursor-pointer"
+                    htmlFor="brief-file-input"
+                  >
+                    <Icon name="UploadCloud" size={26} />
+                    <strong className="block text-lg font-medium text-ink mt-3">
+                      Choose a brief document
+                    </strong>
+                    <span className="block text-ink-4 text-xs mt-1.5">
+                      PDF, PowerPoint, Word, or plain text files.
+                    </span>
+                  </label>
+                  <input
+                    accept=".pdf,.txt,.doc,.docx,.ppt,.pptx"
+                    className="hidden"
+                    id="brief-file-input"
+                    onChange={handleFile}
+                    type="file"
+                  />
+                  {uploadedFile ? (
+                    <div className="inline-flex min-w-0 items-center gap-1.5 rounded-md border border-transparent bg-accent-tint px-2 py-1 text-xs text-accent-ink">
+                      <Icon name="FileText" size={13} />
+                      <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+                        {uploadedFile.name}
+                      </span>
+                      <Button
+                        aria-label="Remove uploaded brief"
+                        className="h-6 text-accent-ink hover:text-risk"
+                        onClick={() => setUploadedFile(null)}
+                        size="icon"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Icon name="X" size={12} />
+                      </Button>
+                    </div>
+                  ) : null}
+                  <textarea
+                    className="w-full min-h-40 p-3.5 rounded-lg bg-paper border border-rule text-ink resize-y placeholder:text-ink-5"
+                    onChange={(event) => setBrief(event.target.value)}
+                    placeholder="Paste the professional event brief here..."
+                    value={brief}
+                  />
+                  {error ? (
+                    <p className="rounded-md border border-risk/20 bg-risk-tint px-3 py-2.5 text-xs text-risk">
+                      {error}
+                    </p>
+                  ) : null}
+                  <div className="flex items-center justify-between gap-2.5">
+                    <span className="text-ink-4 text-xs">
+                      The submitted brief is stored on the event record.
+                    </span>
+                    <Button
+                      disabled={!combinedBrief.trim()}
+                      onClick={generate}
+                      size="sm"
+                      type="button"
+                      variant="primary"
+                    >
+                      Generate understanding of the brief
+                      <Icon name="ChevronRight" size={14} />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

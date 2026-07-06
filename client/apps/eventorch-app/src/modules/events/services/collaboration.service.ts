@@ -1,0 +1,152 @@
+import { HttpAdapter } from "@/lib/http/http-adapter";
+import type { ApiResponse } from "../types/orchestration";
+import type {
+  ActivityEntryDto,
+  UserNotificationDto,
+  WorkCommentDto,
+  WorkItemDto,
+  ServiceCoordinationWorkspaceDto,
+} from "../types/collaboration";
+
+function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
+  if (response?.status === "success" && response.data != null) {
+    return response.data;
+  }
+  throw new Error(response?.message ?? message);
+}
+
+export class CollaborationService {
+  constructor(private readonly http: HttpAdapter) {}
+
+  async getMyWork(eventId: string): Promise<readonly WorkItemDto[]> {
+    const response = await this.http.get<ApiResponse<readonly WorkItemDto[]>>(
+      `/api/v1/events/${eventId}/collaboration/my-work`,
+    );
+    return unwrap(response?.data, "Unable to load assigned work.");
+  }
+
+  async getComments(
+    eventId: string,
+    contextType: string,
+    contextId: string,
+  ): Promise<readonly WorkCommentDto[]> {
+    const response = await this.http.get<
+      ApiResponse<readonly WorkCommentDto[]>
+    >(
+      `/api/v1/events/${eventId}/collaboration/conversations/${contextType}/${contextId}/comments`,
+    );
+    return unwrap(response?.data, "Unable to load discussion.");
+  }
+
+  async addComment(
+    eventId: string,
+    contextType: string,
+    contextId: string,
+    body: string,
+  ): Promise<WorkCommentDto> {
+    const response = await this.http.post<ApiResponse<WorkCommentDto>>(
+      `/api/v1/events/${eventId}/collaboration/conversations/${contextType}/${contextId}/comments`,
+      { body },
+    );
+    return unwrap(response?.data, "Unable to post comment.");
+  }
+
+  async getActivity(eventId: string): Promise<readonly ActivityEntryDto[]> {
+    const response = await this.http.get<
+      ApiResponse<readonly ActivityEntryDto[]>
+    >(`/api/v1/events/${eventId}/collaboration/activity`);
+    return unwrap(response?.data, "Unable to load event activity.");
+  }
+
+  async getNotifications(
+    eventId: string,
+  ): Promise<readonly UserNotificationDto[]> {
+    const response = await this.http.get<
+      ApiResponse<readonly UserNotificationDto[]>
+    >(`/api/v1/events/${eventId}/collaboration/notifications`);
+    return unwrap(response?.data, "Unable to load notifications.");
+  }
+
+  async getServiceWorkspace(
+    eventId: string,
+    serviceId: string,
+  ): Promise<ServiceCoordinationWorkspaceDto> {
+    const response = await this.http.get<
+      ApiResponse<ServiceCoordinationWorkspaceDto>
+    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination`);
+    return unwrap(response?.data, "Unable to load service workspace.");
+  }
+
+  async assignServiceOwner(
+    eventId: string,
+    serviceId: string,
+    teamMemberId: string | null,
+  ): Promise<ServiceCoordinationWorkspaceDto> {
+    const response = await this.http.patch<
+      ApiResponse<ServiceCoordinationWorkspaceDto>
+    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination/owner`, {
+      teamMemberId,
+    });
+    return unwrap(response?.data, "Unable to assign service owner.");
+  }
+
+  async saveServiceBrief(
+    eventId: string,
+    serviceId: string,
+    briefJson: string,
+  ): Promise<ServiceCoordinationWorkspaceDto> {
+    const response = await this.http.patch<
+      ApiResponse<ServiceCoordinationWorkspaceDto>
+    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination/brief`, {
+      briefJson,
+    });
+    return unwrap(response?.data, "Unable to save service brief.");
+  }
+
+  async createServiceTask(
+    eventId: string,
+    serviceId: string,
+    payload: {
+      readonly title: string;
+      readonly description?: string | null;
+      readonly priority?: string | null;
+      readonly assignedTo?: string | null;
+      readonly dueDate?: string | null;
+    },
+  ): Promise<ServiceCoordinationWorkspaceDto> {
+    const response = await this.http.post<
+      ApiResponse<ServiceCoordinationWorkspaceDto>
+    >(
+      `/api/v1/events/${eventId}/services/${serviceId}/coordination/tasks`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to create service task.");
+  }
+
+  async updateServiceTask(
+    eventId: string,
+    serviceId: string,
+    taskId: string,
+    payload: {
+      readonly title?: string;
+      readonly description?: string | null;
+      readonly clearDescription?: boolean;
+      readonly status?: string;
+      readonly blockedReason?: string | null;
+      readonly clearBlockedReason?: boolean;
+      readonly priority?: string;
+      readonly assignedTo?: string | null;
+      readonly clearAssignedTo?: boolean;
+      readonly dueDate?: string | null;
+      readonly clearDueDate?: boolean;
+    },
+  ): Promise<ServiceCoordinationWorkspaceDto> {
+    const response = await this.http.patch<
+      ApiResponse<ServiceCoordinationWorkspaceDto>
+    >(
+      `/api/v1/events/${eventId}/services/${serviceId}/coordination/tasks/${taskId}`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to update service task.");
+  }
+}

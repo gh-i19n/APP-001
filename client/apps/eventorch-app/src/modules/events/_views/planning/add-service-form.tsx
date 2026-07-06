@@ -1,227 +1,178 @@
-"use client";
+'use client';
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, FormProvider, useForm } from "react-hook-form";
-import { Card, CardContent } from "@eventorch/ui/components/card";
-import { Field } from "@eventorch/ui/components/field";
-import { FormField } from "@eventorch/ui/lib/inputs";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { EventWorkspaceShell } from "../../components/event-workspace-shell";
-import { ProviderPicker } from "../../components/provider-picker";
-import { addServiceSchema, type AddServiceFormData } from "../../schemas";
-import {
-  AddServiceFormSchema,
-  getSortedFields,
-  resolveFieldType,
-  resolveFieldOptions,
-  isRequired,
-} from "../../form-schemas";
-import { useCreateServiceMutation } from "../../hooks/use-planning-services";
-import { eventTypeOptions } from "../../types/orchestration";
-import type { EventType, ServiceTiming } from "../../types/orchestration";
+import { Button } from '@eventorch/ui/components/button';
+import { FormField } from '@eventorch/ui/lib/inputs';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { FormProvider, useForm } from 'react-hook-form';
+import { z } from 'zod';
 
-const serviceTimingValues: readonly ServiceTiming[] = [
-  "PRE_EVENT",
-  "HYBRID",
-  "EVENT_DAY",
-  "POST_EVENT",
-];
+import type { Priority, WorkstreamOption } from './service-edit-form';
 
-function getInitialTiming(value: string | null): ServiceTiming {
-  if (serviceTimingValues.includes(value as ServiceTiming)) {
-    return value as ServiceTiming;
-  }
-  return "PRE_EVENT";
+const PRIORITY_OPTIONS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+const TIMING_OPTIONS = ['PRE_EVENT', 'EVENT_DAY', 'HYBRID', 'POST_EVENT'] as const;
+const CATEGORY_OPTIONS = [
+  { value: 'VENUE_AND_SPACE', label: 'Venue & Space' },
+  { value: 'PROGRAMME_AND_CONTENT', label: 'Programme & Content' },
+  { value: 'SPEAKER_MANAGEMENT', label: 'Speaker Management' },
+  { value: 'REGISTRATION_AND_DELEGATE_MANAGEMENT', label: 'Registration & Delegate Management' },
+  { value: 'CATERING_AND_HOSPITALITY', label: 'Catering & Hospitality' },
+  { value: 'ACCOMMODATION', label: 'Accommodation' },
+  { value: 'TRANSPORT_AND_LOGISTICS', label: 'Transport & Logistics' },
+  { value: 'AV_AND_PRODUCTION', label: 'AV & Production' },
+  { value: 'EVENT_TECHNOLOGY', label: 'Event Technology' },
+  { value: 'BRANDING_AND_SIGNAGE', label: 'Branding & Signage' },
+  { value: 'COMMUNICATIONS_AND_MARKETING', label: 'Communications & Marketing' },
+  { value: 'SECURITY_AND_ACCESS_CONTROL', label: 'Security & Access Control' },
+  { value: 'ACCESSIBILITY_AND_INCLUSION', label: 'Accessibility & Inclusion' },
+  { value: 'SUSTAINABILITY_AND_ESG', label: 'Sustainability & ESG' },
+  { value: 'LEGAL_COMPLIANCE_AND_INSURANCE', label: 'Legal, Compliance & Insurance' },
+  { value: 'AWARDS_AND_ENTERTAINMENT', label: 'Awards & Entertainment' },
+  { value: 'MEDIA_PHOTO_VIDEO', label: 'Media, Photo & Video' },
+  { value: 'FINANCE_AND_PROCUREMENT', label: 'Finance & Procurement' },
+  { value: 'GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT', label: 'Governance & Stakeholder Management' },
+  { value: 'OTHER', label: 'Other' },
+] as const;
+
+const addServiceSchema = z.object({
+  serviceName: z.string().min(1, 'Service name is required.'),
+  workstreamId: z.string(),
+  priority: z.enum(PRIORITY_OPTIONS),
+  category: z.string(),
+  timing: z.enum(TIMING_OPTIONS),
+  description: z.string().optional(),
+  ownerRole: z.string().optional(),
+});
+
+export type AddServiceFormValues = z.infer<typeof addServiceSchema>;
+
+export interface AddServiceSubmit {
+  readonly serviceName: string;
+  readonly workstreamId: string | null;
+  readonly priority: Priority;
+  readonly category: string;
+  readonly timing: string;
+  readonly description: string | null;
+  readonly ownerRole: string | null;
 }
 
-function deriveEventType(blueprintCategory: string): EventType {
-  for (const option of eventTypeOptions) {
-    if (blueprintCategory === option.label) return option.value;
-    if (blueprintCategory.toUpperCase().replace(/\s+/g, "_") === option.value)
-      return option.value;
-  }
-  return "OTHER";
+interface AddServiceFormProps {
+  readonly workstreams: readonly WorkstreamOption[];
+  readonly defaultWorkstreamId: string | null;
+  readonly saving: boolean;
+  readonly onSubmit: (values: AddServiceSubmit) => void;
+  readonly onCancel: () => void;
 }
 
-export function AddServiceFormView() {
-  const params = useParams<{ eventId: string }>();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const eventId = params.eventId;
-  const initialTiming = getInitialTiming(searchParams.get("timing"));
-  const createService = useCreateServiceMutation();
+const humanize = (value: string): string =>
+  value
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const form = useForm<AddServiceFormData>({
+export function AddServiceForm({
+  workstreams,
+  defaultWorkstreamId,
+  saving,
+  onSubmit,
+  onCancel,
+}: AddServiceFormProps) {
+  const methods = useForm<AddServiceFormValues>({
     resolver: zodResolver(addServiceSchema),
     defaultValues: {
-      name: "",
-      timing: initialTiming,
-      providerId: null,
-      provider: "",
-      budget: undefined,
-      scheduleStart: "",
-      scheduleEnd: "",
-      deliverables: "",
-      notes: "",
+      serviceName: '',
+      workstreamId: defaultWorkstreamId ?? workstreams[0]?.id ?? '',
+      priority: 'MEDIUM',
+      category: 'OTHER',
+      timing: 'PRE_EVENT',
+      description: '',
+      ownerRole: '',
     },
   });
 
-  const submitForm = form.handleSubmit((payload) => {
-    createService.mutate(
-      {
-        eventId,
-        data: {
-          name: payload.name.trim(),
-          timing: payload.timing,
-          providerId: payload.providerId,
-          providerName: payload.provider || undefined,
-          budgetPlanned: payload.budget ?? undefined,
-          scheduleStart: payload.scheduleStart || undefined,
-          scheduleEnd: payload.scheduleEnd || undefined,
-          notes: payload.notes || undefined,
-          deliverables: payload.deliverables
-            ? payload.deliverables
-                .split("\n")
-                .filter(Boolean)
-                .map((line) => ({
-                  description: line.trim(),
-                  status: "NOT_STARTED",
-                }))
-            : undefined,
-        },
-      },
-      {
-        onError: (err) =>
-          form.setError("root", {
-            message: err instanceof Error ? err.message : "Failed to create service.",
-          }),
-        onSuccess: () => {
-          router.push(`/events/${eventId}/planning/services`);
-        },
-      },
-    );
-  });
-
-  const rootError = form.formState.errors.root?.message;
-  const EXCLUDE_FIELDS = new Set(["providerId", "provider"]);
-  const sortedFields = getSortedFields(AddServiceFormSchema, EXCLUDE_FIELDS);
+  const handleSubmit = methods.handleSubmit((values) =>
+    onSubmit({
+      serviceName: values.serviceName.trim(),
+      workstreamId: values.workstreamId || null,
+      priority: values.priority,
+      category: values.category,
+      timing: values.timing,
+      description: values.description?.trim() || null,
+      ownerRole: values.ownerRole?.trim() || null,
+    }),
+  );
 
   return (
-    <EventWorkspaceShell activeStage="PLANNING" eventId={eventId}>
-      {({ blueprint }) => {
-        const eventType = deriveEventType(blueprint.category);
-
-        return (
-          <div className="mx-auto max-w-5xl space-y-5">
-            <nav className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Link
-                className="hover:text-foreground"
-                href={`/events/${eventId}/planning`}
-              >
-                Planning
-              </Link>
-              <Icon name="ChevronRight" size={14} />
-              <Link
-                className="hover:text-foreground"
-                href={`/events/${eventId}/planning/services`}
-              >
-                Services
-              </Link>
-              <Icon name="ChevronRight" size={14} />
-              <span className="text-foreground">New service</span>
-            </nav>
-
-            <div>
-              <h1 className="text-2xl font-semibold text-foreground">
-                Add service
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Define a new service for {blueprint.name}. Save as a draft
-                &mdash; you can wire dependencies later.
-              </p>
-            </div>
-
-            {rootError && (
-              <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
-                <Icon name="AlertTriangle" size={16} />
-                {rootError}
-              </div>
-            )}
-
-            <Card className="rounded-lg border py-0 shadow-sm">
-              <CardContent className="p-6">
-                <FormProvider {...form}>
-                  <form onSubmit={submitForm}>
-                    <Field className="grid grid-cols-2 space-y-5 gap-4">
-                      {sortedFields.map(([name, fieldSchema]) => (
-                        <FormField
-                          key={name}
-                          name={name}
-                          label={fieldSchema["x-label"]}
-                          type={resolveFieldType(fieldSchema["x-source"], name)}
-                          placeholder={fieldSchema["x-description"]}
-                          required={isRequired(AddServiceFormSchema, name)}
-                          options={resolveFieldOptions(fieldSchema["x-source"])}
-                        />
-                      ))}
-                      <Controller
-                        name="providerId"
-                        control={form.control}
-                        render={({ field }) => (
-                          <div className="space-y-2">
-                            <div className="text-sm font-medium">Provider</div>
-                            <ProviderPicker
-                              eventType={eventType}
-                              onSelect={(id, name, metadata) => {
-                                field.onChange(metadata?.isMock ? null : id);
-                                form.setValue("provider", name);
-                              }}
-                              selectedProviderId={field.value ?? null}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                              Search your provider directory by name, category,
-                              or location. Providers are filtered by event type
-                              &mdash; only vendors serving{" "}
-                              {blueprint.category.toLowerCase()} events are
-                              shown.
-                            </p>
-                          </div>
-                        )}
-                      />
-
-                      <div className="flex justify-end col-span-2 gap-3 pt-2">
-                        <MainButton
-                          onClick={() =>
-                            router.push(`/events/${eventId}/planning/services`)
-                          }
-                          type="button"
-                          variant="outline"
-                        >
-                          Cancel
-                        </MainButton>
-                        <MainButton
-                          disabled={
-                            !form.watch("name")?.trim() ||
-                            createService.isPending
-                          }
-                          type="submit"
-                          variant="default"
-                        >
-                          <Icon name="Plus" size={16} />
-                          {createService.isPending ? "Adding…" : "Add service"}
-                        </MainButton>
-                      </div>
-                    </Field>
-                  </form>
-                </FormProvider>
-              </CardContent>
-            </Card>
-          </div>
-        );
-      }}
-    </EventWorkspaceShell>
+    <FormProvider {...methods}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <FormField
+          name="serviceName"
+          label="Service name"
+          type="text"
+          placeholder="e.g. AV Setup & Teardown"
+          disabled={saving}
+          required
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            name="workstreamId"
+            label="Workstream"
+            type="select"
+            options={workstreams.map((ws) => ({ value: ws.id, label: ws.label }))}
+            disabled={saving}
+          />
+          <FormField
+            name="category"
+            label="Category"
+            type="select"
+            options={CATEGORY_OPTIONS.map((c) => ({ value: c.value, label: c.label }))}
+            disabled={saving}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            name="priority"
+            label="Priority"
+            type="select"
+            options={PRIORITY_OPTIONS.map((p) => ({ value: p, label: humanize(p) }))}
+            disabled={saving}
+          />
+          <FormField
+            name="timing"
+            label="Timing"
+            type="select"
+            options={TIMING_OPTIONS.map((t) => ({ value: t, label: humanize(t) }))}
+            disabled={saving}
+          />
+        </div>
+        <FormField
+          name="ownerRole"
+          label="Suggested owner role"
+          type="text"
+          placeholder="e.g. Production Manager"
+          disabled={saving}
+        />
+        <FormField
+          name="description"
+          label="Description"
+          type="textarea"
+          placeholder="Brief description of what this service covers…"
+          disabled={saving}
+        />
+        <div className="flex justify-end gap-2 pt-1">
+          <Button
+            type="button"
+            variant="primaryOutline"
+            size="sm"
+            onClick={onCancel}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={saving}>
+            {saving ? 'Adding…' : 'Add service'}
+          </Button>
+        </div>
+      </form>
+    </FormProvider>
   );
 }

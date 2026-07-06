@@ -7,7 +7,25 @@
     "./globals.css": "./src/styles/global.css",
     "./themes.css": "./src/styles/theme.css",
     "./postcss.config": "./postcss.config.mjs",
-    "./lib/*": ["./src/lib/*.ts", "./src/lib/*.tsx"],
+    "./lib/*": [
+      "./src/lib/*.ts",
+      "./src/lib/*.tsx"
+    ],
+    "./lib/inputs": "./src/lib/inputs/index.tsx",
+    "./lib/inputs/*": [
+      "./src/lib/inputs/*.ts",
+      "./src/lib/inputs/*.tsx"
+    ],
+    "./lib/data-table": "./src/lib/data-table/index.ts",
+    "./lib/data-table/*": [
+      "./src/lib/data-table/*.ts",
+      "./src/lib/data-table/*.tsx"
+    ],
+    "./lib/icons/icon": "./src/lib/icons/icon.tsx",
+    "./lib/icons/*": [
+      "./src/lib/icons/*.ts",
+      "./src/lib/icons/*.tsx"
+    ],
     "./components/*": "./src/components/*.tsx",
     "./hooks": "./src/hooks/index.ts",
     "./hooks/*": "./src/hooks/*.ts",
@@ -66,11 +84,13 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "dhtmlx-gantt": "^9.1.4",
+    "driver.js": "^1.4.0",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "iconsax-react": "^0.0.8",
-    "lucide-react": "^1.7.0",
     "input-otp": "^1.4.2",
+    "lucide-react": "^1.7.0",
     "radix-ui": "^1.4.3",
     "react-day-picker": "8.10.1",
     "react-resizable-panels": "^2.1.9",
@@ -82,16 +102,16 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@eventorch/eslint-config": "workspace:*",
+    "@eventorch/test-utils": "workspace:*",
+    "@eventorch/typescript-config": "workspace:*",
     "@tailwindcss/postcss": "^4.1.11",
-    "@vitejs/plugin-react": "^5.1.1",
     "@turbo/gen": "^2.5.5",
     "@types/node": "^20.19.9",
     "@types/react": "^19.1.9",
     "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^5.1.1",
     "@vitest/coverage-v8": "^2.1.8",
-    "@eventorch/eslint-config": "workspace:*",
-    "@eventorch/test-utils": "workspace:*",
-    "@eventorch/typescript-config": "workspace:*",
     "eslint": "^9.32.0",
     "tailwindcss": "^4.1.11",
     "typescript": "^5.9.2",

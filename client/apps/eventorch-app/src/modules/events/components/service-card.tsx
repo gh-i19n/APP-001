@@ -1,10 +1,10 @@
-import { Badge } from '@eventorch/ui/components/badge';
-import { Card, CardContent } from '@eventorch/ui/components/card';
-import { cn, formatInitials } from '@eventorch/ui/lib/utils';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { StatusBadge } from './status-badge';
-import { formatCurrency } from '../_views/orchestration-dashboard/helpers';
-import type { OrchestratedService } from '../types/orchestration';
+import { Badge } from "@eventorch/ui/components/badge";
+import { Card, CardContent } from "@eventorch/ui/components/card";
+import { cn, formatInitials } from "@eventorch/ui/lib/utils";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { StatusBadge } from "./status-badge";
+import { formatCurrency } from "../lib/setup/helpers";
+import type { OrchestratedService } from "../types/orchestration";
 
 interface ServiceCardProperties {
   readonly service: OrchestratedService;
@@ -15,15 +15,15 @@ export function ServiceCard({ service }: ServiceCardProperties) {
     return null;
   }
 
-  const isBlocked = service.status === 'BLOCKED';
-  const isUnassigned = service.status === 'NOT_ASSIGNED';
+  const isBlocked = service.status === "BLOCKED";
+  const isUnassigned = service.status === "NOT_ASSIGNED";
 
   return (
     <Card
       className={cn(
-        'rounded-lg border py-0 shadow-sm',
-        isBlocked && 'border-danger-100 bg-danger-50',
-        isUnassigned && 'border-dashed'
+        "rounded-lg border py-0",
+        isBlocked && "border-danger-100 bg-danger-50",
+        isUnassigned && "border-dashed",
       )}
     >
       <CardContent className="p-4">
@@ -32,7 +32,7 @@ export function ServiceCard({ service }: ServiceCardProperties) {
             <h3 className="text-sm font-semibold leading-snug text-foreground">
               {service.name}
             </h3>
-            <p className="mt-1 font-mono text-[0.68rem] uppercase text-muted-foreground">
+            <p className="mt-1 font-mono text-xs uppercase text-muted-foreground">
               {service.id} / {service.code}
             </p>
           </div>
@@ -51,8 +51,8 @@ export function ServiceCard({ service }: ServiceCardProperties) {
             <Icon name="Diagram" size={14} />
             <span>
               {service.dependencyIds.length
-                ? `Depends on ${service.dependencyIds.join(', ')}`
-                : 'No upstream dependency'}
+                ? `Depends on ${service.dependencyIds.join(", ")}`
+                : "No upstream dependency"}
             </span>
           </div>
         </div>
@@ -76,7 +76,7 @@ export function ServiceCard({ service }: ServiceCardProperties) {
           <ProviderLabel provider={service.provider} />
           <span className="font-mono text-xs">
             {service.budget === null
-              ? 'Budget TBD'
+              ? "Budget TBD"
               : formatCurrency(service.budget)}
           </span>
         </div>
@@ -92,7 +92,7 @@ function ProviderLabel({ provider }: { readonly provider: string | null }) {
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-default text-[0.68rem] font-semibold text-default-foreground">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-default text-xs font-semibold text-default-foreground">
         {formatInitials(provider)}
       </span>
       <span className="truncate text-xs">{provider}</span>

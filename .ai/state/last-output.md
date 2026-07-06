@@ -1,1166 +1,779 @@
-# Last Agent Output
+# Current Work: UOB Audience Section Width
 
-**Agent**: Codex
-**Status**: Complete — Resolution-aware graph edge labels
-**Date**: 2026-05-19T19:43:28+01:00
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: Understanding of the Brief layout
 
-## Summary
+## Status
 
-Updated Planning Graph edge labels so resolved blocking relationships display `Resolved` with
-success styling instead of continuing to display as `Critical`. Active critical blockers still
-retain the critical label and styling. The underlying `critical` flag remains unchanged.
+Complete.
 
-## Verification
+## Outcome
 
-- `pnpm exec eslint src/modules/events/_views/planning/planning-react-flow-graph.tsx` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- `git diff --check` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Planning graph edge labels
-**Date**: 2026-05-19T19:39:23+01:00
-
-## Summary
-
-Restored visible dependency edge relationship labels in the Planning Graph. Dependency edges now
-render the snapshot-provided relationship label again, with `critical` normalized to `Critical` and
-critical labels styled using existing error/design tokens.
+- Make the Audience and desired response section span the full chapter grid
+  width so the audience breakdown has enough horizontal space.
 
 ## Verification
 
-- `pnpm exec eslint src/modules/events/_views/planning/planning-react-flow-graph.tsx` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- `git diff --check` — passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for `brief-understanding-document.tsx` passed.
+- Targeted Prettier check passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Planning snapshot active dependency correctness
-**Date**: 2026-05-19T19:15:31+01:00
+# Previous Work: Venue Address Fragment Conflict Fix
 
-## Summary
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: UOB venue projection and false address contradictions
 
-Implemented active dependency truth across the Planning Snapshot and frontend projections.
+## Status
 
-- Backend snapshot dependency edges now expose structural `blocking`, runtime `activeBlocking`,
-  and `sourceSatisfied`.
-- Graph edge projections carry the same active state so lifted blocking dependencies can render
-  as satisfied instead of urgent.
-- Dependency page summary now counts active blockers, not all blocking relationship rules.
-- Dependency rows, graph dependency details, graph service details, graph node waiting counts, and
-  service detail dependency rows now distinguish active blockers from lifted blocks.
-- Service detail uses Planning Snapshot dependency state while keeping the existing service detail
-  endpoint for budget, schedule, and deliverables.
-- Added a regression test proving confirmed Venue readiness removes active downstream blockers and
-  removes Venue from blocked reasons.
+Complete.
+
+## Outcome
+
+- Stop treating brief city/country values as replacements for the event form's
+  full venue address.
+- Preserve city/country in the UOB venue section.
+- Avoid conflict questions when a brief venue-address value is a contained
+  fragment or country alias of the full event address.
+- The event form's full address remains authoritative when the brief only
+  contains city/country fragments.
 
 ## Verification
 
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for touched frontend planning files — passed.
-- `git diff --check` — passed.
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check` passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale imports for removed
+  planning classes (`MissingFieldRepository`, `PlanningBriefRepository`, old
+  `BigIdeaGenerationService` paths).
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionServiceTest.java`
 
 ---
 
-**Agent**: Codex
-**Status**: Analysis Complete — Planning snapshot correctness audit
-**Date**: 2026-05-19T19:03:34+01:00
+# Previous Work: Audience Breakdown and False Conflict Fix
 
-## Summary
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: UOB audience modeling, brief projection, and attendee conflict logic
 
-Investigated the reported mismatch where Venue shows ready/confirmed on graph/service views but
-dependency views and graph details still imply Venue is blocking downstream services.
+## Status
 
-Findings:
-- Backend Planning Snapshot is intended to be canonical and already returns services,
-  dependencies, readiness, warnings, lock readiness, and graph projection from one source.
-- Active blockers are computed through `PlanningSnapshotService.blockedReasonsByService(...)`.
-- The dependency page summary currently counts all structural `dependency.blocking` edges, not
-  active blockers after the upstream is satisfied.
-- The graph service insight lists all incoming dependencies as "Waiting for", even when the upstream
-  service is already ready/confirmed.
-- Service detail still uses legacy `/services` and `/dependencies` hooks rather than snapshot-derived
-  active dependency state.
-- Graph confirm actions use the planning snapshot mutation endpoint and return a fresh snapshot, but
-  mutation invalidation does not include individual service-detail query keys.
+Complete.
 
-## Proposed Verification
+## Outcome
 
-- Add/extend backend integration coverage for: Venue confirmed -> downstream `blocked=false`,
-  `blockedReasons=[]`, readiness blocked count decreases, graph node mirrors service node.
-- Add frontend projection checks where practical, then run targeted lint/typecheck.
-
----
-
-**Agent**: OpenCode
-**Status**: Complete — Planner-facing dependency screen (frontend phases 0-4)
-**Date**: 2026-05-19T18:15:00+01:00
-
-## Summary
-
-Implemented backend-owned confirmation readiness for provider-accepted services. Planning Snapshot
-service and graph nodes now include `canConfirm` and `confirmationRequirements`. `ASSIGNED`
-services require schedule start/end, at least one deliverable, and no blocking dependency issues
-before planner confirmation. The graph insight panel lists missing requirements and only shows
-Confirm service when the backend says the service can be confirmed. Backend status changes now
-reject premature `ASSIGNED -> CONFIRMED` requests with structured requirement errors.
+- Preserve multiple audience counts from uploaded briefs as structured audience
+  segments.
+- Derive onsite planning count, online planning count, and total reach from the
+  segment list.
+- Avoid creating a contradiction when the event form attendee count matches the
+  in-person segment while the brief contains extra audience groups.
+- Update the UOB UI to show audience breakdown and derived counts.
 
 ## Verification
 
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed planning graph/types files — passed.
-- `git diff --check` — passed.
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for changed frontend files passed.
+- Targeted Prettier check for changed frontend files passed.
+- `git diff --check` passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale imports for removed
+  planning classes (`MissingFieldRepository`, `PlanningBriefRepository`, old
+  `BigIdeaGenerationService` paths).
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/audience-understanding-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/uob-section-editors.tsx`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/BriefIngestionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/model/CorporateEventNormalization.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/infrastructure/AnthropicCorporateEventGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/infrastructure/DeepSeekCorporateEventGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/infrastructure/OpenAICorporateEventGateway.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionServiceTest.java`
 
 ---
 
-**Agent**: OpenCode
-**Status**: Complete — Planner-facing dependency screen (frontend phases 0-4)
-**Date**: 2026-05-19T18:15:00+01:00
+# Previous Work: Real-Time Clarification Resolution Updates
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Planning issue resolution and UOB/event query refresh
 
-Implemented all frontend phases for the planner-facing dependency screen:
+## Status
 
-**Phase 0** — Created `lib/dependency-labels.ts` with 9 export functions for planner-facing copy (FS→"Must be ready before", blocking/critical labels, lag display, graph edge labels, relationship dropdown options).
+Complete.
 
-**Phase 1** — Rewrote `planning-dependencies.tsx` to use Planning Snapshot as source of truth with planner-facing columns, enabled Add/Delete dependency with validation, locked-plan read-only guard.
+## Outcome
 
-**Phase 2** — Created `dependency-connect-dialog.tsx` for graph-based dependency creation with relationship type, reason, blocking/priority toggles, waiting time, self-dep and duplicate checks.
-
-**Phase 3** — Updated `planning-react-flow-graph.tsx` edge labels to use `graphEdgeLabel()` (frontend-derived planner copy), updated `DependencyInsightPanel` in `graph-view.tsx` to use planner language and highlight missing reasons.
-
-**Phase 4 (frontend)** — Added read-only mode when plan is locked, self-dependency and existing-dependency checks in the connect dialog, lock overlay on the graph canvas.
+- Canonical event-field conflict questions now update their target Event fields
+  immediately instead of falling through to `Awaiting client response`.
+- AI-inferred conflict questions now count as brief clarifications during
+  resolution, so resolving them triggers the UOB answer merge.
+- Resolved conflict answers are mapped back into the UOB draft normalization
+  and the matching contradiction entry is removed.
+- React Query invalidation after resolving an issue now refreshes event detail,
+  planner blueprint, event list, dashboard snapshot, UOB, review status,
+  planning issues, my-work, and activity.
+- Date conflict answers now stay as `YYYY-MM-DD` on submit, render as readable
+  dates in resolved cards, and are accepted by the backend if older local answer
+  data is still an ISO timestamp.
+- The resolved planning issue is written into the active planning-issues cache
+  and the visible event/UOB queries are actively refetched after resolution.
 
 ## Verification
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for all 5 changed files — passed.
-- `git diff --check` — passed.
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for `resolution-schema.ts`, `resolution-item-card.tsx`, and
+  `use-corporate-plan.ts` passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-schema.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-item-card.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/BriefUnderstandingAnswerMergeService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/planning/EventFieldResolutionHandler.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/planning/PlanningIssueResolutionService.java`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Graph provider accepted display state
-**Date**: 2026-05-19T14:20:57+01:00
+# Previous Work: UOB Contradictions and Open Questions Wiring
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Brief mismatch projection into UOB and clarification questions
 
-Fixed the Planning Snapshot graph display for provider-accepted services. `ASSIGNED` services now
-render as "Provider accepted" with the next action "Confirm this service" instead of falling through
-to the generic "Awaiting confirmation" message. Dependency satisfaction is intentionally unchanged:
-accepted services still need planner confirmation before they satisfy blocking dependencies.
+## Status
+
+Complete.
+
+## Outcome
+
+- Event-form-vs-brief conflicts now become visible UOB contradiction entries.
+- The same conflicts appear as planner-facing clarification questions by
+  including AI-inferred `CONFLICTING_INFORMATION` issues in the clarification
+  filters.
+- Public-review approval gates now count those conflict questions too.
+- Brief upload invalidates the exact UOB and planning issue queries so the
+  screenshot state refetches after upload instead of showing stale empty
+  sections.
 
 ## Verification
 
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `git diff --check` — passed.
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for `clarification-questions-panel.tsx` and
+  `use-corporate-plan.ts` passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/clarification-questions-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/BriefUnderstandingService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/BriefIngestionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/review/BriefUnderstandingReviewService.java`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Provider invitation curl endpoint audit
-**Date**: 2026-05-19T14:03:07+01:00
+# Previous Work: Brief Upload Modal Width
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Plan dashboard brief upload dialog
 
-Audited the provider invitation path. Create service still calls `sendInviteForAttachedProvider`
-when the saved service has a real `providerId`. Edit service still cancels the old pending invite
-and sends a new invite when `providerId` changes. The accept/decline curl commands are still
-generated by `LoggingMessagingGateway`, but they are logged to the backend console and the outbound
-message is written to `var/dev-messages.jsonl`; they are not returned in the create/edit service API
-response. No curl is emitted for mock provider selections because those are submitted as
-provider-name-only, or for real providers that have no contact phone.
+## Status
 
----
+Complete.
 
-**Agent**: Codex
-**Status**: Complete — Provider dropdown all filter chip
-**Date**: 2026-05-19T13:59:36+01:00
+## Outcome
 
-## Summary
-
-Added an All chip to the provider picker category filter row. It is active when no category is
-selected and clears the active category filter when clicked, allowing planners to return to all
-matching providers after filtering.
+- Increased the specific `Upload event brief` dashboard dialog to
+  `sm:max-w-4xl`.
+- The shared `AppDialog` default remains unchanged, so other modals keep their
+  existing width.
+- The mobile width constraint from the shared dialog remains in place.
 
 ## Verification
 
-- `pnpm exec eslint src/modules/events/components/provider-picker.tsx` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- `git diff --check` — passed.
+- Eventorch typecheck passed.
+- Targeted ESLint for `plan-dashboard.tsx` passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard.tsx`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Provider dropdown mocks and timing-aware add service
-**Date**: 2026-05-19T13:52:12+01:00
+# Previous Work: Manual Event Fields vs Brief Conflict Correction
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-16
+**Scope**: Brief ingestion and planner clarification questions
 
-Added 10 mock providers as a provider-picker fallback when backend provider search returns no
-results or fails. The fallback providers filter by event type, category, and search text. Mock
-provider selections are submitted as provider names only so the backend does not receive fake
-provider IDs. Timing-column add-service buttons now route with `?timing=...`, and the add-service
-form uses that query parameter as its initial timing.
+## Status
+
+Complete.
+
+## Outcome
+
+- Brief upload no longer overwrites non-empty canonical event fields that were
+  manually set during event creation.
+- Explicit brief values still fill empty event fields and confirm matching
+  values.
+- A mismatch between a manual event value and the uploaded brief value becomes
+  a `CONFLICTING_INFORMATION` `PlanningIssue` with the normalized field path,
+  answer mode, and planner-facing question.
+- Added a focused regression test for attendee-count conflicts.
 
 ## Verification
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed provider/add-service files — passed.
-- `git diff --check` — passed.
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes (`MissingFieldRepository`, `PlanningBriefRepository`,
+  old `BigIdeaGenerationService` paths).
+- Browser verification was not applicable; this was a backend projection
+  behavior change.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionServiceTest.java`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Service provider response truth state
-**Date**: 2026-05-19T13:38:57+01:00
+# Previous Work: Onboarding Team and Client Directory
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Planner onboarding and reusable people setup
 
-Added a backend-owned planner-facing service `display` projection so a service with an attached
-provider but raw `NOT_ASSIGNED` lifecycle state now reads as "Awaiting provider response" instead
-of unassigned. Updated the planning service list, service detail screen, shared service cards,
-timing summaries, and service library badges to distinguish provider-needed from awaiting-provider
-response.
+## Status
+
+Complete.
+
+## Outcome
+
+- Planners can add organization team members during onboarding.
+- Planners can build a reusable organization client directory during
+  onboarding.
+- Saved clients can be attached to an event from the Client Contacts tab
+  without re-entering their details.
+- Client directory data remains organization-owned while event contacts remain
+  event-specific.
+- The touched onboarding actions now use `@eventorch/ui` primitives.
 
 ## Verification
 
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed service files — passed.
-- `git diff --check` — passed.
+- Backend compilation and runtime startup passed.
+- Flyway V90 applied and the new table was verified.
+- Frontend typecheck, targeted lint, focused tests, formatting, production
+  build, and `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/client-contacts-tab.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_components/onboarding-client-setup.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_components/onboarding-people-setup.test.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_components/onboarding-team-setup.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/_views/setup/index.tsx`
+- `client/apps/eventorch-app/src/modules/onboarding/services/onboarding.service.ts`
+- `client/apps/eventorch-app/src/modules/organization/services/organization-client-contact.service.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/application/OrganizationClientContactService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/application/OrganizationPermissions.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/domain/model/OrganizationClientContact.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/infrastructure/OrganizationClientContactRepository.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/interfaces/OrganizationClientContactController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/interfaces/dto/CreateOrganizationClientContactRequest.java`
+- `server/src/main/java/org/i19n/eventorch/modules/identity/interfaces/dto/OrganizationClientContactResponse.java`
+- `server/src/main/resources/db/migration/V90__organization_client_contacts.sql`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Planner graph focus modes
-**Date**: 2026-05-19T00:00:00+01:00
+# Previous Work: Core Event Details Readiness Correction
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Plan foundation readiness
 
-Added graph focus modes and selection path highlighting. The graph now has floating controls for
-All, Blocked, Critical, Independent, and Ready views. Focus modes dim unrelated nodes and edges
-while preserving context. Clicking a service highlights its direct dependencies; clicking an edge
-highlights the source, target, and selected path. Nodes remain non-draggable.
+## Status
+
+Complete.
+
+## Outcome
+
+- Renamed `Event baseline defined` to `Core event details confirmed`.
+- Made the check consume canonical Event Details instead of requiring duplicate
+  CorporateEventPlan values.
+- Event description satisfies the summary requirement.
+- A start date satisfies a one-day event; a duplicate end date is no longer
+  required.
+- Confirmed the false blocker against current database records.
 
 ## Verification
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed graph files — passed.
-- `git diff --check` — passed.
+- Backend production compilation passed.
+- `git diff --check` passed.
+- Focused tests are blocked by unrelated stale imports in the shared backend
+  test source set.
+
+## Files Changed
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/extraction/PlanReadinessEvaluator.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/extraction/PlanReadinessEvaluatorTest.java`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Plan lock readiness
-**Date**: 2026-05-19T00:00:00+01:00
+# Previous Work: Planner-Facing Contradiction Copy
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Understanding of the Brief contradiction presentation
 
-Implemented the Plan phase definition of done as backend-owned lock readiness. The Planning
-Snapshot now includes lockability status, reasons, and required actions. Added a lock command that
-only moves a plan to coordination when the snapshot is 100% service-ready, graph-valid, unblocked,
-and free of critical warnings. The frontend review panel now shows lock readiness and only exposes
-the Lock plan action when the backend marks the plan lockable.
+## Status
+
+Complete.
+
+## Outcome
+
+- Removed the duplicated schema-oriented contradiction line whenever a
+  planner-facing resolution is available.
+- Kept technical field comparison as fallback-only behavior.
+- Added a readable `Estimated spend` fallback for `budget.categories`.
+- Confirmed the clarification-question pipeline is restricted to five missing
+  planning blockers and ignores assumptions marked `needsReview=true`.
+- Confirmed the latest stored analysis had zero questions and two review-needed
+  assumptions.
 
 ## Verification
 
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed frontend planning files — passed.
-- `git diff --check` — passed.
+- Focused Vitest: 2 passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint: passed.
+- Prettier: passed after formatting.
+- `git diff --check`: passed.
+- Full frontend tests remain affected by eight unrelated stale
+  `open-items-panel.test.tsx` failures.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-contradiction.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-contradiction.test.ts`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Mobile planning graph workspace
-**Date**: 2026-05-18T19:18:00+01:00
+# Previous Work: Plan Engine Event Identity Correction
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Brief-created event identity and canonical routing
 
-Added a responsive mobile Planning Graph workspace. Mobile now opens into a compact Review tab,
-keeps the graph in a separate tab, and shows selected service/dependency insights below the graph
-after a tap. Desktop keeps the fixed toggleable sidebar behavior.
+## Status
 
-## Verification
+Complete.
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `graph-view.tsx` — passed.
-- `git diff --check` — passed.
+## Outcome
 
----
+- Fixed the temporary `Drafting event…` slug leaking from Plan Engine creation.
+- Event renaming now updates name, slug, and event code atomically.
+- Brief ingestion returns the final event identity.
+- Plan Engine routes with the final slug and refreshes the event-list cache.
+- Historical stale slugs resolve by their stable UUID suffix and are replaced
+  with the current canonical URL.
+- Live authenticated API verification confirmed `drafting-event-45cb7c`
+  resolves to `rooted-for-tomorrow-aginnovate-2026-45cb7c`.
+- Backend compilation, frontend typecheck/lint, three focused tests, production
+  build, and `git diff --check` passed.
+- Focused backend tests remain blocked by unrelated stale test imports.
 
-**Agent**: Codex
-**Status**: Complete — Toggleable fixed planning sidebar
-**Date**: 2026-05-18T18:48:44+01:00
+## Files Changed / Created
 
-## Summary
-
-Converted the planning graph inspector from a popover/dropdown into a fixed right sidebar that can
-be toggled open or closed. The graph uses full width when the sidebar is closed and a fixed compact
-inspector column when open. Node and edge clicks open the sidebar with focused insight; the sidebar
-header includes a review reset button and close control. Content keeps the compact Plan Engine-style
-font scale and border language.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `graph-view.tsx` — passed.
-- `git diff --check` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Planning panel visual refinement
-**Date**: 2026-05-18T18:18:35+01:00
-
-## Summary
-
-Restyled the floating planning panel to follow the Plan Engine border language: compact typography,
-thin `border-border` dividers, flatter transparent/card sections, no bulky card stack, and no
-extra popover padding. The panel now uses a viewport-height inspector layout so it behaves like a
-full-height review surface while still opening from the floating graph button.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `graph-view.tsx` — passed.
-- `git diff --check` — passed.
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/brief/external-brief-page.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/catalog/event-prompt-input.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/design-shell.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/lib/event-routing.ts`
+- `client/apps/eventorch-app/src/modules/events/lib/event-routing.test.ts`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/EventProjectionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/extraction/BriefIngestionService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/interfaces/BriefController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/interfaces/dto/BriefIngestionResponse.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/EventService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/domain/model/Event.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/infrastructure/repository/EventRepository.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/EventControllerIntegrationTest.java`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Interactive planning graph insights
-**Date**: 2026-05-18T17:48:49+01:00
+# Previous Work: Service Status Semantics and Request Retry Correction
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Overview service health, refresh rotation, and stale event requests
 
-Added graph interactivity for planners. Clicking a service node opens the floating planning panel
-with focused service insight, next action, blockers, services it is waiting for, and services that
-need it. Clicking a dependency edge opens a dependency insight explaining which service is waiting,
-which service must be ready first, why the dependency exists, and whether it blocks progress.
-The floating review button still opens the overall plan review queue.
+## Status
 
-## Verification
+Complete.
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed graph files — passed.
-- `git diff --check` — passed.
+## Outcome
 
----
+- Restored `Not ready` and `At risk` as distinct service readiness states.
+- The overview counts only `risk` services as at risk.
+- Concurrent refresh attempts now share one rotating-token request.
+- Event blueprint and dashboard snapshot queries no longer retry stale UUIDs or
+  slugs.
+- Typecheck, targeted ESLint, two focused tests, Prettier, production build,
+  and `git diff --check` passed.
 
-**Agent**: Codex
-**Status**: Complete — Canvas-first planning review popover
-**Date**: 2026-05-18T17:40:33+01:00
+## Files Changed / Created
 
-## Summary
-
-Removed the fixed graph sidebar and replaced it with a floating review button that opens a
-popover-style planning panel over the canvas. The panel contains a plan verdict, readiness metrics,
-review queue, warnings, and service list. The graph now keeps full real estate while still exposing
-guide/review/insight content on demand. Also refined dependency count badges to hide zero values.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed graph files — passed.
-- `git diff --check` — passed.
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/lib/http/token-manager.ts`
+- `client/apps/eventorch-app/src/lib/http/token-manager.test.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.test.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-planner-event.ts`
 
 ---
 
-**Agent**: Codex
-**Status**: Complete — Planner dependency copy refinement
-**Date**: 2026-05-18T17:05:37+01:00
+# Previous Work: Overview Service Health Count Correction
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Event overview service-health classification
 
-Changed graph node dependency count copy from graph terminology (`in / out`) to planner-facing
-language: `Waiting for N` and `Needed by N`.
+## Status
 
-## Verification
+Complete.
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `service-graph-node.tsx` — passed.
-- `git diff --check` — passed.
+## Outcome
 
----
+- Replaced the narrow lifecycle-only at-risk count with readiness-tone
+  classification.
+- Services with `ok` tone are on track; every non-`ok` service is at risk.
+- Added a focused regression test for the two-category summary.
+- Typecheck, targeted ESLint, focused Vitest, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no local Eventorch runtime was active.
 
-**Agent**: Codex
-**Status**: Complete — Planner-facing graph display layer
-**Date**: 2026-05-18T16:55:49+01:00
+## Files Changed / Created
 
-## Summary
-
-Added backend-owned planner-facing `display` fields to service and graph snapshots, with label,
-tone, summary, and action. Simplified graph nodes to show only service name, display status,
-short action/summary, and dependency/blocker counts instead of raw assignment/confirmation/execution
-badges. Sidebar service rows now use display labels and summaries while preserving detailed blocker
-actions.
-
-## Verification
-
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed graph/type files — passed.
-- `rg` check on graph node/sidebar for raw system-state labels — no matches.
-- `git diff --check` — passed.
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-health.test.ts`
 
 ---
 
-**Agent**: Codex
-**Status**: Started — Planner-facing graph display layer
-**Date**: 2026-05-18T16:51:34+01:00
+# Previous Work: Overview Service Health Simplification
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Event overview service-health card
 
-Started the next refinement after the service-ready contract change: add backend-owned
-planner-facing display fields and simplify graph nodes so users see one operational status and one
-short action instead of raw internal state labels.
+## Status
 
-## Next Step
+Complete.
 
-Add display projection fields to the snapshot model/DTO, then update graph node rendering.
+## Outcome
 
----
+- Removed the planning-readiness percentage ring and score.
+- Removed the readiness status, total-service count, and readiness-check detail.
+- Kept only `Services on track` and `Services at risk`.
+- Typecheck, targeted ESLint, Prettier, production build, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector
+  is not installed and no local Eventorch runtime was active.
 
-**Agent**: Codex
-**Status**: Complete — Planning Snapshot service-ready semantics
-**Date**: 2026-05-18T16:38:02+01:00
+## Files Changed
 
-## Summary
-
-Refactored the Planning Snapshot contract and graph UI from ambiguous `vendorReady` readiness to
-service-ready planning semantics. Backend snapshots now expose `serviceReadyPercentage`,
-`serviceReadyServices`, per-service `serviceReady`, assignment/confirmation/execution labels,
-blocked reason/action records, warning actions, and graph edge labels. Frontend graph/sidebar copy
-and types now render Service-ready language and actionable blocker details.
-
-## Verification
-
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed graph/type files from `client/apps/eventorch-app` — passed.
-- `rg` check for old `vendorReady` / `Vendor-ready` planning snapshot references — no matches.
-- `git diff --check` — passed.
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
 
 ---
 
-**Agent**: Codex
-**Status**: Started — Planning Snapshot service-ready semantics
-**Date**: 2026-05-18T16:31:45+01:00
+# Previous Work: Workstream Service Selection
 
-## Summary
+**Author**: Codex
+**Date**: 2026-06-15
+**Scope**: Workstream accordion actions on the canonical Services page
 
-Started a scoped fullstack refactor to retire ambiguous `vendorReady` planning semantics in favor
-of `serviceReady`, while adding explicit service-state labels and actionable blocker details to the
-Planning Snapshot contract and graph UI.
+## Status
 
-## Next Step
+Complete.
 
-Update backend snapshot DTO/view/service first, then align frontend types and graph/sidebar copy.
+## Outcome
 
----
+- Restored the existing catalog service-selection workflow from each workstream
+  row.
+- Added desktop and mobile `Add service` actions.
+- Empty workstreams remain visible and can receive their first service.
+- Catalog services toggle through existing HttpAdapter-backed hooks.
+- Custom service creation retains the selected workstream.
+- Typecheck, targeted lint, four focused tests, and `git diff --check` passed.
+- Browser audit was attempted but blocked by a `404` session endpoint in the
+  running local frontend.
 
-**Agent**: Codex
-**Status**: Analysis — Planning Snapshot Contract gap review
-**Date**: 2026-05-18T10:25:00+01:00
+## Files Changed
 
-## Summary
-
-Reviewed the current backend and frontend Planning Snapshot implementation against the proposed
-authoritative Planning Snapshot Contract. Confirmed the core snapshot and snapshot-returning
-mutations already exist, but identified gaps around state separation, actionable blocker details,
-frontend-derived graph layout/counts, and a warning severity mismatch (`BLOCKER` backend vs
-`CRITICAL` frontend type).
-
----
-
-**Agent**: Codex
-**Status**: Complete — Planning graph canvas correction
-**Date**: 2026-05-18T10:15:00+01:00
-
-## Summary
-
-Reworked the planning graph from a cramped dashboard-card view into a dedicated full-height canvas
-layout. The graph route no longer uses `EventWorkspaceShell`; it has a canvas-first header, mode
-switching, React Flow pan/zoom/minimap/controls, a right-side snapshot panel, an explicit Event Plan
-root node, clearer service nodes, dependency counts, readiness labels, and visible event-to-service
-requirements before service dependency edges. Removed the accidental graph `console.log`.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for graph files — passed.
-- `git diff --check` — passed.
-
-## Next Step
-
-Use an authenticated local session to visually inspect real graph data and tune node spacing/edge
-density with actual service counts.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Planning Graph Frontend wiring
-**Date**: 2026-05-18T09:55:00+01:00
-
-## Summary
-
-Wired the frontend planning graph to the backend Planning Snapshot. Added `@xyflow/react`, snapshot
-types, a `PlanningSnapshotService`, TanStack Query hooks, DI registration, and a snapshot query key.
-Replaced the mock graph placeholder with a React Flow graph that renders backend-projected nodes and
-edges. Graph connections create `FS` dependencies through the planning command endpoint, edge delete
-removes dependencies through the planning endpoint, and readiness/warnings come from the same
-snapshot so plan and graph state stay synchronized through the backend.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed TypeScript files — passed.
-- `git diff --check` — passed.
-- `pnpm --filter eventorch build` — passed when rerun outside the sandbox; the first sandboxed run
-  failed because Turbopack could not spawn/bind its worker process.
-- Browser navigation to the graph route redirected to `/login` because the current browser session is
-  unauthenticated; no graph-related console errors were observed.
-
-## Next Step
-
-Use an authenticated local session to smoke-test real event graph data and then migrate the planning
-overview/dependencies pages to read directly from the same snapshot.
-
----
-
-**Agent**: Codex
-**Status**: Planning — Planning Graph Frontend wiring
-**Date**: 2026-05-18T09:20:00+01:00
-
-## Summary
-
-Started the frontend slice for wiring the Eventorch planning graph to the backend Planning
-Snapshot. Consulted shared memory/state and frontend constraints, confirmed the backend planning
-core is complete, and scanned the frontend planning routes/services/hooks. React Flow is not yet
-declared in the frontend app dependencies, so implementation will add `@xyflow/react` under the
-user-approved React Flow direction unless redirected.
-
-## Next Step
-
-Implement the snapshot client contract, wire React Flow graph rendering, and route graph mutations
-through backend planning command endpoints so plan and graph projections stay synchronized.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Domain folder structure cleanup
-**Date**: 2026-05-18T09:05:00+01:00
-
-## Summary
-
-Organized domain packages across the server. Domain files are no longer mixed together in flat
-folders: entities live in `domain/model`, enums in `domain/enums`, exceptions in
-`domain/exception`, state machines in `domain/service`, invitation domain events in
-`domain/event`, and invitation outbound ports in `domain/port`.
-
-## Verification
-
-- `rg -n "package org\\.i19n\\.eventorch\\.modules\\.[^.]+\\.domain;" server/src/main/java/org/i19n/eventorch/modules -S` — no matches.
-- `rg -n "modules\\.(event|invitation|organization|provider)\\.domain\\.[A-Z]" server/src/main/java server/src/test/java -S` — no matches.
-- `./gradlew compileJava` — passed.
-- `./gradlew test` — passed.
-- `git diff --check` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Server folder structure cleanup
-**Date**: 2026-05-18T08:55:00+01:00
-
-## Summary
-
-Cleaned the server layering after the Planning Snapshot implementation. Application packages no
-longer import `interfaces.dto`, and application packages no longer contain Java records. Commands,
-plan-engine internals, exceptions, budget/risk result models, and planning snapshot projections
-now live in explicit application subpackages.
-
-## Verification
-
-- `rg -n "interfaces\\.dto" server/src/main/java/org/i19n/eventorch/modules/*/application server/src/main/java/org/i19n/eventorch/modules/*/domain -S` — no matches.
-- `rg -n "public record|record " server/src/main/java/org/i19n/eventorch/modules/*/application -S` — no matches.
-- `./gradlew compileJava` — passed.
-- `./gradlew test` — passed.
-- `git diff --check` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Planning Snapshot backend core
-**Date**: 2026-05-18T08:35:00+01:00
-
-## Summary
-
-Implemented the backend Planning Snapshot core so the plan UI and graph UI can project from one
-canonical backend planning state. The graph is not separate data; it is returned as a projection
-inside the snapshot alongside services, dependencies, readiness, and warnings.
-
-## Files Modified
-
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningSnapshot.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningSnapshotService.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanningWarningSeverity.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/PlanningSnapshotController.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/PlanningSnapshotResponse.java`
-- `server/src/main/resources/db/migration/V9__planning_graph_dependency_metadata.sql`
-- `server/src/main/java/org/i19n/eventorch/modules/event/domain/ServiceDependency.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/DependencyService.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/CreateDependencyCommand.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanDependencyTemplate.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanEngineService.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/application/PlanTemplateCatalog.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/DependencyController.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/CreateDependencyRequest.java`
-- `server/src/main/java/org/i19n/eventorch/modules/event/interfaces/dto/DependencyResponse.java`
-- `server/src/test/java/org/i19n/eventorch/modules/event/interfaces/PlanEngineControllerIntegrationTest.java`
-
-## Verification
-
-- `./gradlew compileJava` — passed.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — passed.
-- `./gradlew test` — passed.
-- `git diff --check` — passed.
-
-## Next Step
-
-Frontend planning workspace should switch both table and graph views to consume
-`GET /api/v1/events/{eventId}/planning/snapshot`, and graph mutations should use the planning
-command endpoints that return the updated snapshot.
-
----
-
-**Agent**: Codex
-**Status**: In Progress — Planning Graph Core model recall
-**Date**: 2026-05-18T08:15:00+01:00
-
-## Summary
-
-Recalled the earlier Planning Graph Core direction: keep the first implementation inside the
-existing `event` bounded context rather than creating a separate `planning` persistence module.
-Map `EventPlan` to existing `Event`, `ServiceNode` to existing `Service`, and dependency edges to
-existing `ServiceDependency`. Next slice should enrich the current graph with validation/readiness
-responses, dependency reasons/criticality, and an execution-blueprint DTO for frontend graph
-visualization.
-
----
-
-**Agent**: Codex
-**Status**: Started — Planning Graph Core brainstorming
-**Date**: 2026-05-18T08:05:00+01:00
-
-## Current Prompt Intent
-
-Brainstorm the next Planning Phase feature: modeling events as service dependency graphs, with
-backend-owned validation and vendor-readiness output before frontend graph visualization.
-
----
-
-**Agent**: Codex
-**Status**: Complete — SDLC documentation alignment
-**Date**: 2026-05-18T07:55:00+01:00
-
-## Summary
-
-Aligned SDLC documentation with the current implementation: Spring Boot 4, Next.js 16,
-pnpm/Turborepo, PostgreSQL-only local development, event-module Plan Engine planning flow, and
-deferred Redis/RabbitMQ/WebSocket/Actuator/Prometheus/OpenTelemetry infrastructure.
-
-## Files Modified
-
-- `_sdlc/README.md`
-- `_sdlc/01-discovery/non-functional-scope.md`
-- `_sdlc/03-architecture/system-design.md`
-- `_sdlc/03-architecture/infrastructure.md`
-- `_sdlc/03-architecture/data-flow.md`
-- `_sdlc/03-architecture/service-boundaries.md`
-- `_sdlc/03-architecture/scalability.md`
-- `_sdlc/03-architecture/decisions/ADR-001-backend-framework.md`
-- `_sdlc/03-architecture/decisions/ADR-005-real-time-infrastructure.md`
-- `_sdlc/05-design/event-schemas.md`
-- `_sdlc/05-design/service-contracts.md`
-- `_sdlc/05-design/api-specs/openapi.yaml`
-- `_sdlc/06-planning/roadmap.md`
-- `_sdlc/07-implementation/engineering-handbook.md`
 - `.ai/state/current-feature.md`
 - `.ai/state/loop-status.md`
 - `.ai/state/last-output.md`
 
-## Verification
-
-- `git diff --check -- _sdlc .ai/state/current-feature.md .ai/state/loop-status.md .ai/state/last-output.md` — passed.
-- Readiness checklist reviewed; this is documentation-only and has no runtime/auth/API/schema surface.
-
 ---
 
-**Agent**: Codex
-**Status**: Started — SDLC documentation alignment
-**Date**: 2026-05-18T07:35:00+01:00
+# Previous Work: Canonical Event Operating Workspace Strategy
 
-## Current Prompt Intent
+**Author**: Codex
+**Date**: 2026-06-14
+**Scope**: Product governance and architecture
 
-Review the app SDLC documentation against the current code implementation, update inconsistencies
-so the SDLC fits the codebase, and list the documentation changes first in the final response.
+## Status
 
----
+Complete.
 
-**Agent**: Codex
-**Status**: Complete — Dynamic planning setup checklist
-**Date**: 2026-05-18T07:30:00+01:00
+## Outcome
 
-## Summary
+- Established `docs/product/event-operating-workspace.md` as Eventorch's only
+  major product strategy.
+- Updated `CLAUDE.md` with non-negotiable product authority, deprecated-folder
+  quarantine, preservation, and conflict-resolution rules.
+- Marked `depricated/` as invalid implementation input.
+- Added ADR-013 and superseded conflicting parts of ADR-012.
+- Recorded the clarification-question collaboration flow as the first vertical
+  implementation target.
 
-Replaced the planning overview's static setup checklist with a dynamic readiness model based on
-live planning state: blueprint basics, services, dependencies, budget, risks, and blueprint review.
-The checklist now reports loading/error states, blockers, skipped dependency checks when not
-applicable, and a primary next action with supporting blockers.
+## Files Changed / Created
 
-## Files Modified
-
-- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-setup-checklist.tsx`
+- `CLAUDE.md`
+- `docs/product/event-operating-workspace.md`
+- `depricated/README.md`
+- `depricated/.ai/state/phase5-event-crud-plan.md`
+- `depricated/.ai/memory/phase5-plan-log.txt`
+- `.ai/memory/patterns.md`
+- `.ai/memory/decisions.md`
 - `.ai/state/current-feature.md`
 - `.ai/state/loop-status.md`
 - `.ai/state/last-output.md`
 
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed planning files — passed.
-- Readiness checklist reviewed; this change has no API, auth, persistence, or deployment surface.
-
 ---
 
-**Agent**: Codex
-**Status**: Started — Dynamic planning setup checklist
-**Date**: 2026-05-18T07:15:00+01:00
+# Previous Work: Versioned Understanding of the Brief
 
-## Current Prompt Intent
+**Author**: Codex
+**Date**: 2026-06-11T00:00:00+01:00
+**Scope**: Fullstack feature
 
-Audit and fix the planning overview setup checklist so it accurately reflects the live
-application state and improve the checklist UI/UX without adding dependencies.
+## Status
 
----
-
-**Agent**: Codex
-**Status**: Complete — Stale IntelliJ backend process cleared
-**Date**: 2026-05-18T07:10:00+01:00
+Complete — 28 files (15 new, 13 modified) implementing a durable versioned
+Understanding aggregate with confirmation gating for Big Idea and planning
+workspace generation.
 
 ## Summary
 
-Confirmed the pasted command was still using an old IntelliJ-built classpath containing removed
-Actuator, AMQP, Redis Session, OpenTelemetry, WebSocket, Prometheus, and Modulith runtime jars.
-Gradle's current `runtimeClasspath` no longer contains AMQP, Redis Session, or Actuator. Stopped
-the stale Eventorch process and verified a fresh `./gradlew bootRun` starts without RabbitMQ or
-Redis health checks.
-
-## Verification
-
-- `./gradlew dependencyInsight --dependency spring-boot-starter-amqp --configuration runtimeClasspath` — no dependency found.
-- `./gradlew dependencyInsight --dependency spring-boot-starter-session-data-redis --configuration runtimeClasspath` — no dependency found.
-- `./gradlew dependencyInsight --dependency spring-boot-starter-actuator --configuration runtimeClasspath` — no dependency found.
-- `./gradlew bootRun` — started without RabbitMQ/Redis health checks.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Minimal dev server configuration cleanup
-**Date**: 2026-05-18T06:57:00+01:00
-
-## Summary
-
-Simplified the backend dev runtime by removing infrastructure and observability dependencies
-that are not needed to run the app locally. Compose now starts only PostgreSQL. The application
-YAML no longer contains Redis, RabbitMQ, actuator/management, OTLP, custom logging, or redundant
-springdoc path configuration. Security no longer permits removed actuator/websocket routes.
-
-## Files Modified
-
-- `server/build.gradle.kts`
-- `server/compose.yaml`
-- `server/src/main/resources/application.yaml`
-- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java`
-- `.ai/state/current-feature.md`
-- `.ai/state/loop-status.md`
-- `.ai/state/last-output.md`
+- Backend entities: `BriefUnderstanding`, `BriefUnderstandingVersion`,
+  `BriefUnderstandingStatus` (DRAFT / CONFIRMED).
+- V70 migration: `brief_understandings` and `brief_understanding_versions`
+  tables.
+- `BriefUnderstandingService`: create/get/confirm/confirmedNormalization.
+- Controller: `GET /{planId}/understanding`, `POST /{planId}/understanding/confirm`.
+- `BriefIngestionService` creates/updates a DRAFT understanding on every brief
+  submission instead of immediately generating the plan.
+- `BigIdeaGenerationService` gates on confirmed understanding.
+- `CorporatePlanGenerationService` gates on confirmed understanding + approved
+  Big Idea.
+- Backward compatibility: plans without an understanding record fall back to
+  `BriefAnalysisService.getNormalization()`.
+- Frontend components: `BriefUnderstandingDocument` (accordion-based review),
+  `UnderstandingFieldList` (recursive field renderer), `PlanningInitializationControl`
+  (Big Idea gate + Initialize/Regenerate action).
+- `plan-dashboard.tsx` lifecycle: DRAFT → Confirm → Big Idea → Initialize workspace.
+- Intake pages (`external-brief-page.tsx`, `event-prompt-input.tsx`) no longer
+  call `generatePlan` during brief ingestion.
+- Tests: `BriefUnderstandingServiceTest` (3 tests), `ReadinessScoringTest`
+  constructor updated. Backend compilation not verified (no JDK in environment).
 
 ## Verification
 
-- `./gradlew compileJava` — passed.
-- `./gradlew test` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Started — Minimal dev server configuration cleanup
-**Date**: 2026-05-18T06:55:00+01:00
-
-## Current Prompt Intent
-
-Simplify the Spring Boot server setup for local development by removing unneeded infrastructure
-configuration/dependencies such as Redis and RabbitMQ while preserving the minimum app runtime.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Actuator Rabbit/Redis health trigger lookup
-**Date**: 2026-05-18T06:47:55+01:00
-
-## Summary
-
-The latest log happens after successful startup when Actuator health is evaluated. The repo
-currently exposes `/actuator/health` in `server/src/main/resources/application.yaml` and permits
-it in `SecurityConfiguration`. The live Java process still includes AMQP and Redis Session
-starter jars on its classpath, although the current `server/build.gradle.kts` has those dependency
-lines commented out, so the running process is stale relative to the source tree.
-
----
-
-**Agent**: Codex
-**Status**: Started — Actuator Rabbit/Redis health trigger lookup
-**Date**: 2026-05-18T06:47:55+01:00
-
-## Current Prompt Intent
-
-Explain why RabbitMQ and Redis health checks fire after successful app startup, using the exact
-repository files involved.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Redis/Rabbit health config lookup
-**Date**: 2026-05-18T06:38:09+01:00
-
-## Summary
-
-Identified the source of the RabbitMQ and Redis health-check failures. The active trigger is
-`server/build.gradle.kts`, where AMQP and Redis Session starters are on the runtime classpath.
-Spring Boot auto-configures their health indicators and defaults to localhost because the
-Redis/Rabbit properties in `server/src/main/resources/application.yaml` are commented out.
-The matching services are also commented out in `server/compose.yaml`.
-
-## Files Inspected
-
-- `server/build.gradle.kts`
-- `server/src/main/resources/application.yaml`
-- `server/compose.yaml`
-
----
-
-**Agent**: Codex
-**Status**: Started — Redis/Rabbit health config lookup
-**Date**: 2026-05-18T06:38:09+01:00
-
-## Current Prompt Intent
-
-Identify the file responsible for Spring Boot RabbitMQ and Redis health checks failing with
-connection refused on localhost.
-
----
-
-**Agent**: Codex
-**Status**: Started — Planning overview attendance fix
-**Date**: 2026-05-17T16:50:18+01:00
-
-## Current Prompt Intent
-
-Fix the planning overview so attendee count is not the hardcoded demo fallback. Derive it from
-real event content when possible and hide it when unknown.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Planning overview attendance fix
-**Date**: 2026-05-17T16:51:58+01:00
-
-## Summary
-
-Removed the hardcoded demo attendance behavior from the planning overview. The planner blueprint
-mapper now extracts attendance from the saved event description/prompt when present; otherwise
-attendance remains a fallback field and is hidden in the overview. The Plan Engine generator also
-starts with a blank attendee field when attendance is unknown instead of pre-filling `420`.
-
-## Files Modified
-
-- `client/apps/eventorch-app/src/modules/events/_views/orchestration-dashboard/mapper.ts`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
-- `.ai/state/current-feature.md`
-- `.ai/state/loop-status.md`
-- `.ai/state/last-output.md`
+- Frontend typecheck: ✅
+- Targeted ESLint (new components): ✅
+- Production Next.js build: ✅
+- No arbitrary Tailwind values in new components: ✅
+- All components grounded in @eventorch/ui: ✅
+- Service calls through HttpAdapter: ✅
+  treated as the same feature line, now narrowed to the typed Resolution Engine.
+- Fullstack feature skill was loaded.
+- External blackbox context files referenced by `AGENTS.md` were not present at
+  `/home/kingsley/blackbox/.ai/fullstack/context/`.
+- Existing implementation confirmed: PlanningIssue is the open item, PlanPatch
+  is the mutation/audit record, PlanningIssueResolutionService orchestrates
+  resolution, and the frontend still guesses input controls locally.
+- Removed the abandoned ResolutionDefinition, ResolutionSubmission, duplicated
+  lifecycle, action registry, repositories, DTO, and command-router surface.
+- Kept V26 immutable to avoid Flyway checksum failures and added V27 to remove
+  its unused tables and plan-version column.
+- Added one deterministic `PlanningIssueAnswerSchema` shape backed by Java enum
+  values and a question-shape classifier.
+- Existing stale schemas are regenerated on load.
+- Added reusable `RadioGroupField` to `@eventorch/ui`.
+- Open Items now renders canonical schema controls and submits `{ value }`;
+  boolean choices submit real booleans.
+- Java tests could not be run because this shell has no Java runtime or
+  JAVA_HOME.
+- Deleted 21 orphaned Java source files.
+- Removed V22 lifecycle mirror fields from `PlanningIssue` and its response.
+- Added V28 to remove planned-service tables and obsolete PlanningIssue columns.
+- Removed the unused `/api/v1/plan-agent/continue` security exception.
+- Superseded the stale EventTypeDefinition decisions in shared memory.
+- Added registry-driven controls with labelled unsupported-control fallback.
+- Added valueType coercion and schema constraint validation.
+- Added persisted ALL/OPEN/RESOLVED queue, weighted readiness, read-only resolved
+  cards, and a live session answer log.
+- Changed the client query from open-only issues to all planning issues.
+- Added equivalent server-side constraint enforcement.
+- Removed the fake escalation-to-dismiss UI path.
+- Fixed shared Progress accessibility state.
 
 ## Verification
 
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for the changed planning files — passed.
-
----
-
-**Agent**: Codex
-**Status**: Started — Events SearchInput cleanup
-**Date**: 2026-05-17T16:32:25+01:00
-
-## Current Prompt Intent
-
-Replace the duplicated raw event search input with the shared `SearchInput` component while
-preserving event search and pagination reset behavior.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Events SearchInput cleanup
-**Date**: 2026-05-17T16:33:59+01:00
-
-## Summary
-
-Replaced the events list's duplicated raw search `Input` with the shared `SearchInput`
-component and preserved pagination reset on search changes.
-
-## Files Modified
-
-- `client/apps/eventorch-app/src/modules/events/_views/event-list.tsx`
-- `.ai/state/current-feature.md`
-- `.ai/state/loop-status.md`
-- `.ai/state/last-output.md`
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `event-list.tsx` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Started — Plan Engine generator visual alignment
-**Date**: 2026-05-17T16:21:30+01:00
-
-## Current Prompt Intent
-
-Redesign `PlanEngineGenerator` so it follows the cleaner `LifecycleRail` visual hierarchy:
-border-led sections, transparent background, and reduced card weight while preserving behavior.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Plan Engine generator visual alignment
-**Date**: 2026-05-17T16:23:21+01:00
-
-## Summary
-
-Redesigned `PlanEngineGenerator` to use the same cleaner hierarchy as `LifecycleRail`: a
-transparent bordered section, bordered header row, bordered control cells, and a separated
-summary region. Behavior is unchanged.
-
-## Files Modified
-
-- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
-- `.ai/state/current-feature.md`
-- `.ai/state/loop-status.md`
-- `.ai/state/last-output.md`
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `plan-engine-generator.tsx` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Plan Engine backend slice 1
-**Date**: 2026-05-17T14:12:21+01:00
-
-## Summary
-
-Implemented a deterministic Plan Engine backend slice inside `modules/event`. The new endpoint
-`POST /api/v1/events/{eventId}/plan-engine/generate` accepts attendee count, complexity, and
-budget-estimate preference, then materializes missing services and template dependencies using
-the existing `services` and `service_dependencies` tables.
-
-## Files Created
-
-- `event/application/PlanEngineService`
-- `event/application/PlanTemplateCatalog`
-- `event/application/GeneratePlanCommand`
-- `event/application/PlanComplexity`
-- `event/application/PlanGeneratedService`
-- `event/application/PlanGeneratedDependency`
-- `event/application/PlanGenerationResult`
-- `event/application/PlanServiceTemplate`
-- `event/application/PlanDependencyTemplate`
-- `event/interfaces/PlanEngineController`
-- `event/interfaces/dto/GeneratePlanRequest`
-- `event/interfaces/dto/PlanGenerationResponse`
-- `event/interfaces/dto/PlanGeneratedServiceResponse`
-- `event/interfaces/dto/PlanGeneratedDependencyResponse`
-- `test/.../PlanEngineControllerIntegrationTest`
-
-## Files Modified
-
-- `ServiceDependencyRepository`: added event-scoped dependency lookup for idempotency.
-- `DependencyController`: imports `CreateDependencyCommand` from the application layer.
-- `CreateDependencyCommand`: restored to application-layer ownership.
-- `.ai/context/systems.md`: added Plan Engine inventory row.
-- `.ai/memory/decisions.md`: added ADR-002.
-
-## Verification
-
-- `./gradlew compileJava` — BUILD SUCCESSFUL.
-- `./gradlew test --tests org.i19n.eventorch.modules.event.interfaces.PlanEngineControllerIntegrationTest` — BUILD SUCCESSFUL.
-- `./gradlew test` — BUILD SUCCESSFUL.
-
-## Conservative Calls
-
-1. Kept templates in code for slice 1 to avoid schema churn before the product shape is proven.
-2. Reused the existing event bounded context because the plan engine currently materializes
-   `Service` and `ServiceDependency` records, not a distinct aggregate.
-3. Generation is name-idempotent for service templates and event-scoped-idempotent for dependencies.
-
-## Next Step
-
-Plan Engine slice 2: add a frontend generation/review flow and richer plan-readiness output
-that combines generated services, dependencies, risks, budget summary, and blueprint review.
-
----
-
-**Agent**: Codex
-**Status**: Complete — Plan Engine frontend wiring
-**Date**: 2026-05-17T14:32:12+01:00
-
-## Current Prompt Intent
-
-Wire the completed backend Plan Engine endpoint into the frontend using existing Eventorch
-frontend patterns: `HttpAdapter`, feature services/hooks, query invalidation, and token-backed UI.
-
-## Summary
-
-Added a Plan Engine generator panel to the planning overview. It lets planners enter attendee
-count, choose complexity, toggle budget estimates, call the backend generator, and see a created
-vs skipped summary. The mutation invalidates event blueprint, services, dependencies, budget,
-and risk queries so the rest of the planning UI refreshes after generation.
-
-## Files Created
-
-- `client/apps/eventorch-app/src/modules/events/services/plan-engine.service.ts`
-- `client/apps/eventorch-app/src/modules/events/hooks/use-plan-engine.ts`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-generator.tsx`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/plan-engine-summary.tsx`
-
-## Files Modified
-
-- `client/apps/eventorch-app/src/lib/tools/dependencies.ts`
-- `client/apps/eventorch-app/src/lib/http/query-keys.ts`
-- `client/apps/eventorch-app/src/modules/events/types/orchestration.ts`
-- `client/apps/eventorch-app/src/modules/events/index.ts`
-- `client/apps/eventorch-app/src/modules/events/_views/planning/planning-overview.tsx`
-- `.ai/context/systems.md`
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for changed frontend files — passed.
-- Full `pnpm --filter eventorch lint` still fails on the pre-existing
-  `app/api/auth/session/route.ts` unused-import warnings already tracked in known issues.
-
----
-
-**Agent**: Codex
-**Status**: Bugfix note — Plan Engine request failure diagnosed
-**Date**: 2026-05-17T14:59:05+01:00
-
-## Summary
-
-The Plan Engine UI error was caused by the frontend failing before a Spring controller could
-handle the request. The frontend uses `NEXT_PUBLIC_API_URL` or `http://localhost:8080`; repeated
-health checks showed `localhost:8080` refusing connections intermittently. Starting `./gradlew
-bootRun` failed because port `8080` was already in use, which indicates a conflicting/stale
-backend process rather than a missing frontend endpoint call.
-
-## Change
-
-Updated the Plan Engine UI error mapping so Axios network failures now say the API server is
-unreachable instead of the generic plan-generation message.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `plan-engine-generator.tsx` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Started — prompt-first event creation journey
-**Date**: 2026-05-17T16:03:47+01:00
-
-## Current Prompt Intent
-
-Change the authenticated events landing experience so users describe an event in a Codex-like
-prompt interface. The frontend will heuristically extract event details, create the event,
-call Plan Engine, and route into the generated planning workspace.
-
----
-
-**Agent**: Codex
-**Status**: Bugfix update — Plan Engine error messages made actionable
-**Date**: 2026-05-17T15:01:52+01:00
-
-## Summary
-
-Updated the Plan Engine UI to distinguish Axios response failures:
-
-- `401/403`: session cannot authorize the request.
-- `404`: backend does not expose the Plan Engine endpoint, usually stale backend process.
-- `422`: display the backend validation/business message, such as locked blueprint.
-- network timeout/refusal: API server unreachable.
-
-This should reveal the actual failure cause in the UI instead of always showing the generic
-plan-generation error.
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for `plan-engine-generator.tsx` — passed.
-
----
-
-**Agent**: Codex
-**Status**: Complete — prompt-first event creation journey
-**Date**: 2026-05-17T16:08:38+01:00
-
-## Summary
-
-Changed the authenticated events landing page into a prompt-first creation flow. Users can now
-describe the event in a Codex-style prompt composer; the frontend extracts event creation inputs,
-creates the event through `EventsService`, calls Plan Engine through `PlanEngineService`, and
-routes into `/events/{eventId}/planning`.
-
-## Files Created
-
-- `client/apps/eventorch-app/src/modules/events/_views/event-prompt-composer.tsx`
-- `client/apps/eventorch-app/src/modules/events/lib/prompt-event-parser.ts`
-
-## Files Modified
-
-- `client/apps/eventorch-app/src/modules/events/_views/event-list.tsx`
-- `.ai/state/current-feature.md`
-- `.ai/state/loop-status.md`
-
-## Verification
-
-- `pnpm --filter eventorch typecheck` — passed.
-- Targeted ESLint for the changed event landing files — passed.
+- Passed: Open Items and planning dashboard Vitest suites (10 tests).
+- Passed: `pnpm --filter eventorch typecheck`
+- Passed: `git diff --check`.
+- Passed: no dangling references to deleted Java types.
+- Full frontend run: 45 tests passed and one unrelated Add Service test failed
+  because `getByLabelText('Service name')` does not match the rendered required
+  label.
+- Blocked: backend tests because `JAVA_HOME` is not set and `java` is not on
+  `PATH`.
+- Full frontend lint reports seven pre-existing warnings unrelated to this
+  slice.
+- Passed: targeted ResolutionEngine lint with zero warnings.
+- Passed: `pnpm --filter eventorch typecheck`.
+- Passed: focused ResolutionEngine/dashboard tests (15 tests).
+
+## Files Changed / Created
+
+Changed and created files are listed in `current-feature.md`.
+
+## 2026-06-07 Conversion Modal UI Correction
+
+- Added visible token-backed form surfaces and borders to the conversion modal.
+- Replaced the plain conversion error line with the shared destructive alert.
+- Parsed Spring API error responses with `getApiErrorMessage`, preventing raw
+  Axios messages such as `Request failed with status code 400`.
+- Added an actionable fallback when the backend does not return a reason.
+- Passed targeted ESLint, TypeScript typecheck, and `git diff --check`.
+- Added a conversion guidance mini-banner and durable converted-item status.
+- Converted resolved items now show their destination service and cannot be
+  converted twice, including after a page refresh.
+- Backend production compilation passes.
+- Focused backend tests remain blocked by stale tests importing removed
+  `PlanningBrief` types.
+- Open Items Vitest: 20 passed; 9 existing assertions still target the removed
+  direct Resolve button and old percentage label.
+
+## 2026-06-11 Clarification action parity
+
+- Unified the UOB and left-rail clarification-question behavior through one
+  reusable `ClarificationQuestionsPanel`.
+- Both locations now receive the same assignment, due-date, escalation, and
+  service/constraint/risk conversion capabilities. The rail filters to
+  resolved questions; the UOB displays all questions.
+- False or empty resolved answers disable all dropdown actions. Substantive
+  resolved answers enable every applicable action except client escalation.
+- Extracted the client survey from the route and grounded its controls in
+  `@eventorch/ui`.
+- Passed Eventorch typecheck, production build, targeted lint, and
+  `git diff --check`.
+- Focused ResolutionEngine tests: 3 passed, 7 stale assertions failed because
+  they still target the old direct Resolve button and percent-suffixed badge.
+
+## 2026-06-11 Event planning hero
+
+- Added a professional planner-facing hero with status, countdown, deadline,
+  event mandate, edit action, and prioritized planning facts.
+- Missing venue, dates, audience, or budget values now read as actionable
+  planning gaps rather than passive empty metadata.
+- Passed typecheck, targeted lint, production build, diff check, and desktop
+  plus mobile authenticated responsive audits with no overflow.

@@ -2,17 +2,20 @@ package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyRespondedException;
-import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
+import org.i19n.eventorch.modules.invitation.application.port.ProviderInvitationPort;
 import org.i19n.eventorch.modules.invitation.domain.enums.InvitationStatus;
 import org.i19n.eventorch.modules.invitation.domain.service.InvitationStatusStateMachine;
+import org.i19n.eventorch.modules.invitation.domain.event.ProviderInvitationSentEvent;
 import org.i19n.eventorch.modules.invitation.domain.port.MessagingGateway;
-import org.i19n.eventorch.modules.invitation.domain.model.OutboundInvitationMessage;
-import org.i19n.eventorch.modules.invitation.domain.event.ProviderAcceptedEvent;
-import org.i19n.eventorch.modules.invitation.domain.event.ProviderDeclinedEvent;
+import org.i19n.eventorch.modules.invitation.domain.valueobject.OutboundInvitationMessage;
 import org.i19n.eventorch.modules.invitation.domain.model.ProviderInvitation;
-import org.i19n.eventorch.modules.invitation.infrastructure.ProviderInvitationRepository;
-import org.i19n.eventorch.shared.config.TenantContext;
+import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -29,7 +32,11 @@ import java.util.UUID;
 @Slf4j
 public class ProviderInvitationService {
 
-    private final ProviderInvitationRepository invitationRepository;
+    private final ProviderInvitationPort invitationPort;
+    private final ServiceRequirementPort serviceRequirementPort;
+    private final CorporateEventPlanPort planPort;
+    private final EventCollaborationPort eventPort;
+    private final ExternalPortalAccessService externalPortalAccessService;
     private final MessagingGateway messagingGateway;
     private final InvitationStatusStateMachine stateMachine;
     private final TenantContext tenantContext;
@@ -39,20 +46,29 @@ public class ProviderInvitationService {
     @Value("${eventorch.invitations.ttl:PT72H}")
     private Duration invitationTtl;
 
+    @Value("${eventorch.vendor-portal-url:http://localhost:3005}")
+    private String vendorPortalUrl;
+
     @Transactional
-    public void invite(
-        UUID serviceId,
+    public ProviderInvitation inviteForServiceRequirement(
+        UUID serviceRequirementId,
         UUID providerId,
         String providerName,
         String providerPhone,
         String serviceName,
         String eventName,
         LocalDate eventDate
-                      ) {
+    ) {
+        ServiceRequirement serviceRequirement = serviceRequirementPort.findServiceRequirementById(serviceRequirementId)
+            .orElseThrow(() -> new IllegalArgumentException("Service requirement not found: " + serviceRequirementId));
+        CorporateEventPlan plan = planPort.findCorporateEventPlanById(serviceRequirement.getPlanId())
+            .orElseThrow(() -> new IllegalArgumentException("Plan not found for service requirement: " + serviceRequirementId));
+        Event event = eventPort.findEventById(plan.getEventId())
+            .orElseThrow(() -> new IllegalArgumentException("Event not found for service requirement: " + serviceRequirementId));
         Instant now = Instant.now(clock);
         ProviderInvitation invitation = new ProviderInvitation();
         invitation.setOrganizationId(tenantContext.getOrganizationId());
-        invitation.setServiceId(serviceId);
+        invitation.setServiceRequirementId(serviceRequirementId);
         invitation.setProviderId(providerId);
         invitation.setToken(generateToken());
         invitation.setStatus(InvitationStatus.PENDING);
@@ -61,11 +77,15 @@ public class ProviderInvitationService {
         invitation.setSentAt(now);
         invitation.setExpiresAt(now.plus(invitationTtl));
 
-        ProviderInvitation saved = invitationRepository.save(invitation);
+        ProviderInvitation saved = invitationPort.saveInvitation(invitation);
+        String portalToken = externalPortalAccessService
+            .grantVendorPortalAccess(event.getId(), providerId)
+            .getToken();
 
         messagingGateway.send(new OutboundInvitationMessage(
             saved.getId(),
             saved.getToken(),
+            vendorPortalUrl + "/vendor/" + portalToken,
             providerName,
             providerPhone,
             serviceName,
@@ -73,38 +93,25 @@ public class ProviderInvitationService {
             eventDate
         ));
 
-        log.info("Created provider invitation id={} for service={} provider={} via channel={}",
-            saved.getId(), serviceId, providerId, saved.getChannel());
-    }
+        events.publishEvent(new ProviderInvitationSentEvent(
+            saved.getServiceRequirementId(),
+            saved.getProviderId(),
+            saved.getId()
+        ));
 
-    @Transactional
-    public void respond(String token, InvitationDecision decision) {
-        ProviderInvitation invitation = invitationRepository.findByToken(token)
-            .orElseThrow(() -> new InvitationNotFoundException(token));
+        log.info("Created provider invitation id={} for serviceRequirement={} provider={} via channel={}",
+            saved.getId(), serviceRequirementId, providerId, saved.getChannel());
 
-        if (invitation.getStatus() != InvitationStatus.PENDING) {
-            throw new InvitationAlreadyRespondedException(invitation.getStatus());
-        }
-
-        invitation.respond(decision.toStatus(), stateMachine, Instant.now(clock));
-        invitationRepository.save(invitation);
-
-        if (decision == InvitationDecision.ACCEPTED) {
-            events.publishEvent(new ProviderAcceptedEvent(
-                invitation.getServiceId(), invitation.getProviderId(), invitation.getId()));
-        } else {
-            events.publishEvent(new ProviderDeclinedEvent(
-                invitation.getServiceId(), invitation.getProviderId(), invitation.getId()));
-        }
+        return saved;
     }
 
     @Transactional
     public void cancelPendingFor(UUID serviceId, UUID providerId) {
-        invitationRepository
+        invitationPort
             .findByServiceIdAndProviderIdAndStatus(serviceId, providerId, InvitationStatus.PENDING)
             .ifPresent(invitation -> {
                 invitation.cancel(stateMachine);
-                invitationRepository.save(invitation);
+                invitationPort.saveInvitation(invitation);
                 log.info("Cancelled pending invitation id={} for service={} provider={}",
                     invitation.getId(), serviceId, providerId);
             });

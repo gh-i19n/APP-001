@@ -5,3 +5,39 @@
 @source "./**/*.{ts,tsx}";
 @source "../src/**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  min-width: 320px;
+}
+
+/*
+ * xyflow Controls only adopt their dark palette when `.dark` sits directly on
+ * `.react-flow`; this app scopes `.dark` to a higher ancestor, so the control
+ * defaults to white. Map xyflow's control variables onto the eventorch design
+ * tokens (which are themselves theme-aware) so the control follows light/dark.
+ */
+.react-flow__controls {
+  --xy-controls-button-background-color: var(--eo-card);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--ink-3);
+  --xy-controls-button-color-hover: var(--ink);
+  --xy-controls-button-border-color: var(--rule);
+}
+
+@keyframes eo-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

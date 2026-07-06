@@ -55,4 +55,17 @@ export {
   LayoutDashboard,
   GripVertical,
   Palette,
-} from 'lucide-react';
+  ExternalLink,
+  Filter,
+  Flame,
+  MapPin,
+  Send,
+  ArrowRight,
+  Users,
+  Star,
+  FileCheck,
+  ClipboardList,
+  MailOpen,
+  Briefcase,
+  Shield,
+} from "lucide-react";

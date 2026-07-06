@@ -1,14 +1,19 @@
-import { useRouter } from 'next/navigation';
-import { createServiceHooks } from '@/lib/react-query/use-service-query';
-import { dependencies } from '@/lib/tools/dependencies';
-import { useSession } from '@/lib/session';
-import { AuthService } from './auth.service';
-import { useAuthStore } from '@/modules/auth';
-import type { LoginPayload, RegisterOrganizationPayload } from '../types';
-import { establishSession } from '@/modules/auth/hooks/extablish-connection';
+import { useRouter } from "next/navigation";
+import { createServiceHooks } from "@/lib/react-query/use-service-query";
+import { dependencies } from "@/lib/tools/dependencies";
+import { useSession } from "@/lib/session";
+import { AuthService } from "./auth.service";
+import { useAuthStore } from "@/modules/auth";
+import type { LoginPayload, RegisterOrganizationPayload } from "../types";
+import { establishSession } from "../hooks/establish-connection";
+
+const PORTAL_URL =
+  process.env.NEXT_PUBLIC_PORTAL_URL ?? "http://localhost:3004";
+const VENDOR_URL =
+  process.env.NEXT_PUBLIC_VENDOR_URL ?? "http://localhost:3005";
 
 const { useServiceMutation } = createServiceHooks<AuthService>(
-  dependencies.AUTH_SERVICE
+  dependencies.AUTH_SERVICE,
 );
 
 export function useLoginMutation() {
@@ -23,9 +28,18 @@ export function useLoginMutation() {
         await establishSession(response);
         setUser(response.user);
         await refresh();
-        router.push('/events');
+        const userType = response.user.userType;
+        if (!response.user.onboardingCompleted) {
+          router.push("/choose-role");
+        } else if (userType === "CLIENT") {
+          window.location.href = PORTAL_URL;
+        } else if (userType === "VENDOR") {
+          window.location.href = VENDOR_URL;
+        } else {
+          router.push("/events");
+        }
       },
-    }
+    },
   );
 }
 
@@ -41,8 +55,8 @@ export function useRegisterMutation() {
         await establishSession(response);
         setUser(response.user);
         await refresh();
-        router.push('/events');
+        router.push("/choose-role");
       },
-    }
+    },
   );
 }

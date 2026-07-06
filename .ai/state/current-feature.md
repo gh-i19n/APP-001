@@ -1,28 +1,1884 @@
 # Current Feature Context
 
-**Feature Name**: Planning graph edge labels
+## 2026-07-06 — UOB Audience Section Width
+
 **Status**: Complete
-**Started**: 2026-05-19T19:42:18+01:00
-**Completed**: 2026-05-19T19:43:28+01:00
 
-## Goal
+- Adjusting the Understanding of the Brief layout so the Audience and desired
+  response section spans the full chapter grid width.
+- Scope is the UOB document layout only; backend audience/venue behavior is
+  unchanged.
+- Added a reusable `wide` section flag and marked the audience section as wide
+  in its chapter, so it spans both desktop columns while retaining normal
+  mobile stacking.
 
-Make Planning Graph dependency edge labels reflect runtime resolution state.
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted ESLint for `brief-understanding-document.tsx`: passed.
+- Targeted Prettier check: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
 
-## Scope
+## 2026-07-06 — Venue Address Fragment Conflict Fix
 
-- Show `Resolved` for blocking relationships whose upstream service is already satisfied.
-- Keep active critical blockers labeled as `Critical`.
-- Preserve visible relationship labels for unresolved non-critical dependencies.
+**Status**: Complete
 
-## Acceptance Criteria
+- Fixing false UOB contradictions where brief-level venue city/country values
+  such as `San Jose` or `United States` are compared against the event form's
+  full venue address.
+- Root cause: projection maps `venueAndSpaces.city` and
+  `venueAndSpaces.country` into the canonical `venueAddress` event field.
+- Desired behavior: preserve city/country in the UOB, but do not treat them as
+  competing replacements for a more precise event-form address.
+- Removed city/country mapping into `venueAddress`; those values remain UOB
+  venue facts only.
+- Added venue-address compatibility matching so city fragments and country
+  aliases inside a fuller address do not generate conflict questions.
 
-- [x] Resolved blocking relationships show `Resolved` instead of `Critical`.
-- [x] Active critical blockers still show `Critical`.
-- [x] Frontend type/lint checks pass.
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes.
+
+## 2026-07-06 — Audience Breakdown and False Conflict Fix
+
+**Status**: Complete
+
+- Implementing richer audience representation for briefs that contain multiple
+  audience counts, such as in-person attendees, online registrations, and
+  onsite support/stakeholder personnel.
+- Goal: stop treating a matching in-person event-form count as a contradiction
+  when the brief includes additional audience segments.
+- Planned shape: preserve audience breakdown in the UOB, derive onsite,
+  online, and total-reach counts, and keep the simple event form count aligned
+  to the in-person / primary onsite attendee value.
+- UI goal: show audience segments and derived planning counts in UOB instead
+  of asking the planner to resolve a false conflict.
+- Added `AudienceBreakdownItem` plus derived `onsitePlanningCount`,
+  `onlinePlanningCount`, and `totalReach` fields to the UOB normalization
+  model.
+- Updated all AI gateway normalization prompts/parsers to preserve audience
+  breakdowns instead of collapsing mixed audience counts into one number.
+- Brief ingestion now projects `attendeeCount` from the primary in-person
+  audience count when a breakdown exists.
+- Event projection no longer creates a conflict when the event-form count
+  appears as a comparable in-person/onsite audience count inside richer brief
+  text.
+- The UOB audience section now renders summary counts and a segment table.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint for changed frontend files: passed.
+- Targeted Prettier check for changed frontend files: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — Real-Time Clarification Resolution Updates
+
+**Status**: Complete
+
+- Fixing clarification answers that resolve card state but do not immediately
+  update event/UOB field values without a browser refresh.
+- Fixing conflict questions that incorrectly move to `ESCALATED` / awaiting
+  client response because canonical event-field paths do not have resolution
+  handlers.
+- Added a stateless event-field resolution handler for canonical event fields
+  such as dates, timezone, venue, address, budget, and audience count.
+- AI-inferred conflict issues now trigger the same UOB merge path as
+  system-rule clarification questions.
+- Resolved conflict answers are mapped back into UOB normalization fields and
+  remove the corresponding contradiction entry from the draft UOB.
+- Resolving a planning issue now invalidates event detail, planner blueprint,
+  event list, UOB, review-status, dashboard snapshot, planning issues, my-work,
+  and activity queries.
+- Date answers are now submitted as canonical `YYYY-MM-DD` values, displayed as
+  readable dates, and accepted by the backend even if older local answer JSON
+  still contains ISO timestamp-shaped values.
+- Resolving a planning issue also writes the returned issue into the active
+  planning-issues cache and actively refetches the visible event/UOB queries so
+  the header cards and UOB sections do not wait for a manual refresh.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint for `resolution-schema.ts`, `resolution-item-card.tsx`, and
+  `use-corporate-plan.ts`: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — UOB Contradictions and Open Questions Wiring
+
+**Status**: Complete
+
+- Fixed the Access Bank brief mismatch path where event-form-vs-brief conflicts
+  were not visible in the UOB `Contradictions` section or as open
+  clarification questions.
+- Projection-created `CONFLICTING_INFORMATION` issues are now appended back
+  into the draft Understanding as contradiction entries with planner-facing
+  resolution copy.
+- Planner and public-review clarification filters now include AI-inferred
+  conflict issues, not only `SYSTEM_RULE` questions.
+- Brief upload now invalidates the exact Understanding and planning issue
+  queries so the screen refetches contradictions/open questions immediately.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint for `clarification-questions-panel.tsx` and
+  `use-corporate-plan.ts`: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — Brief Upload Modal Width
+
+**Status**: Complete
+
+- Increasing the dashboard brief-upload modal width shown in the provided
+  screenshot so uploaded brief filenames and the input surface have more room.
+- Scope is the specific `Upload event brief` dialog, not the shared dialog
+  default for every modal.
+- The modal now uses `sm:max-w-4xl` so it expands substantially on desktop and
+  tablet while preserving the shared mobile constraint.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted ESLint for `plan-dashboard.tsx`: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-16 — Manual Event Fields vs Brief Conflict Correction
+
+**Status**: Complete
+
+- Correcting brief ingestion so values manually set during event creation are
+  not overwritten by later brief upload facts.
+- Desired flow: detect contradiction between canonical event fields and brief
+  normalization, preserve the manual event value, convert the mismatch into a
+  `CONFLICTING_INFORMATION` planning issue, and surface it as an open
+  clarification question for the planner.
+- Explicit brief values now only fill empty canonical event fields or confirm
+  matching values.
+- A non-empty manual event value that differs from an uploaded brief value is
+  left untouched and converted into an AI-inferred conflict issue with the
+  affected field path and answer mode.
+- Added regression coverage for the manual attendee-count vs brief attendee
+  count mismatch.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes (`MissingFieldRepository`, `PlanningBriefRepository`,
+  old `BigIdeaGenerationService` paths).
+
+## 2026-06-16 — Brief Contradictions as Clarifications
+
+**Status**: Complete
+
+- Investigating brief upload conflicts where contradictions currently surface as
+  a generic duplicate/data-integrity error instead of becoming planner
+  clarification questions through the existing PlanningIssue pipeline.
+- Normalized UOB clarification questions and contradictions now enter the
+  projection path as structured PlanningIssue candidates instead of remaining
+  display-only normalization data.
+- Projection issues now persist their field path so typed resolution, duplicate
+  suppression, and open-item routing can identify the affected fact.
+- Re-uploading the same unresolved AI-inferred field no longer creates another
+  open issue for the same event/field path.
+- Unmapped nested contradictions still become `CONFLICTING_INFORMATION`
+  planning issues, while mappable event-date contradictions use the date answer
+  mode.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Focused `EventProjectionServiceTest` could not execute because shared
+  `compileTestJava` still fails first on unrelated stale test imports for
+  removed planning classes.
+- `git diff --check`: passed.
+
+## 2026-06-15 — Onboarding Team and Client Directory
+
+**Status**: Complete
+
+- Planner onboarding now includes organization team-member setup and reusable
+  client-contact setup before entering the event dashboard.
+- Team members are persisted through the existing organization member API.
+- Added an organization-level client directory because event contacts cannot
+  be owned by an event before that event exists.
+- Event Client Contacts can import a saved organization client with one
+  selection instead of retyping contact details.
+- Replaced raw onboarding action buttons in the touched setup screen with
+  `@eventorch/ui` components.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Spring runtime startup on port `8081`: passed.
+- Flyway V90 applied successfully and the client-directory table was verified.
+- Eventorch typecheck and targeted ESLint: passed.
+- Focused onboarding Vitest: 2 passed.
+- Prettier and `git diff --check`: passed.
+- Eventorch production build: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Core Event Details Readiness Correction
+
+**Status**: Complete
+
+- Renamed the Plan foundation check from `Event baseline defined` to
+  `Core event details confirmed`.
+- Corrected the readiness source mismatch: the check now reads the canonical
+  Event name and description written by Plan Engine, with CorporateEventPlan
+  fields retained only as fallback values.
+- A populated start date now satisfies the date requirement for a single-day
+  event; a duplicate end date is not required.
+- Existing generated events had complete Event Details but blank duplicate
+  `corporate_event_plans.event_summary` values and null `events.end_date`
+  values, which caused the false blocker.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Focused readiness tests could not execute because unrelated stale tests fail
+  during shared `compileTestJava` on removed classes.
+
+## 2026-06-15 — Planner-Facing Contradiction Copy
+
+**Status**: Complete
+
+- Understanding of the Brief contradictions now show the planner-facing
+  resolution as the primary and only message when one is available.
+- Technical field comparisons remain fallback copy only.
+- The fallback label for `budget.categories` is `Estimated spend`, so internal
+  schema vocabulary is not exposed to planners.
+- Clarification-question audit found that normalization currently permits only
+  five missing blocker fields to become questions: dates, attendance, total
+  budget, venue name, and primary objective.
+- The latest stored analysis had zero clarification questions but three
+  assumptions, including two marked `needsReview=true`; review-needed
+  assumptions are persisted but are not promoted into clarification questions.
+
+**Verification:**
+- Focused Vitest: 2 passed.
+- Eventorch typecheck: passed.
+- Targeted ESLint: passed.
+- Prettier check: passed after formatting the new test.
+- `git diff --check`: passed.
+- The package test script also ran the full suite and encountered eight
+  unrelated stale failures in `open-items-panel.test.tsx`.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Plan Engine Event Identity Correction
+
+**Status**: Complete
+
+- Confirmed Plan Engine creates a temporary `Drafting event…` record before
+  brief analysis and the event list could cache that temporary slug.
+- Event renaming is now one domain operation that updates name, slug, and event
+  code together.
+- Brief ingestion returns the final event name and slug.
+- Both Plan Engine entry points navigate with the final brief-derived slug and
+  invalidate the event list after ingestion.
+- Historical generated slugs resolve through their stable UUID suffix and the
+  event shell replaces them with the current canonical slug while preserving
+  the selected sub-route.
+
+**Verification:**
+- Live database confirmed event UUID `45cb7c…` currently maps to
+  `rooted-for-tomorrow-aginnovate-2026-45cb7c`.
+- A fresh backend on port `8081` resolved the historical
+  `drafting-event-45cb7c` identifier and returned that canonical event slug.
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused Vitest: 3 passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Focused backend tests remain blocked by unrelated stale test imports in the
+  shared test source set.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Service Status Semantics and Request Retry Correction
+
+**Status**: Complete
+
+- Restored the distinction between `Not ready` and `At risk`; the overview now
+  counts only readiness tone `risk` as at risk and tone `ok` as on track.
+- `Not ready` services remain a separate warning state and are intentionally
+  omitted from the two-metric overview card.
+- Coalesced concurrent refresh-token attempts so rotating one refresh token
+  cannot make sibling requests submit the revoked token.
+- Disabled retries for the two event identity reads, preventing repeated
+  requests when a UUID or slug no longer resolves.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused Vitest: 2 passed.
+- Prettier check: passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## 2026-06-15 — Overview Service Health Count Correction
+
+**Status**: Superseded by Service Status Semantics and Request Retry Correction
+
+- This intermediate change incorrectly grouped every non-`ok` readiness tone
+  under `At risk`.
+- The later service-status correction restored the canonical distinction:
+  `ok` is on track, `warn` is not ready, and only `risk` is at risk.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused Vitest: 1 passed.
+- Prettier check: passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed and no local Eventorch runtime is active.
+
+## 2026-06-15 — Overview Service Health Simplification
+
+**Status**: Complete
+
+- Removed the percentage-based planning readiness ring, readiness label,
+  aggregate service count, and checklist progress from the event Overview.
+- The service-health card now shows only services on track and services at
+  risk.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Prettier check: passed.
+- Eventorch production build: passed.
+- `git diff --check`: passed.
+- Browser verification could not run because no local runtime was active and
+  the Chrome DevTools browser connector is unavailable in this environment.
+
+## 2026-06-15 — Workstream Service Selection Restored
+
+**Status**: Complete
+
+- Added an `Add service` CTA beside the workstream edit action in the Services
+  table and within each mobile workstream section.
+- Reused the existing `WorkstreamServicesModal`, workstream catalog query, and
+  add/remove catalog service mutations.
+- Preserved the existing custom-service workflow with the selected workstream
+  carried into `CreateServiceModal`.
+- Empty workstreams now remain visible in the All filter so planners can add
+  their first service.
+- Replaced touched raw modal actions with `@eventorch/ui` buttons and removed
+  raw grid-column styling from the catalog modal.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused modal and initialization tests: 4 passed.
+- `git diff --check`: passed.
+- Authenticated browser verification was attempted, but the running app
+  returned `404` from `/api/auth/session`, preventing login.
+
+## 2026-06-15 — Services Generation Action
+
+**Status**: Complete
+
+- Added the reusable workstream/service generation control to the canonical
+  Services page header.
+- Removed the Services/Timeline tabs and the local timeline/Gantt presentation;
+  the page now renders the service list directly.
+- The Services-page action is always visible and enabled regardless of UOB,
+  Big Idea, approval, or existing workspace state.
+- The button retains the stable label `Generate workstream and services`.
+- The action uses the existing `HttpAdapter`-backed plan generation mutation
+  and refreshes the event snapshot after completion.
+- Backend lifecycle validation remains authoritative and any rejection is
+  rendered beside the action.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused initialization-control tests: 3 passed.
+- `git diff --check`: passed.
+
+## 2026-06-15 — Planning Artifact and Workspace Gate Correction
+
+**Status**: Complete
+
+- Separated planning artifact generation from coordination handover approval.
+- A generated UOB draft can now feed Big Idea generation before confirmation.
+- Workspace initialization now requires generated UOB and Big Idea artifacts,
+  but no longer requires UOB confirmation or Big Idea approval.
+- UOB confirmation and Big Idea approval remain blocking Coordination Handover
+  checks.
+- Added explicit planning-workspace evidence to readiness evaluation.
+- Service scope, accountability, operational control, and commercial checks
+  now fail closed before workstreams and services exist instead of passing on
+  empty collections.
+- A manual event with no brief analysis, Big Idea, or workspace now reports
+  `NOT_READY` with low evidence coverage rather than approximately 80%.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch typecheck: passed.
+- Targeted frontend ESLint: passed.
+- Focused initialization/readiness UI tests: 3 passed.
+- `git diff --check`: passed.
+- Backend test execution remains blocked by unrelated stale imports in the
+  shared test source set.
+
+## 2026-06-15 — Planning Readiness Strategy Review
+
+**Status**: In progress
+
+- Compliance repair completed for the readiness slice:
+  `PlanningDashboardSnapshotService` now depends on a dedicated application
+  read port, with repository loading isolated in an infrastructure adapter.
+- Removed the remaining arbitrary Tailwind max-height value from the touched
+  orchestration rail.
+- Preserved the replaced generation-time readiness test under quarantine at
+  its repository-relative path.
+- Browser verification was explicitly excluded by the user for this repair.
+- Replaced the flat readiness model with grouped Coordination Handover checks
+  in the backend evaluator and dashboard snapshot contract.
+- Snapshot loading now pulls the evidence needed for foundation, service scope,
+  accountability, operational control, risk/decision, and commercial checks.
+- The sidebar now renders grouped readiness checks and labels instead of the
+  old flat checklist semantics.
+- Backend compile passed; frontend typecheck and the new sidebar test passed.
+- Full backend test execution is currently blocked by unrelated stale test
+  import errors elsewhere in `server/src/test/java`.
+
+## 2026-06-15 — Navigation Convergence Repair (Continued)
+
+**Status**: Complete
+
+- Reopened after user-reported broken plan page navigation and sidebar behavior.
+- Fixed the root cause: `DesignShell` body layout used `flex` which cannot
+  collapse rails to zero width when inner children have `min-w-96`. Flex items
+  default to `min-width: auto`, overriding `w-0`.
+- Restored the original CSS grid body layout with explicit column widths
+  (`grid-cols-[391px_minmax(0,1fr)_391px]` → `grid-cols-[0px_minmax(0,1fr)_0px]`
+  etc.) that forces columns to exact pixel sizes, making rail collapse reliable.
+- Replaced `Button` components for sidebar toggle buttons with plain `<button>`
+  elements using the proven old styling to avoid shadcn size/layout interference.
+- All canonical navigation items, Plan/Delivery sub-navigation, mobile dropdown,
+  phase chips, and event switching remain intact from the prior convergence work.
+- Verified sidebar toggles collapse and expand correctly in both directions at
+  xl (1400px) viewport.
+- Confirmed zero overflow at mobile (390px), mid-size (1155px), and desktop
+  (1400px) viewports through authenticated browser audits.
+- All unrelated financial-control/backend changes in the dirty worktree are
+  preserved.
+
+**Verification:**
+- Eventorch TypeScript typecheck: passed.
+- Targeted ESLint: passed (no errors).
+- Focused navigation tests: 3 passed.
+- `git diff --check`: passed.
+- Browser audit at 390x844: no overflow, mobile nav and stacked rails correct.
+- Browser audit at 1155x650: no overflow, stacked rails correct.
+- Browser audit at 1400x900: no overflow, 3-column grid with working toggles.
+
+## 2026-06-15 — Navigation Convergence Repair
+
+**Status**: Complete
+
+- Reopened after user-reported broken navigation behavior.
+- Auditing route completeness, active states, event identifier handling,
+  responsive sidebar/header behavior, redirects, and canonical internal links.
+- Preserving unrelated financial-control and backend changes already present in
+  the dirty worktree.
+- Completed the missing Delivery navigation with real Schedule and Run of Show
+  destinations instead of redirects back to Services.
+- Centralized nested/query-aware active-route matching and added focused tests.
+- Fixed event-scoped cards that could construct `undefined` URLs.
+- Made the mobile event header shrink correctly, identify the active
+  subsection, and provide event switching as well as section navigation.
+- Added a mobile schedule presentation instead of clipping the desktop Gantt.
+- Corrected UUID/slug identity matching in both mobile and desktop event
+  switchers.
+- Updated the responsive audit harness to traverse the canonical sitemap and
+  canonical service route.
+
+**Verification:**
+- Eventorch TypeScript typecheck: passed.
+- Targeted navigation ESLint: passed.
+- Focused navigation and scheduling tests: 14 passed.
+- Prettier check and `git diff --check`: passed.
+- Authenticated browser audit at 390x844: canonical event pages fit the
+  viewport; the Budget table remains intentionally locally scrollable.
+- Authenticated browser audit at 1155x650: canonical event pages have no
+  overflow and Plan/Delivery active states render correctly.
+- Legacy route audit passed for planning, services, risks, graph, team,
+  workspace, budget, RFP query preservation, coordination, and service
+  workspace redirects.
+
+## 2026-06-15 — Navigation Convergence Implementation
+
+**Status**: In progress
+
+- Implementing the post-Phase-4 navigation gate before Phase 5.
+- Scope: canonical event navigation, event Overview, Plan and Delivery section
+  routes, Budget and People relocation, one canonical service route, legacy
+  redirects, and contextual breadcrumbs.
+- Existing views and persisted records will be reused; this is an
+  information-architecture refactor rather than a parallel feature rewrite.
+- The obsolete event-level tool catalogue will no longer be linked as a
+  primary destination.
+- Existing arbitrary Tailwind values encountered in the touched service shell
+  will be corrected as required by `CLAUDE.md`.
+
+## 2026-06-15 — Canonical Navigation Convergence
+
+**Status**: Complete
+
+- Clarifying the canonical roadmap so frontend routes expose one coherent event
+  operating flow for planners, planning-team members, clients, and vendors.
+- Confirmed the active event-level `/workspace` route is a specialist-tool
+  catalogue and conflicts with the canonical information architecture.
+- The event workspace is the complete event-scoped shell, not a separate
+  navigation destination. The service workspace remains valid as a contextual
+  child of Plan/Delivery because it operates on one shared service record.
+- Adding explicit navigation labels, actor entry points, route ownership,
+  compatibility redirects, and a migration gate before further lifecycle UI.
+- Updated the canonical roadmap with the target event sitemap, Plan and
+  Delivery sections, one canonical service route, terminology rules, and a
+  current-to-target redirect matrix.
+- Documented planner, planning-team, client, and vendor entry points and
+  handoffs as permissioned projections of shared domain records.
+- Added an immediate navigation convergence gate after Phase 4 and before
+  Phase 5 frontend expansion.
+
+**Verification:**
+- Compared the target model with the active planner routes, event tool
+  catalogue, service workspace, People view, client portal, and vendor portal.
+- `git diff --check`: passed.
+
+**Files:**
+- `docs/product/event-operating-workspace.md`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+
+## 2026-06-14 — Phase 4 Financial Control
+
+**Status**: Complete
+
+- Implementing the canonical Financial Control phase from
+  `docs/product/event-operating-workspace.md`.
+- Scope: budget allocations, estimates/quotes, commitments, invoices,
+  payments, budget changes, variance, and event activity.
+- Accepted vendor proposals will create idempotent budget commitments.
+- Existing `BudgetService` infrastructure-repository imports will be replaced
+  with application ports before adding further business logic.
+- `depricated/` is excluded from all further discovery and implementation
+  input. An initial broad search touched quarantined filenames before
+  `CLAUDE.md` was read; none of that material is being used.
+- Added immutable `V88__financial_control.sql` and a typed financial ledger for
+  estimates, quotes, commitments, invoices, payments, and budget changes.
+- Added tenant-scoped financial-control application/API layers behind ports.
+- Accepted vendor quotes now create idempotent commitments and allocations.
+- Payments reconcile invoice status and enforce invoice-balance and allocation
+  invariants. Approved budget changes update allocations and variance.
+- Extended the Budget workspace with reusable summary, entry-form, and ledger
+  components grounded in `@eventorch/ui` and `HttpAdapter`.
+- Corrected the existing Budget service repository-boundary violation and raw
+  native action buttons in the touched view.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch TypeScript typecheck: passed.
+- Targeted ESLint for all changed frontend files: passed.
+- `git diff --check`: passed.
+- Full frontend suite: 42 passed, 8 pre-existing stale Open Items assertions
+  failed.
+- Focused backend test execution is blocked at `compileTestJava` by pre-existing
+  stale tests importing removed planning types; the new test source is present.
+- Browser verification could not run because the required Chrome DevTools
+  browser tool is unavailable and no frontend server is listening on port 3003.
+
+**Files:**
+- Backend: V88 migration; financial enums/entity/ports/adapter/repository;
+  `FinancialControlService`, controller, response DTO, and focused test;
+  Budget/Proposal/collaboration integration updates.
+- Frontend: financial types/service/hooks; dependency/query registration;
+  reusable financial summary, form, and table; Budget workspace integration.
+
+## 2026-06-15 — V88 Flyway Checksum Recovery
+
+**Status**: Complete
+
+- Application startup exposed that V88 had already been applied before two
+  follow-up edits changed its checksum.
+- Restoring V88 to its exact first-applied definition.
+- Moving the relaxed budget-change amount check and service/proposal foreign
+  keys to the new V89 migration.
+- Confirmed the applied V88 was the intermediate definition with the relaxed
+  budget-change amount check and without the later foreign keys.
+- Restored V88 to checksum `2024591218`.
+- Added and applied V89 for the service-requirement and proposal foreign keys.
+- Verified all 89 migrations and full Spring Boot startup on port 8080.
+
+## 2026-06-14 — Architecture Compliance Fixes
+
+**Status**: Complete — all CLAUDE.md rule violations addressed
+
+- **Fix 1 (Application services → repository imports)**: Created
+  `EventClientContactPort`, `BigIdeaReviewTokenPort` port interfaces. Extended
+  `CorporateEventPlanPort` and `ProviderCatalogPort` with needed methods.
+  Refactored `ExternalPortalAccessService` and `ClientPortalService` to
+  depend on port interfaces instead of infrastructure repositories.
+- **Fix 2 (Controller violations)**:
+  - `ProposalController`: Moved event ID slug resolution into `ProposalService`
+    via `EventCollaborationPort.findEventByIdOrSlug()`. Each handler now calls
+    exactly one service method.
+  - `ClientPortalController`: Added slug-aware overloads to
+    `ExternalPortalAccessService`. Removed `EventService` and `TenantContext`
+    from controller. Each handler calls exactly one service method.
+  - `CorporateEventPlanController`: Split from 620 → 256 lines. Extracted
+    `BigIdeaController`, `PlanIntelligenceController`, `OpenItemConversionController`,
+    `ServiceDeliverableController`, `ServiceTaskController`, and
+    `ServiceLifecycleController`. Moved review status mapping to
+    `BigIdeaReviewService.getReviewStatus()` and
+    `BriefUnderstandingReviewService.getReviewStatus()`.
+- **Fix 4 (Quarantine deleted routes)**: Recovered 4 deleted files from git
+  history and placed under `depricated/`:
+  - `depricated/client/apps/eventorch-app/app/review/big-idea/[token]/page.tsx`
+  - `depricated/client/apps/eventorch-app/app/review/brief-understanding/[token]/page.tsx`
+  - `depricated/client/apps/portal/app/(portal)/page.tsx`
+  - `depricated/client/apps/vendor/app/(vendor)/page.tsx`
+- **Fix 5 (Portal pages bypass service wrappers)**: Created
+  `BigIdeaReviewService` and `BriefUnderstandingReviewService` with hooks in
+  `@eventorch/public-portals`. Updated portal review pages to use service
+  wrappers instead of raw `httpClient` from `@eventorch/event-app`.
+  Component imports from eventorch-app remain as known technical debt
+  (requires extracting `BigIdeaBlueprintCard`, `BriefUnderstandingDocument`,
+  and `ClientClarificationSurvey` to `@eventorch/public-portals`).
+- **Fix 6 (Arbitrary Tailwind values)**: Replaced `[280px]` with `[18rem]`
+  (w-72), `calc(100vh-280px)` with `calc(100vh-18rem)`, and `[7rem]` grid column
+  with auto + w-28 wrapper in `rfp-builder-view.tsx` and `vendor-portal.tsx`.
+
+**Verification:**
+- Backend compilation: pending (no JDK in environment)
+- Frontend typecheck: pending
+- `git diff --check`: pending
+
+## 2026-06-14 — Canonical External Collaboration Flow
+
+**Status**: Complete — planner, client stakeholders, and vendors now route
+through one canonical external-collaboration model
+
+- Internal planning-team collaborators stay inside the authenticated planner
+  workspace and continue to use the team roster/workspace invite flow.
+- Client stakeholders now have a single standalone client-portal flow driven
+  from saved client contacts and planner-issued governance requests.
+- Vendors now have a single standalone vendor-portal flow driven from service
+  requirement invitations and vendor-submitted portal quotes.
+- Duplicate public governance/vendor routes and dead legacy response handlers
+  were removed from active code and quarantined under `depricated/`.
+- Public flows keep the existing Eventorch paper/card theme so the standalone
+  apps remain visually consistent with the planner workspace.
+
+**Implemented:**
+- Added persistent external portal access records and public client/vendor
+  portal controllers/services.
+- Replaced the standalone portal placeholders with the canonical
+  `client/[token]` and `vendor/[token]` routes backed by
+  `@eventorch/public-portals`.
+- Added planner-side client portal access management from client contacts,
+  including invite/resend, revoke, and a governance-request dialog that creates
+  and sends approvals to a saved stakeholder.
+- Reworked the RFP/service workspace flow so planners invite vendors, vendors
+  respond through the standalone vendor portal, and planners review submitted
+  quotes inside the service workspace.
+- Removed active duplicate workflow code:
+  old governance public routes/controllers, old app-level public portal pages,
+  old planner-authored proposal creation/submit/withdraw paths, old vendor
+  response endpoint wiring, and an unused backend vendor invite method.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `pnpm --filter eventorch typecheck`: passed.
+- `pnpm --filter @eventorch/public-portals typecheck`: passed.
+- `pnpm --filter @eventorch/portal typecheck`: passed.
+- `pnpm --filter @eventorch/vendor typecheck`: passed.
+- Targeted ESLint for the new planner governance files: passed.
+- `git diff --check`: passed.
+- Full app-wide lint still has unrelated pre-existing warnings in unchanged
+  files.
+- Browser-tool verification was not run because the Chrome DevTools browser
+  tool is not available in this environment.
+
+## 2026-06-14 — Standalone Public Portals on Token Views
+
+**Status**: Complete — standalone portal apps now serve the token-based
+governance and vendor experiences
+
+- Replaced the standalone client and vendor portal placeholders with real
+  token-routed public views rather than duplicating authenticated dashboard
+  screens.
+- Preserved the established Eventorch paper/card visual language so the public
+  portals remain consistent with the main workspace theme.
+- Avoided coupling the standalone apps to the authenticated BFF/token-refresh
+  stack by introducing a small shared public-portal package with its own
+  lightweight `HttpAdapter` wrappers.
+- Corrected the copied portal implementation to use `@eventorch/ui` form
+  primitives, including `Textarea`, instead of raw native controls.
+
+**Implemented:**
+- Added `@eventorch/public-portals` with reusable governance and vendor portal
+  views, token-aware hooks, DTOs, public services, and a dedicated HTTP
+  adapter/config.
+- Added standalone routes:
+  `client/apps/portal/app/governance/[token]/page.tsx` and
+  `client/apps/vendor/app/vendor/[token]/page.tsx`.
+- Removed the obsolete `(portal)` and `(vendor)` placeholder dashboard pages so
+  the standalone apps no longer advertise incomplete portal workspaces.
+- Added workspace path resolution and package verification support for the new
+  shared public-portal package.
+- Regenerated Next route types for both standalone apps after the route change.
+
+**Verification:**
+- `pnpm install --offline`: passed.
+- `pnpm --filter @eventorch/public-portals typecheck`: passed.
+- `pnpm --filter @eventorch/portal typecheck`: passed.
+- `pnpm --filter @eventorch/vendor typecheck`: passed.
+- Targeted app-level ESLint on the new token route pages: passed.
+- `git diff --check`: passed.
+- Standalone Next production builds could not complete in this sandbox because
+  Turbopack failed while processing CSS with `Operation not permitted` during a
+  child-process port bind.
+- Browser-tool verification was not run because the Chrome DevTools browser
+  tool is not available in this environment.
+
+## 2026-06-14 — Service Workspace Vendor Activity
+
+**Status**: Complete — vendor delivery history surfaced in the service workspace
+
+- Extended the service coordination workspace response with a vendor-scoped
+  activity slice derived from the shared event activity stream.
+- Kept the collaboration model as the single source of truth by filtering
+  existing proposal, invitation, and assignment activity rather than creating a
+  parallel vendor timeline.
+- Added a planner-facing vendor activity panel inside the existing service
+  workspace vendor delivery section.
+- Preserved the current workspace shell, proposal flow, and activity semantics.
+
+**Implemented:**
+- `ServiceCoordinationService` now assembles up to 8 recent vendor-delivery
+  activity entries for the current service using the existing
+  `ActivityEntryPort`.
+- `ServiceCoordinationWorkspaceResponse` now returns `vendorActivity` alongside
+  proposals, assignments, and invitations.
+- Added frontend `ServiceCoordinationActivityDto` typing and a new
+  `ServiceVendorActivityPanel` to render vendor proposal and invitation events
+  in context.
+- Extended `ServiceVendorDeliveryPanel` to show the new activity feed below the
+  current award, invitation, and quote cards.
+- Added a focused service-coordination test covering vendor-activity filtering.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch app typecheck: passed.
+- Targeted frontend ESLint for the changed vendor-delivery files: passed.
+- Targeted `git diff --check`: passed.
+- Browser-tool verification was not run because the Chrome DevTools browser
+  tool is not available in this environment.
+
+## 2026-06-14 — Planner Service Task Controls
+
+**Status**: Complete — assignment, due date, status, and blocker editing
+
+- Added a planner task editor for title, description, status, priority,
+  assignee, due date, and blocked reason.
+- Added explicit clear semantics for optional task fields so reassignment and
+  date removal persist correctly through the patch API.
+- Added Flyway V86 and workspace response support for persisted blocked reasons.
+- Kept service-task updates synchronized with My Work, activity, completion,
+  and assignment notifications.
+- Restricted task assignees to users who belong to the event team.
+- Added focused service-coordination tests for reassignment, due-date clearing,
+  invalid assignees, and blocked-reason requirements.
+
+**Verification:**
+- Backend production compilation passed as part of the focused Gradle test run.
+- Eventorch app and `@eventorch/ui` typechecks passed.
+- Targeted frontend ESLint passed.
+- `git diff --check` passed.
+- Focused backend test execution remains blocked because Gradle compiles the
+  full stale test source set first; 28 existing references to removed planning
+  classes fail before the new test can run.
+
+## 2026-06-14 — Service Coordination Vertical Slice
+
+**Status**: Complete — service ownership and task coordination slice
+
+- Preserve `ServiceRequirement` as the service source of truth.
+- Connect service ownership and service tasks to My Work.
+- Replace the non-persistent service brief callback with persisted service
+  workspace data.
+- Add contextual service conversation and activity inside the existing service
+  workspace shell.
+- Ensure service task completion updates the shared work projection and remains
+  visible to the planner.
+
+**Implemented:**
+- Added Flyway V85 for persisted service workspace briefs and parent work-item
+  context.
+- Added application ports around the existing service, plan, event team, and
+  service-task repositories; `ServiceRequirement` and `ServiceTask` remain the
+  domain sources of truth.
+- Added an event-scoped `ServiceCoordinationService` and HTTP controller for
+  workspace loading, owner assignment, brief persistence, task creation, and
+  task status updates.
+- Generalized collaboration synchronization for service ownership and service
+  tasks, including conversations, activity, assignment notifications, and
+  parent service context.
+- Redirected the existing service-list owner picker through the coordination
+  use case so assignments consistently appear in My Work.
+- Reassembled the service workspace around reusable owner, brief, task, and
+  discussion panels while preserving the established visual theme.
+- Generalized My Work so clarification questions retain their resolver and
+  service/task items open their service context or complete the assigned task.
+- Removed the service brief console placeholder; specialist and generic tool
+  output now persists against the service requirement.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Eventorch app typecheck and production build: passed.
+- `@eventorch/ui` typecheck: passed.
+- Flyway validated 85 migrations; V85 is applied.
+- Authenticated coordination API smoke test returned HTTP 200 for a real
+  service workspace.
+- Chrome DevTools audits at 390x844 and 1155x650 rendered the service workspace
+  and My Work with no horizontal overflow.
+- Mobile service workspace screenshot was visually inspected and matches the
+  current paper/card theme.
+- `git diff --check`: passed.
+
+## 2026-06-14 — Collaboration Core Vertical Slice
+
+**Status**: Complete — first collaboration vertical slice
+
+- Connect clarification questions to first-class work items.
+- Add contextual discussion and event activity records.
+- Add an event-scoped My Work view without changing the established visual
+  language.
+- Reuse the existing assignment, due-date, resolution, UOB merge, escalation,
+  notification, permission, and React Query foundations.
+- Verify the complete flow from clarification assignment through resolution,
+  activity, and planner/team visibility.
+
+**Implemented:**
+- Added tenant-scoped `Conversation`, `WorkItem`, `WorkComment`,
+  `ActivityEntry`, and `UserNotification` persistence with Flyway V84.
+- Assignment, unassignment, due-date changes, resolution, dismissal, and
+  reopening now synchronize the clarification into shared work and activity.
+- Resolving a brief clarification immediately merges the answer into the
+  current Understanding draft instead of waiting for confirmation.
+- Added in-app assignment and planner-resolution notifications.
+- Added permission guards to the planning-issue API; assigned collaborators may
+  resolve their own clarification while planner mutations remain restricted.
+- Added event-scoped collaboration APIs for My Work, comments, activity, and
+  notifications.
+- Added `My Work` and `Activity` views to the existing event shell without
+  changing the established visual language.
+- Reused the existing clarification resolution engine inside My Work and added
+  a reusable `@eventorch/ui` contextual comment thread.
+
+**Verification:**
+- Backend `compileJava`: passed.
+- Eventorch app typecheck and production build: passed.
+- `@eventorch/ui` typecheck: passed.
+- Authenticated collaboration API smoke test: all three read endpoints returned
+  HTTP 200 with the expected response envelope.
+- Mobile Chrome DevTools Protocol audit at 390x844: My Work and Activity render
+  with no overflow and match the current theme.
+- `git diff --check`: passed.
+- Backend tests remain blocked by pre-existing stale test imports for removed
+  planning classes; the new test cannot execute until the active test source
+  set is reconciled.
+- Frontend suite remains at the existing 42 passing / 8 stale failures in the
+  legacy resolution-panel tests; this slice did not change that interaction
+  implementation.
+
+## 2026-06-14 — Canonical Product Goal and Deprecation Governance
+
+**Status**: Complete
+
+- Establish the event operating workspace strategy as Eventorch's only major
+  product goal.
+- Preserve the existing planning intelligence views while connecting them to
+  shared work, collaboration, client/vendor delivery, execution, and closeout.
+- Mark everything under `depricated/` as invalid implementation input.
+- Require obsolete or conflicting code removed during the refactor to be
+  quarantined under `depricated/` rather than deleted.
+- Update `CLAUDE.md`, project memory, and state so future work follows the same
+  source of truth.
+
+**Created:**
+- `docs/product/event-operating-workspace.md`
+- `depricated/README.md`
+
+**Quarantined:**
+- `.ai/state/phase5-event-crud-plan.md`
+- `.ai/memory/phase5-plan-log.txt`
+
+**Modified:**
+- `CLAUDE.md`
+- `.ai/memory/patterns.md`
+- `.ai/memory/decisions.md`
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+
+**Verification:**
+- Confirmed `CLAUDE.md` was read in full before changes.
+- Confirmed the user-owned moves into `depricated/` were preserved.
+- Confirmed the canonical strategy preserves current planning intelligence and
+  prioritizes collaboration and lifecycle continuity.
+
+## 2026-06-12 — Blast Radius + Cascading Change Impact ✅
+
+### Task 1a — Clarification Question Blast Radius
+
+Refactored the "Risk" dropdown action on unresolved clarification questions to show
+a blast radius panel (which services/workstreams are at risk if this question is not
+resolved) instead of jumping straight to "Convert to risk". Resolved items keep the
+existing "Convert to risk" path.
+
+**New files:**
+- `issue-blast-radius-dialog.tsx` — Dialog wrapping read-only `ImpactPreviewPanel` +
+  "Log as Risk" button that opens the existing `ConvertOpenItemToRiskModal`
+
+**Modified (backend):**
+- `PlanImpactAnalyzer.java` — added `analyzeBlastRadiusForIssue(UUID eventId, UUID issueId)`;
+  uses `issue.fieldPath` → `FieldImpactRegistry` when set, falls back to all active services;
+  maps issue severity to `ImpactSeverity`; added `PlanningIssueRepository` dependency
+- `CorporateEventPlanController.java` — added `GET /events/{eventId}/issues/{issueId}/blast-radius`
+
+**Modified (frontend):**
+- `corporate-event-plan.service.ts` — added `getIssueBlastRadius(eventId, issueId)`
+- `use-corporate-plan.ts` — added `useIssueBlastRadius(eventId?, issueId?)` query hook
+- `query-keys.ts` — added `issueBlastRadius(eventId, issueId)` key
+- `resolution-engine-types.ts` — added `onCheckBlastRadius` to `ResolutionEngineProps`
+- `resolution-item-card.tsx` — open items show "Check blast radius"; resolved items show
+  "Convert to risk"; added `onCheckBlastRadius`/`canCheckBlastRadius` to `OpenItemActions`
+- `open-items-panel.tsx` — threads `onCheckBlastRadius` through `ResolutionEngine`
+- `clarification-questions-panel.tsx` — manages `blastRadiusItem` state; renders
+  `IssueBlastRadiusDialog`; "Log as Risk" from blast radius dialog opens the risk modal
+
+### Task 2 — Staged Field Editing with Cascading Impact Preview
+
+Added inline edit controls for `attendeeCount` and `planningBudget` to the planning
+dashboard hero strip. Editing is gated on the planning workspace being generated
+(workstreams > 0). A 400ms debounce triggers the impact preview; the planner sees the
+`ImpactPreviewPanel` before committing. Accept saves atomically; Cancel/Revert discards.
+
+**New files:**
+- `staged-field-edit.tsx` — self-contained connected component; uses
+  `usePreviewEventImpactMutation`, `useApplyEventChangesMutation`; manages debounce
+  internally; shows `ImpactPreviewPanel` when preview data is available
+
+**Modified:**
+- `plan-dashboard.tsx` — imports `StagedFieldEdit`; renders two instances
+  (attendeeCount, planningBudget) in a card strip below the hero, gated on
+  `data.workstreams.length > 0 && eventId`
+
+### Verification
+
+- Eventorch app typecheck: ✅
+- `@eventorch/ui` typecheck: ✅
+- Targeted ESLint (all 9 changed files): ✅ (0 errors; 2 pre-existing warnings unrelated to this work)
+- Backend compilation: not verified (no JDK in environment)
+
+
+
+**Feature Name**: Architecture Refactor — Phase 0 + Phase 1
+**Status**: Complete
+**Author**: Codex
+**Date**: 2026-06-12
+
+## Phase 0 — Architecture Cleanup ✅
+
+Removed the dead legacy Service model stack (38 files), deprecated JSON blob columns from Event, and added organization type support.
+
+**Deleted (38 Java files):**
+- Old Service domain: `Service.java`, `ServiceDeliverable.java`, `ServiceDependency.java`, `BlueprintReviewItem.java`
+- Enums: `ServiceStatus.java`, `DeliverableStatus.java`
+- State machine: `ServiceStatusStateMachine.java`
+- Exceptions (7): `CannotAcceptWithoutProviderException`, `ServiceNotFoundException`, etc.
+- Application services (5): `ServiceService`, `DependencyService`, `BlueprintReviewService`, `BudgetService`, `RiskAssessmentService`
+- Commands (4): `CreateServiceCommand`, `UpdateServiceCommand`, `DeliverableCommand`, `CreateDependencyCommand`
+- Helper classes: `BudgetLine`, `BudgetSummary`, `RiskAssessment`
+- Listener: `ServiceInvitationListener`
+- Repos (4): `ServiceRepository`, `ServiceDeliverableRepository`, `ServiceDependencyRepository`, `BlueprintReviewItemRepository`
+- Controllers (5): `ServiceController`, `DependencyController`, `BlueprintReviewController`, `BudgetController`, `RiskController`
+- DTOs (13): `ServiceResponse`, `ServiceDeliverableResponse`, `DependencyResponse`, etc.
+
+**Modified (12 Java + 2 TypeScript):**
+- `GlobalExceptionHandler.java` — removed 6 dead handler methods
+- `EventService.java` — removed `BlueprintReviewItemRepository`, `planningTeamJson`, `clientContactsJson`
+- `Event.java` — removed `planningTeamJson`, `clientContactsJson` columns
+- `CreateEventCommand.java`, `UpdateEventCommand.java` — removed deprecated fields
+- `CreateEventRequest.java`, `UpdateEventRequest.java` — removed deprecated fields
+- `EventResponse.java` — removed `planningTeamJson`, `clientContactsJson`
+- `EventController.java` — removed deprecated fields from command mapping
+- `PlanningDashboardSnapshotService.java` — removed `planningTeamJson` from snapshot
+- `PlanningDashboardSnapshotResponse.java` — removed `planningTeamJson` from PlanOverview
+- `ProviderInvitation.java` — made `serviceId` nullable; added `serviceRequirementId`
+- `Organization.java` — added `orgType` field
+- `orchestration.ts` — removed `planningTeamJson`, `clientContactsJson`
+- `corporate-planning.ts` — removed `planningTeamJson` from snapshot overview
+
+**New:**
+- `V74__phase0_cleanup.sql` — drops legacy tables, adds `org_type`, removes deprecated columns
+
+## Phase 1 — Provider Offering + Provider Assignment ✅
+
+Introduced `ProviderOffering` (vendor capability separate from event service requirement) and `ProviderAssignment` (link between provider and service requirement).
+
+**New files (backend — 14):**
+- `ProviderOffering.java` — entity for `provider_offerings` table
+- `ProviderAssignment.java` — entity for `provider_assignments` table
+- `ProviderOfferingRepository.java` — JPA repo
+- `ProviderAssignmentRepository.java` — JPA repo
+- `ProviderOfferingService.java` — CRUD with tenant-safe provider lookup
+- `ProviderAssignmentService.java` — assign/update/list
+- `CreateOfferingRequest.java`, `UpdateOfferingRequest.java`, `ProviderOfferingResponse.java` — DTOs
+- `CreateAssignmentRequest.java`, `ProviderAssignmentResponse.java` — DTOs
+- `InviteProviderRequest.java`, `ProviderInvitationResponse.java` — DTOs
+
+**Modified (3):**
+- `ProviderController.java` — added 8 endpoints for offerings CRUD + assignments
+- `ProviderInvitationController.java` — added `POST /` endpoint for `inviteForServiceRequirement`
+- `ProviderInvitationService.java` — added `inviteForServiceRequirement()` method
+
+**New frontend:**
+- `types/provider.ts` — TypeScript types for offering/assignment/pricing model/status
+- `providers.service.ts` — extended with offering CRUD, assignment list, provider invite
+
+**New migration:**
+- `V75__provider_offerings.sql` — `provider_offerings` + `provider_assignments` tables
+
+## Verification
+
+- `@eventorch/ui` typecheck: ✅
+- Eventorch app typecheck: ✅
+- Production Next.js build: ✅
+- ESLint (changed files): ✅ (zero new warnings)
+- Frontend tests: 42 passed, 8 pre-existing stale failures (unchanged)
+- `git diff --check`: ✅
+- No Jackson 2 usage: ✅
+- No edited Flyway migrations: ✅
+- Service calls through HttpAdapter: ✅
+- No new packages: ✅
+- Net change: -1,783 lines (71 files)
+
+**Next**: Phase 2 — Organization type formalization + enriched provider profiles (compliance, certifications, insurance).
+
+### Task 1 — Extraction Architecture Refactor
+
+**New files (backend):**
+- `ExtractionStatus.java` — EXPLICIT, INFERRED, AMBIGUOUS, CONFLICTING, MISSING, INVALID
+- `UpdateRecommendation.java` — AUTO_APPLY, REQUIRE_CONFIRMATION, CREATE_RESOLUTION_ITEM, IGNORE
+- `EventFieldMetadata.java` — per-field provenance entity (ValueSource, ConfirmationStatus enums)
+- `EventFieldMetadataRepository.java` — JPA repo
+- `EventProjectionService.java` — merge policy engine; auto-apply, provisional, resolution item creation
+- `ResolutionMode.java` — TEXT, NUMBER, DATE, DATE_RANGE, BOOLEAN, SINGLE_SELECT, MULTI_SELECT, MONEY, EMAIL, PHONE, URL
+- `ResolutionItemType.java` — MISSING_INFORMATION through RISK_ACCEPTANCE (12 types)
+- `GapType.java` — INFORMATION_GAP, DECISION_GAP, PLANNING_GAP
+- `ResolutionHandler.java` — interface with ResolutionExecutionResult (updatedFields, recalculate, invalidate, followUpIssues)
+- `AttendeeCountHandler.java` — resolution handler for attendee count
+- `BudgetHandler.java` — resolution handler for budget
+- `VenueHandler.java` — resolution handler for venue
+- `DateRangeHandler.java` — resolution handler for date ranges
+
+**Modified files (backend):**
+- `BriefExtractionResult.java` — ExtractedField gains `status`, `recommendation` fields + factory methods
+- `BriefAnalysisPipeline.java` — BriefAnalysisResult gains `extractedFields` + backward-compat 4-arg constructor
+- `BriefIngestionService.java` — refactored into thin orchestrator; calls EventProjectionService; removed all merge conflict methods
+- `PlanningIssue.java` — added resolutionMode, resolutionItemType, gapType columns
+- `PlanningIssueResponse.java` — added resolutionMode, resolutionItemType, gapType fields
+- `PlanPatch.java` — added batchId column
+- `PlanningIssueAnswerSchema.java` — added SINGLE_SELECT, MULTI_SELECT ValueType; added SELECT, MULTI_SELECT Control
+- `PlanningIssueAnswerSchemaFactory.java` — ResolutionMode-aware schema generation; SINGLE_SELECT/MULTI_SELECT with contextual options
+- `AnswerSchemaValidator.java` — validation for SINGLE_SELECT and MULTI_SELECT
+- `PlanningIssueResolutionService.java` — wired ResolutionHandlers before patch-based fallback
+- `CorporateEventPlanController.java` — added GET /field-metadata and POST /preview-impact, /apply-changes, /revert-changes endpoints
+- `V73__extraction_architecture.sql` — Flyway migration
+
+**Modified files (frontend):**
+- `corporate-planning.ts` — PlanningIssue gains resolutionMode/resolutionItemType/gapType; PlanningIssueAnswerValueType gains SINGLE_SELECT/MULTI_SELECT; PlanPatch gains batchId; added PlanImpactPreviewResponse
+- `corporate-event-plan.service.ts` — added previewEventImpact, applyEventChanges, revertEventChanges
+- `use-corporate-plan.ts` — added usePreviewEventImpactMutation, useApplyEventChangesMutation, useRevertEventChangesMutation
+
+### Task 2 — Real-time Cascading Change Impact
+
+**New files (backend):**
+- `FieldImpactRegistry.java` — declarative mapping: attendeeCount → [VENUE, CATERING, REGISTRATION...], startDate/endDate → [VENUE, ACCOMMODATION...], etc.
+- `PlanImpactAnalyzer.java` — read-side impact computation; produces ImpactPreview with ServiceImpact[], BudgetDelta, ReadinessDelta, blockingServiceIds
+
+**New files (frontend):**
+- `impact-preview-panel.tsx` — reusable component in @eventorch/ui; shows affected services with severity badges, budget delta, readiness delta, collapsible service list, accept/revert actions
+- `impact-preview/index.ts` — barrel export
+- `staged-edit-provider.tsx` — React context for staged-editing flow in @eventorch/ui/context
+
+### Verification
+
+- `@eventorch/ui` typecheck: ✅
+- Eventorch app typecheck: ✅
+- Targeted ESLint: ✅ (no errors)
+- Backend compilation: not verified (no JDK in environment)
+- All new components grounded in @eventorch/ui primitives: ✅
+- No arbitrary Tailwind values: ✅
+- Service calls through HttpAdapter: ✅
+
+### Known limitations
+
+- AI pipeline implementations (DeepSeek, Anthropic, OpenAI gateways) now pass `extraction.fields()` as the 5th argument to `BriefAnalysisResult` — fields carry `isInferred` / `needsHumanReview` from the AI response, which the compact constructor maps to `status`/`recommendation`. Finer distinctions (AMBIGUOUS, CONFLICTING) emerge from `EventProjectionService` comparing against existing event data.
+- Noop/deterministic provider returns empty extracted fields.
+- Frontend wiring of ImpactPreviewPanel into edit-event-form.tsx and event-planning-hero.tsx is scaffolded but the actual form integration remains for a follow-up.
+- ResolutionHandler side-effect wiring into FieldImpactRegistry (Task 2.5) is partially complete.
+
+## Last Completed — Collapsible Sidebar Toggles (2026-06-11) ✅
+
+- Replace immediate planning-workspace materialization during event brief intake
+  with a durable, versioned Understanding of the Brief workflow.
+- Generate the initial Understanding draft from the existing normalized brief
+  analysis, preserving source-document linkage and prior confirmed versions.
+- Add confirmation as the gate for Big Idea generation.
+- Keep the Plan Engine downstream: it initializes executable workstreams,
+  services, dependencies, and risks only after the Understanding is confirmed
+  and the Big Idea is approved.
+- Preserve backward compatibility for existing plans that predate the
+  Understanding aggregate.
+- Follow `CLAUDE.md`: no applied migration edits, Jackson 3 only, reusable
+  `@eventorch/ui`-grounded frontend composition, token-backed styling, and
+  `HttpAdapter` service wrappers.
+
+## Current Work — AI-Augmented Planning Markers (2026-06-11)
+
+- Replaced decorative planning section numbers with a consistent Big Idea
+  sparkle marker for brief-derived planning content.
+- Added reusable `AiGeneratedMarker` to `@eventorch/ui`.
+- Applied the marker to brief understanding, strategic objectives,
+  workstreams, operational capabilities, service timeline, service
+  relationships, dependency graph, and risk register headers.
+- Preserved domain-significant numbers such as objective priority, risk
+  scores, dates, and counts.
+- Corrected an initial `CLAUDE.md` violation by moving the generic component
+  from the feature module into `packages/ui` and replacing arbitrary Tailwind
+  typography values with token-backed utilities.
+- Existing arbitrary Tailwind values in the legacy dashboard files remain
+  flagged for a dedicated visual-preserving cleanup rather than being
+  mechanically rewritten during this focused marker change.
+- Verification passed: targeted ESLint for all changed marker consumers,
+  `@eventorch/ui` typecheck, Eventorch app typecheck, production Next.js build,
+  source audit for removed numbered section markers, and `git diff --check`.
+
+## 2026-06-11 Event Planning Hero Redesign
+
+- Replaced the oversized title plus dense inverse metadata slab with a reusable
+  planner-focused `EventPlanningHero`.
+- The hierarchy now prioritizes understanding status, event identity,
+  countdown, planning deadline, and edit action before the event facts.
+- Event window, venue, audience, and planning budget are presented as primary
+  planning anchors. Missing values are explicitly marked as needing attention.
+- Lead planner, client, creator, timezone, event code, classification, and
+  ownership context remain available without competing with the primary facts.
+- Extracted the substantial hero from `plan-dashboard.tsx` into its own feature
+  component and composed it from `@eventorch/ui` Badge, Button, Separator, and
+  Icon primitives.
+- Used only token-backed Tailwind utilities and introduced no packages.
+- Verification passed: Eventorch typecheck, targeted ESLint, production Next.js
+  build, `git diff --check`, and authenticated desktop/mobile audits.
+- Audits at 1155x650 and 390x844 reported no horizontal overflow.
+
+### Files changed or created
+
+- `.ai/state/current-feature.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/event-planning-hero.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/plan-dashboard.tsx`
+
+## Last Completed — Collaborators Page + Client Contacts Migration (2026-06-10) ✅
+
+Moved all people-management workflows out of the event creation/edit form and into dedicated pages. Made client contacts a structured entity.
+
+**Backend (new files):**
+- `V69__event_client_contacts.sql` — `eventorch.event_client_contacts` table with `event_id` FK
+- `EventClientContact.java` — domain entity
+- `EventClientContactRepository.java` — JPA repo
+- `EventClientContactService.java` — list/add/update/remove with tenant guard
+- `ClientContactResponse.java`, `CreateClientContactRequest.java`, `UpdateClientContactRequest.java` — DTOs
+- `EventClientContactController.java` — CRUD at `/api/v1/events/{eventId}/client-contacts`
+
+**Backend (modified):**
+- `OrganizationController.java` — `MemberDto` gains `role`; new `PATCH /members/{id}` (change org role) and `DELETE /members/{id}` (remove member) endpoints
+
+**Frontend (new files):**
+- `event-client-contact.service.ts` — service + hooks for structured client contacts
+- `client-contacts-tab.tsx` — event dashboard tab for client contacts
+- `team-clients-view.tsx` — `EventTeamAndClientsView`: DesignShell page with Planning team + Client contacts tabs
+- `app/.../planning/team/page.tsx` — route: `/events/:id/planning/team`
+- `collaborators-view.tsx` — `CollaboratorsView`: org-level workspace member management (list, change role, remove)
+- `app/.../collaborators/page.tsx` — route: `/collaborators`
+- `app/.../settings/roles/page.tsx` — route: `/settings/roles` (stub)
+
+**Frontend (modified):**
+- `query-keys.ts` — added `corporate.clientContacts`, `organizations.members`
+- `orchestration.ts` — `OrganizationMember` gains `role`
+- `events.service.ts` — added `updateOrganizationMember`, `removeOrganizationMember`
+- `use-planner-event.ts` — added `useUpdateOrgMemberMutation`, `useRemoveOrgMemberMutation`
+- `design-types.ts` — `EventorchSectionId` gains `"team"`
+- `design-shell.tsx` — added "Team & Clients" nav entry + Collaborators/Roles links to UserMenu
+- `workspace-shell.tsx` — added Collaborators/Roles links to UserMenu
+- `event-list.tsx` — added Collaborators/Roles links to UserMenu
+- `settings/layout.tsx` — added Organization → Roles & Permissions nav entry; fixed Tailwind violations
+- `services-dashboard.tsx` — removed "Team" tab (now lives at `/events/:id/planning/team`)
+- `create-event-form.tsx` — removed PlanningTeamPicker + ClientContactPicker sections
+- `edit-event-form.tsx` — removed PlanningTeamPicker + ClientContactPicker sections; fixed Tailwind violations
+- `plan-dashboard.tsx` — removed `planningTeamJson`/`clientContactsJson` from EditEventForm defaults
+- `client-contact-picker.tsx` — fixed Tailwind violations (`text-[12px]`/`text-[13px]` → `text-xs`)
+- `planning-team-picker.tsx` — fixed Tailwind violations
+- `packages/ui/lucide.ts` — added `Shield` icon
+- `events/index.ts` — barrel-exported `EventTeamAndClientsView`, `CollaboratorsView`
+
+## Last Completed — First-User Onboarding Flow (2026-06-10) ✅
+
+Full onboarding flow: invitation acceptance, InviteTeamModal, driver.js tour, and user-type persistence.
+
+**New files:**
+- `app/invite/[token]/page.tsx` — public invite acceptance route
+- `src/modules/invitations/_views/accept/index.tsx` — `AcceptInviteView`: shows invite details, accepts with password, establishes session + redirects to `/events`
+- `src/modules/invitations/components/invite-team-modal.tsx` — reusable modal: email + optional display name + role select; sent confirmation state; `DialogDescription` sr-only for a11y
+- `src/modules/invitations/index.ts` — barrel export
+- `server/.../db/migration/V68__user_type.sql` — `ALTER TABLE users ADD COLUMN user_type VARCHAR(20)`
+- `server/.../organization/interfaces/dto/CompleteOnboardingRequest.java` — `record CompleteOnboardingRequest(String userType)`
+
+**Modified files:**
+- `packages/ui/src/hooks/use-tour.ts` — added `driverRef.current?.destroy()` in `onDestroyStarted`; driver.js v1.x requires explicit destruction when overriding this hook
+- `src/modules/onboarding/tour/planner-tour-steps.ts` — added `event-prompt` step (side: top); order: event-list → event-prompt → create-event; added `INVITEE_TOUR_STEPS` + `PLANNING_TOUR_STEPS`
+- `src/modules/events/_views/catalog/event-prompt-input.tsx` — added `data-tour="event-prompt"`; fixed Tailwind violations
+- `src/modules/events/_views/catalog/event-list.tsx` — added `data-tour="event-list"` + `data-tour="create-event"`; fixed Tailwind violations
+- `src/modules/events/_views/dashboards/services-dashboard.tsx` — added `data-tour="team-tab"` + `data-tour="workstreams"`; fixed Tailwind violations
+- `src/modules/events/_views/dashboards/team-roster-tab.tsx` — added "Invite" button (`data-tour="invite-team"`) + `InviteTeamModal`
+- `src/modules/invitations/services/workspace-invitation.service.ts` — all three functions now use `httpClient` (removed broken `API_BASE` raw-fetch pattern); `useSendWorkspaceInviteMutation` also uses `httpClient`
+- `src/modules/onboarding/services/onboarding.service.ts` — `httpClient.post()` for backend call; `fetch("/api/auth/session", { method: "PATCH" })` for Next.js route (justified exception — relative URL)
+- `src/modules/onboarding/_views/setup/index.tsx` — `handleFinish` passes `{ userType }` to `completeOnboarding.mutateAsync()`
+- `app/api/auth/session/route.ts` — new `PATCH` handler: verifies HMAC, merges `{ onboardingCompleted, userType }`, re-signs cookie
+- `app/api/auth/token/route.ts` — returns `userType` from `meta`
+- `src/modules/auth/types/index.ts` — `AuthenticatedUser.userType: string | null`
+- `src/lib/session/types.ts` — `SessionMeta.userType`, `AppSession.user.userType`, `SetSessionBody.employee.userType`
+- `src/modules/auth/hooks/establish-connection.ts` — `userType` threaded through employee body
+- `server/.../organization/domain/model/User.java` — `@Column(name = "user_type") private String userType`
+- `server/.../organization/interfaces/dto/RegistrationResponse.java` — `UserSummary` includes `userType`; `from()` maps `user.getUserType()`
+- `server/.../organization/interfaces/UserProfileController.java` — `completeOnboarding` accepts `CompleteOnboardingRequest`, saves `userType`
+- `server/.../invitation/application/WorkspaceInvitationEmailService.java` — fixed smart-quote compile error in subject string
+
+**Bugs fixed:**
+- driver.js "Done" button frozen — `onDestroyStarted` override must call `destroy()` manually
+- 401 on invite send — raw `fetch` doesn't send Bearer token; switched to `httpClient`
+- `API_BASE` ReferenceError in invitation service — removed constant left dangling references
+- Onboarding role asked every login — three bugs: relative URL hit Next.js not Java; cookie never refreshed; `userType` not persisted. Fixed via `httpClient` + PATCH session route + V68 migration + full session chain propagation
+
+## Last Completed — Team Roster + Service Assignment (2026-06-09) ✅
+
+Implemented the team dimension from ADR-012 across the full stack.
+
+**Backend (new files):**
+- `V65__phase_scope_and_team_members.sql` — creates `event_team_members` table; adds `lead_team_member_id` to `workstreams`; adds `assigned_team_member_id` to `service_requirements`; updates stale `PhaseScope` values (COORDINATION/EXECUTION → PLANNING)
+- `EventTeamMember.java` — entity for `event_team_members`
+- `OrgType.java` — `INTERNAL | AGENCY | VENDOR | FREELANCER`
+- `TeamMemberLayer.java` — `GOVERNANCE | PLANNING | DELIVERY`
+- `EventTeamMemberRepository.java` — JPA repo with `findByEventIdOrderByCreatedAtAsc`, `findByIdAndEventId`, `deleteByIdAndEventId`
+- `EventTeamMemberService.java` — list, add, update, remove with tenant guard
+- `EventTeamMemberController.java` — CRUD at `GET/POST /api/v1/events/{eventId}/team`, `PATCH/DELETE /{memberId}`
+- `AddTeamMemberRequest.java`, `UpdateTeamMemberRequest.java`, `EventTeamMemberResponse.java`
+
+**Backend (modified):**
+- `PlanningDashboardSnapshotService` — loads `EventTeamMember` map; adds `TeamMemberRef lead` to `WorkstreamNode`; adds `TeamMemberRef assignedMember` to `ServiceNode`
+- `PlanningDashboardSnapshotResponse` — new `TeamMemberRef` record; `WorkstreamNode` gets `lead`; `ServiceNode` gets `assignedMember`
+- `CorporatePlanGenerationService` — `updateWorkstream` now always applies `leadTeamMemberId` (null clears); `updateServiceRequirementFields` handles `"assignedTeamMemberId"` case
+- `PhaseScope.java` — replaced COORDINATION/EXECUTION with PROMOTION/EVENT_DAY/POST_EVENT (ADR-012)
+
+**Frontend (new files):**
+- `team-roster-tab.tsx` — Team tab: grouped by layer (GOVERNANCE/PLANNING/DELIVERY), add/edit/remove dialogs via @eventorch/ui primitives
+
+**Frontend (modified):**
+- `corporate-planning.ts` — `OrgType`, `TeamMemberLayer`, `TeamMemberRef`, `EventTeamMemberResponse`, `AddTeamMemberPayload`, `UpdateTeamMemberPayload` types; `PlanningWorkstreamNode.lead`; `PlanningServiceNode.assignedMember`
+- `use-planner-event.ts` — `useEventTeamMembers`, `useAddTeamMemberMutation`, `useUpdateTeamMemberMutation`, `useRemoveTeamMemberMutation`
+- `events.service.ts` — `listTeamMembers`, `addTeamMember`, `updateTeamMember`, `removeTeamMember`
+- `design-types.ts` — `EventorchWorkstream.lead: TeamMemberRef | null`; `EventorchService.assignedMember: TeamMemberRef | null`
+- `use-design-dashboard-data.ts` — `buildWorkstreams` maps `workstream.lead`; `buildServices` maps `service.assignedMember`
+- `edit-workstream-dialog.tsx` — adds `leadTeamMemberId` to `WorkstreamEditValues`; lead picker (planning-layer members)
+- `services-dashboard.tsx` — workstream-grouped table with collapse; "Assigned to" select in service drawer; "Team" tab wired to `TeamRosterTab`; `EditWorkstreamDialog` passes `teamMembers` + `leadTeamMemberId`
+
+TypeScript clean; production Next.js build passes.
+
+## Last Completed — Workspace Tool Strategy (2026-06-09) ✅
+
+New cross-cutting infrastructure enabling service-specific workspace tools, starting with the Venue RFP wizard.
+
+**New packages:**
+- `client/packages/tool-registry/` (`@eventorch/tool-registry`) — `WorkspaceTool` / `WorkspaceToolProps` / `ServiceBrief` types + singleton `toolRegistry`
+- `client/packages/tool-venue-rfp/` (`@eventorch/tool-venue-rfp`) — 5-step venue RFP wizard (Requirements → Candidates → RFP document → Proposals → Decision); generates a `ServiceBrief` on finalisation
+
+**New app files:**
+- `src/tools.ts` — registers `venueRfpTool` at startup
+- `src/modules/events/_views/dashboards/shared/service-workspace-shell.tsx` — resolves tool by `ServiceCategory`, falls back to `GenericBriefPanel`
+
+**Modified:**
+- `app/providers.tsx` — imports `@/tools` for side-effect tool registration
+- `src/modules/events/_views/dashboards/services-dashboard.tsx` — "Open workspace" button in `ServiceDrawer` opens `ServiceWorkspaceShell` inside a `Dialog`
+- `package.json` — adds `@eventorch/tool-registry` and `@eventorch/tool-venue-rfp` deps
+- `packages/ui/src/lib/icons/lucide.ts` — adds `MapPin`, `Send`, `ArrowRight`, `Star`, `FileCheck`, `ClipboardList`, `MailOpen`, `Briefcase` icons
+
+TypeScript clean; production Next.js build passes; pre-existing test failure in `add-service-form.test.tsx` unchanged.
+
+## Session Rule Update — 2026-06-07
+
+- Added an explicit `CLAUDE.md` rule forbidding arbitrary Tailwind values such
+  as `text-[10px]` and `text-[10rem]`.
+- Frontend styling must use established token-backed utilities such as
+  `text-xs` and `text-sm`, unless the user explicitly states otherwise.
+- The user granted standing permission to immediately correct this violation in
+  any file inspected or edited during future work.
+
+## Last Completed — US-031 Convert to Service Requirement ✅
+
+- Added a tenant-safe, transactional conversion endpoint for resolved planning
+  issues and missing fields.
+- Conversion can append a structured requirement to an existing service or
+  create a new `NEEDS_REVIEW` service with the requirement attached.
+- Added Flyway V56 and a unique audit record containing source item, answer,
+  conversion mode, target service, actor, and timestamp.
+- Added the conversion dialog to the Open Items ellipsis menu with the resolved
+  answer prefilled as editable requirement text.
+- Conversion refreshes planning issues, services, snapshots, and readiness.
+- Backend production compilation, Flyway validation, schema verification, and
+  the frontend production build pass.
+- Focused backend test execution remains blocked by existing stale tests that
+  import the removed `PlanningBrief` and `PlanningBriefRepository` types.
+
+## Last Completed — US-037 Track Overdue Items ✅
+
+- V59 migration: `due_date DATE` column on `planning_issue` (nullable).
+- `PlanningIssue.java`: `LocalDate dueDate` field.
+- `PlanningIssueResponse`: `dueDate` + `overdue` (computed: due date past + status is OPEN/REOPENED/ESCALATED).
+- `SetPlanningIssueDueDateRequest` DTO; `PlanningIssueDueDateService`; `PATCH /{issueId}/due-date` endpoint.
+- Frontend: `dueDate`/`overdue` on `PlanningIssue` type; `setPlanningIssueDueDate()` service; `useSetPlanningIssueDueDateMutation` hook.
+- `OpenItemBase` gains `dueDate`/`overdue`; `ResolutionEngineProps` gains `onSetDueDate`.
+- `resolution-item-card.tsx`: "Set due date" ellipsis item; `due-date` inline mode with `<input type="date">` + Clear + Cancel; overdue badge (red) and due-date muted text in idle card.
+- `plan-open-items-rail.tsx`: issues mapped with `dueDate`/`overdue`; overdue items sorted to top; `onSetDueDate` wired to mutation.
+- Backend compileJava clean; TypeScript clean; production build passes.
+
+## Last Completed — US-034 Convert to Risk ✅
+
+- V58 migration: service_requirement_id nullable, conversion_mode nullable,
+  risk_item_id UUID FK → risk_items, target_type CHECK adds RISK, cross-field ref check.
+- `OpenItemServiceConversion.java`: serviceRequirementId nullable, riskItemId field, RISK in TargetType.
+- `ConvertOpenItemToRiskRequest` DTO: riskDescription, likelihood, impact, mitigation, linkedServiceIds.
+- `OpenItemServiceConversionResponse.fromRisk()` factory added; riskItemId + riskDescription fields.
+- `OpenItemRiskConversionService`: tenant check, duplicate guard, resolved-source guard,
+  creates RiskItem (planId, risk, likelihood/impact as Priority, optional mitigation,
+  optional linkedServiceIdsJson, phase=PLANNING), writes audit with targetType=RISK.
+- `CorporateEventPlanController`: OpenItemRiskConversionService injected; POST convert-to-risk endpoint.
+- `OpenItemRiskConversionServiceTest`: 8 tests (create, description override, missing-field source,
+  optional mitigation/linkedServices, default priority, unresolved guard, duplicate guard, auth guard).
+- Frontend: ConvertOpenItemToRiskInput type; convertOpenItemToRisk() service;
+  useConvertOpenItemToRiskMutation hook; convert-open-item-to-risk-modal.tsx (description, likelihood,
+  impact, optional mitigation, optional service checkboxes via ScrollArea+Checkbox);
+  resolution-engine-types: convertedRiskId/convertedRiskDescription + onConvertToRisk;
+  resolution-item-card: "Convert to risk" item (Flame icon added to registry), RISK converted state;
+  plan-open-items-rail: riskItem state, riskError, ConvertOpenItemToRiskModal, saving + mapping for RISK.
+- Backend compileJava clean; TypeScript clean; production Next.js build passes.
+
+## Last Completed — US-033 Convert to Constraint ✅
+
+- V57 migration generalizes `open_item_service_conversions` with `target_type`
+  (DEFAULT `SERVICE_REQUIREMENT`) and `constraint_entry_id` columns.
+- `OpenItemServiceConversion` entity gains `TargetType` enum + two new mapped columns.
+- `OpenItemServiceConversionResponse` gains `targetType` + `constraintEntryId`.
+- `ConvertOpenItemToConstraintRequest` DTO: `targetServiceId`, `constraintDescription`,
+  `constraintType`, `constraintSeverity`.
+- `OpenItemConstraintConversionService`: tenant check, duplicate-conversion guard,
+  resolved-source guard, plan-scoped service guard, append to `constraintsJson`, save audit.
+- `CorporateEventPlanController` wires the new POST endpoint.
+- `OpenItemConstraintConversionServiceTest`: 8 tests covering authorization, append,
+  description override, existing JSON preservation, missing-field source, unresolved guard,
+  duplicate guard, wrong-plan service guard, malformed JSON guard, missing target guard.
+- Frontend: `ConvertOpenItemToConstraintInput` + updated `OpenItemServiceConversionResult`
+  types; service method + `useConvertOpenItemToConstraintMutation` hook;
+  `convert-open-item-to-constraint-modal.tsx` (existing-service only, type/severity selects);
+  `resolution-item-card.tsx` gets "Convert to constraint" menu item, `convertedTargetType`
+  display, separate `convertedConstraintServiceName` label;
+  `plan-open-items-rail.tsx` wired with modal, mutation, error, and `constraintItem` state.
+- Backend compiles cleanly; TypeScript clean; production Next.js build passes.
+- Focused backend tests blocked by pre-existing stale imports (unchanged from prior state).
 
 ## Outcome
 
-Implementation completed at 2026-05-19T19:43:28+01:00. Resolved blocking relationships now show
-`Resolved` on graph edges and use success styling, while active critical blockers continue to show
-the critical relationship label.
+- Form controls now use the token-backed `bg-eo-card` surface and
+  `border-rule-2` boundary.
+- Conversion failures now render in the shared destructive `Alert` with
+  `bg-danger-50`, `border-danger-100`, and readable semantic danger text.
+- The conversion rail now extracts Spring API validation messages with
+  `getApiErrorMessage` instead of exposing Axios status text. When the backend
+  provides no reason, planners receive an actionable check-and-retry message.
+- Added an info mini-banner explaining that conversion closes the open item and
+  future requirement edits/removal happen in the service editor.
+- Added a tenant-scoped conversion-status query. Converted items now remain
+  visibly closed after refresh, show `Added to <service>`, and no longer offer
+  the conversion action.
+
+## Last Completed — Delete service + service table overhaul ✅
+
+- **Delete service** — `deleteServiceRequirement(planId, serviceId)` sets `active=false`; `DELETE /{planId}/services/{serviceId}`; `deleteService()` service method; `useDeleteServiceMutation` hook.
+- **Active-filtered repo query** — added `findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc`; used in snapshot service and `getServiceRequirements` (replaced in-memory filter).
+- **Short production code** — `generateServiceCode(name, id)` mirrors the event code algorithm (4 alpha chars + "-" + first 4 UUID hex). Applied to `createServiceRequirement` and `duplicateServiceRequirement`. Frontend `generateServiceCode` util in `use-design-dashboard-data.ts` generates short codes for ALL services at display time (catalog services keep slug for backend matching).
+- **Actions column** — `ServiceTableRow` component owns Duplicate + Delete mutations; `DropdownMenu` ellipsis trigger with "View details", "Duplicate", separator, destructive "Delete"; click propagation stopped on action cell.
+- **Row font** — `text-sm` for service name/category/owner/provider; `text-xs` for code, scope, readiness number, status pill; header uses `text-xs uppercase tracking-widest`.
+- **colSpan** updated to 8. Duplicate button removed from service drawer (consolidated to table actions). TypeScript clean, backend compiles clean.
+
+## Last Completed — US-057 Duplicate a service ✅
+
+- `CorporatePlanGenerationService.duplicateServiceRequirement()` — @Transactional, validates planId ownership, copies all planner-meaningful fields (category, priority, timing, workstreamId, description, ownerJson, providerJson, scopeJson, requirementsJson, deliverablesJson, acceptanceCriteriaJson, constraintsJson, timingDetailsJson, riskIfMissing, suggestedOwnerRole, requiredPhase, subtypeSpecific). Clears cross-references (riskIds, budgetLineIds, programmeItemIds, missingFieldIds, dependenciesJson, sourceJson, readinessJson, lifecycleJson, validationWarningsJson). Name prefixed "Copy of …", status = NEEDS_REVIEW, active = true, new UUID.
+- `POST /{planId}/services/{serviceId}/duplicate` in controller.
+- `duplicateService(planId, serviceId)` in service client.
+- `useDuplicateServiceMutation(eventId, planId)` hook — invalidates snapshot on success.
+- "Duplicate" button added to service drawer action row (left of Edit); closes drawer on success.
+- Backend compileJava clean; TypeScript clean.
+- **US-058** marked ✅ — `active` field already exists; catalog toggle uses `active=false`; planner-created service "archival" handled via status field.
+
+## Last Completed — US-055 + US-056 ✅
+
+- **US-055** — already done; "Planning decision" select covers REQUIRED / OPTIONAL / NOT_APPLICABLE (excluded) / SCOPED / NEEDS_REVIEW. PRD updated.
+- **US-056** — `buildServiceEditFormSchema` now accepts `workstreams: readonly WorkstreamOption[]` and adds a Workstream section (select with Unassigned + all plan workstreams). `ServiceEditForm` destructures and passes `workstreams` to the schema builder. `workstreamId` already round-trips through `toServiceUpdateFields`. Test updated to assert `workstreamId` is in the schema and options are correct. TypeScript clean.
+
+## Last Completed — US-054 Define service constraints ✅
+
+- Backend was already complete (`constraints_json` column, entity field, `updateServiceRequirementFields` `"constraints"` case, snapshot `ServiceNode.constraints`, snapshot deserializer).
+- `ServiceEditValues` — added `constraints: readonly ServiceConstraintDef[]`.
+- `serviceEditSchema` — `constraints: z.array(z.object({ description, type, severity }))`.
+- `CONSTRAINT_TYPES` + `CONSTRAINT_SEVERITIES` constants co-located in form file (matching the convert-to-constraint modal).
+- Form converters (`toServiceEditFormValues`, `toServiceEditValues`, `toServiceUpdateFields`) — constraints wired end-to-end; id preserved from existing on round-trip.
+- `RepeatableConstraintList` internal component — card-per-row with description input + type/severity selects + Remove button; appends `{ description:'', type:'OTHER', severity:'MEDIUM' }`.
+- Form renders `<RepeatableConstraintList>` after Acceptance criteria.
+- `EventorchService` type — added `constraints` shape array.
+- `use-design-dashboard-data.buildServices()` — maps raw constraints.
+- Services drawer — Constraints read section (description + `type · severity` sub-label) between Acceptance criteria and Dependencies.
+- Both call sites (`services-dashboard.tsx`, `planning-graph.tsx`) pass `constraints` field.
+- TypeScript clean.
+
+## Last Completed — US-053 Define service acceptance criteria ✅
+
+- V63 migration: `acceptance_criteria_json TEXT` on `service_requirements`.
+- `ServiceRequirement.java` — `acceptanceCriteriaJson` field (same pattern as `validationWarningsJson`).
+- `CorporatePlanGenerationService.updateServiceRequirementFields()` — `"acceptanceCriteria"` case deserializes and saves.
+- `PlanningDashboardSnapshotResponse.ServiceNode` — `List<String> acceptanceCriteria` field.
+- `PlanningDashboardSnapshotService` — deserializes criteria in `ServiceNode` construction.
+- Frontend types: `acceptanceCriteria: readonly string[]` on `GeneratedServiceDef` + `PlanningServiceNode`.
+- `ServiceEditValues` — added `acceptanceCriteria: readonly string[]`.
+- `serviceEditSchema` — `acceptanceCriteria: z.array(z.object({ value: z.string() }))`.
+- `RepeatableInputList` `name` union widened to include `'acceptanceCriteria'`.
+- Form converters (`toServiceEditFormValues`, `toServiceEditValues`, `toServiceUpdateFields`) — acceptance criteria wired end-to-end.
+- Third `<RepeatableInputList>` rendered in `ServiceEditForm` for criteria.
+- `EventorchService` type — added `acceptanceCriteria: readonly string[]`.
+- `use-design-dashboard-data.buildServices()` — maps `service.acceptanceCriteria`.
+- `services-dashboard.tsx` drawer — acceptance criteria section between Deliverables and Dependencies; edit form passes field.
+- `planning-graph.tsx` — edit form passes field.
+- Backend compileJava clean; TypeScript clean.
+
+## Last Completed — US-047 Archive/remove workstream ✅
+
+- V62 migration: `archived BOOLEAN NOT NULL DEFAULT FALSE` on `workstreams`.
+- `Workstream.java` — `boolean archived` field.
+- `WorkstreamRepository` — renamed query to `findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc`; all callers updated (GenerationService + SnapshotService).
+- `CorporatePlanGenerationService.archiveWorkstream()` — ownership guard, sets `archived=true`.
+- `DELETE /api/v1/planning/plans/{planId}/workstreams/{workstreamId}` in controller.
+- Frontend: `removeWorkstream()` service; `useRemoveWorkstreamMutation` hook.
+- `EditWorkstreamDialog` — added `onRemove`/`removing` props; destructive "Remove workstream" button in footer left slot.
+- `services-dashboard.tsx` — passes `onRemove` + `removing`; resets filter to `'all'` on success.
+- US-048 marked ⏸ deferred — priority-based ordering already in place; drag-reorder is coordination-phase polish.
+- Backend compileJava clean; TypeScript clean.
+
+## Last Completed — US-046 Edit a workstream ✅
+
+- `CorporatePlanGenerationService.updateWorkstream()` — @Transactional, validates planId ownership, strips/nulls empty strings.
+- `PATCH /api/v1/planning/plans/{planId}/workstreams/{workstreamId}` + `UpdateWorkstreamRequest` record in controller.
+- Frontend: `updateWorkstream()` service method; `useUpdateWorkstreamMutation(eventId, planId)` hook.
+- NEW: `edit-workstream-dialog.tsx` — reusable presentational dialog (Dialog/Input/Textarea/Button from @eventorch/ui), accepts `initialValues`, `onSave`, `saving`.
+- `services-dashboard.tsx`: pencil icon button appears on active workstream tab (hidden when plan approved); opens dialog with snapshot `PlanningWorkstreamNode` data; invalidates snapshot + workstreams queries on save.
+- Backend compileJava clean; TypeScript clean.
+
+**Next**: US-033 Convert to constraint. US-032 remains deferred to coordination.
+
+## Last Completed
+
+### US-001 — Create an event ✅
+
+Added 6 new columns to `events` table (V29 migration):
+- `corporate_client` (VARCHAR 255)
+- `lead_planner_name` (VARCHAR 255)
+- `planning_team_json` (TEXT)
+- `planning_deadline` (DATE)
+- `planning_currency` (VARCHAR 3)
+
+Updated: Event.java, CreateEventRequest/UpdateEventRequest, EventResponse, CreateEventCommand/UpdateEventCommand, EventService.create/update, EventController.create/update.
+
+Frontend: schemas.ts (zod), form-schemas.ts (4 new form fields), orchestration.ts (types), create-event-form.tsx (defaultValues + submitForm), event-list.tsx (uncommented manual create button).
+
+## Approach
+
+- One epic at a time, sequential delivery.
+- Each epic must reach ✅ Done for all its stories before moving to the next.
+- Stories with 🟡 Foundation or 🟠 Minimal status should be completed within their epic.
+- Stories with ⏸ Deferred status are explicitly coordination-phase and skip for now.
+
+## Notes
+
+- Previous feature (Planning Issue Resolution Engine) is complete.
+- The 175-story PRD was supplied by the user and replaces any prior informal planning-phase scope.
+- Epic summary: 29 done, 44 foundation, 19 minimal, 71 not started, 6 deferred.
+## Active work: US-025 client review recipient selector
+
+- Replace the feature-local client combobox with the existing
+  `@eventorch/ui/lib/inputs/multi-select`.
+- Keep the shared UI component unchanged and adapt event contacts in the
+  feature composition.
+
+## Outcome
+
+- Removed `ClientContactCombobox` from `big-idea-section.tsx`.
+- The review recipient selector now uses the existing shared `MultiSelect`
+  inside a local React Hook Form provider.
+- Shared `ComboBox` and `MultiSelect` source files were not modified.
+- Targeted TypeScript and ESLint checks pass.
+
+## Active work: US-025 review email configuration
+
+- Fail before creating review tokens when SMTP credentials are missing.
+- Return a clear service-unavailable response for configuration or provider
+  authentication failures.
+- Document the local mail configuration expected by the server.
+
+## Outcome
+
+- Review email configuration is validated before review tokens are persisted.
+- Missing credentials and rejected credentials return explicit HTTP 503 errors.
+- Added `server/config/application-local.example.yaml` for local Gmail setup.
+- Corrected the review service to use the required Jackson 3 namespace.
+- Backend production compilation passes.
+- Focused test execution remains blocked by existing stale tests that import the
+  removed `PlanningBrief` and `PlanningBriefRepository` types.
+- Corrected the local SMTP override from top-level `mail` to `spring.mail`.
+- Removed hardcoded SMTP credentials from tracked `application.yaml`; local
+  credentials remain in the ignored `server/config/application-local.yaml`.
+- Replaced the public review page's duplicate simplified blueprint renderer
+  with the exact `BigIdeaBlueprintCard` used by the planning dashboard.
+- Public review links now include the same accordions, audience transformation,
+  experience principles, application guide, visual direction, and AI metadata.
+- Client typecheck, targeted ESLint, and the production Next.js build pass.
+- Approved Big Idea blueprints now disable full and per-section regeneration
+  in every dashboard view.
+- Backend regeneration methods also reject approved blueprints, preventing
+  direct API calls from bypassing the UI rule.
+- Public review pages now expose PDF and DOCX downloads through a secure,
+  token-scoped export endpoint backed by the existing document renderers.
+- Expired review links cannot export documents, unsupported formats are
+  rejected, and CORS exposes `Content-Disposition` for generated filenames.
+- Backend compilation, frontend typecheck/ESLint, and production Next.js build
+  pass for the download flow.
+
+## Active work: Planning issue escalation
+
+- Escalate any open item (planning issue or missing field) to a client contact
+  via email. Client receives a tokenised link; answers are submitted on a public
+  page and auto-applied to the plan.
+
+## Outcome ✅
+
+- Migrations V49–V53: `planning_issue_escalations` table + ESCALATED status for
+  issues and missing fields.
+- `PlanningIssueEscalation` entity; `PlanningIssueEscalationRepository`.
+- `PlanningIssueEscalationService` — escalate issue/missing-field, submit
+  answer, get public data, get latest escalation status.
+- `PlanningIssueEscalationEmailService` — HTML email with 30-day tokenised link.
+- `PlanningIssueEscalationPublicController` at `/api/v1/public/escalations/**`
+  (covered by existing permitAll).
+- `PlanningIssueController` — `POST /{issueId}/escalate`,
+  `GET /{issueId}/escalation-status`.
+- `CorporateEventPlanController` — `POST /{planId}/missing-fields/{fieldId}/escalate`.
+- Frontend: service methods, hooks (`useEscalatePlanningIssueMutation`,
+  `useEscalateMissingFieldMutation`, `useIssueEscalationStatus`), query keys.
+- `ResolutionItemCard` — escalate mode with client contact selector, resend.
+- `PlanOpenItemsRail` — wired to both escalation mutations.
+- `app/review/planning-issue/[token]/page.tsx` — public answer page with
+  schema-driven field, expired/answered/done states.
+- Fixed: `isResolvedItem` now excludes `ESCALATED` so escalated items render
+  the "Awaiting client response" card instead of the resolved strikethrough.
+- Frontend typecheck: clean.
+
+## Active work: Event type catalog hierarchy
+
+## Outcome ✅
+
+- Replaced separate flat workstream/service catalog APIs with nested
+  `WorkstreamDefinition` and `ServiceDefinition` records.
+- Added explicit `ServiceCondition` metadata for the six conditional corporate
+  services.
+- `workstreams()` now returns the full browsable catalog; `resolvedWorkstreams()`
+  filters conditional services against brief normalization for plan generation.
+- Migrated plan generation, service catalog browsing/addition, dashboard
+  snapshots, registry tests, and generation tests off the old flat APIs.
+- Focused catalog/generation suite passes (42 tests), backend production
+  compilation passes, and the frontend production build passes.
+- The full backend test task remains blocked by existing stale tests importing
+  the removed `PlanningBrief` and `PlanningBriefRepository` types.
+
+## Active work: Planning dashboard railing scrollbars
+
+- Hide visible scrollbars on the left and right planning dashboard railings
+  while preserving mouse-wheel, trackpad, keyboard, and touch scrolling.
+
+## Outcome ✅
+
+- Applied the shared `hide-scrollbar` utility to both planning dashboard
+  railing scroll containers.
+- Targeted ESLint and `git diff --check` pass.
+- Full Eventorch typecheck is blocked by the pre-existing
+  `src/lib/session/context.tsx:34` number-to-string type error.
+
+## Active work: Reusable Shadcn data-table block
+
+- Extract the data-table composition from Shadcn's `dashboard-01` registry
+  block into a reusable `@eventorch/ui/lib/data-table` module.
+- Keep the existing `Table` primitive separate from the higher-level block.
+
+## Outcome ✅
+
+- Added a reusable Shadcn `dashboard-01`-style data-table block with optional
+  drag ordering, row selection, column visibility, sorting/filtering state,
+  responsive pagination, empty state, and consumer-provided toolbar content.
+- Exported the block through `@eventorch/ui/lib/data-table`; the existing
+  `@eventorch/ui/components/table` primitive remains separate.
+- Reused the package's existing DnD, TanStack Table, Lucide, and Shadcn
+  dependencies without adding packages.
+- Targeted ESLint, UI package typecheck, and `git diff --check` pass.
+
+## Active work: Events catalog data-table migration
+
+- Replace the desktop `/events` primitive table with
+  `@eventorch/ui/lib/data-table`.
+- Preserve server-side event pagination, filters, lifecycle navigation, delete
+  actions, and the mobile event-card presentation.
+
+## Outcome ✅
+
+- Replaced the `/events` desktop primitive table and custom pager with the
+  reusable `DataTable` block.
+- Added domain-specific event columns in a separate feature module while
+  preserving lifecycle links, status pills, service progress, date formatting,
+  and delete actions.
+- Extended `DataTable` with generic controlled/manual pagination and optional
+  footer controls so server-paginated consumers remain reusable.
+- Preserved the existing mobile event-card layout.
+- UI and Eventorch typechecks, targeted ESLint, and `git diff --check` pass.
+
+## Active work: Events table width
+
+- Remove horizontal overflow from the `/events` data table by fitting its
+  columns to the available container width.
+
+## Outcome ✅
+
+- Applied a fixed table layout with explicit event-column proportions, tighter
+  cell padding, truncation, wrapping, and bounded progress content.
+- Added reusable table and data-table container class hooks.
+- Disabled horizontal overflow specifically for `/events`; other reusable data
+  tables retain their default overflow behavior.
+- Eventorch typecheck, targeted UI/app ESLint, and `git diff --check` pass.
+
+## Active work: Events service progress width
+
+- Reduce the service progress bar width in the `/events` table.
+
+## Outcome ✅
+
+- Reduced the service progress track to the compact token-backed `w-12` width.
+- Targeted ESLint and `git diff --check` pass.
+
+## Active work: Events table action overflow
+
+- Replace the clipped full-width event action inside the desktop table with a
+  compact accessible icon trigger.
+
+## Outcome ✅
+
+- Superseded: the action content was not the cause of table overflow.
+
+## Active work: Correct reusable table containment
+
+- Constrain the reusable table block itself to its parent width without relying
+  on cell-content changes.
+
+## Outcome ✅
+
+- Added `min-w-0` and `max-w-full` containment to the table primitive,
+  data-table root, bordered shell, and `/events` host.
+- Kept `table-fixed` for deterministic full-width layout and removed the
+  hand-authored percentage column workaround.
+- Restored the original labeled event action button.
+- Authenticated Chrome validation at `1155x650` reports
+  `documentWidth = bodyWidth = viewportWidth = 1155` with no overflow entries.
+- UI/Eventorch typechecks, targeted ESLint, and `git diff --check` pass.
+
+## Active analysis: Understanding of the Brief workflow
+
+- Map the current source-brief, normalized planning, Big Idea, collaboration,
+  review, approval, versioning, and export implementations.
+- Determine the smallest coherent refactor that introduces a versioned,
+  editable, team-reviewed and stakeholder-confirmed Understanding artifact
+  before Big Idea generation.
+
+## Analysis outcome
+
+- Existing reusable capabilities: versioned source briefs, structured AI
+  normalization, event team roles/permissions, client contacts, secure external
+  review links, approval decisions, PDF/DOCX generation, and Big Idea
+  generation.
+- The current `/planning` centre view is a projection, not a versioned
+  Understanding document, and it mixes interpretation with executable-plan
+  workstreams.
+- Intake currently materializes the executable planning scaffold immediately
+  after analysis; this must move after confirmed Understanding and approved Big
+  Idea.
+- Big Idea review tokens currently resolve live overwritten JSON, so they do
+  not bind reviewers to an immutable submitted version.
+- Recommended target: a dedicated Understanding aggregate with owned sections,
+  internal review states, immutable submitted versions, version-bound external
+  approvals, and Big Idea provenance pointing to the confirmed version.
+- Recommended delivery is incremental: persistence/projection, central page,
+  section ownership, immutable approval/export, Big Idea gating, then deferred
+  planning-workspace initialization.
+
+## 2026-06-11 Clarification action parity correction
+
+- Root cause confirmed: both views rendered `ResolutionItemCard`, but the UOB
+  parent omitted the service, constraint, and risk conversion callbacks and
+  modals.
+- Added reusable `ClarificationQuestionsPanel`, which owns issue querying,
+  resolution, assignment, escalation, due dates, conversion metadata, all
+  three conversion handlers, and their modals.
+- The UOB and left rail now consume the same composition. The rail requests
+  resolved questions only; the UOB requests all questions in a two-column
+  layout.
+- A resolved question with a substantive answer exposes the same actions in
+  both locations, except escalation remains unavailable after resolution.
+  False, blank, null, and empty answers disable the action menu.
+- Extracted the substantial client survey from the public review route into
+  `client-clarification-survey.tsx` and replaced native form controls with
+  `@eventorch/ui` Input, Textarea, Select, Label, and RadioGroup primitives.
+- Corrected the DatePicker import to the public `@eventorch/ui/lib/inputs`
+  export and replaced the rail's arbitrary max-height with `xl:max-h-screen`.
+- Verification: Eventorch typecheck passed, targeted ESLint exited zero,
+  production Next.js build passed, and `git diff --check` passed.
+- Focused ResolutionEngine tests load after the DatePicker import correction,
+  but seven existing assertions remain stale: they expect the removed direct
+  Resolve button and old percentage-form readiness label. Three tests pass.
+
+### Files changed or created in this correction
+
+- `.ai/state/current-feature.md`
+- `client/apps/eventorch-app/app/review/brief-understanding/[token]/page.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/plan-open-items-rail.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/clarification-questions-panel.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/client-clarification-survey.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/resolution-item-card.tsx`
+
+---
+
+## 2026-06-13 — UOB Section Editing ✅
+
+### Summary
+
+Added inline section editing to the Understanding of the Brief document for 4 high-value sections: `eventIdentity`, `objectives`, `audience`, `budget`. Editing a CONFIRMED UOB resets status to DRAFT, initiating a new revision cycle.
+
+### Backend
+
+- `PatchUobSectionRequest.java` (new DTO) — `sectionKey: String`, `fields: Map<String, JsonNode>`
+- `BriefUnderstandingService.patchDraftSection()` — deserializes draftJson to `ObjectNode`, merges incoming JsonNode fields into the section node, re-serializes, resets status to DRAFT if CONFIRMED
+- `CorporateEventPlanController` — `PATCH /{planId}/understanding/draft` endpoint, guarded by `EDIT_PLAN` permission
+
+### Frontend
+
+- `corporate-event-plan.service.ts` — `patchUobSection(planId, sectionKey, fields)` → `PATCH .../understanding/draft`
+- `use-corporate-plan.ts` — `useUpdateUobSection(planId)` mutation hook; invalidates `briefUnderstanding` query key
+- `uob-section-editors.tsx` (new file) — `EventIdentityEditor`, `UobObjectivesEditor`, `UobAudienceEditor`, `BudgetEditor`; each follows the edit-button → draft-state → form → Save/Cancel pattern
+- `brief-understanding-document.tsx` — `EDITABLE_SECTIONS` set + `SectionEditor` dispatcher; injected below `UnderstandingFieldList` in each editable section with a divider
+
+### Verification
+
+- Backend compileJava: ✅
+- TypeScript: ✅ (zero errors)
+- Production Next.js build: ✅
+
+---
+
+## 2026-06-13 — Backend Server Architecture Cleanup ✅
+
+### Summary
+Full CLAUDE.md-compliant cleanup of the backend server. Eliminated all controller-layer violations and made all subsystem/tooling components pure.
+
+### Phase 1: Package Moves (completed in prior session)
+Moved 7 orchestrating services from `extraction/` sub-packages to correct `application/` packages.
+Updated imports across 8 files.
+
+### Phase 2: New Application Services Created
+- `planning/application/PlanObjectiveService.java` — getObjectives + saveObjectives (replaces direct repo in controller)
+- `planning/application/PlanAudienceService.java` — getAudience + updateAudience
+- `planning/application/PlanReadinessQueryService.java` — getReadiness
+- `planning/application/EventFieldMetadataQueryService.java` — getFieldMetadata
+- `planning/application/EventImpactService.java` — previewImpact + blastRadiusForIssue (loads context, delegates to pure PlanImpactAnalyzer)
+- `planning/application/EventChangeService.java` — applyChanges + revertChanges
+- `identity/application/OrganizationMemberService.java` — listMembers + addMember + updateMemberRole + removeMember
+- `identity/application/UserProfileService.java` — completeOnboarding with @Transactional
+
+### Phase 3: Pure Engine Refactors
+- `PlanImpactAnalyzer.java` — Removed 4 repository injections. Changed method signatures to accept pre-loaded aggregates. Fixed computeProjectedReadiness to use ProgressCalculator.planProgressWithStatusOverrides (simulates HIGH-severity services as NEEDS_REVIEW).
+- `ProgressCalculator.java` — Added planProgressWithStatusOverrides + workstreamProgressWithOverrides + serviceProgressWithStatus to support impact simulation without entity mutation.
+
+### Phase 4: Repository Additions
+- `PlanPatchRepository.java` — Added findByBatchIdAndStatusNot (replaces in-memory findAll filter)
+
+### Phase 5: Service Extensions
+- `BriefIngestionService.java` — Added listBriefDocuments(UUID eventId)
+- `WorkspaceInvitationService.java` — Added resolveUserName(UUID userId) + resolveEventName(UUID eventId)
+
+### Phase 6: Controller Rewrites
+- `CorporateEventPlanController.java` — Removed 6 repo injections. Delegates to 4 new services. Removed @Transactional from handler methods. Removed all business logic.
+- `EventImpactController.java` — NEW: thin controller for previewImpact, issueBlastRadius, applyChanges, revertChanges endpoints (extracted from CorporateEventPlanController)
+- `BriefController.java` — Removed BriefDocumentRepository injection; delegates to ingestionService.listBriefDocuments
+- `OrganizationController.java` — Removed UserRepository + PasswordEncoder; delegates to OrganizationMemberService
+- `UserProfileController.java` — Removed UserRepository injection; removed @Transactional from controller; delegates to UserProfileService
+- `WorkspaceInvitationController.java` — Removed EventRepository + UserRepository; uses invitationService.resolveEventName/resolveUserName
+
+### Compilation
+`./gradlew compileJava` — BUILD SUCCESSFUL

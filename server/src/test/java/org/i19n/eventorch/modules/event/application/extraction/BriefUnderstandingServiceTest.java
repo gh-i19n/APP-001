@@ -1,0 +1,131 @@
+package org.i19n.eventorch.modules.event.planning.application.extraction;
+
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
+import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
+import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
+import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
+import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingVersionRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BriefUnderstandingServiceTest {
+
+    @Mock
+    private BriefUnderstandingRepository understandingRepository;
+
+    @Mock
+    private BriefUnderstandingVersionRepository versionRepository;
+
+    @InjectMocks
+    private BriefUnderstandingService service;
+
+    @Test
+    void plansWithoutUnderstandingRemainOnTheLegacyPath() {
+        UUID planId = UUID.randomUUID();
+        when(understandingRepository.findByPlanId(planId)).thenReturn(Optional.empty());
+
+        assertThat(service.confirmedNormalization(planId)).isEmpty();
+    }
+
+    @Test
+    void unconfirmedUnderstandingCannotFeedTheBigIdea() throws Exception {
+        UUID planId = UUID.randomUUID();
+        BriefUnderstanding understanding = understanding(
+            planId,
+            BriefUnderstandingStatus.DRAFT,
+            0
+        );
+        when(understandingRepository.findByPlanId(planId))
+            .thenReturn(Optional.of(understanding));
+
+        assertThatThrownBy(() -> service.confirmedNormalization(planId))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Confirm the Understanding");
+    }
+
+    @Test
+    void generatedDraftCanFeedPlanningBeforeConfirmation() throws Exception {
+        UUID planId = UUID.randomUUID();
+        BriefUnderstanding understanding = understanding(
+            planId,
+            BriefUnderstandingStatus.DRAFT,
+            0
+        );
+        when(understandingRepository.findByPlanId(planId))
+            .thenReturn(Optional.of(understanding));
+
+        assertThat(service.currentDraftNormalization(planId)).isPresent();
+    }
+
+    @Test
+    void confirmationCreatesAnImmutableVersionSnapshot() throws Exception {
+        UUID planId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        BriefUnderstanding understanding = understanding(
+            planId,
+            BriefUnderstandingStatus.DRAFT,
+            2
+        );
+        when(understandingRepository.findByPlanId(planId))
+            .thenReturn(Optional.of(understanding));
+        when(versionRepository.save(any(BriefUnderstandingVersion.class)))
+            .thenAnswer(invocation -> {
+                BriefUnderstandingVersion version = invocation.getArgument(0);
+                version.setId(UUID.randomUUID());
+                return version;
+            });
+        when(understandingRepository.save(understanding)).thenReturn(understanding);
+
+        var response = service.confirm(planId, userId);
+
+        ArgumentCaptor<BriefUnderstandingVersion> versionCaptor =
+            ArgumentCaptor.forClass(BriefUnderstandingVersion.class);
+        verify(versionRepository).save(versionCaptor.capture());
+        BriefUnderstandingVersion version = versionCaptor.getValue();
+
+        assertThat(version.getVersionNumber()).isEqualTo(3);
+        assertThat(version.getSnapshotJson()).isEqualTo(understanding.getDraftJson());
+        assertThat(version.getSourceDocumentId())
+            .isEqualTo(understanding.getCurrentDocumentId());
+        assertThat(response.status()).isEqualTo(BriefUnderstandingStatus.CONFIRMED);
+        assertThat(response.latestVersionNumber()).isEqualTo(3);
+        assertThat(response.latestConfirmedVersionId()).isEqualTo(version.getId());
+    }
+
+    private static BriefUnderstanding understanding(
+        UUID planId,
+        BriefUnderstandingStatus status,
+        int versionNumber
+    ) throws Exception {
+        BriefUnderstanding understanding = new BriefUnderstanding();
+        understanding.setId(UUID.randomUUID());
+        understanding.setPlanId(planId);
+        understanding.setEventId(UUID.randomUUID());
+        understanding.setCurrentDocumentId(UUID.randomUUID());
+        understanding.setStatus(status);
+        understanding.setLatestVersionNumber(versionNumber);
+        understanding.setDraftJson(
+            JsonMapper.builder().build().writeValueAsString(
+                CorporateEventNormalization.empty()
+            )
+        );
+        return understanding;
+    }
+}

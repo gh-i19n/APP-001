@@ -33,12 +33,12 @@
 }
 
 .hide-scrollbar {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none !important; /* IE and Edge */
+    scrollbar-width: none !important; /* Firefox */
 }
 
 .hide-scrollbar::-webkit-scrollbar {
-    display: none; /* Chrome, Safari, Opera */
+    display: none !important; /* Chrome, Safari, Opera */
 }
 
 /* Date input styling */
@@ -77,4 +77,342 @@ input,
 textarea,
 select {
     font-size: 16px;
+}
+
+/* DHTMLX Gantt skin scoped to the reusable Eventorch wrapper. */
+.eo-dhtmlx-gantt {
+    height: min(620px, 70vh);
+    min-height: 460px;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.eo-dhtmlx-gantt__canvas {
+    height: 100%;
+    min-height: inherit;
+}
+
+.eo-dhtmlx-gantt .gantt_container {
+    border: 0;
+    background: var(--eo-card);
+    color: var(--ink);
+    font-family: var(--font-family-sans);
+}
+
+.eo-dhtmlx-gantt .gantt_layout_cell,
+.eo-dhtmlx-gantt .gantt_task,
+.eo-dhtmlx-gantt .gantt_data_area,
+.eo-dhtmlx-gantt .gantt_task_bg {
+    background: var(--eo-card);
+}
+
+.eo-dhtmlx-gantt .gantt_grid {
+    background: var(--eo-card);
+    border-right: 1px solid var(--rule);
+}
+
+.eo-dhtmlx-gantt .gantt_grid_scale,
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_cell,
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_row {
+    border: none !important;
+}
+
+/* Sidebar header — align with the timeline scale header. */
+.eo-dhtmlx-gantt .gantt_grid_scale {
+    background: var(--paper-2);
+    border-bottom: 1px solid var(--rule) !important;
+    box-shadow: 0 1px 0 var(--rule);
+}
+
+.eo-dhtmlx-gantt .gantt_grid_head_cell {
+    display: flex;
+    align-items: flex-end;
+    padding: 0 14px 9px;
+    border: none !important;
+    color: var(--ink-4);
+    font-family: var(--font-family-mono), serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+}
+
+/* Sidebar rows — match the data-area zebra + alignment. */
+.eo-dhtmlx-gantt .gantt_grid_data {
+    background: var(--eo-card);
+}
+
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_row,
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_row.odd {
+    background: var(--eo-card);
+    border-bottom: 1px solid var(--rule) !important;
+}
+
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_row.odd {
+    background: var(--paper);
+}
+
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_row:hover {
+    background: var(--accent-tint);
+}
+
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_cell {
+    padding: 0;
+}
+
+.eo-dhtmlx-grid-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    padding: 0 14px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.eo-dhtmlx-grid-dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--ink-5);
+}
+
+.eo-dhtmlx-grid-dot-ok {
+    background: var(--ok);
+}
+
+.eo-dhtmlx-grid-dot-warn {
+    background: var(--warn);
+}
+
+.eo-dhtmlx-grid-dot-risk {
+    background: var(--risk);
+}
+
+.eo-dhtmlx-grid-dot-info {
+    background: var(--info);
+}
+
+.eo-dhtmlx-grid-dot-accent {
+    background: var(--accent);
+}
+
+.eo-dhtmlx-grid-stack {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.eo-dhtmlx-grid-title {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eo-dhtmlx-grid-sub {
+    overflow: hidden;
+    color: var(--ink-4);
+    font-family: var(--font-family-mono), serif;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* Sidebar selection states mirror the timeline bars. */
+.eo-dhtmlx-gantt .gantt_grid_data .gantt_row.eo-dhtmlx-grid-row-selected {
+    background: var(--accent-tint);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.eo-dhtmlx-grid-cell-dimmed {
+    opacity: 0.4;
+}
+
+.eo-dhtmlx-gantt .gantt_task_scale {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper-2);
+    box-shadow: 0 1px 0 var(--rule);
+}
+
+.eo-dhtmlx-gantt .gantt_scale_line {
+    border-top: 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.eo-dhtmlx-gantt .gantt_scale_cell {
+    border-right: 1px solid var(--rule);
+    color: var(--ink-4);
+    font-family: var(--font-family-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.eo-dhtmlx-gantt .gantt_scale_line:first-child .gantt_scale_cell {
+    color: var(--ink);
+    font-family: var(--font-family-serif);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.eo-dhtmlx-gantt .gantt_task_row {
+    border-bottom: 1px solid var(--rule);
+    background: var(--eo-card);
+}
+
+.eo-dhtmlx-gantt .gantt_task_row.odd {
+    background: var(--paper);
+}
+
+.eo-dhtmlx-gantt .gantt_task_cell {
+    border-right: 1px solid var(--rule);
+}
+
+.eo-dhtmlx-gantt .gantt_task_line {
+    overflow: hidden;
+    border: 1px solid var(--rule-2);
+    border-radius: 6px;
+    background: var(--accent);
+    box-shadow: var(--sh-1);
+    color: var(--accent-foreground);
+    cursor: pointer;
+}
+
+.eo-dhtmlx-gantt .gantt_task_line:hover {
+    border-color: var(--ink-5);
+}
+
+.eo-dhtmlx-gantt .gantt_task_content {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    align-items: center;
+    gap: 8px;
+    padding: 0 9px;
+    line-height: 1;
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent-foreground);
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-range {
+    flex-shrink: 0;
+    color: var(--accent-foreground);
+    font-family: var(--font-family-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.eo-dhtmlx-gantt .gantt_task_progress {
+    border-radius: 5px 0 0 5px;
+    opacity: 0.16;
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-ok {
+    border-color: var(--ok);
+    background: var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-warn {
+    border-color: var(--warn);
+    background: var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-risk {
+    border-color: var(--risk);
+    background: var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-info {
+    border-color: var(--info);
+    background: var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-accent {
+    border-color: var(--accent);
+    background: var(--accent-2);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-neutral {
+    border-color: var(--ink-5);
+    background: var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-selected {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink), var(--sh-1);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-dimmed {
+    opacity: 0.34;
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-critical {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-overconstrained {
+    border-color: var(--risk);
+    box-shadow: 0 0 0 2px var(--risk);
+}
+
+.eo-dhtmlx-gantt .gantt_task_link,
+.eo-dhtmlx-gantt .gantt_link_control,
+.eo-dhtmlx-gantt .gantt_link_arrow,
+.eo-dhtmlx-gantt .gantt_link_point {
+    display: none;
+}
+
+.eo-dhtmlx-gantt .gantt_marker {
+    background: var(--accent);
+}
+
+.eo-dhtmlx-gantt .gantt_marker .gantt_marker_content {
+    top: 8px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--accent-tint);
+    color: var(--ink);
+    font-family: var(--font-family-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.eo-dhtmlx-gantt .gantt_tooltip {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--eo-card);
+    box-shadow: var(--sh-3);
+    color: var(--ink-4);
+    font-family: var(--font-family-sans);
+    font-size: 12px;
+    line-height: 1.45;
 }

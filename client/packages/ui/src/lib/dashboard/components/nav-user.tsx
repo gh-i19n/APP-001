@@ -20,19 +20,15 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@eventorch/ui/components/sidebar';
+import { ThemeSwitcher } from '@eventorch/ui/components/theme-switcher';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { formatInitials } from '@eventorch/ui/lib/utils';
 
-export interface NavUserThemeController {
-  readonly mode?: 'light' | 'dark' | 'system';
-  readonly toggleTheme?: () => void;
-}
-
 export function NavUser({
-  theme,
+  onLogout,
   user,
 }: {
-  readonly theme?: NavUserThemeController;
+  readonly onLogout?: () => void;
   readonly user: {
     readonly name: string;
     readonly email: string;
@@ -81,6 +77,7 @@ export function NavUser({
                   <span className="truncate font-medium">{user.name}</span>
                   <span className="truncate text-xs">{user.email}</span>
                 </div>
+                <ThemeSwitcher />
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -89,19 +86,13 @@ export function NavUser({
                 <Icon name="CheckCircle2" size={16} />
                 Account
               </DropdownMenuItem>
-              {theme?.toggleTheme ? (
-                <DropdownMenuItem onClick={theme.toggleTheme}>
-                  <Icon name="Monitor" size={16} />
-                  {theme.mode === 'light' ? 'Dark Mode' : 'Light Mode'}
-                </DropdownMenuItem>
-              ) : null}
               <DropdownMenuItem>
                 <Icon name="Notification" size={16} />
                 Notifications
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={onLogout}>
               <Icon name="LogoutCurve" size={16} />
               Log out
             </DropdownMenuItem>

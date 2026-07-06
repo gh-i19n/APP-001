@@ -1,0 +1,30 @@
+package org.i19n.eventorch.modules.event.planning.interfaces.dto;
+
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record ApprovalResponse(
+    UUID id,
+    UUID eventId,
+    ApprovalSubjectType subjectType,
+    UUID subjectId,
+    String title,
+    String description,
+    ApprovalStatus status,
+    UUID requestedBy,
+    UUID recipientContactId,
+    String recipientName,
+    String recipientEmail,
+    LocalDate dueDate,
+    Instant expiresAt,
+    Instant sentAt,
+    Instant decidedAt,
+    String decision,
+    String decisionComment,
+    Instant createdAt,
+    Instant updatedAt
+) {}

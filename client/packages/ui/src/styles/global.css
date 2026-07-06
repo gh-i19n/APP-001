@@ -1,5 +1,6 @@
 @import "./variables.css";
 @import "./base.css";
+@import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
 @import "./utilities.css";
 @import "./animations.css";
 @import "./theme.css";

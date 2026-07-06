@@ -1,0 +1,172 @@
+package org.i19n.eventorch.modules.invitation.application;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
+import org.i19n.eventorch.modules.event.planning.application.port.BigIdeaReviewTokenPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
+import org.i19n.eventorch.modules.invitation.domain.enums.PortalAudience;
+import org.i19n.eventorch.modules.invitation.domain.model.ExternalPortalAccess;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class ClientPortalService {
+
+    private final ExternalPortalAccessService portalAccessService;
+    private final ApprovalService approvalService;
+    private final EventCollaborationPort eventPort;
+    private final CorporateEventPlanPort planPort;
+    private final BigIdeaReviewTokenPort reviewTokenPort;
+
+    private static final String BRIEF_UNDERSTANDING = "BRIEF_UNDERSTANDING";
+    private static final String BIG_IDEA = "BIG_IDEA";
+
+    public record ClientPortalApproval(
+        UUID id,
+        String title,
+        String description,
+        String status,
+        String recipientName,
+        java.time.LocalDate dueDate,
+        java.time.Instant expiresAt,
+        java.time.Instant sentAt,
+        java.time.Instant decidedAt,
+        String decision,
+        String decisionComment,
+        String snapshotJson,
+        boolean expired
+    ) {}
+
+    public record ClientPortalView(
+        UUID accessId,
+        String accessStatus,
+        String stakeholderName,
+        String stakeholderEmail,
+        UUID eventId,
+        String eventName,
+        List<ClientPortalApproval> approvals,
+        List<ClientPortalReviewTask> reviews
+    ) {}
+
+    public record ClientPortalReviewTask(
+        String reviewType,
+        String reviewToken,
+        String title,
+        String status,
+        String clientComment,
+        Instant expiresAt,
+        boolean expired
+    ) {}
+
+    @Transactional
+    public ClientPortalView getPortal(String token) {
+        ExternalPortalAccess access = portalAccessService.activate(token, PortalAudience.CLIENT);
+        String eventName = eventPort.findEventById(access.getEventId())
+            .map(event -> event.getName())
+            .orElse("Event");
+        List<ClientPortalApproval> approvals = approvalService
+            .listByRecipientContact(access.getClientContactId())
+            .stream()
+            .map(this::toPortalApproval)
+            .toList();
+        List<ClientPortalReviewTask> reviews = reviewTasksFor(access);
+        return new ClientPortalView(
+            access.getId(),
+            access.getAccessStatus().name(),
+            access.getDisplayName(),
+            access.getEmail(),
+            access.getEventId(),
+            eventName,
+            approvals,
+            reviews
+        );
+    }
+
+    @Transactional
+    public void decideApproval(
+        String token,
+        UUID approvalId,
+        String decision,
+        String comment
+    ) {
+        ExternalPortalAccess access = portalAccessService.touch(token, PortalAudience.CLIENT);
+        approvalService.recordDecisionForRecipient(
+            approvalId,
+            access.getClientContactId(),
+            decision,
+            comment
+        );
+    }
+
+    private ClientPortalApproval toPortalApproval(Approval approval) {
+        return new ClientPortalApproval(
+            approval.getId(),
+            approval.getTitle(),
+            approval.getDescription(),
+            approval.getStatus().name(),
+            approval.getRecipientName(),
+            approval.getDueDate(),
+            approval.getExpiresAt(),
+            approval.getSentAt(),
+            approval.getDecidedAt(),
+            approval.getDecision(),
+            approval.getDecisionComment(),
+            approval.getSnapshotJson(),
+            approval.isExpired()
+        );
+    }
+
+    private List<ClientPortalReviewTask> reviewTasksFor(ExternalPortalAccess access) {
+        if (access.getEmail() == null || access.getEmail().isBlank()) {
+            return List.of();
+        }
+        UUID planId = planPort.findFirstByEventIdOrderByCreatedAtDesc(access.getEventId())
+            .map(plan -> plan.getId())
+            .orElse(null);
+        if (planId == null) {
+            return List.of();
+        }
+
+        List<ClientPortalReviewTask> tasks = new ArrayList<>();
+        latestReview(planId, access.getEmail(), BRIEF_UNDERSTANDING)
+            .map(token -> toReviewTask(token, "Understanding of the Brief"))
+            .ifPresent(tasks::add);
+        latestReview(planId, access.getEmail(), BIG_IDEA)
+            .map(token -> toReviewTask(token, "Big Idea Blueprint"))
+            .ifPresent(tasks::add);
+        return tasks;
+    }
+
+    private Optional<BigIdeaReviewToken> latestReview(UUID planId, String email, String reviewType) {
+        return reviewTokenPort
+            .findByPlanIdAndReviewTypeAndClientEmailIgnoreCaseOrderByCreatedAtDesc(
+                planId,
+                reviewType,
+                email
+            )
+            .stream()
+            .findFirst();
+    }
+
+    private ClientPortalReviewTask toReviewTask(BigIdeaReviewToken token, String title) {
+        return new ClientPortalReviewTask(
+            token.getReviewType(),
+            token.getToken(),
+            title,
+            token.getStatus(),
+            token.getClientComment(),
+            token.getExpiresAt(),
+            token.isExpired()
+        );
+    }
+}

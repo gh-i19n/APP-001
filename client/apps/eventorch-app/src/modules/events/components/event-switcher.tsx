@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   DropdownMenu,
@@ -7,19 +7,19 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@eventorch/ui/components/dropdown-menu';
+} from "@eventorch/ui/components/dropdown-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from '@eventorch/ui/components/sidebar';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import { cn } from '@eventorch/ui/lib/utils';
-import { useRouter } from 'next/navigation';
-import { useEventList } from '../hooks/use-planner-event';
-import { getEventLifecyclePath } from '../lib/event-routing';
-import type { EventApiListItem, EventBlueprint } from '../types/orchestration';
+} from "@eventorch/ui/components/sidebar";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import { useRouter } from "next/navigation";
+import { useEventList } from "../hooks/use-planner-event";
+import { getEventLifecyclePath } from "../lib/event-routing";
+import type { EventApiListItem, EventBlueprint } from "../types/orchestration";
 
 interface EventSwitcherProperties {
   readonly blueprint: EventBlueprint;
@@ -29,12 +29,12 @@ interface EventSwitcherProperties {
 const formatEventDate = (event: EventApiListItem): string => {
   const date = event.startDate ?? event.endDate;
 
-  if (!date) return 'Date not set';
+  if (!date) return "Date not set";
 
-  return new Intl.DateTimeFormat('en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+  return new Intl.DateTimeFormat("en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
   }).format(new Date(`${date}T00:00:00`));
 };
 
@@ -44,7 +44,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
   const { data } = useEventList({
     page: 0,
     size: 20,
-    sort: 'createdAt,desc',
+    sort: "createdAt,desc",
   });
   const events = data?.content ?? [];
   const activeEvent = events.find((event) => event.id === eventId);
@@ -54,7 +54,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
     : `${blueprint.dateRange} · ${blueprint.totalServices} services`;
 
   const switchEvent = (event: EventApiListItem) => {
-    router.push(getEventLifecyclePath(event.id, event.status));
+    router.push(getEventLifecyclePath(event.id, event.status, event.slug));
   };
 
   return (
@@ -69,7 +69,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               )}
               size="lg"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary font-serif text-xl italic text-secondary-foreground">
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-xl italic text-secondary-foreground">
                 e
               </span>
               <span

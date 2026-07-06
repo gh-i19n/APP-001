@@ -1,7 +1,7 @@
-import { Card, CardContent } from '@eventorch/ui/components/card';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
-import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
-import type { ReactNode } from 'react';
+import { Card, CardContent } from "@eventorch/ui/components/card";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import type { ReactNode } from "react";
 
 interface InsightPanelProperties {
   readonly children: ReactNode;
@@ -33,7 +33,7 @@ export function InsightPanel({
           </p>
         </div>
       </div>
-      <Card className="rounded-lg border py-0 shadow-sm">
+      <Card className="rounded-lg border py-0">
         <CardContent className="p-4">{children}</CardContent>
       </Card>
     </section>

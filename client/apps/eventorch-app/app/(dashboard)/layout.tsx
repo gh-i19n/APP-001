@@ -1,13 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { ReactNode, useEffect } from "react";
 import { useSession } from '@/lib/session';
 
 export default function DashboardLayout({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const router = useRouter();
   const { data, status } = useSession();
@@ -30,5 +30,5 @@ export default function DashboardLayout({
     return null;
   }
 
-  return <>{children}</>;
+  return children;
 }
