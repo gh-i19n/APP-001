@@ -1,5 +1,31 @@
 # Current Loop Status
 
+**Current Loop**: Railway/Vercel CORS preflight fix
+**Feature**: Backend deployment configuration
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Inspect current CORS and security configuration
+- [x] Confirm production origin is missing from the configured allowed origin
+      patterns unless Railway env supplies it
+- [x] Support standard environment-driven CORS origin configuration
+- [x] Explicitly permit browser `OPTIONS` preflight
+- [x] Run backend verification
+- [x] Record outcome and required Railway env
+
+**Outcome:**
+- Backend CORS remains environment-driven and now accepts the standard
+  `CORS_ALLOWED_ORIGINS` env var as a fallback to the existing
+  `CORS_ALLOWED_ORIGIN_PATTERNS` var.
+- Browser preflight requests are explicitly public in Spring Security.
+- Production Railway env should set
+  `CORS_ALLOWED_ORIGINS=https://eventorch.vercel.app`.
+
+**Verification Notes:**
+- Backend compile and `git diff --check` passed.
+
+---
+
 **Current Loop**: Required frontend environment URLs
 **Feature**: Frontend deployment configuration
 **Status**: Complete
