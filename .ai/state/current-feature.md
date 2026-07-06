@@ -1,5 +1,25 @@
 # Current Feature Context
 
+## 2026-07-06 — UOB Audience Section Width
+
+**Status**: Complete
+
+- Adjusting the Understanding of the Brief layout so the Audience and desired
+  response section spans the full chapter grid width.
+- Scope is the UOB document layout only; backend audience/venue behavior is
+  unchanged.
+- Added a reusable `wide` section flag and marked the audience section as wide
+  in its chapter, so it spans both desktop columns while retaining normal
+  mobile stacking.
+
+**Verification:**
+- Eventorch typecheck: passed.
+- Targeted ESLint for `brief-understanding-document.tsx`: passed.
+- Targeted Prettier check: passed.
+- `git diff --check`: passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
 ## 2026-07-06 — Venue Address Fragment Conflict Fix
 
 **Status**: Complete

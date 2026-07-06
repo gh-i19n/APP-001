@@ -49,6 +49,7 @@ interface BriefUnderstandingDocumentProperties {
 interface UnderstandingSection {
   readonly key: keyof CorporateEventNormalization;
   readonly title: string;
+  readonly wide?: boolean;
 }
 
 interface UnderstandingChapter {
@@ -69,7 +70,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     title: "Who it is for and what they should experience",
     sections: [
-      { key: "audience", title: "Audience and desired response" },
+      { key: "audience", title: "Audience and desired response", wide: true },
       { key: "stakeholders", title: "Stakeholders and decision makers" },
       {
         key: "brandingAndSignage",
@@ -252,7 +253,11 @@ export function BriefUnderstandingDocument({
               >
                 {chapter.sections.map((section) => (
                   <section
-                    className="rounded-lg border border-rule bg-paper p-4"
+                    className={
+                      section.wide && !chapter.singleColumn
+                        ? "rounded-lg border border-rule bg-paper p-4 lg:col-span-2"
+                        : "rounded-lg border border-rule bg-paper p-4"
+                    }
                     key={section.key}
                   >
                     <div className="mb-4 flex items-center gap-2">

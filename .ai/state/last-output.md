@@ -1,4 +1,37 @@
-# Current Work: Venue Address Fragment Conflict Fix
+# Current Work: UOB Audience Section Width
+
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: Understanding of the Brief layout
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Make the Audience and desired response section span the full chapter grid
+  width so the audience breakdown has enough horizontal space.
+
+## Verification
+
+- Eventorch typecheck passed.
+- Targeted ESLint for `brief-understanding-document.tsx` passed.
+- Targeted Prettier check passed.
+- `git diff --check` passed.
+- Browser verification remains unavailable because the Chrome DevTools browser
+  connector is not installed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/brief-understanding-document.tsx`
+
+---
+
+# Previous Work: Venue Address Fragment Conflict Fix
 
 **Author**: Codex
 **Date**: 2026-07-06

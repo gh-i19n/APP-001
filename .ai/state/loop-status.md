@@ -1,5 +1,29 @@
 # Current Loop Status
 
+**Current Loop**: UOB audience section width
+**Feature**: Understanding of the Brief layout
+**Status**: Complete
+**Started**: 2026-07-06
+
+- [x] Inspect current UOB chapter grid implementation
+- [x] Make audience section span full width in the two-column chapter grid
+- [x] Run targeted frontend verification
+- [x] Record outcome and verification limits
+
+**Outcome:**
+- The audience breakdown needs horizontal room, so the audience section should
+  span the full width of the `Who it is for and what they should experience`
+  chapter.
+- Added a section-level `wide` flag and applied it to the audience section.
+
+**Verification Notes:**
+- Eventorch typecheck, targeted ESLint, targeted Prettier, and
+  `git diff --check` passed.
+- Browser verification was unavailable because the Chrome DevTools connector is
+  not installed.
+
+---
+
 **Current Loop**: Venue address fragment conflict fix
 **Feature**: Understanding of the Brief venue projection
 **Status**: Complete
