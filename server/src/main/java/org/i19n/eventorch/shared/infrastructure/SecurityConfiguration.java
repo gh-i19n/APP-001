@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -41,12 +42,13 @@ public class SecurityConfiguration {
             .sessionManagement(sessionManagement ->
                 sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/authentication/**").permitAll()
                 .requestMatchers("/api/v1/public/**").permitAll()
                 .requestMatchers("/api/v1/client/**").permitAll()
                 .requestMatchers("/api/v1/vendor/**").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/workspace-invitations/*").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/workspace-invitations/*/accept").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/workspace-invitations/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/workspace-invitations/*/accept").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
                 .anyRequest().authenticated()
             )

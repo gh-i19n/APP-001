@@ -1,4 +1,44 @@
-# Current Work: Required Frontend Environment URLs
+# Current Work: Railway/Vercel CORS Preflight Fix
+
+**Author**: Codex
+**Date**: 2026-07-06
+**Scope**: Backend CORS/security deployment configuration
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Fix production login CORS failure from `https://eventorch.vercel.app` to the
+  Railway backend.
+- Keep allowed origins environment-driven while supporting
+  `CORS_ALLOWED_ORIGINS` as the standard deployment env name.
+- Preserve local development CORS defaults.
+- Explicitly permit all `OPTIONS` requests before authenticated API rules.
+
+## Required Deployment Env
+
+- Railway backend:
+  `CORS_ALLOWED_ORIGINS=https://eventorch.vercel.app`
+- If multiple deployed frontends are valid, use a comma-separated list.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/SecurityConfiguration.java`
+- `server/src/main/resources/application.yaml`
+
+---
+
+# Previous Work: Required Frontend Environment URLs
 
 **Author**: Codex
 **Date**: 2026-07-06
