@@ -1,0 +1,21 @@
+{
+  "build": {
+    "steps": [
+      {
+        "name": "build",
+        "commands": [
+          "./gradlew clean build -x check -x test -Pproduction"
+        ]
+      }
+    ]
+  },
+  "deploy": {
+    "copyToRuntime": [
+      {
+        "src": "build/libs/eventorch-0.0.1-SNAPSHOT.jar",
+        "dest": "/app/build/libs/"
+      }
+    ],
+    "startCommand": "java -jar /app/build/libs/eventorch-0.0.1-SNAPSHOT.jar"
+  }
+}
