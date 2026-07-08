@@ -79,9 +79,8 @@ public class SecurityConfiguration {
         if (path.startsWith("/api-docs/") || path.startsWith("/swagger-ui/")) return true;
         if ("GET".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
             && !path.endsWith("/accept")) return true;
-        if ("POST".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
-            && path.endsWith("/accept")) return true;
-        return false;
+        return "POST".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
+            && path.endsWith("/accept");
     }
 
     @Bean
