@@ -27,8 +27,8 @@ spring:
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:kinxly@gmail.com}
-    password: ${MAIL_PASSWORD:auhlexdmgtunpgaw}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
     from: ${MAIL_FROM:noreply@eventorch.io}
     properties:
       mail:
