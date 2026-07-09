@@ -1,14 +1,12 @@
 package org.i19n.eventorch.modules.event.planning.application.planning;
 
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.identity.domain.model.User;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+import org.i19n.eventorch.shared.email.EmailMessage;
+import org.i19n.eventorch.shared.email.EmailDeliveryPort;
 import org.springframework.stereotype.Service;
 
 import java.time.format.DateTimeFormatter;
@@ -19,10 +17,7 @@ import java.util.List;
 @Slf4j
 public class PlanningIssueNotificationService {
 
-    private final JavaMailSender mailSender;
-
-    @Value("${spring.mail.from:noreply@eventorch.io}")
-    private String fromAddress;
+    private final EmailDeliveryPort emailDeliveryPort;
 
     public void notifyAssigned(PlanningIssue issue, User assignee, Event event) {
         String subject = "You've been assigned: " + truncate(issue.getQuestion(), 60);
@@ -80,13 +75,7 @@ public class PlanningIssueNotificationService {
 
     private void send(String to, String subject, String html) {
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(fromAddress, "Eventorch");
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(html, true);
-            mailSender.send(message);
+            emailDeliveryPort.sendHtml(new EmailMessage(to, subject, html));
             log.info("Notification sent to {}: {}", to, subject);
         } catch (Exception e) {
             log.warn("Failed to send notification to {}: {}", to, e.getMessage());

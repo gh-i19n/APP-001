@@ -3,6 +3,7 @@ spring:
     name: eventorch
   config:
     import:
+      - optional:file:./config/application-local.yaml
       - optional:file:./server/config/application-local.yaml
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/eventorch}
@@ -24,56 +25,45 @@ spring:
     locations: classpath:db/migration
     schemas: eventorch
     default-schema: eventorch
-  mail:
-    host: ${MAIL_HOST:smtp.gmail.com}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
-    from: ${MAIL_FROM:noreply@eventorch.io}
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
-            required: true
-          ssl:
-            enable: false
-          connectiontimeout: 10000
-          timeout: 10000
-          writetimeout: 10000
   servlet:
     multipart:
       max-file-size: 50MB
       max-request-size: 50MB
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
 cors:
   allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3003,http://localhost:3004,http://localhost:3005}}
 
 jwt:
   secret: ${JWT_SECRET:local-dev-secret-key-must-be-32-chars-long}
-  access-token-duration: PT15M
-  refresh-token-duration: P7D
+  access-token-duration: ${JWT_ACCESS_TOKEN_DURATION:PT15M}
+  refresh-token-duration: ${JWT_REFRESH_TOKEN_DURATION:P7D}
 
 eventorch:
   app-url: ${APP_URL:http://localhost:3003}
+  client-portal-url: ${CLIENT_PORTAL_URL:http://localhost:3004}
+  email:
+    provider: ${EMAIL_PROVIDER:resend}
+    from: ${EMAIL_FROM:noreply@mail.i19n.dev}
+    resend:
+      api-key: ${RESEND_API_KEY:}
+      base-url: ${RESEND_BASE_URL:https://api.resend.com}
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
   plan-agent:
     ai:
-      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER}
+      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER:deepseek}
     openai:
-      api-key: ${OPENAI_API_KEY}
-      base-url: ${OPENAI_BASE_URL}
-      model: ${OPENAI_MODEL}
+      api-key: ${OPENAI_API_KEY:}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      model: ${OPENAI_MODEL:gpt-4o}
     deepseek:
-      api-key: ${DEEPSEEK_API_KEY}
-      base-url: ${DEEPSEEK_BASE_URL}
-      model: ${DEEPSEEK_MODEL}
+      api-key: ${DEEPSEEK_API_KEY:}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      model: ${DEEPSEEK_MODEL:deepseek-chat}
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY}
-      base-url: ${ANTHROPIC_BASE_URL}
-      model: ${ANTHROPIC_MODEL}
+      api-key: ${ANTHROPIC_API_KEY:}
+      base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com/v1}
+      model: ${ANTHROPIC_MODEL:claude-sonnet-4-20250514}
