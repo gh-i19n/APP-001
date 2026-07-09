@@ -1,4 +1,45 @@
-# Current Work: Backend Configuration Consolidation
+# Current Work: Overlay Background Layout Shift
+
+**Author**: Codex
+**Date**: 2026-07-09
+**Scope**: Shared frontend overlay primitives
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Replaced shared `MultiSelect`'s incorrect Radix `Select` implementation with
+  a non-modal `Popover` + checkbox list.
+- Changed shared `Dialog` and `Sheet` wrappers to default to Radix
+  `modal={false}`, preventing default global background locking/hiding side
+  effects.
+- Removed the Big Idea modal's direct mutation of `document.body`,
+  `document.documentElement`, and sidebar overflow styles.
+- Confirmed active app/UI source no longer has direct body/html scroll-lock
+  writes.
+
+## Verification
+
+- `pnpm --filter @eventorch/ui typecheck`: passed.
+- `pnpm --filter eventorch typecheck`: passed.
+- Targeted ESLint for changed UI overlay files: passed.
+- Targeted ESLint for `big-idea-section.tsx`: passed.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `client/packages/ui/src/lib/inputs/multi-select.tsx`
+- `client/packages/ui/src/components/dialog.tsx`
+- `client/packages/ui/src/components/sheet.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/planning/big-idea-section.tsx`
+
+---
+
+# Previous Work: Backend Configuration Consolidation
 
 **Author**: Codex
 **Date**: 2026-07-09

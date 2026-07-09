@@ -1195,27 +1195,11 @@ function BigIdeaModal({
 }) {
   useEffect(() => {
     if (!open) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    const locked: Array<{ el: HTMLElement; prev: string }> = [];
-    document
-      .querySelectorAll<HTMLElement>("aside[class*='hide-scrollbar']")
-      .forEach((el) => {
-        locked.push({ el, prev: el.style.overflowY });
-        el.style.overflowY = "hidden";
-      });
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onOpenChange(false);
     };
     window.addEventListener("keydown", handler);
     return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      locked.forEach(({ el, prev }) => {
-        el.style.overflowY = prev;
-      });
       window.removeEventListener("keydown", handler);
     };
   }, [open, onOpenChange]);

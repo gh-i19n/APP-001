@@ -1,5 +1,32 @@
 # Current Feature Context
 
+## 2026-07-09 — Overlay Background Layout Shift
+
+**Status**: Complete
+
+- Investigating recurring layout distortion when modals, dropdowns, popovers,
+  or selects open in the planner UI.
+- Focus is a global overlay primitive side effect, not a one-off page layout
+  patch.
+- Fix must stay in shared `@eventorch/ui` / established app primitives and
+  avoid raw styling values.
+
+**Outcome:**
+- Rebuilt shared `MultiSelect` on the non-modal `Popover` primitive instead of
+  misusing Radix `Select` for checkbox/multi-select behavior.
+- Changed shared `Dialog` and `Sheet` roots to default to non-modal Radix mode,
+  preventing Radix from locking/hiding the background page unless a caller
+  explicitly opts back in.
+- Removed the custom Big Idea modal's direct `document.body`,
+  `document.documentElement`, and sidebar overflow mutations.
+- Active app/UI source no longer contains direct body/html scroll-lock writes.
+
+**Verification:**
+- `pnpm --filter @eventorch/ui typecheck`: passed.
+- `pnpm --filter eventorch typecheck`: passed.
+- Targeted ESLint for changed UI overlay files: passed.
+- Targeted ESLint for `big-idea-section.tsx`: passed.
+
 ## 2026-07-09 — Backend Configuration Consolidation
 
 **Status**: Complete

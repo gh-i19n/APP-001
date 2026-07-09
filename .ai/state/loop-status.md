@@ -1,5 +1,34 @@
 # Current Loop Status
 
+**Current Loop**: Overlay background layout shift
+**Feature**: Shared overlay primitives
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Inspect shared overlay primitives before editing feature views
+- [x] Identify custom body/html scroll-lock mutation in Big Idea modal
+- [x] Replace shared `MultiSelect` Select misuse with non-modal Popover
+- [x] Make shared Dialog and Sheet non-modal by default
+- [x] Remove direct body/html/sidebar overflow mutations from Big Idea modal
+- [x] Run frontend typecheck and targeted lint
+
+**Outcome:**
+- Opening the client-approval recipient picker no longer routes through Radix
+  Select's single-select/portal behavior.
+- Dialog and sheet openings no longer apply global modal side effects by
+  default.
+- The custom Big Idea modal no longer mutates page scroll containers or sidebar
+  overflow.
+
+**Verification Notes:**
+- `@eventorch/ui` typecheck passed.
+- Eventorch app typecheck passed.
+- Targeted ESLint passed for changed overlay files.
+- Static scan found no remaining direct `document.body` /
+  `document.documentElement` scroll-lock writes in active app/UI source.
+
+---
+
 **Current Loop**: Backend configuration consolidation
 **Feature**: Backend YAML/property structure
 **Status**: Complete
