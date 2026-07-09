@@ -10,6 +10,7 @@
 - [x] Replace shared `MultiSelect` Select misuse with non-modal Popover
 - [x] Make shared Dialog and Sheet non-modal by default
 - [x] Remove direct body/html/sidebar overflow mutations from Big Idea modal
+- [x] Constrain Big Idea modal height while preserving viewport spacing
 - [x] Run frontend typecheck and targeted lint
 
 **Outcome:**
@@ -19,6 +20,8 @@
   default.
 - The custom Big Idea modal no longer mutates page scroll containers or sidebar
   overflow.
+- The Big Idea modal panel now keeps padded spacing above and below while
+  scrolling internally instead of overflowing below the screen.
 
 **Verification Notes:**
 - `@eventorch/ui` typecheck passed.
@@ -26,6 +29,7 @@
 - Targeted ESLint passed for changed overlay files.
 - Static scan found no remaining direct `document.body` /
   `document.documentElement` scroll-lock writes in active app/UI source.
+- `git diff --check` passed after the modal height fix.
 
 ---
 

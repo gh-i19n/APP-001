@@ -1212,7 +1212,7 @@ function BigIdeaModal({
       <div className="absolute inset-0 bg-black/20 backdrop-blur-md pointer-events-none" />
       {/* click-to-close layer + panel centering */}
       <div
-        className="absolute inset-0 flex items-start justify-center p-0 sm:px-4 sm:py-6 lg:py-10"
+        className="absolute inset-0 flex items-start justify-center overflow-y-auto p-4 sm:p-6 lg:p-10"
         onClick={() => onOpenChange(false)}
       >
         {/* panel — scrolls natively; no Radix scroll-lock interference */}
@@ -1220,7 +1220,7 @@ function BigIdeaModal({
           role="dialog"
           aria-modal="true"
           aria-label="Big Idea"
-          className="hide-scrollbar relative h-dvh w-full overflow-y-auto bg-paper pb-6 sm:h-auto sm:max-h-screen sm:max-w-4xl sm:rounded-2xl sm:border sm:border-rule sm:pb-8"
+          className="hide-scrollbar relative max-h-full w-full overflow-y-auto rounded-2xl border border-rule bg-paper pb-6 sm:max-w-4xl sm:pb-8"
           onClick={(e) => e.stopPropagation()}
         >
           {/* sticky header — sticks inside the panel's own scroll container */}

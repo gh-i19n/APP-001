@@ -1,4 +1,32 @@
-# Current Work: Overlay Background Layout Shift
+# Current Work: 5C Lifecycle IA / UI Simplification Analysis
+
+**Author**: Codex
+**Date**: 2026-07-09
+**Scope**: Product IA and planner UI terminology
+
+## Status
+
+Analysis only. No product code changed for this chunk.
+
+## Direction
+
+- Use the 5 Cs as lifecycle navigation language over shared Eventorch
+  capabilities, not as five isolated modules.
+- Keep the canonical event operating loop intact: brief, plan, decisions,
+  assigned work, vendor delivery, live execution, financial closeout, and
+  learning.
+- Clean the UI by removing mixed lifecycle terminology, reducing duplicate
+  navigation rails, and making each stage expose only its most relevant
+  event-planning actions.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+
+---
+
+# Previous Work: Overlay Background Layout Shift
 
 **Author**: Codex
 **Date**: 2026-07-09
@@ -17,6 +45,8 @@ Complete.
   effects.
 - Removed the Big Idea modal's direct mutation of `document.body`,
   `document.documentElement`, and sidebar overflow styles.
+- Gave the Big Idea modal padded viewport spacing above and below while keeping
+  modal content scrolling internally instead of overflowing below the screen.
 - Confirmed active app/UI source no longer has direct body/html scroll-lock
   writes.
 
@@ -26,6 +56,7 @@ Complete.
 - `pnpm --filter eventorch typecheck`: passed.
 - Targeted ESLint for changed UI overlay files: passed.
 - Targeted ESLint for `big-idea-section.tsx`: passed.
+- `git diff --check`: passed.
 
 ## Files Changed / Created
 
