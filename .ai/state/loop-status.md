@@ -1,5 +1,69 @@
 # Current Loop Status
 
+**Current Loop**: Backend configuration consolidation
+**Feature**: Backend YAML/property structure
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Inspect active default, local, and production config files
+- [x] Identify unresolved AI-provider placeholder causing startup failure
+- [x] Move shared defaults into `application.yaml`
+- [x] Reduce `application-prod.yaml` to production-only required env overrides
+- [x] Keep local config optional and secret/local-override only
+- [x] Make `deepseek` the default AI provider
+- [x] Add DeepSeek API-key slot to ignored local config and local example
+- [x] Verify compile and runtime startup
+
+**Outcome:**
+- `eventorch.plan-agent.ai.provider` now defaults to `deepseek` instead of an
+  unresolved placeholder.
+- `server/config/application-local.yaml` remains ignored and is the place for
+  local-only secrets such as `DEEPSEEK_API_KEY` and `RESEND_API_KEY`.
+- Tracked YAML files only contain environment placeholders/defaults, not
+  literal API keys.
+
+**Verification Notes:**
+- Backend compile passed.
+- Runtime startup on `SERVER_PORT=8081` passed.
+- Runtime startup on `8080` no longer fails from config resolution; it only
+  failed because another process already owned port `8080`.
+
+---
+
+**Current Loop**: Railway-safe HTTP email provider
+**Feature**: Email delivery infrastructure
+**Status**: Complete
+**Started**: 2026-07-08
+
+- [x] Inspect active SMTP/Spring Mail usage
+- [x] Add shared email delivery application port
+- [x] Add HTTPS Resend infrastructure adapter without new dependencies
+- [x] Add no-op fallback for unsupported or unconfigured providers
+- [x] Refactor review, planning issue, workspace invitation, and client portal email flows
+- [x] Remove active SMTP dependency and configuration
+- [x] Run backend verification and static SMTP scan
+- [x] Record outcome and deployment environment requirements
+
+**Outcome:**
+- Active email flows now depend on `EmailDeliveryPort` instead of `JavaMailSender`.
+- Production email delivery is configured through
+  `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM`.
+- Resend delivery uses Java `HttpClient` and Jackson 3 over HTTPS.
+- SMTP and Spring Mail have been removed from active backend source and config.
+
+**Verification Notes:**
+- Backend `compileJava --rerun-tasks` passed.
+- `git diff --check` passed.
+- Static scan found no active `JavaMailSender`, `MimeMessageHelper`,
+  `jakarta.mail`, `spring.mail`, SMTP, or Gmail-style mail env references in
+  backend source/config.
+- Focused email-service test execution is still blocked by unrelated stale test
+  sources during shared `compileTestJava` (`BigIdeaGenerationService`,
+  `PlanningBrief`, `MissingFieldRepository`, and related removed planning
+  classes).
+
+---
+
 **Current Loop**: Railway/Vercel CORS preflight fix
 **Feature**: Backend deployment configuration
 **Status**: Complete

@@ -1,4 +1,110 @@
-# Current Work: Railway/Vercel CORS Preflight Fix
+# Current Work: Backend Configuration Consolidation
+
+**Author**: Codex
+**Date**: 2026-07-09
+**Scope**: Backend YAML/property structure
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Consolidated shared backend defaults into
+  `server/src/main/resources/application.yaml`.
+- Reduced `server/src/main/resources/application-prod.yaml` to production-only
+  required environment overrides.
+- Changed the default plan-agent provider to `deepseek`.
+- Added DeepSeek provider/API-key entries to ignored
+  `server/config/application-local.yaml` and tracked
+  `server/config/application-local.example.yaml`.
+- Kept literal secrets out of tracked YAML.
+- Allowed local config import from both repo-root and `server/` working
+  directories.
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- Backend `bootRun` with `SERVER_PORT=8081`: started successfully.
+- Backend `bootRun` on default `8080`: reached web-server startup and failed
+  only because port `8080` was already in use.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/src/main/resources/application.yaml`
+- `server/src/main/resources/application-prod.yaml`
+- `server/config/application-local.example.yaml`
+- `server/config/application-local.yaml` (ignored local-only file)
+
+---
+
+# Previous Work: Railway-Safe HTTP Email Provider
+
+**Author**: Codex
+**Date**: 2026-07-08
+**Scope**: Backend email delivery infrastructure
+
+## Status
+
+Complete.
+
+## Outcome
+
+- Replaced active Spring Mail / SMTP usage with a shared `EmailDeliveryPort`.
+- Added `EmailMessage` and `EmailDeliveryException` as the backend email
+  delivery contract.
+- Added a Resend HTTPS gateway using Java `HttpClient` and Jackson 3.
+- Added a no-op fallback gateway so unsupported/unconfigured providers fail
+  clearly and invitation flows can log manual-link fallbacks.
+- Refactored Big Idea review, brief-understanding review, planning issue
+  escalation/notification, workspace invitation, and client portal invitation
+  email flows to use the port.
+- Removed `spring-boot-starter-mail` and active `spring.mail.*` configuration.
+
+## Required Deployment Env
+
+- `EMAIL_PROVIDER=resend`
+- `RESEND_API_KEY=<production key>`
+- `EMAIL_FROM=<verified sender>`
+- Optional: `RESEND_BASE_URL=https://api.resend.com`
+
+## Verification
+
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Static backend/config scan found no active `JavaMailSender`,
+  `MimeMessageHelper`, `jakarta.mail`, `spring.mail`, SMTP, or old
+  `MAIL_USERNAME` / `MAIL_PASSWORD` references.
+- Focused `BigIdeaReviewEmailServiceTest` could not execute because shared
+  `compileTestJava` fails first on unrelated stale planning tests importing
+  removed classes/repositories.
+
+## Files Changed / Created
+
+- `.ai/state/current-feature.md`
+- `.ai/state/loop-status.md`
+- `.ai/state/last-output.md`
+- `server/build.gradle.kts`
+- `server/src/main/resources/application.yaml`
+- `server/src/main/java/org/i19n/eventorch/shared/email/EmailDeliveryPort.java`
+- `server/src/main/java/org/i19n/eventorch/shared/email/EmailMessage.java`
+- `server/src/main/java/org/i19n/eventorch/shared/email/EmailDeliveryException.java`
+- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/email/ResendEmailGateway.java`
+- `server/src/main/java/org/i19n/eventorch/shared/infrastructure/email/NoopEmailDeliveryGateway.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/intake/application/review/BriefUnderstandingReviewEmailService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/planning/PlanningIssueNotificationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/review/BigIdeaReviewEmailService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/review/PlanningIssueEscalationEmailService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/invitation/application/ClientPortalAccessEmailService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/invitation/application/WorkspaceInvitationEmailService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/application/review/BigIdeaReviewEmailServiceTest.java`
+
+---
+
+# Previous Work: Railway/Vercel CORS Preflight Fix
 
 **Author**: Codex
 **Date**: 2026-07-06

@@ -1,5 +1,102 @@
 # Current Feature Context
 
+## 2026-07-09 — Backend Configuration Consolidation
+
+**Status**: Complete
+
+- Clean and structure backend YAML/property configuration without duplicating
+  the same config across default, local, and production files.
+- Fix Spring Boot startup failure caused by unresolved
+  `EVENTORCH_PLAN_AGENT_AI_PROVIDER` inside conditional component scanning.
+- Keep defaults centralized in active application config and let environment
+  variables override deployment-specific secrets/URLs.
+- Preserve the Railway-safe HTTP email provider configuration model.
+
+**Outcome:**
+- Restored `application.yaml` as the single shared default config source.
+- Kept `application-prod.yaml` limited to production-required environment
+  values.
+- Made `deepseek` the default plan-agent AI provider.
+- Added DeepSeek provider/API-key slots to ignored local config and the tracked
+  local example template.
+- Kept secrets out of tracked YAML by using environment placeholders.
+- Made local config import work from both repo-root and `server/` working
+  directories.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- Backend `bootRun` on port `8081`: started successfully.
+- Backend `bootRun` on default port `8080`: reached web-server start and then
+  failed only because port `8080` was already in use.
+
+## 2026-07-08 — Railway-Safe HTTP Email Provider
+
+**Status**: Complete
+
+- Replace Railway-incompatible SMTP delivery with an HTTP email provider path.
+- Use a backend application port so existing mail use cases do not depend on
+  provider implementation details.
+- Implement Resend over HTTPS without adding a new dependency.
+- Preserve current email templates and existing review/invitation workflows.
+- Keep SMTP out of production configuration; deployment should use
+  `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM`.
+
+**Outcome:**
+- Added a shared `EmailDeliveryPort`, `EmailMessage`, and
+  `EmailDeliveryException`.
+- Added a Resend HTTP adapter using Java `HttpClient` and Jackson 3.
+- Added a no-op fallback gateway for unsupported/unconfigured providers.
+- Refactored Big Idea review, brief-understanding review, planning issue
+  escalation/notification, workspace invitation, and client portal invitation
+  email flows off `JavaMailSender`.
+- Removed the Spring Mail starter and active `spring.mail.*` SMTP config.
+- Removed the local SMTP override block from ignored
+  `server/config/application-local.yaml`.
+
+**Verification:**
+- Backend `compileJava --rerun-tasks`: passed.
+- `git diff --check`: passed.
+- Static grep found no active `JavaMailSender`, `MimeMessageHelper`,
+  `jakarta.mail`, `spring.mail`, or SMTP env/config references in backend
+  source/config.
+- Focused email-service test could not run because shared `compileTestJava`
+  still fails first on unrelated stale tests importing removed planning
+  classes/repositories.
+
+## 2026-07-08 — Email Service Lookup
+
+**Status**: Complete
+
+- Checked active backend mail configuration and mail-sending services.
+- Backend uses Spring Mail via `spring-boot-starter-mail` and
+  `JavaMailSender`.
+- Default SMTP host is `smtp.gmail.com` on port `587` with STARTTLS.
+- Mail credentials are supplied by `MAIL_USERNAME`, `MAIL_PASSWORD`, and
+  `MAIL_FROM`; local override also points at Gmail SMTP.
+- No active SendGrid, Mailgun, Resend, Postmark, or SES provider integration
+  was found in source/config.
+
+**Outcome:**
+- Current email delivery is SMTP through Gmail-compatible Spring Mail
+  configuration, not a dedicated email-provider API.
+
+## 2026-07-08 — Backend JAR Artifact Lookup
+
+**Status**: Complete
+
+- Checked active Gradle configuration for the backend artifact name.
+- `server/settings.gradle.kts` sets `rootProject.name = "eventorch"`.
+- `server/build.gradle.kts` sets `version = "0.0.1-SNAPSHOT"` and does not
+  customize `bootJar`, `jar`, `archiveFileName`, or `archiveBaseName`.
+- Gradle project metadata confirmed `name: eventorch`, `version:
+  0.0.1-SNAPSHOT`, and `buildDir:
+  /home/i19n/Documents/projects/APP-001/server/build`.
+- No built JAR currently exists under `server/build/libs`.
+
+**Outcome:**
+- The default Spring Boot executable JAR path is
+  `server/build/libs/eventorch-0.0.1-SNAPSHOT.jar` after `bootJar` or `build`.
+
 ## 2026-07-06 — Railway/Vercel CORS Preflight Fix
 
 **Status**: Complete

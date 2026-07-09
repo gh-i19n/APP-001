@@ -3,38 +3,24 @@ package org.i19n.eventorch.modules.event.planning.application.review;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.shared.email.EmailDeliveryException;
+import org.i19n.eventorch.shared.email.EmailDeliveryPort;
+import org.i19n.eventorch.shared.email.EmailMessage;
 import org.i19n.eventorch.shared.email.EventorchEmailTemplateRenderer;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailAuthenticationException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
-import jakarta.mail.internet.MimeMessage;
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class BigIdeaReviewEmailService {
 
-    private final JavaMailSender mailSender;
-
-    @Value("${eventorch.app-url:http://localhost:3003}")
-    private String appUrl;
-
-    @Value("${spring.mail.from:noreply@eventorch.io}")
-    private String fromAddress;
-
-    @Value("${spring.mail.username:}")
-    private String username;
-
-    @Value("${spring.mail.password:}")
-    private String password;
+    private final EmailDeliveryPort emailDeliveryPort;
 
     public void validateConfiguration() {
-        if (username == null || username.isBlank() || password == null || password.isBlank()) {
-            throw new ReviewEmailDeliveryException(
-                "Email delivery is not configured. Set MAIL_USERNAME and MAIL_PASSWORD."
-            );
+        try {
+            emailDeliveryPort.validateConfiguration();
+        } catch (EmailDeliveryException exception) {
+            throw new ReviewEmailDeliveryException(exception.getMessage(), exception);
         }
     }
 
@@ -50,20 +36,12 @@ public class BigIdeaReviewEmailService {
         try {
             String subject = "Blueprint ready for your review — " + eventName;
             String html = buildEmailHtml(clientName, plannerName, eventName, bigIdea, portalUrl);
-
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(fromAddress, "Eventorch");
-            helper.setTo(clientEmail);
-            helper.setSubject(subject);
-            helper.setText(html, true);
-
-            mailSender.send(message);
+            emailDeliveryPort.sendHtml(new EmailMessage(clientEmail, subject, html));
             log.info("Big Idea review email sent to {} for event '{}'", clientEmail, eventName);
-        } catch (MailAuthenticationException exception) {
-            log.error("Review email authentication failed for configured mail account");
+        } catch (EmailDeliveryException exception) {
+            log.error("Review email delivery failed: {}", exception.getMessage());
             throw new ReviewEmailDeliveryException(
-                "Email provider rejected the configured credentials. Verify MAIL_USERNAME and MAIL_PASSWORD.",
+                "The review email could not be delivered. Please verify RESEND_API_KEY and EMAIL_FROM.",
                 exception
             );
         } catch (Exception e) {

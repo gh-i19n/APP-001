@@ -1,6 +1,5 @@
 package org.i19n.eventorch.modules.invitation.application;
 
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -9,10 +8,10 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.invitation.domain.model.ExternalPortalAccess;
+import org.i19n.eventorch.shared.email.EmailDeliveryPort;
+import org.i19n.eventorch.shared.email.EmailMessage;
 import org.i19n.eventorch.shared.email.EventorchEmailTemplateRenderer;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -22,7 +21,7 @@ import java.util.UUID;
 @Slf4j
 public class ClientPortalAccessEmailService {
 
-    private final JavaMailSender mailSender;
+    private final EmailDeliveryPort emailDeliveryPort;
     private final EventRepository eventRepository;
     private final EventClientContactRepository clientContactRepository;
     private final UserRepository userRepository;
@@ -30,24 +29,12 @@ public class ClientPortalAccessEmailService {
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
     private String clientPortalUrl;
 
-    @Value("${spring.mail.from:noreply@eventorch.io}")
-    private String fromAddress;
-
-    @Value("${spring.mail.host:}")
-    private String host;
-
-    @Value("${spring.mail.username:}")
-    private String username;
-
-    @Value("${spring.mail.password:}")
-    private String password;
-
     void sendInviteEmail(ExternalPortalAccess access, UUID invitedByUserId) {
         if (access.getEmail() == null || access.getEmail().isBlank()) {
             return;
         }
         String portalUrl = clientPortalUrl + "/client/" + access.getToken();
-        if (!isDeliveryConfigured()) {
+        if (!emailDeliveryPort.available()) {
             log.warn(
                 "Client portal email delivery is not configured. Share this portal URL manually with {}: {}",
                 access.getEmail(),
@@ -83,13 +70,7 @@ public class ClientPortalAccessEmailService {
                 "This secure link remains available while your stakeholder access is active."
             );
 
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(fromAddress);
-            helper.setTo(access.getEmail());
-            helper.setSubject(subject);
-            helper.setText(html, true);
-            mailSender.send(message);
+            emailDeliveryPort.sendHtml(new EmailMessage(access.getEmail(), subject, html));
         } catch (Exception e) {
             log.warn(
                 "Failed to send client portal invite to {}: {}. Share this portal URL manually: {}",
@@ -98,11 +79,5 @@ public class ClientPortalAccessEmailService {
                 portalUrl
             );
         }
-    }
-
-    private boolean isDeliveryConfigured() {
-        return host != null && !host.isBlank()
-            && username != null && !username.isBlank()
-            && password != null && !password.isBlank();
     }
 }

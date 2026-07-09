@@ -1,27 +1,29 @@
 package org.i19n.eventorch.modules.event.planning.application.review;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.i19n.eventorch.shared.email.EmailDeliveryException;
+import org.i19n.eventorch.shared.email.EmailDeliveryPort;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 
 class BigIdeaReviewEmailServiceTest {
 
     @Test
-    void missingCredentialsFailBeforeMailSenderIsUsed() {
-        JavaMailSender mailSender = mock(JavaMailSender.class);
-        BigIdeaReviewEmailService service = new BigIdeaReviewEmailService(mailSender);
-        ReflectionTestUtils.setField(service, "username", "");
-        ReflectionTestUtils.setField(service, "password", "");
+    void missingProviderConfigurationIsReportedBeforeSending() {
+        EmailDeliveryPort emailDeliveryPort = mock(EmailDeliveryPort.class);
+        doThrow(new EmailDeliveryException("Email delivery is not configured. Set RESEND_API_KEY and EMAIL_FROM."))
+            .when(emailDeliveryPort)
+            .validateConfiguration();
+        BigIdeaReviewEmailService service = new BigIdeaReviewEmailService(emailDeliveryPort);
 
         assertThatThrownBy(service::validateConfiguration)
             .isInstanceOf(ReviewEmailDeliveryException.class)
-            .hasMessageContaining("MAIL_USERNAME")
-            .hasMessageContaining("MAIL_PASSWORD");
+            .hasMessageContaining("RESEND_API_KEY")
+            .hasMessageContaining("EMAIL_FROM");
 
-        verifyNoInteractions(mailSender);
+        verify(emailDeliveryPort).validateConfiguration();
     }
 }
