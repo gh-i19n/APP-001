@@ -7,6 +7,7 @@ export interface WorkItemDto {
   readonly parentContextType: string | null;
   readonly parentContextId: string | null;
   readonly itemType: string;
+  readonly stage: string | null;
   readonly title: string;
   readonly description: string | null;
   readonly status: string;
@@ -17,6 +18,30 @@ export interface WorkItemDto {
   readonly completedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly version: number;
+}
+
+export interface CreateWorkItemPayload {
+  readonly title: string;
+  readonly description?: string | null;
+  readonly stage?: string | null;
+  readonly assignedTo?: string | null;
+  readonly dueDate?: string | null;
+  readonly priority?: string | null;
+}
+
+export interface UpdateWorkItemPayload {
+  readonly workItemId: string;
+  readonly expectedVersion?: number;
+  readonly title?: string;
+  readonly description?: string | null;
+  readonly stage?: string | null;
+  readonly status?: string;
+  readonly assignedTo?: string | null;
+  readonly clearAssignedTo?: boolean;
+  readonly dueDate?: string | null;
+  readonly clearDueDate?: boolean;
+  readonly priority?: string | null;
 }
 
 export interface ServiceCoordinationTaskDto {

@@ -1,5 +1,5 @@
-import { EventorchServicesDashboard } from '@/modules/events';
+import { ServicesView } from "@/modules/events";
 
 export default function EventServicesPage() {
-  return <EventorchServicesDashboard />;
+  return <ServicesView />;
 }

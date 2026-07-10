@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface WorkItemPort {
+    Optional<WorkItem> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
     Optional<WorkItem> findByOrganizationIdAndContextTypeAndContextId(
         UUID organizationId,
         String contextType,
@@ -17,6 +19,19 @@ public interface WorkItemPort {
         UUID organizationId,
         UUID eventId,
         UUID assignedTo
+    );
+
+    List<WorkItem> findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+        UUID organizationId,
+        UUID eventId,
+        String contextType,
+        UUID reportedBy
+    );
+
+    List<WorkItem> findByOrganizationIdAndEventIdAndContextType(
+        UUID organizationId,
+        UUID eventId,
+        String contextType
     );
 
     WorkItem saveWorkItem(WorkItem workItem);

@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
+import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -27,6 +28,7 @@ public class EventPermissions {
     private final EventRepository eventRepository;
     private final PlanningIssuePort planningIssueRepository;
     private final ServiceRequirementPort serviceRequirementPort;
+    private final WorkItemPort workItemPort;
 
     /** Checks permission against a direct event ID. */
     public boolean can(UUID eventId, String permission) {
@@ -63,6 +65,23 @@ public class EventPermissions {
     public boolean canByServiceRequirementId(UUID serviceId, String permission) {
         return serviceRequirementPort.findServiceRequirementById(serviceId)
             .map(sr -> sr.getPlanId() != null && canByPlan(sr.getPlanId(), permission))
+            .orElse(false);
+    }
+
+    /**
+     * A work item may be updated by anyone with EDIT_PLAN, or by its own
+     * assignee — completing the work assigned to you must not require
+     * plan-editing rights.
+     */
+    public boolean canUpdateWorkItem(String idOrSlug, UUID workItemId) {
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        if (canByEventIdOrSlug(idOrSlug, EventPermission.EDIT_PLAN.name())) return true;
+        if (!canByEventIdOrSlug(idOrSlug, EventPermission.READ.name())) return false;
+
+        return workItemPort
+            .findByIdAndOrganizationId(workItemId, tenantContext.getOrganizationId())
+            .map(item -> userId.equals(item.getAssignedTo()))
             .orElse(false);
     }
 

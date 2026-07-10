@@ -1,0 +1,149 @@
+"use client";
+
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { Button } from "@eventorch/ui/components/button";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import {
+  useAddPlanningDependencyMutation,
+  useUpdateServiceRequirementMutation,
+} from "../../../hooks/use-corporate-plan";
+import type { PlanningServiceNode } from "../../../types/corporate-planning";
+import {
+  ServiceEditForm,
+  toServiceUpdateFields,
+  type DependencyType,
+  type Priority,
+  type ServiceOption,
+  type WorkstreamOption,
+} from "../../planning/service-edit-form";
+
+interface ServiceEditDialogProperties {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly eventId: string | undefined;
+  readonly planId: string | undefined;
+  readonly service: PlanningServiceNode;
+  readonly services: readonly ServiceOption[];
+  readonly workstreams: readonly WorkstreamOption[];
+}
+
+/**
+ * Edit dialog for one service definition, used inside the single service
+ * workspace surface. Wraps the shared ServiceEditForm with the update and
+ * dependency mutations.
+ */
+export function ServiceEditDialog({
+  open,
+  onOpenChange,
+  eventId,
+  planId,
+  service,
+  services,
+  workstreams,
+}: ServiceEditDialogProperties) {
+  const updateService = useUpdateServiceRequirementMutation(eventId, planId);
+  const addDependency = useAddPlanningDependencyMutation(eventId, planId);
+  const saving = updateService.isPending || addDependency.isPending;
+
+  return (
+    <AppDialog
+      className="max-w-5xl!"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Edit ${service.label}`}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          {updateService.error ? (
+            <p className="m-0 mr-auto text-xs text-danger">
+              {getApiErrorMessage(
+                updateService.error,
+                "Unable to save the service.",
+              )}
+            </p>
+          ) : null}
+          <Button
+            disabled={saving}
+            onClick={() => onOpenChange(false)}
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+          <Button
+            disabled={saving}
+            form="service-edit-form"
+            type="submit"
+            variant="primary"
+          >
+            {saving ? "Saving…" : "Save definition"}
+          </Button>
+        </div>
+      }
+    >
+      <ServiceEditForm
+        formId="service-edit-form"
+        hideActions
+        onCancel={() => onOpenChange(false)}
+        onSave={(values) => {
+          if (!eventId) return;
+          updateService.mutate(
+            {
+              serviceRequirementId: service.id,
+              fields: {
+                ...toServiceUpdateFields(values),
+                expectedVersion: service.version,
+              },
+            },
+            {
+              onSuccess: () => {
+                if (!values.newDependency) {
+                  onOpenChange(false);
+                  return;
+                }
+                addDependency.mutate(
+                  {
+                    eventId,
+                    data: {
+                      upstreamServiceId: values.newDependency.upstreamServiceId,
+                      downstreamServiceId: service.id,
+                      dependencyType: values.newDependency
+                        .dependencyType as DependencyType,
+                      isBlocking: values.newDependency.criticality !== "MEDIUM",
+                      lagDays: 0,
+                      critical: values.newDependency.criticality === "CRITICAL",
+                      reason: values.newDependency.reason,
+                    },
+                  },
+                  { onSuccess: () => onOpenChange(false) },
+                );
+              },
+            },
+          );
+        }}
+        saving={saving}
+        services={services}
+        values={{
+          serviceName: service.label,
+          category: service.category,
+          description: service.description ?? "",
+          riskIfMissing: service.riskIfMissing ?? "",
+          status: service.status,
+          priority: service.priority as Priority,
+          timing: service.timing,
+          workstreamId: service.workstreamId,
+          owner: service.owner,
+          provider: service.provider,
+          scope: service.scope,
+          requirements: service.requirements,
+          deliverables: service.deliverables,
+          acceptanceCriteria: service.acceptanceCriteria,
+          constraints: service.constraints,
+          timingDetails: service.timingDetails,
+          serviceDependencies: service.serviceDependencies,
+          newDependency: null,
+        }}
+        workstreams={workstreams}
+      />
+    </AppDialog>
+  );
+}

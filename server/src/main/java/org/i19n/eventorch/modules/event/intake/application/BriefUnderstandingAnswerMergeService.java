@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.intake.application.extraction.AudienceDerivationCalculator;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
@@ -16,6 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,7 @@ public class BriefUnderstandingAnswerMergeService {
     );
 
     private final PlanningIssuePort issueRepository;
+    private final AudienceDerivationCalculator audienceDerivationCalculator;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -72,6 +75,7 @@ public class BriefUnderstandingAnswerMergeService {
 
         JsonNode root = objectMapper.valueToTree(normalization);
 
+        Set<String> mergedAudienceFields = new HashSet<>();
         Map<String, PlanningIssue> resolvedByQuestion = resolvedIssues.stream()
             .filter(issue -> issue.getQuestion() != null)
             .collect(Collectors.toMap(
@@ -108,6 +112,7 @@ public class BriefUnderstandingAnswerMergeService {
             }
 
             applyAnswerToNode(root, fieldPath, answer);
+            trackAudienceMerge(mergedAudienceFields, fieldPath);
             removeContradiction(root, resolved.getQuestion());
             iterator.remove();
             log.debug("Merged answer for issue {} at path {}", resolved.getId(), fieldPath);
@@ -120,8 +125,13 @@ public class BriefUnderstandingAnswerMergeService {
                 continue;
             }
             applyAnswerToNode(root, fieldPath, answer);
+            trackAudienceMerge(mergedAudienceFields, fieldPath);
             removeContradiction(root, issue.getQuestion());
             log.debug("Merged resolved issue {} at path {}", issue.getId(), fieldPath);
+        }
+
+        if (!mergedAudienceFields.isEmpty()) {
+            reconcileAudienceNode(root, mergedAudienceFields);
         }
 
         try {
@@ -129,6 +139,37 @@ public class BriefUnderstandingAnswerMergeService {
         } catch (Exception e) {
             log.error("Failed to produce merged normalization: {}. Returning unmerged.", e.getMessage());
             return normalization;
+        }
+    }
+
+    private void trackAudienceMerge(Set<String> collector, String normalizationPath) {
+        if (normalizationPath.startsWith("audience.")) {
+            collector.add(normalizationPath.substring("audience.".length()));
+        }
+    }
+
+    /**
+     * A merged audience answer (e.g. a resolved attendee-count conflict)
+     * changes a fact the derived audience values depend on — recompute them
+     * through the canonical calculator so segments, planning counts, and
+     * total reach stay consistent with the resolution.
+     */
+    private void reconcileAudienceNode(JsonNode root, Set<String> mergedFields) {
+        JsonNode audienceNode = root.get("audience");
+        if (audienceNode == null || !audienceNode.isObject()) return;
+        try {
+            CorporateEventNormalization.Audience audience = objectMapper.treeToValue(
+                audienceNode,
+                CorporateEventNormalization.Audience.class
+            );
+            CorporateEventNormalization.Audience reconciled =
+                audienceDerivationCalculator.reconcileAfterEdit(audience, mergedFields);
+            ((ObjectNode) audienceNode).setAll(
+                (ObjectNode) objectMapper.valueToTree(reconciled)
+            );
+        } catch (Exception exception) {
+            log.warn("Failed to reconcile audience derivations after answer merge: {}",
+                exception.getMessage());
         }
     }
 

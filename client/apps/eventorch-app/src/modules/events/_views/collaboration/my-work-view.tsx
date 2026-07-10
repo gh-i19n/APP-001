@@ -13,8 +13,11 @@ import {
 } from "../../hooks/use-collaboration";
 import { useOrganizationMembers } from "../../hooks/use-planner-event";
 import type { WorkItemDto } from "../../types/collaboration";
+import { Button } from "@eventorch/ui/components/button";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
+import { AddWorkItemDialog } from "./add-work-item-dialog";
+import { AdHocWorkItemDetail } from "./ad-hoc-work-item-detail";
 import { ServiceWorkItemDetail } from "./service-work-item-detail";
 import { WorkItemCard } from "./work-item-card";
 
@@ -48,6 +51,7 @@ export function MyWorkView() {
     eventId,
     selectedItem?.parentContextId ?? undefined,
   );
+  const [addWorkItemOpen, setAddWorkItemOpen] = useState(false);
 
   useEffect(() => {
     if (!selectedId && myWork.data?.[0]) {
@@ -87,18 +91,35 @@ export function MyWorkView() {
   return (
     <DesignShell active="my-work">
       <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
-        <div className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Personal workspace
-          </p>
-          <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
-            My Work
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
-            Clarifications and event work assigned to you, with the discussion
-            and resolution context kept together.
-          </p>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+              Personal workspace
+            </p>
+            <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+              My Work
+            </h1>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+              Clarifications and event work assigned to you, with the discussion
+              and resolution context kept together.
+            </p>
+          </div>
+          <Button
+            onClick={() => setAddWorkItemOpen(true)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Icon className="mr-1.5" name="Plus" size={13} />
+            Add work item
+          </Button>
         </div>
+        <AddWorkItemDialog
+          eventId={eventId}
+          members={members.data ?? []}
+          onOpenChange={setAddWorkItemOpen}
+          open={addWorkItemOpen}
+        />
 
         {myWork.isLoading ? (
           <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
@@ -145,7 +166,9 @@ export function MyWorkView() {
 
             {selectedItem ? (
               <div className="grid min-w-0 gap-5 2xl:grid-cols-2">
-                {selectedItem.itemType === "CLARIFICATION" ? (
+                {selectedItem.contextType === "AD_HOC" ? (
+                  <AdHocWorkItemDetail eventId={eventId!} item={selectedItem} />
+                ) : selectedItem.itemType === "CLARIFICATION" ? (
                   <section className="rounded-xl border border-rule bg-eo-card p-4">
                     <div className="mb-4">
                       <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">

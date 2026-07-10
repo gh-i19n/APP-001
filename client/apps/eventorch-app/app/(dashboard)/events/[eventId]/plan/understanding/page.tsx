@@ -1,5 +1,10 @@
-import { EventorchPlanDashboard } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function PlanUnderstandingPage() {
-  return <EventorchPlanDashboard />;
+export default async function LegacyPlanUnderstandingPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/concept/brief`);
 }

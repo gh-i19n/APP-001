@@ -94,8 +94,7 @@ export class CorporateEventPlanService {
       return response.data.data ?? null;
     }
     throw new Error(
-      response?.data?.message ??
-        "Unable to get the Understanding of the Brief.",
+      response?.data?.message ?? "Unable to get the Brief Understanding.",
     );
   }
 
@@ -110,7 +109,7 @@ export class CorporateEventPlanService {
     });
     return unwrap(
       response?.data,
-      "Unable to send the understanding of the brief for review.",
+      "Unable to send the brief understanding for review.",
     );
   }
 
@@ -127,8 +126,7 @@ export class CorporateEventPlanService {
       return response.data.data ?? null;
     }
     throw new Error(
-      response?.data?.message ??
-        "Unable to update the Understanding of the Brief.",
+      response?.data?.message ?? "Unable to update the Brief Understanding.",
     );
   }
 
@@ -144,9 +142,7 @@ export class CorporateEventPlanService {
       >
     >(`/api/v1/planning/plans/${planId}/understanding/review-status`);
     if (response?.data?.status !== "success") {
-      throw new Error(
-        "Unable to load the understanding of the brief review status.",
-      );
+      throw new Error("Unable to load the brief understanding review status.");
     }
     return response.data.data ?? null;
   }

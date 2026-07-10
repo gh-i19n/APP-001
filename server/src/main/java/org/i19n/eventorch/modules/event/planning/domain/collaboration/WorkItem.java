@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.domain.collaboration;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Version;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,6 +19,10 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 public class WorkItem extends TenantAwareEntity {
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "event_id", nullable = false)
     private UUID eventId;
@@ -39,6 +44,9 @@ public class WorkItem extends TenantAwareEntity {
 
     @Column(name = "item_type", nullable = false, length = 40)
     private String itemType;
+
+    @Column(length = 20)
+    private String stage;
 
     @Column(nullable = false, length = 500)
     private String title;

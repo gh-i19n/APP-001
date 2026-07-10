@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.CorporatePlanGenera
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
+import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -39,6 +40,7 @@ public class CorporateEventPlanController {
 
     private final CorporatePlanGenerationService planGenerationService;
     private final BriefUnderstandingService briefUnderstandingService;
+    private final ApplyBriefUnderstandingEditService applyBriefUnderstandingEditService;
     private final BriefUnderstandingReviewService briefUnderstandingReviewService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final EventService eventService;
@@ -79,7 +81,8 @@ public class CorporateEventPlanController {
         @Valid @RequestBody PatchUobSectionRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-            briefUnderstandingService.patchDraftSection(planId, request.sectionKey(), request.fields())));
+            applyBriefUnderstandingEditService.patchDraftSection(
+                planId, request.sectionKey(), request.fields())));
     }
 
     @Operation(summary = "Get the latest client review status for the Understanding of the Brief")

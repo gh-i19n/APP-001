@@ -8,14 +8,23 @@ import { DesignShell } from "../dashboards/shared/design-shell";
 import { EditEventForm } from "../catalog/edit-event-form";
 import { EventPlanningHero } from "../dashboards/event-planning-hero";
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import { usePlannerEventBlueprint } from "../../hooks/use-planner-event";
+import { resolveStageStates } from "../../lib/event-navigation";
 import { EventNavigationCard } from "./event-navigation-card";
 import { summarizeServiceHealth } from "./event-overview-health";
+import { OverviewAttentionBlock } from "./overview-attention-block";
+import { OverviewLifecycleCard } from "./overview-lifecycle-card";
 
 export function EventOverviewView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const blueprint = usePlannerEventBlueprint(eventId);
+  const stageStates = resolveStageStates(
+    blueprint.data?.stageStates ?? null,
+    blueprint.data?.status ?? null,
+  );
   const [editOpen, setEditOpen] = useState(false);
 
   return (
@@ -28,9 +37,9 @@ export function EventOverviewView() {
         const nextHref = !eventId
           ? "/events"
           : data.workstreams.length === 0
-            ? `/events/${eventId}/plan/understanding`
+            ? `/events/${eventId}/concept/brief`
             : atRiskServices > 0
-              ? `/events/${eventId}/plan/risks`
+              ? `/events/${eventId}/control/risks`
               : `/events/${eventId}/my-work`;
         const nextLabel =
           data.workstreams.length === 0
@@ -40,7 +49,7 @@ export function EventOverviewView() {
               : "Review assigned work";
         const nextDescription =
           data.workstreams.length === 0
-            ? "Start by completing the understanding of the brief to generate workstreams and services."
+            ? "Start by completing the brief understanding to generate workstreams and services."
             : atRiskServices > 0
               ? `${atRiskServices} of ${totalServices} services need attention. Review and resolve risks.`
               : "Check clarifications and service tasks assigned to you.";
@@ -103,6 +112,16 @@ export function EventOverviewView() {
                   />
                 </Link>
 
+                <div className="mb-8">
+                  <OverviewLifecycleCard
+                    eventId={eventId}
+                    handover={data.coordinationHandover}
+                    stageStates={stageStates}
+                  />
+                </div>
+
+                <OverviewAttentionBlock eventId={eventId} />
+
                 <div className="overflow-hidden rounded-xl border border-rule bg-eo-card">
                   <div className="grid gap-4 p-6 sm:grid-cols-2">
                     <div className="rounded-lg border border-rule bg-paper p-4 text-center">
@@ -127,24 +146,24 @@ export function EventOverviewView() {
 
               <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <EventNavigationCard
-                  actionLabel="Open Plan"
-                  description="Review the brief, strategy, open items, workstreams, risks, and dependencies."
+                  actionLabel="Open Concept"
+                  description="Review the brief understanding, Big Idea, open questions, and concept approval."
+                  href={
+                    eventId ? `/events/${eventId}/concept/brief` : "/events"
+                  }
+                  icon="LucideSparkles"
+                  title="Concept"
+                />
+                <EventNavigationCard
+                  actionLabel="Open Coordination"
+                  description="Coordinate the master plan, services, vendors, budget, and readiness."
                   href={
                     eventId
-                      ? `/events/${eventId}/plan/understanding`
+                      ? `/events/${eventId}/coordination/services`
                       : "/events"
                   }
                   icon="LayoutDashboard"
-                  title="Plan"
-                />
-                <EventNavigationCard
-                  actionLabel="Open Delivery"
-                  description="Coordinate service ownership, vendor sourcing, tasks, and delivery status."
-                  href={
-                    eventId ? `/events/${eventId}/delivery/services` : "/events"
-                  }
-                  icon="Briefcase"
-                  title="Delivery"
+                  title="Coordination"
                 />
                 <EventNavigationCard
                   actionLabel="Open My Work"
@@ -156,14 +175,20 @@ export function EventOverviewView() {
                 <EventNavigationCard
                   actionLabel="Review risks"
                   description="Resolve risks and blockers before they delay services or client decisions."
-                  href={eventId ? `/events/${eventId}/plan/risks` : "/events"}
+                  href={
+                    eventId ? `/events/${eventId}/control/risks` : "/events"
+                  }
                   icon="AlertTriangle"
                   title="Needs attention"
                 />
                 <EventNavigationCard
                   actionLabel="Open Budget"
                   description="Track allocations, quotes, commitments, invoices, payments, and variance."
-                  href={eventId ? `/events/${eventId}/budget` : "/events"}
+                  href={
+                    eventId
+                      ? `/events/${eventId}/coordination/budget`
+                      : "/events"
+                  }
                   icon="Wallet"
                   title="Budget"
                 />

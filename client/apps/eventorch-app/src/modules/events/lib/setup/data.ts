@@ -9,6 +9,7 @@ export const eventBlueprint: EventBlueprint = {
   name: "QBR Q3 Austin",
   status: "PLANNING",
   phaseStates: null,
+  stageStates: null,
   category: "Corporate / All-hands",
   dateRange: "Sep 14-16, 2026",
   venue: "Austin HQ Auditorium A",

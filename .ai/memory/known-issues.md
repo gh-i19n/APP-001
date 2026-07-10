@@ -9,6 +9,22 @@ Format:
 
 ---
 
+- **Issue**: Backend integration tests cannot load the Spring context: `briefUnderstandingReviewEmailService` requires an `EmailDeliveryPort` bean that is absent in the test profile (fallout from the 2026-07-08 SMTP→Resend refactor), and the H2 test datasource never creates the `eventorch` schema.
+- **Impact**: 30 of 111 backend tests fail on context load (`EventControllerIntegrationTest`, `OrganizationRegistrationControllerIntegrationTest`, `ApprovePlanGateTest`, `EventorchApplicationTests`). Separately, `ServiceCoordinationServiceTest` (2, unnecessary stubbings) and `BriefUnderstandingServiceTest` (1, NPE) fail on pre-existing drift. These failures predate and are unrelated to the 5C stage model work.
+- **Workaround**: Focused unit/domain tests without a Spring context run cleanly (e.g. `EventStageLifecycleTest`).
+- **Mitigation Plan**: Register the no-op email gateway (or a test double) for the test profile, add `CREATE SCHEMA IF NOT EXISTS eventorch` to the test datasource init, and repair the three drifted unit tests in a dedicated testing pass.
+- **Date**: 2026-07-09
+
+---
+
+- **Issue**: Nine stale backend test files written against removed APIs (`MissingField`, `PlanningBrief`, old `approveBigIdea`/`CorporateEventNormalization` signatures) blocked shared `compileTestJava` for a month, preventing all focused backend test execution.
+- **Impact**: No backend test could run in any session since mid-June; every state entry recorded the blocker.
+- **Workaround**: None was applied for weeks; tests were simply skipped.
+- **Mitigation Plan**: Resolved on 2026-07-09 — the nine files were quarantined under `depricated/server/src/test/...` (repository-relative paths preserved). `compileTestJava` is green again. The quarantined tests need rewriting against current APIs if their coverage is still wanted: 3 open-item conversion tests, `CreateServiceRequirementTest`, `BriefUnderstandingAnswerMergeServiceTest`, `CorporatePlanGenerationE2eTest`, `CorporateEventCatalogTest`, `PlanningIssuePatchApplierTest`, `BigIdeaReviewServiceTest`.
+- **Date**: 2026-07-09
+
+---
+
 - **Issue**: Flyway checksum mismatch recurred when an already-applied planning migration was edited after local database application.
 - **Impact**: Spring Boot startup failed during Flyway validation before Hibernate initialized. V19 was applied in the local database with checksum `-1176081516`, while the edited local file resolved to `1327454596`.
 - **Workaround**: Restore the applied migration bytes and place follow-up schema changes in the next versioned migration. Do not use `flyway repair` as a code fix unless the operator explicitly chooses to repair a local-only database.

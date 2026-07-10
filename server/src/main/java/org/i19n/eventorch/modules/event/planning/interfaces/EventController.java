@@ -6,13 +6,16 @@ import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
+import org.i19n.eventorch.modules.event.planning.application.StageReadinessService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPhase;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventListResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.StageReadinessResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateEventRequest;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
@@ -38,6 +41,7 @@ public class EventController {
 
     private final EventService eventService;
     private final EventIdResolver eventIdResolver;
+    private final StageReadinessService stageReadinessService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<EventListResponse>>> list(
@@ -140,6 +144,42 @@ public class EventController {
                                                                    ) {
         Event event = eventService.completePhase(eventId, phase);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    @PatchMapping("/{eventId}/stages/{stage}/start")
+    public ResponseEntity<ApiResponse<EventResponse>> startStage(
+        @PathVariable String eventId,
+        @PathVariable EventStage stage
+                                                                ) {
+        Event event = eventService.startStage(eventId, stage);
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    @PatchMapping("/{eventId}/stages/{stage}/ready")
+    public ResponseEntity<ApiResponse<EventResponse>> markStageReady(
+        @PathVariable String eventId,
+        @PathVariable EventStage stage
+                                                                    ) {
+        Event event = eventService.markStageReady(eventId, stage);
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    @PatchMapping("/{eventId}/stages/{stage}/complete")
+    public ResponseEntity<ApiResponse<EventResponse>> completeStage(
+        @PathVariable String eventId,
+        @PathVariable EventStage stage
+                                                                   ) {
+        Event event = eventService.completeStage(eventId, stage);
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    @GetMapping("/{eventId}/stages/{stage}/readiness")
+    public ResponseEntity<ApiResponse<StageReadinessResponse>> stageReadiness(
+        @PathVariable String eventId,
+        @PathVariable EventStage stage
+                                                                             ) {
+        StageReadinessResponse readiness = stageReadinessService.evaluate(eventId, stage);
+        return ResponseEntity.ok(ApiResponse.success(readiness));
     }
 
     private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {

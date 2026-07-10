@@ -322,7 +322,8 @@ public class PlanningDashboardSnapshotService {
             progressCalculator.serviceProgress(service),
             catalogEntry != null ? catalogEntry.durationDays() : null,
             catalogEntry != null ? catalogEntry.finishByOffsetDays() : null,
-            toTeamMemberRef(teamMembersById.get(service.getAssignedTeamMemberId()))
+            toTeamMemberRef(teamMembersById.get(service.getAssignedTeamMemberId())),
+            service.getVersion()
         );
     }
 

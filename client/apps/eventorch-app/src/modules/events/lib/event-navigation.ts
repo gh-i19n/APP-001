@@ -1,5 +1,18 @@
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import type {
+  EventStage,
+  EventStageStates,
+  EventStatus,
+  StageStatus,
+} from "../types/orchestration";
 import type { EventorchSectionId } from "../_views/dashboards/shared/design-types";
+
+export type EventStageSlug =
+  | "concept"
+  | "coordination"
+  | "control"
+  | "culmination"
+  | "closeout";
 
 export interface EventNavigationItem {
   readonly id: EventorchSectionId;
@@ -14,7 +27,17 @@ export interface EventSubNavigationItem {
   readonly href: (eventId: string) => string;
 }
 
-export const EVENT_NAVIGATION: readonly EventNavigationItem[] = [
+export interface EventStageNavigationItem {
+  readonly id: EventStageSlug;
+  readonly stage: EventStage;
+  readonly stageNumber: number;
+  readonly label: string;
+  readonly icon: AnyIconName;
+  readonly sections: readonly EventSubNavigationItem[];
+}
+
+/** Pinned above the lifecycle: command centre and assigned work. */
+export const EVENT_WORKSPACE_NAVIGATION: readonly EventNavigationItem[] = [
   {
     id: "overview",
     label: "Overview",
@@ -27,29 +50,132 @@ export const EVENT_NAVIGATION: readonly EventNavigationItem[] = [
     icon: "ClipboardList",
     href: (id) => `/events/${id}/my-work`,
   },
+];
+
+/**
+ * The 5C lifecycle. Sections list only views that exist today — a future
+ * capability must never create a dead-end route (event-lifecycle-workspace.md,
+ * navigation rule 1). Closeout gains its Completion Checklist in Wave 5.
+ */
+export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
   {
-    id: "plan",
-    label: "Plan",
+    id: "concept",
+    stage: "CONCEPT",
+    stageNumber: 1,
+    label: "Concept",
+    icon: "LucideSparkles",
+    sections: [
+      {
+        id: "brief",
+        label: "Brief",
+        href: (id) => `/events/${id}/concept/brief`,
+      },
+      {
+        id: "big-idea",
+        label: "Big Idea",
+        href: (id) => `/events/${id}/concept/big-idea`,
+      },
+      {
+        id: "open-questions",
+        label: "Open Questions",
+        href: (id) => `/events/${id}/concept/open-questions`,
+      },
+      {
+        id: "approval",
+        label: "Concept Approval",
+        href: (id) => `/events/${id}/concept/approval`,
+      },
+    ],
+  },
+  {
+    id: "coordination",
+    stage: "COORDINATION",
+    stageNumber: 2,
+    label: "Coordination",
     icon: "LayoutDashboard",
-    href: (id) => `/events/${id}/plan/understanding`,
+    sections: [
+      {
+        id: "master-plan",
+        label: "Master Plan",
+        href: (id) => `/events/${id}/coordination/master-plan`,
+      },
+      {
+        id: "services",
+        label: "Services",
+        href: (id) => `/events/${id}/coordination/services`,
+      },
+      {
+        id: "vendors",
+        label: "Vendors",
+        href: (id) => `/events/${id}/coordination/vendors`,
+      },
+      {
+        id: "budget",
+        label: "Budget",
+        href: (id) => `/events/${id}/coordination/budget`,
+      },
+      {
+        id: "readiness",
+        label: "Readiness",
+        href: (id) => `/events/${id}/coordination/readiness`,
+      },
+    ],
   },
   {
-    id: "delivery",
-    label: "Delivery",
-    icon: "Briefcase",
-    href: (id) => `/events/${id}/delivery/services`,
+    id: "control",
+    stage: "CONTROL",
+    stageNumber: 3,
+    label: "Control",
+    icon: "Shield",
+    sections: [
+      {
+        id: "centre",
+        label: "Control Centre",
+        href: (id) => `/events/${id}/control/centre`,
+      },
+      {
+        id: "risks",
+        label: "Risks",
+        href: (id) => `/events/${id}/control/risks`,
+      },
+      {
+        id: "approvals",
+        label: "Approvals",
+        href: (id) => `/events/${id}/control/approvals`,
+      },
+    ],
   },
   {
-    id: "budget",
-    label: "Budget",
-    icon: "Wallet",
-    href: (id) => `/events/${id}/budget`,
+    id: "culmination",
+    stage: "CULMINATION",
+    stageNumber: 4,
+    label: "Culmination",
+    icon: "Play",
+    sections: [
+      {
+        id: "run-of-show",
+        label: "Run of Show",
+        href: (id) => `/events/${id}/culmination/run-of-show`,
+      },
+    ],
   },
   {
-    id: "files",
-    label: "Files",
+    id: "closeout",
+    stage: "CLOSEOUT",
+    stageNumber: 5,
+    label: "Closeout",
+    icon: "FileCheck",
+    sections: [],
+  },
+];
+
+/** Shared cross-stage sections. */
+export const EVENT_SHARED_NAVIGATION: readonly EventNavigationItem[] = [
+  {
+    id: "documents",
+    label: "Documents",
     icon: "Folder",
-    href: (id) => `/events/${id}/files`,
+    href: (id) => `/events/${id}/documents`,
   },
   {
     id: "people",
@@ -65,68 +191,90 @@ export const EVENT_NAVIGATION: readonly EventNavigationItem[] = [
   },
 ];
 
-export const PLAN_NAVIGATION: readonly EventSubNavigationItem[] = [
-  {
-    id: "understanding",
-    label: "Understanding",
-    href: (id) => `/events/${id}/plan/understanding`,
-  },
-  {
-    id: "strategy",
-    label: "Strategy",
-    href: (id) => `/events/${id}/plan/strategy`,
-  },
-  {
-    id: "open-items",
-    label: "Open Items",
-    href: (id) => `/events/${id}/plan/open-items`,
-  },
-  {
-    id: "services",
-    label: "Services",
-    href: (id) => `/events/${id}/plan/services`,
-  },
-  {
-    id: "risks",
-    label: "Risks",
-    href: (id) => `/events/${id}/plan/risks`,
-  },
-  {
-    id: "dependencies",
-    label: "Dependencies",
-    href: (id) => `/events/${id}/plan/dependencies`,
-  },
-];
+export function eventStageNavigation(
+  slug: EventStageSlug,
+): EventStageNavigationItem {
+  const stage = EVENT_LIFECYCLE_NAVIGATION.find((item) => item.id === slug);
+  if (!stage) throw new Error(`Unknown lifecycle stage: ${slug}`);
+  return stage;
+}
 
-export const DELIVERY_NAVIGATION: readonly EventSubNavigationItem[] = [
-  {
-    id: "services",
-    label: "Services",
-    href: (id) => `/events/${id}/delivery/services`,
-  },
-  {
-    id: "schedule",
-    label: "Schedule",
-    href: (id) => `/events/${id}/delivery/schedule`,
-  },
-  {
-    id: "vendors",
-    label: "Vendors",
-    href: (id) => `/events/${id}/delivery/vendors`,
-  },
-  {
-    id: "run-of-show",
-    label: "Run of Show",
-    href: (id) => `/events/${id}/delivery/run-of-show`,
-  },
-];
+/**
+ * The destination of a lifecycle stage: its first built section. Stages
+ * without built sections have no destination yet and return null.
+ */
+export function stageEntryHref(
+  slug: EventStageSlug,
+  eventId: string,
+): string | null {
+  const [firstSection] = eventStageNavigation(slug).sections;
+  return firstSection ? firstSection.href(eventId) : null;
+}
 
-export function eventSubNavigation(
-  section: EventorchSectionId,
-): readonly EventSubNavigationItem[] {
-  if (section === "plan") return PLAN_NAVIGATION;
-  if (section === "delivery") return DELIVERY_NAVIGATION;
-  return [];
+const STAGE_STATE_KEYS: Record<EventStageSlug, keyof EventStageStates> = {
+  concept: "concept",
+  coordination: "coordination",
+  control: "control",
+  culmination: "culmination",
+  closeout: "closeout",
+};
+
+/**
+ * Fallback mapping mirroring the V91 data migration for records rendered
+ * before the blueprint carries stage states (legacy status only).
+ */
+function stageStatesFromLegacyStatus(
+  status: EventStatus | null | undefined,
+): EventStageStates {
+  const completedThrough = (() => {
+    switch (status) {
+      case "COORDINATION":
+        return 2;
+      case "EXECUTION":
+        return 3;
+      case "COMPLETED":
+        return 5;
+      default:
+        return 0;
+    }
+  })();
+
+  const order: readonly (keyof EventStageStates)[] = [
+    "concept",
+    "coordination",
+    "control",
+    "culmination",
+    "closeout",
+  ];
+  const entries = order.map((key, index) => {
+    if (index < completedThrough) return [key, "COMPLETE"] as const;
+    if (index === completedThrough) return [key, "IN_PROGRESS"] as const;
+    return [key, "NOT_STARTED"] as const;
+  });
+
+  return Object.fromEntries(entries) as unknown as EventStageStates;
+}
+
+export function resolveStageStates(
+  stageStates: EventStageStates | null,
+  legacyStatus: EventStatus | null | undefined,
+): EventStageStates {
+  return stageStates ?? stageStatesFromLegacyStatus(legacyStatus);
+}
+
+export function stageStatusFor(
+  states: EventStageStates,
+  slug: EventStageSlug,
+): StageStatus {
+  return states[STAGE_STATE_KEYS[slug]];
+}
+
+/** The derived current stage: the first stage that is not COMPLETE. */
+export function deriveCurrentStage(states: EventStageStates): EventStageSlug {
+  const current = EVENT_LIFECYCLE_NAVIGATION.find(
+    (item) => stageStatusFor(states, item.id) !== "COMPLETE",
+  );
+  return current?.id ?? "closeout";
 }
 
 export function isNavigationPathActive(

@@ -1,9 +1,13 @@
 "use client";
 
+import { Button } from "@eventorch/ui/components/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { usePlanningDashboardSnapshotByEvent } from "../../../hooks/use-corporate-plan";
 import { WorkspaceShell } from "./workspace-shell";
+import { ServiceEditDialog } from "./service-edit-dialog";
 import { ServiceWorkspaceShell } from "./service-workspace-shell";
 import { buildWorkspaceSeed } from "./workspace-seed";
 
@@ -11,7 +15,8 @@ export function ServiceWorkspacePage() {
   const params = useParams<{ eventId: string; serviceId: string }>();
   const eventId = params.eventId;
   const serviceId = params.serviceId;
-  const servicesHref = `/events/${eventId}/delivery/services`;
+  const servicesHref = `/events/${eventId}/coordination/services`;
+  const [editOpen, setEditOpen] = useState(false);
 
   const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
 
@@ -63,6 +68,14 @@ export function ServiceWorkspacePage() {
   const planId = snapshot.data.overview.planId;
   const eventName = snapshot.data.overview.eventName ?? "Event";
   const initialData = buildWorkspaceSeed(service, snapshot.data);
+  const approved = snapshot.data.overview.status === "PLANNING_APPROVED";
+  const serviceOptions = snapshot.data.serviceGraph.nodes
+    .filter((node) => node.id !== service.id)
+    .map((node) => ({ id: node.id, label: node.label }));
+  const workstreamOptions = snapshot.data.workstreams.map((node) => ({
+    id: node.code ?? node.id,
+    label: node.name,
+  }));
 
   return (
     <WorkspaceShell
@@ -70,6 +83,19 @@ export function ServiceWorkspacePage() {
       eventId={eventId}
       eventName={eventName}
       workstream={workstream}
+      actions={
+        approved ? undefined : (
+          <Button
+            onClick={() => setEditOpen(true)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Icon className="mr-1.5" name="Pencil" size={12} />
+            Edit service
+          </Button>
+        )
+      }
     >
       <ServiceWorkspaceShell
         service={service}
@@ -77,6 +103,15 @@ export function ServiceWorkspacePage() {
         eventId={eventId}
         mode="planner"
         initialData={initialData}
+      />
+      <ServiceEditDialog
+        eventId={eventId}
+        onOpenChange={setEditOpen}
+        open={editOpen}
+        planId={planId}
+        service={service}
+        services={serviceOptions}
+        workstreams={workstreamOptions}
       />
     </WorkspaceShell>
   );

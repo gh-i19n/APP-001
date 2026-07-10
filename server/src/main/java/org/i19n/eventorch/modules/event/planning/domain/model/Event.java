@@ -11,9 +11,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BlockPropagation;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPhase;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.planning.domain.stateMachine.EventLifecycleStateMachine;
@@ -134,7 +136,109 @@ public class Event extends TenantAwareEntity {
     @Column(name = "post_event_phase_status", nullable = false, length = 20)
     private PhaseStatus postEventPhaseStatus = PhaseStatus.INACTIVE;
 
+    // ---- 5C lifecycle stage states (ADR-014, source of truth) ----
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "concept_stage_status", nullable = false, length = 20)
+    private StageStatus conceptStageStatus = StageStatus.NOT_STARTED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "coordination_stage_status", nullable = false, length = 20)
+    private StageStatus coordinationStageStatus = StageStatus.NOT_STARTED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "control_stage_status", nullable = false, length = 20)
+    private StageStatus controlStageStatus = StageStatus.NOT_STARTED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "culmination_stage_status", nullable = false, length = 20)
+    private StageStatus culminationStageStatus = StageStatus.NOT_STARTED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "closeout_stage_status", nullable = false, length = 20)
+    private StageStatus closeoutStageStatus = StageStatus.NOT_STARTED;
+
     // ---- domain behaviour ----
+
+    /** Starts (or reopens) a stage. Stages are places, not locks — any stage may start at any time. */
+    public void startStage(EventStage stage) {
+        setStageStatus(stage, StageStatus.IN_PROGRESS);
+        syncLegacyPhaseOnStart(stage);
+        syncDerivedStatus();
+    }
+
+    /** Marks a stage ready for its exit gate. Only an in-progress stage can become ready. */
+    public void markStageReady(EventStage stage) {
+        StageStatus current = getStageStatus(stage);
+        if (current != StageStatus.IN_PROGRESS) {
+            throw new InvalidTransitionException(
+                "Cannot mark stage " + stage + " ready — current status is " + current + ", must be IN_PROGRESS.");
+        }
+        setStageStatus(stage, StageStatus.READY_FOR_GATE);
+    }
+
+    /** Passes a stage through its exit gate. The stage must have been started. */
+    public void completeStage(EventStage stage) {
+        StageStatus current = getStageStatus(stage);
+        if (current == StageStatus.NOT_STARTED) {
+            throw new InvalidTransitionException(
+                "Cannot complete stage " + stage + " — it has not been started.");
+        }
+        setStageStatus(stage, StageStatus.COMPLETE);
+        syncLegacyPhaseOnComplete(stage);
+        syncDerivedStatus();
+    }
+
+    /** The first incomplete stage in lifecycle order; CLOSEOUT once every stage is complete. */
+    public EventStage currentStage() {
+        for (EventStage stage : EventStage.values()) {
+            if (getStageStatus(stage) != StageStatus.COMPLETE) {
+                return stage;
+            }
+        }
+        return EventStage.CLOSEOUT;
+    }
+
+    public StageStatus getStageStatus(EventStage stage) {
+        return switch (stage) {
+            case CONCEPT      -> conceptStageStatus;
+            case COORDINATION -> coordinationStageStatus;
+            case CONTROL      -> controlStageStatus;
+            case CULMINATION  -> culminationStageStatus;
+            case CLOSEOUT     -> closeoutStageStatus;
+        };
+    }
+
+    private void setStageStatus(EventStage stage, StageStatus stageStatus) {
+        switch (stage) {
+            case CONCEPT      -> this.conceptStageStatus      = stageStatus;
+            case COORDINATION -> this.coordinationStageStatus = stageStatus;
+            case CONTROL      -> this.controlStageStatus      = stageStatus;
+            case CULMINATION  -> this.culminationStageStatus  = stageStatus;
+            case CLOSEOUT     -> this.closeoutStageStatus     = stageStatus;
+        }
+    }
+
+    /** One-way sync: the stage model drives the legacy phase columns until they are retired. */
+    private void syncLegacyPhaseOnStart(EventStage stage) {
+        switch (stage) {
+            case CONCEPT, COORDINATION -> this.planningPhaseStatus     = PhaseStatus.ACTIVE;
+            case CONTROL               -> this.coordinationPhaseStatus = PhaseStatus.ACTIVE;
+            case CULMINATION           -> this.eventDayPhaseStatus     = PhaseStatus.ACTIVE;
+            case CLOSEOUT              -> this.postEventPhaseStatus    = PhaseStatus.ACTIVE;
+        }
+    }
+
+    /** Concept completion alone does not close the legacy planning phase — Coordination does. */
+    private void syncLegacyPhaseOnComplete(EventStage stage) {
+        switch (stage) {
+            case CONCEPT      -> { /* planning phase stays active until Coordination completes */ }
+            case COORDINATION -> this.planningPhaseStatus     = PhaseStatus.COMPLETED;
+            case CONTROL      -> this.coordinationPhaseStatus = PhaseStatus.COMPLETED;
+            case CULMINATION  -> this.eventDayPhaseStatus     = PhaseStatus.COMPLETED;
+            case CLOSEOUT     -> this.postEventPhaseStatus    = PhaseStatus.COMPLETED;
+        }
+    }
 
     /** Locked once coordination or event-day work has started — prevents structural blueprint changes. */
     public boolean isGraphLocked() {

@@ -1,5 +1,10 @@
-import { EventFilesView } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function EventFilesPage() {
-  return <EventFilesView />;
+export default async function LegacyFilesPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/documents`);
 }

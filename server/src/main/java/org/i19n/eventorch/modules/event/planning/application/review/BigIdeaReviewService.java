@@ -277,15 +277,15 @@ public class BigIdeaReviewService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private String resolveEventNameForOrganization(CorporateEventPlan plan, UUID organizationId) {
-        return eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
-            .map(event -> {
-                if (plan.getEventName() != null && !plan.getEventName().isBlank()) {
-                    return plan.getEventName();
-                }
-                return event.getName();
-            })
-            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + plan.getId()));
+    private void resolveEventNameForOrganization(CorporateEventPlan plan, UUID organizationId) {
+        eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
+                       .map(event -> {
+                           if (plan.getEventName() != null && !plan.getEventName().isBlank()) {
+                               return plan.getEventName();
+                           }
+                           return event.getName();
+                       })
+                       .orElseThrow(() -> new NoSuchElementException("Plan not found: " + plan.getId()));
     }
 
     private String resolveEventName(CorporateEventPlan plan) {
@@ -293,7 +293,7 @@ public class BigIdeaReviewService {
             return plan.getEventName();
         }
         return eventRepository.findById(plan.getEventId())
-            .map(e -> e.getName())
+            .map(Event::getName)
             .orElse("Your event");
     }
 

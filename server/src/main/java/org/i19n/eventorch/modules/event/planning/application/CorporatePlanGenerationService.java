@@ -23,7 +23,10 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.*;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
+import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
+import org.i19n.eventorch.shared.TenantContext;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +66,9 @@ public class CorporatePlanGenerationService {
     private final PlanningDashboardSnapshotService planningDashboardSnapshotService;
     private final PlanObjectiveRepository objectiveRepository;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
+    private final EventCollaborationService collaborationService;
+    private final EventTeamMemberPort teamMemberPort;
+    private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -378,8 +384,50 @@ public class CorporatePlanGenerationService {
         if (name != null && !name.isBlank()) workstream.setName(name.strip());
         if (description != null) workstream.setDescription(description.isBlank() ? null : description.strip());
         if (ownerRole != null) workstream.setOwnerRole(ownerRole.isBlank() ? null : ownerRole.strip());
+        UUID previousLead = workstream.getLeadTeamMemberId();
         workstream.setLeadTeamMemberId(leadTeamMemberId);
-        return workstreamRepository.save(workstream);
+        Workstream saved = workstreamRepository.save(workstream);
+        if (leadTeamMemberId != null && !leadTeamMemberId.equals(previousLead)) {
+            notifyWorkstreamLeadAssigned(saved, leadTeamMemberId);
+        }
+        return saved;
+    }
+
+    /**
+     * Workstream-lead assignment is an accountability change: it reaches the
+     * activity feed and the new lead's notifications, like service assignment.
+     */
+    private void notifyWorkstreamLeadAssigned(Workstream workstream, UUID teamMemberId) {
+        CorporateEventPlan plan = planRepository.findById(workstream.getPlanId()).orElse(null);
+        if (plan == null || plan.getEventId() == null) return;
+        Event event = eventRepository.findById(plan.getEventId()).orElse(null);
+        if (event == null) return;
+        EventTeamMember member = teamMemberPort
+            .findTeamMemberByIdAndEventId(teamMemberId, event.getId())
+            .orElse(null);
+        if (member == null) return;
+
+        UUID actorId = tenantContext.getUserId();
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "WORKSTREAM_LEAD_ASSIGNED",
+            "WORKSTREAM",
+            workstream.getId(),
+            actorId,
+            member.getName() + " assigned to lead " + workstream.getName(),
+            null
+        );
+        collaborationService.notifyUser(
+            event,
+            member.getUserId(),
+            actorId,
+            "WORKSTREAM_ASSIGNED",
+            "Workstream assigned to you",
+            workstream.getName(),
+            "WORKSTREAM",
+            workstream.getId()
+        );
     }
 
     public List<ServiceRequirement> getServiceRequirements(UUID planId) {
@@ -411,6 +459,13 @@ public class CorporatePlanGenerationService {
         ServiceRequirement sr = serviceRequirementRepository.findById(serviceRequirementId)
                                                             .orElseThrow(() -> new IllegalArgumentException(
                                                                 "Service requirement not found: " + serviceRequirementId));
+
+        Object expectedVersion = fields.remove("expectedVersion");
+        if (expectedVersion != null
+            && sr.getVersion() != Long.parseLong(expectedVersion.toString())) {
+            throw new org.springframework.dao.OptimisticLockingFailureException(
+                "This service was just changed by someone else. Refresh to see the latest version, then retry your change.");
+        }
 
         for (var entry : fields.entrySet()) {
             switch (entry.getKey()) {

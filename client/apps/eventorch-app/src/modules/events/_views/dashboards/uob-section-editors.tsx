@@ -276,18 +276,33 @@ interface UobAudienceEditorProps {
   readonly content: CorporateEventNormalization["audience"];
 }
 
+interface AudienceSegmentDraft {
+  label: string;
+  count: string;
+}
+
 interface AudienceDraft {
   audienceProfile: string;
   expectedAttendance: string;
+  segments: readonly AudienceSegmentDraft[];
 }
 
+/**
+ * When the brief carries an audience breakdown, the segments are the source
+ * of truth: the planner edits segment counts and the backend recomputes the
+ * derived values (in-person attendees, planning counts, total reach). Only
+ * briefs without a breakdown expose the single attendance number directly.
+ */
 export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   const mutation = useUpdateUobSection(planId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AudienceDraft>({
     audienceProfile: "",
     expectedAttendance: "",
+    segments: [],
   });
+  const breakdown = content?.breakdown ?? [];
+  const hasBreakdown = breakdown.length > 0;
 
   function startEditing() {
     setDraft({
@@ -296,6 +311,10 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
         content?.expectedAttendance != null
           ? String(content.expectedAttendance)
           : "",
+      segments: breakdown.map((segment) => ({
+        label: segment.label ?? "",
+        count: segment.count != null ? String(segment.count) : "",
+      })),
     });
     setEditing(true);
   }
@@ -304,7 +323,44 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
     setEditing(false);
   }
 
+  function updateSegment(index: number, patch: Partial<AudienceSegmentDraft>) {
+    setDraft((prev) => ({
+      ...prev,
+      segments: prev.segments.map((segment, segmentIndex) =>
+        segmentIndex === index ? { ...segment, ...patch } : segment,
+      ),
+    }));
+  }
+
   function handleSave() {
+    if (hasBreakdown) {
+      mutation.mutate(
+        {
+          sectionKey: "audience",
+          fields: {
+            audienceProfile: draft.audienceProfile.trim() || null,
+            breakdown: breakdown.map((segment, index) => {
+              const edited = draft.segments[index];
+              const parsedCount = edited?.count.trim()
+                ? parseInt(edited.count, 10)
+                : null;
+              return {
+                label: edited?.label.trim() || segment.label,
+                count:
+                  parsedCount != null && !isNaN(parsedCount)
+                    ? parsedCount
+                    : null,
+                mode: segment.mode,
+                planningUses: segment.planningUses,
+              };
+            }),
+          },
+        },
+        { onSuccess: () => setEditing(false) },
+      );
+      return;
+    }
+
     const parsedAttendance = draft.expectedAttendance.trim()
       ? parseInt(draft.expectedAttendance, 10)
       : null;
@@ -348,21 +404,59 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
               value={draft.audienceProfile}
             />
           </div>
-          <div>
-            <p className="mb-1.5 text-xs text-ink-4">Expected attendance</p>
-            <Input
-              className="h-9 w-40 border-rule bg-paper-2 text-sm shadow-none"
-              inputMode="numeric"
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  expectedAttendance: e.target.value.replace(/\D/g, ""),
-                }))
-              }
-              placeholder="e.g. 250"
-              value={draft.expectedAttendance}
-            />
-          </div>
+          {hasBreakdown ? (
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">
+                Audience segments — derived counts recompute from these
+              </p>
+              <div className="space-y-2">
+                {draft.segments.map((segment, index) => (
+                  <div className="flex items-center gap-2" key={index}>
+                    <Input
+                      aria-label={`Segment ${index + 1} label`}
+                      className="h-9 flex-1 border-rule bg-paper-2 text-sm shadow-none"
+                      onChange={(e) =>
+                        updateSegment(index, { label: e.target.value })
+                      }
+                      placeholder="Segment"
+                      value={segment.label}
+                    />
+                    <Input
+                      aria-label={`Segment ${index + 1} count`}
+                      className="h-9 w-32 border-rule bg-paper-2 text-sm shadow-none"
+                      inputMode="numeric"
+                      onChange={(e) =>
+                        updateSegment(index, {
+                          count: e.target.value.replace(/\D/g, ""),
+                        })
+                      }
+                      placeholder="Count"
+                      value={segment.count}
+                    />
+                    <span className="w-16 shrink-0 text-xs uppercase tracking-wider text-ink-5">
+                      {breakdown[index]?.mode ?? "ONSITE"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Expected attendance</p>
+              <Input
+                className="h-9 w-40 border-rule bg-paper-2 text-sm shadow-none"
+                inputMode="numeric"
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    expectedAttendance: e.target.value.replace(/\D/g, ""),
+                  }))
+                }
+                placeholder="e.g. 250"
+                value={draft.expectedAttendance}
+              />
+            </div>
+          )}
         </div>
       ) : null}
     </EditorShell>

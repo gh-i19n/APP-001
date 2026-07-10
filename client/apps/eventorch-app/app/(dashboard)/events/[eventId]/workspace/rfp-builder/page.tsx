@@ -10,5 +10,5 @@ export default async function RfpBuilderPage({
   const { eventId } = await params;
   const { serviceId } = await searchParams;
   const query = serviceId ? `?serviceId=${encodeURIComponent(serviceId)}` : "";
-  redirect(`/events/${eventId}/delivery/vendors${query}`);
+  redirect(`/events/${eventId}/coordination/vendors${query}`);
 }

@@ -16,14 +16,18 @@ import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNot
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import tools.jackson.databind.exc.InvalidFormatException;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 @Slf4j
@@ -72,6 +76,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidTransitionException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTransition(InvalidTransitionException exception) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLockingConflict(
+        org.springframework.dao.OptimisticLockingFailureException exception
+    ) {
+        return error(
+            HttpStatus.CONFLICT,
+            "This record was just changed by someone else. Refresh to see the latest version, then retry your change.",
+            null
+        );
     }
 
     @ExceptionHandler(InvalidScheduleException.class)
@@ -123,6 +138,33 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(NoSuchElementException exception) {
         return error(HttpStatus.NOT_FOUND, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableRequestBody(
+        HttpMessageNotReadableException exception
+    ) {
+        Throwable cause = exception;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof InvalidFormatException invalidFormat
+            && invalidFormat.getTargetType() != null
+            && invalidFormat.getTargetType().isEnum()) {
+            String allowed = Arrays.stream(invalidFormat.getTargetType().getEnumConstants())
+                                   .map(Object::toString)
+                                   .collect(Collectors.joining(", "));
+            return error(
+                HttpStatus.BAD_REQUEST,
+                "\"" + invalidFormat.getValue() + "\" is not a valid value. Accepted values: " + allowed + ".",
+                null
+            );
+        }
+        return error(
+            HttpStatus.BAD_REQUEST,
+            "The request body is malformed or contains an invalid value.",
+            null
+        );
     }
 
     @ExceptionHandler(ReviewEmailDeliveryException.class)

@@ -27,7 +27,7 @@ const steps: ReadonlyArray<{
 }> = [
   { phase: "creating-event", label: "Create event shell" },
   { phase: "analyzing", label: "Analyse brief" },
-  { phase: "generating", label: "Draft understanding of the brief" },
+  { phase: "generating", label: "Draft brief understanding" },
 ];
 
 function phaseIndex(phase: IntakePhase) {
@@ -108,7 +108,7 @@ export function ExternalBriefPage() {
       setError(
         generationError instanceof Error
           ? generationError.message
-          : "Failed to create the understanding of the brief.",
+          : "Failed to create the brief understanding.",
       );
       setPhase("idle");
     }
@@ -144,15 +144,13 @@ export function ExternalBriefPage() {
             </div>
             <h1 className="m-0 text-balance font-serif text-5xl font-normal leading-none tracking-tight text-ink sm:text-6xl lg:text-7xl">
               Turn the event brief into a{" "}
-              <em className="text-accent italic">
-                shared understanding of the brief
-              </em>
+              <em className="text-accent italic">shared brief understanding</em>
               .
             </h1>
             <p className="mt-6 max-w-xl text-xl leading-normal text-ink-3">
               Upload or paste the client brief. Eventorch creates the event,
               extracts planning facts, classifies the event, normalizes the
-              brief, and opens a reviewable Understanding of the Brief.
+              brief, and opens a reviewable Brief Understanding.
             </p>
             <div className="grid grid-cols-3 gap-4 py-5 border-t border-b border-rule mt-9">
               <span>
@@ -185,7 +183,7 @@ export function ExternalBriefPage() {
                 <h2 className="mb-1.5 mt-5 font-serif text-3xl font-medium text-ink">
                   {phase === "reading"
                     ? "Reading brief"
-                    : "Drafting understanding of the brief"}
+                    : "Drafting brief understanding"}
                 </h2>
                 <p className="text-ink-4 text-sm m-0">
                   Eventorch is organising the submitted brief into a reviewable
@@ -236,8 +234,7 @@ export function ExternalBriefPage() {
                   </h2>
                   <p className="text-ink-4 text-sm leading-normal m-0">
                     Use a document or paste the brief text. The next screen is
-                    the generated Understanding of the Brief for the real event
-                    record.
+                    the generated Brief Understanding for the real event record.
                   </p>
                 </div>
                 <div className="grid gap-4 p-6">
@@ -300,7 +297,7 @@ export function ExternalBriefPage() {
                       type="button"
                       variant="primary"
                     >
-                      Generate understanding of the brief
+                      Generate brief understanding
                       <Icon name="ChevronRight" size={14} />
                     </Button>
                   </div>

@@ -905,6 +905,7 @@ export interface PlanningServiceNode {
   readonly durationDays: number | null;
   readonly finishByOffsetDays: number | null;
   readonly assignedMember: TeamMemberRef | null;
+  readonly version: number;
   readonly budgetLineId: string | null;
   readonly acceptedProposalId: string | null;
   readonly approvalRequestId: string | null;

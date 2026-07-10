@@ -1,15 +1,16 @@
 "use client";
 
 import { cn } from "../utils";
-import { Label } from "@eventorch/ui/components/label";
 import { Badge } from "@eventorch/ui/components/badge";
+import { Button } from "@eventorch/ui/components/button";
 import { Checkbox } from "@eventorch/ui/components/checkbox";
+import { Label } from "@eventorch/ui/components/label";
 import {
-  Select,
-  SelectContent,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/components/select";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@eventorch/ui/components/popover";
+import { ChevronDownIcon } from "lucide-react";
 import { Controller, useFormContext } from "react-hook-form";
 
 interface MultiSelectOption {
@@ -76,56 +77,62 @@ export function MultiSelect({
 
           return (
             <>
-              <Select>
-                <SelectTrigger
-                  className={cn(
-                    "min-w-0 bg-card",
-                    error && "border-destructive",
-                    className,
-                  )}
-                  disabled={disabled || readOnly}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    aria-label={triggerText}
+                    aria-invalid={Boolean(error)}
+                    className={cn(
+                      "min-w-md justify-between bg-card text-left font-normal",
+                      error && "border-destructive",
+                      className,
+                    )}
+                    disabled={disabled || readOnly}
+                    type="button"
+                    variant="outline"
+                  >
+                    <span className="min-w-0 truncate">{triggerText}</span>
+                    <ChevronDownIcon className="size-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="max-h-80 w-full max-w-md overflow-y-auto p-1"
                 >
-                  <SelectValue placeholder={triggerText} />
-                </SelectTrigger>
-                <SelectContent className="max-w-[calc(100vw-2rem)]">
-                  {options.map((option) => {
-                    const checked = selected.includes(option.value);
-                    return (
-                      <div
-                        key={option.value}
-                        role="option"
-                        aria-selected={checked}
-                        className="flex min-w-0 cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-2 hover:bg-muted"
-                        onClick={() => toggle(option.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            toggle(option.value);
-                          }
-                        }}
-                      >
-                        <span className="flex min-w-0 items-start gap-2 break-words text-sm">
-                          {option.thumbnail && (
-                            <img
-                              src={option.thumbnail}
-                              alt=""
-                              className="size-5 rounded-full object-cover shrink-0"
-                            />
-                          )}
-                          <span className="min-w-0 break-words">
-                            {option.label}
+                  <div className="space-y-1">
+                    {options.map((option) => {
+                      const checked = selected.includes(option.value);
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={checked}
+                          className="flex w-full min-w-0 cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-2 text-left hover:bg-muted focus:bg-muted focus:outline-none"
+                          onClick={() => toggle(option.value)}
+                        >
+                          <span className="flex min-w-0 items-start gap-2 break-words text-sm">
+                            {option.thumbnail && (
+                              <img
+                                src={option.thumbnail}
+                                alt=""
+                                className="size-5 shrink-0 rounded-full object-cover"
+                              />
+                            )}
+                            <span className="min-w-0 break-words">
+                              {option.label}
+                            </span>
                           </span>
-                        </span>
-                        <Checkbox
-                          checked={checked}
-                          disabled={disabled || readOnly}
-                          className="pointer-events-none"
-                        />
-                      </div>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+                          <Checkbox
+                            checked={checked}
+                            disabled={disabled || readOnly}
+                            className="pointer-events-none"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
 
               {selected.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">

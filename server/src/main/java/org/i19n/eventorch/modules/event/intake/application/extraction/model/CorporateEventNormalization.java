@@ -158,18 +158,27 @@ public record CorporateEventNormalization(
     }
 
     private static Integer primaryOnsiteAudienceCount(List<AudienceBreakdownItem> items) {
-        if (items == null || items.isEmpty()) return null;
-        return items.stream()
-            .filter(item -> item != null && item.count() != null)
-            .filter(item -> "ONSITE".equals(item.mode()))
-            .findFirst()
-            .map(AudienceBreakdownItem::count)
-            .orElseGet(() -> items.stream()
-                .filter(item -> item != null && item.count() != null)
-                .filter(item -> !"ONLINE".equals(item.mode()))
-                .findFirst()
-                .map(AudienceBreakdownItem::count)
-                .orElse(null));
+        int index = primaryAudienceSegmentIndex(items);
+        return index >= 0 ? items.get(index).count() : null;
+    }
+
+    /**
+     * The segment that represents the event's primary in-person audience: the
+     * first ONSITE segment with a count, falling back to the first non-ONLINE
+     * segment with a count. This is the single selection rule shared by the
+     * derivation in this record and the audience derivation calculator —
+     * never reimplement it elsewhere.
+     */
+    public static int primaryAudienceSegmentIndex(List<AudienceBreakdownItem> items) {
+        if (items == null || items.isEmpty()) return -1;
+        int fallback = -1;
+        for (int index = 0; index < items.size(); index++) {
+            AudienceBreakdownItem item = items.get(index);
+            if (item == null || item.count() == null) continue;
+            if ("ONSITE".equals(item.mode())) return index;
+            if (fallback < 0 && !"ONLINE".equals(item.mode())) fallback = index;
+        }
+        return fallback;
     }
 
     public record StakeholderGroup(

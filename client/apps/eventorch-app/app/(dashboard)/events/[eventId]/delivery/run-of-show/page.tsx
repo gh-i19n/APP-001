@@ -1,5 +1,10 @@
-import { DeliveryRunOfShowView } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function RunOfShowPage() {
-  return <DeliveryRunOfShowView />;
+export default async function LegacyDeliveryRunOfShowPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/culmination/run-of-show`);
 }

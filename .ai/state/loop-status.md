@@ -1,5 +1,274 @@
 # Current Loop Status
 
+**Current Loop**: 5C lifecycle restructure — Wave 4 (Control v1)
+**Feature**: Exceptions engine, Control Centre, generalized approvals surface, Overview attention block
+**Status**: Complete
+**Started**: 2026-07-10
+
+- [x] Detour: PlanReadinessEvaluator route helpers → canonical 5C routes
+      (was emitting legacy /plan/* paths that only worked via redirects)
+- [x] `ControlExceptionEvaluator` (application/extraction, stateless):
+      overdue/blocked tasks + ad-hoc work items, AT_RISK services, stalled/
+      expired approvals, budget overcommitment (variance delegated to
+      FinancialControlService totals; >5% of allocation → CRITICAL)
+- [x] `ControlCentreService` + `GET /api/v1/events/{id}/control/centre`
+      (reuses the PlanningDashboardSnapshotPort aggregate load + new
+      WorkItemPort AD_HOC finder)
+- [x] `ControlCentreView` at /control/centre (stat tiles, exception rows
+      linking to resolution surfaces, on-baseline empty state)
+- [x] `ApprovalsView` at /control/approvals on the existing Approval
+      backend + hooks (`useApprovals`, `useWithdrawApprovalMutation`;
+      send/withdraw actions)
+- [x] `OverviewAttentionBlock` on Overview (silent at zero exceptions;
+      counts + top 3 + Control Centre link)
+- [x] Sidebar Control sections: Control Centre · Risks · Approvals;
+      /control redirects to /control/centre
+- [x] Verify: `ControlExceptionEvaluatorTest` 5/5; backend compiles;
+      frontend typecheck/ESLint/Prettier; nav tests 11/11; full vitest
+      64 passed + 8 documented pre-existing; production build; live API
+      run with seeded exceptions (3 exceptions sorted critical-first,
+      withdraw cleared the approval exception, COLLABORATOR can read)
+
+**Verification Notes:**
+- Restart any long-running backend to serve `/control/centre`.
+- Control stage gate remains a manual gate (`evaluated=false`) — wiring an
+  execution-readiness evaluator into StageReadinessService is a known
+  follow-up, along with an approval-creation dialog and catalog-offset
+  service overdue detection.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 3.5 (collaboration foundation)
+**Feature**: Unified stage-aware WorkItem, notification engine, optimistic locking
+**Status**: Complete
+**Started**: 2026-07-10
+
+- [x] V92: optimistic-lock `version` columns on the seven collaborative
+      aggregates + stage-aware work items with backfill (applied, DB-verified)
+- [x] `@Version` on WorkItem, ServiceRequirement, Workstream, RiskItem,
+      BudgetLine, EventBudget, ServiceTask; OptimisticLockingFailureException
+      → HTTP 409 with refresh-and-retry copy in GlobalExceptionHandler
+- [x] Ad-hoc (planner-authored) work items: create/update endpoints with
+      stage/priority/assignee/due-date, synced projections refuse direct
+      edits, `expectedVersion` conflict check
+- [x] My Work: Add-work-item dialog, ad-hoc detail with complete/reopen,
+      stage on cards; listMyWork merges assigned + reported ad-hoc items so
+      unassigned items stay visible (gap found and fixed during verification)
+- [x] Notification engine: assignment, completion, comment (assignee +
+      reporter, never author), stage-gate transitions (lead planner);
+      NotificationBell in the shell header with unread badge, per-item and
+      mark-all-read
+- [x] Close the frontend optimistic-lock loop: PlanningServiceNode carries
+      `version`; ServiceEditDialog and planning-graph inspector send
+      `expectedVersion` and surface the 409 conflict message
+- [x] Verify: backend compile + EventCollaborationWorkItemTest 5/5, V92
+      applied, frontend typecheck/ESLint/Prettier, full vitest (only the 8
+      documented pre-existing failures), production build, git diff --check
+
+**Verification Notes:**
+- Live end-to-end API verification (2026-07-10, fresh backend on 8081, two
+  users): assignment → bell, comment → reporter, completion → reporter,
+  stage start → creator, mark-read/read-all, 409 on stale expectedVersion,
+  garbage stage normalized, unassigned item visible to reporter, notification
+  reads are recipient-scoped. All passed.
+- ✅ RESOLVED (2026-07-10, user-approved): assignees may now update their
+  own work items regardless of EDIT_PLAN. New
+  `EventPermissions.canUpdateWorkItem(eventIdOrSlug, workItemId)` —
+  EDIT_PLAN passes as before; otherwise the caller needs READ on the event
+  AND must be the item's assignee. PATCH /collaboration/work-items/{id}
+  now uses it. Creation still requires EDIT_PLAN. Live-verified: a
+  COLLABORATOR assignee reopens/completes their own item (200), gets 403
+  on someone else's item and on create. `EventPermissionsWorkItemTest`
+  (3 tests) covers the matrix.
+- ✅ RESOLVED (2026-07-10): unreadable request bodies (incl. invalid enum
+  values) now return 400 via a new HttpMessageNotReadableException handler
+  that names the bad value and the accepted enum constants; malformed JSON
+  gets a generic 400. Collaboration not-found lookups (notification, work
+  item) now throw NoSuchElementException → 404 instead of
+  IllegalArgumentException → 400. All three live-verified on 8081.
+- ✅ ADDED (2026-07-10, user-reported gap): workstream-lead assignment now
+  notifies the new lead and records activity. `updateWorkstream` in
+  `CorporatePlanGenerationService` detects a lead change and calls the
+  collaboration service: `WORKSTREAM_LEAD_ASSIGNED` activity entry +
+  "Workstream assigned to you" notification (skipped for roster-only
+  members with no user account; no duplicate on idempotent re-save).
+  Live-verified on 8081 with a seeded plan/workstream.
+- Test fixtures left in local DB: org "Verify Events Co", users
+  verify.planner.a/b@test.local (password VerifyPass123!), event
+  notification-verify-summit-2027.
+- Restart any long-running backend instance to serve the new endpoints.
+- User-authored shell experiments left in the worktree and flagged, not
+  reverted: StageStepper commented out in design-shell.tsx (4 ESLint
+  unused-import warnings), sidebar `variant="floating"` + wordmark
+  `text-white`/`text-ink` class conflict in event-sidebar.tsx, SIDEBAR_WIDTH
+  16rem→20rem in packages/ui sidebar.tsx.
+- Chrome DevTools browser verification unavailable (connector not installed).
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 3 (Concept and Coordination)
+**Feature**: Home-stage view relocation, single service surface, Overview readiness card, terminology sweep, old-shell quarantine
+**Status**: Complete
+**Started**: 2026-07-10
+
+- [x] Relocate stage-owned views into stage directories with canonical names:
+      BriefView (concept), ServicesView / VendorsView / BudgetView
+      (coordination), RisksView (control), DocumentsView (shared)
+- [x] Single service surface: rows and deep links (?service=) open
+      `/events/:id/services/:serviceId` directly; the parallel ServiceModal
+      detail/edit surface removed; editing moved into the workspace via a new
+      `ServiceEditDialog` and a WorkspaceShell `actions` slot
+- [x] Overview gate-readiness card (`OverviewLifecycleCard`) projecting the
+      derived current stage, Concept Approval status, and the canonical
+      Coordination Readiness evaluation (no parallel formulas)
+- [x] Brief facets verified merged as Brief Understanding document sections;
+      planner-facing terminology swept: "Understanding of the Brief"/UoB →
+      "Brief Understanding", "Planning & Orchestration" → "Planning",
+      Files → Documents copy, Overview cards renamed Concept/Coordination
+- [x] Quarantined the old shell closure: WorkspaceView, CapabilityView,
+      ToolCard, use-tools, tool-routes, capability-slug, ToolsService (+DI
+      deregistration), types/tools
+- [x] Verify: both typechecks, lint, full vitest (8 documented pre-existing
+      failures only), production build, prod-server page smoke test
+
+**Verification Notes:**
+- `pnpm --filter eventorch typecheck` and `--filter @eventorch/ui typecheck` pass.
+- Production build compiles all canonical routes; `next start` smoke test:
+  every canonical page serves and legacy `/workspace` stubs still redirect.
+- Chrome DevTools browser verification remains unavailable in this
+  environment — connector not installed.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 2 (new app shell)
+**Feature**: Sidebar lifecycle groups, header stage stepper, 5C routes, legacy redirects, rail removal
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Add `EventStage`/`StageStatus`/`EventStageStates` frontend types and
+      thread `stageStates` through blueprint mapper, service, and shell data
+- [x] Add stage endpoint service methods + hooks (start/ready/complete,
+      readiness query) with query invalidation
+- [x] Rewrite `event-navigation.ts` around the 5C IA (workspace, lifecycle,
+      shared groups; ≤6 sections per stage; canonical labels)
+- [x] Add reusable `StageStepper` to `@eventorch/ui`
+- [x] Rebuild `DesignShell` on the `@eventorch/ui` sidebar primitives with a
+      new `EventSidebar`; both persistent rails removed from the shell
+- [x] 5C route skeleton: concept/{brief,big-idea,open-questions,approval},
+      coordination/{master-plan(+fullscreen),services,vendors,budget,readiness},
+      control/risks, culmination/run-of-show, documents
+- [x] Reusable `StageGateView` (Concept Approval + Coordination Readiness)
+      reading the Wave 1 stage readiness endpoint and gate transitions
+- [x] Compatibility redirects from every former route (plan/*, delivery/*,
+      budget, files, coordination, planning/*, workspace tools)
+- [x] Quarantine superseded views/rails to `depricated/`
+- [x] Verify: typechecks, lint, focused tests (12), full suite (8 pre-existing
+      failures only), production build, live redirect smoke test
+
+**Verification Notes:**
+- `pnpm --filter @eventorch/ui typecheck` and `--filter eventorch typecheck` pass.
+- Production build compiles with the full 5C route tree.
+- `next start` smoke test confirmed every legacy route resolves to its
+  canonical destination per the convergence table (including
+  `?view=dependencies` and preserved `serviceId` query).
+- Browser (Chrome DevTools) visual verification remains unavailable in this
+  environment — connector not installed.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 1 (lifecycle backend)
+**Feature**: EventStage/StageStatus model, V91 migration, stage endpoints, stage readiness
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Add `EventStage` and `StageStatus` enums
+- [x] Add `V91__event_stage_states.sql` with V64 phase-state data mapping
+- [x] Add stage fields + start/ready/complete/currentStage behavior to `Event`
+      with one-way legacy phase/status sync
+- [x] Auto-start CONCEPT on event creation
+- [x] Add stage endpoints and `stageStates` to event DTOs
+- [x] Add `StageReadinessService` delegating to canonical readiness engine
+- [x] Add focused `EventStageLifecycleTest` (8 tests, passing)
+- [x] Unblock `compileTestJava` (fix lost imports; quarantine 9 stale tests)
+- [x] Verify compile, focused test, Flyway apply, and DB data mapping
+
+**Verification Notes:**
+- `compileJava` and `compileTestJava` pass; focused stage test passes.
+- V91 applied against local Postgres; columns and mapping verified by direct
+  DB query (planning ACTIVE → concept+coordination IN_PROGRESS).
+- 33 remaining full-suite failures are pre-existing and documented in
+  known-issues (test-profile `EmailDeliveryPort` bean missing, H2 schema
+  missing, 3 drifted unit tests). None touch stage/readiness code.
+- The IDE-launched backend instance on port 8080 predates these classes and
+  should be restarted to serve the new stage endpoints.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 0 (source of truth)
+**Feature**: Application model restructure around the 5C event lifecycle
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Record ADR-014 (5C lifecycle is the application model) and supersede old
+      ADR-013 / ADR-012 lifecycle portions
+- [x] Author canonical `docs/product/event-lifecycle-workspace.md`
+- [x] Quarantine former strategy to
+      `depricated/docs/product/event-operating-workspace.md` via `git mv`
+- [x] Update `CLAUDE.md` and `AGENTS.md` canonical-goal rule to the 5C model
+- [x] Update the canonical-goal pattern in `.ai/memory/patterns.md`
+- [x] Update `.ai/state/` records
+
+**Outcome:**
+- The 5C lifecycle (Concept → Coordination → Control → Culmination → Closeout)
+  is now the recorded application model: domain structure, state model,
+  navigation, and progress framework.
+- Locked: strict 5C UI labels; full-stack sequencing (backend stage model
+  first); minimal Control launch (Control Centre + Risks + Approvals).
+- Next wave: lifecycle backend (`EventStage`/`StageStatus`, new migration
+  mapping V64 phase states, stage-gate endpoints, generalized stage-readiness
+  engine).
+
+**Verification Notes:**
+- No runtime code changed in Wave 0; documentation, ADR, and state only.
+- `grep` confirmed no active (non-`depricated/`) references to the old doc
+  path remain except historical state entries, which record past work and are
+  intentionally unchanged.
+
+---
+
+**Current Loop**: Overlay background layout shift
+**Feature**: Shared overlay primitives
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Inspect shared overlay primitives before editing feature views
+- [x] Identify custom body/html scroll-lock mutation in Big Idea modal
+- [x] Replace shared `MultiSelect` Select misuse with non-modal Popover
+- [x] Make shared Dialog and Sheet non-modal by default
+- [x] Remove direct body/html/sidebar overflow mutations from Big Idea modal
+- [x] Constrain Big Idea modal height while preserving viewport spacing
+- [x] Run frontend typecheck and targeted lint
+
+**Outcome:**
+- Opening the client-approval recipient picker no longer routes through Radix
+  Select's single-select/portal behavior.
+- Dialog and sheet openings no longer apply global modal side effects by
+  default.
+- The custom Big Idea modal no longer mutates page scroll containers or sidebar
+  overflow.
+- The Big Idea modal panel now keeps padded spacing above and below while
+  scrolling internally instead of overflowing below the screen.
+
+**Verification Notes:**
+- `@eventorch/ui` typecheck passed.
+- Eventorch app typecheck passed.
+- Targeted ESLint passed for changed overlay files.
+- Static scan found no remaining direct `document.body` /
+  `document.documentElement` scroll-lock writes in active app/UI source.
+- `git diff --check` passed after the modal height fix.
+
+---
+
 **Current Loop**: Backend configuration consolidation
 **Feature**: Backend YAML/property structure
 **Status**: Complete

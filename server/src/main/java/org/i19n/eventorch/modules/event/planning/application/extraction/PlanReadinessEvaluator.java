@@ -871,31 +871,31 @@ public class PlanReadinessEvaluator {
     }
 
     private String understandingRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/plan/understanding";
+        return eventId == null ? null : "/events/" + eventId + "/concept/brief";
     }
 
     private String strategyRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/plan/strategy";
+        return eventId == null ? null : "/events/" + eventId + "/concept/big-idea";
     }
 
     private String servicesRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/plan/services";
+        return eventId == null ? null : "/events/" + eventId + "/coordination/services";
     }
 
     private String risksRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/plan/risks";
+        return eventId == null ? null : "/events/" + eventId + "/control/risks";
     }
 
     private String dependenciesRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/plan/dependencies";
+        return eventId == null ? null : "/events/" + eventId + "/coordination/master-plan?view=dependencies";
     }
 
     private String openItemsRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/plan/open-items";
+        return eventId == null ? null : "/events/" + eventId + "/concept/open-questions";
     }
 
     private String budgetRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/budget";
+        return eventId == null ? null : "/events/" + eventId + "/coordination/budget";
     }
 
     private String serviceWorkspaceRoute(UUID eventId, ServiceRequirement service) {

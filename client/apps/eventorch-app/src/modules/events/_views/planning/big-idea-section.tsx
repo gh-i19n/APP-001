@@ -1133,8 +1133,7 @@ export function BigIdeaSection() {
           </div>
           {!understandingConfirmed ? (
             <p className="text-xs text-ink-4 mt-3 m-0">
-              Confirm the Understanding of the Brief before generating the Big
-              Idea.
+              Confirm the Brief Understanding before generating the Big Idea.
             </p>
           ) : null}
           {error ? (
@@ -1195,27 +1194,11 @@ function BigIdeaModal({
 }) {
   useEffect(() => {
     if (!open) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    const locked: Array<{ el: HTMLElement; prev: string }> = [];
-    document
-      .querySelectorAll<HTMLElement>("aside[class*='hide-scrollbar']")
-      .forEach((el) => {
-        locked.push({ el, prev: el.style.overflowY });
-        el.style.overflowY = "hidden";
-      });
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onOpenChange(false);
     };
     window.addEventListener("keydown", handler);
     return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      locked.forEach(({ el, prev }) => {
-        el.style.overflowY = prev;
-      });
       window.removeEventListener("keydown", handler);
     };
   }, [open, onOpenChange]);
@@ -1228,7 +1211,7 @@ function BigIdeaModal({
       <div className="absolute inset-0 bg-black/20 backdrop-blur-md pointer-events-none" />
       {/* click-to-close layer + panel centering */}
       <div
-        className="absolute inset-0 flex items-start justify-center p-0 sm:px-4 sm:py-6 lg:py-10"
+        className="absolute inset-0 flex items-start justify-center overflow-y-auto p-4 sm:p-6 lg:p-10"
         onClick={() => onOpenChange(false)}
       >
         {/* panel — scrolls natively; no Radix scroll-lock interference */}
@@ -1236,7 +1219,7 @@ function BigIdeaModal({
           role="dialog"
           aria-modal="true"
           aria-label="Big Idea"
-          className="hide-scrollbar relative h-dvh w-full overflow-y-auto bg-paper pb-6 sm:h-auto sm:max-h-screen sm:max-w-4xl sm:rounded-2xl sm:border sm:border-rule sm:pb-8"
+          className="hide-scrollbar relative max-h-full w-full overflow-y-auto rounded-2xl border border-rule bg-paper pb-6 sm:max-w-4xl sm:pb-8"
           onClick={(e) => e.stopPropagation()}
         >
           {/* sticky header — sticks inside the panel's own scroll container */}
@@ -1398,7 +1381,7 @@ export function BigIdeaSidebarCard() {
             </Button>
             {!understandingConfirmed ? (
               <p className="text-xs text-inverse-muted mt-2 m-0">
-                Confirm the Understanding of the Brief first.
+                Confirm the Brief Understanding first.
               </p>
             ) : null}
             {error ? (

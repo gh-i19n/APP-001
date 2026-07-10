@@ -1,12 +1,14 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BlockPropagation;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.stateMachine.EventLifecycleStateMachine;
@@ -46,6 +48,8 @@ public class EventService {
     private final TenantContext tenantContext;
     private final CorporateEventPlanRepository corporateEventPlanRepository;
     private final EventFieldAutoResolveService fieldAutoResolveService;
+    private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
+    private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -55,6 +59,7 @@ public class EventService {
         event.setEventType(command.getEventType() != null ? command.getEventType() : EventType.CORPORATE_EVENT);
         event.setStatus(EventStatus.PLANNING);
         event.activatePhase(EventPhase.PLANNING);
+        event.startStage(EventStage.CONCEPT);
         event.setBlockPropagation(BlockPropagation.SOFT);
         event.setVenueName(command.getVenueName());
         event.setVenueAddress(command.getVenueAddress());
@@ -150,6 +155,7 @@ public class EventService {
 
         if (command.getName() != null) {
             event.rename(command.getName());
+            updatedFields.add("name");
         }
         if (command.getDescription() != null) {
             event.setDescription(command.getDescription());
@@ -164,9 +170,11 @@ public class EventService {
         }
         if (command.getVenueAddress() != null) {
             event.setVenueAddress(command.getVenueAddress());
+            updatedFields.add("venueAddress");
         }
         if (command.getTimezone() != null) {
             event.setTimezone(command.getTimezone());
+            updatedFields.add("timezone");
         }
         if (command.getStartDate() != null) {
             event.setStartDate(command.getStartDate());
@@ -186,6 +194,7 @@ public class EventService {
         }
         if (command.getCorporateClient() != null) {
             event.setCorporateClient(command.getCorporateClient());
+            updatedFields.add("corporateClient");
         }
         if (command.getLeadPlannerName() != null) {
             event.setLeadPlannerName(command.getLeadPlannerName());
@@ -198,10 +207,12 @@ public class EventService {
         }
         if (command.getPlanningCurrency() != null) {
             event.setPlanningCurrency(command.getPlanningCurrency());
+            updatedFields.add("planningCurrency");
         }
 
         Event saved = eventRepository.save(event);
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
+        briefUnderstandingEditService.reconcileAfterEventDetailsUpdate(eventId, updatedFields);
         return saved;
     }
 
@@ -240,6 +251,73 @@ public class EventService {
         Event event = findEventByIdOrSlug(idOrSlug);
         event.completePhase(phase);
         return eventRepository.save(event);
+    }
+
+    @Transactional
+    public Event startStage(String idOrSlug, EventStage stage) {
+        Event event = findEventByIdOrSlug(idOrSlug);
+        event.startStage(stage);
+        Event saved = eventRepository.save(event);
+        recordStageTransition(saved, stage, "STAGE_STARTED",
+            stageLabel(stage) + " started");
+        return saved;
+    }
+
+    @Transactional
+    public Event markStageReady(String idOrSlug, EventStage stage) {
+        Event event = findEventByIdOrSlug(idOrSlug);
+        event.markStageReady(stage);
+        Event saved = eventRepository.save(event);
+        recordStageTransition(saved, stage, "STAGE_READY",
+            stageLabel(stage) + " is ready for its gate");
+        return saved;
+    }
+
+    @Transactional
+    public Event completeStage(String idOrSlug, EventStage stage) {
+        Event event = findEventByIdOrSlug(idOrSlug);
+        event.completeStage(stage);
+        Event saved = eventRepository.save(event);
+        recordStageTransition(saved, stage, "STAGE_COMPLETED",
+            stageLabel(stage) + " passed its gate");
+        return saved;
+    }
+
+    /**
+     * Stage transitions are important domain mutations: they emit an
+     * activity entry and notify the lead planner (gate changes are what the
+     * team plans around).
+     */
+    private void recordStageTransition(Event event, EventStage stage, String type, String summary) {
+        UUID actorId = tenantContext.getUserId();
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            type,
+            "EVENT",
+            event.getId(),
+            actorId,
+            summary,
+            null
+        );
+        UUID plannerId = event.getLeadPlannerId() != null
+            ? event.getLeadPlannerId()
+            : event.getCreatedBy();
+        collaborationService.notifyUser(
+            event,
+            plannerId,
+            actorId,
+            type,
+            summary,
+            event.getName(),
+            "EVENT",
+            event.getId()
+        );
+    }
+
+    private String stageLabel(EventStage stage) {
+        String name = stage.name().toLowerCase();
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
 }

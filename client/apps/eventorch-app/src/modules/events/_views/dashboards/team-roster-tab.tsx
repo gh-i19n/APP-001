@@ -42,7 +42,7 @@ import { useOnboardingTeamMembers } from "@/modules/onboarding/services/onboardi
 
 const LAYER_LABELS: Record<TeamMemberLayer, string> = {
   GOVERNANCE: "Governance",
-  PLANNING: "Planning & Orchestration",
+  PLANNING: "Planning",
   DELIVERY: "Service Delivery",
 };
 

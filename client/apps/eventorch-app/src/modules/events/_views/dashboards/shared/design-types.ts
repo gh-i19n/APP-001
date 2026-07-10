@@ -4,10 +4,12 @@ import type { TeamMemberRef } from "../../../types/corporate-planning";
 export type EventorchSectionId =
   | "overview"
   | "my-work"
-  | "plan"
-  | "delivery"
-  | "budget"
-  | "files"
+  | "concept"
+  | "coordination"
+  | "control"
+  | "culmination"
+  | "closeout"
+  | "documents"
   | "people"
   | "activity";
 

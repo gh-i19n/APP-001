@@ -1,5 +1,468 @@
 # Current Feature Context
 
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 4 (Control v1)
+
+**Status**: Complete
+
+- **Exceptions engine**: new canonical subsystem
+  `application/extraction/ControlExceptionEvaluator` (stateless @Component,
+  pre-loaded aggregates only). Detects: overdue/blocked service tasks,
+  overdue/blocked ad-hoc work items (priority drives CRITICAL vs WARNING),
+  services with lifecycle `AT_RISK`, stalled client approvals (pending past
+  due date, expired), and budget overcommitment. Variance is **delegated** —
+  the evaluator receives `FinancialControlService.FinancialSnapshot` totals
+  and never recomputes financial math (>5% of allocation → CRITICAL).
+  Exceptions sort critical-first.
+- **Control Centre**: `ControlCentreService` composes the
+  `PlanningDashboardSnapshotPort.SnapshotData` aggregate load (services,
+  tasks, approvals), AD_HOC work items (new `WorkItemPort` finder), and the
+  financial snapshot → `GET /api/v1/events/{id}/control/centre`
+  (`ControlCentreController`, READ). Frontend `ControlCentreView` at
+  `/control/centre`: critical/warning/variance stat tiles, exception rows
+  linking to the surface where each is resolved (service workspace, My Work,
+  Approvals, Budget), on-baseline empty state.
+- **Generalized approvals surface**: the backend `Approval` aggregate
+  (subject types EVENT_PLAN/SERVICE/BUDGET/PROPOSAL/PROGRAMME/CUSTOM)
+  already existed with full lifecycle + REST; Wave 4 adds the missing
+  planner surface — `ApprovalsView` at `/control/approvals` (status/subject/
+  recipient/due table, send for DRAFT, withdraw for SENT) plus
+  `useApprovals` query and `useWithdrawApprovalMutation`.
+- **Overview attention block**: `OverviewAttentionBlock` between the
+  lifecycle card and health tiles — silent when there are no exceptions,
+  otherwise critical/warning counts, top 3 exceptions, link to the Control
+  Centre. Reuses the same `useControlCentre` query.
+- **Navigation**: Control sections are now Control Centre · Risks ·
+  Approvals (canonical IA); `/control` redirects to `/control/centre`.
+- **Detour (same session)**: `PlanReadinessEvaluator` route helpers swept
+  from legacy `/plan/*`//`/budget` paths to canonical 5C routes.
+
+**Verification:**
+- New `ControlExceptionEvaluatorTest` (5 tests) passing; backend
+  compileJava/compileTestJava pass; `PlanReadinessEvaluatorTest` passes.
+- Frontend typecheck, targeted ESLint, Prettier pass; navigation tests
+  11/11; full vitest 64 passed + only the 8 documented pre-existing
+  failures; production build compiles the new control routes.
+- Live API verification on 8081 (seeded overdue + blocked work items and a
+  stalled SENT approval): endpoint returned the three exceptions sorted
+  critical-first with correct counts; withdrawing the approval removed its
+  exception on the next read; COLLABORATOR role can read the centre;
+  approvals list/withdraw verified through the same endpoints the view uses.
+- `git diff --check` passes. Restart any long-running backend to serve
+  `/control/centre`.
+
+**Next**: Wave 5 — Culmination and Closeout v1 (Run of Show toward a live
+command centre, Completion Checklist, first reconciliation views). Control
+follow-ups worth considering: wire the Control stage gate to an execution
+readiness evaluator (currently a manual gate), approval-creation dialog on
+the Approvals view, service-schedule overdue detection from catalog
+`finishByOffsetDays` vs `Event.startDate`.
+
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
+
+**Status**: Complete
+
+- **Unified stage-aware WorkItem**: one WorkItem model spans the lifecycle.
+  Planner-authored (`AD_HOC`) items are created/updated via
+  `POST/PATCH /collaboration/work-items` (title, description, stage,
+  priority, assignee, due date); synced projections (clarifications, service
+  tasks) refuse direct edits — they stay owned by their source records. V92
+  adds `stage` (backfill: CLARIFICATION→CONCEPT, rest→COORDINATION) and
+  optimistic-lock `version` columns on the seven collaborative aggregates.
+- **My Work**: "Add work item" dialog (stage/priority/assignee/due date),
+  ad-hoc detail panel with complete/reopen sending `expectedVersion`, stage
+  on work-item cards. `listMyWork` now merges assigned items with ad-hoc
+  items the user reported so an unassigned item never becomes invisible
+  (found + fixed this session, covered by a new focused test).
+- **Notification engine**: notifications on assignment, completion, comments
+  (assignee + reporter, never the author), and stage-gate transitions (lead
+  planner; also recorded as activity). `NotificationBell` in the shell
+  header: unread badge, 60s refetch, per-item + mark-all-read
+  (`POST /notifications/read-all`).
+- **Optimistic locking / conflict UX**: `@Version` on WorkItem,
+  ServiceRequirement, Workstream, RiskItem, BudgetLine, EventBudget,
+  ServiceTask; `OptimisticLockingFailureException` → 409 with
+  refresh-and-retry copy; service updates honor `expectedVersion`; the
+  dashboard snapshot exposes per-service `version`; ServiceEditDialog and the
+  planning-graph inspector send `expectedVersion` and display the conflict
+  message (this frontend half was the open gap closed this session).
+
+- **Assignee self-completion (added after live verification, user-approved)**:
+  the work-item PATCH is now guarded by
+  `EventPermissions.canUpdateWorkItem` — EDIT_PLAN as before, or the item's
+  own assignee (with READ on the event). A COLLABORATOR can complete/reopen
+  work assigned to them but still cannot create items or touch others'
+  items. Covered by `EventPermissionsWorkItemTest` (3 tests) and verified
+  live against a running backend.
+
+**Verification:**
+- Backend `compileJava`/`compileTestJava` passed;
+  `EventCollaborationWorkItemTest` 5/5. V92 confirmed applied
+  (flyway_schema_history success).
+- Live two-user API verification of the notification engine passed
+  (assignment/comment/completion/stage-start notifications, read endpoints,
+  409 staleness, recipient scoping) — see loop-status for the full matrix.
+- Frontend typecheck, targeted ESLint, Prettier: passed. Full vitest: 64
+  passed + the 8 documented pre-existing failures. Production build: passed.
+- `git diff --check`: passed. Restart any long-running backend to serve the
+  new endpoints.
+- User-authored shell experiments left untouched and flagged: commented-out
+  header StageStepper in `design-shell.tsx` (4 ESLint unused warnings),
+  floating sidebar variant + wordmark `text-white`/`text-ink` conflict in
+  `event-sidebar.tsx`, SIDEBAR_WIDTH 16rem→20rem in `packages/ui`.
+
+**Next**: Wave 4 — Control v1 (exceptions engine feeding Control Centre +
+Overview attention block, generalized approvals).
+
+## 2026-07-10 — Brief Understanding as a Living Document
+
+**Status**: Complete
+
+- Replaced the accordion presentation of the Brief Understanding with a
+  continuous review document: numbered chapter sections in one scroll, a
+  sticky scroll-spy outline ("On this page") with per-chapter health dots and
+  counts, and a needs-attention digest under the title linking to the
+  confirmation chapter.
+- Contradictions now also render inline as warning chips inside the section
+  they dispute (mapped from their field paths, including canonical event
+  fields like attendeeCount → Audience), linking to the confirmation chapter.
+- New reusable `DocumentOutline` primitive in `@eventorch/ui`
+  (`components/document-outline.tsx`): IntersectionObserver scroll-spy,
+  tone dots (ok/warn/risk), optional counts — presentation-only.
+- The section cards, inline editors, clarification panel embed, and the
+  public-review variant (client portal) are unchanged in behavior; only the
+  container structure changed. Chapter anchors use `scroll-mt-24` under the
+  sticky header.
+
+**Verification:**
+- Typechecks pass for `@eventorch/ui`, `eventorch`, and
+  `@eventorch/public-portals` (portal reuses this document component).
+- ESLint + Prettier clean; contradiction summary tests 2/2; production build
+  compiles.
+
+## 2026-07-10 — Bidirectional Event ↔ Brief Understanding Consistency
+
+**Status**: Complete (extends the edit-sync slice below)
+
+- **Resolution merge reconciles audience derivations**: when a resolved
+  conflict answer is merged back into the UOB
+  (`BriefUnderstandingAnswerMergeService`), any audience-path merge now runs
+  the canonical `AudienceDerivationCalculator`, so segments, planning counts,
+  and total reach follow the resolution instead of going stale again.
+- **Reverse direction (Event → UOB)**:
+  `ApplyBriefUnderstandingEditService.reconcileAfterEventDetailsUpdate` runs
+  after `EventService.updateEvent`. Changed canonical fields are compared
+  against the mapped Brief Understanding facts: a differing brief fact raises
+  the same dedup'd `CONFLICTING_INFORMATION` open question (+ UOB
+  contradiction entry); a fact that now agrees auto-settles any lingering
+  open conflict question (`system:event-details-update`) and cleans the UOB
+  contradiction via the resolution merge. `EventService.updateEvent` now
+  tracks name/venueAddress/timezone/corporateClient/planningCurrency in
+  `updatedFields` as well.
+- DB investigation of the user-reported case (NVIDIA event) confirmed:
+  the resolved budget conflict HAD written the event (20,000,000 in
+  `events.planning_budget`; UI screenshot showed a stale 10,000,000), and no
+  attendee conflict existed because that UOB edit predated the edit-sync fix
+  — the running backend must be restarted to pick these classes up.
+
+**Verification:**
+- `compileJava`/`compileTestJava` pass; focused tests now 12/12
+  (`AudienceDerivationCalculatorTest` 5, `ApplyBriefUnderstandingEditServiceTest`
+  7 incl. reverse-direction conflict/agree/no-op cases).
+- `git diff --check` passed. No frontend changes in this increment.
+
+## 2026-07-10 — Brief Understanding Edit → Event Sync (Conflict Questions)
+
+**Status**: Complete
+
+- Fixed the disconnect where editing a Brief Understanding section (e.g.
+  audience 2,000 → 6,000) updated only the draft JSON blob: event details,
+  segment tables, and derived counts all stayed stale.
+- New `AudienceDerivationCalculator` (stateless `@Component`,
+  `intake/application/extraction/`): forces recomputation of derived audience
+  values through the canonical formula owned by the
+  `CorporateEventNormalization.Audience` compact constructor. The
+  primary-segment selection rule is now a single shared helper
+  (`primaryAudienceSegmentIndex`) on the record. When the planner edits
+  `expectedAttendance` while a breakdown exists, the primary in-person
+  segment absorbs the edit so segments stay the source of truth; an edit
+  that no segment can absorb is never discarded.
+- New `ApplyBriefUnderstandingEditService` (use-case application service):
+  patches the section, reconciles audience derivations, then projects mapped
+  canonical fields (eventName/hostOrganisation/timezone, primaryObjective,
+  expectedAttendance, budget total/currency) onto the Event through the
+  existing `EventProjectionService` — same fill/confirm/conflict semantics
+  as ingestion. A differing non-empty event value raises a
+  `CONFLICTING_INFORMATION` open question (never a silent overwrite), with
+  the same duplicate suppression as ingestion and contradictions appended to
+  the UOB. Controller handler now delegates to this service (still one call).
+- Frontend: `useUpdateUobSection` now invalidates event detail, planner
+  blueprint, corporate snapshot, and review-status queries; the audience
+  editor is segment-aware (edits segment labels/counts when a breakdown
+  exists — derived counts recompute server-side; plain attendance input
+  otherwise).
+
+**Verification:**
+- Backend `compileJava`: passed (JDK via `~/.jdks/temurin-25.0.3`).
+- New focused tests: `AudienceDerivationCalculatorTest` (5) and
+  `ApplyBriefUnderstandingEditServiceTest` (4) — all passing, including the
+  screenshot regression (2,000→6,000 raises a conflict question and leaves
+  the event value untouched; empty event field is filled without one).
+- Frontend typecheck, targeted ESLint, Prettier: passed.
+- Full frontend suite: 64 passed + the 8 documented pre-existing failures.
+- `git diff --check`: passed.
+- Note: the IDE-launched backend on port 8080 predates these classes and
+  must be restarted to serve the new edit-sync behavior.
+
+**Next**: Wave 3.5 — collaboration foundation.
+
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 3 (Concept and Coordination)
+
+**Status**: Complete
+
+- **Home-stage relocation**: stage-owned views moved into stage directories
+  with canonical names — `_views/concept/brief-view.tsx` (BriefView, was
+  EventorchPlanDashboard), `_views/coordination/services-view.tsx`
+  (ServicesView), `_views/coordination/rfp-builder/vendors-view.tsx`
+  (VendorsView), `_views/coordination/budget-builder/budget-view.tsx`
+  (BudgetView), `_views/control/risks-view.tsx` (RisksView),
+  `_views/shared/documents-view.tsx` (DocumentsView). Barrels and route pages
+  updated; the dashboards sub-barrel removed.
+- **Single service surface**: service rows, mobile cards, and the row menu
+  now open `/events/:eventId/services/:serviceId` directly; legacy
+  `?service=<id>` deep links redirect there. The parallel ServiceModal
+  (detail + inline edit) was removed. Editing lives in the service workspace
+  via a new shared `ServiceEditDialog` (ServiceEditForm + update/dependency
+  mutations) exposed through a new `actions` slot on `WorkspaceShell`. Owner
+  assignment was already in the workspace (`ServiceCoordinationOverview`).
+- **Overview readiness card**: new `OverviewLifecycleCard` shows the derived
+  current stage, Concept Approval status from `stageStates`, and the
+  canonical Coordination Readiness evaluation (blockers, warnings, coverage,
+  outcome) with links to `/concept/approval` and `/coordination/readiness` —
+  completing the rail-content absorption from ADR-014. Overview nav cards
+  renamed to Concept / Coordination with canonical descriptions.
+- **Brief facets**: confirmed already merged as sections of the Brief
+  Understanding document (objectives, audience, stakeholders, scope,
+  constraints chapters, assumptions/contradictions + embedded clarification
+  questions). No structural change needed.
+- **Terminology sweep** (canonical renames table): every planner-facing
+  "Understanding of the Brief"/"understanding of the brief" → "Brief
+  Understanding"/"brief understanding" across the document, external brief
+  page, Big Idea section, prompt intake, clarification panel, service error
+  messages; awkward composites resolved ("Executive summary", "Budget
+  understanding"); "Planning & Orchestration" role-group label → "Planning";
+  Documents view copy updated from Files/Understanding language.
+- **Old shell quarantined** (git mv, paths preserved): workspace-view,
+  capability-view, tool-card, hooks/use-tools, lib/tool-routes,
+  lib/capability-slug, services/tools.service, types/tools; `ToolsService`
+  deregistered from the DI container. `workspace/*` route stubs remain as
+  compatibility redirects.
+
+**Verification:**
+- `pnpm --filter eventorch typecheck` and `--filter @eventorch/ui typecheck`: passed.
+- Targeted ESLint across all changed files: passed.
+- Full frontend suite: 64 passed; only the 8 documented pre-existing
+  failures (`open-items-panel`, `add-service-form`).
+- Prettier: applied to changed files.
+- Production build: compiled all canonical routes.
+- Prod-server smoke test: all canonical pages serve; legacy `/workspace`
+  stubs still redirect to overview.
+- `git diff --check`: passed.
+- Chrome DevTools browser verification unavailable (connector not installed).
+
+**Next**: Wave 3.5 — collaboration foundation (unified WorkItem, notification
+engine, optimistic locking/conflict UX), then Wave 4 — Control v1 (exceptions
+engine feeding Control Centre + Overview attention block, generalized
+approvals).
+
+## 2026-07-09 — 5C Lifecycle Restructure — Wave 2 (New App Shell)
+
+**Status**: Complete
+
+- Frontend stage model: `EventStage`/`StageStatus`/`EventStageStates` types,
+  `stageStates` on list/detail/blueprint responses, stage transition +
+  readiness service methods and hooks (`useStartStageMutation`,
+  `useMarkStageReadyMutation`, `useCompleteStageMutation`,
+  `useStageReadiness`) with query invalidation.
+- `event-navigation.ts` rebuilt around the canonical IA: Overview/My Work
+  pinned, EVENT LIFECYCLE group (Concept: Brief · Big Idea · Open Questions ·
+  Concept Approval; Coordination: Master Plan · Services · Vendors · Budget ·
+  Readiness; Control: Risks; Culmination: Run of Show; Closeout: no built
+  sections yet), SHARED group (Documents · People · Activity). Helpers:
+  `stageEntryHref`, `resolveStageStates` (V91-mirroring legacy fallback),
+  `deriveCurrentStage`, `stageStatusFor`.
+- New reusable `StageStepper` primitive in `@eventorch/ui`
+  (`components/stage-stepper.tsx`) — numbered ①–⑤ steps with
+  complete/current/ready/upcoming states and optional links.
+- `DesignShell` rebuilt on the `@eventorch/ui` sidebar primitives with a new
+  `EventSidebar` (lifecycle groups, stage-number markers colored by
+  `StageStatus`, pathname-based active states, mobile sheet via
+  `SidebarTrigger`). Header carries client/event identity, the always-visible
+  stage stepper, date chip, countdown, event switcher, and user menu. The two
+  persistent rails (orchestration rail, plan open-items rail) are removed;
+  `useRail`/`showPlanOpenItemsRail`/`leftRailSlot` props deleted; the
+  Brief Understanding review panel moved into the Brief page body.
+- 5C route skeleton wiring existing views: `/concept/brief` (plan dashboard),
+  `/concept/big-idea`, `/concept/open-questions`, `/concept/approval`,
+  `/coordination/master-plan` (new composite Timeline/Dependencies tabs +
+  `/fullscreen` graph), `/coordination/services|vendors|budget`,
+  `/coordination/readiness`, `/control/risks`, `/culmination/run-of-show`,
+  `/documents`. Stage index routes redirect to their first section. New
+  reusable `StageGateView` drives Concept Approval and Coordination Readiness
+  from the Wave 1 stage endpoints (manual-gate notice when `evaluated=false`).
+- Compatibility redirects from every former route per the convergence table:
+  plan/* → concept|coordination|control targets, delivery/* → coordination/
+  culmination targets, budget → coordination/budget, files → documents,
+  coordination stub → master-plan, planning/* and workspace tool routes
+  updated to canonical destinations (RFP builder preserves `serviceId`).
+  Active in-view links swept to canonical routes.
+- Quarantined to `depricated/` (git mv, paths preserved): orchestration-rail,
+  plan-open-items-rail, plan-checklist-rail (+test, already dead), phase-chip,
+  plan-section-views, delivery-section-views, dependencies-dashboard.
+
+**Verification:**
+- `pnpm --filter @eventorch/ui typecheck`: passed.
+- `pnpm --filter eventorch typecheck`: passed.
+- Targeted ESLint on all new/changed files: passed (one warning fixed).
+- Focused Vitest (navigation + routing): 12 passed.
+- Full frontend suite: 64 passed; 8 failures are the documented pre-existing
+  stale `open-items-panel` / `add-service-form` assertions.
+- Production build: compiled with the full 5C route tree.
+- `next start` smoke test: every legacy route's streamed redirect lands on
+  its canonical destination (verified per-route with curl).
+- Chrome DevTools browser verification unavailable (connector not installed).
+
+**Known follow-ups (Wave 3+):** relocate remaining views into home stages and
+merge brief facets; absorb readiness/overview cards; `WorkspaceView`/
+`CapabilityView` remain exported but unreachable (their routes already
+redirect) — quarantine with the old-shell sweep; Closeout sidebar row is a
+non-navigating status row until the Completion Checklist exists (Wave 5);
+Control Centre and Approvals sections arrive in Wave 4.
+
+**Next**: Wave 3 — Concept and Coordination: relocate views into their home
+stages, merge brief facets into the Brief Understanding document, build the
+single service surface, absorb rail content into the Coordination pages,
+quarantine the old shell remnants.
+
+## 2026-07-09 — 5C Lifecycle Restructure — Wave 1 (Lifecycle Backend)
+
+**Status**: Complete
+
+- Added `EventStage` (CONCEPT → COORDINATION → CONTROL → CULMINATION →
+  CLOSEOUT) and `StageStatus` (NOT_STARTED · IN_PROGRESS · READY_FOR_GATE ·
+  COMPLETE) domain enums.
+- `V91__event_stage_states.sql`: five stage-status columns on
+  `eventorch.events` plus a data migration mapping V64 phase states onto
+  stages (PLANNING→Concept+Coordination, COORDINATION→Control,
+  EVENT_DAY→Culmination, POST_EVENT→Closeout; PROMOTION is a workstream, not
+  a stage). Applied and verified against the local database.
+- `Event` domain behavior: `startStage` (lenient — stages are places, not
+  locks), `markStageReady` (requires IN_PROGRESS), `completeStage` (requires
+  started), derived `currentStage()`, and one-way sync driving the legacy
+  phase columns + `status` (Concept completion keeps planning active;
+  Coordination completion closes it; Control start locks the graph).
+- `EventService.createEvent` auto-starts CONCEPT. New endpoints:
+  `PATCH /{eventId}/stages/{stage}/start|ready|complete` and
+  `GET /{eventId}/stages/{stage}/readiness`.
+- `StageReadinessService` delegates to the canonical `PlanReadinessEvaluator`
+  output via the dashboard snapshot: Concept = PLAN_FOUNDATION group (ready
+  when its blockers are complete), Coordination = full handover
+  (`canApprove`). Control/Culmination/Closeout report `evaluated=false`
+  (manual gates) until their engines exist.
+- `EventResponse`/`EventListResponse` now carry `stageStates` (additive;
+  `phaseStates` retained for the legacy frontend until Wave 2).
+- Unblocked `compileTestJava` for the first time in a month: fixed lost
+  imports where possible, then quarantined nine genuinely stale test files
+  (removed APIs) to `depricated/server/src/test/...`.
+
+**Verification:**
+- `compileJava --rerun-tasks`: passed.
+- `compileTestJava`: passed (was blocked since mid-June).
+- New `EventStageLifecycleTest` (8 domain tests): passed.
+- Flyway V91 applied; DB query confirmed columns and correct data mapping.
+- Full suite: 111 tests, 33 pre-existing failures unrelated to this change
+  (30 Spring-context: missing test-profile `EmailDeliveryPort` bean + H2
+  schema; 3 drifted unit tests) — recorded in known-issues.
+
+**Next**: Wave 2 — new app shell (sidebar lifecycle groups, stage stepper,
+5C routes reading `stageStates`, compatibility redirects, remove rails).
+
+## 2026-07-09 — 5C Lifecycle Restructure — Wave 0 (Source of Truth)
+
+**Status**: Complete
+
+- User directed a restructure of the entire application model around the 5C
+  lifecycle: Concept → Coordination → Control → Culmination → Closeout.
+  Explicitly discarded: capability-scoped primary nav (old ADR-013),
+  persistent-war-room Coordination (ADR-012), and the V64 concurrent-phase
+  model as UI direction.
+- Locked decisions: strict 5C UI labels; full-stack sequencing (backend
+  `EventStage`/`StageStatus` model before the new frontend shell); Control
+  launches minimal (Control Centre + Risks + Approvals).
+- Recorded ADR-014 in `.ai/memory/decisions.md`; marked old ADR-013 (product
+  strategy) and ADR-012 lifecycle portions superseded.
+- Authored the new canonical product doc
+  `docs/product/event-lifecycle-workspace.md` (5C IA, lifecycle state model,
+  home-stage/projection rule, noise discipline, terminology table, legacy
+  route convergence, Waves 1–5).
+- Quarantined the former strategy to
+  `depricated/docs/product/event-operating-workspace.md`.
+- Updated `CLAUDE.md`, `AGENTS.md`, and the canonical-goal pattern in
+  `.ai/memory/patterns.md` to point at the new doc and lifecycle.
+
+**Next**: Wave 1 — lifecycle backend (`EventStage`/`StageStatus` enums, new
+migration mapping V64 phase states onto stage states, stage-gate endpoints,
+generalized stage-readiness engine).
+
+## 2026-07-09 — 5C Lifecycle IA / UI Simplification Analysis
+
+**Status**: Analysis
+
+- Evaluating whether the 5 Cs should become Eventorch's event-planning-driven
+  navigation language.
+- Goal is a cleaner, less noisy planner UI with event terminology and fewer
+  duplicated surfaces.
+- Must reconcile the 5 Cs with the canonical event operating workspace instead
+  of creating five disconnected modules.
+
+**Direction:**
+- Treat the 5 Cs as lifecycle framing over shared capabilities, not separate
+  duplicated feature stacks.
+- Preserve existing planning intelligence and shared records: brief, Big Idea,
+  open items, workstreams, services, risks, dependencies, vendors, budget,
+  approvals, documents, people, and activity.
+- Reduce UI noise by consolidating lifecycle language, demoting shared
+  utilities, and making each page expose the next event-planning action.
+
+## 2026-07-09 — Overlay Background Layout Shift
+
+**Status**: Complete
+
+- Investigating recurring layout distortion when modals, dropdowns, popovers,
+  or selects open in the planner UI.
+- Focus is a global overlay primitive side effect, not a one-off page layout
+  patch.
+- Fix must stay in shared `@eventorch/ui` / established app primitives and
+  avoid raw styling values.
+
+**Outcome:**
+- Rebuilt shared `MultiSelect` on the non-modal `Popover` primitive instead of
+  misusing Radix `Select` for checkbox/multi-select behavior.
+- Changed shared `Dialog` and `Sheet` roots to default to non-modal Radix mode,
+  preventing Radix from locking/hiding the background page unless a caller
+  explicitly opts back in.
+- Removed the custom Big Idea modal's direct `document.body`,
+  `document.documentElement`, and sidebar overflow mutations.
+- Gave the Big Idea modal padded viewport spacing above and below while keeping
+  overflow scrolling inside the panel so it cannot extend below the screen.
+- Active app/UI source no longer contains direct body/html scroll-lock writes.
+
+**Verification:**
+- `pnpm --filter @eventorch/ui typecheck`: passed.
+- `pnpm --filter eventorch typecheck`: passed.
+- Targeted ESLint for changed UI overlay files: passed.
+- Targeted ESLint for `big-idea-section.tsx`: passed.
+- `git diff --check`: passed.
+
 ## 2026-07-09 — Backend Configuration Consolidation
 
 **Status**: Complete
