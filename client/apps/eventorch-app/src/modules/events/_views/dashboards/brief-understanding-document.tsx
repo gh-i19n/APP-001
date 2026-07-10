@@ -591,7 +591,7 @@ export function BriefUnderstandingReviewPanel({
           <FormProvider {...form}>
             <div className="mt-3">
               <MultiSelect
-                className="min-h-10 w-full bg-eo-card"
+                className="min-h-10 bg-eo-card"
                 name="recipients"
                 options={clientContacts.map((contact) => ({
                   value: contact.email,

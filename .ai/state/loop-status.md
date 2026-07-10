@@ -48,6 +48,13 @@
   gets a generic 400. Collaboration not-found lookups (notification, work
   item) now throw NoSuchElementException → 404 instead of
   IllegalArgumentException → 400. All three live-verified on 8081.
+- ✅ ADDED (2026-07-10, user-reported gap): workstream-lead assignment now
+  notifies the new lead and records activity. `updateWorkstream` in
+  `CorporatePlanGenerationService` detects a lead change and calls the
+  collaboration service: `WORKSTREAM_LEAD_ASSIGNED` activity entry +
+  "Workstream assigned to you" notification (skipped for roster-only
+  members with no user account; no duplicate on idempotent re-save).
+  Live-verified on 8081 with a seeded plan/workstream.
 - Test fixtures left in local DB: org "Verify Events Co", users
   verify.planner.a/b@test.local (password VerifyPass123!), event
   notification-verify-summit-2027.

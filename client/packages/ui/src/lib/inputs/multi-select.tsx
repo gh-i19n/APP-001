@@ -83,7 +83,7 @@ export function MultiSelect({
                     aria-label={triggerText}
                     aria-invalid={Boolean(error)}
                     className={cn(
-                      "min-w-0 justify-between bg-card text-left font-normal",
+                      "min-w-md justify-between bg-card text-left font-normal",
                       error && "border-destructive",
                       className,
                     )}
@@ -97,7 +97,7 @@ export function MultiSelect({
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
-                  className="max-h-80 w-80 max-w-sm overflow-y-auto p-1"
+                  className="max-h-80 w-full max-w-md overflow-y-auto p-1"
                 >
                   <div className="space-y-1">
                     {options.map((option) => {
