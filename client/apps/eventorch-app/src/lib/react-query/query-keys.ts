@@ -9,6 +9,8 @@ export const queryKeyRegistry = {
     plannerBlueprint: (identifier?: string) =>
       ["events", "planner-blueprint", identifier ?? "latest"] as const,
     graph: (identifier: string) => ["events", identifier, "graph"] as const,
+    stageReadiness: (identifier: string, stage: string) =>
+      ["events", identifier, "stage-readiness", stage] as const,
     criticalPath: (identifier: string) =>
       ["events", identifier, "critical-path"] as const,
     audit: (identifier: string) => ["events", identifier, "audit"] as const,

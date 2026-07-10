@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.intake.application.extraction.AudienceDerivationCalculator;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingVersionPort;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -33,6 +35,7 @@ public class BriefUnderstandingService {
     private final BriefUnderstandingPort understandingRepository;
     private final BriefUnderstandingVersionPort versionRepository;
     private final BriefUnderstandingAnswerMergeService answerMergeService;
+    private final AudienceDerivationCalculator audienceDerivationCalculator;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -238,6 +241,57 @@ public class BriefUnderstandingService {
         if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED
                 || understanding.getStatus() == BriefUnderstandingStatus.DRAFT) {
             understanding.setStatus(resolveStatusAfterEdit(understanding));
+        }
+
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    /**
+     * Recomputes the audience section's derived values (segment counts,
+     * onsite/online planning counts, total reach, expected attendance) after
+     * a planner edit, through the canonical derivation owned by
+     * {@link CorporateEventNormalization.Audience} via
+     * {@link AudienceDerivationCalculator}.
+     */
+    @Transactional
+    public BriefUnderstandingResponse reconcileAudienceDerivedFields(
+        UUID planId,
+        Set<String> editedFields
+    ) {
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Brief Understanding.", exception);
+        }
+
+        JsonNode audienceNode = root.get("audience");
+        if (audienceNode == null || !audienceNode.isObject()) {
+            return response(understanding);
+        }
+
+        CorporateEventNormalization.Audience audience;
+        try {
+            audience = objectMapper.treeToValue(
+                audienceNode,
+                CorporateEventNormalization.Audience.class
+            );
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the audience section.", exception);
+        }
+
+        CorporateEventNormalization.Audience reconciled =
+            audienceDerivationCalculator.reconcileAfterEdit(audience, editedFields);
+        ((ObjectNode) audienceNode).setAll(
+            (ObjectNode) objectMapper.valueToTree(reconciled)
+        );
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Brief Understanding.", exception);
         }
 
         return response(understandingRepository.saveUnderstanding(understanding));

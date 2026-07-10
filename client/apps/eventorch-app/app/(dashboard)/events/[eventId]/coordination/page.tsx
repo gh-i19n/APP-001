@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
-export default async function EventWarRoomPage({
+export default async function CoordinationStagePage({
   params,
 }: {
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/events/${eventId}/delivery/services`);
+  redirect(`/events/${eventId}/coordination/master-plan`);
 }

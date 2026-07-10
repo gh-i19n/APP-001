@@ -1,3 +1,5 @@
+import type { PlanningReadinessGroup } from "./corporate-planning";
+
 export type ServiceTiming = "PRE_EVENT" | "EVENT_DAY" | "HYBRID" | "POST_EVENT";
 
 export type EventStatus =
@@ -27,6 +29,40 @@ export interface EventPhaseStates {
 export interface ActivatePhasePayload {
   readonly eventId: string;
   readonly phase: EventPhase;
+}
+
+export type EventStage =
+  | "CONCEPT"
+  | "COORDINATION"
+  | "CONTROL"
+  | "CULMINATION"
+  | "CLOSEOUT";
+
+export type StageStatus =
+  | "NOT_STARTED"
+  | "IN_PROGRESS"
+  | "READY_FOR_GATE"
+  | "COMPLETE";
+
+export interface EventStageStates {
+  readonly concept: StageStatus;
+  readonly coordination: StageStatus;
+  readonly control: StageStatus;
+  readonly culmination: StageStatus;
+  readonly closeout: StageStatus;
+}
+
+export interface StageTransitionPayload {
+  readonly eventId: string;
+  readonly stage: EventStage;
+}
+
+export interface StageReadiness {
+  readonly stage: EventStage;
+  readonly status: StageStatus;
+  readonly evaluated: boolean;
+  readonly ready: boolean;
+  readonly groups: readonly PlanningReadinessGroup[];
 }
 
 export type EventType =
@@ -80,6 +116,7 @@ export interface EventBlueprint {
   readonly name: string;
   readonly status: EventStatus;
   readonly phaseStates: EventPhaseStates | null;
+  readonly stageStates: EventStageStates | null;
   readonly category: string;
   readonly dateRange: string;
   readonly venue: string;
@@ -121,6 +158,7 @@ export interface EventApiListItem {
   readonly eventType: EventType | null;
   readonly status: EventStatus | null;
   readonly phaseStates: EventPhaseStates | null;
+  readonly stageStates: EventStageStates | null;
   readonly startDate: string | null;
   readonly endDate: string | null;
   readonly attendeeCount: number | null;

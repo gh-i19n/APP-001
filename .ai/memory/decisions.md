@@ -11,9 +11,74 @@ Format:
 
 ---
 
+- **Title**: [ADR-014] The 5C event lifecycle is the application model
+- **Date**: 2026-07-09
+- **Status**: Accepted — supersedes ADR-013 (2026-06-14, "Event operating
+  workspace is the canonical product strategy") entirely and the remaining
+  lifecycle/navigation portions of ADR-012. ADR-013 (2026-06-13, "Backend
+  layer discipline") is a different decision that shares the number by
+  accident and remains fully in force.
+- **Context**: The user directed a restructure of the entire application model
+  (2026-07-09), explicitly discarding the capability-scoped primary
+  navigation, the persistent-war-room framing of Coordination, and the V64
+  concurrent per-phase activation model as distractions. A UI inventory found
+  the existing shell noisy for structural reasons: three entry points for the
+  same Service record, two permanent 391px rails duplicating nav concepts,
+  eight mixed-abstraction top-level items, dead legacy routes, and internal
+  jargon (UoB, Orchestration, Coordination Handover) leaking into planner
+  labels.
+- **Options Considered**:
+  1. Keep the capability-scoped nav and declutter within it — rejected by
+     explicit user direction.
+  2. Implement the full 5C proposal literally (~67 leaf views across five
+     stage trees) — rejected; it reproduces the noise with new labels and has
+     no home for promotion/marketing.
+  3. Adopt the 5C lifecycle as the application model — domain structure,
+     state machine, navigation, and progress framework — with a hard noise
+     discipline and a one-home-stage-plus-projections rule for every business
+     capability. **Accepted.**
+- **Decision**:
+  - Lifecycle: `EventStage` = CONCEPT → COORDINATION → CONTROL → CULMINATION
+    → CLOSEOUT, each with its own `StageStatus` (NOT_STARTED · IN_PROGRESS ·
+    READY_FOR_GATE · COMPLETE) and an explicit exit gate. `currentStage` is
+    derived. Stages are places, not locks — always navigable.
+  - UI labels are the strict 5 Cs (user decision 2026-07-09).
+  - Sequencing is full-stack: the backend stage model (new migration mapping
+    V64 phase states onto stage states, gate endpoints, generalized
+    stage-readiness engine) lands before the new frontend shell. No adapter
+    over the old phase columns.
+  - Control launches minimal: Control Centre (exceptions) + Risks (relocated)
+    + Approvals (generalized); Budget Control and Change Requests follow.
+  - Capabilities keep one home stage with projections elsewhere; one service
+    surface (`/events/:eventId/services/:serviceId`); navigation shows only
+    built views with at most six sub-items per stage; cross-cutting
+    capabilities (WorkItem, notifications, comments, activity, permissions)
+    are built once and consumed by every stage.
+  - Canonical doc: `docs/product/event-lifecycle-workspace.md`. The former
+    strategy is quarantined at
+    `depricated/docs/product/event-operating-workspace.md`.
+  - Promotion is not a stage: marketing/comms build-up is a Coordination
+    workstream; event-day guest operations live in Culmination.
+- **Consequences**:
+  - Pros: navigation mirrors the planner's mental model and doubles as the
+    progress framework; every view gets one unambiguous home; Culmination and
+    Closeout become named build targets instead of an overloaded "Delivery";
+    the projection rule prevents five disconnected mini-apps.
+  - Cons: the V64 phase columns and activate/complete endpoints become legacy
+    (immutable but superseded); the Plan/Delivery shell, its navigation
+    constants, both persistent rails, and the phase-chip UI must be
+    quarantined; product-doc-derived tests and links need updating.
+  - Risks: Control ships thin and must not be padded with placeholder pages;
+    the sequential stage display must not regress real overlapping work —
+    stage statuses gate nothing, they only report.
+  - The tool-ownership and capability-layer backend model (agreed 2026-06-13)
+    and ADR-013 backend layer discipline are unaffected.
+
+---
+
 - **Title**: [ADR-013] Event operating workspace is the canonical product strategy
 - **Date**: 2026-06-14
-- **Status**: Accepted — supersedes ADR-012 where it conflicts
+- **Status**: Superseded by ADR-014 (2026-07-09) — the 5C lifecycle replaces the capability-scoped navigation and operating-loop strategy
 - **Context**: The application has strong planning intelligence but its views,
   tools, team records, token review pages, and lifecycle surfaces do not form a
   continuous collaboration and delivery loop. Prior strategy overemphasized
@@ -48,7 +113,7 @@ Format:
 
 - **Title**: [ADR-012] Event lifecycle, plugin architecture, and team dimension
 - **Date**: 2026-06-09
-- **Status**: Superseded by ADR-013 where it conflicts
+- **Status**: Superseded — lifecycle and war-room portions by ADR-014 (2026-07-09), other portions by ADR-013 (2026-06-14) where they conflicted; the team-perspective model carries forward under ADR-014
 - **Context**: ADR-007 modelled COORDINATION as the third sequential lifecycle phase (PLANNING → COORDINATION → EXECUTION) with a 5-slice migration to split service status enums. Three deeper gaps emerged from lifecycle modelling against Cvent and real-world event planning workflows:
   1. **Lifecycle gap** — COORDINATION as a sequential gate forced planners through a commitment phase before execution, which is not how teams work. The vendor relationship flows naturally from the service workspace tool (proposal sent) through the vendor portal (vendor responds) — no lifecycle gate is needed or correct.
   2. **Tool architecture gap** — no formal model existed for how business plugins are scoped and resolved. Tools were implicitly tied to views with no registry contract, no phase dimension, and no scope hierarchy.

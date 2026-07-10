@@ -1,5 +1,10 @@
-import { PlanStrategyView } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function PlanStrategyPage() {
-  return <PlanStrategyView />;
+export default async function LegacyPlanStrategyPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/concept/big-idea`);
 }

@@ -1133,8 +1133,7 @@ export function BigIdeaSection() {
           </div>
           {!understandingConfirmed ? (
             <p className="text-xs text-ink-4 mt-3 m-0">
-              Confirm the Understanding of the Brief before generating the Big
-              Idea.
+              Confirm the Brief Understanding before generating the Big Idea.
             </p>
           ) : null}
           {error ? (
@@ -1382,7 +1381,7 @@ export function BigIdeaSidebarCard() {
             </Button>
             {!understandingConfirmed ? (
               <p className="text-xs text-inverse-muted mt-2 m-0">
-                Confirm the Understanding of the Brief first.
+                Confirm the Brief Understanding first.
               </p>
             ) : null}
             {error ? (

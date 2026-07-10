@@ -11,13 +11,18 @@
    documentation task.
 
 2. **Canonical product goal.** The only major product strategy is
-   `docs/product/event-operating-workspace.md`. All implementation must move
-   Eventorch toward the event operating loop defined there:
+   `docs/product/event-lifecycle-workspace.md` (the 5C model, ADR-014). All
+   implementation must move Eventorch through the event lifecycle defined
+   there:
 
    ```
-   Brief → Plan → Decisions → Assigned Work → Vendor Delivery
-   → Live Execution → Financial Closeout → Learning
+   Concept → Coordination → Control → Culmination → Closeout
    ```
+
+   The 5 Cs describe where the event is in its lifecycle; business
+   capabilities (workstreams, services, vendors, budget, risks, approvals)
+   live beneath the stages, each with one home stage and stage-specific
+   projections — one domain model, never five disconnected implementations.
 
 3. **Preserve and connect the planning intelligence.** Understanding of the
    Brief, Big Idea, clarification questions, workstreams, services, risks,

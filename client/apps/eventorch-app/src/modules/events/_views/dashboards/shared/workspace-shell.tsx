@@ -24,6 +24,7 @@ interface WorkspaceShellProps {
   readonly eventId: string;
   readonly eventName: string;
   readonly workstream: PlanningWorkstreamNode | null;
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -32,6 +33,7 @@ export function WorkspaceShell({
   eventId,
   eventName,
   workstream,
+  actions,
   children,
 }: WorkspaceShellProps) {
   const { data: session } = useSession();
@@ -39,7 +41,7 @@ export function WorkspaceShell({
 
   const owner = session?.user?.employee?.fullName ?? "Planner";
   const userEmail = session?.user?.employee?.email;
-  const servicesHref = `/events/${eventId}/delivery/services`;
+  const servicesHref = `/events/${eventId}/coordination/services`;
 
   return (
     <>
@@ -121,13 +123,16 @@ export function WorkspaceShell({
             <span className="text-ink-4">{service.progressPercent}% ready</span>
           </>
         )}
-        <Link
-          href={servicesHref}
-          className="ml-auto flex items-center gap-1 text-ink-4 hover:text-ink transition-colors flex-shrink-0"
-        >
-          <Icon name="ArrowLeft" size={12} />
-          Back to services
-        </Link>
+        <span className="ml-auto flex items-center gap-3">
+          {actions}
+          <Link
+            href={servicesHref}
+            className="flex items-center gap-1 text-ink-4 hover:text-ink transition-colors flex-shrink-0"
+          >
+            <Icon name="ArrowLeft" size={12} />
+            Back to services
+          </Link>
+        </span>
       </div>
 
       <main className="min-h-screen bg-paper">

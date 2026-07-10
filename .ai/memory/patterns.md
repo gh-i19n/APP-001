@@ -7,8 +7,8 @@ Flag any deviation to the Architect.
 
 - **Pattern**: Canonical product goal and quarantine boundary.
   **Applies To**: All product planning, implementation, review, refactor, testing, and documentation.
-  **Rule**: Read `CLAUDE.md` first and implement toward `docs/product/event-operating-workspace.md`. Never use anything under `depricated/` as implementation input. Preserve obsolete or conflicting active material by moving it to `depricated/` after dependency verification; never move or edit applied Flyway migrations.
-  **Date**: 2026-06-14
+  **Rule**: Read `CLAUDE.md` first and implement toward `docs/product/event-lifecycle-workspace.md` (the 5C model, ADR-014). Never use anything under `depricated/` as implementation input. Preserve obsolete or conflicting active material by moving it to `depricated/` after dependency verification; never move or edit applied Flyway migrations.
+  **Date**: 2026-07-09 (doc pointer updated for ADR-014; originally 2026-06-14)
 
 - **Pattern**: Fullstack stack is strictly Java Spring Boot backend plus React/Next.js frontend.
   **Applies To**: All blackbox fullstack/frontend/backend loops.

@@ -122,6 +122,7 @@ export function buildPlannerBlueprint(
     name: isPresent(event.name) ? event.name : eventBlueprint.name,
     status: event.status ?? eventBlueprint.status,
     phaseStates: event.phaseStates ?? null,
+    stageStates: event.stageStates ?? null,
     category: eventType ? eventTypeLabels[eventType] : eventBlueprint.category,
     dateRange: dateRange ?? eventBlueprint.dateRange,
     venue: isPresent(venue) ? venue : eventBlueprint.venue,

@@ -19,7 +19,7 @@ export function ServiceVendorDeliveryPanel({
   const latestAssignment = workspace.assignments[0] ?? null;
   const latestInvitation = workspace.invitations[0] ?? null;
   const latestProposals = workspace.proposals.slice(0, 3);
-  const rfpHref = `/events/${eventId}/delivery/vendors?serviceId=${workspace.serviceId}`;
+  const rfpHref = `/events/${eventId}/coordination/vendors?serviceId=${workspace.serviceId}`;
 
   return (
     <section className="rounded-xl border border-rule bg-eo-card p-5">

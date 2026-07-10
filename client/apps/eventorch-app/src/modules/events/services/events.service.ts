@@ -7,9 +7,12 @@ import type {
   EventApiDetail,
   EventApiListItem,
   EventBlueprint,
+  EventStage,
   EventStatus,
   OrganizationMember,
   PaginatedResponse,
+  StageReadiness,
+  StageTransitionPayload,
   UpdateEventPayload,
 } from "../types/orchestration";
 import type {
@@ -175,6 +178,52 @@ export class EventsService {
       {},
     );
     return unwrapApiResponse(response?.data, "Unable to complete phase.");
+  }
+
+  async startStage({
+    eventId,
+    stage,
+  }: StageTransitionPayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/stages/${stage}/start`,
+      {},
+    );
+    return unwrapApiResponse(response?.data, "Unable to start the stage.");
+  }
+
+  async markStageReady({
+    eventId,
+    stage,
+  }: StageTransitionPayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/stages/${stage}/ready`,
+      {},
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to mark the stage ready for its gate.",
+    );
+  }
+
+  async completeStage({
+    eventId,
+    stage,
+  }: StageTransitionPayload): Promise<EventApiDetail> {
+    const response = await this.http.patch<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/stages/${stage}/complete`,
+      {},
+    );
+    return unwrapApiResponse(response?.data, "Unable to complete the stage.");
+  }
+
+  async getStageReadiness(
+    eventId: string,
+    stage: EventStage,
+  ): Promise<StageReadiness> {
+    const response = await this.http.get<ApiResponse<StageReadiness>>(
+      `/api/v1/events/${eventId}/stages/${stage}/readiness`,
+    );
+    return unwrapApiResponse(response?.data, "Unable to load stage readiness.");
   }
 
   async listTeamMembers(eventId: string): Promise<EventTeamMemberResponse[]> {

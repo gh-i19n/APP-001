@@ -1245,14 +1245,20 @@ export function PlanningGraph({
   if (snapshotQuery.isError || !snapshot) {
     return (
       <ErrorPanel
-        fallbackHref={emptyHref ?? `/events/${eventId}/plan/dependencies`}
+        fallbackHref={
+          emptyHref ??
+          `/events/${eventId}/coordination/master-plan?view=dependencies`
+        }
       />
     );
   }
   if (snapshot.serviceGraph.nodes.length === 0) {
     return (
       <EmptyPanel
-        fallbackHref={emptyHref ?? `/events/${eventId}/plan/dependencies`}
+        fallbackHref={
+          emptyHref ??
+          `/events/${eventId}/coordination/master-plan?view=dependencies`
+        }
       />
     );
   }

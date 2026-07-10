@@ -4,7 +4,6 @@ import { AuthService } from "@/modules/auth";
 import { EventsService } from "@/modules/events/services/events.service";
 import { CorporateEventPlanService } from "@/modules/events/services/corporate-event-plan.service";
 import { ProvidersService } from "@/modules/events/services/providers.service";
-import { ToolsService } from "@/modules/events/services/tools.service";
 import { BudgetService } from "@/modules/events/services/budget.service";
 import { ProposalService } from "@/modules/events/services/proposal.service";
 import { ApprovalService } from "@/modules/events/services/approval.service";
@@ -17,7 +16,6 @@ const dependencies = {
   EVENTS_SERVICE: Symbol("EventsService"),
   PROVIDERS_SERVICE: Symbol("ProvidersService"),
   CORPORATE_EVENT_PLAN_SERVICE: Symbol("CorporateEventPlanService"),
-  TOOLS_SERVICE: Symbol("ToolsService"),
   BUDGET_SERVICE: Symbol("BudgetService"),
   PROPOSAL_SERVICE: Symbol("ProposalService"),
   APPROVAL_SERVICE: Symbol("ApprovalService"),
@@ -30,7 +28,6 @@ const authService = new AuthService(httpAdapter);
 const eventsService = new EventsService(httpAdapter);
 const providersService = new ProvidersService(httpAdapter);
 const corporateEventPlanService = new CorporateEventPlanService(httpAdapter);
-const toolsService = new ToolsService(httpAdapter);
 const budgetService = new BudgetService(httpAdapter);
 const proposalService = new ProposalService(httpAdapter);
 const approvalService = new ApprovalService(httpAdapter);
@@ -59,7 +56,6 @@ container.add(
   dependencies.CORPORATE_EVENT_PLAN_SERVICE,
   corporateEventPlanService,
 );
-container.add(dependencies.TOOLS_SERVICE, toolsService);
 container.add(dependencies.BUDGET_SERVICE, budgetService);
 container.add(dependencies.PROPOSAL_SERVICE, proposalService);
 container.add(dependencies.APPROVAL_SERVICE, approvalService);

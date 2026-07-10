@@ -6,5 +6,5 @@ export default async function PlanningGraphPage({
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/events/${eventId}/plan/dependencies/fullscreen`);
+  redirect(`/events/${eventId}/coordination/master-plan/fullscreen`);
 }

@@ -9,6 +9,8 @@ import type {
   ActivatePhasePayload,
   ChangeEventStatusPayload,
   CreateEventPayload,
+  EventStage,
+  StageTransitionPayload,
   UpdateEventPayload,
 } from "../types/orchestration";
 import type {
@@ -91,6 +93,51 @@ export function useOrganizationMembers() {
     queryKeyRegistry.organizations.users("current"),
     (service) => service.getOrganizationMembers(),
     { staleTime: 60_000 },
+  );
+}
+
+export function useStageReadiness(eventId?: string, stage?: EventStage) {
+  return useServiceQuery(
+    queryKeyRegistry.events.stageReadiness(eventId ?? "none", stage ?? "none"),
+    (service) => service.getStageReadiness(eventId ?? "", stage ?? "CONCEPT"),
+    {
+      enabled: Boolean(eventId && stage),
+      staleTime: 30_000,
+      retry: false,
+    },
+  );
+}
+
+const stageQueriesToRefresh = (
+  _data: unknown,
+  payload: StageTransitionPayload,
+) => [
+  queryKeyRegistry.events.all,
+  queryKeyRegistry.events.plannerBlueprint(),
+  queryKeyRegistry.events.stageReadiness(payload.eventId, payload.stage),
+  queryKeyRegistry.corporate.all,
+];
+
+export function useStartStageMutation() {
+  return useServiceMutation(
+    (service, payload: StageTransitionPayload) => service.startStage(payload),
+    { invalidateQueries: stageQueriesToRefresh },
+  );
+}
+
+export function useMarkStageReadyMutation() {
+  return useServiceMutation(
+    (service, payload: StageTransitionPayload) =>
+      service.markStageReady(payload),
+    { invalidateQueries: stageQueriesToRefresh },
+  );
+}
+
+export function useCompleteStageMutation() {
+  return useServiceMutation(
+    (service, payload: StageTransitionPayload) =>
+      service.completeStage(payload),
+    { invalidateQueries: stageQueriesToRefresh },
   );
 }
 

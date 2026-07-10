@@ -1,5 +1,135 @@
 # Current Loop Status
 
+**Current Loop**: 5C lifecycle restructure — Wave 3 (Concept and Coordination)
+**Feature**: Home-stage view relocation, single service surface, Overview readiness card, terminology sweep, old-shell quarantine
+**Status**: Complete
+**Started**: 2026-07-10
+
+- [x] Relocate stage-owned views into stage directories with canonical names:
+      BriefView (concept), ServicesView / VendorsView / BudgetView
+      (coordination), RisksView (control), DocumentsView (shared)
+- [x] Single service surface: rows and deep links (?service=) open
+      `/events/:id/services/:serviceId` directly; the parallel ServiceModal
+      detail/edit surface removed; editing moved into the workspace via a new
+      `ServiceEditDialog` and a WorkspaceShell `actions` slot
+- [x] Overview gate-readiness card (`OverviewLifecycleCard`) projecting the
+      derived current stage, Concept Approval status, and the canonical
+      Coordination Readiness evaluation (no parallel formulas)
+- [x] Brief facets verified merged as Brief Understanding document sections;
+      planner-facing terminology swept: "Understanding of the Brief"/UoB →
+      "Brief Understanding", "Planning & Orchestration" → "Planning",
+      Files → Documents copy, Overview cards renamed Concept/Coordination
+- [x] Quarantined the old shell closure: WorkspaceView, CapabilityView,
+      ToolCard, use-tools, tool-routes, capability-slug, ToolsService (+DI
+      deregistration), types/tools
+- [x] Verify: both typechecks, lint, full vitest (8 documented pre-existing
+      failures only), production build, prod-server page smoke test
+
+**Verification Notes:**
+- `pnpm --filter eventorch typecheck` and `--filter @eventorch/ui typecheck` pass.
+- Production build compiles all canonical routes; `next start` smoke test:
+  every canonical page serves and legacy `/workspace` stubs still redirect.
+- Chrome DevTools browser verification remains unavailable in this
+  environment — connector not installed.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 2 (new app shell)
+**Feature**: Sidebar lifecycle groups, header stage stepper, 5C routes, legacy redirects, rail removal
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Add `EventStage`/`StageStatus`/`EventStageStates` frontend types and
+      thread `stageStates` through blueprint mapper, service, and shell data
+- [x] Add stage endpoint service methods + hooks (start/ready/complete,
+      readiness query) with query invalidation
+- [x] Rewrite `event-navigation.ts` around the 5C IA (workspace, lifecycle,
+      shared groups; ≤6 sections per stage; canonical labels)
+- [x] Add reusable `StageStepper` to `@eventorch/ui`
+- [x] Rebuild `DesignShell` on the `@eventorch/ui` sidebar primitives with a
+      new `EventSidebar`; both persistent rails removed from the shell
+- [x] 5C route skeleton: concept/{brief,big-idea,open-questions,approval},
+      coordination/{master-plan(+fullscreen),services,vendors,budget,readiness},
+      control/risks, culmination/run-of-show, documents
+- [x] Reusable `StageGateView` (Concept Approval + Coordination Readiness)
+      reading the Wave 1 stage readiness endpoint and gate transitions
+- [x] Compatibility redirects from every former route (plan/*, delivery/*,
+      budget, files, coordination, planning/*, workspace tools)
+- [x] Quarantine superseded views/rails to `depricated/`
+- [x] Verify: typechecks, lint, focused tests (12), full suite (8 pre-existing
+      failures only), production build, live redirect smoke test
+
+**Verification Notes:**
+- `pnpm --filter @eventorch/ui typecheck` and `--filter eventorch typecheck` pass.
+- Production build compiles with the full 5C route tree.
+- `next start` smoke test confirmed every legacy route resolves to its
+  canonical destination per the convergence table (including
+  `?view=dependencies` and preserved `serviceId` query).
+- Browser (Chrome DevTools) visual verification remains unavailable in this
+  environment — connector not installed.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 1 (lifecycle backend)
+**Feature**: EventStage/StageStatus model, V91 migration, stage endpoints, stage readiness
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Add `EventStage` and `StageStatus` enums
+- [x] Add `V91__event_stage_states.sql` with V64 phase-state data mapping
+- [x] Add stage fields + start/ready/complete/currentStage behavior to `Event`
+      with one-way legacy phase/status sync
+- [x] Auto-start CONCEPT on event creation
+- [x] Add stage endpoints and `stageStates` to event DTOs
+- [x] Add `StageReadinessService` delegating to canonical readiness engine
+- [x] Add focused `EventStageLifecycleTest` (8 tests, passing)
+- [x] Unblock `compileTestJava` (fix lost imports; quarantine 9 stale tests)
+- [x] Verify compile, focused test, Flyway apply, and DB data mapping
+
+**Verification Notes:**
+- `compileJava` and `compileTestJava` pass; focused stage test passes.
+- V91 applied against local Postgres; columns and mapping verified by direct
+  DB query (planning ACTIVE → concept+coordination IN_PROGRESS).
+- 33 remaining full-suite failures are pre-existing and documented in
+  known-issues (test-profile `EmailDeliveryPort` bean missing, H2 schema
+  missing, 3 drifted unit tests). None touch stage/readiness code.
+- The IDE-launched backend instance on port 8080 predates these classes and
+  should be restarted to serve the new stage endpoints.
+
+---
+
+**Current Loop**: 5C lifecycle restructure — Wave 0 (source of truth)
+**Feature**: Application model restructure around the 5C event lifecycle
+**Status**: Complete
+**Started**: 2026-07-09
+
+- [x] Record ADR-014 (5C lifecycle is the application model) and supersede old
+      ADR-013 / ADR-012 lifecycle portions
+- [x] Author canonical `docs/product/event-lifecycle-workspace.md`
+- [x] Quarantine former strategy to
+      `depricated/docs/product/event-operating-workspace.md` via `git mv`
+- [x] Update `CLAUDE.md` and `AGENTS.md` canonical-goal rule to the 5C model
+- [x] Update the canonical-goal pattern in `.ai/memory/patterns.md`
+- [x] Update `.ai/state/` records
+
+**Outcome:**
+- The 5C lifecycle (Concept → Coordination → Control → Culmination → Closeout)
+  is now the recorded application model: domain structure, state model,
+  navigation, and progress framework.
+- Locked: strict 5C UI labels; full-stack sequencing (backend stage model
+  first); minimal Control launch (Control Centre + Risks + Approvals).
+- Next wave: lifecycle backend (`EventStage`/`StageStatus`, new migration
+  mapping V64 phase states, stage-gate endpoints, generalized stage-readiness
+  engine).
+
+**Verification Notes:**
+- No runtime code changed in Wave 0; documentation, ADR, and state only.
+- `grep` confirmed no active (non-`depricated/`) references to the old doc
+  path remain except historical state entries, which record past work and are
+  intentionally unchanged.
+
+---
+
 **Current Loop**: Overlay background layout shift
 **Feature**: Shared overlay primitives
 **Status**: Complete

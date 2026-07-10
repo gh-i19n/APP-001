@@ -6,5 +6,5 @@ export default async function BlueprintServicesPage({
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/events/${eventId}/plan/services`);
+  redirect(`/events/${eventId}/coordination/services`);
 }

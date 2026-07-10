@@ -133,8 +133,18 @@ export function useUpdateUobSection(planId?: string) {
       }: { sectionKey: string; fields: Record<string, unknown> },
     ) => service.patchUobSection(planId!, sectionKey, fields),
     {
+      // A section edit can re-project onto the canonical Event and raise
+      // conflict questions, so the event surfaces must refetch too.
       invalidateQueries: () =>
-        planId ? [queryKeyRegistry.corporate.briefUnderstanding(planId)] : [],
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+          queryKeyRegistry.corporate.all,
+          queryKeyRegistry.events.all,
+          queryKeyRegistry.events.plannerBlueprint(),
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }

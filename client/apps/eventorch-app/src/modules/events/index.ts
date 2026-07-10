@@ -3,39 +3,32 @@ export { EventListView } from "./_views/catalog/event-list";
 export { HomePageView } from "./_views/catalog/home-page";
 export { CreateEventFormView } from "./_views/catalog/create-event-form";
 
-/* Planning views */
-export { GraphView } from "./_views/planning/graph-view";
-export {
-  PlanOpenItemsView,
-  PlanStrategyView,
-} from "./_views/navigation/plan-section-views";
-export { EventOverviewView } from "./_views/navigation/event-overview-view";
-export { EventFilesView } from "./_views/navigation/event-files-view";
-export {
-  DeliveryRunOfShowView,
-  DeliveryScheduleView,
-} from "./_views/navigation/delivery-section-views";
+/* Concept stage views */
+export { BriefView } from "./_views/concept/brief-view";
+export { BigIdeaView } from "./_views/concept/big-idea-view";
+export { OpenQuestionsView } from "./_views/concept/open-questions-view";
+export { ConceptApprovalView } from "./_views/concept/concept-approval-view";
 
-/* Lifecycle dashboards */
-export {
-  EventorchDependenciesDashboard,
-  EventorchPlanDashboard,
-  EventorchRisksDashboard,
-  EventorchServicesDashboard,
-} from "./_views/dashboards";
+/* Coordination stage views */
+export { MasterPlanView } from "./_views/coordination/master-plan-view";
+export { ServicesView } from "./_views/coordination/services-view";
+export { VendorsView } from "./_views/coordination/rfp-builder/vendors-view";
+export { BudgetView } from "./_views/coordination/budget-builder/budget-view";
+export { CoordinationReadinessView } from "./_views/coordination/readiness-view";
+
+/* Control stage views */
+export { RisksView } from "./_views/control/risks-view";
+
+/* Culmination stage views */
+export { RunOfShowView } from "./_views/culmination/run-of-show-view";
+
+/* Graph and shared event views */
+export { GraphView } from "./_views/planning/graph-view";
+export { EventOverviewView } from "./_views/navigation/event-overview-view";
+export { DocumentsView } from "./_views/shared/documents-view";
 
 /* Team & clients view */
 export { EventTeamAndClientsView } from "./_views/dashboards/team-clients-view";
-
-/* Workspace tool grid + capability sub-pages */
-export { WorkspaceView } from "./_views/workspace/workspace-view";
-export { CapabilityView } from "./_views/workspace/capability-view";
-
-/* Budget Builder tool */
-export { BudgetBuilderView } from "./_views/workspace/budget-builder/budget-builder-view";
-
-/* RFP Builder tool */
-export { RfpBuilderView } from "./_views/workspace/rfp-builder/rfp-builder-view";
 
 /* Collaborators view */
 export { CollaboratorsView } from "./_views/collaborators/collaborators-view";

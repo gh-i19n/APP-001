@@ -6,5 +6,5 @@ export default async function PlanningRisksPage({
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/events/${eventId}/plan/risks`);
+  redirect(`/events/${eventId}/control/risks`);
 }

@@ -1,0 +1,235 @@
+"use client";
+
+import { Badge } from "@eventorch/ui/components/badge";
+import { Button } from "@eventorch/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import {
+  useCompleteStageMutation,
+  useMarkStageReadyMutation,
+  usePlannerEventBlueprint,
+  useStageReadiness,
+  useStartStageMutation,
+} from "../../hooks/use-planner-event";
+import {
+  eventStageNavigation,
+  resolveStageStates,
+  stageStatusFor,
+  type EventStageSlug,
+} from "../../lib/event-navigation";
+import type { StageStatus } from "../../types/orchestration";
+import { DesignShell } from "../dashboards/shared/design-shell";
+
+interface StageGateViewProperties {
+  readonly stage: EventStageSlug;
+  readonly title: string;
+  readonly description: string;
+  readonly gateOwner: string;
+}
+
+const statusLabels: Record<StageStatus, string> = {
+  NOT_STARTED: "Not started",
+  IN_PROGRESS: "In progress",
+  READY_FOR_GATE: "Ready for gate",
+  COMPLETE: "Complete",
+};
+
+const statusBadgeClasses: Record<StageStatus, string> = {
+  NOT_STARTED: "border-rule bg-eo-card text-ink-5",
+  IN_PROGRESS: "border-accent/30 bg-accent-tint text-accent",
+  READY_FOR_GATE: "border-accent bg-accent text-paper",
+  COMPLETE: "border-ink bg-ink text-paper",
+};
+
+/**
+ * Generic lifecycle stage gate: shows the stage status, the canonical
+ * readiness evaluation when the stage has an engine, and the gate actions
+ * backed by the stage lifecycle endpoints.
+ */
+export function StageGateView({
+  stage,
+  title,
+  description,
+  gateOwner,
+}: StageGateViewProperties) {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const stageNavigation = eventStageNavigation(stage);
+  const blueprint = usePlannerEventBlueprint(eventId);
+  const readiness = useStageReadiness(eventId, stageNavigation.stage);
+  const startStage = useStartStageMutation();
+  const markReady = useMarkStageReadyMutation();
+  const completeStage = useCompleteStageMutation();
+  const [gateError, setGateError] = useState<string | null>(null);
+
+  const stageStates = resolveStageStates(
+    blueprint.data?.stageStates ?? null,
+    blueprint.data?.status ?? null,
+  );
+  const status = readiness.data?.status ?? stageStatusFor(stageStates, stage);
+  const evaluated = readiness.data?.evaluated ?? false;
+  const ready = readiness.data?.ready ?? false;
+  const groups = readiness.data?.groups ?? [];
+  const isMutating =
+    startStage.isPending || markReady.isPending || completeStage.isPending;
+
+  const runTransition = (
+    mutation: typeof startStage | typeof markReady | typeof completeStage,
+    failureMessage: string,
+  ) => {
+    if (!eventId) return;
+    setGateError(null);
+    mutation.mutate(
+      { eventId, stage: stageNavigation.stage },
+      {
+        onError: (error) =>
+          setGateError(getApiErrorMessage(error, failureMessage)),
+      },
+    );
+  };
+
+  return (
+    <DesignShell active={stage}>
+      <section className="mx-auto w-full max-w-4xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
+        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+          {stageNavigation.label}
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h1 className="m-0 font-serif text-3xl font-semibold text-ink">
+            {title}
+          </h1>
+          <Badge className={statusBadgeClasses[status]} variant="outline">
+            {statusLabels[status]}
+          </Badge>
+        </div>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
+          {description}
+        </p>
+        <p className="mt-1 text-xs text-ink-5">Gate owner: {gateOwner}</p>
+
+        {gateError ? (
+          <p className="mt-4 text-sm text-danger">{gateError}</p>
+        ) : null}
+
+        <div className="mt-6 flex flex-wrap gap-2">
+          {status === "NOT_STARTED" ? (
+            <Button
+              disabled={!eventId || isMutating}
+              onClick={() =>
+                runTransition(startStage, "Unable to start the stage.")
+              }
+              size="sm"
+            >
+              Start {stageNavigation.label}
+            </Button>
+          ) : null}
+          {status === "IN_PROGRESS" ? (
+            <Button
+              disabled={!eventId || isMutating || (evaluated && !ready)}
+              onClick={() =>
+                runTransition(
+                  markReady,
+                  "Unable to mark the stage ready for its gate.",
+                )
+              }
+              size="sm"
+              variant="outline"
+            >
+              Mark ready for gate
+            </Button>
+          ) : null}
+          {status === "IN_PROGRESS" || status === "READY_FOR_GATE" ? (
+            <Button
+              disabled={!eventId || isMutating || (evaluated && !ready)}
+              onClick={() =>
+                runTransition(completeStage, "Unable to complete the stage.")
+              }
+              size="sm"
+            >
+              Complete {stageNavigation.label}
+            </Button>
+          ) : null}
+          {status === "COMPLETE" ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-ink-3">
+              <Icon className="text-accent" name="CheckCircle2" size={15} />
+              This stage has passed its gate.
+            </span>
+          ) : null}
+        </div>
+
+        <div className="mt-8">
+          {readiness.isLoading ? (
+            <Skeleton className="h-40 w-full rounded-lg" />
+          ) : evaluated ? (
+            <div className="space-y-4">
+              {groups.map((group) => (
+                <Card
+                  className="border border-rule bg-eo-card"
+                  key={group.code}
+                >
+                  <CardHeader>
+                    <CardTitle className="text-sm font-semibold text-ink">
+                      {group.label}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="m-0 list-none space-y-2 p-0">
+                      {group.checks.map((check) => (
+                        <li className="flex items-start gap-2" key={check.code}>
+                          <Icon
+                            className={
+                              check.complete ? "text-accent" : "text-ink-5"
+                            }
+                            name={check.complete ? "CheckCircle2" : "Circle"}
+                            size={15}
+                          />
+                          <span className="min-w-0">
+                            <span className="block text-sm text-ink">
+                              {check.label}
+                              {check.severity === "BLOCKER" &&
+                              !check.complete ? (
+                                <span className="ml-2 text-xs font-medium uppercase tracking-wider text-danger">
+                                  Blocker
+                                </span>
+                              ) : null}
+                            </span>
+                            {check.detail ? (
+                              <span className="block text-xs text-ink-4">
+                                {check.detail}
+                              </span>
+                            ) : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card className="border border-rule bg-eo-card">
+              <CardContent className="flex items-start gap-3 pt-6">
+                <Icon className="mt-0.5 text-ink-5" name="Info" size={16} />
+                <p className="m-0 text-sm leading-relaxed text-ink-4">
+                  This gate is reviewed manually — no readiness engine evaluates
+                  it yet. Confirm the stage outcomes with the gate owner, then
+                  complete the stage.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </section>
+    </DesignShell>
+  );
+}
