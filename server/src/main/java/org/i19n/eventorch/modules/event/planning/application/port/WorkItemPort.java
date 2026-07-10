@@ -28,5 +28,11 @@ public interface WorkItemPort {
         UUID reportedBy
     );
 
+    List<WorkItem> findByOrganizationIdAndEventIdAndContextType(
+        UUID organizationId,
+        UUID eventId,
+        String contextType
+    );
+
     WorkItem saveWorkItem(WorkItem workItem);
 }

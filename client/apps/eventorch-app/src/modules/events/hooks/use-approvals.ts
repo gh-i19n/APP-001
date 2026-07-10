@@ -9,9 +9,31 @@ import type {
   SendApprovalPayload,
 } from "../types/approval";
 
-const { useServiceMutation } = createServiceHooks<ApprovalService>(
-  dependencies.APPROVAL_SERVICE,
-);
+const { useServiceQuery, useServiceMutation } =
+  createServiceHooks<ApprovalService>(dependencies.APPROVAL_SERVICE);
+
+export function useApprovals(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.approvals(eventId ?? "none"),
+    (service) => service.list(eventId!),
+    { enabled: Boolean(eventId) },
+  );
+}
+
+export function useWithdrawApprovalMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, approvalId: string) => service.withdraw(eventId!, approvalId),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.approvals(eventId),
+              queryKeyRegistry.planning.controlCentre(eventId),
+            ]
+          : [],
+    },
+  );
+}
 
 export function useCreateApprovalMutation(eventId?: string) {
   return useServiceMutation(

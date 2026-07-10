@@ -1,5 +1,62 @@
 # Current Feature Context
 
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 4 (Control v1)
+
+**Status**: Complete
+
+- **Exceptions engine**: new canonical subsystem
+  `application/extraction/ControlExceptionEvaluator` (stateless @Component,
+  pre-loaded aggregates only). Detects: overdue/blocked service tasks,
+  overdue/blocked ad-hoc work items (priority drives CRITICAL vs WARNING),
+  services with lifecycle `AT_RISK`, stalled client approvals (pending past
+  due date, expired), and budget overcommitment. Variance is **delegated** —
+  the evaluator receives `FinancialControlService.FinancialSnapshot` totals
+  and never recomputes financial math (>5% of allocation → CRITICAL).
+  Exceptions sort critical-first.
+- **Control Centre**: `ControlCentreService` composes the
+  `PlanningDashboardSnapshotPort.SnapshotData` aggregate load (services,
+  tasks, approvals), AD_HOC work items (new `WorkItemPort` finder), and the
+  financial snapshot → `GET /api/v1/events/{id}/control/centre`
+  (`ControlCentreController`, READ). Frontend `ControlCentreView` at
+  `/control/centre`: critical/warning/variance stat tiles, exception rows
+  linking to the surface where each is resolved (service workspace, My Work,
+  Approvals, Budget), on-baseline empty state.
+- **Generalized approvals surface**: the backend `Approval` aggregate
+  (subject types EVENT_PLAN/SERVICE/BUDGET/PROPOSAL/PROGRAMME/CUSTOM)
+  already existed with full lifecycle + REST; Wave 4 adds the missing
+  planner surface — `ApprovalsView` at `/control/approvals` (status/subject/
+  recipient/due table, send for DRAFT, withdraw for SENT) plus
+  `useApprovals` query and `useWithdrawApprovalMutation`.
+- **Overview attention block**: `OverviewAttentionBlock` between the
+  lifecycle card and health tiles — silent when there are no exceptions,
+  otherwise critical/warning counts, top 3 exceptions, link to the Control
+  Centre. Reuses the same `useControlCentre` query.
+- **Navigation**: Control sections are now Control Centre · Risks ·
+  Approvals (canonical IA); `/control` redirects to `/control/centre`.
+- **Detour (same session)**: `PlanReadinessEvaluator` route helpers swept
+  from legacy `/plan/*`//`/budget` paths to canonical 5C routes.
+
+**Verification:**
+- New `ControlExceptionEvaluatorTest` (5 tests) passing; backend
+  compileJava/compileTestJava pass; `PlanReadinessEvaluatorTest` passes.
+- Frontend typecheck, targeted ESLint, Prettier pass; navigation tests
+  11/11; full vitest 64 passed + only the 8 documented pre-existing
+  failures; production build compiles the new control routes.
+- Live API verification on 8081 (seeded overdue + blocked work items and a
+  stalled SENT approval): endpoint returned the three exceptions sorted
+  critical-first with correct counts; withdrawing the approval removed its
+  exception on the next read; COLLABORATOR role can read the centre;
+  approvals list/withdraw verified through the same endpoints the view uses.
+- `git diff --check` passes. Restart any long-running backend to serve
+  `/control/centre`.
+
+**Next**: Wave 5 — Culmination and Closeout v1 (Run of Show toward a live
+command centre, Completion Checklist, first reconciliation views). Control
+follow-ups worth considering: wire the Control stage gate to an execution
+readiness evaluator (currently a manual gate), approval-creation dialog on
+the Approvals view, service-schedule overdue detection from catalog
+`finishByOffsetDays` vs `Event.startDate`.
+
 ## 2026-07-10 — 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
 
 **Status**: Complete

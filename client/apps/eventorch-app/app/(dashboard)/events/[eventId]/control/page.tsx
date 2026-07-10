@@ -6,5 +6,5 @@ export default async function ControlStagePage({
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/events/${eventId}/control/risks`);
+  redirect(`/events/${eventId}/control/centre`);
 }

@@ -18,6 +18,8 @@ export { CoordinationReadinessView } from "./_views/coordination/readiness-view"
 
 /* Control stage views */
 export { RisksView } from "./_views/control/risks-view";
+export { ControlCentreView } from "./_views/control/control-centre-view";
+export { ApprovalsView } from "./_views/control/approvals-view";
 
 /* Culmination stage views */
 export { RunOfShowView } from "./_views/culmination/run-of-show-view";

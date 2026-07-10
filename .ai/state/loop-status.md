@@ -1,5 +1,43 @@
 # Current Loop Status
 
+**Current Loop**: 5C lifecycle restructure — Wave 4 (Control v1)
+**Feature**: Exceptions engine, Control Centre, generalized approvals surface, Overview attention block
+**Status**: Complete
+**Started**: 2026-07-10
+
+- [x] Detour: PlanReadinessEvaluator route helpers → canonical 5C routes
+      (was emitting legacy /plan/* paths that only worked via redirects)
+- [x] `ControlExceptionEvaluator` (application/extraction, stateless):
+      overdue/blocked tasks + ad-hoc work items, AT_RISK services, stalled/
+      expired approvals, budget overcommitment (variance delegated to
+      FinancialControlService totals; >5% of allocation → CRITICAL)
+- [x] `ControlCentreService` + `GET /api/v1/events/{id}/control/centre`
+      (reuses the PlanningDashboardSnapshotPort aggregate load + new
+      WorkItemPort AD_HOC finder)
+- [x] `ControlCentreView` at /control/centre (stat tiles, exception rows
+      linking to resolution surfaces, on-baseline empty state)
+- [x] `ApprovalsView` at /control/approvals on the existing Approval
+      backend + hooks (`useApprovals`, `useWithdrawApprovalMutation`;
+      send/withdraw actions)
+- [x] `OverviewAttentionBlock` on Overview (silent at zero exceptions;
+      counts + top 3 + Control Centre link)
+- [x] Sidebar Control sections: Control Centre · Risks · Approvals;
+      /control redirects to /control/centre
+- [x] Verify: `ControlExceptionEvaluatorTest` 5/5; backend compiles;
+      frontend typecheck/ESLint/Prettier; nav tests 11/11; full vitest
+      64 passed + 8 documented pre-existing; production build; live API
+      run with seeded exceptions (3 exceptions sorted critical-first,
+      withdraw cleared the approval exception, COLLABORATOR can read)
+
+**Verification Notes:**
+- Restart any long-running backend to serve `/control/centre`.
+- Control stage gate remains a manual gate (`evaluated=false`) — wiring an
+  execution-readiness evaluator into StageReadinessService is a known
+  follow-up, along with an approval-creation dialog and catalog-offset
+  service overdue detection.
+
+---
+
 **Current Loop**: 5C lifecycle restructure — Wave 3.5 (collaboration foundation)
 **Feature**: Unified stage-aware WorkItem, notification engine, optimistic locking
 **Status**: Complete

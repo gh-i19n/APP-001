@@ -96,6 +96,18 @@ export function useOrganizationMembers() {
   );
 }
 
+export function useControlCentre(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.controlCentre(eventId ?? "none"),
+    (service) => service.getControlCentre(eventId ?? ""),
+    {
+      enabled: Boolean(eventId),
+      staleTime: 30_000,
+      retry: false,
+    },
+  );
+}
+
 export function useStageReadiness(eventId?: string, stage?: EventStage) {
   return useServiceQuery(
     queryKeyRegistry.events.stageReadiness(eventId ?? "none", stage ?? "none"),

@@ -37,6 +37,8 @@ export const queryKeyRegistry = {
     proposals: (eventId: string, serviceId: string) =>
       ["planning", eventId, "services", serviceId, "proposals"] as const,
     approvals: (eventId: string) => ["planning", eventId, "approvals"] as const,
+    controlCentre: (eventId: string) =>
+      ["planning", eventId, "control-centre"] as const,
   },
 
   providers: {

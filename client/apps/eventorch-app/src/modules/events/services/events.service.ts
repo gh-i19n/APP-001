@@ -20,6 +20,7 @@ import type {
   EventTeamMemberResponse,
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
+import type { ControlCentreDto } from "../types/control";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
@@ -224,6 +225,16 @@ export class EventsService {
       `/api/v1/events/${eventId}/stages/${stage}/readiness`,
     );
     return unwrapApiResponse(response?.data, "Unable to load stage readiness.");
+  }
+
+  async getControlCentre(eventId: string): Promise<ControlCentreDto> {
+    const response = await this.http.get<ApiResponse<ControlCentreDto>>(
+      `/api/v1/events/${eventId}/control/centre`,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load the control centre.",
+    );
   }
 
   async listTeamMembers(eventId: string): Promise<EventTeamMemberResponse[]> {

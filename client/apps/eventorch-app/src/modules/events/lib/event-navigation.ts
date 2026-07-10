@@ -129,9 +129,19 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     icon: "Shield",
     sections: [
       {
+        id: "centre",
+        label: "Control Centre",
+        href: (id) => `/events/${id}/control/centre`,
+      },
+      {
         id: "risks",
         label: "Risks",
         href: (id) => `/events/${id}/control/risks`,
+      },
+      {
+        id: "approvals",
+        label: "Approvals",
+        href: (id) => `/events/${id}/control/approvals`,
       },
     ],
   },

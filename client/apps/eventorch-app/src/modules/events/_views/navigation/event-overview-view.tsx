@@ -12,6 +12,7 @@ import { usePlannerEventBlueprint } from "../../hooks/use-planner-event";
 import { resolveStageStates } from "../../lib/event-navigation";
 import { EventNavigationCard } from "./event-navigation-card";
 import { summarizeServiceHealth } from "./event-overview-health";
+import { OverviewAttentionBlock } from "./overview-attention-block";
 import { OverviewLifecycleCard } from "./overview-lifecycle-card";
 
 export function EventOverviewView() {
@@ -118,6 +119,8 @@ export function EventOverviewView() {
                     stageStates={stageStates}
                   />
                 </div>
+
+                <OverviewAttentionBlock eventId={eventId} />
 
                 <div className="overflow-hidden rounded-xl border border-rule bg-eo-card">
                   <div className="grid gap-4 p-6 sm:grid-cols-2">
