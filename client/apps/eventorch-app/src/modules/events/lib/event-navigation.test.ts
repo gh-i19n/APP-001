@@ -62,10 +62,12 @@ describe("lifecycle navigation", () => {
     expect(stageEntryHref("coordination", "event-1")).toBe(
       "/events/event-1/coordination/master-plan",
     );
-  });
-
-  it("returns no entry destination for stages without built sections", () => {
-    expect(stageEntryHref("closeout", "event-1")).toBeNull();
+    expect(stageEntryHref("control", "event-1")).toBe(
+      "/events/event-1/control/centre",
+    );
+    expect(stageEntryHref("closeout", "event-1")).toBe(
+      "/events/event-1/closeout/checklist",
+    );
   });
 });
 

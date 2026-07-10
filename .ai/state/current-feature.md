@@ -1,5 +1,89 @@
 # Current Feature Context
 
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 5 (Culmination and Closeout v1)
+
+**Status**: Complete — all five stages now have at least a v1 surface; the
+5C restructure's planned waves (0–5) are done.
+
+- **Event-wide work list**: `GET /api/v1/events/{id}/collaboration/work-items
+  ?stage=` (new `EventCollaborationService.listWorkItems` + WorkItemPort
+  finders; invalid stage values fall back to unscoped). Work-item create/
+  update mutations invalidate the new query.
+- **Culmination — Live Tasks**: `LiveTasksPanel` on Run of Show — open
+  CULMINATION-stage work items with in-place Done (ad-hoc items only,
+  carries `expectedVersion`; synced items link to their source), blocked
+  badge, 30s polling. Real-time push (WebSocket/SSE) remains the Wave 5
+  follow-up toward the full live command centre.
+- **Closeout — Completion Checklist**: new canonical
+  `CloseoutChecklistEvaluator` (application/extraction, stateless; financial
+  totals delegated from FinancialControlService). Six derived checks:
+  Control+Culmination gates complete, service tasks complete, work items
+  closed, approvals decided, invoices settled (outstanding ≤ 0), spend
+  within allocation (variance ≤ 0) — each with detail + route.
+  `CloseoutService` + `GET /api/v1/events/{id}/closeout/checklist` +
+  `CompletionChecklistView` at `/closeout/checklist` (progress bar +
+  linked checks).
+- **Closeout — Reconciliation**: `ReconciliationView` at
+  `/closeout/reconciliation`, frontend-only over the existing
+  `useFinancialControl` snapshot: allocated/committed/invoiced/paid/
+  outstanding/variance tiles + commitment/invoice/payment ledger table.
+- **Navigation**: Closeout sections (Completion Checklist · Reconciliation)
+  — the Closeout sidebar row is navigable for the first time; `/closeout`
+  redirects to the checklist. `stageEntryHref` test updated (the "no built
+  sections" case no longer exists).
+
+**Verification:**
+- `CloseoutChecklistEvaluatorTest` (3 tests) passing; backend compiles.
+- Frontend typecheck, targeted ESLint, Prettier pass; nav tests 10/10;
+  full vitest 63 passed + only the 8 documented pre-existing failures;
+  production build compiles the closeout routes.
+- Live API verification on 8081: checklist correctly reported 4/6 against
+  real state (stages open + 2 open work items failing; tasks/approvals/
+  invoices/allocation passing); stage-filtered work-items list verified
+  through create → filter → complete → empty; garbage stage param falls
+  back to unscoped.
+- `git diff --check` passes. Restart any long-running backend for the new
+  endpoints.
+
+**Next**: 5C waves complete. Open follow-ups: real-time push for the live
+command centre + incident capture UX; Control/Culmination/Closeout gate
+evaluators in StageReadinessService (all three still manual); approval
+creation dialog; catalog-offset service overdue detection; the branch
+holds all waves uncommitted.
+
+## 2026-07-10 — False Date-Range Contradiction Fix
+
+**Status**: Complete
+
+- User-reported: a brief whose dates are a range
+  (`["2027-09-15", "2027-09-17"]`) raised a CONFLICTING_INFORMATION question
+  against an event form that said exactly those dates.
+- Root cause (two layers): the AI gateway emits the whole range as one raw
+  `eventIdentity.dates` extracted field; `BriefIngestionService.hasField`
+  then skipped the clean startDate/endDate split, and
+  `EventProjectionService.eventFieldMatches` treated the resulting
+  `LocalDate.parse` failure on the array string as "no match" → conflict.
+- Fix 1 (source): `enrichFromNormalization` now REPLACES any raw
+  `eventIdentity.dates`/`startDate`/`endDate` extracted field with the
+  parsed split when normalization dates parse (same replacement pattern as
+  the audience breakdown).
+- Fix 2 (defense): `EventProjectionService` date comparison and fill are
+  range-tolerant via `boundaryDate(value, earliest)` — startDate compares/
+  fills against the earliest ISO date found in the value, endDate against
+  the latest; a parse miss can no longer masquerade as a contradiction.
+  Covers brief upload, UOB edit-sync, and reverse event→UOB reconciliation
+  (all flow through the same comparison).
+- Genuine mismatches still conflict (regression-tested).
+
+**Verification:** `EventProjectionServiceTest` passes incl. 3 new
+regressions (range vs matching form dates → no conflict; range fills empty
+start date with earliest day; range vs differing form date → still
+conflicts); `ApplyBriefUnderstandingEditServiceTest` +
+`AudienceDerivationCalculatorTest` pass; `compileTestJava` passes;
+`git diff --check` clean. The already-created question in the affected
+event must be resolved once by picking the form value (or re-upload the
+brief after a backend restart — both sides now agree and it auto-settles).
+
 ## 2026-07-10 — 5C Lifecycle Restructure — Wave 4 (Control v1)
 
 **Status**: Complete

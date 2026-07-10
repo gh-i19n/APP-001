@@ -85,6 +85,22 @@ public class EventCollaborationService {
             .toList();
     }
 
+    /** Event-wide work list, optionally scoped to one lifecycle stage. */
+    @Transactional(readOnly = true)
+    public List<WorkItem> listWorkItems(UUID organizationId, UUID eventId, String stage) {
+        String normalizedStage = stage == null || stage.isBlank()
+            ? null
+            : normalizeChoice(stage, WORK_ITEM_STAGES, null);
+        if (normalizedStage == null) {
+            return workItemPort
+                .findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
+                    organizationId, eventId);
+        }
+        return workItemPort
+            .findByOrganizationIdAndEventIdAndStageOrderByDueDateAscCreatedAtDesc(
+                organizationId, eventId, normalizedStage);
+    }
+
     @Transactional
     public List<WorkComment> listComments(
         UUID organizationId,

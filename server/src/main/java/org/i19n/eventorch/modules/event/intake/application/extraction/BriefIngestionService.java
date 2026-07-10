@@ -402,6 +402,16 @@ public class BriefIngestionService {
                 .sorted()
                 .toList();
             if (!parsed.isEmpty()) {
+                // The gateway may emit the whole range as one raw
+                // "eventIdentity.dates" field whose value is a date list —
+                // downstream comparison would misread it as a contradiction
+                // of its own boundary dates. Replace any raw date field with
+                // the parsed split (same replacement pattern as the audience
+                // breakdown above).
+                enriched.removeIf(f ->
+                    "eventIdentity.dates".equals(f.fieldPath())
+                        || "startDate".equals(f.fieldPath())
+                        || "endDate".equals(f.fieldPath()));
                 enriched.add(BriefExtractionResult.ExtractedField.explicitField(
                     "startDate", parsed.getFirst().toString(),
                     confidence, "Event Identity", dates.toString()));

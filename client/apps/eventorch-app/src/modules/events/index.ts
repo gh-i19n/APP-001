@@ -20,6 +20,8 @@ export { CoordinationReadinessView } from "./_views/coordination/readiness-view"
 export { RisksView } from "./_views/control/risks-view";
 export { ControlCentreView } from "./_views/control/control-centre-view";
 export { ApprovalsView } from "./_views/control/approvals-view";
+export { CompletionChecklistView } from "./_views/closeout/completion-checklist-view";
+export { ReconciliationView } from "./_views/closeout/reconciliation-view";
 
 /* Culmination stage views */
 export { RunOfShowView } from "./_views/culmination/run-of-show-view";

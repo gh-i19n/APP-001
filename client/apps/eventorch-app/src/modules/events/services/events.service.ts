@@ -20,6 +20,7 @@ import type {
   EventTeamMemberResponse,
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
+import type { CloseoutChecklistDto } from "../types/closeout";
 import type { ControlCentreDto } from "../types/control";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
@@ -234,6 +235,16 @@ export class EventsService {
     return unwrapApiResponse(
       response?.data,
       "Unable to load the control centre.",
+    );
+  }
+
+  async getCloseoutChecklist(eventId: string): Promise<CloseoutChecklistDto> {
+    const response = await this.http.get<ApiResponse<CloseoutChecklistDto>>(
+      `/api/v1/events/${eventId}/closeout/checklist`,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load the completion checklist.",
     );
   }
 

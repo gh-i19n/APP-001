@@ -165,7 +165,18 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     stageNumber: 5,
     label: "Closeout",
     icon: "FileCheck",
-    sections: [],
+    sections: [
+      {
+        id: "checklist",
+        label: "Completion Checklist",
+        href: (id) => `/events/${id}/closeout/checklist`,
+      },
+      {
+        id: "reconciliation",
+        label: "Reconciliation",
+        href: (id) => `/events/${id}/closeout/reconciliation`,
+      },
+    ],
   },
 ];
 

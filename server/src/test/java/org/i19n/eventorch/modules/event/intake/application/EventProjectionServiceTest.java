@@ -193,6 +193,72 @@ class EventProjectionServiceTest {
     }
 
     @Test
+    void dateRangeValueDoesNotConflictWithMatchingFormDates() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setStartDate(LocalDate.parse("2027-09-15"));
+        event.setEndDate(LocalDate.parse("2027-09-17"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "eventIdentity.dates",
+                "[\"2027-09-15\", \"2027-09-17\"]",
+                null,
+                "Event Overview",
+                "15–17 September 2027"
+            ))
+        );
+
+        assertThat(result.newIssues()).isEmpty();
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2027-09-15"));
+    }
+
+    @Test
+    void dateRangeValueFillsAnEmptyStartDateWithTheEarliestDay() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "eventIdentity.dates",
+                "[\"2027-09-15\", \"2027-09-17\"]",
+                null,
+                "Event Overview",
+                "15–17 September 2027"
+            ))
+        );
+
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2027-09-15"));
+        assertThat(result.appliedFields()).isNotEmpty();
+        assertThat(result.newIssues()).isEmpty();
+    }
+
+    @Test
+    void dateRangeValueStillConflictsWhenTheFormStartDateDisagrees() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setStartDate(LocalDate.parse("2027-10-01"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "eventIdentity.dates",
+                "[\"2027-09-15\", \"2027-09-17\"]",
+                null,
+                "Event Overview",
+                "15–17 September 2027"
+            ))
+        );
+
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2027-10-01"));
+        assertThat(result.newIssues()).hasSize(1);
+        assertThat(result.newIssues().getFirst().getFieldPath())
+            .isEqualTo("startDate");
+    }
+
+    @Test
     void unmappedContradictionsStillBecomePlanningIssues() {
         Event event = new Event();
         event.setId(UUID.randomUUID());

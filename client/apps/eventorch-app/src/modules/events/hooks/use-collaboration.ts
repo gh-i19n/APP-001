@@ -73,6 +73,14 @@ export function useEventNotifications(eventId?: string) {
   );
 }
 
+export function useEventWorkItems(eventId?: string, stage?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.workItems(eventId ?? "", stage ?? "all"),
+    (service) => service.listWorkItems(eventId!, stage),
+    { enabled: Boolean(eventId), refetchInterval: 30_000 },
+  );
+}
+
 export function useMarkNotificationRead(eventId?: string) {
   return useServiceMutation(
     (service, notificationId: string) =>
@@ -103,6 +111,7 @@ export function useCreateWorkItem(eventId?: string) {
     {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        ["collaboration", eventId ?? "", "work-items"],
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],
@@ -117,6 +126,7 @@ export function useUpdateWorkItem(eventId?: string) {
     {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        ["collaboration", eventId ?? "", "work-items"],
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],

@@ -10,6 +10,7 @@ import {
   ScheduleEmptyState,
   formatScheduleDateRange,
 } from "../coordination/schedule-item-cards";
+import { LiveTasksPanel } from "./live-tasks-panel";
 
 export function RunOfShowView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -37,6 +38,8 @@ export function RunOfShowView() {
                 service schedule. Open a service to refine its execution work.
               </p>
             </div>
+
+            <LiveTasksPanel eventId={eventId} />
 
             {scheduledItems.length === 0 ? (
               <ScheduleEmptyState

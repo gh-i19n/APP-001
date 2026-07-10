@@ -182,14 +182,14 @@ public class EventProjectionService {
                     } catch (NumberFormatException e) { yield false; }
                 }
                 case "startDate" -> {
-                    LocalDate date = LocalDate.parse(value.trim());
-                    if (Objects.equals(event.getStartDate(), date)) yield false;
+                    LocalDate date = boundaryDate(value, true);
+                    if (date == null || Objects.equals(event.getStartDate(), date)) yield false;
                     event.setStartDate(date);
                     yield true;
                 }
                 case "endDate" -> {
-                    LocalDate date = LocalDate.parse(value.trim());
-                    if (Objects.equals(event.getEndDate(), date)) yield false;
+                    LocalDate date = boundaryDate(value, false);
+                    if (date == null || Objects.equals(event.getEndDate(), date)) yield false;
                     event.setEndDate(date);
                     yield true;
                 }
@@ -236,11 +236,14 @@ public class EventProjectionService {
                     event.getPlanningBudget() != null
                         && event.getPlanningBudget().compareTo(new BigDecimal(value.trim())) == 0;
                 case "startDate" ->
-                    Objects.equals(event.getStartDate(), LocalDate.parse(value.trim()));
+                    event.getStartDate() != null
+                        && event.getStartDate().equals(boundaryDate(value, true));
                 case "endDate" ->
-                    Objects.equals(event.getEndDate(), LocalDate.parse(value.trim()));
+                    event.getEndDate() != null
+                        && event.getEndDate().equals(boundaryDate(value, false));
                 case "planningDeadline" ->
-                    Objects.equals(event.getPlanningDeadline(), LocalDate.parse(value.trim()));
+                    event.getPlanningDeadline() != null
+                        && event.getPlanningDeadline().equals(boundaryDate(value, true));
                 case "venueAddress" -> venueAddressMatches(event.getVenueAddress(), value);
                 default -> {
                     String existing = eventValue(event, fieldPath);
@@ -250,6 +253,35 @@ public class EventProjectionService {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static final java.util.regex.Pattern ISO_DATE =
+        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /**
+     * Brief date facts may arrive as a single ISO date or a whole range
+     * (e.g. {@code ["2027-09-15", "2027-09-17"]}). A range agrees with the
+     * event form when the form's start date is the range's earliest day and
+     * the end date its latest — a multi-day value must never read as a
+     * contradiction of its own boundary dates.
+     */
+    private LocalDate boundaryDate(String value, boolean earliest) {
+        if (value == null) return null;
+        java.util.regex.Matcher matcher = ISO_DATE.matcher(value);
+        LocalDate boundary = null;
+        while (matcher.find()) {
+            LocalDate candidate;
+            try {
+                candidate = LocalDate.parse(matcher.group());
+            } catch (Exception e) {
+                continue;
+            }
+            if (boundary == null
+                || (earliest ? candidate.isBefore(boundary) : candidate.isAfter(boundary))) {
+                boundary = candidate;
+            }
+        }
+        return boundary;
     }
 
     private BriefExtractionResult.ExtractedField conflictingEventField(

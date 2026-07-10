@@ -39,6 +39,8 @@ export const queryKeyRegistry = {
     approvals: (eventId: string) => ["planning", eventId, "approvals"] as const,
     controlCentre: (eventId: string) =>
       ["planning", eventId, "control-centre"] as const,
+    closeoutChecklist: (eventId: string) =>
+      ["planning", eventId, "closeout-checklist"] as const,
   },
 
   providers: {
@@ -75,6 +77,8 @@ export const queryKeyRegistry = {
 
   collaboration: {
     myWork: (eventId: string) => ["collaboration", eventId, "my-work"] as const,
+    workItems: (eventId: string, stage: string) =>
+      ["collaboration", eventId, "work-items", stage] as const,
     comments: (eventId: string, contextType: string, contextId: string) =>
       ["collaboration", eventId, "comments", contextType, contextId] as const,
     activity: (eventId: string) =>
