@@ -22,6 +22,10 @@ import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
 import { ConvertOpenItemToServiceModal } from "./convert-open-item-to-service-modal";
 import { IssueBlastRadiusDialog } from "./issue-blast-radius-dialog";
 import { ResolutionEngine, type OpenItem } from "./open-items-panel";
+import {
+  conflictCurrentValue,
+  isDecisionCardConflict,
+} from "../dashboards/conflict-decision-cards";
 import type { ResolvableOpenItem } from "./resolution-engine-types";
 
 interface ClarificationQuestionsPanelProps {
@@ -137,6 +141,14 @@ export function ClarificationQuestionsPanel({
         overdue: issue.overdue,
         resolutionMode: issue.resolutionMode,
         resolutionItemType: issue.resolutionItemType,
+        fieldDecision: isDecisionCardConflict(issue),
+        proposedValue: issue.proposedValue,
+        fieldCurrentValue: conflictCurrentValue(
+          snapshotQuery.data?.overview as unknown as
+            | Record<string, unknown>
+            | undefined,
+          issue.fieldPath,
+        ),
         gapType: issue.gapType,
         affectedObjectsJson: issue.affectedObjectsJson,
         convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,

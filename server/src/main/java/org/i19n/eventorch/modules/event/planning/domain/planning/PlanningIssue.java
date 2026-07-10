@@ -96,6 +96,9 @@ public class PlanningIssue extends BaseEntity {
     @Column(name = "field_path", length = 128)
     private String fieldPath;
 
+    @Column(name = "proposed_value", columnDefinition = "TEXT")
+    private String proposedValue;
+
     public enum PlanningIssueSeverity { LOW, MEDIUM, HIGH, CRITICAL }
 
     public enum PlanningIssueStatus {

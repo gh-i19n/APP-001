@@ -26,6 +26,7 @@ public record PlanningIssueResponse(
     String resolutionItemType,
     String gapType,
     String fieldPath,
+    String proposedValue,
     String answerJson,
     String appliedPatchesJson,
     String resolvedBy,
@@ -60,11 +61,26 @@ public record PlanningIssueResponse(
             itemType != null ? itemType.name() : null,
             gap != null ? gap.name() : null,
             issue.getFieldPath(),
+            proposedValueOf(issue),
             issue.getAnswerJson(), issue.getAppliedPatchesJson(),
             issue.getResolvedBy(), issue.getResolvedAt(),
             issue.getAssignedTo(), issue.getAssignedBy(), issue.getAssignedAt(),
             issue.getDueDate(), overdue,
             issue.getCreatedAt(), issue.getUpdatedAt()
         );
+    }
+
+    private static final java.util.regex.Pattern LEGACY_PROPOSED_VALUE =
+        java.util.regex.Pattern.compile("says .+? is \\\"(.+?)\\\", but the event form");
+
+    /**
+     * Conflicts created before V93 only carry the brief's value inside the
+     * question sentence; recover it so old decisions render the same way.
+     */
+    private static String proposedValueOf(PlanningIssue issue) {
+        if (issue.getProposedValue() != null) return issue.getProposedValue();
+        if (issue.getQuestion() == null) return null;
+        java.util.regex.Matcher matcher = LEGACY_PROPOSED_VALUE.matcher(issue.getQuestion());
+        return matcher.find() ? matcher.group(1) : null;
     }
 }

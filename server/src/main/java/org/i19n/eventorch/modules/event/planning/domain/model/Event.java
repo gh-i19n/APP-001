@@ -308,6 +308,11 @@ public class Event extends TenantAwareEntity {
         }
     }
 
+    /** True when both dates are set and the event would end before it starts. */
+    public boolean datesInverted() {
+        return startDate != null && endDate != null && endDate.isBefore(startDate);
+    }
+
     public void applyBrief(
         String eventName,
         EventType eventType,

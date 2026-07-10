@@ -871,7 +871,7 @@ public class PlanReadinessEvaluator {
     }
 
     private String understandingRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/concept/brief";
+        return eventId == null ? null : "/events/" + eventId + "/concept/understanding";
     }
 
     private String strategyRoute(UUID eventId) {

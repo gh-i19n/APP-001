@@ -184,6 +184,10 @@ public class EventService {
             event.setEndDate(command.getEndDate());
             updatedFields.add("endDate");
         }
+        if (event.datesInverted()) {
+            throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
+                "The event would end before it starts. Check the start and end dates.");
+        }
         if (command.getAttendeeCount() != null) {
             event.setAttendeeCount(command.getAttendeeCount());
             updatedFields.add("attendeeCount");

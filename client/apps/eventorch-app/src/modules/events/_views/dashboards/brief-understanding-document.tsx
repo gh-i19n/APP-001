@@ -23,11 +23,11 @@ import {
   useBriefUnderstandingReviewStatus,
   useCreateBriefUnderstandingReviewLinkMutation,
 } from "../../hooks/use-corporate-plan";
-import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
 import {
   contradictionSummary,
   type ContradictionEntry,
 } from "./brief-understanding-contradiction";
+import { ContradictionList } from "./conflict-decision-cards";
 import { UnderstandingFieldList } from "./understanding-field-list";
 import {
   EventIdentityEditor,
@@ -213,31 +213,6 @@ function sectionValue(
   return value === null || value === undefined ? {} : { value };
 }
 
-function ContradictionList({
-  contradictions,
-}: {
-  readonly contradictions: readonly ContradictionEntry[];
-}) {
-  if (contradictions.length === 0) {
-    return <p className="text-sm text-ink-4">No contradictions detected.</p>;
-  }
-
-  return (
-    <div className="space-y-3">
-      {contradictions.map((item, index) => (
-        <div
-          className="rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2.5"
-          key={index}
-        >
-          <p className="m-0 text-sm leading-relaxed text-ink">
-            {contradictionSummary(item)}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const EDITABLE_SECTIONS = new Set([
   "eventIdentity",
   "objectives",
@@ -274,7 +249,6 @@ function SectionEditor({
 export function BriefUnderstandingDocument({
   understanding,
   planId,
-  clientContacts,
   publicReview = false,
   clarificationQuestionsContent,
 }: BriefUnderstandingDocumentProperties) {
@@ -377,11 +351,15 @@ export function BriefUnderstandingDocument({
         ) : null}
       </div>
 
-      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)]">
-        <DocumentOutline
-          className="sticky top-24 hidden max-h-[calc(100vh-8rem)] overflow-y-auto lg:block"
-          items={outlineItems}
-        />
+      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)]">
+        {/* The wrapper stretches to the full row height so the sticky
+            outline has room to travel while the chapters scroll. */}
+        <div className="hidden lg:block">
+          <DocumentOutline
+            className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto"
+            items={outlineItems}
+          />
+        </div>
 
         <div className="min-w-0 space-y-12">
           {chapters.map((chapter, chapterIndex) => (
@@ -394,13 +372,7 @@ export function BriefUnderstandingDocument({
                   {chapter.title}
                 </h3>
               </div>
-              <div
-                className={
-                  chapter.singleColumn
-                    ? "grid gap-6"
-                    : "grid gap-6 lg:grid-cols-2"
-                }
-              >
+              <div className="grid gap-6">
                 {chapter.sections.map((section) => {
                   const inlineContradictions =
                     section.key !== "contradictions"
@@ -408,11 +380,7 @@ export function BriefUnderstandingDocument({
                       : [];
                   return (
                     <section
-                      className={
-                        section.wide && !chapter.singleColumn
-                          ? "rounded-lg border border-rule bg-eo-card p-4 lg:col-span-2"
-                          : "rounded-lg border border-rule bg-eo-card p-4"
-                      }
+                      className="rounded-lg border border-rule bg-eo-card p-4"
                       key={section.key}
                     >
                       <div className="mb-4 flex items-center gap-2">
@@ -426,9 +394,25 @@ export function BriefUnderstandingDocument({
                           entries={inlineContradictions}
                         />
                       ) : null}
-                      <div className="max-h-80 overflow-y-auto hide-scrollbar">
+                      <div>
                         {section.key === "contradictions" ? (
-                          <ContradictionList contradictions={contradictions} />
+                          <>
+                            <ContradictionList
+                              contradictions={contradictions}
+                            />
+                            {!publicReview && understanding.eventId ? (
+                              <p className="m-0 mt-4 text-sm text-ink-4">
+                                Contradictions are resolved in{" "}
+                                <Link
+                                  className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                                  href={`/events/${understanding.eventId}/concept/open-questions`}
+                                >
+                                  Open Questions
+                                  <Icon name="ChevronRight" size={12} />
+                                </Link>
+                              </p>
+                            ) : null}
+                          </>
                         ) : section.key === "audience" ? (
                           <AudienceUnderstandingView
                             audience={understanding.content.audience}
@@ -457,18 +441,6 @@ export function BriefUnderstandingDocument({
                   );
                 })}
               </div>
-              {chapter.id === "uob-confirmation" && !publicReview ? (
-                <div className="pt-6">
-                  <ClarificationQuestionsPanel
-                    clientContacts={clientContacts ?? []}
-                    eventId={understanding.eventId}
-                    layout="grid"
-                    planId={planId}
-                    showHeader={false}
-                    showSectionIntro
-                  />
-                </div>
-              ) : null}
               {chapter.id === "uob-confirmation" &&
               publicReview &&
               clarificationQuestionsContent ? (

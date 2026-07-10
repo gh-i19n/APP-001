@@ -631,6 +631,7 @@ export interface PlanningIssue {
   readonly resolutionItemType: string | null;
   readonly gapType: string | null;
   readonly fieldPath: string | null;
+  readonly proposedValue: string | null;
   readonly answerJson: string | null;
   readonly appliedPatchesJson: string | null;
   readonly resolvedBy: string | null;

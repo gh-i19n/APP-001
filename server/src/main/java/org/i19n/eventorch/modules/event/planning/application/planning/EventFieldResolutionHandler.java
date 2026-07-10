@@ -47,12 +47,13 @@ public class EventFieldResolutionHandler implements ResolutionHandler {
         try {
             String fieldPath = issue.getFieldPath();
             Object value = answer.value();
+            if ("startDate".equals(fieldPath) || "endDate".equals(fieldPath)) {
+                return resolveEventDates(event, fieldPath, value);
+            }
             boolean changed = switch (fieldPath) {
                 case "name" -> applyString(value, event.getName(), event::rename);
                 case "attendeeCount" -> applyInteger(value, event);
                 case "planningBudget" -> applyMoney(value, event);
-                case "startDate" -> applyDate(value, event.getStartDate(), event::setStartDate);
-                case "endDate" -> applyDate(value, event.getEndDate(), event::setEndDate);
                 case "venueName" -> applyString(value, event.getVenueName(), event::setVenueName);
                 case "venueAddress" -> applyString(value, event.getVenueAddress(), event::setVenueAddress);
                 case "description" -> applyString(value, event.getDescription(), event::setDescription);
@@ -97,6 +98,92 @@ public class EventFieldResolutionHandler implements ResolutionHandler {
         }
         event.setPlanningBudget(budget);
         return true;
+    }
+
+    /**
+     * Event dates are one fact (a range), not two independent fields. A date
+     * decision may carry the whole range (e.g. the brief's
+     * ["2027-09-15", "2027-09-17"]) — then both bounds are applied. A single
+     * date that would invert the range clears the stale opposite bound and
+     * asks for it again, instead of persisting an impossible schedule that
+     * only the database chk_dates constraint would reject (as an opaque 409).
+     */
+    private ResolutionExecutionResult resolveEventDates(
+        Event event,
+        String fieldPath,
+        Object value
+    ) {
+        List<LocalDate> dates = extractDates(value);
+        if (dates.isEmpty()) {
+            return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
+        }
+        boolean startSide = "startDate".equals(fieldPath);
+        List<String> updated = new java.util.ArrayList<>();
+        List<FollowUpIssue> followUps = new java.util.ArrayList<>();
+        if (dates.size() > 1) {
+            if (!dates.getFirst().equals(event.getStartDate())) {
+                event.setStartDate(dates.getFirst());
+                updated.add("startDate");
+            }
+            if (!dates.getLast().equals(event.getEndDate())) {
+                event.setEndDate(dates.getLast());
+                updated.add("endDate");
+            }
+        } else if (startSide) {
+            if (dates.getFirst().equals(event.getStartDate())) {
+                return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
+            }
+            event.setStartDate(dates.getFirst());
+            updated.add("startDate");
+        } else {
+            if (dates.getFirst().equals(event.getEndDate())) {
+                return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
+            }
+            event.setEndDate(dates.getFirst());
+            updated.add("endDate");
+        }
+        if (event.datesInverted()) {
+            if (startSide) {
+                event.setEndDate(null);
+                updated.add("endDate");
+                followUps.add(new FollowUpIssue("endDate",
+                    "The confirmed start date is after the previous end date. When does the event end?",
+                    PlanningIssue.PlanningIssueSeverity.MEDIUM));
+            } else {
+                event.setStartDate(null);
+                updated.add("startDate");
+                followUps.add(new FollowUpIssue("startDate",
+                    "The confirmed end date is before the previous start date. When does the event start?",
+                    PlanningIssue.PlanningIssueSeverity.MEDIUM));
+            }
+        }
+        if (updated.isEmpty()) {
+            return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
+        }
+        return new ResolutionExecutionResult(
+            List.copyOf(updated),
+            recalculationsFor(fieldPath),
+            List.of("event", "planningSnapshot", "briefUnderstanding"),
+            List.copyOf(followUps)
+        );
+    }
+
+    private static final java.util.regex.Pattern ISO_DATE =
+        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    private List<LocalDate> extractDates(Object value) {
+        if (value == null) return List.of();
+        if (value instanceof LocalDate date) return List.of(date);
+        java.util.regex.Matcher matcher = ISO_DATE.matcher(value.toString());
+        java.util.TreeSet<LocalDate> found = new java.util.TreeSet<>();
+        while (matcher.find()) {
+            try {
+                found.add(LocalDate.parse(matcher.group()));
+            } catch (Exception ignored) {
+                // non-date match, skip
+            }
+        }
+        return List.copyOf(found);
     }
 
     private boolean applyDate(

@@ -184,12 +184,17 @@ public class EventProjectionService {
                 case "startDate" -> {
                     LocalDate date = boundaryDate(value, true);
                     if (date == null || Objects.equals(event.getStartDate(), date)) yield false;
+                    // Never fill a start after the form's end date — the
+                    // disagreement surfaces on the endDate field instead of
+                    // persisting an inverted range.
+                    if (event.getEndDate() != null && date.isAfter(event.getEndDate())) yield false;
                     event.setStartDate(date);
                     yield true;
                 }
                 case "endDate" -> {
                     LocalDate date = boundaryDate(value, false);
                     if (date == null || Objects.equals(event.getEndDate(), date)) yield false;
+                    if (event.getStartDate() != null && date.isBefore(event.getStartDate())) yield false;
                     event.setEndDate(date);
                     yield true;
                 }
@@ -456,6 +461,8 @@ public class EventProjectionService {
         issue.setResolutionMode(resolutionModeFor(fieldPath));
         issue.setAffectedObjectsJson(affectedObjectsJsonFor(fieldPath));
         issue.setFieldPath(fieldPath);
+        issue.setProposedValue(
+            field.value() != null && !field.value().isBlank() ? field.value() : null);
         issue.setReadinessWeight(5);
         return issue;
     }

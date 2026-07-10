@@ -29,6 +29,12 @@ interface OpenItemBase {
   readonly resolutionItemType?: string | null;
   readonly gapType?: string | null;
   readonly affectedObjectsJson?: string | null;
+  /** Open brief-vs-form conflict on a canonical event field (decision card). */
+  readonly fieldDecision?: boolean;
+  /** The brief's value for the conflicted field. */
+  readonly proposedValue?: string | null;
+  /** The event form's current value for the conflicted field. */
+  readonly fieldCurrentValue?: string | null;
 }
 
 export interface InternalAssignee {

@@ -1,5 +1,144 @@
 # Current Feature Context
 
+## 2026-07-10 — UOB Refactor Phase 2, Slice A: Decision-Card Conflicts
+
+**Status**: Complete. REVISED TWICE per user; final UX model:
+1. The Understanding's Contradictions section is READ-ONLY (static amber
+   list) and links to Open Questions.
+2. Open Questions keeps its original descriptive layout — every question is
+   a normal clarification card. The decision view is NOT pre-opened.
+3. For open brief-vs-form conflicts on canonical fields
+   (`isDecisionCardConflict`), the question card's action dropdown gains a
+   first item **"Resolve decision"** which opens `ConflictDecisionDialog` —
+   the side-by-side Brief-says/Form-says card (Use brief / Keep form /
+   Enter another) in an AppDialog; resolving closes it. The planner works
+   their way to the form via the action menu.
+REVISED THIRD TIME (final): the decision view is an **inline card
+extension**, not a modal — "Resolve decision" in the dropdown sets the
+card's existing mode machine to a new `"decision"` mode which renders the
+brief-vs-form tiles inside the card itself ("Enter another value…" falls
+through to the existing `"resolve"` schema-form mode). Resolution goes
+through the card's own `onResolveIssue` callback — no dialog, no extra
+hooks. Data flows via new `OpenItem.proposedValue`/`fieldCurrentValue`
+(panel maps them from the issue + snapshot overview via exported
+`conflictCurrentValue`). `ConflictDecisionDialog` deleted;
+`conflict-decision-cards.tsx` is now just shared helpers +
+ContradictionList.
+**Dropdown de-noised (contextual menus)**: open question → Resolve decision
+(conflicts only) · Assign internally · Set due date · Escalate to client ·
+Check blast radius (HIGH/CRITICAL only now); resolved question → the three
+Convert actions only (the disabled "Resolve first" placeholder items are
+gone). Open Questions page no longer renders the panel's duplicate
+"Clarification questions" heading (`showSectionIntro={false}`) —
+terminology clarified for the user: Open Questions is the page/queue,
+clarification questions and contradictions are projections of the same
+PlanningIssue records. The 8 pre-existing open-items test failures stayed
+at exactly 8.
+**Card click removed (user)**: the idle question card is no longer a click
+target (no onClick, no cursor-pointer) — all actions go through the
+dropdown. The menu's resolve entry now covers every open item: field
+conflicts get "Resolve decision" (inline decision mode), everything else
+gets "Resolve" (the inline schema form). The 9 stale open-items tests that
+targeted the old card-click/direct-Resolve-button behavior remain the
+documented pre-existing failures. (Slice B — per-chapter confirmation — still open; note:
+no planner whole-document confirm endpoint exists anymore, confirmation
+flows through client review, so Slice B must design around that).
+
+- **Backend**: V93 adds `proposed_value` to `eventorch.planning_issue`
+  (NOTE: table name is singular — first migration attempt used
+  `planning_issues` and failed; fixed + reapplied, DB-verified).
+  `EventProjectionService.createIssue` persists the brief's value;
+  `PlanningIssueResponse.proposedValue` with a regex fallback that recovers
+  the value from the question sentence for pre-V93 rows.
+  `AnswerSchemaValidator.validateDate` now accepts a date RANGE (any value
+  containing a parseable ISO date) — it used to reject range answers before
+  the range-aware handlers could apply them.
+- **Frontend**: new `conflict-decision-cards.tsx` —
+  `ConflictDecisionCards` replaces the planner-side contradictions body in
+  the Understanding document: each open CONFLICTING_INFORMATION issue with a
+  canonical fieldPath renders side-by-side "Brief says / Event form says"
+  with one-click [Use brief value] [Keep form value] + "Enter another
+  value…"; narrative contradictions without an open decision stay as the
+  static list (matched by summary == question); footer links to Open
+  Questions. `ContradictionList` moved to this file (document imports it);
+  client-portal variant unchanged (static list).
+- **Live-verified** (8081): seeded a startDate conflict with proposedValue
+  `["2027-09-15","2027-09-17"]` against form end 2026-07-31 → GET exposes
+  proposedValue → resolve with the range → 200, event dates set
+  2027-09-15/2027-09-17 (Phase 0 range logic), issue RESOLVED. First
+  attempt correctly failed validation before the validator fix (single-ISO
+  only), proving the fix necessary.
+- Typechecks (app + portals), ESLint, Prettier, full vitest at baseline
+  (63 + 8 documented pre-existing), production build, git diff --check.
+- Restart the long-running backend to apply V93 + serve proposedValue.
+
+**Next**: Phase 2 Slice B — per-chapter confirmation (design around the
+review-driven confirm flow); then provenance chips; then Phase 3 (unified
+New-event flow, brief versioning).
+
+## 2026-07-10 — UOB & Intake Refactor — Phases 0+1 (of 4)
+
+**Status**: Complete. Direction agreed with the user (see memory
+project-uob-refactor): 0 date hardening → 1 IA split → 2 decision-card
+conflict UX + provenance + per-chapter confirm → 3 unified New-event flow +
+brief versioning.
+
+**Phase 0 — date-write hardening** (kills the `chk_dates` 409 class; user's
+TSA product launch error was the exhibit — resolution wrote startDate
+2026-09-18 against a stale end 2026-07-31):
+- `Event.datesInverted()` domain helper.
+- `EventFieldResolutionHandler`: startDate/endDate resolutions are
+  range-aware (`resolveEventDates`) — a range answer applies both bounds; a
+  single date that inverts the range clears the stale opposite bound and
+  raises a follow-up question instead of persisting an impossible schedule.
+- `DateRangeHandler`: range answers apply ordered (swap if reversed);
+  single-date path clears an inverted end (follow-up already asks for it).
+- `EventProjectionService.applyField`: never fills a date that inverts the
+  range (disagreement surfaces via the other bound's conflict instead).
+- `EventService.updateEvent`: inverted form dates → InvalidScheduleException
+  (422 with a plain message) instead of the DB constraint 409.
+- New `EventFieldResolutionHandlerDateTest` (3 tests) incl. the exact
+  chk_dates reproduction; EventProjectionServiceTest suite still green.
+
+**Phase 1 — Concept IA split (SOC)**:
+- New `UnderstandingView` at `/concept/understanding`: the Brief
+  Understanding document + client review panel only (parallel to Big Idea).
+- `BriefView` (`/concept/brief`) is now source/intake: planning hero + event
+  form, brief upload dialog with analysed/not-uploaded status card, link to
+  the Understanding, and the workspace-generation control.
+- Concept nav: Brief · Understanding · Big Idea · Open Questions · Approval.
+- Retargeted to the document's new home: legacy `/plan/understanding`
+  redirect and PlanReadinessEvaluator `understandingRoute`.
+
+**Verification:** backend compile + focused tests pass; frontend typecheck,
+ESLint, Prettier, nav tests 10/10, full vitest 63 passed + only the 8
+documented pre-existing failures; production build compiles
+`/concept/understanding`; `git diff --check` clean. Restart the backend for
+Phase 0 behavior.
+
+**Addendum (same day, user-requested document cleanup)**:
+- Removed the embedded ClarificationQuestionsPanel from the planner
+  document (duplicate of Open Questions); the Contradictions section now
+  links to `/concept/open-questions` instead. The client-portal
+  (publicReview) question content is untouched — clients still answer
+  through the portal.
+- Fixed the sticky outline: `lg:items-start` collapsed the outline's grid
+  cell to its own height so `sticky` never engaged; the outline now sits in
+  a stretching wrapper with the sticky element inside.
+- Removed the `max-h-80` internal scroll from every section card (Audience
+  etc.) — sections render at natural height.
+- Dropped the two-column section grid entirely: chapters are single-column,
+  full-width, document-like (the `wide`/`singleColumn` flags no longer
+  affect layout; `clientContacts` prop no longer used by the document
+  component, still used by the review panel).
+- Verified: both typechecks (app + public-portals, which reuses the
+  document), ESLint, Prettier, contradiction tests 2/2, full suite at
+  baseline, production build, diff check.
+
+**Next**: Phase 2 — decision-card conflict resolution (side-by-side keep
+form / use brief), provenance chips on document facts, contradiction digest
+de-noising, per-chapter confirmation.
+
 ## 2026-07-10 — 5C Lifecycle Restructure — Wave 5 (Culmination and Closeout v1)
 
 **Status**: Complete — all five stages now have at least a v1 surface; the

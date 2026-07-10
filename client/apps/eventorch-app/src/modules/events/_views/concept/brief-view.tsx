@@ -11,27 +11,21 @@ import {
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
 import { EditEventForm } from "../catalog/edit-event-form";
-import {
-  BriefUnderstandingDocument,
-  BriefUnderstandingReviewPanel,
-} from "../dashboards/brief-understanding-document";
 import { EventPlanningHero } from "../dashboards/event-planning-hero";
 import { PlanningInitializationControl } from "../dashboards/planning-initialization-control";
 
+import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { Skeleton } from "@eventorch/ui/components/skeleton";
+import Link from "next/link";
 import { BriefEngine } from "../brief/brief-engine";
 
+/**
+ * The Brief page owns source material and intake: event facts, brief
+ * upload, analysis status, and the workspace-generation action. The
+ * Brief Understanding document lives on its own Concept section.
+ */
 export function BriefView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -45,6 +39,7 @@ export function BriefView() {
   const [editOpen, setEditOpen] = useState(false);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [briefDialogOpen, setBriefDialogOpen] = useState(false);
+  const hasUnderstanding = understandingQuery.data != null;
 
   return (
     <DesignShell active="concept">
@@ -101,7 +96,7 @@ export function BriefView() {
             <article className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
               <div className="mb-8 flex justify-end">
                 <PlanningInitializationControl
-                  understandingGenerated={understandingQuery.data != null}
+                  understandingGenerated={hasUnderstanding}
                   bigIdeaGenerated={bigIdeaQuery.data != null}
                   disabled={
                     data.workstreams.length > 0 &&
@@ -131,77 +126,56 @@ export function BriefView() {
                 <p className="mb-4 text-sm text-danger">{lifecycleError}</p>
               ) : null}
               <EventPlanningHero data={data} onEdit={() => setEditOpen(true)} />
-              {planId && understandingQuery.data ? (
-                <div className="mt-8">
-                  <BriefUnderstandingReviewPanel
-                    clientContacts={
-                      snapshotQuery.data?.overview.clientContacts ?? []
-                    }
-                    eventId={eventId}
-                    latestVersionNumber={
-                      understandingQuery.data.latestVersionNumber
-                    }
-                    planId={planId}
-                  />
+
+              <section className="mt-8 overflow-hidden rounded-xl border border-rule bg-eo-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-4">
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="text-accent" name="FileText" size={16} />
+                    <p className="m-0 text-sm font-semibold text-ink">
+                      Event brief
+                    </p>
+                    {hasUnderstanding ? (
+                      <Badge className="px-2 py-0.5" variant="successOutline">
+                        analysed
+                      </Badge>
+                    ) : (
+                      <Badge className="px-2 py-0.5" variant="warningOutline">
+                        not uploaded
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    onClick={() => setBriefDialogOpen(true)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    <Icon className="mr-2 size-4" name="Upload" />
+                    {hasUnderstanding ? "Upload a new version" : "Upload brief"}
+                  </Button>
                 </div>
-              ) : null}
-              {understandingQuery.isLoading ? (
-                <Skeleton className="mt-8 h-64 w-full rounded-lg" />
-              ) : understandingQuery.isError ? (
-                <Empty className="mt-8">
-                  <EmptyMedia variant="icon">
-                    <Icon name="FileText" />
-                  </EmptyMedia>
-                  <EmptyHeader>
-                    <EmptyTitle>Unable to load the Brief</EmptyTitle>
-                    <EmptyDescription>
-                      {getApiErrorMessage(
-                        understandingQuery.error,
-                        "An unexpected error occurred while loading the Brief Understanding.",
-                      )}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => understandingQuery.refetch()}
-                    >
-                      Retry
-                    </Button>
-                  </EmptyContent>
-                </Empty>
-              ) : understandingQuery.data === null && eventId ? (
-                <Empty className="mt-8">
-                  <EmptyMedia variant="icon">
-                    <Icon name="ClipboardList" />
-                  </EmptyMedia>
-                  <EmptyHeader>
-                    <EmptyTitle>No brief uploaded yet</EmptyTitle>
-                    <EmptyDescription>
-                      Upload your event brief to generate a Brief Understanding.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setBriefDialogOpen(true)}
-                    >
-                      <Icon name="Upload" className="mr-2 size-4" />
-                      Upload brief
-                    </Button>
-                  </EmptyContent>
-                </Empty>
-              ) : understandingQuery.data ? (
-                <div className="mt-12">
-                  <BriefUnderstandingDocument
-                    clientContacts={snapshotQuery.data?.overview.clientContacts}
-                    planId={planId}
-                    understanding={understandingQuery.data}
-                  />
+                <div className="px-5 py-4">
+                  {hasUnderstanding && eventId ? (
+                    <p className="m-0 text-sm text-ink-4">
+                      The brief was analysed into a Brief Understanding. Review
+                      it, settle open decisions, and confirm it there.{" "}
+                      <Link
+                        className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                        href={`/events/${eventId}/concept/understanding`}
+                      >
+                        Open the Brief Understanding
+                        <Icon name="ChevronRight" size={12} />
+                      </Link>
+                    </p>
+                  ) : (
+                    <p className="m-0 text-sm text-ink-4">
+                      Upload or paste the client&apos;s brief to generate the
+                      Brief Understanding — the shared document this event is
+                      planned from.
+                    </p>
+                  )}
                 </div>
-              ) : null}
+              </section>
             </article>
           </>
         );

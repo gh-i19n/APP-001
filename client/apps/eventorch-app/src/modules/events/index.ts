@@ -5,6 +5,7 @@ export { CreateEventFormView } from "./_views/catalog/create-event-form";
 
 /* Concept stage views */
 export { BriefView } from "./_views/concept/brief-view";
+export { UnderstandingView } from "./_views/concept/understanding-view";
 export { BigIdeaView } from "./_views/concept/big-idea-view";
 export { OpenQuestionsView } from "./_views/concept/open-questions-view";
 export { ConceptApprovalView } from "./_views/concept/concept-approval-view";

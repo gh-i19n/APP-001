@@ -29,7 +29,7 @@ export function OpenQuestionsView() {
               layout="list"
               resolvedOnly={false}
               showHeader={false}
-              showSectionIntro
+              showSectionIntro={false}
             />
           </div>
         ) : null}

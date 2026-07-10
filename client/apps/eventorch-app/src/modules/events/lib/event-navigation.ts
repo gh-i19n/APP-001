@@ -71,6 +71,11 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         href: (id) => `/events/${id}/concept/brief`,
       },
       {
+        id: "understanding",
+        label: "Understanding",
+        href: (id) => `/events/${id}/concept/understanding`,
+      },
+      {
         id: "big-idea",
         label: "Big Idea",
         href: (id) => `/events/${id}/concept/big-idea`,

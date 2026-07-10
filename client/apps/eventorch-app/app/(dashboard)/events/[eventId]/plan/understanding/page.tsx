@@ -6,5 +6,5 @@ export default async function LegacyPlanUnderstandingPage({
   readonly params: Promise<{ readonly eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/events/${eventId}/concept/brief`);
+  redirect(`/events/${eventId}/concept/understanding`);
 }

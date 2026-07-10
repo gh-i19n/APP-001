@@ -129,6 +129,8 @@ function OpenItemActions({
   escalated,
   canAssign,
   canEscalate,
+  canResolveDecision,
+  fieldDecision,
   resolved,
   disabled,
   canConvert,
@@ -148,11 +150,14 @@ function OpenItemActions({
   onConvertToConstraint,
   onConvertToRisk,
   onCheckBlastRadius,
+  onResolveDecision,
 }: {
   readonly assigned: boolean;
   readonly escalated: boolean;
   readonly canAssign: boolean;
   readonly canEscalate: boolean;
+  readonly canResolveDecision: boolean;
+  readonly fieldDecision: boolean;
   readonly resolved: boolean;
   readonly disabled: boolean;
   readonly canConvert: boolean;
@@ -176,6 +181,7 @@ function OpenItemActions({
   readonly onConvertToConstraint: () => void;
   readonly onConvertToRisk: () => void;
   readonly onCheckBlastRadius: () => void;
+  readonly onResolveDecision: () => void;
 }) {
   const alreadyConverted = Boolean(
     convertedServiceName ??
@@ -207,6 +213,16 @@ function OpenItemActions({
           align="end"
           className="min-w-52 border-rule bg-paper"
         >
+          {canResolveDecision ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onResolveDecision}
+            >
+              <Icon name="Check" size={14} />
+              {fieldDecision ? "Resolve decision" : "Resolve"}
+            </DropdownMenuItem>
+          ) : null}
           {canAssign ? (
             <DropdownMenuItem
               disabled={disabled}
@@ -242,7 +258,7 @@ function OpenItemActions({
               <Icon name="Check" size={14} />
               {convertedLabel}
             </DropdownMenuItem>
-          ) : (
+          ) : resolved ? (
             <>
               <DropdownMenuItem
                 disabled={!canConvert || disabled}
@@ -251,9 +267,6 @@ function OpenItemActions({
               >
                 <Icon name="Plus" size={14} />
                 Convert to service requirement
-                {!resolved ? (
-                  <span className="ml-auto text-ink-5">Resolve first</span>
-                ) : null}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!canConvertToConstraint || disabled}
@@ -262,31 +275,26 @@ function OpenItemActions({
               >
                 <Icon name="AlertTriangle" size={14} />
                 Convert to constraint
-                {!resolved ? (
-                  <span className="ml-auto text-ink-5">Resolve first</span>
-                ) : null}
               </DropdownMenuItem>
-              {resolved ? (
-                <DropdownMenuItem
-                  disabled={!canConvertToRisk || disabled}
-                  className="cursor-pointer text-xs"
-                  onSelect={onConvertToRisk}
-                >
-                  <Icon name="Flame" size={14} />
-                  Convert to risk
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  disabled={!canCheckBlastRadius || disabled}
-                  className="cursor-pointer text-xs"
-                  onSelect={onCheckBlastRadius}
-                >
-                  <Icon name="Flame" size={14} />
-                  Check blast radius
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem
+                disabled={!canConvertToRisk || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvertToRisk}
+              >
+                <Icon name="Flame" size={14} />
+                Convert to risk
+              </DropdownMenuItem>
             </>
-          )}
+          ) : canCheckBlastRadius ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onCheckBlastRadius}
+            >
+              <Icon name="Flame" size={14} />
+              Check blast radius
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -330,7 +338,7 @@ export function ResolutionItemCard({
 }) {
   const resolved = isResolvedItem(item);
   const [mode, setMode] = useState<
-    "idle" | "resolve" | "assign" | "escalate" | "due-date"
+    "idle" | "resolve" | "decision" | "assign" | "escalate" | "due-date"
   >("idle");
   const [localEscalated, setLocalEscalated] = useState(false);
   const isEscalated = item.status === "ESCALATED" || localEscalated;
@@ -383,7 +391,7 @@ export function ResolutionItemCard({
       <OpenItemActions
         assigned={Boolean(item.assignedTo)}
         escalated={isEscalated}
-        canAssign={Boolean(onAssignIssue)}
+        canAssign={Boolean(onAssignIssue) && !resolved}
         canEscalate={Boolean(onEscalateIssue) && !resolved}
         resolved={resolved}
         disabled={saving || escSaving || !actionableAnswer}
@@ -405,17 +413,28 @@ export function ResolutionItemCard({
           !alreadyConverted &&
           Boolean(onConvertToRisk)
         }
-        canCheckBlastRadius={!resolved && Boolean(onCheckBlastRadius)}
+        canCheckBlastRadius={
+          !resolved &&
+          Boolean(onCheckBlastRadius) &&
+          (item.severity === "HIGH" || item.severity === "CRITICAL")
+        }
+        canResolveDecision={!resolved}
+        fieldDecision={Boolean(item.fieldDecision)}
         convertedServiceName={item.convertedServiceName}
         convertedTargetType={item.convertedTargetType}
         convertedConstraintServiceName={item.convertedConstraintServiceName}
         convertedRiskDescription={item.convertedRiskDescription}
         hasDueDate={Boolean(item.dueDate)}
-        canSetDueDate={item.kind === "issue" && Boolean(onSetDueDate)}
+        canSetDueDate={
+          item.kind === "issue" && Boolean(onSetDueDate) && !resolved
+        }
         onAssign={() => setMode("assign")}
         onEscalate={() => setMode("escalate")}
         onSetDueDate={() => setMode("due-date")}
         onConvert={() => onConvertToService?.(item)}
+        onResolveDecision={() =>
+          setMode(item.fieldDecision ? "decision" : "resolve")
+        }
         onConvertToConstraint={() => onConvertToConstraint?.(item)}
         onConvertToRisk={() => onConvertToRisk?.(item)}
         onCheckBlastRadius={() => onCheckBlastRadius?.(item)}
@@ -634,6 +653,94 @@ export function ResolutionItemCard({
     );
   }
 
+  if (mode === "decision" && item.kind === "issue") {
+    const decide = async (value: string) => {
+      const answer = { [field.key]: value };
+      await onResolveIssue({ issueId: item.id, answer });
+      onResolved(item, answer, new Date().toISOString());
+      setMode("idle");
+    };
+    return (
+      <li
+        className={`bg-eo-card border rounded-md p-2.5 flex flex-col gap-2.5 ${SEVERITY_ACTIVE[item.severity]}`}
+      >
+        <div className="flex items-start gap-2.5">
+          <span
+            className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-ink leading-snug">
+              {item.label}
+            </div>
+          </div>
+          {actions}
+        </div>
+        <div className="grid gap-2 pl-4.5 sm:grid-cols-2">
+          <div className="rounded-md border border-rule bg-paper p-2.5">
+            <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
+              Brief says
+            </p>
+            <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
+              {item.proposedValue ?? "—"}
+            </p>
+            <Button
+              className="mt-2 h-6 px-2.5 text-xs"
+              disabled={saving || !item.proposedValue}
+              onClick={() => item.proposedValue && decide(item.proposedValue)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Use brief value
+            </Button>
+          </div>
+          <div className="rounded-md border border-rule bg-paper p-2.5">
+            <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
+              Event form says
+            </p>
+            <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
+              {item.fieldCurrentValue ?? "—"}
+            </p>
+            <Button
+              className="mt-2 h-6 px-2.5 text-xs"
+              disabled={saving || item.fieldCurrentValue == null}
+              onClick={() =>
+                item.fieldCurrentValue != null && decide(item.fieldCurrentValue)
+              }
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Keep form value
+            </Button>
+          </div>
+        </div>
+        <div className="flex gap-1.5 pl-4.5">
+          <Button
+            className="h-6 px-2 text-xs"
+            disabled={saving}
+            onClick={() => setMode("resolve")}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Enter another value…
+          </Button>
+          <Button
+            className="h-6 px-2 text-xs"
+            disabled={saving}
+            onClick={() => setMode("idle")}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Cancel
+          </Button>
+        </div>
+      </li>
+    );
+  }
+
   if (mode === "resolve") {
     return (
       <li
@@ -777,8 +884,7 @@ export function ResolutionItemCard({
 
   return (
     <li
-      className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors cursor-pointer ${SEVERITY_HOVER[item.severity]}`}
-      onClick={() => setMode("resolve")}
+      className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}
     >
       <span
         className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}

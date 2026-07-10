@@ -138,17 +138,33 @@ public class AnswerSchemaValidator {
         }
     }
 
+    private static final java.util.regex.Pattern ISO_DATE_IN_TEXT =
+        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /**
+     * A date answer may be a single ISO date or a whole range (a brief's
+     * dates arrive as e.g. ["2027-09-15", "2027-09-17"]); the range-aware
+     * resolution handlers apply both bounds, so validation accepts any value
+     * containing at least one parseable ISO date.
+     */
     private void validateDate(String key, Object value, List<String> errors) {
         String date = value.toString();
         try {
             Instant.parse(date);
-        } catch (Exception instantException) {
+            return;
+        } catch (Exception ignored) {
+            // fall through to date parsing
+        }
+        java.util.regex.Matcher matcher = ISO_DATE_IN_TEXT.matcher(date);
+        while (matcher.find()) {
             try {
-                LocalDate.parse(date);
-            } catch (Exception dateException) {
-                errors.add("'" + key + "' must be a valid ISO date.");
+                LocalDate.parse(matcher.group());
+                return;
+            } catch (Exception ignored) {
+                // keep scanning for a valid date
             }
         }
+        errors.add("'" + key + "' must be a valid ISO date or date range.");
     }
 
     private void validateTextConstraints(
