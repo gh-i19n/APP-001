@@ -412,6 +412,13 @@ public class CorporatePlanGenerationService {
                                                             .orElseThrow(() -> new IllegalArgumentException(
                                                                 "Service requirement not found: " + serviceRequirementId));
 
+        Object expectedVersion = fields.remove("expectedVersion");
+        if (expectedVersion != null
+            && sr.getVersion() != Long.parseLong(expectedVersion.toString())) {
+            throw new org.springframework.dao.OptimisticLockingFailureException(
+                "This service was just changed by someone else. Refresh to see the latest version, then retry your change.");
+        }
+
         for (var entry : fields.entrySet()) {
             switch (entry.getKey()) {
                 case "serviceName" -> setIfString(sr::setServiceName, entry.getValue());

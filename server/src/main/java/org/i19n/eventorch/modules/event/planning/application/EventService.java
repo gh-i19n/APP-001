@@ -49,6 +49,7 @@ public class EventService {
     private final CorporateEventPlanRepository corporateEventPlanRepository;
     private final EventFieldAutoResolveService fieldAutoResolveService;
     private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
+    private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -256,21 +257,67 @@ public class EventService {
     public Event startStage(String idOrSlug, EventStage stage) {
         Event event = findEventByIdOrSlug(idOrSlug);
         event.startStage(stage);
-        return eventRepository.save(event);
+        Event saved = eventRepository.save(event);
+        recordStageTransition(saved, stage, "STAGE_STARTED",
+            stageLabel(stage) + " started");
+        return saved;
     }
 
     @Transactional
     public Event markStageReady(String idOrSlug, EventStage stage) {
         Event event = findEventByIdOrSlug(idOrSlug);
         event.markStageReady(stage);
-        return eventRepository.save(event);
+        Event saved = eventRepository.save(event);
+        recordStageTransition(saved, stage, "STAGE_READY",
+            stageLabel(stage) + " is ready for its gate");
+        return saved;
     }
 
     @Transactional
     public Event completeStage(String idOrSlug, EventStage stage) {
         Event event = findEventByIdOrSlug(idOrSlug);
         event.completeStage(stage);
-        return eventRepository.save(event);
+        Event saved = eventRepository.save(event);
+        recordStageTransition(saved, stage, "STAGE_COMPLETED",
+            stageLabel(stage) + " passed its gate");
+        return saved;
+    }
+
+    /**
+     * Stage transitions are important domain mutations: they emit an
+     * activity entry and notify the lead planner (gate changes are what the
+     * team plans around).
+     */
+    private void recordStageTransition(Event event, EventStage stage, String type, String summary) {
+        UUID actorId = tenantContext.getUserId();
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            type,
+            "EVENT",
+            event.getId(),
+            actorId,
+            summary,
+            null
+        );
+        UUID plannerId = event.getLeadPlannerId() != null
+            ? event.getLeadPlannerId()
+            : event.getCreatedBy();
+        collaborationService.notifyUser(
+            event,
+            plannerId,
+            actorId,
+            type,
+            summary,
+            event.getName(),
+            "EVENT",
+            event.getId()
+        );
+    }
+
+    private String stageLabel(EventStage stage) {
+        String name = stage.name().toLowerCase();
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
 }

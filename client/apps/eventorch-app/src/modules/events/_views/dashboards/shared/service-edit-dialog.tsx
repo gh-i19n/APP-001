@@ -2,6 +2,7 @@
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Button } from "@eventorch/ui/components/button";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useAddPlanningDependencyMutation,
   useUpdateServiceRequirementMutation,
@@ -52,6 +53,14 @@ export function ServiceEditDialog({
       title={`Edit ${service.label}`}
       footer={
         <div className="flex items-center justify-end gap-2">
+          {updateService.error ? (
+            <p className="m-0 mr-auto text-xs text-danger">
+              {getApiErrorMessage(
+                updateService.error,
+                "Unable to save the service.",
+              )}
+            </p>
+          ) : null}
           <Button
             disabled={saving}
             onClick={() => onOpenChange(false)}
@@ -80,7 +89,10 @@ export function ServiceEditDialog({
           updateService.mutate(
             {
               serviceRequirementId: service.id,
-              fields: toServiceUpdateFields(values),
+              fields: {
+                ...toServiceUpdateFields(values),
+                expectedVersion: service.version,
+              },
             },
             {
               onSuccess: () => {

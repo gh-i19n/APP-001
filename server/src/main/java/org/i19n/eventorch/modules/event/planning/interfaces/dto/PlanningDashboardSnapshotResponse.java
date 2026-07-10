@@ -195,7 +195,8 @@ public record PlanningDashboardSnapshotResponse(
         Integer progressPercent,
         Integer durationDays,
         Integer finishByOffsetDays,
-        TeamMemberRef assignedMember
+        TeamMemberRef assignedMember,
+        long version
     ) {}
 
     public record PlanningDependencyGraph(

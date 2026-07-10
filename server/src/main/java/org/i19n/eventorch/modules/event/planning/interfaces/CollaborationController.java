@@ -6,6 +6,8 @@ import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ActivityEntryResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AddWorkCommentRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateWorkItemRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateWorkItemRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UserNotificationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkCommentResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkItemResponse;
@@ -88,6 +90,68 @@ public class CollaborationController {
             notificationId
         );
         return ResponseEntity.ok(ApiResponse.success(UserNotificationResponse.from(notification)));
+    }
+
+    @PostMapping("/notifications/read-all")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<Integer>> markAllNotificationsRead(
+        @PathVariable String eventId
+    ) {
+        UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
+        int marked = collaborationService.markAllNotificationsRead(
+            tenantContext.getOrganizationId(),
+            resolvedId,
+            tenantContext.getUserId()
+        );
+        return ResponseEntity.ok(ApiResponse.success(marked));
+    }
+
+    @PostMapping("/work-items")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<WorkItemResponse>> createWorkItem(
+        @PathVariable String eventId,
+        @Valid @RequestBody CreateWorkItemRequest request
+    ) {
+        var event = eventService.findEventByIdOrSlug(eventId);
+        var workItem = collaborationService.createWorkItem(
+            event,
+            tenantContext.getUserId(),
+            request.title(),
+            request.description(),
+            request.stage(),
+            request.assignedTo(),
+            request.dueDate(),
+            request.priority()
+        );
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.success(WorkItemResponse.from(workItem)));
+    }
+
+    @PatchMapping("/work-items/{workItemId}")
+    @PreAuthorize("@eventPerms.canUpdateWorkItem(#eventId, #workItemId)")
+    public ResponseEntity<ApiResponse<WorkItemResponse>> updateWorkItem(
+        @PathVariable String eventId,
+        @PathVariable UUID workItemId,
+        @Valid @RequestBody UpdateWorkItemRequest request
+    ) {
+        var event = eventService.findEventByIdOrSlug(eventId);
+        var workItem = collaborationService.updateWorkItem(
+            tenantContext.getOrganizationId(),
+            event,
+            tenantContext.getUserId(),
+            workItemId,
+            request.expectedVersion(),
+            request.title(),
+            request.description(),
+            request.stage(),
+            request.status(),
+            request.assignedTo(),
+            request.clearAssignedTo(),
+            request.dueDate(),
+            request.clearDueDate(),
+            request.priority()
+        );
+        return ResponseEntity.ok(ApiResponse.success(WorkItemResponse.from(workItem)));
     }
 
     @GetMapping("/conversations/{contextType}/{contextId}/comments")

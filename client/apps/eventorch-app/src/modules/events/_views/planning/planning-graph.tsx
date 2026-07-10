@@ -25,6 +25,7 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 
 import {
   useAddPlanningDependencyMutation,
@@ -717,6 +718,14 @@ function ServiceInspector({
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-3 text-xs">
+        {editing && updateService.error ? (
+          <p className="m-0 mb-3 text-xs text-danger">
+            {getApiErrorMessage(
+              updateService.error,
+              "Unable to save the service.",
+            )}
+          </p>
+        ) : null}
         {editing ? (
           <ServiceEditForm
             values={{
@@ -747,7 +756,10 @@ function ServiceInspector({
               updateService.mutate(
                 {
                   serviceRequirementId: service.id,
-                  fields: toServiceUpdateFields(values),
+                  fields: {
+                    ...toServiceUpdateFields(values),
+                    expectedVersion: service.version,
+                  },
                 },
                 {
                   onSuccess: () => {

@@ -13,11 +13,17 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkCommen
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -33,6 +39,15 @@ public class EventCollaborationService {
     public static final String EVENT_BUDGET = "EVENT_BUDGET";
     public static final String BUDGET_LINE = "BUDGET_LINE";
     public static final String FINANCIAL_RECORD = "FINANCIAL_RECORD";
+    /** Planner-created work with no owning source record; spans all stages. */
+    public static final String AD_HOC = "AD_HOC";
+
+    private static final Set<String> WORK_ITEM_STATUSES =
+        Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "DONE");
+    private static final Set<String> WORK_ITEM_PRIORITIES =
+        Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
+    private static final Set<String> WORK_ITEM_STAGES =
+        Set.of("CONCEPT", "COORDINATION", "CONTROL", "CULMINATION", "CLOSEOUT");
 
     private final ConversationPort conversationPort;
     private final WorkItemPort workItemPort;
@@ -40,14 +55,34 @@ public class EventCollaborationService {
     private final ActivityEntryPort activityPort;
     private final UserNotificationPort notificationPort;
 
+    /**
+     * Work assigned to the user, plus ad-hoc items the user reported —
+     * otherwise an item created unassigned would be visible to no one.
+     */
     @Transactional(readOnly = true)
     public List<WorkItem> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
-        return workItemPort
+        var byId = new LinkedHashMap<UUID, WorkItem>();
+        workItemPort
             .findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
                 eventId,
                 userId
-            );
+            )
+            .forEach(item -> byId.put(item.getId(), item));
+        workItemPort
+            .findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+                organizationId,
+                eventId,
+                AD_HOC,
+                userId
+            )
+            .forEach(item -> byId.putIfAbsent(item.getId(), item));
+        return byId.values().stream()
+            .sorted(Comparator
+                .comparing(WorkItem::getDueDate,
+                    Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(WorkItem::getCreatedAt, Comparator.reverseOrder()))
+            .toList();
     }
 
     @Transactional
@@ -105,7 +140,55 @@ public class EventCollaborationService {
             "Comment added",
             null
         );
+        notifyWorkItemParticipants(
+            organizationId,
+            eventId,
+            contextType,
+            contextId,
+            authorId,
+            body.trim()
+        );
         return saved;
+    }
+
+    /**
+     * Comments notify the people attached to the work: the item's assignee
+     * and its reporter, never the comment author.
+     */
+    private void notifyWorkItemParticipants(
+        UUID organizationId,
+        UUID eventId,
+        String contextType,
+        UUID contextId,
+        UUID authorId,
+        String body
+    ) {
+        WorkItem workItem = workItemPort
+            .findByOrganizationIdAndContextTypeAndContextId(
+                organizationId,
+                contextType,
+                contextId
+            )
+            .orElse(null);
+        if (workItem == null) return;
+
+        String preview = body.length() > 200 ? body.substring(0, 200) + "…" : body;
+        Set<UUID> recipients = new LinkedHashSet<>();
+        if (workItem.getAssignedTo() != null) recipients.add(workItem.getAssignedTo());
+        if (workItem.getReportedBy() != null) recipients.add(workItem.getReportedBy());
+        recipients.remove(authorId);
+        for (UUID recipientId : recipients) {
+            createNotificationRaw(
+                organizationId,
+                eventId,
+                recipientId,
+                "COMMENT_ADDED",
+                "New comment on \"" + workItem.getTitle() + "\"",
+                preview,
+                contextType,
+                contextId
+            );
+        }
     }
 
     @Transactional
@@ -139,6 +222,193 @@ public class EventCollaborationService {
             });
     }
 
+    /**
+     * Creates planner-authored work with no owning source record — the
+     * lifecycle-spanning half of the unified WorkItem model (a closeout
+     * action or a run-of-show duty is the same kind of record as a planning
+     * task).
+     */
+    @Transactional
+    public WorkItem createWorkItem(
+        Event event,
+        UUID actorId,
+        String title,
+        String description,
+        String stage,
+        UUID assignedTo,
+        java.time.LocalDate dueDate,
+        String priority
+    ) {
+        if (title == null || title.isBlank()) {
+            throw new IllegalArgumentException("A work item title is required.");
+        }
+        String normalizedStage = normalizeChoice(stage, WORK_ITEM_STAGES, "COORDINATION");
+        String normalizedPriority = normalizeChoice(priority, WORK_ITEM_PRIORITIES, "MEDIUM");
+
+        UUID contextId = UUID.randomUUID();
+        Conversation conversation = ensureConversation(
+            event.getOrganizationId(),
+            event.getId(),
+            AD_HOC,
+            contextId
+        );
+
+        WorkItem workItem = new WorkItem();
+        workItem.setOrganizationId(event.getOrganizationId());
+        workItem.setEventId(event.getId());
+        workItem.setConversationId(conversation.getId());
+        workItem.setContextType(AD_HOC);
+        workItem.setContextId(contextId);
+        workItem.setItemType("TASK");
+        workItem.setTitle(title.trim());
+        workItem.setDescription(description != null && !description.isBlank()
+            ? description.trim()
+            : null);
+        workItem.setStage(normalizedStage);
+        workItem.setStatus("OPEN");
+        workItem.setPriority(normalizedPriority);
+        workItem.setAssignedTo(assignedTo);
+        workItem.setReportedBy(actorId);
+        workItem.setDueDate(dueDate);
+        WorkItem saved = workItemPort.saveWorkItem(workItem);
+
+        recordActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "WORK_ITEM_CREATED",
+            AD_HOC,
+            saved.getContextId(),
+            actorId,
+            "Work item created: " + saved.getTitle(),
+            null
+        );
+        notifyUser(
+            event,
+            assignedTo,
+            actorId,
+            "WORK_ITEM_ASSIGNED",
+            "Work assigned to you",
+            saved.getTitle(),
+            AD_HOC,
+            saved.getContextId()
+        );
+        return saved;
+    }
+
+    /**
+     * Updates planner-authored work. Synced projections (clarifications,
+     * service tasks, …) are owned by their source records and must be edited
+     * there — the next sync would overwrite direct edits.
+     */
+    @Transactional
+    public WorkItem updateWorkItem(
+        UUID organizationId,
+        Event event,
+        UUID actorId,
+        UUID workItemId,
+        Long expectedVersion,
+        String title,
+        String description,
+        String stage,
+        String status,
+        UUID assignedTo,
+        Boolean clearAssignedTo,
+        java.time.LocalDate dueDate,
+        Boolean clearDueDate,
+        String priority
+    ) {
+        WorkItem workItem = workItemPort
+            .findByIdAndOrganizationId(workItemId, organizationId)
+            .orElseThrow(() -> new NoSuchElementException("Work item not found."));
+        if (!workItem.getEventId().equals(event.getId())) {
+            throw new IllegalArgumentException("Work item does not belong to this event.");
+        }
+        if (!AD_HOC.equals(workItem.getContextType())) {
+            throw new IllegalArgumentException(
+                "This work item is managed by its source record. Edit the clarification, service, or task it belongs to."
+            );
+        }
+        if (expectedVersion != null && workItem.getVersion() != expectedVersion) {
+            throw new OptimisticLockingFailureException(
+                "This work item was just changed by someone else. Review the latest version and retry."
+            );
+        }
+
+        UUID previousAssignee = workItem.getAssignedTo();
+        if (title != null && !title.isBlank()) workItem.setTitle(title.trim());
+        if (description != null) {
+            workItem.setDescription(description.isBlank() ? null : description.trim());
+        }
+        if (stage != null) {
+            workItem.setStage(normalizeChoice(stage, WORK_ITEM_STAGES, workItem.getStage()));
+        }
+        if (priority != null) {
+            workItem.setPriority(
+                normalizeChoice(priority, WORK_ITEM_PRIORITIES, workItem.getPriority()));
+        }
+        if (Boolean.TRUE.equals(clearAssignedTo)) {
+            workItem.setAssignedTo(null);
+        } else if (assignedTo != null) {
+            workItem.setAssignedTo(assignedTo);
+        }
+        if (Boolean.TRUE.equals(clearDueDate)) {
+            workItem.setDueDate(null);
+        } else if (dueDate != null) {
+            workItem.setDueDate(dueDate);
+        }
+        if (status != null) {
+            String normalizedStatus =
+                normalizeChoice(status, WORK_ITEM_STATUSES, workItem.getStatus());
+            workItem.setStatus(normalizedStatus);
+            workItem.setCompletedAt("DONE".equals(normalizedStatus) ? Instant.now() : null);
+        }
+        WorkItem saved = workItemPort.saveWorkItem(workItem);
+
+        boolean completed = "DONE".equals(saved.getStatus());
+        recordActivity(
+            organizationId,
+            event.getId(),
+            completed ? "WORK_ITEM_COMPLETED" : "WORK_ITEM_UPDATED",
+            AD_HOC,
+            saved.getContextId(),
+            actorId,
+            (completed ? "Work item completed: " : "Work item updated: ") + saved.getTitle(),
+            null
+        );
+        if (saved.getAssignedTo() != null
+            && !saved.getAssignedTo().equals(previousAssignee)) {
+            notifyUser(
+                event,
+                saved.getAssignedTo(),
+                actorId,
+                "WORK_ITEM_ASSIGNED",
+                "Work assigned to you",
+                saved.getTitle(),
+                AD_HOC,
+                saved.getContextId()
+            );
+        }
+        if (completed) {
+            notifyUser(
+                event,
+                saved.getReportedBy(),
+                actorId,
+                "WORK_ITEM_COMPLETED",
+                "Work item completed",
+                saved.getTitle(),
+                AD_HOC,
+                saved.getContextId()
+            );
+        }
+        return saved;
+    }
+
+    private String normalizeChoice(String value, Set<String> allowed, String fallback) {
+        if (value == null || value.isBlank()) return fallback;
+        String normalized = value.trim().toUpperCase();
+        return allowed.contains(normalized) ? normalized : fallback;
+    }
+
     @Transactional
     public WorkItem synchronizeWorkItem(WorkItemProjection projection) {
         Conversation conversation = ensureConversation(
@@ -164,6 +434,7 @@ public class EventCollaborationService {
         workItem.setItemType(projection.itemType());
         workItem.setTitle(projection.title());
         workItem.setDescription(projection.description());
+        workItem.setStage(projection.stage());
         workItem.setStatus(projection.status());
         workItem.setPriority(projection.priority());
         workItem.setAssignedTo(projection.assignedTo());
@@ -236,6 +507,22 @@ public class EventCollaborationService {
     }
 
     @Transactional
+    public int markAllNotificationsRead(UUID organizationId, UUID eventId, UUID userId) {
+        List<UserNotification> unread = notificationPort
+            .findByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
+                organizationId,
+                eventId,
+                userId
+            );
+        Instant now = Instant.now();
+        for (UserNotification notification : unread) {
+            notification.setReadAt(now);
+            notificationPort.saveNotification(notification);
+        }
+        return unread.size();
+    }
+
+    @Transactional
     public UserNotification markNotificationRead(
         UUID organizationId,
         UUID eventId,
@@ -244,7 +531,7 @@ public class EventCollaborationService {
     ) {
         UserNotification notification = notificationPort
             .findByIdAndOrganizationIdAndRecipientId(notificationId, organizationId, userId)
-            .orElseThrow(() -> new IllegalArgumentException("Notification not found."));
+            .orElseThrow(() -> new NoSuchElementException("Notification not found."));
         if (!notification.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Notification does not belong to this event.");
         }
@@ -285,6 +572,7 @@ public class EventCollaborationService {
         workItem.setParentContextType(null);
         workItem.setParentContextId(null);
         workItem.setItemType("CLARIFICATION");
+        workItem.setStage("CONCEPT");
         workItem.setTitle(issue.getQuestion());
         workItem.setDescription(issue.getReason());
         workItem.setStatus(issue.getStatus().name());
@@ -382,9 +670,31 @@ public class EventCollaborationService {
         String entityType,
         UUID entityId
     ) {
+        createNotificationRaw(
+            event.getOrganizationId(),
+            event.getId(),
+            recipientId,
+            type,
+            title,
+            body,
+            entityType,
+            entityId
+        );
+    }
+
+    private void createNotificationRaw(
+        UUID organizationId,
+        UUID eventId,
+        UUID recipientId,
+        String type,
+        String title,
+        String body,
+        String entityType,
+        UUID entityId
+    ) {
         UserNotification notification = new UserNotification();
-        notification.setOrganizationId(event.getOrganizationId());
-        notification.setEventId(event.getId());
+        notification.setOrganizationId(organizationId);
+        notification.setEventId(eventId);
         notification.setRecipientId(recipientId);
         notification.setNotificationType(type);
         notification.setTitle(title);
@@ -402,6 +712,7 @@ public class EventCollaborationService {
         String parentContextType,
         UUID parentContextId,
         String itemType,
+        String stage,
         String title,
         String description,
         String status,

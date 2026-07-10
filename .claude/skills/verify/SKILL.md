@@ -1,0 +1,53 @@
+---
+name: verify
+description: How to launch and drive Eventorch locally to verify backend/API changes end-to-end (build, run, authenticate, exercise event APIs).
+---
+
+# Eventorch — runtime verification recipe
+
+## Backend
+
+- JDK: `JAVA_HOME=~/.jdks/temurin-25.0.3`
+- Run on a spare port (8080 often holds a stale IDE instance):
+  `cd server && JAVA_HOME=~/.jdks/temurin-25.0.3 SERVER_PORT=8081 ./gradlew bootRun`
+- Postgres runs in docker as `server-postgres-1` (host port 5433). Direct SQL:
+  `docker exec server-postgres-1 psql -U eventorch -d eventorch -c "..."`
+  (role `postgres` does not exist — use `eventorch`.)
+- Flyway state: `select version, description, success from flyway_schema_history order by installed_rank desc`.
+
+## Auth (get tokens without the UI)
+
+- Register a fresh org+admin: `POST /api/v1/authentication/register`
+  `{email, password (min 8), firstName, lastName, organizationName}` → `data.accessToken`.
+- Login: `POST /api/v1/authentication/login` `{email, password}`.
+- Add a second org user: `POST /api/v1/organization/members`
+  `{firstName, lastName, email, role}` — they get a random unknowable password;
+  to log in as them, copy the admin's `password_hash` onto their `eventorch.users` row.
+
+## Event-scoped APIs — RBAC gotcha
+
+- Every `/api/v1/events/{id}/...` route is guarded by `@eventPerms`:
+  ORG_ADMIN passes everything; any other user needs an `event_team_members`
+  row. Add via `POST /api/v1/events/{eventId}/team`
+  `{userId, name, email, role, orgType: INTERNAL|AGENCY|VENDOR|FREELANCER,
+  layer: GOVERNANCE|PLANNING|DELIVERY, eventRole: LEAD_PLANNER|WORKSTREAM_LEAD|SERVICE_OWNER|COLLABORATOR}`.
+  Invalid enum values return 500, not 400.
+- COLLABORATOR has only READ+COMMENT — work-item mutations need EDIT_PLAN
+  (WORKSTREAM_LEAD or above).
+
+## Useful surfaces
+
+- Create event: `POST /api/v1/events` `{name, description, startDate}` — auto-starts CONCEPT.
+- Collaboration: `/api/v1/events/{id}/collaboration/` — `my-work`, `work-items`
+  (POST/PATCH, PATCH takes `expectedVersion` → 409 on staleness), `notifications`,
+  `notifications/{nid}/read`, `notifications/read-all`,
+  `conversations/{contextType}/{contextId}/comments`.
+- Stage gates: `PATCH /api/v1/events/{id}/stages/{STAGE}/start|ready|complete`.
+
+## Frontend
+
+- `cd client && pnpm --filter eventorch dev` — expects `NEXT_PUBLIC_API_URL`
+  in `apps/eventorch-app/.env.local` (points at the backend port).
+- Chrome DevTools browser connector is not installed in this environment;
+  client-rendered UI (e.g. the notification bell) can't be observed headlessly —
+  verify at the API and say so.

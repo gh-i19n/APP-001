@@ -52,6 +52,11 @@ export function WorkItemCard({
           <span className="text-xs font-medium uppercase tracking-wider text-ink-5">
             {item.priority}
           </span>
+          {item.stage ? (
+            <span className="text-xs font-medium capitalize text-ink-5">
+              {item.stage.toLowerCase()}
+            </span>
+          ) : null}
         </span>
         <span className="mt-2 block text-sm font-semibold leading-snug">
           {item.title}

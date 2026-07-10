@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.domain.planning;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Version;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
@@ -20,6 +21,10 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 public class Workstream extends BaseEntity {
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "plan_id", nullable = false)
     private UUID planId;

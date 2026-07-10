@@ -15,6 +15,7 @@ public record WorkItemResponse(
     String parentContextType,
     UUID parentContextId,
     String itemType,
+    String stage,
     String title,
     String description,
     String status,
@@ -24,7 +25,8 @@ public record WorkItemResponse(
     LocalDate dueDate,
     Instant completedAt,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    long version
 ) {
     public static WorkItemResponse from(WorkItem item) {
         return new WorkItemResponse(
@@ -36,6 +38,7 @@ public record WorkItemResponse(
             item.getParentContextType(),
             item.getParentContextId(),
             item.getItemType(),
+            item.getStage(),
             item.getTitle(),
             item.getDescription(),
             item.getStatus(),
@@ -45,7 +48,8 @@ public record WorkItemResponse(
             item.getDueDate(),
             item.getCompletedAt(),
             item.getCreatedAt(),
-            item.getUpdatedAt()
+            item.getUpdatedAt(),
+            item.getVersion()
         );
     }
 }

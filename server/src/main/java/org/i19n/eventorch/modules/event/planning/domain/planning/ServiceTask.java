@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.domain.planning;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Version;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,6 +18,10 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 public class ServiceTask extends BaseEntity {
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "service_requirement_id", nullable = false)
     private UUID serviceRequirementId;

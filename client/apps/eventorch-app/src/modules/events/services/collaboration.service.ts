@@ -2,6 +2,8 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   ActivityEntryDto,
+  CreateWorkItemPayload,
+  UpdateWorkItemPayload,
   UserNotificationDto,
   WorkCommentDto,
   WorkItemDto,
@@ -65,6 +67,47 @@ export class CollaborationService {
       ApiResponse<readonly UserNotificationDto[]>
     >(`/api/v1/events/${eventId}/collaboration/notifications`);
     return unwrap(response?.data, "Unable to load notifications.");
+  }
+
+  async markNotificationRead(
+    eventId: string,
+    notificationId: string,
+  ): Promise<UserNotificationDto> {
+    const response = await this.http.patch<ApiResponse<UserNotificationDto>>(
+      `/api/v1/events/${eventId}/collaboration/notifications/${notificationId}/read`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to mark the notification read.");
+  }
+
+  async markAllNotificationsRead(eventId: string): Promise<number> {
+    const response = await this.http.post<ApiResponse<number>>(
+      `/api/v1/events/${eventId}/collaboration/notifications/read-all`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to mark notifications read.");
+  }
+
+  async createWorkItem(
+    eventId: string,
+    payload: CreateWorkItemPayload,
+  ): Promise<WorkItemDto> {
+    const response = await this.http.post<ApiResponse<WorkItemDto>>(
+      `/api/v1/events/${eventId}/collaboration/work-items`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to create the work item.");
+  }
+
+  async updateWorkItem(
+    eventId: string,
+    { workItemId, ...payload }: UpdateWorkItemPayload,
+  ): Promise<WorkItemDto> {
+    const response = await this.http.patch<ApiResponse<WorkItemDto>>(
+      `/api/v1/events/${eventId}/collaboration/work-items/${workItemId}`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to update the work item.");
   }
 
   async getServiceWorkspace(

@@ -126,17 +126,17 @@ export function EventSidebar({
       isNavigationPathActive(pathname, item.href(eventId)));
 
   return (
-    <Sidebar collapsible="offcanvas">
+    <Sidebar variant={"floating"} collapsible="offcanvas">
       <SidebarHeader>
         <Link
           className="inline-flex items-center gap-2.5 px-2 py-1.5"
           href="/events"
           onClick={handleNavigate}
         >
-          <span className="grid size-7 place-items-center rounded-md bg-ink font-serif text-base italic text-paper shadow-sm">
+          <span className="grid size-7 place-items-center rounded-md bg-paper font-serif text-base italic text-ink shadow-sm">
             e
           </span>
-          <span className="text-lg font-medium italic tracking-tight text-ink">
+          <span className="text-lg text-white font-medium italic tracking-tight">
             Event
             <span className="not-italic font-normal text-accent">orch</span>
           </span>

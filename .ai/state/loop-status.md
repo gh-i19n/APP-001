@@ -1,5 +1,66 @@
 # Current Loop Status
 
+**Current Loop**: 5C lifecycle restructure — Wave 3.5 (collaboration foundation)
+**Feature**: Unified stage-aware WorkItem, notification engine, optimistic locking
+**Status**: Complete
+**Started**: 2026-07-10
+
+- [x] V92: optimistic-lock `version` columns on the seven collaborative
+      aggregates + stage-aware work items with backfill (applied, DB-verified)
+- [x] `@Version` on WorkItem, ServiceRequirement, Workstream, RiskItem,
+      BudgetLine, EventBudget, ServiceTask; OptimisticLockingFailureException
+      → HTTP 409 with refresh-and-retry copy in GlobalExceptionHandler
+- [x] Ad-hoc (planner-authored) work items: create/update endpoints with
+      stage/priority/assignee/due-date, synced projections refuse direct
+      edits, `expectedVersion` conflict check
+- [x] My Work: Add-work-item dialog, ad-hoc detail with complete/reopen,
+      stage on cards; listMyWork merges assigned + reported ad-hoc items so
+      unassigned items stay visible (gap found and fixed during verification)
+- [x] Notification engine: assignment, completion, comment (assignee +
+      reporter, never author), stage-gate transitions (lead planner);
+      NotificationBell in the shell header with unread badge, per-item and
+      mark-all-read
+- [x] Close the frontend optimistic-lock loop: PlanningServiceNode carries
+      `version`; ServiceEditDialog and planning-graph inspector send
+      `expectedVersion` and surface the 409 conflict message
+- [x] Verify: backend compile + EventCollaborationWorkItemTest 5/5, V92
+      applied, frontend typecheck/ESLint/Prettier, full vitest (only the 8
+      documented pre-existing failures), production build, git diff --check
+
+**Verification Notes:**
+- Live end-to-end API verification (2026-07-10, fresh backend on 8081, two
+  users): assignment → bell, comment → reporter, completion → reporter,
+  stage start → creator, mark-read/read-all, 409 on stale expectedVersion,
+  garbage stage normalized, unassigned item visible to reporter, notification
+  reads are recipient-scoped. All passed.
+- ✅ RESOLVED (2026-07-10, user-approved): assignees may now update their
+  own work items regardless of EDIT_PLAN. New
+  `EventPermissions.canUpdateWorkItem(eventIdOrSlug, workItemId)` —
+  EDIT_PLAN passes as before; otherwise the caller needs READ on the event
+  AND must be the item's assignee. PATCH /collaboration/work-items/{id}
+  now uses it. Creation still requires EDIT_PLAN. Live-verified: a
+  COLLABORATOR assignee reopens/completes their own item (200), gets 403
+  on someone else's item and on create. `EventPermissionsWorkItemTest`
+  (3 tests) covers the matrix.
+- ✅ RESOLVED (2026-07-10): unreadable request bodies (incl. invalid enum
+  values) now return 400 via a new HttpMessageNotReadableException handler
+  that names the bad value and the accepted enum constants; malformed JSON
+  gets a generic 400. Collaboration not-found lookups (notification, work
+  item) now throw NoSuchElementException → 404 instead of
+  IllegalArgumentException → 400. All three live-verified on 8081.
+- Test fixtures left in local DB: org "Verify Events Co", users
+  verify.planner.a/b@test.local (password VerifyPass123!), event
+  notification-verify-summit-2027.
+- Restart any long-running backend instance to serve the new endpoints.
+- User-authored shell experiments left in the worktree and flagged, not
+  reverted: StageStepper commented out in design-shell.tsx (4 ESLint
+  unused-import warnings), sidebar `variant="floating"` + wordmark
+  `text-white`/`text-ink` class conflict in event-sidebar.tsx, SIDEBAR_WIDTH
+  16rem→20rem in packages/ui sidebar.tsx.
+- Chrome DevTools browser verification unavailable (connector not installed).
+
+---
+
 **Current Loop**: 5C lifecycle restructure — Wave 3 (Concept and Coordination)
 **Feature**: Home-stage view relocation, single service surface, Overview readiness card, terminology sweep, old-shell quarantine
 **Status**: Complete

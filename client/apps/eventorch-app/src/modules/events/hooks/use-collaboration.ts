@@ -4,6 +4,10 @@ import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { CollaborationService } from "../services/collaboration.service";
+import type {
+  CreateWorkItemPayload,
+  UpdateWorkItemPayload,
+} from "../types/collaboration";
 
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks<CollaborationService>(dependencies.COLLABORATION_SERVICE);
@@ -65,7 +69,58 @@ export function useEventNotifications(eventId?: string) {
   return useServiceQuery(
     queryKeyRegistry.collaboration.notifications(eventId ?? ""),
     (service) => service.getNotifications(eventId!),
-    { enabled: Boolean(eventId) },
+    { enabled: Boolean(eventId), refetchInterval: 60_000 },
+  );
+}
+
+export function useMarkNotificationRead(eventId?: string) {
+  return useServiceMutation(
+    (service, notificationId: string) =>
+      service.markNotificationRead(eventId!, notificationId),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useMarkAllNotificationsRead(eventId?: string) {
+  return useServiceMutation(
+    (service) => service.markAllNotificationsRead(eventId!),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useCreateWorkItem(eventId?: string) {
+  return useServiceMutation(
+    (service, payload: CreateWorkItemPayload) =>
+      service.createWorkItem(eventId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+export function useUpdateWorkItem(eventId?: string) {
+  return useServiceMutation(
+    (service, payload: UpdateWorkItemPayload) =>
+      service.updateWorkItem(eventId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
   );
 }
 

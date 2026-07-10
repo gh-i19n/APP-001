@@ -1,4 +1,84 @@
-# Current Work: Brief Understanding Edit → Event Sync
+# Current Work: 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
+
+**Author**: Claude
+**Date**: 2026-07-10
+**Scope**: Unified stage-aware WorkItem, notification engine, optimistic locking
+
+## Status
+
+Complete.
+
+## Outcome
+
+- **Unified WorkItem**: planner-authored (AD_HOC) work items span the whole
+  lifecycle — `POST/PATCH /api/v1/events/{id}/collaboration/work-items` with
+  stage, priority, assignee, due date. Synced projections (clarifications,
+  service tasks) refuse direct edits and stay owned by their source records.
+  All work items now carry a `stage` (V92 backfills CLARIFICATION→CONCEPT,
+  rest→COORDINATION) and expose `version`.
+- **My Work**: shows assigned items PLUS ad-hoc items the user reported
+  (an unassigned item is otherwise visible to no one — fixed this session),
+  "Add work item" dialog, ad-hoc detail panel with complete/reopen carrying
+  `expectedVersion`, stage shown on work-item cards.
+- **Notification engine**: assignment, completion, comment (assignee +
+  reporter, never the author), and stage-gate transitions (lead planner)
+  create notifications; `NotificationBell` in the shell header with unread
+  badge, 60s refetch, per-item and mark-all-read.
+- **Optimistic locking**: `@Version` on WorkItem, ServiceRequirement,
+  Workstream, RiskItem, BudgetLine, EventBudget, ServiceTask (V92, applied);
+  `OptimisticLockingFailureException` → HTTP 409 with refresh-and-retry copy;
+  service updates accept `expectedVersion`; snapshot exposes per-service
+  `version`; ServiceEditDialog and the planning-graph inspector send
+  `expectedVersion` and surface the conflict message (closed this session —
+  the loop was open on the frontend).
+
+## Files Changed / Created
+
+- Backend new: `V92__collaboration_foundation.sql`,
+  `CreateWorkItemRequest`, `UpdateWorkItemRequest`,
+  `EventCollaborationWorkItemTest` (5 tests).
+- Backend modified: `EventCollaborationService` (create/update work items,
+  comment + participant notifications, mark-all-read, merged listMyWork),
+  `CollaborationController`, `WorkItemPort`/`UserNotificationPort`,
+  `WorkItem` + 6 planning entities (@Version), `EventService` (stage
+  transition activity + notification), `CorporatePlanGenerationService`
+  (expectedVersion check), `PlanningDashboardSnapshotService` +
+  snapshot/WorkItem DTOs, `ServiceCoordinationService` (stage on
+  projections), `GlobalExceptionHandler` (409).
+- Frontend new: `notification-bell.tsx`, `add-work-item-dialog.tsx`,
+  `ad-hoc-work-item-detail.tsx`.
+- Frontend modified: `my-work-view.tsx`, `work-item-card.tsx` (stage),
+  `design-shell.tsx` (bell), `collaboration.service.ts`,
+  `use-collaboration.ts`, `types/collaboration.ts`,
+  `types/corporate-planning.ts` (+version), `service-edit-dialog.tsx` and
+  `planning-graph.tsx` (expectedVersion + conflict error display).
+
+## Verification
+
+- Backend `compileJava`/`compileTestJava`: passed;
+  `EventCollaborationWorkItemTest` 5/5 (incl. new reporter-visibility test).
+- V92 confirmed applied in the local database (flyway_schema_history).
+- Frontend typecheck, targeted ESLint, Prettier: passed. Full vitest:
+  64 passed + the 8 documented pre-existing failures. `git diff --check`
+  passed. Production build: passed.
+- Restart any long-running backend to serve the new endpoints.
+
+## User-authored changes left untouched (flagged)
+
+- `design-shell.tsx`: header StageStepper commented out (causes 4 ESLint
+  unused-import warnings — restore or delete).
+- `event-sidebar.tsx`: `variant="floating"`, logo colors, and a
+  `text-white`+`text-ink` conflict on the wordmark; `sidebar.tsx`
+  SIDEBAR_WIDTH 16rem→20rem.
+
+## Next
+
+Wave 4 — Control v1: exceptions engine feeding Control Centre + Overview
+attention block, generalized approvals.
+
+---
+
+# Previous Work: Brief Understanding Edit → Event Sync
 
 **Author**: Claude
 **Date**: 2026-07-10

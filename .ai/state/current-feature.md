@@ -1,5 +1,61 @@
 # Current Feature Context
 
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
+
+**Status**: Complete
+
+- **Unified stage-aware WorkItem**: one WorkItem model spans the lifecycle.
+  Planner-authored (`AD_HOC`) items are created/updated via
+  `POST/PATCH /collaboration/work-items` (title, description, stage,
+  priority, assignee, due date); synced projections (clarifications, service
+  tasks) refuse direct edits — they stay owned by their source records. V92
+  adds `stage` (backfill: CLARIFICATION→CONCEPT, rest→COORDINATION) and
+  optimistic-lock `version` columns on the seven collaborative aggregates.
+- **My Work**: "Add work item" dialog (stage/priority/assignee/due date),
+  ad-hoc detail panel with complete/reopen sending `expectedVersion`, stage
+  on work-item cards. `listMyWork` now merges assigned items with ad-hoc
+  items the user reported so an unassigned item never becomes invisible
+  (found + fixed this session, covered by a new focused test).
+- **Notification engine**: notifications on assignment, completion, comments
+  (assignee + reporter, never the author), and stage-gate transitions (lead
+  planner; also recorded as activity). `NotificationBell` in the shell
+  header: unread badge, 60s refetch, per-item + mark-all-read
+  (`POST /notifications/read-all`).
+- **Optimistic locking / conflict UX**: `@Version` on WorkItem,
+  ServiceRequirement, Workstream, RiskItem, BudgetLine, EventBudget,
+  ServiceTask; `OptimisticLockingFailureException` → 409 with
+  refresh-and-retry copy; service updates honor `expectedVersion`; the
+  dashboard snapshot exposes per-service `version`; ServiceEditDialog and the
+  planning-graph inspector send `expectedVersion` and display the conflict
+  message (this frontend half was the open gap closed this session).
+
+- **Assignee self-completion (added after live verification, user-approved)**:
+  the work-item PATCH is now guarded by
+  `EventPermissions.canUpdateWorkItem` — EDIT_PLAN as before, or the item's
+  own assignee (with READ on the event). A COLLABORATOR can complete/reopen
+  work assigned to them but still cannot create items or touch others'
+  items. Covered by `EventPermissionsWorkItemTest` (3 tests) and verified
+  live against a running backend.
+
+**Verification:**
+- Backend `compileJava`/`compileTestJava` passed;
+  `EventCollaborationWorkItemTest` 5/5. V92 confirmed applied
+  (flyway_schema_history success).
+- Live two-user API verification of the notification engine passed
+  (assignment/comment/completion/stage-start notifications, read endpoints,
+  409 staleness, recipient scoping) — see loop-status for the full matrix.
+- Frontend typecheck, targeted ESLint, Prettier: passed. Full vitest: 64
+  passed + the 8 documented pre-existing failures. Production build: passed.
+- `git diff --check`: passed. Restart any long-running backend to serve the
+  new endpoints.
+- User-authored shell experiments left untouched and flagged: commented-out
+  header StageStepper in `design-shell.tsx` (4 ESLint unused warnings),
+  floating sidebar variant + wordmark `text-white`/`text-ink` conflict in
+  `event-sidebar.tsx`, SIDEBAR_WIDTH 16rem→20rem in `packages/ui`.
+
+**Next**: Wave 4 — Control v1 (exceptions engine feeding Control Centre +
+Overview attention block, generalized approvals).
+
 ## 2026-07-10 — Brief Understanding as a Living Document
 
 **Status**: Complete

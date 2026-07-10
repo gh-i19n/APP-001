@@ -7,10 +7,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@eventorch/ui/components/sidebar";
-import {
-  StageStepper,
-  type StageStepperItem,
-} from "@eventorch/ui/components/stage-stepper";
+import { type StageStepperItem } from "@eventorch/ui/components/stage-stepper";
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
@@ -20,6 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
+import { NotificationBell } from "../../collaboration/notification-bell";
 import { useEventList } from "../../../hooks/use-planner-event";
 import {
   canonicalizeEventPath,
@@ -122,10 +120,10 @@ export function DesignShell({ active, children }: DesignShellProperties) {
               </span>
             </div>
 
-            <StageStepper
-              className="mx-auto shrink-0 px-2"
-              items={stepperItems}
-            />
+            {/*<StageStepper*/}
+            {/*  className="mx-auto shrink-0 px-2"*/}
+            {/*  items={stepperItems}*/}
+            {/*/>*/}
 
             <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5">
               {designData && designData.event.dates ? (
@@ -174,6 +172,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
                   sublabel={eventName}
                 />
               </div>
+              <NotificationBell eventId={eventId} />
               <UserMenu
                 className="size-9 text-xs sm:size-8"
                 email={userEmail}
