@@ -13,15 +13,19 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useBriefUnderstanding,
+  useExportBriefUnderstandingMutation,
+  useFieldMetadata,
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
 import {
   BriefUnderstandingDocument,
   BriefUnderstandingReviewPanel,
 } from "../dashboards/brief-understanding-document";
+import { buildProvenanceBySection } from "../dashboards/brief-understanding-provenance";
 import { DesignShell } from "../dashboards/shared/design-shell";
 
 /**
@@ -36,25 +40,80 @@ export function UnderstandingView() {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
   const understandingQuery = useBriefUnderstanding(planId);
+  const exportMutation = useExportBriefUnderstandingMutation(planId);
+  const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const hasUnderstanding = Boolean(understandingQuery.data);
+
+  async function handleExport(format: "pdf" | "docx") {
+    setExportError(null);
+    try {
+      const blob = await exportMutation.mutateAsync(format);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `brief-understanding.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(
+        getApiErrorMessage(error, "Unable to export the Brief Understanding."),
+      );
+    }
+  }
 
   return (
     <DesignShell active="concept">
       <article className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
-        <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Concept
-          </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
-            Brief Understanding
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
-            The shared reading of the brief — review each chapter, settle open
-            decisions, and confirm it before the Big Idea.
-          </p>
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+              Concept
+            </p>
+            <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
+              Brief Understanding
+            </h1>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+              The shared reading of the brief — review each chapter, settle open
+              decisions, and confirm it before the Big Idea.
+            </p>
+          </div>
+          {hasUnderstanding ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                disabled={exportMutation.isPending}
+                onClick={() => handleExport("pdf")}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <Icon className="mr-1.5" name="Download" size={13} />
+                Export PDF
+              </Button>
+              <Button
+                disabled={exportMutation.isPending}
+                onClick={() => handleExport("docx")}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <Icon className="mr-1.5" name="FileText" size={13} />
+                Export DOCX
+              </Button>
+            </div>
+          ) : null}
         </div>
+        {exportError ? (
+          <p className="mb-4 text-sm text-danger">{exportError}</p>
+        ) : null}
         {planId && understandingQuery.data ? (
           <div className="mb-8">
             <BriefUnderstandingReviewPanel
+              allChaptersConfirmed={
+                (understandingQuery.data.confirmedChapters ?? []).length >= 5
+              }
               clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
               eventId={eventId}
               latestVersionNumber={understandingQuery.data.latestVersionNumber}
@@ -113,6 +172,7 @@ export function UnderstandingView() {
           <BriefUnderstandingDocument
             clientContacts={snapshotQuery.data?.overview.clientContacts}
             planId={planId}
+            provenance={provenance}
             understanding={understandingQuery.data}
           />
         ) : null}

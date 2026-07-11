@@ -27,4 +27,5 @@ public class CreateEventCommand {
     private final UUID leadPlannerId;
     private final LocalDate planningDeadline;
     private final String planningCurrency;
+    private final boolean createdFromBrief;
 }

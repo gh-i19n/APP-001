@@ -25,5 +25,6 @@ public record CreateEventRequest(
     String leadPlannerName,
     UUID leadPlannerId,
     LocalDate planningDeadline,
-    String planningCurrency
+    String planningCurrency,
+    Boolean createdFromBrief
 ) {}

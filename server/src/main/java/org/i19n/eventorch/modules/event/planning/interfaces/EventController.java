@@ -74,7 +74,8 @@ public class EventController {
             request.leadPlannerName(),
             request.leadPlannerId(),
             request.planningDeadline(),
-            request.planningCurrency()
+            request.planningCurrency(),
+            Boolean.TRUE.equals(request.createdFromBrief())
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(EventResponse.from(event)));
     }

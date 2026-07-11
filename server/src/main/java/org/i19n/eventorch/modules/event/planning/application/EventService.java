@@ -74,6 +74,7 @@ public class EventService {
         event.setPlanningDeadline(command.getPlanningDeadline());
         event.setPlanningCurrency(command.getPlanningCurrency());
         event.setCreatedBy(tenantContext.getUserId());
+        event.setCreatedFromBrief(command.isCreatedFromBrief());
 
         // Pre-assign the UUID so slug/code can be derived before the first save.
         UUID newId = UUID.randomUUID();

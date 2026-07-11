@@ -26,6 +26,8 @@ import type {
   WorkstreamItem,
   DeliverableItem,
   TaskItem,
+  BriefDocumentVersion,
+  FieldProvenance,
 } from "../types/corporate-planning";
 import type { DependencyType } from "../types/orchestration";
 
@@ -39,6 +41,20 @@ const unwrap = <T>(
 
 export class CorporateEventPlanService {
   constructor(private readonly http: HttpAdapter) {}
+
+  async getFieldMetadata(eventId: string): Promise<FieldProvenance[]> {
+    const response = await this.http.get<ApiResponse<FieldProvenance[]>>(
+      `/api/v1/planning/plans/events/${eventId}/field-metadata`,
+    );
+    return unwrap(response?.data, "Unable to load field provenance.");
+  }
+
+  async listBriefVersions(eventId: string): Promise<BriefDocumentVersion[]> {
+    const response = await this.http.get<ApiResponse<BriefDocumentVersion[]>>(
+      `/api/v1/events/${eventId}/briefs`,
+    );
+    return unwrap(response?.data, "Unable to load brief versions.");
+  }
 
   async submitBrief(
     eventId: string,
@@ -82,6 +98,35 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to generate plan.");
+  }
+
+  async confirmUnderstandingChapter(
+    planId: string,
+    chapterId: string,
+  ): Promise<BriefUnderstanding> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/chapters/${chapterId}/confirm`,
+      {},
+    );
+    if (response?.data?.status === "success" && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to confirm the chapter.",
+    );
+  }
+
+  async unconfirmUnderstandingChapter(
+    planId: string,
+    chapterId: string,
+  ): Promise<BriefUnderstanding> {
+    const response = await this.http.delete<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/chapters/${chapterId}/confirm`,
+    );
+    if (response?.data?.status === "success" && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response?.data?.message ?? "Unable to reopen the chapter.");
   }
 
   async getBriefUnderstanding(
@@ -557,6 +602,16 @@ export class CorporateEventPlanService {
   async exportBigIdea(planId: string, format: "pdf" | "docx"): Promise<Blob> {
     return this.http.getBlob(
       `/api/v1/planning/plans/${planId}/big-idea/export`,
+      { format },
+    );
+  }
+
+  async exportBriefUnderstanding(
+    planId: string,
+    format: "pdf" | "docx",
+  ): Promise<Blob> {
+    return this.http.getBlob(
+      `/api/v1/planning/plans/${planId}/understanding/export`,
       { format },
     );
   }

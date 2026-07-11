@@ -542,6 +542,39 @@ export interface BriefUnderstandingReviewStatus {
   readonly recipients: readonly BriefUnderstandingReviewRecipientStatus[];
 }
 
+export type FieldValueSource =
+  | "BRIEF_EXPLICIT"
+  | "AI_INFERENCE"
+  | "PLANNER_INPUT"
+  | "CLIENT_INPUT"
+  | "SYSTEM_DERIVED"
+  | "IMPORTED";
+
+export type FieldConfirmationStatus =
+  | "CONFIRMED"
+  | "PROVISIONAL"
+  | "REQUIRES_CONFIRMATION"
+  | "DISPUTED";
+
+export interface FieldProvenance {
+  readonly id: string;
+  readonly fieldPath: string;
+  readonly source: FieldValueSource;
+  readonly confirmationStatus: FieldConfirmationStatus;
+  readonly confidence: number | null;
+  readonly sourceEvidence: string | null;
+  readonly updatedAt: string;
+}
+
+export interface BriefDocumentVersion {
+  readonly id: string;
+  readonly versionNumber: number;
+  readonly source: "PASTED" | "UPLOADED";
+  readonly textLength: number;
+  readonly preview: string;
+  readonly createdAt: string;
+}
+
 export interface BriefUnderstanding {
   readonly id: string;
   readonly planId: string;
@@ -551,6 +584,7 @@ export interface BriefUnderstanding {
   readonly latestVersionNumber: number;
   readonly latestConfirmedVersionId: string | null;
   readonly confirmedAt: string | null;
+  readonly confirmedChapters: readonly string[];
   readonly content: CorporateEventNormalization;
 }
 

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.export.BriefUnderstandingExportService;
 import org.i19n.eventorch.modules.event.planning.application.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
@@ -25,6 +26,8 @@ import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstanding
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -42,6 +45,7 @@ public class CorporateEventPlanController {
     private final BriefUnderstandingService briefUnderstandingService;
     private final ApplyBriefUnderstandingEditService applyBriefUnderstandingEditService;
     private final BriefUnderstandingReviewService briefUnderstandingReviewService;
+    private final BriefUnderstandingExportService briefUnderstandingExportService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final EventService eventService;
     private final TenantContext tenantContext;
@@ -58,6 +62,22 @@ public class CorporateEventPlanController {
     @GetMapping("/{planId}/understanding")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> getBriefUnderstanding(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(briefUnderstandingService.get(planId)));
+    }
+
+    @Operation(summary = "Export the Brief Understanding as PDF or DOCX")
+    @GetMapping("/{planId}/understanding/export")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
+    public ResponseEntity<byte[]> exportBriefUnderstanding(
+        @PathVariable UUID planId,
+        @RequestParam(defaultValue = "pdf") String format
+    ) {
+        byte[] content = briefUnderstandingExportService.export(planId, format);
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(
+                briefUnderstandingExportService.getContentType(format)))
+            .header(HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"" + briefUnderstandingExportService.getFilename(planId, format) + "\"")
+            .body(content);
     }
 
     @Operation(summary = "Send the Understanding of the Brief to clients for confirmation")
@@ -83,6 +103,29 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(
             applyBriefUnderstandingEditService.patchDraftSection(
                 planId, request.sectionKey(), request.fields())));
+    }
+
+    @Operation(summary = "Confirm one chapter of the Brief Understanding")
+    @PostMapping("/{planId}/understanding/chapters/{chapterId}/confirm")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> confirmUnderstandingChapter(
+        @PathVariable UUID planId,
+        @PathVariable String chapterId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            briefUnderstandingService.confirmChapter(
+                planId, chapterId, tenantContext.getUserId())));
+    }
+
+    @Operation(summary = "Reopen one chapter of the Brief Understanding")
+    @DeleteMapping("/{planId}/understanding/chapters/{chapterId}/confirm")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> unconfirmUnderstandingChapter(
+        @PathVariable UUID planId,
+        @PathVariable String chapterId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            briefUnderstandingService.unconfirmChapter(planId, chapterId)));
     }
 
     @Operation(summary = "Get the latest client review status for the Understanding of the Brief")

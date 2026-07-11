@@ -7,6 +7,7 @@ import { useState } from "react";
 import {
   useBigIdea,
   useBriefUnderstanding,
+  useBriefVersions,
   useGeneratePlanMutation,
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
@@ -40,6 +41,7 @@ export function BriefView() {
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [briefDialogOpen, setBriefDialogOpen] = useState(false);
   const hasUnderstanding = understandingQuery.data != null;
+  const briefVersions = useBriefVersions(eventId).data ?? [];
 
   return (
     <DesignShell active="concept">
@@ -174,6 +176,41 @@ export function BriefView() {
                       planned from.
                     </p>
                   )}
+                  {briefVersions.length > 0 ? (
+                    <ul className="m-0 mt-4 list-none divide-y divide-rule border-t border-rule p-0">
+                      {briefVersions.map((version) => (
+                        <li
+                          className="flex items-start gap-3 py-2.5"
+                          key={version.id}
+                        >
+                          <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md bg-paper-2 font-mono text-xs text-ink-4">
+                            v{version.versionNumber}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2 text-xs text-ink-5">
+                              <span className="uppercase tracking-wider">
+                                {version.source === "UPLOADED"
+                                  ? "Uploaded file"
+                                  : "Pasted text"}
+                              </span>
+                              <span>·</span>
+                              <span>
+                                {new Intl.DateTimeFormat(undefined, {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                }).format(new Date(version.createdAt))}
+                              </span>
+                              <span>·</span>
+                              <span>{version.textLength} chars</span>
+                            </span>
+                            <span className="mt-1 block truncate text-xs text-ink-4">
+                              {version.preview}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
               </section>
             </article>

@@ -23,11 +23,16 @@ import {
   useBriefUnderstandingReviewStatus,
   useCreateBriefUnderstandingReviewLinkMutation,
 } from "../../hooks/use-corporate-plan";
+import { useConfirmUnderstandingChapterMutation } from "../../hooks/use-corporate-plan";
 import {
   contradictionSummary,
   type ContradictionEntry,
 } from "./brief-understanding-contradiction";
 import { ContradictionList } from "./conflict-decision-cards";
+import {
+  ProvenanceChips,
+  type ProvenanceBySection,
+} from "./brief-understanding-provenance";
 import { UnderstandingFieldList } from "./understanding-field-list";
 import {
   EventIdentityEditor,
@@ -43,6 +48,12 @@ interface BriefUnderstandingDocumentProperties {
   readonly clientContacts?: readonly ClientContact[];
   readonly publicReview?: boolean;
   readonly clarificationQuestionsContent?: React.ReactNode;
+  /**
+   * Per-section provenance chips (planner view only). The shared component
+   * stays portal-safe: the client portal never passes this and no metadata
+   * is fetched there.
+   */
+  readonly provenance?: ProvenanceBySection;
 }
 
 interface UnderstandingSection {
@@ -251,6 +262,7 @@ export function BriefUnderstandingDocument({
   planId,
   publicReview = false,
   clarificationQuestionsContent,
+  provenance,
 }: BriefUnderstandingDocumentProperties) {
   const confirmed = understanding.status === "CONFIRMED";
   const statusLabel = {
@@ -262,6 +274,11 @@ export function BriefUnderstandingDocument({
 
   const contradictions = (understanding.content.contradictions ??
     []) as readonly ContradictionEntry[];
+  const confirmedChapters = new Set(understanding.confirmedChapters ?? []);
+  const chapterMutation = useConfirmUnderstandingChapterMutation(
+    planId,
+    understanding.eventId,
+  );
   const contradictionsBySection = groupContradictionsBySection(contradictions);
   const reviewAssumptionCount = (
     understanding.content.assumptions ?? []
@@ -273,6 +290,7 @@ export function BriefUnderstandingDocument({
   ).length;
 
   const chapterTone = (chapter: UnderstandingChapter): DocumentOutlineTone => {
+    if (confirmedChapters.has(chapter.id)) return "ok";
     if (chapter.id === "uob-confirmation") {
       if (contradictions.length > 0) return "risk";
       if (reviewAssumptionCount > 0) return "warn";
@@ -344,9 +362,13 @@ export function BriefUnderstandingDocument({
             </p>
           )}
         </div>
-        {confirmed && !publicReview ? (
+        {!publicReview ? (
           <p className="m-0 text-xs text-ink-4">
-            Confirmed version {understanding.latestVersionNumber}
+            {confirmed
+              ? `Confirmed version ${understanding.latestVersionNumber}`
+              : confirmedChapters.size === chapters.length
+                ? "All chapters reviewed — send to the client for confirmation"
+                : `${confirmedChapters.size} of ${chapters.length} chapters reviewed`}
           </p>
         ) : null}
       </div>
@@ -371,6 +393,36 @@ export function BriefUnderstandingDocument({
                 <h3 className="m-0 font-serif text-xl font-medium text-ink">
                   {chapter.title}
                 </h3>
+                {!publicReview && planId ? (
+                  <Button
+                    className="ml-auto shrink-0"
+                    disabled={chapterMutation.isPending}
+                    onClick={() =>
+                      chapterMutation.mutate({
+                        chapterId: chapter.id,
+                        confirm: !confirmedChapters.has(chapter.id),
+                      })
+                    }
+                    size="sm"
+                    type="button"
+                    variant={
+                      confirmedChapters.has(chapter.id) ? "ghost" : "outline"
+                    }
+                  >
+                    {confirmedChapters.has(chapter.id) ? (
+                      <>
+                        <Icon
+                          className="mr-1.5 text-ok"
+                          name="Check"
+                          size={13}
+                        />
+                        Confirmed
+                      </>
+                    ) : (
+                      "Confirm chapter"
+                    )}
+                  </Button>
+                ) : null}
               </div>
               <div className="grid gap-6">
                 {chapter.sections.map((section) => {
@@ -389,6 +441,7 @@ export function BriefUnderstandingDocument({
                           {section.title}
                         </h4>
                       </div>
+                      <ProvenanceChips chips={provenance?.[section.key]} />
                       {inlineContradictions.length > 0 ? (
                         <InlineContradictionChips
                           entries={inlineContradictions}
@@ -459,11 +512,13 @@ export function BriefUnderstandingReviewPanel({
   eventId,
   planId,
   latestVersionNumber,
+  allChaptersConfirmed = true,
 }: {
   readonly clientContacts: readonly ClientContact[];
   readonly eventId?: string;
   readonly planId: string;
   readonly latestVersionNumber: number;
+  readonly allChaptersConfirmed?: boolean;
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId);
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId);
@@ -597,15 +652,21 @@ export function BriefUnderstandingReviewPanel({
           )}
           <Button
             className="w-full justify-center sm:w-auto"
-            disabled={selectedEmails.length === 0 || sendReview.isPending}
+            disabled={
+              selectedEmails.length === 0 ||
+              sendReview.isPending ||
+              !allChaptersConfirmed
+            }
             size="sm"
             type="submit"
             variant="primary"
           >
             <Icon name="ExternalLink" size={13} />
-            {sendReview.isPending
-              ? "Sending..."
-              : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? "" : "s"}`}
+            {!allChaptersConfirmed
+              ? "Confirm all chapters first"
+              : sendReview.isPending
+                ? "Sending..."
+                : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? "" : "s"}`}
           </Button>
         </div>
       </form>

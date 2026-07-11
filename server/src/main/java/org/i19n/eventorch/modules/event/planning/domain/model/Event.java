@@ -87,6 +87,9 @@ public class Event extends TenantAwareEntity {
     @Column(name = "planning_budget_override_acknowledged", nullable = false)
     private boolean planningBudgetOverrideAcknowledged = false;
 
+    @Column(name = "created_from_brief", nullable = false)
+    private boolean createdFromBrief = false;
+
     @Column(name = "corporate_client")
     private String corporateClient;
 

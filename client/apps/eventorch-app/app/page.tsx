@@ -1,5 +1,5 @@
-import { ExternalBriefPage } from '@/modules/events';
+import { redirect } from "next/navigation";
 
-export default function HomePage() {
-  return <ExternalBriefPage />;
+export default function RootPage() {
+  redirect("/events");
 }

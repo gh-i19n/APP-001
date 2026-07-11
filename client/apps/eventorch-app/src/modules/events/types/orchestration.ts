@@ -206,6 +206,8 @@ export interface EventMutationPayload {
 
 export interface CreateEventPayload extends EventMutationPayload {
   readonly name: string;
+  /** True when the event is created from a brief (identity derives from it). */
+  readonly createdFromBrief?: boolean;
 }
 
 export interface UpdateEventPayload {

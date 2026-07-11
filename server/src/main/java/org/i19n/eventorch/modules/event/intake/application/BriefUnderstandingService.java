@@ -20,6 +20,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -60,6 +61,9 @@ public class BriefUnderstandingService {
         understanding.setStatus(BriefUnderstandingStatus.DRAFT);
         understanding.setConfirmedBy(null);
         understanding.setConfirmedAt(null);
+        // A re-uploaded brief is a fresh document — planner chapter review
+        // must start over rather than carry stale confirmations forward.
+        understanding.setConfirmedChaptersJson(null);
 
         return response(understandingRepository.saveUnderstanding(understanding));
     }
@@ -243,6 +247,16 @@ public class BriefUnderstandingService {
             understanding.setStatus(resolveStatusAfterEdit(understanding));
         }
 
+        // An edited section reopens its chapter — confirmation must reflect
+        // what the planner has actually reviewed.
+        String chapter = SECTION_TO_CHAPTER.get(sectionKey);
+        if (chapter != null) {
+            Set<String> confirmed = readConfirmedChapters(understanding);
+            if (confirmed.remove(chapter)) {
+                writeConfirmedChapters(understanding, confirmed);
+            }
+        }
+
         return response(understandingRepository.saveUnderstanding(understanding));
     }
 
@@ -403,6 +417,108 @@ public class BriefUnderstandingService {
         return Optional.of(deserialize(understanding.getDraftJson()));
     }
 
+    /** The document's canonical chapters (mirrored by the frontend). */
+    public static final List<String> UNDERSTANDING_CHAPTERS = List.of(
+        "uob-identity",
+        "uob-audience",
+        "uob-requirements",
+        "uob-constraints",
+        "uob-confirmation"
+    );
+
+    private static final Map<String, String> SECTION_TO_CHAPTER = Map.ofEntries(
+        Map.entry("eventIdentity", "uob-identity"),
+        Map.entry("objectives", "uob-identity"),
+        Map.entry("audience", "uob-audience"),
+        Map.entry("stakeholders", "uob-audience"),
+        Map.entry("brandingAndSignage", "uob-audience"),
+        Map.entry("programme", "uob-requirements"),
+        Map.entry("venueAndSpaces", "uob-requirements"),
+        Map.entry("avProductionAndTechnology", "uob-requirements"),
+        Map.entry("communications", "uob-requirements"),
+        Map.entry("registration", "uob-requirements"),
+        Map.entry("services", "uob-requirements"),
+        Map.entry("budget", "uob-constraints"),
+        Map.entry("complianceAndGovernance", "uob-constraints"),
+        Map.entry("accessibilityAndInclusion", "uob-constraints"),
+        Map.entry("catering", "uob-constraints"),
+        Map.entry("accommodation", "uob-constraints"),
+        Map.entry("transportAndLogistics", "uob-constraints"),
+        Map.entry("sustainability", "uob-constraints"),
+        Map.entry("assumptions", "uob-confirmation"),
+        Map.entry("contradictions", "uob-confirmation")
+    );
+
+    /**
+     * Per-chapter confirmation is the PLANNER'S internal review only: it
+     * gates sending the document to the client, and CONFIRMED status comes
+     * exclusively from the client's review decision — never from here.
+     */
+    @Transactional
+    public BriefUnderstandingResponse confirmChapter(UUID planId, String chapterId, UUID userId) {
+        if (!UNDERSTANDING_CHAPTERS.contains(chapterId)) {
+            throw new IllegalArgumentException("Unknown understanding chapter: " + chapterId);
+        }
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+        Set<String> confirmed = readConfirmedChapters(understanding);
+        confirmed.add(chapterId);
+        writeConfirmedChapters(understanding, confirmed);
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    /** All chapters planner-reviewed — the precondition for client review. */
+    @Transactional(readOnly = true)
+    public boolean allChaptersConfirmed(UUID planId) {
+        return understandingRepository.findByPlanId(planId)
+            .map(understanding ->
+                readConfirmedChapters(understanding).containsAll(UNDERSTANDING_CHAPTERS))
+            .orElse(false);
+    }
+
+    /**
+     * Reopens a chapter. A fully confirmed document drops back to draft —
+     * the confirmed snapshot version is kept as history.
+     */
+    @Transactional
+    public BriefUnderstandingResponse unconfirmChapter(UUID planId, String chapterId) {
+        if (!UNDERSTANDING_CHAPTERS.contains(chapterId)) {
+            throw new IllegalArgumentException("Unknown understanding chapter: " + chapterId);
+        }
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+        Set<String> confirmed = readConfirmedChapters(understanding);
+        if (confirmed.remove(chapterId)) {
+            writeConfirmedChapters(understanding, confirmed);
+            if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
+                understanding.setStatus(BriefUnderstandingStatus.DRAFT);
+            }
+            understandingRepository.saveUnderstanding(understanding);
+        }
+        return response(understanding);
+    }
+
+    private Set<String> readConfirmedChapters(BriefUnderstanding understanding) {
+        Set<String> chapters = new LinkedHashSet<>();
+        String json = understanding.getConfirmedChaptersJson();
+        if (json == null || json.isBlank()) return chapters;
+        try {
+            JsonNode node = objectMapper.readTree(json);
+            if (node.isArray()) {
+                node.forEach(entry -> {
+                    if (entry.isString()) chapters.add(entry.asText());
+                });
+            }
+        } catch (Exception exception) {
+            // A malformed set is treated as empty rather than blocking review.
+        }
+        return chapters;
+    }
+
+    private void writeConfirmedChapters(BriefUnderstanding understanding, Set<String> chapters) {
+        ArrayNode array = objectMapper.createArrayNode();
+        chapters.forEach(array::add);
+        understanding.setConfirmedChaptersJson(array.toString());
+    }
+
     private BriefUnderstanding requireUnderstanding(UUID planId) {
         return understandingRepository.findByPlanId(planId)
             .orElseThrow(() -> new NoSuchElementException(
@@ -413,6 +529,7 @@ public class BriefUnderstandingService {
     private BriefUnderstandingResponse response(BriefUnderstanding understanding) {
         return BriefUnderstandingResponse.from(
             understanding,
+            List.copyOf(readConfirmedChapters(understanding)),
             deserialize(understanding.getDraftJson())
         );
     }

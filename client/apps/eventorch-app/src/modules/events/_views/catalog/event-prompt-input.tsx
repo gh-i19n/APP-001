@@ -55,8 +55,13 @@ export function EventPromptInput({
     try {
       reportPhase("creating-event");
       const event = await createEvent.mutateAsync({
-        name: "Drafting event\u2026",
+        // Neutral placeholder \u2014 the brief renames it. The createdFromBrief
+        // flag (not the name string) tells the backend this event's identity
+        // derives from the brief, so the first ingest fills rather than
+        // conflicts.
+        name: "New event",
         eventType: "CORPORATE_EVENT",
+        createdFromBrief: true,
       });
       createdEventId = event.id;
 

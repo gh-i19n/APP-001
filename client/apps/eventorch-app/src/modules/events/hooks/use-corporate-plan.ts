@@ -41,6 +41,7 @@ export function useSubmitBriefMutation(eventId?: string) {
         return [
           id ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(id) : null,
           id ? queryKeyRegistry.corporate.planningIssues(id) : null,
+          id ? queryKeyRegistry.corporate.briefVersions(id) : null,
           result.planId
             ? queryKeyRegistry.corporate.briefUnderstanding(result.planId)
             : null,
@@ -94,11 +95,54 @@ export function useGeneratePlanMutation(eventId?: string) {
   );
 }
 
+export function useFieldMetadata(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.fieldMetadata(eventId ?? "none"),
+    (service) => service.getFieldMetadata(eventId!),
+    { enabled: !!eventId, staleTime: 15_000 },
+  );
+}
+
+export function useBriefVersions(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.briefVersions(eventId ?? "none"),
+    (service) => service.listBriefVersions(eventId!),
+    { enabled: !!eventId, staleTime: 15_000 },
+  );
+}
+
 export function useBriefUnderstanding(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.briefUnderstanding(planId ?? "none"),
     (service) => service.getBriefUnderstanding(planId!),
     { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function useConfirmUnderstandingChapterMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly chapterId: string; readonly confirm: boolean },
+    ) =>
+      input.confirm
+        ? service.confirmUnderstandingChapter(planId!, input.chapterId)
+        : service.unconfirmUnderstandingChapter(planId!, input.chapterId),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
   );
 }
 
@@ -839,6 +883,12 @@ export function useApproveBigIdeaMutation(planId?: string, eventId?: string) {
 export function useExportBigIdeaMutation(planId?: string) {
   return useServiceMutation((service, format: "pdf" | "docx") =>
     service.exportBigIdea(planId!, format),
+  );
+}
+
+export function useExportBriefUnderstandingMutation(planId?: string) {
+  return useServiceMutation((service, format: "pdf" | "docx") =>
+    service.exportBriefUnderstanding(planId!, format),
   );
 }
 

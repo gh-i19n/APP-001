@@ -166,9 +166,13 @@ public class BriefIngestionService {
             enrichFromNormalization(result.extractedFields(), normalization);
 
         Event event = eventRepository.findById(eventId).orElse(null);
-        boolean isPlanEngineEvent = event != null
-            && ("Drafting event\u2026".equals(event.getName())
-                || "Planning brief intake".equals(event.getName()));
+        // An event created from a brief derives its identity from the brief:
+        // the first ingest FILLS its (placeholder/empty) fields rather than
+        // conflicting against planner-entered values. This is an explicit
+        // origin flag, not name-sniffing (see V95).
+        boolean isBriefDerived = event != null
+            && event.isCreatedFromBrief()
+            && nextVersion == 1;
 
         if (event != null && !event.isGraphLocked()) {
             // For Plan Engine events, suppress AI-detected normalization
@@ -176,7 +180,7 @@ public class BriefIngestionService {
             // brief itself, not planner-form vs brief conflicts. They should not
             // appear as UOB contradictions or CONFLICTING_INFORMATION issues
             // because there was no manual event form to compare against.
-            if (isPlanEngineEvent && extractionFields != null) {
+            if (isBriefDerived && extractionFields != null) {
                 extractionFields = extractionFields.stream()
                     .filter(f -> f.status() != ExtractionStatus.CONFLICTING)
                     .toList();
@@ -187,7 +191,7 @@ public class BriefIngestionService {
             // issues against system defaults (e.g. timezone "UTC", placeholder name).
             // This is essential for Plan Engine events that are created entirely
             // from the brief without any manual planner input.
-            preApplyNormalizationToEvent(event, normalization, isPlanEngineEvent);
+            preApplyNormalizationToEvent(event, normalization, isBriefDerived);
 
             EventProjectionService.ProjectionResult projection =
                 eventProjectionService.apply(event, extractionFields);
@@ -230,26 +234,26 @@ public class BriefIngestionService {
     private void preApplyNormalizationToEvent(
         Event event,
         CorporateEventNormalization normalization,
-        boolean isPlanEngineEvent
+        boolean isBriefDerived
     ) {
         if (normalization == null || normalization.eventIdentity() == null) {
             return;
         }
         CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
 
-        if (isPlanEngineEvent
+        if (isBriefDerived
             && identity.eventName() != null && !identity.eventName().isBlank()
             && !identity.eventName().trim().equals(event.getName())) {
             event.rename(identity.eventName().trim());
         }
 
-        if (isPlanEngineEvent
+        if (isBriefDerived
             && identity.timezone() != null && !identity.timezone().isBlank()
             && !identity.timezone().trim().equals(event.getTimezone())) {
             event.setTimezone(identity.timezone().trim());
         }
 
-        if (isPlanEngineEvent
+        if (isBriefDerived
             && event.getStartDate() == null
             && identity.dates() != null && !identity.dates().isEmpty()) {
             String first = identity.dates().stream()
@@ -261,7 +265,7 @@ public class BriefIngestionService {
             }
         }
 
-        if (isPlanEngineEvent) {
+        if (isBriefDerived) {
             CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
             if (event.getVenueName() == null
                 && venue != null && venue.venueName() != null && !venue.venueName().isBlank()) {

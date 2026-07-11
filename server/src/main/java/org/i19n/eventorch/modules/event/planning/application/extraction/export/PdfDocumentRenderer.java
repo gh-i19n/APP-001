@@ -58,6 +58,84 @@ class PdfDocumentRenderer implements DocumentRenderer {
         }
     }
 
+    @Override
+    public byte[] render(ExportSectionsModel model) {
+        try (PDDocument doc = new PDDocument()) {
+            Fonts fonts = new Fonts();
+            Ctx ctx = new Ctx(doc, fonts);
+            writeSectionsCover(ctx, model);
+            if (model.sections() != null && !model.sections().isEmpty()) {
+                ctx.newPage();
+                writeSectionsBody(ctx, model);
+            }
+            ctx.finish();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            doc.save(bos);
+            return bos.toByteArray();
+        } catch (IOException e) {
+            throw new RuntimeException("PDF generation failed", e);
+        }
+    }
+
+    private void writeSectionsCover(Ctx ctx, ExportSectionsModel model) throws IOException {
+        ctx.newPage();
+        ctx.rect(0, H - 5, W, 5, C_ACCENT);
+
+        float y = H - MT;
+        ctx.text("EVENTORCH", ctx.f.bold, 8, C_INK5, ML, y);
+        if (model.eventCode() != null) {
+            float codeWidth = textWidth(model.eventCode(), ctx.f.bold, 8);
+            ctx.text(model.eventCode(), ctx.f.bold, 8, C_INK5, W - MR - codeWidth, y);
+        }
+        y -= 38;
+
+        ctx.text(model.documentTitle(), ctx.f.serifBold, 26, C_INK, ML, y);
+        y -= 42;
+
+        String name = model.eventName() != null ? model.eventName() : "Event";
+        for (String line : wrap(name, ctx.f.serifBold, 22, CW)) {
+            ctx.text(line, ctx.f.serifBold, 22, C_INK, ML, y);
+            y -= 30;
+        }
+        y -= 8;
+
+        String meta = "";
+        if (model.dates() != null) meta += model.dates();
+        if (model.venue() != null) meta += (meta.isEmpty() ? "" : "   *   ") + model.venue();
+        if (!meta.isEmpty()) { ctx.text(meta, ctx.f.regular, 10, C_INK5, ML, y); y -= 22; }
+
+        if (model.statusChip() != null) {
+            ctx.text(model.statusChip(), ctx.f.bold, 9, C_OK, ML, y);
+            y -= 18;
+        }
+        y -= 6;
+        ctx.line(ML, y, W - MR, y, C_RULE, 0.75f);
+
+        ctx.line(ML, MB + 18, W - MR, MB + 18, C_RULE, 0.5f);
+        ctx.text("Confidential -- prepared by Eventorch", ctx.f.regular, 8, C_INK5, ML, MB + 4);
+    }
+
+    private void writeSectionsBody(Ctx ctx, ExportSectionsModel model) throws IOException {
+        for (ExportSectionsModel.Section section : model.sections()) {
+            if (section.items() == null || section.items().isEmpty()) continue;
+            sectionHeading(ctx, section.title().toUpperCase());
+            for (ExportSectionsModel.Item item : section.items()) {
+                if (item.bullets() != null && !item.bullets().isEmpty()) {
+                    subHeading(ctx, item.label());
+                    for (String bullet : item.bullets()) {
+                        bodyText(ctx, "*  " + bullet);
+                    }
+                } else if (item.label() != null) {
+                    field(ctx, item.label(), item.text());
+                } else {
+                    bodyText(ctx, item.text());
+                }
+            }
+        }
+        ctx.line(ML, MB + 18, W - MR, MB + 18, C_RULE, 0.5f);
+        ctx.text("Confidential -- Eventorch  |  " + safe(model.eventName()), ctx.f.regular, 8, C_INK5, ML, MB + 4);
+    }
+
     // ── Cover page ────────────────────────────────────────────────────
 
     private void writeCover(Ctx ctx, BigIdeaDocumentModel model) throws IOException {

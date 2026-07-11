@@ -1,5 +1,161 @@
 # Current Feature Context
 
+## 2026-07-11 — UOB Refactor: Provenance Chips (the last deferred piece)
+
+**Status**: Complete. The UOB refactor's optional garnish is now done too.
+
+- **Frontend-only** — the backend was already there: `EventFieldMetadata`
+  (source ∈ BRIEF_EXPLICIT/AI_INFERENCE/PLANNER_INPUT/CLIENT_INPUT/
+  SYSTEM_DERIVED/IMPORTED; status ∈ CONFIRMED/PROVISIONAL/
+  REQUIRES_CONFIRMATION/DISPUTED) + endpoint
+  `GET /api/v1/planning/plans/events/{eventId}/field-metadata` +
+  `FieldMetadataDto` all pre-existing. This slice surfaces it.
+- New `brief-understanding-provenance.tsx`: `FieldProvenance` type,
+  `buildProvenanceBySection` (maps the canonical facts — both dotted AI
+  paths like `eventIdentity.eventName`/`audience.expectedAttendance` AND
+  bare fields like `startDate`/`attendeeCount` — to a section + label,
+  deduping to the most-urgent status), and the presentation-only
+  `ProvenanceChips` (Badge-based: label · source, tone by status —
+  green confirmed / amber provisional|needs-review / red disputed; title
+  tooltip carries status + evidence).
+- Type + `getFieldMetadata` service + `useFieldMetadata` hook +
+  `fieldMetadata` query key added.
+- **Portal-safety**: the shared `BriefUnderstandingDocument` gained an
+  OPTIONAL `provenance` prop; the planner-only `UnderstandingView` fetches
+  + builds it and passes it down. The client portal never passes it and
+  fetches no metadata — verified `@eventorch/public-portals` typecheck
+  stays green. Chips render as a row under each section header for the
+  recognised canonical facts; unmapped free-text sections carry none (as
+  scoped).
+- **Live-verified**: field-metadata for the disputed manual event returned
+  6 rows → chips resolve to Name·Brief(disputed), Client·Brief(confirmed),
+  Dates·Brief(confirmed), Primary objective·AI(needs review),
+  Attendance·Brief(disputed), Venue·Brief(confirmed).
+- Typechecks (app + portal), ESLint, Prettier, full vitest at baseline
+  (63 + 8 pre-existing), production build, git diff --check.
+- Note: the field-metadata endpoint has no @PreAuthorize, consistent with
+  its sibling endpoints in PlanIntelligenceController (org-scoped via tenant
+  filter) — left as-is to match the controller's convention.
+
+**The UOB refactor is now fully complete, including the optional chips.**
+
+## 2026-07-11 — UOB Refactor Phase 3 (Unified New-event flow + Brief versioning) — COMPLETE
+
+**Status**: Complete. This closes the UOB refactor (Phases 0–3 all done).
+
+**Slice A — Unified New-event flow + explicit origin flag (kills name-sniffing):**
+- Backend: V95 `events.created_from_brief` (applied). `Event.createdFromBrief`,
+  `CreateEventCommand`/`CreateEventRequest`/`EventController`/`EventService`
+  thread it. `BriefIngestionService` replaced the fragile placeholder-name
+  sniffing (`"Drafting event…"`/`"Planning brief intake"`) with
+  `event.isCreatedFromBrief() && nextVersion==1` (`isBriefDerived`) to decide
+  fill-vs-conflict. This is the root fix for the TSA false-contradiction class:
+  a manually-created event now correctly RECONCILES (conflicts on differing
+  fields, preserves planner values); a brief-first event FILLS silently.
+- Frontend: single `/events/new` = `CreateEventChooserView` (two cards →
+  "Start from a brief" reuses `EventPromptInput`, which now sends
+  `createdFromBrief:true` + a neutral name; "Start from details" =
+  `CreateEventForm`, extracted embeddable, navigates INTO the event on
+  create). Root `/` → redirect to `/events`. Event list: single "New event"
+  button; removed the loose inline `EventPromptInput` and dead
+  `HomePageView`.
+- Live-verified: brief-first (flag=true, empty fields) filled name/date/
+  attendees, 0 conflicts; manual (flag=false, attendee 200 vs brief 500,
+  real name) raised 2 CONFLICTING_INFORMATION (attendeeCount, name) and kept
+  the manual name — proving the flag, not the name string, drives it.
+
+**Slice B — Brief versioning first-class:**
+- Backend: `GET /events/{eventId}/briefs` now returns a `BriefDocumentResponse`
+  DTO (was leaking the entity — CLAUDE.md fix) + `@PreAuthorize READ`;
+  preview + textLength + version + source + createdAt, newest-first.
+  `createOrReplaceDraft` now also clears `confirmedChaptersJson` on re-upload
+  (fresh document ⇒ fresh planner review; was a Phase-2-SliceB gap).
+- Frontend: `BriefDocumentVersion` type, `listBriefVersions` service,
+  `useBriefVersions` hook (invalidated by submitBrief), version-history list
+  on the Brief page under the status card ("v2 · Pasted text · <n> chars · …").
+- Live-verified: confirming 2 chapters then re-uploading reset them to [] and
+  status to DRAFT; versions endpoint returned v2/v1 DTOs newest-first.
+
+**Verification (both slices):** backend compile + compileTestJava; V95 applied;
+frontend typecheck, ESLint, Prettier; full vitest at baseline (63 + 8
+documented pre-existing); production build; git diff --check. Restart the
+long-running backend for V95 + the new endpoints/behavior.
+
+**UOB refactor is complete.** Optional remaining garnish: provenance chips on
+document facts (Phase 2 deferred). Larger open items outside the UOB plan:
+SSE real-time push; stage-gate evaluators for Control/Culmination/Closeout.
+
+## 2026-07-10 — Brief Understanding PDF/DOCX Export
+
+**Status**: Complete. Parity with the Big Idea blueprint export.
+
+- Generalized the existing export engine (`.../application/extraction/export/`):
+  new renderer-agnostic `ExportSectionsModel` (cover + titled sections of
+  field/paragraph/bullet Items); `DocumentRenderer` gained a second
+  `render(ExportSectionsModel)`; PdfDocumentRenderer + DocxDocumentRenderer
+  each implement it by REUSING their existing Big-Idea primitives (Ctx /
+  wrap / sectionHeading / field on PDF; addSectionHeading / addFieldBlock /
+  addParagraph on DOCX) — one rendering engine, two document types.
+- New `BriefUnderstandingExportService`: builds the model from the current
+  draft, mirroring the document's 5-chapter/section taxonomy. Section bodies
+  are produced by a GENERIC JSON walk (scalars→field rows, scalar
+  arrays→bullets, object arrays→summarised bullets, nested objects flatten
+  with a label prefix), so it stays correct as the normalization schema
+  grows. Filename `brief-understanding-<event-slug>.<ext>`; CONFIRMED shows
+  a status chip.
+- Endpoint `GET /api/v1/planning/plans/{planId}/understanding/export?format=`
+  (READ perm), same shape as the Big Idea export.
+- Frontend: `exportBriefUnderstanding` service method +
+  `useExportBriefUnderstandingMutation` (mirror of the Big Idea pair);
+  Export PDF / Export DOCX buttons in the Understanding view header (shown
+  only when an understanding exists), blob download via anchor.
+- **Live-verified** (8081): PDF → `PDF document, version 1.6`, 1567 bytes,
+  pdftotext shows cover (title/event/dates/code) + walked chapter with field
+  rows; DOCX → valid OOXML (Content_Types + word/document.xml, 3757 bytes).
+  Malformed hand-seeded JSON initially 409'd on the strict deserialize in
+  the existing `get()` — real drafts (and API-patched ones) export fine.
+- Typecheck, ESLint, Prettier, full vitest at baseline (63 + 8 pre-existing),
+  production build, git diff --check. Restart the backend for the endpoint.
+
+## 2026-07-10 — UOB Refactor Phase 2, Slice B: Per-Chapter Confirmation
+
+**Status**: Complete. Phase 2 is now done except provenance chips (optional
+follow-up); next is Phase 3.
+
+- **Model (REVISED per user — client confirmation is REQUIRED)**: two-stage.
+  Chapter confirmation is the PLANNER'S internal review only — confirming
+  all 5 chapters never sets CONFIRMED; it unlocks sending the document to
+  the client, and CONFIRMED comes exclusively from the client review
+  decision (BriefUnderstandingReviewService, unchanged). The review send is
+  BLOCKED (409, "Confirm every chapter…") until all chapters are reviewed —
+  gate in `BriefUnderstandingReviewService.createAndSend` via new
+  `BriefUnderstandingService.allChaptersConfirmed(planId)`; the panel's
+  Send button mirrors it ("Confirm all chapters first"). Editing a section
+  REOPENS its chapter; reopening any chapter on a (client-)confirmed
+  document drops it to DRAFT (snapshot kept as history). Document header
+  reads "n of 5 chapters reviewed" → "All chapters reviewed — send to the
+  client for confirmation".
+- **Backend**: V94 `brief_understandings.confirmed_chapters_json` (applied,
+  DB-verified); `BriefUnderstandingService.UNDERSTANDING_CHAPTERS` (the 5
+  canonical chapter ids, mirrored by the frontend) + SECTION_TO_CHAPTER map;
+  `confirmChapter`/`unconfirmChapter`; `patchDraftSection` unconfirms the
+  edited section's chapter; `BriefUnderstandingResponse.confirmedChapters`.
+  Endpoints: `POST/DELETE /api/v1/planning/plans/{planId}/understanding/
+  chapters/{chapterId}/confirm` (EDIT_PLAN).
+  `BriefUnderstandingChapterConfirmationTest` (4 tests) passing.
+- **Frontend**: chapter headers get a right-aligned Confirm chapter /
+  ✓Confirmed toggle (planner only); document header shows "n of 5 chapters
+  confirmed" until confirmed; confirmed chapters read tone "ok" in the
+  sticky outline. One combined hook
+  `useConfirmUnderstandingChapterMutation(planId, eventId)` with a confirm
+  flag.
+- **Live-verified** (8081, seeded understanding): 4 confirms → DRAFT with
+  accumulating set; 5th → CONFIRMED + version 1; PATCH eventIdentity →
+  DRAFT + uob-identity reopened; unknown chapter → 400; DELETE → reopen.
+- Typechecks (app + portal), ESLint, Prettier, full vitest at baseline
+  (63 + 8 documented pre-existing), production build, git diff --check.
+  Restart the long-running backend for V94 + the endpoints.
+
 ## 2026-07-10 — UOB Refactor Phase 2, Slice A: Decision-Card Conflicts
 
 **Status**: Complete. REVISED TWICE per user; final UX model:

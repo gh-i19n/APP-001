@@ -80,6 +80,11 @@ public class BriefUnderstandingReviewService {
                 "Upload a brief to create an Understanding of the Brief before sending it for review."
             );
         }
+        if (!understandingService.allChaptersConfirmed(planId)) {
+            throw new IllegalStateException(
+                "Confirm every chapter of the Brief Understanding before sending it to the client."
+            );
+        }
         List<EventClientContact> recipients = resolveRecipients(event.getId(), clientEmails);
         String snapshotJson = understandingService.getDraftJson(planId);
         String eventName = plan.getEventName() != null && !plan.getEventName().isBlank()

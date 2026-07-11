@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingSt
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record BriefUnderstandingResponse(
@@ -16,10 +17,12 @@ public record BriefUnderstandingResponse(
     int latestVersionNumber,
     UUID latestConfirmedVersionId,
     Instant confirmedAt,
+    List<String> confirmedChapters,
     CorporateEventNormalization content
 ) {
     public static BriefUnderstandingResponse from(
         BriefUnderstanding understanding,
+        List<String> confirmedChapters,
         CorporateEventNormalization content
     ) {
         return new BriefUnderstandingResponse(
@@ -31,6 +34,7 @@ public record BriefUnderstandingResponse(
             understanding.getLatestVersionNumber(),
             understanding.getLatestConfirmedVersionId(),
             understanding.getConfirmedAt(),
+            confirmedChapters,
             content
         );
     }

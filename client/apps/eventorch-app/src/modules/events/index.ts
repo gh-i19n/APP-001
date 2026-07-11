@@ -1,7 +1,7 @@
 /* Catalog views */
 export { EventListView } from "./_views/catalog/event-list";
-export { HomePageView } from "./_views/catalog/home-page";
-export { CreateEventFormView } from "./_views/catalog/create-event-form";
+export { CreateEventChooserView } from "./_views/catalog/create-event-chooser";
+export { CreateEventForm } from "./_views/catalog/create-event-form";
 
 /* Concept stage views */
 export { BriefView } from "./_views/concept/brief-view";

@@ -8,12 +8,9 @@ import { useState } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
 import { DeleteEventDialog } from "../../components/delete-event-dialog";
-import { PlanGenerationLoader } from "../../components/plan-generation-loader";
 import { useEventList } from "../../hooks/use-planner-event";
 import { getEventLifecyclePath } from "../../lib/event-routing";
 import { eventTypeOptions, type EventStatus } from "../../types/orchestration";
-import type { PlanGenerationPhase } from "../../types/plan-generation";
-import { EventPromptInput } from "./event-prompt-input";
 import { eventListColumns } from "./event-list-columns";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
 
@@ -41,8 +38,6 @@ export function EventListView() {
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<EventStatus | null>(null);
   const [page, setPage] = useState(0);
-  const [generationPhase, setGenerationPhase] =
-    useState<PlanGenerationPhase | null>(null);
 
   const {
     data: paginated,
@@ -58,7 +53,6 @@ export function EventListView() {
 
   const items = paginated?.content ?? [];
   const totalPages = paginated?.totalPages ?? 0;
-  const isGenerating = generationPhase !== null;
   const userName = session?.user?.employee?.fullName ?? "Planner";
   const userEmail = session?.user?.employee?.email;
 
@@ -100,217 +94,202 @@ export function EventListView() {
           </p>
         </div>
 
-        {isGenerating ? (
-          <section className="flex-1 flex items-center justify-center">
-            <PlanGenerationLoader phase={generationPhase} />
-          </section>
-        ) : (
-          <section className="flex-1 space-y-6">
-            {/* Sub-header + search + filter */}
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
-                  Existing events
-                </h2>
-                <p className="text-ink-4 text-sm mt-1">
-                  Open a previous event blueprint or manage its lifecycle stage.
-                </p>
-              </div>
-              <Link
-                data-tour="create-event"
-                className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-sm font-medium bg-eo-card border border-rule-2 text-ink hover:bg-paper-2 hover:border-ink-5 transition-[background,border-color] duration-160"
-                href="/events/new"
-              >
-                <Icon name="Plus" size={14} />
-                Manual create
-              </Link>
+        <section className="flex-1 space-y-6">
+          {/* Sub-header + search + filter */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
+                Existing events
+              </h2>
+              <p className="text-ink-4 text-sm mt-1">
+                Open a previous event blueprint or manage its lifecycle stage.
+              </p>
             </div>
+            <Link
+              data-tour="create-event"
+              className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-sm font-medium bg-accent text-paper hover:bg-accent/90 transition-[background,border-color] duration-160"
+              href="/events/new"
+            >
+              <Icon name="Plus" size={14} />
+              New event
+            </Link>
+          </div>
 
-            {/* Search + filter row */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative w-full min-w-0 sm:w-72">
-                <Icon
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-4 pointer-events-none"
-                  name="Search"
-                  size={14}
-                />
-                <input
-                  className="w-full h-8.5 rounded-md border border-rule bg-eo-card pl-8 pr-3 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(0);
-                  }}
-                  placeholder="Search events"
-                  type="search"
-                  value={search}
-                />
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {stageFilters.map((f) => {
-                  const active = stageFilter === f.value;
+          {/* Search + filter row */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full min-w-0 sm:w-72">
+              <Icon
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-4 pointer-events-none"
+                name="Search"
+                size={14}
+              />
+              <input
+                className="w-full h-8.5 rounded-md border border-rule bg-eo-card pl-8 pr-3 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus:ring-1 focus:ring-accent"
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="Search events"
+                type="search"
+                value={search}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {stageFilters.map((f) => {
+                const active = stageFilter === f.value;
+                return (
+                  <button
+                    className={`inline-flex items-center h-6.5 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                      active
+                        ? "bg-ink text-paper border border-ink"
+                        : "bg-eo-card text-ink-4 border border-rule hover:border-ink-4 hover:text-ink"
+                    }`}
+                    key={f.value ?? "all"}
+                    onClick={() => {
+                      setStageFilter(f.value);
+                      setPage(0);
+                    }}
+                    type="button"
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+              {isLoading ? (
+                <span className="inline-flex items-center gap-1.5 text-xs text-ink-4 ml-1">
+                  <span className="inline-block w-3 h-3 rounded-full border-2 border-ink-4/30 border-t-ink-4 animate-spin" />
+                  Syncing
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Content: error / empty / table */}
+          {isError ? (
+            <div className="p-3 px-4 rounded-md bg-risk-tint border border-risk/26 text-risk text-sm">
+              {(error as Error)?.message ?? "Failed to load events"}
+            </div>
+          ) : items.length === 0 && !isLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center rounded-lg border border-rule bg-eo-card">
+              <Icon className="text-ink-5/50 mb-4" name="Calendar" size={44} />
+              <h2 className="font-serif text-2xl font-medium text-ink">
+                No events yet
+              </h2>
+              <p className="mt-1.5 max-w-md text-sm text-ink-4">
+                Describe the event below to create the event and generate its
+                first service plan.
+              </p>
+            </div>
+          ) : (
+            <div data-tour="event-list">
+              <div className="space-y-2 sm:hidden">
+                {items.map((item) => {
+                  const progress =
+                    item.totalServices > 0
+                      ? Math.round(
+                          (item.completedServices / item.totalServices) * 100,
+                        )
+                      : 0;
+                  const eventTypeLabel = item.eventType
+                    ? (eventTypeOptions.find(
+                        (option) => option.value === item.eventType,
+                      )?.label ?? item.eventType)
+                    : "Event";
+                  const statusLabel =
+                    item.status === "PLANNING"
+                      ? "Planning"
+                      : item.status === "COORDINATION"
+                        ? "Coordination"
+                        : item.status === "EXECUTION"
+                          ? "Execution"
+                          : item.status === "COMPLETED"
+                            ? "Completed"
+                            : item.status === "CANCELLED"
+                              ? "Cancelled"
+                              : "Unknown";
+
                   return (
-                    <button
-                      className={`inline-flex items-center h-6.5 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                        active
-                          ? "bg-ink text-paper border border-ink"
-                          : "bg-eo-card text-ink-4 border border-rule hover:border-ink-4 hover:text-ink"
-                      }`}
-                      key={f.value ?? "all"}
-                      onClick={() => {
-                        setStageFilter(f.value);
-                        setPage(0);
-                      }}
-                      type="button"
+                    <article
+                      className="rounded-lg border border-rule bg-eo-card p-4"
+                      key={item.id}
                     >
-                      {f.label}
-                    </button>
-                  );
-                })}
-                {isLoading ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-4 ml-1">
-                    <span className="inline-block w-3 h-3 rounded-full border-2 border-ink-4/30 border-t-ink-4 animate-spin" />
-                    Syncing
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Content: error / empty / table */}
-            {isError ? (
-              <div className="p-3 px-4 rounded-md bg-risk-tint border border-risk/26 text-risk text-sm">
-                {(error as Error)?.message ?? "Failed to load events"}
-              </div>
-            ) : items.length === 0 && !isLoading ? (
-              <div className="flex flex-col items-center justify-center py-20 text-center rounded-lg border border-rule bg-eo-card">
-                <Icon
-                  className="text-ink-5/50 mb-4"
-                  name="Calendar"
-                  size={44}
-                />
-                <h2 className="font-serif text-2xl font-medium text-ink">
-                  No events yet
-                </h2>
-                <p className="mt-1.5 max-w-md text-sm text-ink-4">
-                  Describe the event below to create the event and generate its
-                  first service plan.
-                </p>
-              </div>
-            ) : (
-              <div data-tour="event-list">
-                <div className="space-y-2 sm:hidden">
-                  {items.map((item) => {
-                    const progress =
-                      item.totalServices > 0
-                        ? Math.round(
-                            (item.completedServices / item.totalServices) * 100,
-                          )
-                        : 0;
-                    const eventTypeLabel = item.eventType
-                      ? (eventTypeOptions.find(
-                          (option) => option.value === item.eventType,
-                        )?.label ?? item.eventType)
-                      : "Event";
-                    const statusLabel =
-                      item.status === "PLANNING"
-                        ? "Planning"
-                        : item.status === "COORDINATION"
-                          ? "Coordination"
-                          : item.status === "EXECUTION"
-                            ? "Execution"
-                            : item.status === "COMPLETED"
-                              ? "Completed"
-                              : item.status === "CANCELLED"
-                                ? "Cancelled"
-                                : "Unknown";
-
-                    return (
-                      <article
-                        className="rounded-lg border border-rule bg-eo-card p-4"
-                        key={item.id}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <Link
-                              className="text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent"
-                              href={getEventLifecyclePath(
-                                item.id,
-                                item.status ?? "PLANNING",
-                                item.slug,
-                              )}
-                            >
-                              {item.name && item.name !== "Drafting event\u2026"
-                                ? item.name
-                                : "Untitled event"}
-                            </Link>
-                            <div className="mt-1 text-xs text-ink-4">
-                              {eventTypeLabel}
-                            </div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link
+                            className="text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent"
+                            href={getEventLifecyclePath(
+                              item.id,
+                              item.status ?? "PLANNING",
+                              item.slug,
+                            )}
+                          >
+                            {item.name && item.name !== "Drafting event\u2026"
+                              ? item.name
+                              : "Untitled event"}
+                          </Link>
+                          <div className="mt-1 text-xs text-ink-4">
+                            {eventTypeLabel}
                           </div>
-                          <DeleteEventDialog
-                            eventId={item.id}
-                            eventName={
-                              item.name && item.name !== "Drafting event\u2026"
-                                ? item.name
-                                : "Untitled event"
-                            }
-                            status={item.status ?? "PLANNING"}
+                        </div>
+                        <DeleteEventDialog
+                          eventId={item.id}
+                          eventName={
+                            item.name && item.name !== "Drafting event\u2026"
+                              ? item.name
+                              : "Untitled event"
+                          }
+                          status={item.status ?? "PLANNING"}
+                        />
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        <span
+                          className={`inline-flex h-6 items-center rounded-full px-2 text-xs font-medium ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 text-ink-4"}`}
+                        >
+                          {statusLabel}
+                        </span>
+                        <span className="font-mono text-xs text-ink-4">
+                          {formatDateRange(item.startDate, item.endDate)}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-3">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-rule">
+                          <span
+                            className="block h-full rounded-full bg-ink"
+                            style={{ width: `${progress}%` }}
                           />
                         </div>
-
-                        <div className="mt-4 flex items-center justify-between gap-3">
-                          <span
-                            className={`inline-flex h-6 items-center rounded-full px-2 text-xs font-medium ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 text-ink-4"}`}
-                          >
-                            {statusLabel}
-                          </span>
-                          <span className="font-mono text-xs text-ink-4">
-                            {formatDateRange(item.startDate, item.endDate)}
-                          </span>
-                        </div>
-
-                        <div className="mt-3 flex items-center gap-3">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-rule">
-                            <span
-                              className="block h-full rounded-full bg-ink"
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                          <span className="font-mono text-xs tabular-nums text-ink-4">
-                            {item.completedServices}/{item.totalServices}
-                          </span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-
-                <div className="hidden min-w-0 max-w-full sm:block">
-                  <DataTable
-                    columns={eventListColumns}
-                    data={items}
-                    enableRowSelection={false}
-                    getRowId={(event) => event.id}
-                    manualPagination
-                    onPaginationChange={(pagination) =>
-                      setPage(pagination.pageIndex)
-                    }
-                    pageCount={totalPages}
-                    pagination={{ pageIndex: page, pageSize: PAGE_SIZE }}
-                    showPageSizeSelector={false}
-                    showPagination={totalPages > 1}
-                    tableClassName="table-fixed [&_th]:px-3 [&_td]:overflow-hidden [&_td]:px-3"
-                    tableContainerClassName="overflow-x-hidden"
-                  />
-                </div>
+                        <span className="font-mono text-xs tabular-nums text-ink-4">
+                          {item.completedServices}/{item.totalServices}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-            )}
-          </section>
-        )}
 
-        {/* AI prompt input */}
-        <div className="pt-6 pb-8">
-          <EventPromptInput onPhaseChange={setGenerationPhase} />
-        </div>
+              <div className="hidden min-w-0 max-w-full sm:block">
+                <DataTable
+                  columns={eventListColumns}
+                  data={items}
+                  enableRowSelection={false}
+                  getRowId={(event) => event.id}
+                  manualPagination
+                  onPaginationChange={(pagination) =>
+                    setPage(pagination.pageIndex)
+                  }
+                  pageCount={totalPages}
+                  pagination={{ pageIndex: page, pageSize: PAGE_SIZE }}
+                  showPageSizeSelector={false}
+                  showPagination={totalPages > 1}
+                  tableClassName="table-fixed [&_th]:px-3 [&_td]:overflow-hidden [&_td]:px-3"
+                  tableContainerClassName="overflow-x-hidden"
+                />
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

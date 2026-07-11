@@ -118,6 +118,52 @@ class DocxDocumentRenderer implements DocumentRenderer {
         }
     }
 
+    @Override
+    public byte[] render(ExportSectionsModel model) {
+        try (XWPFDocument doc = new XWPFDocument()) {
+            setPageMargins(doc);
+
+            addParagraph(doc, "EVENTORCH", 9, true, false, "7C3AED");
+            addParagraph(doc, model.documentTitle(), 28, true, false, "111111");
+            addParagraph(doc, model.eventName() != null ? model.eventName() : "Event", 20, false, false, "111111");
+            String meta = "";
+            if (model.dates() != null) meta += model.dates();
+            if (model.venue() != null) meta += (meta.isEmpty() ? "" : "   ·   ") + model.venue();
+            if (!meta.isEmpty()) addParagraph(doc, meta, 11, false, false, "666666");
+            if (model.statusChip() != null)
+                addParagraph(doc, model.statusChip(), 10, true, false, "16A34A");
+            addDivider(doc);
+
+            if (model.sections() != null) {
+                for (ExportSectionsModel.Section section : model.sections()) {
+                    if (section.items() == null || section.items().isEmpty()) continue;
+                    addSectionHeading(doc, section.title().toUpperCase());
+                    for (ExportSectionsModel.Item item : section.items()) {
+                        if (item.bullets() != null && !item.bullets().isEmpty()) {
+                            addSubHeading(doc, item.label());
+                            for (String bullet : item.bullets()) {
+                                addParagraph(doc, "•  " + bullet, 11, false, false, "333333");
+                            }
+                        } else if (item.label() != null) {
+                            addFieldBlock(doc, item.label(), item.text());
+                        } else {
+                            addParagraph(doc, item.text(), 11, false, false, "333333");
+                        }
+                    }
+                }
+            }
+
+            addDivider(doc);
+            addParagraph(doc, "Confidential — prepared by Eventorch. Not for external distribution.", 9, false, true, "888888");
+
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            doc.write(bos);
+            return bos.toByteArray();
+        } catch (IOException e) {
+            throw new RuntimeException("DOCX generation failed", e);
+        }
+    }
+
     // ── Cover ─────────────────────────────────────────────────────────
 
     private void addCover(XWPFDocument doc, BigIdeaDocumentModel model, BigIdea bi) {

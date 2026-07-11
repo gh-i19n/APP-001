@@ -49,6 +49,9 @@ public class BriefUnderstanding extends BaseEntity {
     @Column(name = "confirmed_by")
     private UUID confirmedBy;
 
+    @Column(name = "confirmed_chapters_json", columnDefinition = "TEXT")
+    private String confirmedChaptersJson;
+
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
 }
