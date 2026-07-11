@@ -13,9 +13,10 @@ class AudienceDerivationCalculatorTest {
 
     private final AudienceDerivationCalculator calculator = new AudienceDerivationCalculator();
 
-    private Audience audienceWithBreakdown(Integer expectedAttendance) {
+    private Audience audienceWithStaleCounts() {
+        // Segments total on-site 2250 (2000 ONSITE + 250 SUPPORT) and online
+        // 75_000, but the stored derived counts are deliberately stale.
         return new Audience(
-            expectedAttendance,
             null,
             "Enterprise CIOs and CTOs",
             List.of(),
@@ -27,32 +28,17 @@ class AudienceDerivationCalculatorTest {
                 new AudienceBreakdownItem(
                     "Online registrations", 75_000, "ONLINE", List.of("stream capacity"))
             ),
-            2250,
-            75_000,
-            77_250,
+            9999,
+            9999,
+            9999,
             null,
             null
         );
     }
 
     @Test
-    void editedExpectedAttendanceUpdatesPrimarySegmentAndDerivedCounts() {
-        Audience reconciled = calculator.reconcileAfterEdit(
-            audienceWithBreakdown(6000),
-            Set.of("expectedAttendance", "audienceProfile")
-        );
-
-        assertThat(reconciled.breakdown().getFirst().count()).isEqualTo(6000);
-        assertThat(reconciled.expectedAttendance()).isEqualTo(6000);
-        assertThat(reconciled.onsitePlanningCount()).isEqualTo(6250);
-        assertThat(reconciled.onlinePlanningCount()).isEqualTo(75_000);
-        assertThat(reconciled.totalReach()).isEqualTo(81_250);
-    }
-
-    @Test
-    void editedBreakdownRecomputesDerivedCountsAndExpectedAttendance() {
+    void editedBreakdownRecomputesDerivedCountsFromSegments() {
         Audience stored = new Audience(
-            2000,
             null,
             null,
             List.of(),
@@ -70,57 +56,53 @@ class AudienceDerivationCalculatorTest {
         Audience reconciled =
             calculator.reconcileAfterEdit(stored, Set.of("breakdown"));
 
-        assertThat(reconciled.expectedAttendance()).isEqualTo(3500);
+        // On-site is the sum of on-site-mode segments, online from online/hybrid,
+        // reach from all — recomputed from the (edited) segments, not the stale
+        // stored numbers.
         assertThat(reconciled.onsitePlanningCount()).isEqualTo(3500);
         assertThat(reconciled.onlinePlanningCount()).isEqualTo(40_000);
         assertThat(reconciled.totalReach()).isEqualTo(43_500);
     }
 
     @Test
-    void withoutBreakdownTheEditedAttendanceIsKeptAndNothingIsDerived() {
-        Audience stored = new Audience(450, null, "Team", List.of(), null, null);
+    void staleDerivedCountsAreRecomputedFromSegmentsOnAnyEdit() {
+        Audience reconciled = calculator.reconcileAfterEdit(
+            audienceWithStaleCounts(),
+            Set.of("audienceProfile")
+        );
+
+        // Segments win whenever a breakdown exists — the stale 9999s are cleared
+        // and re-derived (2000 + 250 on-site, 75_000 online, 77_250 reach).
+        assertThat(reconciled.onsitePlanningCount()).isEqualTo(2250);
+        assertThat(reconciled.onlinePlanningCount()).isEqualTo(75_000);
+        assertThat(reconciled.totalReach()).isEqualTo(77_250);
+    }
+
+    @Test
+    void withoutBreakdownStoredCountsAreKept() {
+        // A flat, unsegmented audience: the on-site count is the source value and
+        // must survive an edit rather than being cleared to null.
+        Audience stored = new Audience(
+            null, "Team", List.of(), List.of(), 450, null, null, null, null);
 
         Audience reconciled =
-            calculator.reconcileAfterEdit(stored, Set.of("expectedAttendance"));
+            calculator.reconcileAfterEdit(stored, Set.of("onsitePlanningCount"));
 
-        assertThat(reconciled.expectedAttendance()).isEqualTo(450);
-        assertThat(reconciled.onsitePlanningCount()).isNull();
+        assertThat(reconciled.onsitePlanningCount()).isEqualTo(450);
         assertThat(reconciled.onlinePlanningCount()).isNull();
         assertThat(reconciled.totalReach()).isNull();
     }
 
     @Test
-    void editedAttendanceSurvivesWhenNoSegmentCanAbsorbIt() {
+    void withoutBreakdownAllStoredCountsSurvive() {
         Audience stored = new Audience(
-            900,
-            null,
-            null,
-            List.of(),
-            List.of(new AudienceBreakdownItem("Unsized group", null, "ONSITE", List.of())),
-            null,
-            null,
-            null,
-            null,
-            null
-        );
+            null, "Hybrid team", List.of(), List.of(), 300, 1_000, 1_300, null, null);
 
         Audience reconciled =
-            calculator.reconcileAfterEdit(stored, Set.of("expectedAttendance"));
+            calculator.reconcileAfterEdit(stored, Set.of("onlinePlanningCount"));
 
-        assertThat(reconciled.expectedAttendance()).isEqualTo(900);
-    }
-
-    @Test
-    void nonAudienceCountEditsStillReconcileStaleDerivedValues() {
-        Audience reconciled = calculator.reconcileAfterEdit(
-            audienceWithBreakdown(6000),
-            Set.of("audienceProfile")
-        );
-
-        // expectedAttendance was stale (6000) against segments (2000):
-        // segments win when the planner did not edit the count itself.
-        assertThat(reconciled.expectedAttendance()).isEqualTo(2000);
-        assertThat(reconciled.onsitePlanningCount()).isEqualTo(2250);
-        assertThat(reconciled.totalReach()).isEqualTo(77_250);
+        assertThat(reconciled.onsitePlanningCount()).isEqualTo(300);
+        assertThat(reconciled.onlinePlanningCount()).isEqualTo(1_000);
+        assertThat(reconciled.totalReach()).isEqualTo(1_300);
     }
 }

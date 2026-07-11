@@ -198,7 +198,7 @@ public class BriefUnderstandingAnswerMergeService {
         if (fieldPath == null || fieldPath.isBlank()) return null;
         return switch (fieldPath) {
             case "name" -> "eventIdentity.eventName";
-            case "attendeeCount" -> "audience.expectedAttendance";
+            case "attendeeCount" -> "audience.onsitePlanningCount";
             case "planningBudget" -> "budget.total";
             case "startDate", "endDate" -> "eventIdentity.dates";
             case "venueName" -> "venueAndSpaces.venueName";

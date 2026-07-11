@@ -274,8 +274,8 @@ public class BriefIngestionService {
 
             CorporateEventNormalization.Audience audience = normalization.audience();
             if (event.getAttendeeCount() == null
-                && audience != null && audience.expectedAttendance() != null) {
-                event.setAttendeeCount(audience.expectedAttendance());
+                && audience != null && audience.planningAttendance() != null) {
+                event.setAttendeeCount(audience.planningAttendance());
             }
 
             CorporateEventNormalization.Budget budget = normalization.budget();
@@ -342,16 +342,16 @@ public class BriefIngestionService {
         CorporateEventNormalization.Audience audience = normalization.audience();
         CorporateEventNormalization.Budget budget = normalization.budget();
 
-        if (audience != null && audience.hasBreakdown() && audience.expectedAttendance() != null) {
+        if (audience != null && audience.hasBreakdown() && audience.planningAttendance() != null) {
             enriched.removeIf(f ->
                 "attendeeCount".equals(f.fieldPath())
-                    || "audience.expectedAttendance".equals(f.fieldPath()));
+                    || "audience.onsitePlanningCount".equals(f.fieldPath()));
             enriched.add(BriefExtractionResult.ExtractedField.explicitField(
                 "attendeeCount",
-                audience.expectedAttendance().toString(),
+                audience.planningAttendance().toString(),
                 confidence,
                 "Audience",
-                "Primary in-person audience count derived from audience breakdown"
+                "Total on-site audience derived from the audience breakdown"
             ));
         }
 
@@ -375,11 +375,11 @@ public class BriefIngestionService {
                 "venueName", venue.venueName().trim(),
                 confidence, "Venue & Spaces", venue.venueName()));
         }
-        if (audience != null && audience.expectedAttendance() != null
+        if (audience != null && audience.planningAttendance() != null
             && !hasField(enriched, "attendeeCount")) {
             enriched.add(BriefExtractionResult.ExtractedField.explicitField(
-                "attendeeCount", audience.expectedAttendance().toString(),
-                confidence, "Audience", audience.expectedAttendance().toString()));
+                "attendeeCount", audience.planningAttendance().toString(),
+                confidence, "Audience", audience.planningAttendance().toString()));
         }
         if (budget != null && budget.total() != null
             && !hasField(enriched, "planningBudget")) {
@@ -511,7 +511,7 @@ public class BriefIngestionService {
             || "corporateClient".equals(eventField) && "eventIdentity.hostOrganisation".equals(f.fieldPath())
             || "timezone".equals(eventField) && "eventIdentity.timezone".equals(f.fieldPath())
             || "venueName".equals(eventField) && "venueAndSpaces.venueName".equals(f.fieldPath())
-            || "attendeeCount".equals(eventField) && "audience.expectedAttendance".equals(f.fieldPath())
+            || "attendeeCount".equals(eventField) && "audience.onsitePlanningCount".equals(f.fieldPath())
             || "planningBudget".equals(eventField) && "budget.total".equals(f.fieldPath())
             || "planningCurrency".equals(eventField) && "budget.currency".equals(f.fieldPath())
             || "startDate".equals(eventField) && "eventIdentity.dates".equals(f.fieldPath())

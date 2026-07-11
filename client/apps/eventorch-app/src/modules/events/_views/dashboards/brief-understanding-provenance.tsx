@@ -40,7 +40,10 @@ const FIELD_TO_SECTION: Record<string, { section: string; label: string }> = {
     label: "Primary objective",
   },
   description: { section: "objectives", label: "Primary objective" },
-  "audience.expectedAttendance": { section: "audience", label: "Attendance" },
+  "audience.onsitePlanningCount": {
+    section: "audience",
+    label: "On-site attendees",
+  },
   attendeeCount: { section: "audience", label: "Attendance" },
   "budget.total": { section: "budget", label: "Budget" },
   planningBudget: { section: "budget", label: "Budget" },

@@ -6,7 +6,7 @@ const contradictionFieldLabels: Record<string, string> = {
   "eventIdentity.eventType": "Event type",
   "objectives.primaryObjective": "Primary objective",
   "objectives.successCriteria": "Success criteria",
-  "audience.expectedAttendance": "Expected attendance",
+  "audience.onsitePlanningCount": "On-site attendees",
   "audience.audienceProfile": "Audience profile",
   "audience.demographics": "Audience demographics",
   "venueAndSpaces.venueName": "Venue name",

@@ -283,22 +283,22 @@ interface AudienceSegmentDraft {
 
 interface AudienceDraft {
   audienceProfile: string;
-  expectedAttendance: string;
+  onsitePlanningCount: string;
   segments: readonly AudienceSegmentDraft[];
 }
 
 /**
  * When the brief carries an audience breakdown, the segments are the source
  * of truth: the planner edits segment counts and the backend recomputes the
- * derived values (in-person attendees, planning counts, total reach). Only
- * briefs without a breakdown expose the single attendance number directly.
+ * derived values (on-site attendees, online audience, total reach). Only
+ * briefs without a breakdown expose the single on-site count directly.
  */
 export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   const mutation = useUpdateUobSection(planId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AudienceDraft>({
     audienceProfile: "",
-    expectedAttendance: "",
+    onsitePlanningCount: "",
     segments: [],
   });
   const breakdown = content?.breakdown ?? [];
@@ -307,9 +307,9 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   function startEditing() {
     setDraft({
       audienceProfile: content?.audienceProfile ?? "",
-      expectedAttendance:
-        content?.expectedAttendance != null
-          ? String(content.expectedAttendance)
+      onsitePlanningCount:
+        content?.onsitePlanningCount != null
+          ? String(content.onsitePlanningCount)
           : "",
       segments: breakdown.map((segment) => ({
         label: segment.label ?? "",
@@ -361,15 +361,15 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
       return;
     }
 
-    const parsedAttendance = draft.expectedAttendance.trim()
-      ? parseInt(draft.expectedAttendance, 10)
+    const parsedAttendance = draft.onsitePlanningCount.trim()
+      ? parseInt(draft.onsitePlanningCount, 10)
       : null;
     mutation.mutate(
       {
         sectionKey: "audience",
         fields: {
           audienceProfile: draft.audienceProfile.trim() || null,
-          expectedAttendance:
+          onsitePlanningCount:
             parsedAttendance != null && !isNaN(parsedAttendance)
               ? parsedAttendance
               : null,
@@ -442,18 +442,18 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
             </div>
           ) : (
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Expected attendance</p>
+              <p className="mb-1.5 text-xs text-ink-4">On-site attendees</p>
               <Input
                 className="h-9 w-40 border-rule bg-paper-2 text-sm shadow-none"
                 inputMode="numeric"
                 onChange={(e) =>
                   setDraft((prev) => ({
                     ...prev,
-                    expectedAttendance: e.target.value.replace(/\D/g, ""),
+                    onsitePlanningCount: e.target.value.replace(/\D/g, ""),
                   }))
                 }
                 placeholder="e.g. 250"
-                value={draft.expectedAttendance}
+                value={draft.onsitePlanningCount}
               />
             </div>
           )}

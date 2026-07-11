@@ -390,7 +390,7 @@ public class EventProjectionService {
         Map.entry("eventIdentity.dates", "startDate"),
         Map.entry("eventIdentity.timezone", "timezone"),
         Map.entry("eventIdentity.hostOrganisation", "corporateClient"),
-        Map.entry("audience.expectedAttendance", "attendeeCount"),
+        Map.entry("audience.onsitePlanningCount", "attendeeCount"),
         Map.entry("budget.total", "planningBudget"),
         Map.entry("budget.currency", "planningCurrency"),
         Map.entry("venueAndSpaces.venueName", "venueName"),

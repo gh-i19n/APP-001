@@ -39,7 +39,7 @@ class EventProjectionServiceTest {
         EventProjectionService.ProjectionResult result = service.apply(
             event,
             List.of(BriefExtractionResult.ExtractedField.explicitField(
-                "audience.expectedAttendance",
+                "audience.onsitePlanningCount",
                 "400",
                 null,
                 "Audience",
@@ -80,7 +80,7 @@ class EventProjectionServiceTest {
         EventProjectionService.ProjectionResult result = service.apply(
             event,
             List.of(BriefExtractionResult.ExtractedField.explicitField(
-                "audience.expectedAttendance",
+                "audience.onsitePlanningCount",
                 "2000 in person; 75000 online registrations; 250 speakers, partners, media and production personnel onsite",
                 null,
                 "Audience",

@@ -430,15 +430,16 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance,
             assumptions, clarificationQuestions, contradictions, overallConfidence.
-            audience must include expectedAttendance, attendanceRange, audienceProfile,
-            audienceSegments[], breakdown[], onsitePlanningCount, onlinePlanningCount,
-            totalReach, language and demographics.
+            audience must include attendanceRange, audienceProfile, audienceSegments[],
+            breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language
+            and demographics. onsitePlanningCount is the TOTAL on-site headcount (the
+            single canonical attendee number the plan uses).
 
             CLARIFICATION QUESTIONS — strict rules:
             Only generate clarification questions for fields that directly block the PLANNING phase.
             The only fields that warrant questions are:
               - eventIdentity.dates — event date(s) are entirely unknown or unconfirmed
-              - audience.expectedAttendance — attendee count is unknown (required for venue sizing)
+              - audience.onsitePlanningCount — on-site attendee count is unknown (required for venue sizing)
               - budget.total — total budget is unknown (required before any supplier can be engaged)
               - venueAndSpaces.venueName — no venue named and no venue search has begun
               - objectives.primaryObjective — the event's primary business objective is genuinely unclear
@@ -456,13 +457,15 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             Other rules:
             - Do not hallucinate missing values. Set fields to null if unknown.
             - Report contradictions only for directly conflicting facts in the brief.
-            - Minimum Planning Phase fields: eventName, dates, expectedAttendance, primaryObjective.
+            - Minimum Planning Phase fields: eventName, dates, onsitePlanningCount, primaryObjective.
             - If the brief lists multiple audience counts, do not collapse them into one
-              number. Set expectedAttendance to the primary in-person attendee count,
-              add each count to audience.breakdown as { label, count, mode, planningUses[] },
-              derive onsitePlanningCount from onsite/support/hybrid counts, derive
-              onlinePlanningCount from online/hybrid counts, and derive totalReach
-              from all audience counts. Use mode values ONSITE, ONLINE, HYBRID, or SUPPORT.
+              number. Add each count to audience.breakdown as
+              { label, count, mode, planningUses[] } using mode values ONSITE, ONLINE,
+              HYBRID, or SUPPORT; set onsitePlanningCount to the TOTAL on-site headcount
+              (sum of ONSITE + SUPPORT + HYBRID counts), onlinePlanningCount from
+              online/hybrid counts, and totalReach from all audience counts. When the
+              brief gives a single flat count with no segments, set onsitePlanningCount
+              to that number.
             """;
     }
 
@@ -770,14 +773,21 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
 
     private CorporateEventNormalization.Audience parseAudience(JsonNode n) {
         if (n == null || n.isNull()) return null;
-        Integer attendance = intValue(n.get("expectedAttendance"));
+        List<CorporateEventNormalization.AudienceBreakdownItem> breakdown =
+            parseAudienceBreakdown(n.get("breakdown"));
+        Integer onsite = intValue(n.get("onsitePlanningCount"));
+        // Back-compat: a flat single-count brief with no breakdown may still
+        // arrive as the legacy "expectedAttendance" — treat it as the on-site
+        // headcount. With a breakdown, on-site is derived from the segments.
+        if (onsite == null && breakdown.isEmpty()) {
+            onsite = intValue(n.get("expectedAttendance"));
+        }
         return new CorporateEventNormalization.Audience(
-            attendance,
-            attendance == null ? stringValue(n.get("attendanceRange")) : null,
+            stringValue(n.get("attendanceRange")),
             stringValue(n.get("audienceProfile")),
             stringList(n.get("audienceSegments")),
-            parseAudienceBreakdown(n.get("breakdown")),
-            intValue(n.get("onsitePlanningCount")),
+            breakdown,
+            onsite,
             intValue(n.get("onlinePlanningCount")),
             intValue(n.get("totalReach")),
             stringValue(n.get("language")),

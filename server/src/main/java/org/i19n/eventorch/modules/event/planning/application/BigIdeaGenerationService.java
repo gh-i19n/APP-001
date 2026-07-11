@@ -469,7 +469,7 @@ public class BigIdeaGenerationService {
             }
             if (norm.audience() != null) {
                 audienceProfile = norm.audience().audienceProfile();
-                expectedAttendance = norm.audience().expectedAttendance();
+                expectedAttendance = norm.audience().onsitePlanningCount();
                 demographics = norm.audience().demographics();
             }
             if (norm.venueAndSpaces() != null) {

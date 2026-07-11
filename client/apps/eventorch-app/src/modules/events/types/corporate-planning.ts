@@ -476,7 +476,6 @@ export interface AudienceBreakdownItem {
 }
 
 export interface AudienceUnderstanding {
-  readonly expectedAttendance: number | null;
   readonly attendanceRange: string | null;
   readonly audienceProfile: string | null;
   readonly audienceSegments: readonly string[];

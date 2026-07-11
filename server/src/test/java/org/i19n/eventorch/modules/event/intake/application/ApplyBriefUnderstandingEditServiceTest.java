@@ -88,14 +88,13 @@ class ApplyBriefUnderstandingEditServiceTest {
             .thenReturn(normalizationWithAttendance(6000));
     }
 
-    private CorporateEventNormalization normalizationWithAttendance(int expectedAttendance) {
+    private CorporateEventNormalization normalizationWithAttendance(int onsiteTotal) {
         Audience audience = new Audience(
-            expectedAttendance,
             null,
             "Enterprise CIOs and CTOs",
             List.of(),
             List.of(new AudienceBreakdownItem(
-                "In-person attendees", expectedAttendance, "ONSITE", List.of())),
+                "In-person attendees", onsiteTotal, "ONSITE", List.of())),
             null,
             null,
             null,
@@ -111,7 +110,7 @@ class ApplyBriefUnderstandingEditServiceTest {
 
     private Map<String, tools.jackson.databind.JsonNode> attendanceEdit() {
         return Map.of(
-            "expectedAttendance",
+            "onsitePlanningCount",
             JsonMapper.builder().build().createObjectNode().numberNode(6000)
         );
     }
@@ -137,6 +136,62 @@ class ApplyBriefUnderstandingEditServiceTest {
             .appendConflictContradictions(eq(planId), any());
         verify(briefUnderstandingService)
             .reconcileAudienceDerivedFields(planId, attendanceEdit().keySet());
+    }
+
+    private CorporateEventNormalization normalizationWithOnsiteBreakdown() {
+        // Two on-site segments (320 + 100 = 420 on-site) plus an online segment.
+        Audience audience = new Audience(
+            null, "Enterprise leaders", List.of(),
+            List.of(
+                new AudienceBreakdownItem("Executives", 320, "ONSITE", List.of()),
+                new AudienceBreakdownItem("Support staff", 100, "SUPPORT", List.of()),
+                new AudienceBreakdownItem("Livestream", 6000, "ONLINE", List.of())
+            ),
+            null, null, null, null, null
+        );
+        return new CorporateEventNormalization(
+            null, null, audience, List.of(), null, null, null, List.of(),
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), List.of(), List.of(), null
+        );
+    }
+
+    private Map<String, tools.jackson.databind.JsonNode> breakdownEdit() {
+        // The segment editor patches "breakdown", never "onsitePlanningCount".
+        return Map.of(
+            "breakdown", JsonMapper.builder().build().createArrayNode());
+    }
+
+    @Test
+    void editingTheBreakdownProjectsTheOnSiteTotalNotThePrimarySegment() {
+        when(briefUnderstandingService.deserializeSnapshot(anyString()))
+            .thenReturn(normalizationWithOnsiteBreakdown());
+        event.setAttendeeCount(420); // equals the ON-SITE TOTAL (320 + 100)
+
+        service.patchDraftSection(planId, "audience", breakdownEdit());
+
+        // The on-site total (420) matches the event → no conflict. Had the
+        // projection used the primary segment (320) or online, it would differ
+        // and raise a question — this is the regression guard for the bug.
+        verify(planningIssueRepository, never()).save(any());
+        assertThat(event.getAttendeeCount()).isEqualTo(420);
+    }
+
+    @Test
+    void breakdownEditConflictsUsingTheOnSiteTotalWhenTheEventDiffers() {
+        when(briefUnderstandingService.deserializeSnapshot(anyString()))
+            .thenReturn(normalizationWithOnsiteBreakdown());
+        event.setAttendeeCount(999);
+
+        service.patchDraftSection(planId, "audience", breakdownEdit());
+
+        ArgumentCaptor<PlanningIssue> issueCaptor =
+            ArgumentCaptor.forClass(PlanningIssue.class);
+        verify(planningIssueRepository).save(issueCaptor.capture());
+        PlanningIssue issue = issueCaptor.getValue();
+        assertThat(issue.getFieldPath()).isEqualTo("attendeeCount");
+        assertThat(issue.getProposedValue()).isEqualTo("420");
+        assertThat(event.getAttendeeCount()).isEqualTo(999);
     }
 
     @Test

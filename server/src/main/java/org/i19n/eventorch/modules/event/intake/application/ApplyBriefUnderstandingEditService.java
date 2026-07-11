@@ -55,7 +55,7 @@ public class ApplyBriefUnderstandingEditService {
         Map.entry("corporateClient", "eventIdentity.hostOrganisation"),
         Map.entry("timezone", "eventIdentity.timezone"),
         Map.entry("description", "objectives.primaryObjective"),
-        Map.entry("attendeeCount", "audience.expectedAttendance"),
+        Map.entry("attendeeCount", "audience.onsitePlanningCount"),
         Map.entry("planningBudget", "budget.total"),
         Map.entry("planningCurrency", "budget.currency"),
         Map.entry("venueName", "venueAndSpaces.venueName"),
@@ -242,9 +242,9 @@ public class ApplyBriefUnderstandingEditService {
                 ? normalization.eventIdentity().timezone() : null;
             case "objectives.primaryObjective" -> normalization.objectives() != null
                 ? normalization.objectives().primaryObjective() : null;
-            case "audience.expectedAttendance" -> normalization.audience() != null
-                && normalization.audience().expectedAttendance() != null
-                ? String.valueOf(normalization.audience().expectedAttendance()) : null;
+            case "audience.onsitePlanningCount" -> normalization.audience() != null
+                && normalization.audience().planningAttendance() != null
+                ? String.valueOf(normalization.audience().planningAttendance()) : null;
             case "budget.total" -> normalization.budget() != null
                 && normalization.budget().total() != null
                 ? BigDecimal.valueOf(normalization.budget().total()).toPlainString() : null;
@@ -291,12 +291,19 @@ public class ApplyBriefUnderstandingEditService {
             case "audience" -> {
                 CorporateEventNormalization.Audience audience = normalization.audience();
                 if (audience == null) break;
-                // Reconciled value: segments may have absorbed the edit.
-                addEdited(fields, editedFields, "expectedAttendance",
-                    "audience.expectedAttendance",
-                    audience.expectedAttendance() != null
-                        ? String.valueOf(audience.expectedAttendance())
-                        : null);
+                // attendeeCount mirrors the total on-site headcount. It changes
+                // whether the planner edits the flat on-site count OR the segmented
+                // breakdown (the breakdown editor sends "breakdown", the flat
+                // editor sends "onsitePlanningCount"), so gate on either and
+                // project the reconciled on-site total.
+                boolean attendanceEdited = editedFields.contains("onsitePlanningCount")
+                    || editedFields.contains("breakdown");
+                if (attendanceEdited && audience.planningAttendance() != null) {
+                    fields.add(BriefExtractionResult.ExtractedField.explicitField(
+                        "audience.onsitePlanningCount",
+                        String.valueOf(audience.planningAttendance()),
+                        BigDecimal.ONE, EDIT_SOURCE_SECTION, null));
+                }
             }
             case "budget" -> {
                 CorporateEventNormalization.Budget budget = normalization.budget();

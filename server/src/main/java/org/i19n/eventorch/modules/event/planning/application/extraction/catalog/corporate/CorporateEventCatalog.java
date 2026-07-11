@@ -202,7 +202,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
 
     private static boolean largeAudience(CorporateEventNormalization n) {
         if (n == null || n.audience() == null) return false;
-        Integer attendance = n.audience().expectedAttendance();
+        Integer attendance = n.audience().onsitePlanningCount();
         if (attendance != null && attendance > 100) return true;
         return mentionsAny(n, "VIP", "press", "public");
     }

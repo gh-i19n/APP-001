@@ -1,5 +1,44 @@
 # Current Feature Context
 
+## 2026-07-11 — Audience: event attendeeCount ≝ total on-site (derived-only)
+
+**Status**: Complete. Fixes the reported bug (UOB audience segment edit not
+reflecting on the event) at its root — a modeling gap, not a sync bug.
+
+- **Root cause**: `event.attendeeCount` had no defined meaning vs the UOB's
+  segmented audience (on-site/online), and was sourced from
+  `expectedAttendance` = the *primary on-site segment*, not the on-site
+  total. Worse, the segment editor patches `breakdown` (not
+  `expectedAttendance`), so the edit-sync projection gate never fired →
+  silent no-op on the event.
+- **Model decision (user): derived-only.** The event holds ONE canonical
+  number = **total on-site attendance**; online + total reach stay derived
+  on the UOB breakdown and are shown in the UOB audience section
+  (`AudienceUnderstandingView` already renders Onsite/Online/Total reach).
+- Backend: new canonical `CorporateEventNormalization.Audience.planningAttendance()`
+  = `onsitePlanningCount` when a breakdown exists, else `expectedAttendance`.
+  Re-sourced `attendeeCount` from it in all three projection points
+  (`BriefIngestionService.enrichFromNormalization` x2, `preApplyNormalizationToEvent`).
+  `ApplyBriefUnderstandingEditService` audience case now gates on
+  `breakdown` OR `expectedAttendance` being edited and projects the
+  reconciled on-site total — so segment edits flow through the SAME
+  open-question path as every other field (the reported bug's fix falls out
+  of correct semantics, no special-casing).
+- Frontend: relabeled the single field "On-site attendees" (form schema
+  x-label + hero value `"N on-site"`). Online/reach display stays in the UOB
+  audience section (unchanged).
+- Verified: new `ApplyBriefUnderstandingEditServiceTest` cases prove a
+  breakdown edit projects the on-site TOTAL (320+100=420, not the primary
+  320) — matches → no conflict, differs → conflict with proposedValue 420;
+  existing edit-sync + AudienceDerivationCalculator tests still pass. Backend
+  compile + tests; frontend typecheck/ESLint/Prettier; full vitest at
+  baseline (63 + 8 pre-existing); production build; git diff --check.
+  (Live AI-ingestion check skipped — needs a real multi-segment extraction;
+  deterministic tests cover the logic.) Restart the backend to apply.
+- Not done (deliberately, per derived-only): no separate editable
+  onlineAttendeeCount event field — can be promoted later if manual events
+  need to capture online independently.
+
 ## 2026-07-11 — SSE: client→planner review decisions
 
 **Status**: Complete. Closes the client→planner real-time gap identified

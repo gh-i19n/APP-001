@@ -13,7 +13,7 @@ public class AttendeeCountHandler implements ResolutionHandler {
 
     @Override
     public boolean supports(PlanningIssue issue) {
-        if ("audience.expectedAttendance".equals(issue.getFieldPath())) return true;
+        if ("audience.onsitePlanningCount".equals(issue.getFieldPath())) return true;
         if ("attendeeCount".equals(issue.getFieldPath())) return true;
         if (issue.getResolutionItemType() == null) return false;
         String question = issue.getQuestion() != null ? issue.getQuestion().toLowerCase() : "";

@@ -378,7 +378,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             - overallConfidence: number 0.0-1.0 (your confidence in the overall extraction)
             - rawFindings: array of strings (short factual statements from the brief)
             - fields: array of objects with:
-              - fieldPath: string (e.g. "eventIdentity.eventName", "audience.expectedAttendance")
+              - fieldPath: string (e.g. "eventIdentity.eventName", "audience.onsitePlanningCount")
               - value: string or null
               - confidence: number 0.0-1.0
               - sourceSection: string or null (which section of the brief this came from)
@@ -391,7 +391,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Extract ALL of the following categories when present in the brief:
             eventIdentity (eventName, hostOrganisation, dates, duration, eventType, timezone)
             objectives (primaryObjective, secondaryObjectives, kpis, successCriteria)
-            audience (expectedAttendance, attendanceRange, audienceProfile, audienceSegments,
+            audience (attendanceRange, audienceProfile, audienceSegments,
             breakdown, onsitePlanningCount, onlinePlanningCount, totalReach)
             venueAndSpaces (venueName, venueAddress, city, country, capacity, isConfirmed)
             programme (format, startTime, endTime, sessions, speakers)
@@ -412,7 +412,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             - Do NOT hallucinate. If not mentioned in the brief, set value to null.
             - Mark inferred values with isInferred: true.
             - Always provide sourceSection and sourceText when available.
-            - Include at least: eventName, hostOrganisation, dates, expectedAttendance,
+            - Include at least: eventName, hostOrganisation, dates, onsitePlanningCount,
               primaryObjective if the brief mentions them.
 
             eventName rules (CRITICAL):
@@ -494,8 +494,10 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             The response must include these 22 top-level sections (use null for empty/missing sections):
             - eventIdentity: { eventName, hostOrganisation, dates[], duration, eventType, timezone }
             - objectives: { primaryObjective, secondaryObjectives[], kpis[], successCriteria }
-            - audience: { expectedAttendance, attendanceRange, audienceProfile, audienceSegments[],
+            - audience: { attendanceRange, audienceProfile, audienceSegments[],
               breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language, demographics }
+              (onsitePlanningCount = TOTAL on-site headcount, the canonical attendee number;
+              sum of ONSITE + SUPPORT + HYBRID breakdown counts, or the flat count when unsegmented)
             - stakeholders: array of { role, name, organisation, involvement, isDecisionMaker }
             - venueAndSpaces: { venueName, venueAddress, city, country, requiredSpaces[], capacity, isConfirmed, accessibilityNotes }
             - programme: { format, duration, startTime, endTime, sessions[], speakers[], agendaSummary }
@@ -520,7 +522,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Only generate questions for fields that directly block the PLANNING phase.
             The only fields that warrant questions are:
               - eventIdentity.dates — event date(s) entirely unknown or unconfirmed
-              - audience.expectedAttendance — attendee count unknown (required for venue sizing)
+              - audience.onsitePlanningCount — on-site attendee count unknown (required for venue sizing)
               - budget.total — total budget unknown (required before any supplier engagement)
               - venueAndSpaces.venueName — no venue named and no search has begun
               - objectives.primaryObjective — primary business objective is genuinely unclear
@@ -537,13 +539,15 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Other rules:
             - Do not hallucinate. Set fields to null if unknown.
             - Mark assumptions explicitly. Report contradictions only for directly conflicting facts.
-            - Minimum Planning Phase fields: eventName, dates, expectedAttendance, primaryObjective.
+            - Minimum Planning Phase fields: eventName, dates, onsitePlanningCount, primaryObjective.
             - If the brief lists multiple audience counts, do not collapse them into one
-              number. Set expectedAttendance to the primary in-person attendee count,
-              add each count to audience.breakdown as { label, count, mode, planningUses[] },
-              derive onsitePlanningCount from onsite/support/hybrid counts, derive
-              onlinePlanningCount from online/hybrid counts, and derive totalReach
-              from all audience counts. Use mode values ONSITE, ONLINE, HYBRID, or SUPPORT.
+              number. Add each count to audience.breakdown as
+              { label, count, mode, planningUses[] } using mode values ONSITE, ONLINE,
+              HYBRID, or SUPPORT; set onsitePlanningCount to the TOTAL on-site headcount
+              (sum of ONSITE + SUPPORT + HYBRID counts), onlinePlanningCount from
+              online/hybrid counts, and totalReach from all audience counts. When the
+              brief gives a single flat count with no segments, set onsitePlanningCount
+              to that number.
             """;
     }
 
@@ -900,14 +904,21 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
 
     private CorporateEventNormalization.Audience parseAudience(JsonNode n) {
         if (n == null || n.isNull()) return null;
-        Integer attendance = intValue(n.get("expectedAttendance"));
+        List<CorporateEventNormalization.AudienceBreakdownItem> breakdown =
+            parseAudienceBreakdown(n.get("breakdown"));
+        Integer onsite = intValue(n.get("onsitePlanningCount"));
+        // Back-compat: a flat single-count brief with no breakdown may still
+        // arrive as the legacy "expectedAttendance" — treat it as the on-site
+        // headcount. With a breakdown, on-site is derived from the segments.
+        if (onsite == null && breakdown.isEmpty()) {
+            onsite = intValue(n.get("expectedAttendance"));
+        }
         return new CorporateEventNormalization.Audience(
-            attendance,
-            attendance == null ? stringValue(n.get("attendanceRange")) : null,
+            stringValue(n.get("attendanceRange")),
             stringValue(n.get("audienceProfile")),
             stringList(n.get("audienceSegments")),
-            parseAudienceBreakdown(n.get("breakdown")),
-            intValue(n.get("onsitePlanningCount")),
+            breakdown,
+            onsite,
             intValue(n.get("onlinePlanningCount")),
             intValue(n.get("totalReach")),
             stringValue(n.get("language")),

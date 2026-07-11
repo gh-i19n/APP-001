@@ -966,8 +966,8 @@ public class CorporatePlanGenerationService {
                 planningMissing.add("eventDate");
             }
             if (normalization.audience() == null
-                || normalization.audience().expectedAttendance() == null) {
-                planningMissing.add("expectedAttendance");
+                || normalization.audience().onsitePlanningCount() == null) {
+                planningMissing.add("onsitePlanningCount");
             }
             if (normalization.objectives() == null
                 || normalization.objectives().primaryObjective() == null) {

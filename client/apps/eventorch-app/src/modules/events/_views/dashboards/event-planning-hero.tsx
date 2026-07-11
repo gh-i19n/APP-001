@@ -116,8 +116,8 @@ export function EventPlanningHero({ data, onEdit }: EventPlanningHeroProps) {
       label: "Audience",
       value:
         event.attendees === null
-          ? "Attendance not captured"
-          : `${event.attendees.toLocaleString()} attendees`,
+          ? "On-site attendance not captured"
+          : `${event.attendees.toLocaleString()} on-site`,
       detail: event.corporateClient ?? "Client not captured",
       missing: event.attendees === null,
     },

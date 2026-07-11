@@ -50,7 +50,7 @@ public record CorporateEventNormalization(
     ) {}
 
     public record Audience(
-        Integer expectedAttendance, String attendanceRange,
+        String attendanceRange,
         String audienceProfile, List<String> audienceSegments,
         List<AudienceBreakdownItem> breakdown,
         Integer onsitePlanningCount,
@@ -68,40 +68,27 @@ public record CorporateEventNormalization(
                 ? onlinePlanningCount
                 : sumCountsForModes(breakdown, List.of("ONLINE", "HYBRID"));
             Integer derivedReach = totalReach != null ? totalReach : sumAllCounts(breakdown);
-            Integer derivedExpected = expectedAttendance != null
-                ? expectedAttendance
-                : primaryOnsiteAudienceCount(breakdown);
 
             onsitePlanningCount = derivedOnsite;
             onlinePlanningCount = derivedOnline;
             totalReach = derivedReach;
-            expectedAttendance = derivedExpected;
         }
 
         public boolean hasBreakdown() {
             return breakdown != null && !breakdown.isEmpty();
         }
 
-        public Audience(
-            Integer expectedAttendance,
-            String attendanceRange,
-            String audienceProfile,
-            List<String> audienceSegments,
-            String language,
-            String demographics
-        ) {
-            this(
-                expectedAttendance,
-                attendanceRange,
-                audienceProfile,
-                audienceSegments,
-                List.of(),
-                null,
-                null,
-                null,
-                language,
-                demographics
-            );
+        /**
+         * The canonical planning attendance = total on-site headcount. It is the
+         * on-site roll-up (ONSITE+SUPPORT+HYBRID) when a breakdown exists, and
+         * the flat on-site figure otherwise — both carried by
+         * {@code onsitePlanningCount}. This is what the event's attendeeCount
+         * mirrors, so the two never disagree on what "attendees" means. Online
+         * reach stays derived on the breakdown (onlinePlanningCount / totalReach),
+         * surfaced alongside it in the UOB audience section.
+         */
+        public Integer planningAttendance() {
+            return onsitePlanningCount;
         }
     }
 
@@ -155,30 +142,6 @@ public record CorporateEventNormalization(
             .mapToInt(AudienceBreakdownItem::count)
             .sum();
         return total > 0 ? total : null;
-    }
-
-    private static Integer primaryOnsiteAudienceCount(List<AudienceBreakdownItem> items) {
-        int index = primaryAudienceSegmentIndex(items);
-        return index >= 0 ? items.get(index).count() : null;
-    }
-
-    /**
-     * The segment that represents the event's primary in-person audience: the
-     * first ONSITE segment with a count, falling back to the first non-ONLINE
-     * segment with a count. This is the single selection rule shared by the
-     * derivation in this record and the audience derivation calculator —
-     * never reimplement it elsewhere.
-     */
-    public static int primaryAudienceSegmentIndex(List<AudienceBreakdownItem> items) {
-        if (items == null || items.isEmpty()) return -1;
-        int fallback = -1;
-        for (int index = 0; index < items.size(); index++) {
-            AudienceBreakdownItem item = items.get(index);
-            if (item == null || item.count() == null) continue;
-            if ("ONSITE".equals(item.mode())) return index;
-            if (fallback < 0 && !"ONLINE".equals(item.mode())) fallback = index;
-        }
-        return fallback;
     }
 
     public record StakeholderGroup(
