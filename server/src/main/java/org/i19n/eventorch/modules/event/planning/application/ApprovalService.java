@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
+import org.springframework.context.ApplicationEventPublisher;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
@@ -24,6 +26,7 @@ public class ApprovalService {
     private final ApprovalRepository approvalRepository;
     private final EventClientContactRepository clientContactRepository;
     private final ExternalPortalAccessService externalPortalAccessService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public record CreateApprovalCommand(
         ApprovalSubjectType subjectType,
@@ -126,7 +129,9 @@ public class ApprovalService {
         approval.setDecisionComment(comment);
         approval.setDecidedAt(Instant.now());
         approval.setStatus(ApprovalStatus.valueOf(decision));
-        return approvalRepository.save(approval);
+        Approval saved = approvalRepository.save(approval);
+        eventPublisher.publishEvent(RealtimeSignal.review(saved.getEventId()));
+        return saved;
     }
 
     private void applyRecipient(Approval approval, UUID eventId, UUID recipientContactId) {

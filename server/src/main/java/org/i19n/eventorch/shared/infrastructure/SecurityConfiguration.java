@@ -57,7 +57,11 @@ public class SecurityConfiguration {
                     if (shouldIgnoreBearerToken(request.getMethod(), request.getRequestURI())) {
                         return null;
                     }
-                    return new DefaultBearerTokenResolver().resolve(request);
+                    // EventSource (SSE) cannot set an Authorization header, so
+                    // the token also arrives as ?access_token= on the stream.
+                    DefaultBearerTokenResolver resolver = new DefaultBearerTokenResolver();
+                    resolver.setAllowUriQueryParameter(true);
+                    return resolver.resolve(request);
                 })
                 .jwt(jwtConfigurer -> jwtConfigurer.decoder(jwtDecoder()))
             )

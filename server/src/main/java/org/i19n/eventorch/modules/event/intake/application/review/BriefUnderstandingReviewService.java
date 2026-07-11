@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.intake.application.review;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
+import org.springframework.context.ApplicationEventPublisher;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
@@ -51,6 +53,7 @@ public class BriefUnderstandingReviewService {
     private final PlanningIssueRepository issueRepository;
     private final PlanningIssueResolutionService issueResolutionService;
     private final ExternalPortalAccessService externalPortalAccessService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
     private String clientPortalUrl;
@@ -192,6 +195,8 @@ public class BriefUnderstandingReviewService {
         token.setClientComment(comment == null ? null : comment.trim());
         token.setReviewedAt(Instant.now());
         tokenRepository.saveAndFlush(token);
+        // Push the client's decision to every planner watching the event.
+        eventPublisher.publishEvent(RealtimeSignal.review(plan.getEventId()));
 
         if ("CHANGES_REQUESTED".equals(decision)) {
             understandingService.markChangesRequested(token.getPlanId());

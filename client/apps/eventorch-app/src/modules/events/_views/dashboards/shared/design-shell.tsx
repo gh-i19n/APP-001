@@ -18,6 +18,7 @@ import { type ReactNode, useEffect } from "react";
 import { useSession } from "@/lib/session";
 import { useLogout } from "@/modules/auth";
 import { NotificationBell } from "../../collaboration/notification-bell";
+import { useEventStream } from "../../../hooks/use-event-stream";
 import { useEventList } from "../../../hooks/use-planner-event";
 import {
   canonicalizeEventPath,
@@ -79,6 +80,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   } = useEventorchDesignData();
   const { data: session } = useSession();
   const logout = useLogout();
+  useEventStream(eventId);
   const { data: eventList } = useEventList({ size: 50 });
   const eventName = designData?.event.name ?? "Select an event";
   const eventClient = designData?.event.client ?? "Eventorch";

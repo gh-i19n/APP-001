@@ -54,6 +54,7 @@ public class EventCollaborationService {
     private final WorkCommentPort commentPort;
     private final ActivityEntryPort activityPort;
     private final UserNotificationPort notificationPort;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
      * Work assigned to the user, plus ad-hoc items the user reported —
@@ -675,6 +676,8 @@ public class EventCollaborationService {
         entry.setSummary(summary);
         entry.setDetailsJson(detailsJson);
         activityPort.saveActivity(entry);
+        // Nudge every connected subscriber of this event (post-commit).
+        eventPublisher.publishEvent(RealtimeSignal.activity(eventId));
     }
 
     private void createNotification(
@@ -718,6 +721,7 @@ public class EventCollaborationService {
         notification.setEntityType(entityType);
         notification.setEntityId(entityId);
         notificationPort.saveNotification(notification);
+        eventPublisher.publishEvent(RealtimeSignal.notification(eventId, recipientId));
     }
 
     public record WorkItemProjection(

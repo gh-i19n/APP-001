@@ -1,5 +1,95 @@
 # Current Feature Context
 
+## 2026-07-11 — SSE: client→planner review decisions
+
+**Status**: Complete. Closes the client→planner real-time gap identified
+after the SSE base landed (SSE previously covered planner↔planner fully and
+the inbound half of vendor→planner, but client-portal decisions emitted
+nothing).
+
+- New `RealtimeSignal.TOPIC_REVIEW` / `.review(eventId)` (event-wide).
+- The three client-decision services now inject `ApplicationEventPublisher`
+  and publish `RealtimeSignal.review(eventId)` after the decision persists
+  (AFTER_COMMIT listener → SseEmitterRegistry, same path as the base):
+  - `BriefUnderstandingReviewService.submitDecision` (client confirms /
+    requests changes on the UOB) — publishes after `saveAndFlush(token)`,
+    so it fires for both APPROVED and CHANGES_REQUESTED.
+  - `BigIdeaReviewService.submitDecision` (resolves eventId via
+    planRepository).
+  - `ApprovalService.recordDecisionForRecipient` (`saved.getEventId()`).
+  These run in token-based public/portal contexts with no tenant auth — the
+  listener still fires (it only pushes to emitters) and the connected
+  planners (authenticated) receive it.
+- Frontend `useEventStream`: new `review` branch invalidates the review/
+  understanding/big-idea/approvals surfaces. Those caches are planId-keyed
+  and the stream carries only eventId, so brief-understanding + big-idea (and
+  their review-status) are invalidated by PREFIX (`["corporate-planning",
+  "brief-understanding"]` etc.) — one plan is ever in view; approvals +
+  dashboard-snapshot + planning-issues use their eventId keys.
+- **Live-verified**: seeded a UOB review token, opened planner A's stream,
+  POSTed a CHANGES_REQUESTED decision to the PUBLIC
+  `/api/v1/public/brief-understanding-review/{token}/decision` → A's stream
+  received `topic:review` after commit.
+- `EventCollaborationWorkItemTest` already carried the publisher arg;
+  backend compile + test compile green; frontend typecheck/ESLint/Prettier;
+  full vitest at baseline (63 + 8 pre-existing); production build;
+  git diff --check. Restart the backend to serve it.
+
+Communication-axis coverage now: planner↔planner (full), vendor→planner
+(inbound activity → planners), **client→planner (UOB/Big Idea/Approval
+decisions — NEW)**. Still absent: push INTO the client/vendor portals
+themselves (they aren't SSE-connected); cross-device read-state sync.
+
+## 2026-07-11 — SSE Real-Time Push (collaboration)
+
+**Status**: Complete. Replaces polling-only with instant push (polling kept
+as graceful fallback). SSE chosen over WebSocket — one-directional
+server→client, plain HTTP (Railway/Vercel-friendly), native EventSource
+reconnect.
+
+**Architecture (decoupled, single-node with a clear scale seam):**
+- Application publishes a tech-agnostic `RealtimeSignal(eventId, topic,
+  recipientId)` via Spring `ApplicationEventPublisher` — from
+  `EventCollaborationService.recordActivity` (topic `activity`, event-wide)
+  and `createNotificationRaw` (topic `notification`, recipient-scoped). No
+  payload rides the signal; data still flows over the authenticated REST API.
+- `RealtimeSignalListener` (`@TransactionalEventListener(AFTER_COMMIT)`, no DB
+  work → no tx needed) forwards to `SseEmitterRegistry` — an in-memory
+  registry keyed by eventId of (userId, SseEmitter). `publish()` fans a
+  signal to matching subscribers (recipient-scoped or event-wide); 25s
+  `@Scheduled` heartbeat keeps proxy connections alive; 30-min emitter
+  timeout; cleanup on completion/timeout/error. Only this infra component
+  knows SseEmitter — a scaled deployment would add Redis pub/sub in front,
+  application unchanged.
+- Endpoint `GET /api/v1/events/{eventId}/collaboration/stream` (READ perm) on
+  CollaborationController returns the SseEmitter.
+- **Auth**: EventSource can't set headers, so SecurityConfiguration's bearer
+  resolver now also accepts `?access_token=` (`setAllowUriQueryParameter`).
+  Mild token-in-URL tradeoff, acceptable for v1 (short-lived tokens).
+
+**Frontend:** `useEventStream(eventId)` mounted once in `DesignShell`. Opens
+EventSource with the current token from tokenManager; on each nudge
+invalidates the matching React Query keys (notification → notifications;
+activity → activity/my-work/work-items/dashboard-snapshot/planning-issues).
+On error it closes and reconnects after 5s with a freshly-read token (covers
+expiry, since EventSource would otherwise retry the stale URL). Exported
+`BASE_URL` from httpConfig. Existing 30s/60s polling remains as fallback.
+
+**Live-verified (8081, two users):** B's stream authed via query token, got
+`connected` then — on A assigning B a work item — both an `activity` and a
+`notification` signal after commit, plus `:ping` heartbeat; no token → 401;
+recipient scoping holds (A the actor got `activity` but NOT B's
+`notification`). `EventCollaborationWorkItemTest` updated for the new
+constructor arg (5/5).
+
+**Verification:** backend compile + compileTestJava; focused test 5/5;
+frontend typecheck/ESLint/Prettier; full vitest at baseline (63 + 8
+pre-existing); production build; git diff --check. Restart the backend for
+the endpoint + query-token auth.
+
+**Follow-ups:** cross-device read-state sync (mark-read isn't pushed today);
+Redis pub/sub when the backend scales horizontally.
+
 ## 2026-07-11 — UOB Refactor: Provenance Chips (the last deferred piece)
 
 **Status**: Complete. The UOB refactor's optional garnish is now done too.

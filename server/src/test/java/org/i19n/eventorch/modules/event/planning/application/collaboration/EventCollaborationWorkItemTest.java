@@ -35,8 +35,12 @@ class EventCollaborationWorkItemTest {
     private final ActivityEntryPort activityPort = mock(ActivityEntryPort.class);
     private final UserNotificationPort notificationPort = mock(UserNotificationPort.class);
 
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher =
+        mock(org.springframework.context.ApplicationEventPublisher.class);
+
     private final EventCollaborationService service = new EventCollaborationService(
-        conversationPort, workItemPort, commentPort, activityPort, notificationPort
+        conversationPort, workItemPort, commentPort, activityPort, notificationPort,
+        eventPublisher
     );
 
     private final UUID organizationId = UUID.randomUUID();

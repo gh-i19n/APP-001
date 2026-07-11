@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.infrastructure.realtime.SseEmitterRegistry;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ActivityEntryResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AddWorkCommentRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateWorkItemRequest;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.UUID;
@@ -36,6 +38,14 @@ public class CollaborationController {
     private final EventCollaborationService collaborationService;
     private final EventService eventService;
     private final TenantContext tenantContext;
+    private final SseEmitterRegistry emitterRegistry;
+
+    @GetMapping("/stream")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public SseEmitter stream(@PathVariable String eventId) {
+        UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
+        return emitterRegistry.register(resolvedId, tenantContext.getUserId());
+    }
 
     @GetMapping("/my-work")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
