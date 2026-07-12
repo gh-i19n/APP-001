@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.event.planning.application.extraction;
+package org.i19n.eventorch.modules.event.application.extraction;
 
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;

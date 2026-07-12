@@ -22,7 +22,8 @@ public class AnswerSchemaValidator {
 
     public List<String> validate(String answerSchemaJson, Map<String, Object> answer) {
         List<String> errors = new ArrayList<>();
-        if (answerSchemaJson == null || answerSchemaJson.isBlank()) return errors;
+        if (answerSchemaJson == null || answerSchemaJson.isBlank())
+            return errors;
 
         try {
             JsonNode field = objectMapper.readTree(answerSchemaJson).get("field");
@@ -31,47 +32,55 @@ public class AnswerSchemaValidator {
                 return errors;
             }
 
-            String key = field.get("key").asText();
-            String valueType = field.get("valueType").asText();
-            boolean required = field.get("required").asBoolean();
+            JsonNode keyNode = field.get("key");
+            String key = keyNode != null ? keyNode.asString("value") : "value";
+            JsonNode valueTypeNode = field.get("valueType");
+            String valueType = valueTypeNode != null ? valueTypeNode.asString("TEXT") : "TEXT";
+            JsonNode requiredNode = field.get("required");
+            boolean required = requiredNode != null && requiredNode.asBoolean();
             Object value = answer.get(key);
             boolean hasValue = value != null && !(value instanceof String string && string.isBlank());
+            String stringValue = value == null ? null : value.toString();
 
             if (required && !hasValue) {
                 errors.add("'" + key + "' is required.");
                 return errors;
             }
-            if (!hasValue) return errors;
+            if (!hasValue)
+                return errors;
 
             switch (valueType) {
                 case "BOOLEAN" -> {
-                    if (!(value instanceof Boolean)) errors.add("'" + key + "' must be a boolean.");
+                    if (!(value instanceof Boolean))
+                        errors.add("'" + key + "' must be a boolean.");
                 }
                 case "SINGLE_SELECT" -> {
-                    if (!(value instanceof String)) errors.add("'" + key + "' must be a string option value.");
+                    if (!(value instanceof String))
+                        errors.add("'" + key + "' must be a string option value.");
                 }
                 case "MULTI_SELECT" -> {
-                    if (!(value instanceof List<?>)) errors.add("'" + key + "' must be an array of option values.");
+                    if (!(value instanceof List<?>))
+                        errors.add("'" + key + "' must be an array of option values.");
                 }
                 case "INTEGER" -> validateInteger(key, value, field, errors);
                 case "NUMBER", "MONEY" -> validateNumber(key, value, field, errors);
                 case "DATE" -> {
                     validateDate(key, value, errors);
-                    validateTextConstraints(key, value.toString(), field, errors);
+                    validateTextConstraints(key, stringValue, field, errors);
                 }
                 case "EMAIL" -> {
-                    if (!value.toString().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                    if (stringValue == null || !stringValue.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
                         errors.add("'" + key + "' must be a valid email address.");
                     }
-                    validateTextConstraints(key, value.toString(), field, errors);
+                    validateTextConstraints(key, stringValue, field, errors);
                 }
                 case "URL" -> {
-                    if (!value.toString().matches("^https?://.+")) {
+                    if (stringValue == null || !stringValue.matches("^https?://.+")) {
                         errors.add("'" + key + "' must be a valid HTTP(S) URL.");
                     }
-                    validateTextConstraints(key, value.toString(), field, errors);
+                    validateTextConstraints(key, stringValue, field, errors);
                 }
-                default -> validateTextConstraints(key, value.toString(), field, errors);
+                default -> validateTextConstraints(key, stringValue, field, errors);
             }
         } catch (Exception e) {
             log.warn("Answer schema validation error: {}", e.getMessage());
@@ -102,33 +111,34 @@ public class AnswerSchemaValidator {
     }
 
     private BigDecimal decimal(Object value) {
-        if (value instanceof Number number) return new BigDecimal(number.toString());
+        if (value instanceof Number number)
+            return new BigDecimal(number.toString());
         return new BigDecimal(value.toString().trim());
     }
 
     private void checkNumericConstraints(
-        JsonNode field,
-        String key,
-        BigDecimal actual,
-        List<String> errors
-    ) {
+            JsonNode field,
+            String key,
+            BigDecimal actual,
+            List<String> errors) {
         JsonNode constraints = field.get("constraints");
-        if (constraints == null || !constraints.isObject()) return;
+        if (constraints == null || !constraints.isObject())
+            return;
         try {
             JsonNode minimumNode = constraints.has("min")
-                ? constraints.get("min")
-                : constraints.get("minimum");
+                    ? constraints.get("min")
+                    : constraints.get("minimum");
             if (minimumNode != null) {
-                BigDecimal minimum = new BigDecimal(minimumNode.asText());
+                BigDecimal minimum = new BigDecimal(minimumNode.asString());
                 if (actual.compareTo(minimum) < 0) {
                     errors.add("'" + key + "' must be at least " + minimum + ".");
                 }
             }
             JsonNode maximumNode = constraints.has("max")
-                ? constraints.get("max")
-                : constraints.get("maximum");
+                    ? constraints.get("max")
+                    : constraints.get("maximum");
             if (maximumNode != null) {
-                BigDecimal maximum = new BigDecimal(maximumNode.asText());
+                BigDecimal maximum = new BigDecimal(maximumNode.asString());
                 if (actual.compareTo(maximum) > 0) {
                     errors.add("'" + key + "' must be at most " + maximum + ".");
                 }
@@ -138,8 +148,8 @@ public class AnswerSchemaValidator {
         }
     }
 
-    private static final java.util.regex.Pattern ISO_DATE_IN_TEXT =
-        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+    private static final java.util.regex.Pattern ISO_DATE_IN_TEXT = java.util.regex.Pattern
+            .compile("\\d{4}-\\d{2}-\\d{2}");
 
     /**
      * A date answer may be a single ISO date or a whole range (a brief's
@@ -168,13 +178,13 @@ public class AnswerSchemaValidator {
     }
 
     private void validateTextConstraints(
-        String key,
-        String value,
-        JsonNode field,
-        List<String> errors
-    ) {
+            String key,
+            String value,
+            JsonNode field,
+            List<String> errors) {
         JsonNode constraints = field.get("constraints");
-        if (constraints == null || !constraints.isObject()) return;
+        if (constraints == null || !constraints.isObject())
+            return;
         if (constraints.has("minLength") && value.length() < constraints.get("minLength").asInt()) {
             errors.add("'" + key + "' is shorter than the allowed minimum.");
         }
@@ -183,7 +193,7 @@ public class AnswerSchemaValidator {
         }
         if (constraints.has("pattern")) {
             try {
-                if (!Pattern.compile(constraints.get("pattern").asText()).matcher(value).find()) {
+                if (!Pattern.compile(constraints.get("pattern").asString()).matcher(value).find()) {
                     errors.add("'" + key + "' does not match the required format.");
                 }
             } catch (Exception exception) {

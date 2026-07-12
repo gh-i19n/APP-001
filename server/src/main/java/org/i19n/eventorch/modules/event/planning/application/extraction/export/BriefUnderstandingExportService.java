@@ -30,46 +30,42 @@ public class BriefUnderstandingExportService {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
 
-    private record ExportSection(String key, String title) {}
-    private record ExportChapter(String title, List<ExportSection> sections) {}
+    private record ExportSection(String key, String title) {
+    }
+
+    private record ExportChapter(String title, List<ExportSection> sections) {
+    }
 
     /** Mirrors the frontend chapter/section taxonomy of the document. */
     private static final List<ExportChapter> CHAPTERS = List.of(
-        new ExportChapter("What the event is and why it exists", List.of(
-            new ExportSection("eventIdentity", "Executive summary"),
-            new ExportSection("objectives", "Purpose, objectives and success")
-        )),
-        new ExportChapter("Who it is for and what they should experience", List.of(
-            new ExportSection("audience", "Audience and desired response"),
-            new ExportSection("stakeholders", "Stakeholders and decision makers"),
-            new ExportSection("brandingAndSignage", "Experience, brand and creative requirements")
-        )),
-        new ExportChapter("What appears to be required", List.of(
-            new ExportSection("programme", "Format, content and programme"),
-            new ExportSection("venueAndSpaces", "Venue and environment"),
-            new ExportSection("avProductionAndTechnology", "Production and technology"),
-            new ExportSection("communications", "Communications"),
-            new ExportSection("registration", "Registration"),
-            new ExportSection("services", "Services and delivery scope")
-        )),
-        new ExportChapter("What limits, risks or affects delivery", List.of(
-            new ExportSection("budget", "Budget understanding"),
-            new ExportSection("complianceAndGovernance", "Governance and compliance"),
-            new ExportSection("accessibilityAndInclusion", "Accessibility and inclusion"),
-            new ExportSection("catering", "Hospitality and catering"),
-            new ExportSection("accommodation", "Accommodation"),
-            new ExportSection("transportAndLogistics", "Transport and logistics"),
-            new ExportSection("sustainability", "Sustainability")
-        )),
-        new ExportChapter("What still requires confirmation", List.of(
-            new ExportSection("assumptions", "Assumptions"),
-            new ExportSection("contradictions", "Contradictions")
-        ))
-    );
+            new ExportChapter("What the event is and why it exists", List.of(
+                    new ExportSection("eventIdentity", "Executive summary"),
+                    new ExportSection("objectives", "Purpose, objectives and success"))),
+            new ExportChapter("Who it is for and what they should experience", List.of(
+                    new ExportSection("audience", "Audience and desired response"),
+                    new ExportSection("stakeholders", "Stakeholders and decision makers"),
+                    new ExportSection("brandingAndSignage", "Experience, brand and creative requirements"))),
+            new ExportChapter("What appears to be required", List.of(
+                    new ExportSection("programme", "Format, content and programme"),
+                    new ExportSection("venueAndSpaces", "Venue and environment"),
+                    new ExportSection("avProductionAndTechnology", "Production and technology"),
+                    new ExportSection("communications", "Communications"),
+                    new ExportSection("registration", "Registration"),
+                    new ExportSection("services", "Services and delivery scope"))),
+            new ExportChapter("What limits, risks or affects delivery", List.of(
+                    new ExportSection("budget", "Budget understanding"),
+                    new ExportSection("complianceAndGovernance", "Governance and compliance"),
+                    new ExportSection("accessibilityAndInclusion", "Accessibility and inclusion"),
+                    new ExportSection("catering", "Hospitality and catering"),
+                    new ExportSection("accommodation", "Accommodation"),
+                    new ExportSection("transportAndLogistics", "Transport and logistics"),
+                    new ExportSection("sustainability", "Sustainability"))),
+            new ExportChapter("What still requires confirmation", List.of(
+                    new ExportSection("assumptions", "Assumptions"),
+                    new ExportSection("contradictions", "Contradictions"))));
 
     private static final List<String> SUMMARY_KEYS = List.of(
-        "text", "description", "question", "resolution", "name", "title", "label"
-    );
+            "text", "description", "question", "resolution", "name", "title", "label");
 
     private final BriefUnderstandingService understandingService;
     private final EventService eventService;
@@ -90,8 +86,8 @@ public class BriefUnderstandingExportService {
         BriefUnderstandingResponse understanding = understandingService.get(planId);
         Event event = understanding != null ? loadEvent(understanding.eventId()) : null;
         String baseName = event != null && event.getName() != null
-            ? event.getName().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "")
-            : "event";
+                ? event.getName().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "")
+                : "event";
         return "brief-understanding-" + baseName + "." + resolveRenderer(format).fileExtension();
     }
 
@@ -119,14 +115,13 @@ public class BriefUnderstandingExportService {
         }
 
         return new ExportSectionsModel(
-            "Brief Understanding",
-            event != null ? event.getName() : null,
-            event != null ? event.getEventCode() : null,
-            buildDates(event),
-            event != null ? event.getVenueName() : null,
-            understanding.status() == BriefUnderstandingStatus.CONFIRMED ? "CONFIRMED" : null,
-            sections
-        );
+                "Brief Understanding",
+                event != null ? event.getName() : null,
+                event != null ? event.getEventCode() : null,
+                buildDates(event),
+                event != null ? event.getVenueName() : null,
+                understanding.status() == BriefUnderstandingStatus.CONFIRMED ? "CONFIRMED" : null,
+                sections);
     }
 
     /**
@@ -136,23 +131,27 @@ public class BriefUnderstandingExportService {
      * export stays correct as the normalization schema evolves.
      */
     private void walk(JsonNode node, String prefix, List<ExportSectionsModel.Item> items) {
-        if (node == null || node.isNull() || !node.isObject()) return;
+        if (node == null || node.isNull() || !node.isObject())
+            return;
         for (Map.Entry<String, JsonNode> entry : node.properties()) {
             String key = entry.getKey();
             JsonNode value = entry.getValue();
-            if (value == null || value.isNull() || key.endsWith("Json")) continue;
+            if (value == null || value.isNull() || key.endsWith("Json"))
+                continue;
             String label = prefix.isEmpty()
-                ? humanize(key)
-                : prefix + " — " + humanize(key);
+                    ? humanize(key)
+                    : prefix + " — " + humanize(key);
 
             if (value.isArray()) {
-                if (value.isEmpty()) continue;
+                if (value.isEmpty())
+                    continue;
                 List<String> bullets = new ArrayList<>();
                 value.forEach(element -> {
                     String bullet = element.isObject()
-                        ? summarizeObject(element)
-                        : element.asText();
-                    if (bullet != null && !bullet.isBlank()) bullets.add(bullet);
+                            ? summarizeObject(element)
+                            : element.asString();
+                    if (bullet != null && !bullet.isBlank())
+                        bullets.add(bullet);
                 });
                 if (!bullets.isEmpty()) {
                     items.add(ExportSectionsModel.Item.bullets(label, bullets));
@@ -171,14 +170,15 @@ public class BriefUnderstandingExportService {
     private String summarizeObject(JsonNode object) {
         for (String key : SUMMARY_KEYS) {
             JsonNode candidate = object.get(key);
-            if (candidate != null && candidate.isString() && !candidate.asText().isBlank()) {
-                return candidate.asText();
+            if (candidate != null && candidate.isString() && !candidate.asString().isBlank()) {
+                return candidate.asString();
             }
         }
         List<String> parts = new ArrayList<>();
         for (Map.Entry<String, JsonNode> entry : object.properties()) {
             JsonNode value = entry.getValue();
-            if (value == null || value.isNull() || value.isObject() || value.isArray()) continue;
+            if (value == null || value.isNull() || value.isObject() || value.isArray())
+                continue;
             String text = scalarText(value);
             if (text != null && !text.isBlank()) {
                 parts.add(humanize(entry.getKey()) + ": " + text);
@@ -188,20 +188,22 @@ public class BriefUnderstandingExportService {
     }
 
     private String scalarText(JsonNode value) {
-        if (value.isBoolean()) return value.asBoolean() ? "Yes" : "No";
-        return value.asText();
+        if (value.isBoolean())
+            return value.asBoolean() ? "Yes" : "No";
+        return value.asString();
     }
 
     private static String humanize(String camelCase) {
         String spaced = camelCase
-            .replaceAll("([a-z0-9])([A-Z])", "$1 $2")
-            .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
-            .toLowerCase();
+                .replaceAll("([a-z0-9])([A-Z])", "$1 $2")
+                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
+                .toLowerCase();
         return Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
     }
 
     private Event loadEvent(UUID eventId) {
-        if (eventId == null) return null;
+        if (eventId == null)
+            return null;
         try {
             return eventService.findEventById(eventId);
         } catch (Exception e) {
@@ -221,7 +223,8 @@ public class BriefUnderstandingExportService {
     }
 
     private static String buildDates(Event event) {
-        if (event == null || event.getStartDate() == null) return null;
+        if (event == null || event.getStartDate() == null)
+            return null;
         String start = event.getStartDate().format(DATE_FMT);
         if (event.getEndDate() != null && !event.getEndDate().equals(event.getStartDate())) {
             return start + " – " + event.getEndDate().format(DATE_FMT);
@@ -230,7 +233,8 @@ public class BriefUnderstandingExportService {
     }
 
     private DocumentRenderer resolveRenderer(String format) {
-        if ("docx".equalsIgnoreCase(format)) return docxRenderer;
+        if ("docx".equalsIgnoreCase(format))
+            return docxRenderer;
         return pdfRenderer;
     }
 }

@@ -29,14 +29,14 @@ public class PlanningIssuePatchGenerator {
     }
 
     public List<PlanPatch> generatePatches(
-        UUID eventId, UUID issueId, String resolutionStrategy,
-        Map<String, Object> answer, String affectedObjectsJson
-    ) {
+            UUID eventId, UUID issueId, String resolutionStrategy,
+            Map<String, Object> answer, String affectedObjectsJson) {
         PatchStrategy strategy = STRATEGIES.getOrDefault(resolutionStrategy, this::patchPlanRequirements);
         return strategy.generate(eventId, issueId, answer, affectedObjectsJson);
     }
 
-    private List<PlanPatch> patchPlanRequirements(UUID eventId, UUID issueId, Map<String, Object> answer, String affectedObjectsJson) {
+    private List<PlanPatch> patchPlanRequirements(UUID eventId, UUID issueId, Map<String, Object> answer,
+            String affectedObjectsJson) {
         List<PlanPatch> patches = new ArrayList<>();
         boolean required = answer.get("required") instanceof Boolean b && b;
         List<String> affected = parseAffectedServiceIds(affectedObjectsJson);
@@ -44,20 +44,23 @@ public class PlanningIssuePatchGenerator {
         if (required) {
             for (String serviceId : affected) {
                 patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.UPDATE_SERVICE, "SERVICE", serviceId,
-                    Map.of("required", true, "scope", List.of(answer.getOrDefault("details", "Service required")), "status", "REQUIRED")));
+                        Map.of("required", true, "scope", List.of(answer.getOrDefault("details", "Service required")),
+                                "status", "REQUIRED")));
             }
             patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.ADD_ACTIVITY, "SERVICE",
-                affected.isEmpty() ? "event" : affected.get(0),
-                Map.of("title", "Confirm and coordinate requirements", "ownerRole", "Event Coordinator", "status", "NOT_STARTED")));
+                    affected.isEmpty() ? "event" : affected.get(0),
+                    Map.of("title", "Confirm and coordinate requirements", "ownerRole", "Event Coordinator", "status",
+                            "NOT_STARTED")));
         } else {
             patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.MARK_NOT_APPLICABLE, "SERVICE",
-                affected.isEmpty() ? "event" : affected.get(0),
-                Map.of("notApplicable", true)));
+                    affected.isEmpty() ? "event" : affected.get(0),
+                    Map.of("notApplicable", true)));
         }
         return patches;
     }
 
-    private List<PlanPatch> updateServiceScope(UUID eventId, UUID issueId, Map<String, Object> answer, String affectedObjectsJson) {
+    private List<PlanPatch> updateServiceScope(UUID eventId, UUID issueId, Map<String, Object> answer,
+            String affectedObjectsJson) {
         List<PlanPatch> patches = new ArrayList<>();
         List<String> affected = parseAffectedServiceIds(affectedObjectsJson);
         boolean required = answer.get("required") instanceof Boolean b && b;
@@ -65,47 +68,54 @@ public class PlanningIssuePatchGenerator {
         for (String serviceId : affected) {
             Map<String, Object> scope = new LinkedHashMap<>();
             scope.put("known", required ? List.of(answer.getOrDefault("details", "Scope updated")) : List.of());
-            patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.UPDATE_SERVICE, "SERVICE", serviceId, scope));
+            patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.UPDATE_SERVICE, "SERVICE", serviceId,
+                    scope));
         }
         return patches;
     }
 
-    private List<PlanPatch> updateRiskMitigation(UUID eventId, UUID issueId, Map<String, Object> answer, String affectedObjectsJson) {
+    private List<PlanPatch> updateRiskMitigation(UUID eventId, UUID issueId, Map<String, Object> answer,
+            String affectedObjectsJson) {
         List<PlanPatch> patches = new ArrayList<>();
         List<String> affected = parseAffectedRiskIds(affectedObjectsJson);
         boolean required = answer.get("required") instanceof Boolean b && b;
 
         for (String riskId : affected) {
             patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.UPDATE_RISK, "RISK", riskId,
-                Map.of("mitigation", required
-                    ? "Mitigation applied: " + answer.getOrDefault("details", "Requirements addressed")
-                    : "Not applicable — requirement not needed")));
+                    Map.of("mitigation", required
+                            ? "Mitigation applied: " + answer.getOrDefault("details", "Requirements addressed")
+                            : "Not applicable — requirement not needed")));
         }
         return patches;
     }
 
-    private List<PlanPatch> addProgrammeActivity(UUID eventId, UUID issueId, Map<String, Object> answer, String affectedObjectsJson) {
+    private List<PlanPatch> addProgrammeActivity(UUID eventId, UUID issueId, Map<String, Object> answer,
+            String affectedObjectsJson) {
         List<PlanPatch> patches = new ArrayList<>();
         boolean required = answer.get("required") instanceof Boolean b && b;
 
         if (required) {
             patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.ADD_ACTIVITY, "PROGRAMME", "event",
-                Map.of("title", answer.getOrDefault("details", "New programme activity"), "ownerRole", "Event Coordinator", "status", "NOT_STARTED")));
+                    Map.of("title", answer.getOrDefault("details", "New programme activity"), "ownerRole",
+                            "Event Coordinator", "status", "NOT_STARTED")));
         }
         return patches;
     }
 
-    private List<PlanPatch> markNotApplicable(UUID eventId, UUID issueId, Map<String, Object> answer, String affectedObjectsJson) {
+    private List<PlanPatch> markNotApplicable(UUID eventId, UUID issueId, Map<String, Object> answer,
+            String affectedObjectsJson) {
         List<PlanPatch> patches = new ArrayList<>();
         List<String> affected = parseAffectedServiceIds(affectedObjectsJson);
         for (String serviceId : affected) {
-            patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.MARK_NOT_APPLICABLE, "SERVICE", serviceId,
-                Map.of("notApplicable", true)));
+            patches.add(
+                    createPatch(eventId, issueId, PlanPatch.PatchOperation.MARK_NOT_APPLICABLE, "SERVICE", serviceId,
+                            Map.of("notApplicable", true)));
         }
         return patches;
     }
 
-    private PlanPatch createPatch(UUID eventId, UUID issueId, PlanPatch.PatchOperation op, String targetType, String targetId, Map<String, Object> changes) {
+    private PlanPatch createPatch(UUID eventId, UUID issueId, PlanPatch.PatchOperation op, String targetType,
+            String targetId, Map<String, Object> changes) {
         PlanPatch patch = new PlanPatch();
         patch.setId(UUID.randomUUID());
         patch.setEventId(eventId);
@@ -131,14 +141,15 @@ public class PlanningIssuePatchGenerator {
     }
 
     private List<String> parseAffectedIds(String json, String type) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank())
+            return List.of();
         List<String> ids = new ArrayList<>();
         try {
             var arr = objectMapper.readTree(json);
             if (arr.isArray()) {
                 for (var node : arr) {
-                    if (node.has("type") && node.get("type").asText().equals(type) && node.has("id")) {
-                        ids.add(node.get("id").asText());
+                    if (node.has("type") && type.equals(node.get("type").asString()) && node.has("id")) {
+                        ids.add(node.get("id").asString());
                     }
                 }
             }

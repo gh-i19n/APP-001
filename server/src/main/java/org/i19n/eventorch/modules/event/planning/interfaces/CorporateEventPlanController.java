@@ -11,7 +11,6 @@ import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandi
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
-import org.i19n.eventorch.modules.event.intake.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
@@ -54,7 +53,8 @@ public class CorporateEventPlanController {
     @GetMapping("/{planId}")
     public ResponseEntity<ApiResponse<CorporateEventPlanResponse>> getPlan(@PathVariable UUID planId) {
         CorporateEventPlan plan = planGenerationService.getPlanEntity(planId);
-        if (plan == null) return ResponseEntity.notFound().build();
+        if (plan == null)
+            return ResponseEntity.notFound().build();
         return ResponseEntity.ok(ApiResponse.success(CorporateEventPlanResponse.from(plan)));
     }
 
@@ -68,73 +68,67 @@ public class CorporateEventPlanController {
     @GetMapping("/{planId}/understanding/export")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<byte[]> exportBriefUnderstanding(
-        @PathVariable UUID planId,
-        @RequestParam(defaultValue = "pdf") String format
-    ) {
+            @PathVariable UUID planId,
+            @RequestParam(defaultValue = "pdf") String format) {
         byte[] content = briefUnderstandingExportService.export(planId, format);
         return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType(
-                briefUnderstandingExportService.getContentType(format)))
-            .header(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"" + briefUnderstandingExportService.getFilename(planId, format) + "\"")
-            .body(content);
+                .contentType(MediaType.parseMediaType(
+                        briefUnderstandingExportService.getContentType(format)))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + briefUnderstandingExportService.getFilename(planId, format) + "\"")
+                .body(content);
     }
 
     @Operation(summary = "Send the Understanding of the Brief to clients for confirmation")
     @PostMapping("/{planId}/understanding/review-link")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createUnderstandingReviewLink(
-        @PathVariable UUID planId,
-        @Valid @RequestBody CreateReviewLinkRequest request
-    ) {
+            @PathVariable UUID planId,
+            @Valid @RequestBody CreateReviewLinkRequest request) {
         List<BigIdeaReviewToken> tokens = briefUnderstandingReviewService.createAndSend(
-            planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
+                planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
         return ResponseEntity.ok(ApiResponse.success(
-            new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+                new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
     }
 
     @Operation(summary = "Patch a section in the draft Understanding of the Brief")
     @PatchMapping("/{planId}/understanding/draft")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> patchUnderstandingDraftSection(
-        @PathVariable UUID planId,
-        @Valid @RequestBody PatchUobSectionRequest request
-    ) {
+            @PathVariable UUID planId,
+            @Valid @RequestBody PatchUobSectionRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
-            applyBriefUnderstandingEditService.patchDraftSection(
-                planId, request.sectionKey(), request.fields())));
+                applyBriefUnderstandingEditService.patchDraftSection(
+                        planId, request.sectionKey(), request.fields())));
     }
 
     @Operation(summary = "Confirm one chapter of the Brief Understanding")
     @PostMapping("/{planId}/understanding/chapters/{chapterId}/confirm")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> confirmUnderstandingChapter(
-        @PathVariable UUID planId,
-        @PathVariable String chapterId
-    ) {
+            @PathVariable UUID planId,
+            @PathVariable String chapterId) {
         return ResponseEntity.ok(ApiResponse.success(
-            briefUnderstandingService.confirmChapter(
-                planId, chapterId, tenantContext.getUserId())));
+                briefUnderstandingService.confirmChapter(
+                        planId, chapterId, tenantContext.getUserId())));
     }
 
     @Operation(summary = "Reopen one chapter of the Brief Understanding")
     @DeleteMapping("/{planId}/understanding/chapters/{chapterId}/confirm")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> unconfirmUnderstandingChapter(
-        @PathVariable UUID planId,
-        @PathVariable String chapterId
-    ) {
+            @PathVariable UUID planId,
+            @PathVariable String chapterId) {
         return ResponseEntity.ok(ApiResponse.success(
-            briefUnderstandingService.unconfirmChapter(planId, chapterId)));
+                briefUnderstandingService.unconfirmChapter(planId, chapterId)));
     }
 
     @Operation(summary = "Get the latest client review status for the Understanding of the Brief")
     @GetMapping("/{planId}/understanding/review-status")
     public ResponseEntity<ApiResponse<BriefUnderstandingReviewStatusResponse>> getUnderstandingReviewStatus(
-        @PathVariable UUID planId
-    ) {
+            @PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(
-            briefUnderstandingReviewService.getReviewStatus(planId, tenantContext.getOrganizationId())));
+                briefUnderstandingReviewService.getReviewStatus(planId, tenantContext.getOrganizationId())));
     }
 
     @Operation(summary = "Initialize or regenerate the executable Planning Phase workspace")
@@ -146,15 +140,15 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get Planning Phase dashboard snapshot")
     @GetMapping("/{planId}/dashboard-snapshot")
-    public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(@PathVariable UUID planId) {
+    public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(
+            @PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(dashboardSnapshotService.getByPlanId(planId)));
     }
 
     @Operation(summary = "Get Planning Phase dashboard snapshot for an event (UUID or slug)")
     @GetMapping("/events/{eventId}/dashboard-snapshot")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshotByEvent(
-        @PathVariable String eventId
-    ) {
+            @PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
         return ResponseEntity.ok(ApiResponse.success(dashboardSnapshotService.getByEventId(event.getId())));
     }
@@ -163,32 +157,32 @@ public class CorporateEventPlanController {
     @PostMapping("/{planId}/approve")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<CorporateEventPlanResponse>> approvePlan(@PathVariable UUID planId) {
-        return ResponseEntity.ok(ApiResponse.success(CorporateEventPlanResponse.from(planGenerationService.approvePlan(planId))));
+        return ResponseEntity
+                .ok(ApiResponse.success(CorporateEventPlanResponse.from(planGenerationService.approvePlan(planId))));
     }
 
     @Operation(summary = "Get available catalog services for a workstream (excludes already-added)")
     @GetMapping("/{planId}/catalog/workstream/{workstreamSlug}")
     public ResponseEntity<ApiResponse<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse>> getAvailableWorkstreamServices(
-        @PathVariable UUID planId, @PathVariable String workstreamSlug
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.getAvailableWorkstreamServices(planId, workstreamSlug)));
+            @PathVariable UUID planId, @PathVariable String workstreamSlug) {
+        return ResponseEntity
+                .ok(ApiResponse.success(planGenerationService.getAvailableWorkstreamServices(planId, workstreamSlug)));
     }
 
     @Operation(summary = "Add a catalog service to a workstream")
     @PostMapping("/{planId}/catalog/workstream/{workstreamSlug}/add/{serviceSlug}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> addCatalogService(
-        @PathVariable UUID planId, @PathVariable String workstreamSlug, @PathVariable String serviceSlug
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.addCatalogService(planId, workstreamSlug, serviceSlug)));
+            @PathVariable UUID planId, @PathVariable String workstreamSlug, @PathVariable String serviceSlug) {
+        return ResponseEntity
+                .ok(ApiResponse.success(planGenerationService.addCatalogService(planId, workstreamSlug, serviceSlug)));
     }
 
     @Operation(summary = "Remove a catalog service from a workstream")
     @DeleteMapping("/{planId}/catalog/workstream/{workstreamSlug}/remove/{serviceSlug}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<Void> removeCatalogService(
-        @PathVariable UUID planId, @PathVariable String workstreamSlug, @PathVariable String serviceSlug
-    ) {
+            @PathVariable UUID planId, @PathVariable String workstreamSlug, @PathVariable String serviceSlug) {
         planGenerationService.removeCatalogService(planId, workstreamSlug, serviceSlug);
         return ResponseEntity.noContent().build();
     }
@@ -203,21 +197,21 @@ public class CorporateEventPlanController {
     @PatchMapping("/{planId}/workstreams/{workstreamId}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<Workstream>> updateWorkstream(
-        @PathVariable UUID planId, @PathVariable UUID workstreamId, @RequestBody UpdateWorkstreamRequest request
-    ) {
+            @PathVariable UUID planId, @PathVariable UUID workstreamId, @RequestBody UpdateWorkstreamRequest request) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.updateWorkstream(
-            planId, workstreamId, request.name(), request.description(), request.ownerRole(), request.leadTeamMemberId())));
+                planId, workstreamId, request.name(), request.description(), request.ownerRole(),
+                request.leadTeamMemberId())));
     }
 
-    public record UpdateWorkstreamRequest(String name, String description, String ownerRole, UUID leadTeamMemberId) {}
+    public record UpdateWorkstreamRequest(String name, String description, String ownerRole, UUID leadTeamMemberId) {
+    }
 
     @Operation(summary = "Archive a workstream. Services are moved to moveToWorkstreamId if provided, otherwise unassigned.")
     @DeleteMapping("/{planId}/workstreams/{workstreamId}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<Void> archiveWorkstream(
-        @PathVariable UUID planId, @PathVariable UUID workstreamId,
-        @RequestParam(required = false) UUID moveToWorkstreamId
-    ) {
+            @PathVariable UUID planId, @PathVariable UUID workstreamId,
+            @RequestParam(required = false) UUID moveToWorkstreamId) {
         planGenerationService.archiveWorkstream(planId, workstreamId, moveToWorkstreamId);
         return ResponseEntity.noContent().build();
     }
@@ -231,28 +225,28 @@ public class CorporateEventPlanController {
     @Operation(summary = "Update timing for a service requirement")
     @PatchMapping("/services/{serviceRequirementId}/timing")
     public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirementTiming(
-        @PathVariable UUID serviceRequirementId, @Valid @RequestBody UpdateServiceRequirementTimingRequest request
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.updateServiceRequirementTiming(serviceRequirementId, request.timing())));
+            @PathVariable UUID serviceRequirementId,
+            @Valid @RequestBody UpdateServiceRequirementTimingRequest request) {
+        return ResponseEntity.ok(ApiResponse
+                .success(planGenerationService.updateServiceRequirementTiming(serviceRequirementId, request.timing())));
     }
 
     @Operation(summary = "Update service requirement fields")
     @PatchMapping("/services/{serviceRequirementId}")
     public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirement(
-        @PathVariable UUID serviceRequirementId, @RequestBody Map<String, Object> fields
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.updateServiceRequirementFields(serviceRequirementId, fields)));
+            @PathVariable UUID serviceRequirementId, @RequestBody Map<String, Object> fields) {
+        return ResponseEntity.ok(ApiResponse
+                .success(planGenerationService.updateServiceRequirementFields(serviceRequirementId, fields)));
     }
 
     @Operation(summary = "Add a service requirement to a workstream")
     @PostMapping("/{planId}/services")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> createServiceRequirement(
-        @PathVariable UUID planId, @Valid @RequestBody CreateServiceRequirementRequest request
-    ) {
+            @PathVariable UUID planId, @Valid @RequestBody CreateServiceRequirementRequest request) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.createServiceRequirement(
-            planId, request.serviceName(), request.workstreamId(), request.priority(),
-            request.category(), request.timing(), request.description(), request.ownerRole())));
+                planId, request.serviceName(), request.workstreamId(), request.priority(),
+                request.category(), request.timing(), request.description(), request.ownerRole())));
     }
 
     @DeleteMapping("/{planId}/services/{serviceId}")
@@ -265,9 +259,9 @@ public class CorporateEventPlanController {
     @PostMapping("/{planId}/services/{serviceId}/duplicate")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> duplicateServiceRequirement(
-        @PathVariable UUID planId, @PathVariable UUID serviceId
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.duplicateServiceRequirement(planId, serviceId)));
+            @PathVariable UUID planId, @PathVariable UUID serviceId) {
+        return ResponseEntity
+                .ok(ApiResponse.success(planGenerationService.duplicateServiceRequirement(planId, serviceId)));
     }
 
     @Operation(summary = "Get dependency edges for the plan")
@@ -280,17 +274,17 @@ public class CorporateEventPlanController {
     @PostMapping("/{planId}/dependencies")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<DependencyEdge>> createDependency(
-        @PathVariable UUID planId, @Valid @RequestBody CreatePlanningDependencyRequest request
-    ) {
+            @PathVariable UUID planId, @Valid @RequestBody CreatePlanningDependencyRequest request) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.createDependencyEdge(
-            planId, request.upstreamServiceId(), request.downstreamServiceId(),
-            request.dependencyType(), request.isBlocking(), request.critical(), request.reason())));
+                planId, request.upstreamServiceId(), request.downstreamServiceId(),
+                request.dependencyType(), request.isBlocking(), request.critical(), request.reason())));
     }
 
     @Operation(summary = "Delete a planning dependency edge")
     @DeleteMapping("/{planId}/dependencies/{dependencyId}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<Void>> deleteDependency(@PathVariable UUID planId, @PathVariable UUID dependencyId) {
+    public ResponseEntity<ApiResponse<Void>> deleteDependency(@PathVariable UUID planId,
+            @PathVariable UUID dependencyId) {
         planGenerationService.deleteDependencyEdge(planId, dependencyId);
         return ResponseEntity.noContent().build();
     }

@@ -22,17 +22,14 @@ import static org.mockito.Mockito.when;
 
 class BriefUnderstandingChapterConfirmationTest {
 
-    private final BriefUnderstandingPort understandingPort =
-        mock(BriefUnderstandingPort.class);
-    private final BriefUnderstandingVersionPort versionPort =
-        mock(BriefUnderstandingVersionPort.class);
-    private final BriefUnderstandingAnswerMergeService answerMergeService =
-        mock(BriefUnderstandingAnswerMergeService.class);
+    private final BriefUnderstandingPort understandingPort = mock(BriefUnderstandingPort.class);
+    private final BriefUnderstandingVersionPort versionPort = mock(BriefUnderstandingVersionPort.class);
+    private final BriefUnderstandingAnswerMergeService answerMergeService = mock(
+            BriefUnderstandingAnswerMergeService.class);
 
     private final BriefUnderstandingService service = new BriefUnderstandingService(
-        understandingPort, versionPort, answerMergeService,
-        new AudienceDerivationCalculator()
-    );
+            understandingPort, versionPort, answerMergeService,
+            new AudienceDerivationCalculator());
 
     private final UUID planId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();
@@ -47,17 +44,18 @@ class BriefUnderstandingChapterConfirmationTest {
         understanding.setDraftJson("{}");
         understanding.setStatus(BriefUnderstandingStatus.DRAFT);
         when(understandingPort.findByPlanId(planId))
-            .thenReturn(Optional.of(understanding));
+                .thenReturn(Optional.of(understanding));
         when(understandingPort.saveUnderstanding(any()))
-            .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(versionPort.saveVersion(any()))
-            .thenAnswer(invocation -> {
-                BriefUnderstandingVersion version = invocation.getArgument(0);
-                if (version.getId() == null) version.setId(UUID.randomUUID());
-                return version;
-            });
+                .thenAnswer(invocation -> {
+                    BriefUnderstandingVersion version = invocation.getArgument(0);
+                    if (version.getId() == null)
+                        version.setId(UUID.randomUUID());
+                    return version;
+                });
         when(answerMergeService.mergeResolvedAnswers(any(), any()))
-            .thenAnswer(invocation -> invocation.getArgument(1));
+                .thenAnswer(invocation -> invocation.getArgument(1));
     }
 
     @Test
@@ -68,7 +66,7 @@ class BriefUnderstandingChapterConfirmationTest {
 
         // CONFIRMED belongs to the client's review decision, not the planner.
         assertThat(understanding.getStatus())
-            .isEqualTo(BriefUnderstandingStatus.DRAFT);
+                .isEqualTo(BriefUnderstandingStatus.DRAFT);
         assertThat(understanding.getConfirmedBy()).isNull();
         assertThat(service.allChaptersConfirmed(planId)).isTrue();
     }
@@ -80,8 +78,7 @@ class BriefUnderstandingChapterConfirmationTest {
         }
         understanding.setStatus(BriefUnderstandingStatus.CONFIRMED);
 
-        BriefUnderstandingResponse reopened =
-            service.unconfirmChapter(planId, "uob-audience");
+        BriefUnderstandingResponse reopened = service.unconfirmChapter(planId, "uob-audience");
 
         assertThat(reopened.status()).isEqualTo(BriefUnderstandingStatus.DRAFT);
         assertThat(reopened.confirmedChapters()).doesNotContain("uob-audience");
@@ -93,10 +90,9 @@ class BriefUnderstandingChapterConfirmationTest {
         service.confirmChapter(planId, "uob-identity", userId);
 
         BriefUnderstandingResponse afterEdit = service.patchDraftSection(
-            planId, "eventIdentity",
-            Map.of("eventName", tools.jackson.databind.json.JsonMapper.builder()
-                .build().createObjectNode().textNode("Renamed Summit"))
-        );
+                planId, "eventIdentity",
+                Map.of("eventName", tools.jackson.databind.json.JsonMapper.builder()
+                        .build().createObjectNode().put("eventName", "Renamed Summit")));
 
         assertThat(afterEdit.confirmedChapters()).doesNotContain("uob-identity");
     }
@@ -104,7 +100,7 @@ class BriefUnderstandingChapterConfirmationTest {
     @Test
     void unknownChapterIdsAreRejected() {
         assertThatThrownBy(() -> service.confirmChapter(planId, "uob-party", userId))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("uob-party");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("uob-party");
     }
 }

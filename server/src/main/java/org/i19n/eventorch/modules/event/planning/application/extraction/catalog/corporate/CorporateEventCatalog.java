@@ -248,8 +248,6 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
 
     private static List<WorkstreamTemplate> SHARED_WORKSTREAMS;
 
-    private static final List<RiskTemplate> NO_RISKS = List.of();
-
     private static final EventCatalogEntry ACCOMMODATION = new EventCatalogEntry(
         "accommodation", "travel-accommodation-transport", "Accommodation",
         ServiceCategory.ACCOMMODATION, Priority.MEDIUM, ServiceTiming.HYBRID,

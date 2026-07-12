@@ -29,21 +29,21 @@ public class ApprovalService {
     private final ApplicationEventPublisher eventPublisher;
 
     public record CreateApprovalCommand(
-        ApprovalSubjectType subjectType,
-        UUID subjectId,
-        String title,
-        String description,
-        UUID requestedBy,
-        UUID recipientContactId,
-        LocalDate dueDate
-    ) {}
+            ApprovalSubjectType subjectType,
+            UUID subjectId,
+            String title,
+            String description,
+            UUID requestedBy,
+            UUID recipientContactId,
+            LocalDate dueDate) {
+    }
 
     public record UpdateApprovalCommand(
-        String title,
-        String description,
-        UUID recipientContactId,
-        LocalDate dueDate
-    ) {}
+            String title,
+            String description,
+            UUID recipientContactId,
+            LocalDate dueDate) {
+    }
 
     @Transactional(readOnly = true)
     public List<Approval> listByEvent(UUID eventId) {
@@ -68,12 +68,15 @@ public class ApprovalService {
     public Approval update(UUID approvalId, UpdateApprovalCommand cmd) {
         Approval a = load(approvalId);
         requireDraft(a);
-        if (cmd.title() != null && !cmd.title().isBlank()) a.setTitle(cmd.title());
-        if (cmd.description() != null) a.setDescription(cmd.description());
+        if (cmd.title() != null && !cmd.title().isBlank())
+            a.setTitle(cmd.title());
+        if (cmd.description() != null)
+            a.setDescription(cmd.description());
         if (cmd.recipientContactId() != null) {
             applyRecipient(a, a.getEventId(), cmd.recipientContactId());
         }
-        if (cmd.dueDate() != null) a.setDueDate(cmd.dueDate());
+        if (cmd.dueDate() != null)
+            a.setDueDate(cmd.dueDate());
         return approvalRepository.save(a);
     }
 
@@ -91,10 +94,9 @@ public class ApprovalService {
         a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
         Approval saved = approvalRepository.save(a);
         externalPortalAccessService.grantClientPortalAccess(
-            saved.getEventId(),
-            saved.getRecipientContactId(),
-            saved.getRequestedBy()
-        );
+                saved.getEventId(),
+                saved.getRecipientContactId(),
+                saved.getRequestedBy());
         return saved;
     }
 
@@ -115,11 +117,10 @@ public class ApprovalService {
 
     @Transactional
     public Approval recordDecisionForRecipient(
-        UUID approvalId,
-        UUID recipientContactId,
-        String decision,
-        String comment
-    ) {
+            UUID approvalId,
+            UUID recipientContactId,
+            String decision,
+            String comment) {
         Approval approval = load(approvalId);
         if (!recipientContactId.equals(approval.getRecipientContactId())) {
             throw new IllegalArgumentException("Approval does not belong to this client portal");
@@ -136,7 +137,7 @@ public class ApprovalService {
 
     private void applyRecipient(Approval approval, UUID eventId, UUID recipientContactId) {
         EventClientContact contact = clientContactRepository.findByIdAndEventId(recipientContactId, eventId)
-            .orElseThrow(() -> new IllegalArgumentException("Client contact not found: " + recipientContactId));
+                .orElseThrow(() -> new IllegalArgumentException("Client contact not found: " + recipientContactId));
         approval.setRecipientContactId(contact.getId());
         approval.setRecipientName(contact.getName());
         approval.setRecipientEmail(contact.getEmail());
@@ -150,8 +151,8 @@ public class ApprovalService {
             throw new IllegalStateException("A decision has already been recorded for this approval");
         }
         if (!"APPROVED".equals(decision)
-            && !"CHANGES_REQUESTED".equals(decision)
-            && !"REJECTED".equals(decision)) {
+                && !"CHANGES_REQUESTED".equals(decision)
+                && !"REJECTED".equals(decision)) {
             throw new IllegalArgumentException("Decision must be APPROVED, CHANGES_REQUESTED, or REJECTED");
         }
         if ("CHANGES_REQUESTED".equals(decision) && (comment == null || comment.isBlank())) {
@@ -161,7 +162,7 @@ public class ApprovalService {
 
     private Approval load(UUID approvalId) {
         return approvalRepository.findById(approvalId)
-            .orElseThrow(() -> new IllegalArgumentException("Approval not found: " + approvalId));
+                .orElseThrow(() -> new IllegalArgumentException("Approval not found: " + approvalId));
     }
 
     private void requireDraft(Approval a) {
@@ -172,6 +173,6 @@ public class ApprovalService {
 
     private String generateToken() {
         return UUID.randomUUID().toString().replace("-", "")
-            + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+                + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     }
 }

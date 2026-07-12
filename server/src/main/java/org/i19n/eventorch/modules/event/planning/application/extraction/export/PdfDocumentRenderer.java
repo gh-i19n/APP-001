@@ -427,14 +427,14 @@ class PdfDocumentRenderer implements DocumentRenderer {
     // ── Page context ──────────────────────────────────────────────────
 
     private static class Fonts {
-        final PDType1Font bold, regular, italic, serifBold, serif;
+        final PDType1Font bold, regular, italic, serifBold;
 
         Fonts() {
             bold      = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
             regular   = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             italic    = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
             serifBold = new PDType1Font(Standard14Fonts.FontName.TIMES_BOLD);
-            serif     = new PDType1Font(Standard14Fonts.FontName.TIMES_ROMAN);
+            new PDType1Font(Standard14Fonts.FontName.TIMES_ROMAN);
         }
     }
 

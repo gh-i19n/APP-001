@@ -35,28 +35,22 @@ import static org.mockito.Mockito.when;
 
 class ApplyBriefUnderstandingEditServiceTest {
 
-    private final BriefUnderstandingService briefUnderstandingService =
-        mock(BriefUnderstandingService.class);
-    private final BriefUnderstandingPort understandingRepository =
-        mock(BriefUnderstandingPort.class);
+    private final BriefUnderstandingService briefUnderstandingService = mock(BriefUnderstandingService.class);
+    private final BriefUnderstandingPort understandingRepository = mock(BriefUnderstandingPort.class);
     private final EventRepository eventRepository = mock(EventRepository.class);
-    private final PlanningIssueRepository planningIssueRepository =
-        mock(PlanningIssueRepository.class);
-    private final PlanningIssueAnswerSchemaFactory schemaFactory =
-        mock(PlanningIssueAnswerSchemaFactory.class);
+    private final PlanningIssueRepository planningIssueRepository = mock(PlanningIssueRepository.class);
+    private final PlanningIssueAnswerSchemaFactory schemaFactory = mock(PlanningIssueAnswerSchemaFactory.class);
 
-    private final EventProjectionService projectionService =
-        new EventProjectionService(mock(EventFieldMetadataRepository.class));
+    private final EventProjectionService projectionService = new EventProjectionService(
+            mock(EventFieldMetadataRepository.class));
 
-    private final ApplyBriefUnderstandingEditService service =
-        new ApplyBriefUnderstandingEditService(
+    private final ApplyBriefUnderstandingEditService service = new ApplyBriefUnderstandingEditService(
             briefUnderstandingService,
             understandingRepository,
             projectionService,
             eventRepository,
             planningIssueRepository,
-            schemaFactory
-        );
+            schemaFactory);
 
     private final UUID planId = UUID.randomUUID();
     private final UUID eventId = UUID.randomUUID();
@@ -77,42 +71,39 @@ class ApplyBriefUnderstandingEditServiceTest {
         understanding.setDraftJson("{}");
 
         when(understandingRepository.findByPlanId(planId))
-            .thenReturn(Optional.of(understanding));
+                .thenReturn(Optional.of(understanding));
         when(understandingRepository.findByEventId(eventId))
-            .thenReturn(Optional.of(understanding));
+                .thenReturn(Optional.of(understanding));
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
         when(planningIssueRepository.findByEventIdAndSourceAndStatusAndFieldPathIn(
-            eq(eventId), any(), any(), anyCollection()))
-            .thenReturn(List.of());
+                eq(eventId), any(), any(), anyCollection()))
+                .thenReturn(List.of());
         when(briefUnderstandingService.deserializeSnapshot(anyString()))
-            .thenReturn(normalizationWithAttendance(6000));
+                .thenReturn(normalizationWithAttendance(6000));
     }
 
     private CorporateEventNormalization normalizationWithAttendance(int onsiteTotal) {
         Audience audience = new Audience(
-            null,
-            "Enterprise CIOs and CTOs",
-            List.of(),
-            List.of(new AudienceBreakdownItem(
-                "In-person attendees", onsiteTotal, "ONSITE", List.of())),
-            null,
-            null,
-            null,
-            null,
-            null
-        );
+                null,
+                "Enterprise CIOs and CTOs",
+                List.of(),
+                List.of(new AudienceBreakdownItem(
+                        "In-person attendees", onsiteTotal, "ONSITE", List.of())),
+                null,
+                null,
+                null,
+                null,
+                null);
         return new CorporateEventNormalization(
-            null, null, audience, List.of(), null, null, null, List.of(),
-            null, null, null, null, null, null, null, null, null, null,
-            List.of(), List.of(), List.of(), null
-        );
+                null, null, audience, List.of(), null, null, null, List.of(),
+                null, null, null, null, null, null, null, null, null, null,
+                List.of(), List.of(), List.of(), null);
     }
 
     private Map<String, tools.jackson.databind.JsonNode> attendanceEdit() {
         return Map.of(
-            "onsitePlanningCount",
-            JsonMapper.builder().build().createObjectNode().numberNode(6000)
-        );
+                "onsitePlanningCount",
+                JsonMapper.builder().build().createObjectNode().numberNode(6000));
     }
 
     @Test
@@ -123,49 +114,45 @@ class ApplyBriefUnderstandingEditServiceTest {
 
         assertThat(event.getAttendeeCount()).isEqualTo(2000);
 
-        ArgumentCaptor<PlanningIssue> issueCaptor =
-            ArgumentCaptor.forClass(PlanningIssue.class);
+        ArgumentCaptor<PlanningIssue> issueCaptor = ArgumentCaptor.forClass(PlanningIssue.class);
         verify(planningIssueRepository).save(issueCaptor.capture());
         PlanningIssue issue = issueCaptor.getValue();
         assertThat(issue.getResolutionItemType())
-            .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
+                .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
         assertThat(issue.getFieldPath()).isEqualTo("attendeeCount");
 
         verify(schemaFactory).applyTo(issue);
         verify(briefUnderstandingService)
-            .appendConflictContradictions(eq(planId), any());
+                .appendConflictContradictions(eq(planId), any());
         verify(briefUnderstandingService)
-            .reconcileAudienceDerivedFields(planId, attendanceEdit().keySet());
+                .reconcileAudienceDerivedFields(planId, attendanceEdit().keySet());
     }
 
     private CorporateEventNormalization normalizationWithOnsiteBreakdown() {
         // Two on-site segments (320 + 100 = 420 on-site) plus an online segment.
         Audience audience = new Audience(
-            null, "Enterprise leaders", List.of(),
-            List.of(
-                new AudienceBreakdownItem("Executives", 320, "ONSITE", List.of()),
-                new AudienceBreakdownItem("Support staff", 100, "SUPPORT", List.of()),
-                new AudienceBreakdownItem("Livestream", 6000, "ONLINE", List.of())
-            ),
-            null, null, null, null, null
-        );
+                null, "Enterprise leaders", List.of(),
+                List.of(
+                        new AudienceBreakdownItem("Executives", 320, "ONSITE", List.of()),
+                        new AudienceBreakdownItem("Support staff", 100, "SUPPORT", List.of()),
+                        new AudienceBreakdownItem("Livestream", 6000, "ONLINE", List.of())),
+                null, null, null, null, null);
         return new CorporateEventNormalization(
-            null, null, audience, List.of(), null, null, null, List.of(),
-            null, null, null, null, null, null, null, null, null, null,
-            List.of(), List.of(), List.of(), null
-        );
+                null, null, audience, List.of(), null, null, null, List.of(),
+                null, null, null, null, null, null, null, null, null, null,
+                List.of(), List.of(), List.of(), null);
     }
 
     private Map<String, tools.jackson.databind.JsonNode> breakdownEdit() {
         // The segment editor patches "breakdown", never "onsitePlanningCount".
         return Map.of(
-            "breakdown", JsonMapper.builder().build().createArrayNode());
+                "breakdown", JsonMapper.builder().build().createArrayNode());
     }
 
     @Test
     void editingTheBreakdownProjectsTheOnSiteTotalNotThePrimarySegment() {
         when(briefUnderstandingService.deserializeSnapshot(anyString()))
-            .thenReturn(normalizationWithOnsiteBreakdown());
+                .thenReturn(normalizationWithOnsiteBreakdown());
         event.setAttendeeCount(420); // equals the ON-SITE TOTAL (320 + 100)
 
         service.patchDraftSection(planId, "audience", breakdownEdit());
@@ -180,13 +167,12 @@ class ApplyBriefUnderstandingEditServiceTest {
     @Test
     void breakdownEditConflictsUsingTheOnSiteTotalWhenTheEventDiffers() {
         when(briefUnderstandingService.deserializeSnapshot(anyString()))
-            .thenReturn(normalizationWithOnsiteBreakdown());
+                .thenReturn(normalizationWithOnsiteBreakdown());
         event.setAttendeeCount(999);
 
         service.patchDraftSection(planId, "audience", breakdownEdit());
 
-        ArgumentCaptor<PlanningIssue> issueCaptor =
-            ArgumentCaptor.forClass(PlanningIssue.class);
+        ArgumentCaptor<PlanningIssue> issueCaptor = ArgumentCaptor.forClass(PlanningIssue.class);
         verify(planningIssueRepository).save(issueCaptor.capture());
         PlanningIssue issue = issueCaptor.getValue();
         assertThat(issue.getFieldPath()).isEqualTo("attendeeCount");
@@ -212,8 +198,8 @@ class ApplyBriefUnderstandingEditServiceTest {
         PlanningIssue existing = new PlanningIssue();
         existing.setFieldPath("attendeeCount");
         when(planningIssueRepository.findByEventIdAndSourceAndStatusAndFieldPathIn(
-            eq(eventId), any(), any(), anyCollection()))
-            .thenReturn(List.of(existing));
+                eq(eventId), any(), any(), anyCollection()))
+                .thenReturn(List.of(existing));
 
         service.patchDraftSection(planId, "audience", attendanceEdit());
 
@@ -229,11 +215,10 @@ class ApplyBriefUnderstandingEditServiceTest {
 
         assertThat(event.getAttendeeCount()).isEqualTo(3000);
 
-        ArgumentCaptor<PlanningIssue> issueCaptor =
-            ArgumentCaptor.forClass(PlanningIssue.class);
+        ArgumentCaptor<PlanningIssue> issueCaptor = ArgumentCaptor.forClass(PlanningIssue.class);
         verify(planningIssueRepository).save(issueCaptor.capture());
         assertThat(issueCaptor.getValue().getResolutionItemType())
-            .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
+                .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
         assertThat(issueCaptor.getValue().getFieldPath()).isEqualTo("attendeeCount");
     }
 
@@ -248,13 +233,13 @@ class ApplyBriefUnderstandingEditServiceTest {
         openConflict.setResolutionItemType(ResolutionItemType.CONFLICTING_INFORMATION);
         openConflict.setStatus(PlanningIssue.PlanningIssueStatus.OPEN);
         when(planningIssueRepository.findByEventIdAndSourceAndStatusAndFieldPathIn(
-            eq(eventId), any(), eq(PlanningIssue.PlanningIssueStatus.OPEN), anyCollection()))
-            .thenReturn(List.of(openConflict));
+                eq(eventId), any(), eq(PlanningIssue.PlanningIssueStatus.OPEN), anyCollection()))
+                .thenReturn(List.of(openConflict));
 
         service.reconcileAfterEventDetailsUpdate(eventId, Set.of("attendeeCount"));
 
         assertThat(openConflict.getStatus())
-            .isEqualTo(PlanningIssue.PlanningIssueStatus.RESOLVED);
+                .isEqualTo(PlanningIssue.PlanningIssueStatus.RESOLVED);
         assertThat(openConflict.getResolvedBy()).isEqualTo("system:event-details-update");
         assertThat(openConflict.getAnswerJson()).contains("6000");
         verify(briefUnderstandingService).applyResolvedClarifications(eventId);
@@ -273,10 +258,9 @@ class ApplyBriefUnderstandingEditServiceTest {
     @Test
     void nonProjectedSectionsDoNotTouchTheEvent() {
         service.patchDraftSection(
-            planId,
-            "catering",
-            Map.of("style", JsonMapper.builder().build().createObjectNode().textNode("Buffet"))
-        );
+                planId,
+                "catering",
+                Map.of("style", JsonMapper.builder().build().createObjectNode().put("style", "Buffet")));
 
         verify(eventRepository, never()).save(any());
         verify(planningIssueRepository, never()).save(any());

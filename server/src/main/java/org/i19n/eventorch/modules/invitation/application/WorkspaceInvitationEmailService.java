@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
-import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.shared.email.EventorchEmailTemplateRenderer;
 import org.i19n.eventorch.shared.email.EmailDeliveryPort;

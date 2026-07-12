@@ -12,7 +12,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.format.DateTimeFormatter;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
@@ -22,8 +21,6 @@ import java.util.UUID;
 public class BigIdeaExportService {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
-    private static final Map<String, DocumentRenderer> RENDERERS_BY_FORMAT = Map.of();
-
     private final CorporateEventPlanRepository planRepository;
     private final EventService eventService;
     private final DocxDocumentRenderer docxRenderer;

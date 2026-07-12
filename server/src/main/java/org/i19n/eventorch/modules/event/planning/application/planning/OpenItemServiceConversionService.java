@@ -42,47 +42,47 @@ public class OpenItemServiceConversionService {
 
     @Transactional(readOnly = true)
     public List<OpenItemServiceConversionResponse> list(
-        UUID planId,
-        UUID organizationId
-    ) {
+            UUID planId,
+            UUID organizationId) {
         requireOwnedPlan(planId, organizationId);
         return conversionRepository.findAllByPlanIdOrderByCreatedAtDesc(planId).stream()
-            .map(conversion -> {
-                if (conversion.getTargetType() == OpenItemServiceConversion.TargetType.RISK) {
-                    var risk = riskItemRepository.findById(conversion.getRiskItemId())
-                        .orElseThrow(() -> new IllegalStateException(
-                            "Converted risk item no longer exists."));
-                    return OpenItemServiceConversionResponse.fromRisk(conversion, risk);
-                }
-                ServiceRequirement service = serviceRequirementRepository
-                    .findById(conversion.getServiceRequirementId())
-                    .orElseThrow(() -> new IllegalStateException(
-                        "Converted service requirement no longer exists."));
-                return OpenItemServiceConversionResponse.from(conversion, service);
-            })
-            .toList();
+                .map(conversion -> {
+                    if (conversion.getTargetType() == OpenItemServiceConversion.TargetType.RISK) {
+                        var risk = riskItemRepository.findById(conversion.getRiskItemId())
+                                .orElseThrow(() -> new IllegalStateException(
+                                        "Converted risk item no longer exists."));
+                        return OpenItemServiceConversionResponse.fromRisk(conversion, risk);
+                    }
+                    ServiceRequirement service = serviceRequirementRepository
+                            .findById(conversion.getServiceRequirementId())
+                            .orElseThrow(() -> new IllegalStateException(
+                                    "Converted service requirement no longer exists."));
+                    return OpenItemServiceConversionResponse.from(conversion, service);
+                })
+                .toList();
     }
 
     @Transactional
     public OpenItemServiceConversionResponse convert(
-        UUID planId,
-        OpenItemServiceConversion.SourceType sourceType,
-        UUID sourceId,
-        ConvertOpenItemToServiceRequest request,
-        UUID organizationId,
-        UUID convertedBy
-    ) {
+            UUID planId,
+            OpenItemServiceConversion.SourceType sourceType,
+            UUID sourceId,
+            ConvertOpenItemToServiceRequest request,
+            UUID organizationId,
+            UUID convertedBy) {
         CorporateEventPlan plan = requireOwnedPlan(planId, organizationId);
 
         conversionRepository.findByPlanIdAndSourceTypeAndSourceId(planId, sourceType, sourceId)
-            .ifPresent(existing -> {
-                throw new IllegalArgumentException("This open item has already been converted to a service requirement.");
-            });
+                .ifPresent(existing -> {
+                    throw new IllegalArgumentException(
+                            "This open item has already been converted to a service requirement.");
+                });
 
         SourceSnapshot source = loadSource(plan, sourceType, sourceId);
         String requirementText = normalizeRequirementText(request.requirementText(), source.answer());
         ServiceRequirement service = switch (requiredMode(request)) {
-            case EXISTING_SERVICE -> appendToExistingService(planId, request.targetServiceId(), requirementText, sourceType);
+            case EXISTING_SERVICE ->
+                appendToExistingService(planId, request.targetServiceId(), requirementText, sourceType);
             case NEW_SERVICE -> createService(planId, request, requirementText, sourceType);
         };
 
@@ -102,21 +102,20 @@ public class OpenItemServiceConversionService {
 
     private CorporateEventPlan requireOwnedPlan(UUID planId, UUID organizationId) {
         CorporateEventPlan plan = planRepository.findById(planId)
-            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
-            .orElseThrow(() -> new IllegalArgumentException("Plan does not belong to this organization."));
+                .orElseThrow(() -> new IllegalArgumentException("Plan does not belong to this organization."));
         return plan;
     }
 
     private SourceSnapshot loadSource(
-        CorporateEventPlan plan,
-        OpenItemServiceConversion.SourceType sourceType,
-        UUID sourceId
-    ) {
+            CorporateEventPlan plan,
+            OpenItemServiceConversion.SourceType sourceType,
+            UUID sourceId) {
         return switch (sourceType) {
             case PLANNING_ISSUE -> {
                 PlanningIssue issue = planningIssueRepository.findById(sourceId)
-                    .orElseThrow(() -> new IllegalArgumentException("Planning issue not found: " + sourceId));
+                        .orElseThrow(() -> new IllegalArgumentException("Planning issue not found: " + sourceId));
                 if (!issue.getEventId().equals(plan.getEventId())) {
                     throw new IllegalArgumentException("Planning issue does not belong to this plan.");
                 }
@@ -129,8 +128,7 @@ public class OpenItemServiceConversionService {
     }
 
     private OpenItemServiceConversion.ConversionMode requiredMode(
-        ConvertOpenItemToServiceRequest request
-    ) {
+            ConvertOpenItemToServiceRequest request) {
         if (request.mode() == null) {
             throw new IllegalArgumentException("Conversion mode is required.");
         }
@@ -138,49 +136,45 @@ public class OpenItemServiceConversionService {
     }
 
     private ServiceRequirement appendToExistingService(
-        UUID planId,
-        UUID targetServiceId,
-        String requirementText,
-        OpenItemServiceConversion.SourceType sourceType
-    ) {
+            UUID planId,
+            UUID targetServiceId,
+            String requirementText,
+            OpenItemServiceConversion.SourceType sourceType) {
         if (targetServiceId == null) {
             throw new IllegalArgumentException("Target service is required.");
         }
         ServiceRequirement service = serviceRequirementRepository.findById(targetServiceId)
-            .filter(candidate -> candidate.getPlanId().equals(planId) && candidate.isActive())
-            .orElseThrow(() -> new IllegalArgumentException("Target service does not belong to this plan."));
+                .filter(candidate -> candidate.getPlanId().equals(planId) && candidate.isActive())
+                .orElseThrow(() -> new IllegalArgumentException("Target service does not belong to this plan."));
         appendRequirement(service, requirementText, sourceType);
         return serviceRequirementRepository.save(service);
     }
 
     private ServiceRequirement createService(
-        UUID planId,
-        ConvertOpenItemToServiceRequest request,
-        String requirementText,
-        OpenItemServiceConversion.SourceType sourceType
-    ) {
+            UUID planId,
+            ConvertOpenItemToServiceRequest request,
+            String requirementText,
+            OpenItemServiceConversion.SourceType sourceType) {
         if (request.serviceName() == null || request.serviceName().isBlank()) {
             throw new IllegalArgumentException("Service name is required.");
         }
         ServiceRequirement service = planGenerationService.createServiceRequirement(
-            planId,
-            request.serviceName().trim(),
-            request.workstreamId(),
-            request.priority() != null ? request.priority() : Priority.MEDIUM,
-            request.category(),
-            request.timing() != null ? request.timing() : ServiceTiming.PRE_EVENT,
-            request.description(),
-            request.ownerRole()
-        );
+                planId,
+                request.serviceName().trim(),
+                request.workstreamId(),
+                request.priority() != null ? request.priority() : Priority.MEDIUM,
+                request.category(),
+                request.timing() != null ? request.timing() : ServiceTiming.PRE_EVENT,
+                request.description(),
+                request.ownerRole());
         appendRequirement(service, requirementText, sourceType);
         return serviceRequirementRepository.save(service);
     }
 
     private void appendRequirement(
-        ServiceRequirement service,
-        String requirementText,
-        OpenItemServiceConversion.SourceType sourceType
-    ) {
+            ServiceRequirement service,
+            String requirementText,
+            OpenItemServiceConversion.SourceType sourceType) {
         ArrayNode requirements = readRequirements(service.getRequirementsJson());
         ObjectNode requirement = objectMapper.createObjectNode();
         requirement.put("id", UUID.randomUUID().toString());
@@ -200,8 +194,8 @@ public class OpenItemServiceConversionService {
         try {
             JsonNode parsed = objectMapper.readTree(json);
             return parsed != null && parsed.isArray()
-                ? (ArrayNode) parsed.deepCopy()
-                : objectMapper.createArrayNode();
+                    ? (ArrayNode) parsed.deepCopy()
+                    : objectMapper.createArrayNode();
         } catch (Exception exception) {
             throw new IllegalArgumentException("Existing service requirements are invalid.", exception);
         }
@@ -215,7 +209,7 @@ public class OpenItemServiceConversionService {
             JsonNode answer = objectMapper.readTree(answerJson);
             JsonNode value = answer != null ? answer.get("value") : null;
             if (value != null && !value.isNull()) {
-                return value.isTextual() ? value.asText() : value.toString();
+                return value.isString() ? value.asString() : value.toString();
             }
             return answer != null ? answer.toString() : answerJson;
         } catch (Exception exception) {
@@ -239,5 +233,6 @@ public class OpenItemServiceConversionService {
         }
     }
 
-    private record SourceSnapshot(String question, String answer) {}
+    private record SourceSnapshot(String question, String answer) {
+    }
 }

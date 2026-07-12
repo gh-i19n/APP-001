@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.event.planning.application.extraction;
+package org.i19n.eventorch.modules.event.application.extraction;
 
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
@@ -32,9 +32,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,22 +42,31 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 class ApprovePlanGateTest {
 
-    @Autowired private CorporatePlanGenerationService service;
-    @Autowired private CorporateEventPlanRepository planRepository;
-    @Autowired private EventRepository eventRepository;
-    @Autowired private BriefUnderstandingRepository understandingRepository;
-    @Autowired private WorkstreamRepository workstreamRepository;
-    @Autowired private ServiceRequirementRepository serviceRequirementRepository;
-    @Autowired private EventBudgetRepository eventBudgetRepository;
-    @Autowired private BudgetLineRepository budgetLineRepository;
-    @Autowired private PlanObjectiveRepository objectiveRepository;
+    @Autowired
+    private CorporatePlanGenerationService service;
+    @Autowired
+    private CorporateEventPlanRepository planRepository;
+    @Autowired
+    private EventRepository eventRepository;
+    @Autowired
+    private BriefUnderstandingRepository understandingRepository;
+    @Autowired
+    private WorkstreamRepository workstreamRepository;
+    @Autowired
+    private ServiceRequirementRepository serviceRequirementRepository;
+    @Autowired
+    private EventBudgetRepository eventBudgetRepository;
+    @Autowired
+    private BudgetLineRepository budgetLineRepository;
+    @Autowired
+    private PlanObjectiveRepository objectiveRepository;
 
     @Test
     void rejectsApprovalWhenChecklistIncomplete() {
         CorporateEventPlan plan = seedPlan(ServiceRequirementStatus.SCOPED);
 
         assertThatThrownBy(() -> service.approvePlan(plan.getId()))
-            .isInstanceOf(PlanNotReadyForApprovalException.class);
+                .isInstanceOf(PlanNotReadyForApprovalException.class);
 
         CorporateEventPlan reloaded = planRepository.findById(plan.getId()).orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(EventPlanStatus.PLANNING_READY);
@@ -130,8 +138,7 @@ class ApprovePlanGateTest {
         understanding.setLatestVersionNumber(1);
         try {
             understanding.setDraftJson(
-                JsonMapper.builder().build().writeValueAsString(CorporateEventNormalization.empty())
-            );
+                    JsonMapper.builder().build().writeValueAsString(CorporateEventNormalization.empty()));
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to seed the brief understanding fixture.", exception);
         }

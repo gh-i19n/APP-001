@@ -6,7 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventCollabora
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
-import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.invitation.domain.event.ProviderAcceptedEvent;
@@ -15,7 +15,7 @@ import org.i19n.eventorch.modules.invitation.domain.event.ProviderInvitationSent
 import org.i19n.eventorch.modules.providermgmt.application.port.ProviderAssignmentPort;
 import org.i19n.eventorch.modules.providermgmt.application.port.ProviderCatalogPort;
 import org.i19n.eventorch.modules.providermgmt.domain.model.Provider;
-import org.springframework.context.event.EventListener;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,19 +41,17 @@ public class ProviderInvitationCollaborationListener {
     public void onInvitationSent(ProviderInvitationSentEvent event) {
         resolveContext(event.serviceRequirementId()).ifPresent(context -> {
             String providerName = providerName(
-                context.event().getOrganizationId(),
-                event.providerId()
-            );
+                    context.event().getOrganizationId(),
+                    event.providerId());
             collaborationService.trackActivity(
-                context.event().getOrganizationId(),
-                context.event().getId(),
-                "PROVIDER_INVITATION_SENT",
-                EventCollaborationService.PROVIDER_INVITATION,
-                event.invitationId(),
-                null,
-                providerName + " invited for " + context.service().getServiceName(),
-                null
-            );
+                    context.event().getOrganizationId(),
+                    context.event().getId(),
+                    "PROVIDER_INVITATION_SENT",
+                    EventCollaborationService.PROVIDER_INVITATION,
+                    event.invitationId(),
+                    null,
+                    providerName + " invited for " + context.service().getServiceName(),
+                    null);
         });
     }
 
@@ -66,25 +64,22 @@ public class ProviderInvitationCollaborationListener {
                 assignmentPort.saveAssignment(assignment);
             });
             String providerName = providerName(
-                context.event().getOrganizationId(),
-                event.providerId()
-            );
+                    context.event().getOrganizationId(),
+                    event.providerId());
             collaborationService.trackActivity(
-                context.event().getOrganizationId(),
-                context.event().getId(),
-                "PROVIDER_INVITATION_ACCEPTED",
-                EventCollaborationService.PROVIDER_INVITATION,
-                event.invitationId(),
-                null,
-                providerName + " accepted the invitation for " + context.service().getServiceName(),
-                null
-            );
+                    context.event().getOrganizationId(),
+                    context.event().getId(),
+                    "PROVIDER_INVITATION_ACCEPTED",
+                    EventCollaborationService.PROVIDER_INVITATION,
+                    event.invitationId(),
+                    null,
+                    providerName + " accepted the invitation for " + context.service().getServiceName(),
+                    null);
             notifyOwner(
-                context,
-                "VENDOR_RESPONSE_ACCEPTED",
-                "Vendor accepted invitation",
-                providerName + " accepted " + context.service().getServiceName()
-            );
+                    context,
+                    "VENDOR_RESPONSE_ACCEPTED",
+                    "Vendor accepted invitation",
+                    providerName + " accepted " + context.service().getServiceName());
         });
     }
 
@@ -97,25 +92,22 @@ public class ProviderInvitationCollaborationListener {
                 assignmentPort.saveAssignment(assignment);
             });
             String providerName = providerName(
-                context.event().getOrganizationId(),
-                event.providerId()
-            );
+                    context.event().getOrganizationId(),
+                    event.providerId());
             collaborationService.trackActivity(
-                context.event().getOrganizationId(),
-                context.event().getId(),
-                "PROVIDER_INVITATION_DECLINED",
-                EventCollaborationService.PROVIDER_INVITATION,
-                event.invitationId(),
-                null,
-                providerName + " declined the invitation for " + context.service().getServiceName(),
-                null
-            );
+                    context.event().getOrganizationId(),
+                    context.event().getId(),
+                    "PROVIDER_INVITATION_DECLINED",
+                    EventCollaborationService.PROVIDER_INVITATION,
+                    event.invitationId(),
+                    null,
+                    providerName + " declined the invitation for " + context.service().getServiceName(),
+                    null);
             notifyOwner(
-                context,
-                "VENDOR_RESPONSE_DECLINED",
-                "Vendor declined invitation",
-                providerName + " declined " + context.service().getServiceName()
-            );
+                    context,
+                    "VENDOR_RESPONSE_DECLINED",
+                    "Vendor declined invitation",
+                    providerName + " declined " + context.service().getServiceName());
         });
     }
 
@@ -124,44 +116,43 @@ public class ProviderInvitationCollaborationListener {
             return Optional.empty();
         }
         return serviceRequirementPort.findServiceRequirementById(serviceRequirementId)
-            .flatMap(service -> planPort.findCorporateEventPlanById(service.getPlanId())
-                .flatMap(plan -> eventPort.findEventById(plan.getEventId())
-                    .map(event -> new CollaborationContext(event, service))));
+                .flatMap(service -> planPort.findCorporateEventPlanById(service.getPlanId())
+                        .flatMap(plan -> eventPort.findEventById(plan.getEventId())
+                                .map(event -> new CollaborationContext(event, service))));
     }
 
     private String providerName(UUID organizationId, UUID providerId) {
         return providerCatalogPort.findProviderByIdAndOrganizationId(providerId, organizationId)
-            .map(Provider::getName)
-            .orElse("Vendor");
+                .map(Provider::getName)
+                .orElse("Vendor");
     }
 
     private void notifyOwner(
-        CollaborationContext context,
-        String notificationType,
-        String title,
-        String body
-    ) {
+            CollaborationContext context,
+            String notificationType,
+            String title,
+            String body) {
         UUID teamMemberId = context.service().getAssignedTeamMemberId();
         if (teamMemberId == null) {
             return;
         }
         EventTeamMember owner = teamMemberPort
-            .findTeamMemberByIdAndEventId(teamMemberId, context.event().getId())
-            .orElse(null);
+                .findTeamMemberByIdAndEventId(teamMemberId, context.event().getId())
+                .orElse(null);
         if (owner == null || owner.getUserId() == null) {
             return;
         }
         collaborationService.notifyUser(
-            context.event(),
-            owner.getUserId(),
-            null,
-            notificationType,
-            title,
-            body,
-            EventCollaborationService.PROVIDER_INVITATION,
-            context.service().getId()
-        );
+                context.event(),
+                owner.getUserId(),
+                null,
+                notificationType,
+                title,
+                body,
+                EventCollaborationService.PROVIDER_INVITATION,
+                context.service().getId());
     }
 
-    private record CollaborationContext(Event event, ServiceRequirement service) {}
+    private record CollaborationContext(Event event, ServiceRequirement service) {
+    }
 }

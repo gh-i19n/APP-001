@@ -16,7 +16,6 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -31,14 +30,13 @@ import java.util.stream.Collectors;
 public class BriefUnderstandingAnswerMergeService {
 
     private static final Set<String> SAFE_FIELD_PATHS = Set.of(
-        "eventIdentity", "objectives", "audience", "venueAndSpaces",
-        "programme", "budget", "communications", "registration",
-        "accessibilityAndInclusion", "catering", "accommodation",
-        "transportAndLogistics", "avProductionAndTechnology",
-        "brandingAndSignage", "sustainability", "complianceAndGovernance",
-        "services", "stakeholders", "assumptions", "missingFields",
-        "contradictions", "overallConfidence"
-    );
+            "eventIdentity", "objectives", "audience", "venueAndSpaces",
+            "programme", "budget", "communications", "registration",
+            "accessibilityAndInclusion", "catering", "accommodation",
+            "transportAndLogistics", "avProductionAndTechnology",
+            "brandingAndSignage", "sustainability", "complianceAndGovernance",
+            "services", "stakeholders", "assumptions", "missingFields",
+            "contradictions", "overallConfidence");
 
     private final PlanningIssuePort issueRepository;
     private final AudienceDerivationCalculator audienceDerivationCalculator;
@@ -46,53 +44,51 @@ public class BriefUnderstandingAnswerMergeService {
 
     @Transactional(readOnly = true)
     public CorporateEventNormalization mergeResolvedAnswers(
-        UUID eventId,
-        CorporateEventNormalization normalization
-    ) {
-        if (normalization == null) return CorporateEventNormalization.empty();
+            UUID eventId,
+            CorporateEventNormalization normalization) {
+        if (normalization == null)
+            return CorporateEventNormalization.empty();
 
         List<PlanningIssue> resolvedIssues = new ArrayList<>();
         resolvedIssues.addAll(issueRepository.findByEventIdAndSourceAndStatus(
                 eventId,
                 PlanningIssue.PlanningIssueSource.SYSTEM_RULE,
-                PlanningIssue.PlanningIssueStatus.RESOLVED
-            ));
+                PlanningIssue.PlanningIssueStatus.RESOLVED));
         resolvedIssues.addAll(issueRepository.findByEventIdAndSourceAndStatus(
                 eventId,
                 PlanningIssue.PlanningIssueSource.AI_INFERRED,
-                PlanningIssue.PlanningIssueStatus.RESOLVED
-            ).stream()
-            .filter(issue -> issue.getResolutionItemType()
-                == ResolutionItemType.CONFLICTING_INFORMATION)
-            .toList());
+                PlanningIssue.PlanningIssueStatus.RESOLVED).stream()
+                .filter(issue -> issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION)
+                .toList());
 
-        if (resolvedIssues.isEmpty()) return normalization;
+        if (resolvedIssues.isEmpty())
+            return normalization;
 
-        List<CorporateEventNormalization.ClarificationQuestionItem> questions =
-            normalization.clarificationQuestions() != null
-                ? new ArrayList<>(normalization.clarificationQuestions())
-                : new ArrayList<>();
+        List<CorporateEventNormalization.ClarificationQuestionItem> questions = normalization
+                .clarificationQuestions() != null
+                        ? new ArrayList<>(normalization.clarificationQuestions())
+                        : new ArrayList<>();
 
         JsonNode root = objectMapper.valueToTree(normalization);
 
         Set<String> mergedAudienceFields = new HashSet<>();
         Map<String, PlanningIssue> resolvedByQuestion = resolvedIssues.stream()
-            .filter(issue -> issue.getQuestion() != null)
-            .collect(Collectors.toMap(
-                PlanningIssue::getQuestion,
-                issue -> issue,
-                (existing, _replacement) -> existing
-            ));
+                .filter(issue -> issue.getQuestion() != null)
+                .collect(Collectors.toMap(
+                        PlanningIssue::getQuestion,
+                        issue -> issue,
+                        (existing, _replacement) -> existing));
 
-        Iterator<CorporateEventNormalization.ClarificationQuestionItem> iterator =
-            questions.iterator();
+        Iterator<CorporateEventNormalization.ClarificationQuestionItem> iterator = questions.iterator();
         while (iterator.hasNext()) {
             CorporateEventNormalization.ClarificationQuestionItem item = iterator.next();
             String question = item.question();
-            if (question == null) continue;
+            if (question == null)
+                continue;
 
             PlanningIssue resolved = resolvedByQuestion.get(question);
-            if (resolved == null) continue;
+            if (resolved == null)
+                continue;
 
             JsonNode answer = parseAnswerJsonSafely(resolved.getAnswerJson());
             String fieldPath = item.fieldPath();
@@ -100,7 +96,7 @@ public class BriefUnderstandingAnswerMergeService {
             if (answer == null || fieldPath == null || fieldPath.isBlank()) {
                 if (isSubstantiveAndNotFalse(resolved.getAnswerJson())) {
                     log.warn("Skipping merge for issue {}: {} has no parseable answer or fieldPath",
-                        resolved.getId(), question);
+                            resolved.getId(), question);
                 }
                 iterator.remove();
                 continue;
@@ -156,29 +152,31 @@ public class BriefUnderstandingAnswerMergeService {
      */
     private void reconcileAudienceNode(JsonNode root, Set<String> mergedFields) {
         JsonNode audienceNode = root.get("audience");
-        if (audienceNode == null || !audienceNode.isObject()) return;
+        if (audienceNode == null || !audienceNode.isObject())
+            return;
         try {
             CorporateEventNormalization.Audience audience = objectMapper.treeToValue(
-                audienceNode,
-                CorporateEventNormalization.Audience.class
-            );
-            CorporateEventNormalization.Audience reconciled =
-                audienceDerivationCalculator.reconcileAfterEdit(audience, mergedFields);
+                    audienceNode,
+                    CorporateEventNormalization.Audience.class);
+            CorporateEventNormalization.Audience reconciled = audienceDerivationCalculator.reconcileAfterEdit(audience,
+                    mergedFields);
             ((ObjectNode) audienceNode).setAll(
-                (ObjectNode) objectMapper.valueToTree(reconciled)
-            );
+                    (ObjectNode) objectMapper.valueToTree(reconciled));
         } catch (Exception exception) {
             log.warn("Failed to reconcile audience derivations after answer merge: {}",
-                exception.getMessage());
+                    exception.getMessage());
         }
     }
 
     private JsonNode parseAnswerJsonSafely(String answerJson) {
-        if (answerJson == null || answerJson.isBlank()) return null;
+        if (answerJson == null || answerJson.isBlank())
+            return null;
         try {
             JsonNode node = objectMapper.readTree(answerJson);
-            if (node.has("value")) return node.get("value");
-            if (node.has("answer")) return node.get("answer");
+            if (node.has("value"))
+                return node.get("value");
+            if (node.has("answer"))
+                return node.get("answer");
             return node;
         } catch (Exception e) {
             log.debug("Could not parse answer JSON: {}", e.getMessage());
@@ -187,15 +185,17 @@ public class BriefUnderstandingAnswerMergeService {
     }
 
     private boolean isValidFieldPath(String fieldPath) {
-        if (fieldPath == null || fieldPath.isBlank()) return false;
+        if (fieldPath == null || fieldPath.isBlank())
+            return false;
         String topLevel = fieldPath.contains(".")
-            ? fieldPath.substring(0, fieldPath.indexOf('.'))
-            : fieldPath;
+                ? fieldPath.substring(0, fieldPath.indexOf('.'))
+                : fieldPath;
         return SAFE_FIELD_PATHS.contains(topLevel);
     }
 
     private String normalizationFieldPath(String fieldPath) {
-        if (fieldPath == null || fieldPath.isBlank()) return null;
+        if (fieldPath == null || fieldPath.isBlank())
+            return null;
         return switch (fieldPath) {
             case "name" -> "eventIdentity.eventName";
             case "attendeeCount" -> "audience.onsitePlanningCount";
@@ -213,15 +213,21 @@ public class BriefUnderstandingAnswerMergeService {
     }
 
     private boolean isSubstantiveAndNotFalse(String answerJson) {
-        if (answerJson == null || answerJson.isBlank()) return false;
+        if (answerJson == null || answerJson.isBlank())
+            return false;
         try {
             JsonNode node = objectMapper.readTree(answerJson);
             JsonNode value = node.has("value") ? node.get("value") : node;
-            if (value.isBoolean() && !value.asBoolean()) return true;
-            if (value.isNull()) return false;
-            if (value.isTextual() && value.asText().isBlank()) return false;
-            if (value.isArray() && value.isEmpty()) return false;
-            if (value.isObject() && value.isEmpty()) return false;
+            if (value.isBoolean() && !value.asBoolean())
+                return true;
+            if (value.isNull())
+                return false;
+            if (value.isString() && value.asString().isBlank())
+                return false;
+            if (value.isArray() && value.isEmpty())
+                return false;
+            if (value.isObject() && value.isEmpty())
+                return false;
             return true;
         } catch (Exception e) {
             return true;
@@ -248,9 +254,9 @@ public class BriefUnderstandingAnswerMergeService {
 
         String leaf = segments[segments.length - 1];
         if (current instanceof ObjectNode objectNode) {
-            if ("dates".equals(leaf) && answer.isTextual()) {
+            if ("dates".equals(leaf) && answer.isString()) {
                 ArrayNode dates = objectMapper.createArrayNode();
-                dates.add(answer.asText());
+                dates.add(answer.asString());
                 objectNode.set(leaf, dates);
             } else if (answer.isNumber() && answer.canConvertToInt()) {
                 objectNode.put(leaf, answer.asInt());
@@ -258,8 +264,8 @@ public class BriefUnderstandingAnswerMergeService {
                 objectNode.put(leaf, answer.asDouble());
             } else if (answer.isBoolean()) {
                 objectNode.put(leaf, answer.asBoolean());
-            } else if (answer.isTextual()) {
-                objectNode.put(leaf, answer.asText());
+            } else if (answer.isString()) {
+                objectNode.put(leaf, answer.asString());
             } else if (answer.isArray()) {
                 objectNode.set(leaf, answer);
             } else {
@@ -269,14 +275,16 @@ public class BriefUnderstandingAnswerMergeService {
     }
 
     private void removeContradiction(JsonNode root, String resolution) {
-        if (resolution == null || resolution.isBlank()) return;
+        if (resolution == null || resolution.isBlank())
+            return;
         JsonNode contradictionsNode = root.get("contradictions");
-        if (!(contradictionsNode instanceof ArrayNode contradictions)) return;
+        if (!(contradictionsNode instanceof ArrayNode contradictions))
+            return;
 
         ArrayNode retained = objectMapper.createArrayNode();
         for (JsonNode item : contradictions) {
             JsonNode existing = item.get("resolution");
-            if (existing == null || !resolution.equals(existing.asText())) {
+            if (existing == null || !resolution.equals(existing.asString())) {
                 retained.add(item);
             }
         }

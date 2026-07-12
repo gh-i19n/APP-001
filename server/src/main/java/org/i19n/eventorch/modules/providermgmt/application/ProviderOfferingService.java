@@ -2,7 +2,6 @@ package org.i19n.eventorch.modules.providermgmt.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
-import org.i19n.eventorch.modules.providermgmt.domain.model.Provider;
 import org.i19n.eventorch.modules.providermgmt.domain.model.ProviderOffering;
 import org.i19n.eventorch.modules.providermgmt.infrastructure.repository.ProviderOfferingRepository;
 import org.i19n.eventorch.modules.providermgmt.infrastructure.repository.ProviderRepository;

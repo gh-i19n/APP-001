@@ -41,15 +41,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationFailure(MethodArgumentNotValidException exception) {
         List<ErrorResponse.ErrorDetail> details = exception.getBindingResult()
-                                                           .getFieldErrors()
-                                                           .stream()
-                                                           .map(fieldError -> ErrorResponse.ErrorDetail.builder()
-                                                                                                       .code(
-                                                                                                           "VALIDATION_ERROR")
-                                                                                                       .detail(fieldError.getDefaultMessage())
-                                                                                                       .path(fieldError.getField())
-                                                                                                       .build())
-                                                           .toList();
+                .getFieldErrors()
+                .stream()
+                .map(fieldError -> ErrorResponse.ErrorDetail.builder()
+                        .code(
+                                "VALIDATION_ERROR")
+                        .detail(fieldError.getDefaultMessage())
+                        .path(fieldError.getField())
+                        .build())
+                .toList();
         return error(HttpStatus.BAD_REQUEST, "Validation failed", details);
     }
 
@@ -75,23 +75,21 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidTransitionException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTransition(InvalidTransitionException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+        return error(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage(), null);
     }
 
     @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleOptimisticLockingConflict(
-        org.springframework.dao.OptimisticLockingFailureException exception
-    ) {
+            org.springframework.dao.OptimisticLockingFailureException exception) {
         return error(
-            HttpStatus.CONFLICT,
-            "This record was just changed by someone else. Refresh to see the latest version, then retry your change.",
-            null
-        );
+                HttpStatus.CONFLICT,
+                "This record was just changed by someone else. Refresh to see the latest version, then retry your change.",
+                null);
     }
 
     @ExceptionHandler(InvalidScheduleException.class)
     public ResponseEntity<ErrorResponse> handleInvalidSchedule(InvalidScheduleException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+        return error(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage(), null);
     }
 
     @ExceptionHandler(ProviderNotFoundException.class)
@@ -101,16 +99,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(PlanNotReadyForApprovalException.class)
     public ResponseEntity<ErrorResponse> handlePlanNotReadyForApproval(
-        PlanNotReadyForApprovalException exception
-    ) {
+            PlanNotReadyForApprovalException exception) {
         List<ErrorResponse.ErrorDetail> details = exception.getIncompleteItems().stream()
-            .map(label -> ErrorResponse.ErrorDetail.builder()
-                .code("PLAN_NOT_READY")
-                .detail(label)
-                .path("plan")
-                .build())
-            .toList();
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), details);
+                .map(label -> ErrorResponse.ErrorDetail.builder()
+                        .code("PLAN_NOT_READY")
+                        .detail(label)
+                        .path("plan")
+                        .build())
+                .toList();
+        return error(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage(), details);
     }
 
     @ExceptionHandler(InvitationNotFoundException.class)
@@ -119,19 +116,20 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(InvitationAlreadyRespondedException.class)
-    public ResponseEntity<ErrorResponse> handleInvitationAlreadyResponded(InvitationAlreadyRespondedException exception) {
+    public ResponseEntity<ErrorResponse> handleInvitationAlreadyResponded(
+            InvitationAlreadyRespondedException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), null);
     }
 
     @ExceptionHandler(InvalidInvitationTransitionException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidInvitationTransition(InvalidInvitationTransitionException exception) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), null);
+    public ResponseEntity<ErrorResponse> handleInvalidInvitationTransition(
+            InvalidInvitationTransitionException exception) {
+        return error(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage(), null);
     }
 
     @ExceptionHandler(BriefFileExtractionService.UnsupportedBriefFileException.class)
     public ResponseEntity<ErrorResponse> handleUnsupportedBriefFile(
-        BriefFileExtractionService.UnsupportedBriefFileException exception
-    ) {
+            BriefFileExtractionService.UnsupportedBriefFileException exception) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
     }
 
@@ -142,35 +140,31 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableRequestBody(
-        HttpMessageNotReadableException exception
-    ) {
+            HttpMessageNotReadableException exception) {
         Throwable cause = exception;
         while (cause.getCause() != null && cause.getCause() != cause) {
             cause = cause.getCause();
         }
         if (cause instanceof InvalidFormatException invalidFormat
-            && invalidFormat.getTargetType() != null
-            && invalidFormat.getTargetType().isEnum()) {
+                && invalidFormat.getTargetType() != null
+                && invalidFormat.getTargetType().isEnum()) {
             String allowed = Arrays.stream(invalidFormat.getTargetType().getEnumConstants())
-                                   .map(Object::toString)
-                                   .collect(Collectors.joining(", "));
+                    .map(Object::toString)
+                    .collect(Collectors.joining(", "));
             return error(
-                HttpStatus.BAD_REQUEST,
-                "\"" + invalidFormat.getValue() + "\" is not a valid value. Accepted values: " + allowed + ".",
-                null
-            );
+                    HttpStatus.BAD_REQUEST,
+                    "\"" + invalidFormat.getValue() + "\" is not a valid value. Accepted values: " + allowed + ".",
+                    null);
         }
         return error(
-            HttpStatus.BAD_REQUEST,
-            "The request body is malformed or contains an invalid value.",
-            null
-        );
+                HttpStatus.BAD_REQUEST,
+                "The request body is malformed or contains an invalid value.",
+                null);
     }
 
     @ExceptionHandler(ReviewEmailDeliveryException.class)
     public ResponseEntity<ErrorResponse> handleReviewEmailDelivery(
-        ReviewEmailDeliveryException exception
-    ) {
+            ReviewEmailDeliveryException exception) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
     }
 
@@ -197,7 +191,7 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> error(HttpStatus status, String message,
-        List<ErrorResponse.ErrorDetail> details) {
+            List<ErrorResponse.ErrorDetail> details) {
         return ResponseEntity.status(status).body(ErrorResponse.of(message, details));
     }
 }

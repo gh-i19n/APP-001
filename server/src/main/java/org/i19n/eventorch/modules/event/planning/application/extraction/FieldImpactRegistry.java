@@ -3,7 +3,6 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceCategory;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
