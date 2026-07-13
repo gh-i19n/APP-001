@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import {
@@ -10,6 +11,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@eventorch/ui/components/select";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useUpdateUobSection } from "../../hooks/use-corporate-plan";
 import type { CorporateEventNormalization } from "../../types/corporate-planning";
 import { EditorShell } from "./editor-shell";
@@ -277,36 +279,98 @@ interface UobScopeEditorProps {
 }
 
 interface ScopeDraft {
-  inclusions: string;
-  exclusions: string;
-  deliverables: string;
+  inclusions: string[];
+  exclusions: string[];
+  deliverables: string[];
 }
 
-function linesToArray(text: string): string[] {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => String(item)) : [];
 }
 
-function arrayToLines(value: unknown): string {
-  return Array.isArray(value) ? value.join("\n") : "";
+interface ScopeListEditorProps {
+  readonly label: string;
+  readonly placeholder: string;
+  readonly items: readonly string[];
+  readonly onChange: (items: string[]) => void;
+}
+
+function ScopeListEditor({
+  label,
+  placeholder,
+  items,
+  onChange,
+}: ScopeListEditorProps) {
+  function updateItem(index: number, value: string) {
+    onChange(items.map((item, i) => (i === index ? value : item)));
+  }
+
+  function removeItem(index: number) {
+    onChange(items.filter((_, i) => i !== index));
+  }
+
+  function addItem() {
+    onChange([...items, ""]);
+  }
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-2">
+        <p className="m-0 text-xs text-ink-4">{label}</p>
+        <Button
+          className="ml-auto h-6 text-xs"
+          onClick={addItem}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          <Icon name="Plus" size={12} />
+          Add
+        </Button>
+      </div>
+      <div className="space-y-2">
+        {items.length === 0 ? (
+          <p className="m-0 text-xs text-ink-5">No items yet.</p>
+        ) : (
+          items.map((item, index) => (
+            <div className="flex items-center gap-2" key={index}>
+              <Input
+                className="h-9 flex-1 border-rule bg-paper-2 text-sm shadow-none"
+                onChange={(e) => updateItem(index, e.target.value)}
+                placeholder={placeholder}
+                value={item}
+              />
+              <Button
+                className="shrink-0"
+                onClick={() => removeItem(index)}
+                size="icon"
+                type="button"
+                variant="ghost"
+              >
+                <Icon name="CloseCircle" size={14} />
+              </Button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
   const mutation = useUpdateUobSection(planId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ScopeDraft>({
-    inclusions: "",
-    exclusions: "",
-    deliverables: "",
+    inclusions: [],
+    exclusions: [],
+    deliverables: [],
   });
 
   function startEditing() {
     setDraft({
-      inclusions: arrayToLines(content?.["inclusions"]),
-      exclusions: arrayToLines(content?.["exclusions"]),
-      deliverables: arrayToLines(content?.["deliverables"]),
+      inclusions: toStringArray(content?.["inclusions"]),
+      exclusions: toStringArray(content?.["exclusions"]),
+      deliverables: toStringArray(content?.["deliverables"]),
     });
     setEditing(true);
   }
@@ -316,13 +380,15 @@ export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
   }
 
   function handleSave() {
+    const clean = (items: readonly string[]) =>
+      items.map((item) => item.trim()).filter(Boolean);
     mutation.mutate(
       {
         sectionKey: "scope",
         fields: {
-          inclusions: linesToArray(draft.inclusions),
-          exclusions: linesToArray(draft.exclusions),
-          deliverables: linesToArray(draft.deliverables),
+          inclusions: clean(draft.inclusions),
+          exclusions: clean(draft.exclusions),
+          deliverables: clean(draft.deliverables),
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -339,46 +405,31 @@ export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
       onSave={handleSave}
     >
       {editing ? (
-        <div className="space-y-3">
-          <div>
-            <p className="mb-1.5 text-xs text-ink-4">
-              In scope — one item per line
-            </p>
-            <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, inclusions: e.target.value }))
-              }
-              placeholder="Keynote stage…"
-              value={draft.inclusions}
-            />
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs text-ink-4">
-              Out of scope — one item per line
-            </p>
-            <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, exclusions: e.target.value }))
-              }
-              placeholder="Post-event content editing…"
-              value={draft.exclusions}
-            />
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs text-ink-4">
-              Deliverables — one item per line
-            </p>
-            <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, deliverables: e.target.value }))
-              }
-              placeholder="Final run-of-show document…"
-              value={draft.deliverables}
-            />
-          </div>
+        <div className="space-y-4">
+          <ScopeListEditor
+            items={draft.inclusions}
+            label="In scope"
+            onChange={(items) =>
+              setDraft((prev) => ({ ...prev, inclusions: items }))
+            }
+            placeholder="Keynote stage…"
+          />
+          <ScopeListEditor
+            items={draft.exclusions}
+            label="Out of scope"
+            onChange={(items) =>
+              setDraft((prev) => ({ ...prev, exclusions: items }))
+            }
+            placeholder="Post-event content editing…"
+          />
+          <ScopeListEditor
+            items={draft.deliverables}
+            label="Deliverables"
+            onChange={(items) =>
+              setDraft((prev) => ({ ...prev, deliverables: items }))
+            }
+            placeholder="Final run-of-show document…"
+          />
         </div>
       ) : null}
     </EditorShell>

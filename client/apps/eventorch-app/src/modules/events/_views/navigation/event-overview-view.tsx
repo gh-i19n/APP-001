@@ -8,23 +8,15 @@ import { DesignShell } from "../dashboards/shared/design-shell";
 import { EditEventForm } from "../catalog/edit-event-form";
 import { EventPlanningHero } from "../dashboards/event-planning-hero";
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
-import { usePlannerEventBlueprint } from "../../hooks/use-planner-event";
-import { resolveStageStates } from "../../lib/event-navigation";
 import { EventNavigationCard } from "./event-navigation-card";
 import { summarizeServiceHealth } from "./event-overview-health";
 import { OverviewAttentionBlock } from "./overview-attention-block";
-import { OverviewLifecycleCard } from "./overview-lifecycle-card";
 
 export function EventOverviewView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const blueprint = usePlannerEventBlueprint(eventId);
-  const stageStates = resolveStageStates(
-    blueprint.data?.stageStates ?? null,
-    blueprint.data?.status ?? null,
-  );
   const [editOpen, setEditOpen] = useState(false);
 
   return (
@@ -32,27 +24,29 @@ export function EventOverviewView() {
       {(data) => {
         const overview = snapshotQuery.data?.overview;
         const totalServices = data.services.length;
-        const { atRisk: atRiskServices, onTrack: onTrackServices } =
-          summarizeServiceHealth(data.services);
+        const { atRisk: atRiskServices } = summarizeServiceHealth(
+          data.services,
+        );
+        const nextCheck = data.coordinationHandover.groups
+          .flatMap((group) => group.checks)
+          .find((check) => check.severity === "BLOCKER" && !check.complete);
         const nextHref = !eventId
           ? "/events"
-          : data.workstreams.length === 0
-            ? `/events/${eventId}/concept/brief`
+          : nextCheck
+            ? (nextCheck.route ?? "#")
             : atRiskServices > 0
               ? `/events/${eventId}/control/risks`
               : `/events/${eventId}/my-work`;
-        const nextLabel =
-          data.workstreams.length === 0
-            ? "Continue the brief"
-            : atRiskServices > 0
-              ? "Review event risks"
-              : "Review assigned work";
-        const nextDescription =
-          data.workstreams.length === 0
-            ? "Start by completing the brief understanding to generate workstreams and services."
-            : atRiskServices > 0
-              ? `${atRiskServices} of ${totalServices} services need attention. Review and resolve risks.`
-              : "Check clarifications and service tasks assigned to you.";
+        const nextLabel = nextCheck
+          ? nextCheck.label
+          : atRiskServices > 0
+            ? "Review event risks"
+            : "Review assigned work";
+        const nextDescription = nextCheck
+          ? nextCheck.detail
+          : atRiskServices > 0
+            ? `${atRiskServices} of ${totalServices} services need attention. Review and resolve risks.`
+            : "Check clarifications and service tasks assigned to you.";
 
         return (
           <>
@@ -112,36 +106,7 @@ export function EventOverviewView() {
                   />
                 </Link>
 
-                <div className="mb-8">
-                  <OverviewLifecycleCard
-                    eventId={eventId}
-                    handover={data.coordinationHandover}
-                    stageStates={stageStates}
-                  />
-                </div>
-
                 <OverviewAttentionBlock eventId={eventId} />
-
-                <div className="overflow-hidden rounded-xl border border-rule bg-eo-card">
-                  <div className="grid gap-4 p-6 sm:grid-cols-2">
-                    <div className="rounded-lg border border-rule bg-paper p-4 text-center">
-                      <span className="block text-2xl font-semibold tabular-nums text-ok">
-                        {onTrackServices}
-                      </span>
-                      <span className="block text-sm text-ink-5">
-                        Services on track
-                      </span>
-                    </div>
-                    <div className="rounded-lg border border-rule bg-paper p-4 text-center">
-                      <span className="block text-2xl font-semibold tabular-nums text-risk">
-                        {atRiskServices}
-                      </span>
-                      <span className="block text-sm text-ink-5">
-                        Services at risk
-                      </span>
-                    </div>
-                  </div>
-                </div>
               </div>
 
               <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
