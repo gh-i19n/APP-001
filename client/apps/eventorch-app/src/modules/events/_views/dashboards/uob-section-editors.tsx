@@ -269,6 +269,122 @@ export function UobObjectivesEditor({
   );
 }
 
+// ─── Scope ────────────────────────────────────────────────────────────────
+
+interface UobScopeEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["scope"];
+}
+
+interface ScopeDraft {
+  inclusions: string;
+  exclusions: string;
+  deliverables: string;
+}
+
+function linesToArray(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function arrayToLines(value: unknown): string {
+  return Array.isArray(value) ? value.join("\n") : "";
+}
+
+export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ScopeDraft>({
+    inclusions: "",
+    exclusions: "",
+    deliverables: "",
+  });
+
+  function startEditing() {
+    setDraft({
+      inclusions: arrayToLines(content?.["inclusions"]),
+      exclusions: arrayToLines(content?.["exclusions"]),
+      deliverables: arrayToLines(content?.["deliverables"]),
+    });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+  }
+
+  function handleSave() {
+    mutation.mutate(
+      {
+        sectionKey: "scope",
+        fields: {
+          inclusions: linesToArray(draft.inclusions),
+          exclusions: linesToArray(draft.exclusions),
+          deliverables: linesToArray(draft.deliverables),
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  return (
+    <EditorShell
+      editing={editing}
+      isPending={mutation.isPending}
+      label="Scope"
+      onCancel={cancelEditing}
+      onEdit={startEditing}
+      onSave={handleSave}
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">
+              In scope — one item per line
+            </p>
+            <Textarea
+              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, inclusions: e.target.value }))
+              }
+              placeholder="Keynote stage…"
+              value={draft.inclusions}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">
+              Out of scope — one item per line
+            </p>
+            <Textarea
+              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, exclusions: e.target.value }))
+              }
+              placeholder="Post-event content editing…"
+              value={draft.exclusions}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs text-ink-4">
+              Deliverables — one item per line
+            </p>
+            <Textarea
+              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, deliverables: e.target.value }))
+              }
+              placeholder="Final run-of-show document…"
+              value={draft.deliverables}
+            />
+          </div>
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}
+
 // ─── UOB Audience ─────────────────────────────────────────────────────────────
 
 interface UobAudienceEditorProps {

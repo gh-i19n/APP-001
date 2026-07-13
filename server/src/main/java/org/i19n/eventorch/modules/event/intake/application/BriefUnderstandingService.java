@@ -336,6 +336,7 @@ public class BriefUnderstandingService {
         return Objects.equals(draft.eventIdentity(), confirmed.eventIdentity())
                 && Objects.equals(draft.objectives(), confirmed.objectives())
                 && Objects.equals(draft.audience(), confirmed.audience())
+                && Objects.equals(draft.scope(), confirmed.scope())
                 && Objects.equals(draft.budget(), confirmed.budget());
     }
 
@@ -420,6 +421,7 @@ public class BriefUnderstandingService {
             Map.entry("stakeholders", "uob-audience"),
             Map.entry("brandingAndSignage", "uob-audience"),
             Map.entry("programme", "uob-requirements"),
+            Map.entry("scope", "uob-requirements"),
             Map.entry("venueAndSpaces", "uob-requirements"),
             Map.entry("avProductionAndTechnology", "uob-requirements"),
             Map.entry("communications", "uob-requirements"),

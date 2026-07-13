@@ -39,6 +39,7 @@ import {
   UobObjectivesEditor,
   UobAudienceEditor,
   BudgetEditor,
+  UobScopeEditor,
 } from "./uob-section-editors";
 import { AudienceUnderstandingView } from "./audience-understanding-view";
 
@@ -96,6 +97,7 @@ const chapters: readonly UnderstandingChapter[] = [
     title: "What appears to be required",
     sections: [
       { key: "programme", title: "Format, content and programme" },
+      { key: "scope", title: "Scope: what's in and out" },
       { key: "venueAndSpaces", title: "Venue and environment" },
       {
         key: "avProductionAndTechnology",
@@ -229,6 +231,7 @@ const EDITABLE_SECTIONS = new Set([
   "objectives",
   "audience",
   "budget",
+  "scope",
 ]);
 
 function SectionEditor({
@@ -253,6 +256,9 @@ function SectionEditor({
   }
   if (sectionKey === "budget") {
     return <BudgetEditor content={content.budget} planId={planId} />;
+  }
+  if (sectionKey === "scope") {
+    return <UobScopeEditor content={content.scope} planId={planId} />;
   }
   return null;
 }

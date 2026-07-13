@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
+import org.i19n.eventorch.modules.event.planning.application.exception.StageGateBlockedException;
 import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
 import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException;
 import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
@@ -105,6 +106,19 @@ public class GlobalExceptionHandler {
                         .code("PLAN_NOT_READY")
                         .detail(label)
                         .path("plan")
+                        .build())
+                .toList();
+        return error(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage(), details);
+    }
+
+    @ExceptionHandler(StageGateBlockedException.class)
+    public ResponseEntity<ErrorResponse> handleStageGateBlocked(
+            StageGateBlockedException exception) {
+        List<ErrorResponse.ErrorDetail> details = exception.getUnmetRequirements().stream()
+                .map(label -> ErrorResponse.ErrorDetail.builder()
+                        .code("STAGE_GATE_BLOCKED")
+                        .detail(label)
+                        .path("stage")
                         .build())
                 .toList();
         return error(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage(), details);

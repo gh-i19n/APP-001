@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.CompleteStageService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
@@ -42,6 +43,7 @@ public class EventController {
     private final EventService eventService;
     private final EventIdResolver eventIdResolver;
     private final StageReadinessService stageReadinessService;
+    private final CompleteStageService completeStageService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<EventListResponse>>> list(
@@ -170,7 +172,7 @@ public class EventController {
         @PathVariable String eventId,
         @PathVariable EventStage stage
                                                                    ) {
-        Event event = eventService.completeStage(eventId, stage);
+        Event event = completeStageService.completeStage(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 

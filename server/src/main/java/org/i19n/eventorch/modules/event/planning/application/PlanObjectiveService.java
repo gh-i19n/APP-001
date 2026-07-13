@@ -16,11 +16,16 @@ public class PlanObjectiveService {
 
     private final PlanObjectiveRepository objectiveRepository;
 
-    public record ObjectiveDto(UUID id, int sortOrder, String text, String metric, int priority) {}
+    public record ObjectiveDto(
+        UUID id, int sortOrder, String text, String metric,
+        String target, String measurementMethod, int priority
+    ) {}
 
     public List<ObjectiveDto> getObjectives(UUID planId) {
         return objectiveRepository.findByPlanIdOrderByPriorityAscSortOrderAsc(planId).stream()
-            .map(o -> new ObjectiveDto(o.getId(), o.getSortOrder(), o.getText(), o.getMetric(), o.getPriority()))
+            .map(o -> new ObjectiveDto(
+                o.getId(), o.getSortOrder(), o.getText(), o.getMetric(),
+                o.getTarget(), o.getMeasurementMethod(), o.getPriority()))
             .toList();
     }
 
@@ -36,11 +41,15 @@ public class PlanObjectiveService {
             obj.setSortOrder(i);
             obj.setText(dto.text() != null ? dto.text() : "");
             obj.setMetric(dto.metric());
+            obj.setTarget(dto.target());
+            obj.setMeasurementMethod(dto.measurementMethod());
             obj.setPriority(dto.priority() > 0 ? dto.priority() : 3);
             saved.add(objectiveRepository.save(obj));
         }
         return saved.stream()
-            .map(o -> new ObjectiveDto(o.getId(), o.getSortOrder(), o.getText(), o.getMetric(), o.getPriority()))
+            .map(o -> new ObjectiveDto(
+                o.getId(), o.getSortOrder(), o.getText(), o.getMetric(),
+                o.getTarget(), o.getMeasurementMethod(), o.getPriority()))
             .toList();
     }
 }

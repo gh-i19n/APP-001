@@ -494,6 +494,7 @@ export interface CorporateEventNormalization {
   readonly stakeholders: readonly Record<string, unknown>[];
   readonly venueAndSpaces: Record<string, unknown> | null;
   readonly programme: Record<string, unknown> | null;
+  readonly scope: Record<string, unknown> | null;
   readonly budget: Record<string, unknown> | null;
   readonly services: readonly string[];
   readonly communications: Record<string, unknown> | null;
@@ -875,6 +876,8 @@ export interface ObjectiveDto {
   readonly sortOrder: number;
   readonly text: string;
   readonly metric: string | null;
+  readonly target: string | null;
+  readonly measurementMethod: string | null;
   readonly priority: number;
 }
 

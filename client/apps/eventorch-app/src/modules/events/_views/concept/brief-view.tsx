@@ -1,19 +1,15 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { useParams } from "next/navigation";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { useState } from "react";
 import {
-  useBigIdea,
   useBriefUnderstanding,
   useBriefVersions,
-  useGeneratePlanMutation,
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
 import { EditEventForm } from "../catalog/edit-event-form";
 import { EventPlanningHero } from "../dashboards/event-planning-hero";
-import { PlanningInitializationControl } from "../dashboards/planning-initialization-control";
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
@@ -24,21 +20,18 @@ import { BriefEngine } from "../brief/brief-engine";
 
 /**
  * The Brief page owns source material and intake: event facts, brief
- * upload, analysis status, and the workspace-generation action. The
- * Brief Understanding document lives on its own Concept section.
+ * upload, analysis status. The Brief Understanding document lives on its
+ * own Concept section; generating the planning workspace (workstreams and
+ * services) is a Coordination-stage action and lives on the Services page.
  */
 export function BriefView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
-  const router = useRouter();
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
   const understandingQuery = useBriefUnderstanding(planId);
-  const bigIdeaQuery = useBigIdea(planId);
-  const initializePlanning = useGeneratePlanMutation(eventId);
   const [editOpen, setEditOpen] = useState(false);
-  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [briefDialogOpen, setBriefDialogOpen] = useState(false);
   const hasUnderstanding = understandingQuery.data != null;
   const briefVersions = useBriefVersions(eventId).data ?? [];
@@ -96,37 +89,6 @@ export function BriefView() {
               </AppDialog>
             ) : null}
             <article className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
-              <div className="mb-8 flex justify-end">
-                <PlanningInitializationControl
-                  understandingGenerated={hasUnderstanding}
-                  bigIdeaGenerated={bigIdeaQuery.data != null}
-                  disabled={
-                    data.workstreams.length > 0 &&
-                    overview?.status !== "NEEDS_PLANNER_REVIEW"
-                  }
-                  hasWorkspace={data.workstreams.length > 0}
-                  initializing={initializePlanning.isPending}
-                  onInitialize={() => {
-                    if (!planId) return;
-                    setLifecycleError(null);
-                    initializePlanning.mutate(planId, {
-                      onError: (error) =>
-                        setLifecycleError(
-                          getApiErrorMessage(
-                            error,
-                            "Unable to initialize the planning workspace.",
-                          ),
-                        ),
-                      onSuccess: () => {
-                        router.push(`/events/${eventId}/coordination/services`);
-                      },
-                    });
-                  }}
-                />
-              </div>
-              {lifecycleError ? (
-                <p className="mb-4 text-sm text-danger">{lifecycleError}</p>
-              ) : null}
               <EventPlanningHero data={data} onEdit={() => setEditOpen(true)} />
 
               <section className="mt-8 overflow-hidden rounded-xl border border-rule bg-eo-card">

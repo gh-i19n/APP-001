@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
@@ -33,6 +34,7 @@ public class PlanReadinessEvaluator {
         Event event,
         boolean briefGenerated,
         boolean briefConfirmed,
+        CorporateEventNormalization briefContent,
         boolean bigIdeaGenerated,
         boolean bigIdeaApproved,
         boolean workspaceInitialized,
@@ -158,21 +160,21 @@ public class PlanReadinessEvaluator {
                 check(
                     "BRIEF_CONFIRMED",
                     "PLAN_FOUNDATION",
-                    "Understanding of the Brief confirmed",
+                    "Brief Understanding confirmed",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     context.briefConfirmed(),
                     context.briefConfirmed()
-                        ? "The Understanding of the Brief has been confirmed."
+                        ? "The Brief Understanding has been confirmed."
                         : context.briefGenerated()
-                            ? "Confirm the generated Understanding of the Brief before coordination."
-                            : "Generate and confirm the Understanding of the Brief before coordination.",
+                            ? "Confirm the generated Brief Understanding before coordination."
+                            : "Generate and confirm the Brief Understanding before coordination.",
                     understandingRoute(eventId),
                     List.of()
                 ),
                 check(
                     "BIG_IDEA_APPROVED",
                     "PLAN_FOUNDATION",
-                    "Big Idea approved",
+                    "Event vision approved",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     context.bigIdeaApproved(),
                     context.bigIdeaApproved()
@@ -186,7 +188,7 @@ public class PlanReadinessEvaluator {
                 check(
                     "EVENT_BASELINE_DEFINED",
                     "PLAN_FOUNDATION",
-                    "Core event details confirmed",
+                    "Event fundamentals confirmed",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     hasEventBaseline(context.plan(), context.event()),
                     baselineDetail(context.plan(), context.event()),
@@ -196,25 +198,25 @@ public class PlanReadinessEvaluator {
                 check(
                     "OBJECTIVES_DEFINED",
                     "PLAN_FOUNDATION",
-                    "Planning objectives captured",
+                    "Planning objectives defined",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     !safeList(context.objectives()).isEmpty(),
                     !safeList(context.objectives()).isEmpty()
-                        ? safeList(context.objectives()).size() + " planning objective(s) captured."
+                        ? safeList(context.objectives()).size() + " planning objective(s) defined."
                         : "Add at least one planning objective before coordination.",
                     strategyRoute(eventId),
                     objectiveReferences(context.objectives())
                 ),
                 check(
-                    "PLANNING_WORKSPACE_INITIALIZED",
+                    "SCOPE_DEFINED",
                     "PLAN_FOUNDATION",
-                    "Workstreams and services initialized",
+                    "Scope of work defined",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
-                    workspaceInitialized,
-                    workspaceInitialized
-                        ? "The planning workspace contains workstreams and services."
-                        : "Generate the Understanding and Big Idea, then initialize workstreams and services.",
-                    servicesRoute(eventId),
+                    hasScope(context.briefContent()),
+                    hasScope(context.briefContent())
+                        ? "Scope inclusions, exclusions, or deliverables are documented."
+                        : "Define what is in and out of scope for this event before coordination.",
+                    understandingRoute(eventId),
                     List.of()
                 )
             )
@@ -235,6 +237,18 @@ public class PlanReadinessEvaluator {
             "SERVICE_SCOPE",
             "Service scope",
             List.of(
+                check(
+                    "PLANNING_WORKSPACE_INITIALIZED",
+                    "SERVICE_SCOPE",
+                    "Workstreams and services initialized",
+                    PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
+                    workspaceInitialized,
+                    workspaceInitialized
+                        ? "The planning workspace contains workstreams and services."
+                        : "Generate the Understanding and Big Idea, then initialize workstreams and services.",
+                    servicesRoute(eventId),
+                    List.of()
+                ),
                 check(
                     "WORKSTREAMS_HAVE_SERVICES",
                     "SERVICE_SCOPE",
@@ -558,6 +572,16 @@ public class PlanReadinessEvaluator {
         return groups;
     }
 
+    private boolean hasScope(CorporateEventNormalization briefContent) {
+        if (briefContent == null || briefContent.scope() == null) {
+            return false;
+        }
+        CorporateEventNormalization.Scope scope = briefContent.scope();
+        return !safeList(scope.inclusions()).isEmpty()
+            || !safeList(scope.exclusions()).isEmpty()
+            || !safeList(scope.deliverables()).isEmpty();
+    }
+
     private boolean hasEventBaseline(CorporateEventPlan plan, Event event) {
         if (plan == null || event == null) {
             return false;
@@ -565,7 +589,10 @@ public class PlanReadinessEvaluator {
         return (hasText(event.getName()) || hasText(plan.getEventName()))
             && (hasText(event.getDescription()) || hasText(plan.getEventSummary()))
             && event.getStartDate() != null
-            && (hasText(event.getVenueName()) || hasText(event.getVenueAddress()));
+            && (hasText(event.getVenueName()) || hasText(event.getVenueAddress()))
+            && event.getAttendeeCount() != null
+            && event.getAttendeeCount() > 0
+            && event.getEventType() != null;
     }
 
     private String baselineDetail(CorporateEventPlan plan, Event event) {
@@ -579,8 +606,10 @@ public class PlanReadinessEvaluator {
         }
         if (event.getStartDate() == null) missing.add("event date");
         if (!(hasText(event.getVenueName()) || hasText(event.getVenueAddress()))) missing.add("location");
+        if (event.getAttendeeCount() == null || event.getAttendeeCount() <= 0) missing.add("attendee count");
+        if (event.getEventType() == null) missing.add("event type");
         if (missing.isEmpty()) {
-            return "Event name, summary, date, and location are confirmed.";
+            return "Event name, summary, date, location, attendee count, and event type are confirmed.";
         }
         return "Missing core event detail(s): " + String.join(", ", missing) + ".";
     }

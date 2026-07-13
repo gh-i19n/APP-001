@@ -50,6 +50,11 @@ public class ApprovalService {
         return approvalRepository.findByEventIdOrderByCreatedAtDesc(eventId);
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasApprovedApproval(UUID eventId, ApprovalSubjectType subjectType) {
+        return approvalRepository.existsByEventIdAndSubjectTypeAndStatus(eventId, subjectType, ApprovalStatus.APPROVED);
+    }
+
     @Transactional
     public Approval create(UUID eventId, CreateApprovalCommand cmd) {
         Approval a = new Approval();

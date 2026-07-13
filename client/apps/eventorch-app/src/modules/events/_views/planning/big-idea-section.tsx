@@ -142,7 +142,8 @@ function BigIdeaReviewPanel({
       <div className="space-y-2">
         <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
           <Icon name="Check" size={14} />
-          Big Idea approved — plan readiness check satisfied.
+          Big Idea approved — the &quot;Event vision approved&quot; readiness
+          check is satisfied.
         </div>
         <p className="text-xs text-ink-4 m-0">
           To revise, regenerate any section above. This will start a new

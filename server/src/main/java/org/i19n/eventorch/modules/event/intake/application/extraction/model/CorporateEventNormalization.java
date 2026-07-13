@@ -12,6 +12,7 @@ public record CorporateEventNormalization(
     List<StakeholderGroup> stakeholders,
     VenueAndSpaces venueAndSpaces,
     Programme programme,
+    Scope scope,
     Budget budget,
     List<String> services,
     Communications communications,
@@ -33,7 +34,7 @@ public record CorporateEventNormalization(
 
     public static CorporateEventNormalization empty() {
         return new CorporateEventNormalization(
-            null, null, null, List.of(), null, null, null, List.of(),
+            null, null, null, List.of(), null, null, null, null, List.of(),
             null, null, null, null, null, null, null, null, null, null,
             List.of(), List.of(), List.of(), null
         );
@@ -158,6 +159,10 @@ public record CorporateEventNormalization(
     public record Programme(
         String format, String duration, String startTime, String endTime,
         List<String> sessions, List<String> speakers, String agendaSummary
+    ) {}
+
+    public record Scope(
+        List<String> inclusions, List<String> exclusions, List<String> deliverables
     ) {}
 
     public record Budget(

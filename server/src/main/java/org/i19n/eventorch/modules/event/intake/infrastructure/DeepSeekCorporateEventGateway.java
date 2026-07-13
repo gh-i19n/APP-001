@@ -482,6 +482,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 Extract ALL of the following categories when present in the brief:
                 eventIdentity (eventName, hostOrganisation, dates, duration, eventType, timezone)
                 objectives (primaryObjective, secondaryObjectives, kpis, successCriteria)
+                scope (inclusions, exclusions, deliverables)
                 audience (attendanceRange, audienceProfile, audienceSegments,
                 breakdown, onsitePlanningCount, onlinePlanningCount, totalReach)
                 venueAndSpaces (venueName, venueAddress, city, country, capacity, isConfirmed)
@@ -586,7 +587,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 You are Eventorch's corporate event normalization engine. Map extracted fields into
                 Eventorch's canonical Corporate Event Planning Schema. Return only valid JSON.
 
-                The response must include these 22 top-level sections (use null for empty/missing sections):
+                The response must include these 23 top-level sections (use null for empty/missing sections):
                 - eventIdentity: { eventName, hostOrganisation, dates[], duration, eventType, timezone }
                 - objectives: { primaryObjective, secondaryObjectives[], kpis[], successCriteria }
                 - audience: { attendanceRange, audienceProfile, audienceSegments[],
@@ -596,6 +597,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 - stakeholders: array of { role, name, organisation, involvement, isDecisionMaker }
                 - venueAndSpaces: { venueName, venueAddress, city, country, requiredSpaces[], capacity, isConfirmed, accessibilityNotes }
                 - programme: { format, duration, startTime, endTime, sessions[], speakers[], agendaSummary }
+                - scope: { inclusions[], exclusions[], deliverables[] } — what is explicitly in
+                  scope, explicitly out of scope, and named deliverables for this event
                 - budget: { total, currency, categories[], notes, isInclusiveOfVat, source }
                 - services: array of strings (service names needed)
                 - communications: { internalStrategy, externalStrategy, channels[], frequency, hasPreEventComms, hasPostEventComms }
@@ -866,6 +869,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 parseStakeholders(root.get("stakeholders")),
                 parseVenue(root.get("venueAndSpaces")),
                 parseProgramme(root.get("programme")),
+                parseScope(root.get("scope")),
                 parseBudget(root.get("budget")),
                 stringList(root.get("services")),
                 parseCommunications(root.get("communications")),
@@ -904,6 +908,15 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 stringList(n.get("secondaryObjectives")),
                 stringList(n.get("kpis")),
                 stringValue(n.get("successCriteria")));
+    }
+
+    private CorporateEventNormalization.Scope parseScope(JsonNode n) {
+        if (n == null || n.isNull())
+            return null;
+        return new CorporateEventNormalization.Scope(
+                stringList(n.get("inclusions")),
+                stringList(n.get("exclusions")),
+                stringList(n.get("deliverables")));
     }
 
     private CorporateEventNormalization.Audience parseAudience(JsonNode n) {
@@ -1113,6 +1126,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         }
         return List.copyOf(list);
     }
+
 
     private List<CorporateEventNormalization.ClarificationQuestionItem> parseClarificationQuestions(JsonNode n) {
         if (n == null || !n.isArray())

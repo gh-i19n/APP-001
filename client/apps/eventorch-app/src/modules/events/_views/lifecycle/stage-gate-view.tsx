@@ -11,7 +11,7 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useCompleteStageMutation,
@@ -34,6 +34,8 @@ interface StageGateViewProperties {
   readonly title: string;
   readonly description: string;
   readonly gateOwner: string;
+  /** Optional gate-specific panel rendered above the readiness checklist. */
+  readonly gatePanel?: ReactNode;
 }
 
 const statusLabels: Record<StageStatus, string> = {
@@ -60,6 +62,7 @@ export function StageGateView({
   title,
   description,
   gateOwner,
+  gatePanel,
 }: StageGateViewProperties) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -166,6 +169,8 @@ export function StageGateView({
             </span>
           ) : null}
         </div>
+
+        {gatePanel ? <div className="mt-6">{gatePanel}</div> : null}
 
         <div className="mt-8">
           {readiness.isLoading ? (

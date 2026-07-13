@@ -379,9 +379,12 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
               - question: string or null
 
             Extract these categories when present: eventIdentity, objectives, audience,
-            venueAndSpaces, programme, budget, stakeholders, communications, registration,
+            venueAndSpaces, programme, scope, budget, stakeholders, communications, registration,
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance.
+
+            scope: what is explicitly in and out of scope for this event, plus any
+            named deliverables (inclusions, exclusions, deliverables).
 
             CRITICAL eventName rules:
             - eventName is the actual NAME of the event, NOT the document title.
@@ -425,8 +428,8 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             no markdown, no code fences, no preamble. Start with '{' and end with '}'. Use null for
             missing sections.
 
-            Include these 22 sections: eventIdentity, objectives, audience, stakeholders,
-            venueAndSpaces, programme, budget, services, communications, registration,
+            Include these 23 sections: eventIdentity, objectives, audience, stakeholders,
+            venueAndSpaces, programme, scope, budget, services, communications, registration,
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance,
             assumptions, clarificationQuestions, contradictions, overallConfidence.
@@ -434,6 +437,8 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language
             and demographics. onsitePlanningCount is the TOTAL on-site headcount (the
             single canonical attendee number the plan uses).
+            scope must include inclusions[], exclusions[], and deliverables[] — what is
+            explicitly in scope, explicitly out of scope, and named deliverables.
 
             CLARIFICATION QUESTIONS — strict rules:
             Only generate clarification questions for fields that directly block the PLANNING phase.
@@ -727,6 +732,7 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             parseStakeholders(root.get("stakeholders")),
             parseVenue(root.get("venueAndSpaces")),
             parseProgramme(root.get("programme")),
+            parseScope(root.get("scope")),
             parseBudget(root.get("budget")),
             stringList(root.get("services")),
             parseCommunications(root.get("communications")),
@@ -839,6 +845,15 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             stringValue(n.get("startTime")), stringValue(n.get("endTime")),
             stringList(n.get("sessions")), stringList(n.get("speakers")),
             stringValue(n.get("agendaSummary"))
+        );
+    }
+
+    private CorporateEventNormalization.Scope parseScope(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new CorporateEventNormalization.Scope(
+            stringList(n.get("inclusions")),
+            stringList(n.get("exclusions")),
+            stringList(n.get("deliverables"))
         );
     }
 

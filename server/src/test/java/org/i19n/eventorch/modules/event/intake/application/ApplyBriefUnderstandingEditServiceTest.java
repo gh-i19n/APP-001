@@ -95,7 +95,7 @@ class ApplyBriefUnderstandingEditServiceTest {
                 null,
                 null);
         return new CorporateEventNormalization(
-                null, null, audience, List.of(), null, null, null, List.of(),
+                null, null, audience, List.of(), null, null, null, null, List.of(),
                 null, null, null, null, null, null, null, null, null, null,
                 List.of(), List.of(), List.of(), null);
     }
@@ -138,7 +138,7 @@ class ApplyBriefUnderstandingEditServiceTest {
                         new AudienceBreakdownItem("Livestream", 6000, "ONLINE", List.of())),
                 null, null, null, null, null);
         return new CorporateEventNormalization(
-                null, null, audience, List.of(), null, null, null, List.of(),
+                null, null, audience, List.of(), null, null, null, null, List.of(),
                 null, null, null, null, null, null, null, null, null, null,
                 List.of(), List.of(), List.of(), null);
     }

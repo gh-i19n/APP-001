@@ -29,6 +29,12 @@ public class PlanObjective extends BaseEntity {
     @Column(length = 100)
     private String metric;
 
+    @Column(length = 200)
+    private String target;
+
+    @Column(name = "measurement_method", length = 200)
+    private String measurementMethod;
+
     @Column(nullable = false)
     private int priority = 3;
 }
