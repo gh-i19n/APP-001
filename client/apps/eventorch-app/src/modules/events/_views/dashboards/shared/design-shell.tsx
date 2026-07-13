@@ -183,6 +183,11 @@ export function DesignShell({ active, children }: DesignShellProperties) {
                 showThemeToggle
                 links={[
                   {
+                    label: "View profile",
+                    href: "/settings/profile",
+                    icon: "Profile",
+                  },
+                  {
                     label: "Settings",
                     href: "/settings",
                     icon: "Settings",

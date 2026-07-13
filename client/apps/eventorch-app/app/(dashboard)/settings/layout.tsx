@@ -23,6 +23,11 @@ const NAV = [
     group: "Account",
     items: [
       {
+        label: "Profile",
+        href: "/settings/profile",
+        icon: "Profile" as const,
+      },
+      {
         label: "Notifications",
         href: "/settings/notifications",
         icon: "Notification" as const,
@@ -85,7 +90,14 @@ export default function SettingsLayout({
             name={userName}
             onLogout={logout}
             showThemeToggle
-            links={[{ label: "Settings", href: "/settings", icon: "Settings" }]}
+            links={[
+              {
+                label: "View profile",
+                href: "/settings/profile",
+                icon: "Profile",
+              },
+              { label: "Settings", href: "/settings", icon: "Settings" },
+            ]}
           />
         </div>
       </header>

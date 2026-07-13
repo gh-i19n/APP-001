@@ -96,6 +96,8 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   const patch = (await request.json()) as Partial<{
     onboardingCompleted: boolean;
     userType: string | null;
+    fullName: string;
+    email: string;
   }>;
 
   const updated = { ...existing, ...patch };

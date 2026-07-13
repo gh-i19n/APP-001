@@ -5,6 +5,9 @@ import org.i19n.eventorch.modules.identity.application.UserProfileService;
 import org.i19n.eventorch.modules.identity.interfaces.dto.CompleteOnboardingRequest;
 import org.i19n.eventorch.modules.identity.interfaces.dto.RegistrationResponse;
 import org.i19n.eventorch.modules.identity.interfaces.dto.SetUserTypeRequest;
+import org.i19n.eventorch.modules.identity.interfaces.dto.UpdateProfileRequest;
+import org.i19n.eventorch.modules.identity.interfaces.dto.UserProfileResponse;
+import jakarta.validation.Valid;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
@@ -37,5 +40,19 @@ public class UserProfileController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             userProfileService.completeOnboarding(tenantContext.getUserId(), tenantContext.getOrganizationId(), request)));
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<UserProfileResponse>> getProfile() {
+        return ResponseEntity.ok(ApiResponse.success(
+            userProfileService.getProfile(tenantContext.getUserId(), tenantContext.getOrganizationId())));
+    }
+
+    @PatchMapping
+    public ResponseEntity<ApiResponse<UserProfileResponse>> updateProfile(
+        @Valid @RequestBody UpdateProfileRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            userProfileService.updateProfile(tenantContext.getUserId(), tenantContext.getOrganizationId(), request)));
     }
 }

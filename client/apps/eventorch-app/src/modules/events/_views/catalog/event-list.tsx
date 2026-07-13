@@ -75,7 +75,14 @@ export function EventListView() {
             name={userName}
             onLogout={logout}
             showThemeToggle
-            links={[{ label: "Settings", href: "/settings", icon: "Settings" }]}
+            links={[
+              {
+                label: "View profile",
+                href: "/settings/profile",
+                icon: "Profile",
+              },
+              { label: "Settings", href: "/settings", icon: "Settings" },
+            ]}
           />
         </div>
       </header>

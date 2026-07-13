@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatInitials } from "@eventorch/ui/lib/utils";
 import {
   useUpdateOrgMemberMutation,
   useRemoveOrgMemberMutation,
@@ -37,11 +38,7 @@ export function MemberRow({
   const isAdmin = member.role === "ORG_ADMIN";
   const isSelf = member.id === currentUserId;
 
-  const initials = [member.firstName, member.lastName]
-    .filter(Boolean)
-    .map((n) => n[0] ?? "")
-    .join("")
-    .toUpperCase();
+  const initials = formatInitials(`${member.firstName} ${member.lastName}`);
 
   return (
     <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4">

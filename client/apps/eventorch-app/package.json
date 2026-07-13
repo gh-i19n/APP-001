@@ -37,19 +37,20 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
-    "@svgr/webpack": "^8.1.0",
     "@eventorch/eslint-config": "workspace:*",
     "@eventorch/test-utils": "workspace:*",
+    "@eventorch/typescript-config": "workspace:*",
+    "@locator/webpack-loader": "^0.5.1",
+    "@svgr/webpack": "^8.1.0",
+    "@tailwindcss/postcss": "^4.1.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
-    "@eventorch/typescript-config": "workspace:*",
-    "@tailwindcss/postcss": "^4.1.0",
-    "tailwindcss": "^4.1.0",
     "@types/node": "^20.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.1.0",
     "svgo": "^4.0.1",
+    "tailwindcss": "^4.1.0",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0"
   }

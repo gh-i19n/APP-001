@@ -159,6 +159,10 @@ export const queryKeyRegistry = {
     notificationPreferences: () =>
       ["organizations", "notification-preferences"] as const,
   },
+
+  users: {
+    me: () => ["users", "me"] as const,
+  },
 } as const;
 
 export { queryKeyRegistry as queryKeys };

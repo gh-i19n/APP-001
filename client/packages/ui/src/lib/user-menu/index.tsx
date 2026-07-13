@@ -11,7 +11,7 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import { useTheme } from "next-themes";
-import { cn } from "../utils";
+import { cn, formatInitials } from "../utils";
 
 export interface UserMenuLink {
   readonly label: string;
@@ -36,14 +36,6 @@ export interface UserMenuProperties {
   readonly showThemeToggle?: boolean;
 }
 
-function deriveInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0] ?? "")
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 /**
  * Editorial top-bar avatar/profile menu: an initials avatar that opens a
@@ -72,7 +64,7 @@ export function UserMenu({
           title={name}
           type="button"
         >
-          {initials ?? deriveInitials(name)}
+          {initials ?? formatInitials(name)}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
