@@ -202,16 +202,10 @@ export function ClientApprovalGate({
               },
               {
                 onSuccess: (approval) => {
+                  // No snapshotJson here — the backend builds the concept
+                  // summary authoritatively for EVENT_PLAN approvals.
                   sendApproval.mutate(
-                    {
-                      approvalId: approval.id,
-                      payload: {
-                        snapshotJson: JSON.stringify({
-                          stakeholder: selectedContact.name,
-                          request: values.title || requestTitle,
-                        }),
-                      },
-                    },
+                    { approvalId: approval.id },
                     { onSuccess: () => setGovernanceOpen(false) },
                   );
                 },

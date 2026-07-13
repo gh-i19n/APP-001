@@ -27,6 +27,7 @@ public class ApprovalService {
     private final EventClientContactRepository clientContactRepository;
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -93,7 +94,11 @@ public class ApprovalService {
             throw new IllegalStateException("A saved client contact is required before sending");
         }
         a.setToken(generateToken());
-        a.setSnapshotJson(snapshotJson);
+        a.setSnapshotJson(
+            a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
+                ? conceptApprovalSnapshotService.buildSnapshotJson(a.getEventId())
+                : snapshotJson
+        );
         a.setStatus(ApprovalStatus.SENT);
         a.setSentAt(Instant.now());
         a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));

@@ -9,6 +9,14 @@ export type ClientPortalApprovalStatus =
   | "WITHDRAWN"
   | "EXPIRED";
 
+export type ClientPortalApprovalSubjectType =
+  | "EVENT_PLAN"
+  | "SERVICE"
+  | "BUDGET"
+  | "PROPOSAL"
+  | "PROGRAMME"
+  | "CUSTOM";
+
 export interface ClientPortalApprovalView {
   readonly id: string;
   readonly title: string;
@@ -23,6 +31,7 @@ export interface ClientPortalApprovalView {
   readonly decisionComment: string | null;
   readonly snapshotJson: string | null;
   readonly expired: boolean;
+  readonly subjectType: ClientPortalApprovalSubjectType;
 }
 
 export type ClientPortalReviewStatus =

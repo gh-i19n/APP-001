@@ -44,7 +44,8 @@ public class ClientPortalService {
         String decision,
         String decisionComment,
         String snapshotJson,
-        boolean expired
+        boolean expired,
+        org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType subjectType
     ) {}
 
     public record ClientPortalView(
@@ -122,7 +123,8 @@ public class ClientPortalService {
             approval.getDecision(),
             approval.getDecisionComment(),
             approval.getSnapshotJson(),
-            approval.isExpired()
+            approval.isExpired(),
+            approval.getSubjectType()
         );
     }
 
