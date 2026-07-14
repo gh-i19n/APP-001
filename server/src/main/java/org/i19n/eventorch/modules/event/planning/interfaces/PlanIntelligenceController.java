@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.ObjectivePrioritiesService;
 import org.i19n.eventorch.modules.event.planning.application.PlanAudienceService;
 import org.i19n.eventorch.modules.event.planning.application.PlanObjectiveService;
 import org.i19n.eventorch.modules.event.planning.application.PlanReadinessQueryService;
@@ -12,6 +13,7 @@ import org.i19n.eventorch.modules.event.intake.application.BriefAnalysisService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -25,11 +27,13 @@ import java.util.UUID;
 public class PlanIntelligenceController {
 
     private final PlanObjectiveService planObjectiveService;
+    private final ObjectivePrioritiesService objectivePrioritiesService;
     private final PlanAudienceService planAudienceService;
     private final PlanReadinessQueryService planReadinessQueryService;
     private final EventFieldMetadataQueryService fieldMetadataQueryService;
     private final BriefAnalysisService briefAnalysisService;
     private final EventService eventService;
+    private final TenantContext tenantContext;
 
     @GetMapping("/{planId}/normalization")
     public ResponseEntity<ApiResponse<CorporateEventNormalization>> getNormalization(@PathVariable UUID planId) {
@@ -59,6 +63,31 @@ public class PlanIntelligenceController {
         @PathVariable UUID planId, @Valid @RequestBody List<PlanObjectiveService.ObjectiveDto> items
     ) {
         return ResponseEntity.ok(ApiResponse.success(planObjectiveService.saveObjectives(planId, items)));
+    }
+
+    @GetMapping("/{planId}/objectives/draft")
+    public ResponseEntity<ApiResponse<ObjectivePrioritiesService.DraftDto>> getObjectivesDraft(
+        @PathVariable UUID planId
+    ) {
+        return objectivePrioritiesService.getPendingDraft(planId)
+            .map(draft -> ResponseEntity.ok(ApiResponse.success(draft)))
+            .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/{planId}/objectives/draft/apply")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<List<PlanObjectiveService.ObjectiveDto>>> applyObjectivesDraft(
+        @PathVariable UUID planId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            objectivePrioritiesService.applyDraft(planId, tenantContext.getUserId())));
+    }
+
+    @PostMapping("/{planId}/objectives/draft/dismiss")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<Void>> dismissObjectivesDraft(@PathVariable UUID planId) {
+        objectivePrioritiesService.dismissDraft(planId, tenantContext.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     @GetMapping("/{planId}/audience")

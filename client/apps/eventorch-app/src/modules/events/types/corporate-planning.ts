@@ -887,6 +887,20 @@ export interface AudienceDto {
   readonly audienceSegments: readonly string[];
 }
 
+export interface ObjectivePriorityItem {
+  readonly text: string;
+  readonly metric: string | null;
+  readonly target: string | null;
+  readonly measurementMethod: string | null;
+  readonly priority: number;
+}
+
+export interface ObjectivesDraftDto {
+  readonly planId: string;
+  readonly items: readonly ObjectivePriorityItem[];
+  readonly generatedAt: string;
+}
+
 export interface PlanningWorkstreamNode {
   readonly id: string;
   readonly code: string | null;

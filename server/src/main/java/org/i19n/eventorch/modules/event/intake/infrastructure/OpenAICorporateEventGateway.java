@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -147,6 +148,23 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             return parseBigIdea(content);
         } catch (Exception e) {
             log.warn("OpenAI Big Idea generation failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt) {
+        if (!available()) {
+            log.warn("OpenAI objective priorities generation requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, objectivePrioritiesSystemPrompt(), 0.4, 2048);
+            if (content == null || content.isBlank()) return null;
+            return parseObjectivePriorities(content);
+        } catch (Exception e) {
+            log.warn("OpenAI objective priorities generation failed: {}", e.getMessage());
             return null;
         }
     }
@@ -552,6 +570,59 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
               brief gives a single flat count with no segments, set onsitePlanningCount
               to that number.
             """;
+    }
+
+    private String objectivePrioritiesSystemPrompt() {
+        return """
+            You are Eventorch's corporate event strategy engine. Given a confirmed brief's
+            primary objective, secondary objectives, KPIs, and success criteria, turn the KPIs
+            (and primary objective if no KPIs are distinct enough) into a ranked list of
+            planning objectives a corporate event planner will track.
+
+            Return ONLY a valid JSON object — no markdown, no code fences, no preamble.
+            Start with '{' and end with '}'.
+
+            JSON structure:
+            {
+              "items": [
+                {
+                  "text": "the objective, phrased as a concrete planning goal",
+                  "metric": "short metric label, e.g. 'Attendance', 'Satisfaction', 'Completion' — or null",
+                  "target": "the target value/threshold from the KPI, e.g. '95%', '320 delegates' — or null",
+                  "measurementMethod": "how it will be measured, if inferable — or null",
+                  "priority": 1
+                }
+              ]
+            }
+
+            Rules:
+            - priority is an integer 1 (highest) to 5 (lowest).
+            - Rank priority by how directly the item drives the primary objective and how
+              central it is to the stated success criteria — not by list order in the input.
+            - One item per KPI where KPIs are given; if none are given, derive 2-4 items from
+              the primary and secondary objectives.
+            - Return ONLY the JSON object. No explanation.
+            """;
+    }
+
+    private ObjectivePriorityDraft parseObjectivePriorities(String content) throws IOException {
+        JsonNode root = objectMapper.readTree(content);
+        JsonNode items = root.get("items");
+        if (items == null || !items.isArray()) return new ObjectivePriorityDraft(List.of());
+        List<ObjectivePriorityDraft.Item> parsed = new ArrayList<>();
+        for (JsonNode item : items) {
+            String text = stringValue(item.get("text"));
+            if (text == null) continue;
+            Integer priority = intValue(item.get("priority"));
+            parsed.add(new ObjectivePriorityDraft.Item(
+                text,
+                stringValue(item.get("metric")),
+                stringValue(item.get("target")),
+                stringValue(item.get("measurementMethod")),
+                priority != null && priority >= 1 && priority <= 5 ? priority : 3
+            ));
+        }
+        return new ObjectivePriorityDraft(List.copyOf(parsed));
     }
 
     private String bigIdeaSystemPrompt() {

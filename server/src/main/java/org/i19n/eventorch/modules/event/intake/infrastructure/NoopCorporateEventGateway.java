@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.infrastructure;
 
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -49,6 +50,11 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
 
     @Override
     public BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt) {
+        return null;
+    }
+
+    @Override
+    public ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt) {
         return null;
     }
 

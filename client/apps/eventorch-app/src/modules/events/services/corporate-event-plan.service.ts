@@ -12,6 +12,7 @@ import type {
   DependencyEdgeItem,
   EventBigIdea,
   ObjectiveDto,
+  ObjectivesDraftDto,
   OpenItemServiceConversionResult,
   PlanImpactPreviewResponse,
   PlanningIssue,
@@ -668,6 +669,29 @@ export class CorporateEventPlanService {
       objectives,
     );
     return unwrap(response?.data, "Unable to save objectives.");
+  }
+
+  async getObjectivesDraft(planId: string): Promise<ObjectivesDraftDto | null> {
+    const response = await this.http.get<ApiResponse<ObjectivesDraftDto>>(
+      `/api/v1/planning/plans/${planId}/objectives/draft`,
+    );
+    if (response?.status === 404) return null;
+    return unwrap(response?.data, "Unable to load the objectives draft.");
+  }
+
+  async applyObjectivesDraft(planId: string): Promise<ObjectiveDto[]> {
+    const response = await this.http.post<ApiResponse<ObjectiveDto[]>>(
+      `/api/v1/planning/plans/${planId}/objectives/draft/apply`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to apply the objectives draft.");
+  }
+
+  async dismissObjectivesDraft(planId: string): Promise<void> {
+    await this.http.post<ApiResponse<void>>(
+      `/api/v1/planning/plans/${planId}/objectives/draft/dismiss`,
+      {},
+    );
   }
 
   async getAudience(planId: string): Promise<AudienceDto> {

@@ -971,6 +971,36 @@ export function useSaveObjectivesMutation(planId: string, eventId?: string) {
   );
 }
 
+export function useObjectivesDraft(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.detail(`${planId ?? "none"}-objectives-draft`),
+    (service) => service.getObjectivesDraft(planId!),
+    { enabled: !!planId, staleTime: 30_000 },
+  );
+}
+
+export function useApplyObjectivesDraftMutation(planId: string, eventId?: string) {
+  return useServiceMutation((service) => service.applyObjectivesDraft(planId), {
+    invalidateQueries: () =>
+      [
+        queryKeyRegistry.corporate.detail(`${planId}-objectives`),
+        queryKeyRegistry.corporate.detail(`${planId}-objectives-draft`),
+        eventId
+          ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+          : null,
+        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+      ].filter((q) => q != null),
+  });
+}
+
+export function useDismissObjectivesDraftMutation(planId: string) {
+  return useServiceMutation((service) => service.dismissObjectivesDraft(planId), {
+    invalidateQueries: () => [
+      queryKeyRegistry.corporate.detail(`${planId}-objectives-draft`),
+    ],
+  });
+}
+
 export function useEscalatePlanningIssueMutation(eventId?: string) {
   const queryClient = useQueryClient();
   return useServiceMutation(

@@ -13,6 +13,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
@@ -32,6 +33,9 @@ class BriefUnderstandingServiceTest {
 
     @Mock
     private BriefUnderstandingVersionRepository versionRepository;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private BriefUnderstandingService service;

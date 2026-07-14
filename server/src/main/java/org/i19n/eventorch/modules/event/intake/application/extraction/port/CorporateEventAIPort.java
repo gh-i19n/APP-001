@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.application.extraction.port;
 
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
@@ -22,6 +23,8 @@ public interface CorporateEventAIPort {
     BigIdea generateBigIdea(BigIdeaPrompt prompt);
 
     BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt);
+
+    ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt);
 
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 
@@ -62,5 +65,12 @@ public interface CorporateEventAIPort {
         BigIdeaPrompt context,
         String currentBigIdeaJson,
         String plannerInstructions
+    ) {}
+
+    record ObjectivePrioritiesPrompt(
+        String primaryObjective,
+        List<String> secondaryObjectives,
+        List<String> kpis,
+        String successCriteria
     ) {}
 }

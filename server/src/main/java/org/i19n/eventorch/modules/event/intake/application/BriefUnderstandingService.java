@@ -6,11 +6,13 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingVersionPort;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
+import org.i19n.eventorch.modules.event.intake.domain.event.UnderstandingConfirmedEvent;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -37,6 +39,7 @@ public class BriefUnderstandingService {
     private final BriefUnderstandingVersionPort versionRepository;
     private final BriefUnderstandingAnswerMergeService answerMergeService;
     private final AudienceDerivationCalculator audienceDerivationCalculator;
+    private final ApplicationEventPublisher events;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -174,7 +177,9 @@ public class BriefUnderstandingService {
         understanding.setConfirmedBy(userId);
         understanding.setConfirmedAt(confirmedAt);
 
-        return response(understandingRepository.saveUnderstanding(understanding));
+        BriefUnderstandingResponse result = response(understandingRepository.saveUnderstanding(understanding));
+        events.publishEvent(new UnderstandingConfirmedEvent(planId));
+        return result;
     }
 
     @Transactional

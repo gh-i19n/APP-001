@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { BigIdeaSection } from "../planning/big-idea-section";
 import { ObjectivesEditor } from "../dashboards/objectives-editor";
+import { ObjectivesDraftBanner } from "../dashboards/objectives-draft-banner";
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
 
 export function BigIdeaView() {
@@ -27,9 +28,16 @@ export function BigIdeaView() {
           concept.
         </p>
         {planId ? (
-          <div className="mt-8 rounded-xl border border-rule bg-paper p-4">
-            <ObjectivesEditor planId={planId} eventId={eventId} />
-          </div>
+          <>
+            <ObjectivesDraftBanner
+              className="mt-8"
+              eventId={eventId}
+              planId={planId}
+            />
+            <div className="mt-8 rounded-xl border border-rule bg-paper p-4">
+              <ObjectivesEditor planId={planId} eventId={eventId} />
+            </div>
+          </>
         ) : null}
         <div className="mt-8">
           <BigIdeaSection />
