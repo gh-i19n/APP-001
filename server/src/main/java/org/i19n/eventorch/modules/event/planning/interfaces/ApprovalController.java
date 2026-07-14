@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
+import org.i19n.eventorch.modules.event.planning.application.ConceptApprovalSnapshotService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
@@ -28,6 +29,7 @@ public class ApprovalController {
 
     private final ApprovalService approvalService;
     private final EventIdResolver eventIdResolver;
+    private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
@@ -36,6 +38,20 @@ public class ApprovalController {
         List<ApprovalResponse> items = approvalService.listByEvent(resolvedId)
             .stream().map(this::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(items));
+    }
+
+    /**
+     * Lets the planner preview exactly what the client will see before
+     * sending an EVENT_PLAN approval request — the same data
+     * {@link ApprovalService#send} authoritatively attaches to the approval.
+     */
+    @GetMapping("/concept-summary")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<ConceptApprovalSnapshotService.ConceptApprovalSnapshot>> conceptSummary(
+        @PathVariable String eventId
+    ) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        return ResponseEntity.ok(ApiResponse.success(conceptApprovalSnapshotService.buildSnapshot(resolvedId)));
     }
 
     @PostMapping
@@ -113,7 +129,7 @@ public class ApprovalController {
             a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(), a.getRecipientContactId(),
             a.getRecipientName(), a.getRecipientEmail(), a.getDueDate(),
             a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
-            a.getDecision(), a.getDecisionComment(),
+            a.getDecision(), a.getDecisionComment(), a.getSnapshotJson(),
             a.getCreatedAt(), a.getUpdatedAt()
         );
     }

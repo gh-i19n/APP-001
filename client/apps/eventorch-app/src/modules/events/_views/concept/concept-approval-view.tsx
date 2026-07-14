@@ -11,7 +11,7 @@ export function ConceptApprovalView() {
 
   return (
     <StageGateView
-      description="The Concept gate: the client approves the defined, understood event concept before coordination begins."
+      description="Your client reviews and approves the event concept here before you move into coordination."
       gateOwner="Client"
       gatePanel={
         eventId ? (

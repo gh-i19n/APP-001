@@ -2,6 +2,7 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   ApprovalResponse,
+  ConceptApprovalSnapshot,
   CreateApprovalPayload,
   SendApprovalPayload,
   UpdateApprovalPayload,
@@ -72,5 +73,12 @@ export class ApprovalService {
       {},
     );
     return unwrap(response?.data, "Unable to withdraw approval.");
+  }
+
+  async getConceptSummary(eventId: string): Promise<ConceptApprovalSnapshot> {
+    const response = await this.http.get<ApiResponse<ConceptApprovalSnapshot>>(
+      `/api/v1/planning/events/${eventId}/approvals/concept-summary`,
+    );
+    return unwrap(response?.data, "Unable to load the concept summary.");
   }
 }

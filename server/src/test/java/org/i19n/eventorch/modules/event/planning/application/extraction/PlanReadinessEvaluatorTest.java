@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
@@ -23,7 +25,9 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboar
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -149,7 +153,8 @@ class PlanReadinessEvaluatorTest {
                 "BIG_IDEA_APPROVED",
                 "EVENT_BASELINE_DEFINED",
                 "OBJECTIVES_DEFINED",
-                "SCOPE_DEFINED"
+                "SCOPE_DEFINED",
+                "EVENT_PLAN_APPROVED"
             );
 
         PlanningDashboardSnapshotResponse.ReadinessGroup serviceScope = readiness.groups().stream()
@@ -472,7 +477,7 @@ class PlanReadinessEvaluatorTest {
         assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.READY_WITH_GAPS);
         assertThat(readiness.blockerCount()).isZero();
         assertThat(readiness.warningCount()).isEqualTo(1);
-        assertThat(readiness.coveragePercent()).isEqualTo(95);
+        assertThat(readiness.coveragePercent()).isEqualTo(96);
     }
 
     @Test
@@ -551,6 +556,9 @@ class PlanReadinessEvaluatorTest {
             workstreams = List.of(workstream);
         }
 
+        List<Approval> allApprovals = new ArrayList<>(approvals);
+        allApprovals.add(approvedEventPlanApproval());
+
         return new PlanReadinessEvaluator.PlanReadinessContext(
             plan,
             event,
@@ -566,7 +574,7 @@ class PlanReadinessEvaluatorTest {
             issues,
             tasks,
             deliverables,
-            approvals,
+            allApprovals,
             List.of(budgetLine),
             dependencies,
             risks,
@@ -574,6 +582,16 @@ class PlanReadinessEvaluatorTest {
             graphIssues,
             planProgressPercent
         );
+    }
+
+    /** A client-approved EVENT_PLAN approval — readyContext() is "fully ready" including the client gate. */
+    private Approval approvedEventPlanApproval() {
+        Approval approval = new Approval();
+        approval.setId(UUID.randomUUID());
+        approval.setSubjectType(ApprovalSubjectType.EVENT_PLAN);
+        approval.setStatus(ApprovalStatus.APPROVED);
+        approval.setCreatedAt(Instant.now());
+        return approval;
     }
 
     private CorporateEventPlan plan(UUID planId, UUID eventId) {

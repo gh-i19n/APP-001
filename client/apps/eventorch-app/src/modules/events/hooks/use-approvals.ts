@@ -20,6 +20,14 @@ export function useApprovals(eventId?: string) {
   );
 }
 
+export function useConceptApprovalSummary(eventId?: string) {
+  return useServiceQuery(
+    [...queryKeyRegistry.planning.approvals(eventId ?? "none"), "concept-summary"],
+    (service) => service.getConceptSummary(eventId!),
+    { enabled: Boolean(eventId) },
+  );
+}
+
 export function useWithdrawApprovalMutation(eventId?: string) {
   return useServiceMutation(
     (service, approvalId: string) => service.withdraw(eventId!, approvalId),

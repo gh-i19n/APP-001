@@ -33,6 +33,7 @@ export interface ApprovalResponse {
   readonly decidedAt: string | null;
   readonly decision: string | null;
   readonly decisionComment: string | null;
+  readonly snapshotJson: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -56,4 +57,26 @@ export interface UpdateApprovalPayload {
 
 export interface SendApprovalPayload {
   readonly snapshotJson?: string | null;
+}
+
+export interface ConceptApprovalObjective {
+  readonly text: string;
+  readonly target: string | null;
+  readonly priority: number;
+}
+
+export interface ConceptApprovalSnapshot {
+  readonly eventName: string | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly venueName: string | null;
+  readonly attendeeCount: number | null;
+  readonly bigIdeaTheme: string | null;
+  readonly bigIdeaTagline: string | null;
+  readonly bigIdeaKeyMessage: string | null;
+  readonly businessObjective: string | null;
+  readonly objectives: readonly ConceptApprovalObjective[];
+  readonly scopeInclusions: readonly string[];
+  readonly scopeExclusions: readonly string[];
+  readonly scopeDeliverables: readonly string[];
 }

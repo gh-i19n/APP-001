@@ -10,6 +10,13 @@ interface ClientGovernanceDialogProperties {
   readonly open: boolean;
   readonly contactName: string;
   readonly sending: boolean;
+  /**
+   * When set, the request title is fixed (rendered as static text) instead
+   * of a free-text field — used for standardized request types like
+   * concept approval, where the title is always the same and shouldn't be
+   * typed out by the planner each time.
+   */
+  readonly fixedTitle?: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (values: {
     readonly title: string;
@@ -22,6 +29,7 @@ export function ClientGovernanceDialog({
   open,
   contactName,
   sending,
+  fixedTitle,
   onOpenChange,
   onSubmit,
 }: ClientGovernanceDialogProperties) {
@@ -37,6 +45,8 @@ export function ClientGovernanceDialog({
     }
   }, [open]);
 
+  const effectiveTitle = fixedTitle ?? title.trim();
+
   return (
     <AppDialog
       open={open}
@@ -48,10 +58,10 @@ export function ClientGovernanceDialog({
             Cancel
           </Button>
           <Button
-            disabled={sending || !title.trim()}
+            disabled={sending || !effectiveTitle}
             onClick={() =>
               onSubmit({
-                title: title.trim(),
+                title: effectiveTitle,
                 description: description.trim(),
                 dueDate: dueDate || null,
               })
@@ -70,12 +80,18 @@ export function ClientGovernanceDialog({
           >
             Request title
           </label>
-          <Input
-            id="governance-title"
-            placeholder="e.g. Approve event budget direction"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
+          {fixedTitle ? (
+            <p className="m-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink">
+              {fixedTitle}
+            </p>
+          ) : (
+            <Input
+              id="governance-title"
+              placeholder="e.g. Approve event budget direction"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          )}
         </div>
         <div className="space-y-1.5">
           <label

@@ -25,6 +25,7 @@ public record ApprovalResponse(
     Instant decidedAt,
     String decision,
     String decisionComment,
+    String snapshotJson,
     Instant createdAt,
     Instant updatedAt
 ) {}

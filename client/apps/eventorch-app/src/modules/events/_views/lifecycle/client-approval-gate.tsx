@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import {
@@ -21,12 +22,14 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useAuthStore } from "@/modules/auth";
 import {
   useApprovals,
+  useConceptApprovalSummary,
   useCreateApprovalMutation,
   useSendApprovalMutation,
   useWithdrawApprovalMutation,
 } from "../../hooks/use-approvals";
 import { useEventClientContacts } from "../../services/event-client-contact.service";
 import { ClientGovernanceDialog } from "../dashboards/client-governance-dialog";
+import { ConceptSummaryPreview } from "./concept-summary-preview";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
 
 interface ClientApprovalGateProperties {
@@ -65,8 +68,12 @@ export function ClientApprovalGate({
   const createApproval = useCreateApprovalMutation(eventId);
   const sendApproval = useSendApprovalMutation(eventId);
   const withdrawApproval = useWithdrawApprovalMutation(eventId);
+  const summaryQuery = useConceptApprovalSummary(
+    subjectType === "EVENT_PLAN" ? eventId : undefined,
+  );
 
   const [governanceOpen, setGovernanceOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(
     null,
   );
@@ -148,6 +155,15 @@ export function ClientApprovalGate({
                 >
                   Request client approval
                 </Button>
+                {subjectType === "EVENT_PLAN" ? (
+                  <Button
+                    onClick={() => setPreviewOpen(true)}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    Preview summary
+                  </Button>
+                ) : null}
               </>
             ) : (
               <p className="m-0 text-xs text-ink-5">
@@ -184,17 +200,18 @@ export function ClientApprovalGate({
 
       {selectedContact ? (
         <ClientGovernanceDialog
-          open={governanceOpen}
           contactName={selectedContact.name}
-          sending={createApproval.isPending || sendApproval.isPending}
+          fixedTitle={requestTitle}
           onOpenChange={setGovernanceOpen}
+          open={governanceOpen}
+          sending={createApproval.isPending || sendApproval.isPending}
           onSubmit={(values) => {
             if (!user?.id) return;
             createApproval.mutate(
               {
                 subjectType,
                 subjectId: null,
-                title: values.title || requestTitle,
+                title: values.title,
                 description: values.description || null,
                 requestedBy: user.id,
                 recipientContactId: selectedContact.id,
@@ -213,6 +230,24 @@ export function ClientApprovalGate({
             );
           }}
         />
+      ) : null}
+
+      {subjectType === "EVENT_PLAN" ? (
+        <AppDialog
+          onOpenChange={setPreviewOpen}
+          open={previewOpen}
+          title="Concept summary preview"
+        >
+          {summaryQuery.isLoading ? (
+            <p className="m-0 text-sm text-ink-4">Loading…</p>
+          ) : summaryQuery.data ? (
+            <ConceptSummaryPreview snapshot={summaryQuery.data} />
+          ) : (
+            <p className="m-0 text-sm text-ink-4">
+              Unable to load the concept summary.
+            </p>
+          )}
+        </AppDialog>
       ) : null}
     </Card>
   );
