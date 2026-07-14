@@ -60,10 +60,15 @@ export class CorporateEventPlanService {
     eventId: string,
     rawText: string,
     source: "PASTED" | "UPLOADED" = "PASTED",
+    file?: File,
   ): Promise<BriefIngestionResponse> {
+    const form = new FormData();
+    form.append("rawText", rawText);
+    form.append("source", source);
+    if (file) form.append("file", file);
     const response = await this.http.post<ApiResponse<BriefIngestionResponse>>(
       `/api/v1/events/${eventId}/briefs`,
-      { rawText, source },
+      form,
     );
     return unwrap(response?.data, "Unable to submit brief.");
   }

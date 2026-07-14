@@ -1,6 +1,5 @@
 package org.i19n.eventorch.modules.event.intake.interfaces;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
@@ -9,7 +8,6 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefDocumentResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefFileExtractionResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefIngestionResponse;
-import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefSubmitRequest;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +15,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 
 @RestController
@@ -31,20 +31,41 @@ public class BriefController {
     @PostMapping("/api/v1/events/{eventId}/briefs")
     public ResponseEntity<ApiResponse<BriefIngestionResponse>> submitBrief(
         @PathVariable String eventId,
-        @Valid @RequestBody BriefSubmitRequest request
+        @RequestParam("rawText") String rawText,
+        @RequestParam(value = "source", defaultValue = "PASTED") String source,
+        @RequestParam(value = "file", required = false) MultipartFile file
     ) {
+        if (rawText == null || rawText.isBlank()) {
+            throw new IllegalArgumentException("Brief text is required");
+        }
         Event event = eventService.findEventByIdOrSlug(eventId);
+        BriefIngestionService.UploadedFile uploadedFile = file == null || file.isEmpty()
+            ? null
+            : toUploadedFile(file);
         BriefIngestionService.BriefIngestionResult result = ingestionService.ingest(
             event.getId(), tenantContext.getOrganizationId(), tenantContext.getUserId(),
-            request.rawText(), request.source());
+            rawText, source, uploadedFile);
         return ResponseEntity.ok(ApiResponse.success(
             new BriefIngestionResponse(
                 result.planId(),
                 result.documentId(),
+                result.fileDocumentId(),
                 result.versionNumber(),
                 result.eventName(),
                 result.eventSlug()
             )));
+    }
+
+    private BriefIngestionService.UploadedFile toUploadedFile(MultipartFile file) {
+        try {
+            String contentType = file.getContentType() != null
+                ? file.getContentType()
+                : "application/octet-stream";
+            return new BriefIngestionService.UploadedFile(
+                file.getOriginalFilename(), contentType, file.getBytes());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read uploaded file", e);
+        }
     }
 
     @GetMapping("/api/v1/events/{eventId}/briefs")

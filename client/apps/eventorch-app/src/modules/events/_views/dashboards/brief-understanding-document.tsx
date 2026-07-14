@@ -1,266 +1,266 @@
-"use client";
+'use client'
 
-import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
+import { AiGeneratedMarker } from '@eventorch/ui/components/ai-generated-marker'
 import {
   DocumentOutline,
   type DocumentOutlineItem,
   type DocumentOutlineTone,
-} from "@eventorch/ui/components/document-outline";
-import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
-import { MultiSelect } from "@eventorch/ui/lib/inputs/multi-select";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { FormProvider, useForm } from "react-hook-form";
-import Link from "next/link";
-import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+} from '@eventorch/ui/components/document-outline'
+import { Badge } from '@eventorch/ui/components/badge'
+import { Button } from '@eventorch/ui/components/button'
+import { MultiSelect } from '@eventorch/ui/lib/inputs/multi-select'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { FormProvider, useForm } from 'react-hook-form'
+import Link from 'next/link'
+import { useState } from 'react'
+import { getApiErrorMessage } from '@/lib/tools/api-error-message'
 import type {
   BriefUnderstanding,
   ClientContact,
   CorporateEventNormalization,
-} from "../../types/corporate-planning";
+} from '../../types/corporate-planning'
 import {
   useBriefUnderstandingReviewStatus,
   useCreateBriefUnderstandingReviewLinkMutation,
-} from "../../hooks/use-corporate-plan";
-import { useConfirmUnderstandingChapterMutation } from "../../hooks/use-corporate-plan";
+} from '../../hooks/use-corporate-plan'
+import { useConfirmUnderstandingChapterMutation } from '../../hooks/use-corporate-plan'
 import {
   contradictionSummary,
   type ContradictionEntry,
-} from "./brief-understanding-contradiction";
-import { ContradictionList } from "./conflict-decision-cards";
+} from './brief-understanding-contradiction'
+import { ContradictionList } from './conflict-decision-cards'
 import {
   ProvenanceChips,
   type ProvenanceBySection,
-} from "./brief-understanding-provenance";
-import { UnderstandingFieldList } from "./understanding-field-list";
+} from './brief-understanding-provenance'
+import { UnderstandingFieldList } from './understanding-field-list'
 import {
   EventIdentityEditor,
   UobObjectivesEditor,
   UobAudienceEditor,
   BudgetEditor,
   UobScopeEditor,
-} from "./uob-section-editors";
-import { AudienceUnderstandingView } from "./audience-understanding-view";
+} from './uob-section-editors'
+import { AudienceUnderstandingView } from './audience-understanding-view'
 
 interface BriefUnderstandingDocumentProperties {
-  readonly understanding: BriefUnderstanding;
-  readonly planId?: string;
-  readonly clientContacts?: readonly ClientContact[];
-  readonly publicReview?: boolean;
-  readonly clarificationQuestionsContent?: React.ReactNode;
+  readonly understanding: BriefUnderstanding
+  readonly planId?: string
+  readonly clientContacts?: readonly ClientContact[]
+  readonly publicReview?: boolean
+  readonly clarificationQuestionsContent?: React.ReactNode
   /**
    * Per-section provenance chips (planner view only). The shared component
    * stays portal-safe: the client portal never passes this and no metadata
    * is fetched there.
    */
-  readonly provenance?: ProvenanceBySection;
+  readonly provenance?: ProvenanceBySection
 }
 
 interface UnderstandingSection {
-  readonly key: keyof CorporateEventNormalization;
-  readonly title: string;
-  readonly wide?: boolean;
+  readonly key: keyof CorporateEventNormalization
+  readonly title: string
+  readonly wide?: boolean
 }
 
 interface UnderstandingChapter {
-  readonly id: string;
-  readonly title: string;
-  readonly sections: readonly UnderstandingSection[];
-  readonly singleColumn?: boolean;
+  readonly id: string
+  readonly title: string
+  readonly sections: readonly UnderstandingSection[]
+  readonly singleColumn?: boolean
 }
 
 const chapters: readonly UnderstandingChapter[] = [
   {
-    id: "uob-identity",
-    title: "What the event is and why it exists",
+    id: 'uob-identity',
+    title: 'What the event is and why it exists',
     singleColumn: true,
     sections: [
-      { key: "eventIdentity", title: "Executive summary" },
-      { key: "objectives", title: "Purpose, objectives and success" },
+      { key: 'eventIdentity', title: 'Executive summary' },
+      { key: 'objectives', title: 'Purpose, objectives and success' },
     ],
   },
   {
-    id: "uob-audience",
-    title: "Who it is for and what they should experience",
+    id: 'uob-audience',
+    title: 'Who it is for and what they should experience',
     sections: [
-      { key: "audience", title: "Audience and desired response", wide: true },
-      { key: "stakeholders", title: "Stakeholders and decision makers" },
+      { key: 'audience', title: 'Audience and desired response', wide: true },
+      { key: 'stakeholders', title: 'Stakeholders and decision makers' },
       {
-        key: "brandingAndSignage",
-        title: "Experience, brand and creative requirements",
+        key: 'brandingAndSignage',
+        title: 'Experience, brand and creative requirements',
       },
     ],
   },
   {
-    id: "uob-requirements",
-    title: "What appears to be required",
+    id: 'uob-requirements',
+    title: 'What appears to be required',
     sections: [
-      { key: "programme", title: "Format, content and programme" },
-      { key: "scope", title: "Scope: what's in and out" },
-      { key: "venueAndSpaces", title: "Venue and environment" },
+      { key: 'programme', title: 'Format, content and programme' },
+      { key: 'scope', title: "Scope: what's in and out" },
+      { key: 'venueAndSpaces', title: 'Venue and environment' },
       {
-        key: "avProductionAndTechnology",
-        title: "Production and technology",
+        key: 'avProductionAndTechnology',
+        title: 'Production and technology',
       },
-      { key: "communications", title: "Communications" },
-      { key: "registration", title: "Registration" },
-      { key: "services", title: "Services and delivery scope" },
+      { key: 'communications', title: 'Communications' },
+      { key: 'registration', title: 'Registration' },
+      { key: 'services', title: 'Services and delivery scope' },
     ],
   },
   {
-    id: "uob-constraints",
-    title: "What limits, risks or affects delivery",
+    id: 'uob-constraints',
+    title: 'What limits, risks or affects delivery',
     sections: [
-      { key: "budget", title: "Budget understanding" },
+      { key: 'budget', title: 'Budget understanding' },
       {
-        key: "complianceAndGovernance",
-        title: "Governance and compliance",
+        key: 'complianceAndGovernance',
+        title: 'Governance and compliance',
       },
       {
-        key: "accessibilityAndInclusion",
-        title: "Accessibility and inclusion",
+        key: 'accessibilityAndInclusion',
+        title: 'Accessibility and inclusion',
       },
-      { key: "catering", title: "Hospitality and catering" },
-      { key: "accommodation", title: "Accommodation" },
+      { key: 'catering', title: 'Hospitality and catering' },
+      { key: 'accommodation', title: 'Accommodation' },
       {
-        key: "transportAndLogistics",
-        title: "Transport and logistics",
+        key: 'transportAndLogistics',
+        title: 'Transport and logistics',
       },
-      { key: "sustainability", title: "Sustainability" },
+      { key: 'sustainability', title: 'Sustainability' },
     ],
   },
   {
-    id: "uob-confirmation",
-    title: "What still requires confirmation",
+    id: 'uob-confirmation',
+    title: 'What still requires confirmation',
     singleColumn: true,
     sections: [
-      { key: "assumptions", title: "Assumptions" },
-      { key: "contradictions", title: "Contradictions" },
+      { key: 'assumptions', title: 'Assumptions' },
+      { key: 'contradictions', title: 'Contradictions' },
     ],
   },
-];
+]
 
 /** Canonical event fields mapped to the understanding section they dispute. */
 const EVENT_FIELD_TO_SECTION: Record<string, string> = {
-  name: "eventIdentity",
-  timezone: "eventIdentity",
-  corporateClient: "eventIdentity",
-  startDate: "eventIdentity",
-  endDate: "eventIdentity",
-  description: "objectives",
-  attendeeCount: "audience",
-  planningBudget: "budget",
-  planningCurrency: "budget",
-  venueName: "venueAndSpaces",
-  venueAddress: "venueAndSpaces",
-};
+  name: 'eventIdentity',
+  timezone: 'eventIdentity',
+  corporateClient: 'eventIdentity',
+  startDate: 'eventIdentity',
+  endDate: 'eventIdentity',
+  description: 'objectives',
+  attendeeCount: 'audience',
+  planningBudget: 'budget',
+  planningCurrency: 'budget',
+  venueName: 'venueAndSpaces',
+  venueAddress: 'venueAndSpaces',
+}
 
 const SECTION_KEYS = new Set<string>(
   chapters.flatMap((chapter) => chapter.sections.map((section) => section.key)),
-);
+)
 
 function contradictionSectionKey(entry: ContradictionEntry): string | null {
   for (const field of [entry.field1, entry.field2]) {
-    if (!field) continue;
-    if (field.includes(".")) {
-      const prefix = field.slice(0, field.indexOf("."));
-      if (SECTION_KEYS.has(prefix)) return prefix;
+    if (!field) continue
+    if (field.includes('.')) {
+      const prefix = field.slice(0, field.indexOf('.'))
+      if (SECTION_KEYS.has(prefix)) return prefix
     }
-    const mapped = EVENT_FIELD_TO_SECTION[field];
-    if (mapped) return mapped;
+    const mapped = EVENT_FIELD_TO_SECTION[field]
+    if (mapped) return mapped
   }
-  return null;
+  return null
 }
 
 function groupContradictionsBySection(
   contradictions: readonly ContradictionEntry[],
 ): ReadonlyMap<string, readonly ContradictionEntry[]> {
-  const grouped = new Map<string, ContradictionEntry[]>();
+  const grouped = new Map<string, ContradictionEntry[]>()
   for (const entry of contradictions) {
-    const sectionKey = contradictionSectionKey(entry);
-    if (!sectionKey) continue;
-    const bucket = grouped.get(sectionKey) ?? [];
-    bucket.push(entry);
-    grouped.set(sectionKey, bucket);
+    const sectionKey = contradictionSectionKey(entry)
+    if (!sectionKey) continue
+    const bucket = grouped.get(sectionKey) ?? []
+    bucket.push(entry)
+    grouped.set(sectionKey, bucket)
   }
-  return grouped;
+  return grouped
 }
 
 function InlineContradictionChips({
   entries,
 }: {
-  readonly entries: readonly ContradictionEntry[];
+  readonly entries: readonly ContradictionEntry[]
 }) {
   return (
-    <div className="mb-4 space-y-2">
+    <div className='mb-4 space-y-2'>
       {entries.map((entry, index) => (
         <a
-          className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-2 transition-colors hover:border-warn/60"
-          href="#uob-confirmation"
+          className='flex items-start gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-2 transition-colors hover:border-warn/60'
+          href='#uob-confirmation'
           key={index}
         >
           <Icon
-            className="mt-0.5 shrink-0 text-warn"
-            name="AlertTriangle"
+            className='mt-0.5 shrink-0 text-warn'
+            name='AlertTriangle'
             size={13}
           />
-          <span className="min-w-0 text-xs leading-relaxed text-ink">
+          <span className='min-w-0 text-xs leading-relaxed text-ink'>
             {contradictionSummary(entry)}
           </span>
         </a>
       ))}
     </div>
-  );
+  )
 }
 
 function sectionValue(
   content: CorporateEventNormalization,
   key: keyof CorporateEventNormalization,
 ): Record<string, unknown> {
-  const value = content[key];
-  if (Array.isArray(value)) return { items: value };
-  if (typeof value === "object" && value !== null) {
-    return value as Record<string, unknown>;
+  const value = content[key]
+  if (Array.isArray(value)) return { items: value }
+  if (typeof value === 'object' && value !== null) {
+    return value as Record<string, unknown>
   }
-  return value === null || value === undefined ? {} : { value };
+  return value === null || value === undefined ? {} : { value }
 }
 
 const EDITABLE_SECTIONS = new Set([
-  "eventIdentity",
-  "objectives",
-  "audience",
-  "budget",
-  "scope",
-]);
+  'eventIdentity',
+  'objectives',
+  'audience',
+  'budget',
+  'scope',
+])
 
 function SectionEditor({
   sectionKey,
   planId,
   content,
 }: {
-  readonly sectionKey: keyof CorporateEventNormalization;
-  readonly planId: string;
-  readonly content: CorporateEventNormalization;
+  readonly sectionKey: keyof CorporateEventNormalization
+  readonly planId: string
+  readonly content: CorporateEventNormalization
 }) {
-  if (sectionKey === "eventIdentity") {
+  if (sectionKey === 'eventIdentity') {
     return (
       <EventIdentityEditor content={content.eventIdentity} planId={planId} />
-    );
+    )
   }
-  if (sectionKey === "objectives") {
-    return <UobObjectivesEditor content={content.objectives} planId={planId} />;
+  if (sectionKey === 'objectives') {
+    return <UobObjectivesEditor content={content.objectives} planId={planId} />
   }
-  if (sectionKey === "audience") {
-    return <UobAudienceEditor content={content.audience} planId={planId} />;
+  if (sectionKey === 'audience') {
+    return <UobAudienceEditor content={content.audience} planId={planId} />
   }
-  if (sectionKey === "budget") {
-    return <BudgetEditor />;
+  if (sectionKey === 'budget') {
+    return <BudgetEditor />
   }
-  if (sectionKey === "scope") {
-    return <UobScopeEditor content={content.scope} planId={planId} />;
+  if (sectionKey === 'scope') {
+    return <UobScopeEditor content={content.scope} planId={planId} />
   }
-  return null;
+  return null
 }
 
 export function BriefUnderstandingDocument({
@@ -270,44 +270,44 @@ export function BriefUnderstandingDocument({
   clarificationQuestionsContent,
   provenance,
 }: BriefUnderstandingDocumentProperties) {
-  const confirmed = understanding.status === "CONFIRMED";
+  const confirmed = understanding.status === 'CONFIRMED'
   const statusLabel = {
-    DRAFT: "Draft",
-    UNDER_REVIEW: "Under review",
-    CHANGES_REQUESTED: "Changes requested",
-    CONFIRMED: "Confirmed",
-  }[understanding.status];
+    DRAFT: 'Draft',
+    UNDER_REVIEW: 'Under review',
+    CHANGES_REQUESTED: 'Changes requested',
+    CONFIRMED: 'Confirmed',
+  }[understanding.status]
 
   const contradictions = (understanding.content.contradictions ??
-    []) as readonly ContradictionEntry[];
-  const confirmedChapters = new Set(understanding.confirmedChapters ?? []);
+    []) as readonly ContradictionEntry[]
+  const confirmedChapters = new Set(understanding.confirmedChapters ?? [])
   const chapterMutation = useConfirmUnderstandingChapterMutation(
     planId,
     understanding.eventId,
-  );
-  const contradictionsBySection = groupContradictionsBySection(contradictions);
+  )
+  const contradictionsBySection = groupContradictionsBySection(contradictions)
   const reviewAssumptionCount = (
     understanding.content.assumptions ?? []
   ).filter(
     (assumption) =>
-      typeof assumption === "object" &&
+      typeof assumption === 'object' &&
       assumption !== null &&
       (assumption as { needsReview?: boolean }).needsReview === true,
-  ).length;
+  ).length
 
   const chapterTone = (chapter: UnderstandingChapter): DocumentOutlineTone => {
-    if (confirmedChapters.has(chapter.id)) return "ok";
-    if (chapter.id === "uob-confirmation") {
-      if (contradictions.length > 0) return "risk";
-      if (reviewAssumptionCount > 0) return "warn";
-      return "ok";
+    if (confirmedChapters.has(chapter.id)) return 'ok'
+    if (chapter.id === 'uob-confirmation') {
+      if (contradictions.length > 0) return 'risk'
+      if (reviewAssumptionCount > 0) return 'warn'
+      return 'ok'
     }
     return chapter.sections.some((section) =>
       contradictionsBySection.has(section.key),
     )
-      ? "warn"
-      : "default";
-  };
+      ? 'warn'
+      : 'default'
+  }
 
   const outlineItems: readonly DocumentOutlineItem[] = chapters.map(
     (chapter) => ({
@@ -315,7 +315,7 @@ export function BriefUnderstandingDocument({
       label: chapter.title,
       tone: chapterTone(chapter),
       count:
-        chapter.id === "uob-confirmation"
+        chapter.id === 'uob-confirmation'
           ? contradictions.length + reviewAssumptionCount
           : chapter.sections.reduce(
               (total, section) =>
@@ -323,85 +323,85 @@ export function BriefUnderstandingDocument({
               0,
             ),
     }),
-  );
+  )
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-rule pb-6 sm:flex-row sm:items-start sm:justify-between">
+    <section className='space-y-6'>
+      <div className='flex flex-col gap-4 border-b border-rule pb-6 sm:flex-row sm:items-start sm:justify-between'>
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <AiGeneratedMarker label="AI-augmented brief understanding" />
-            <Badge variant={confirmed ? "successOutline" : "warningOutline"}>
+          <div className='mb-3 flex flex-wrap items-center gap-2'>
+            <AiGeneratedMarker label='AI-augmented brief understanding' />
+            <Badge variant={confirmed ? 'successOutline' : 'warningOutline'}>
               {statusLabel}
             </Badge>
           </div>
-          <h2 className="m-0 font-serif text-3xl font-medium tracking-tight text-ink">
+          <h2 className='m-0 font-serif text-3xl font-medium tracking-tight text-ink'>
             Brief Understanding
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
+          <p className='mt-2 max-w-2xl text-sm leading-relaxed text-ink-4'>
             Review Eventorch&apos;s interpretation before creative development.
             Client confirmation creates an immutable version and unlocks Big
             Idea generation.
           </p>
           {contradictions.length > 0 || reviewAssumptionCount > 0 ? (
             <a
-              className="mt-3 inline-flex items-center gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-warn/60"
-              href="#uob-confirmation"
+              className='mt-3 inline-flex items-center gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-warn/60'
+              href='#uob-confirmation'
             >
-              <Icon className="text-warn" name="AlertTriangle" size={13} />
+              <Icon className='text-warn' name='AlertTriangle' size={13} />
               {[
                 contradictions.length > 0
-                  ? `${contradictions.length} contradiction${contradictions.length === 1 ? "" : "s"}`
+                  ? `${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}`
                   : null,
                 reviewAssumptionCount > 0
-                  ? `${reviewAssumptionCount} assumption${reviewAssumptionCount === 1 ? "" : "s"} to review`
+                  ? `${reviewAssumptionCount} assumption${reviewAssumptionCount === 1 ? '' : 's'} to review`
                   : null,
               ]
                 .filter(Boolean)
-                .join(" · ")}
-              <span className="text-ink-4">— review below</span>
+                .join(' · ')}
+              <span className='text-ink-4'>— review below</span>
             </a>
           ) : (
-            <p className="mt-3 inline-flex items-center gap-2 text-xs text-ink-4">
-              <Icon className="text-ok" name="CheckCircle2" size={13} />
+            <p className='mt-3 inline-flex items-center gap-2 text-xs text-ink-4'>
+              <Icon className='text-ok' name='CheckCircle2' size={13} />
               No contradictions or review assumptions outstanding.
             </p>
           )}
         </div>
         {!publicReview ? (
-          <p className="m-0 text-xs text-ink-4">
+          <p className='m-0 text-xs text-ink-4'>
             {confirmed
               ? `Confirmed version ${understanding.latestVersionNumber}`
               : confirmedChapters.size === chapters.length
-                ? "All chapters reviewed — send to the client for confirmation"
+                ? 'All chapters reviewed — send to the client for confirmation'
                 : `${confirmedChapters.size} of ${chapters.length} chapters reviewed`}
           </p>
         ) : null}
       </div>
 
-      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className='lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)]'>
         {/* The wrapper stretches to the full row height so the sticky
             outline has room to travel while the chapters scroll. */}
-        <div className="hidden lg:block">
+        <div className='hidden lg:block'>
           <DocumentOutline
-            className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto"
+            className='sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto'
             items={outlineItems}
           />
         </div>
 
-        <div className="min-w-0 space-y-12">
+        <div className='min-w-0 space-y-12'>
           {chapters.map((chapter, chapterIndex) => (
-            <section className="scroll-mt-24" id={chapter.id} key={chapter.id}>
-              <div className="mb-5 flex items-baseline gap-3 border-b border-rule pb-3">
-                <span className="font-mono text-sm text-ink-5">
+            <section className='scroll-mt-24' id={chapter.id} key={chapter.id}>
+              <div className='mb-5 flex items-baseline gap-3 border-b border-rule pb-3'>
+                <span className='font-mono text-sm text-ink-5'>
                   {chapterIndex + 1}
                 </span>
-                <h3 className="m-0 font-serif text-xl font-medium text-ink">
+                <h3 className='m-0 font-serif text-xl font-medium text-ink'>
                   {chapter.title}
                 </h3>
                 {!publicReview && planId ? (
                   <Button
-                    className="ml-auto shrink-0"
+                    className='ml-auto shrink-0'
                     disabled={chapterMutation.isPending}
                     onClick={() =>
                       chapterMutation.mutate({
@@ -409,41 +409,41 @@ export function BriefUnderstandingDocument({
                         confirm: !confirmedChapters.has(chapter.id),
                       })
                     }
-                    size="sm"
-                    type="button"
+                    size='sm'
+                    type='button'
                     variant={
-                      confirmedChapters.has(chapter.id) ? "ghost" : "outline"
+                      confirmedChapters.has(chapter.id) ? 'ghost' : 'outline'
                     }
                   >
                     {confirmedChapters.has(chapter.id) ? (
                       <>
                         <Icon
-                          className="mr-1.5 text-ok"
-                          name="Check"
+                          className='mr-1.5 text-ok'
+                          name='Check'
                           size={13}
                         />
                         Confirmed
                       </>
                     ) : (
-                      "Confirm chapter"
+                      'Confirm chapter'
                     )}
                   </Button>
                 ) : null}
               </div>
-              <div className="grid gap-6">
+              <div className='grid gap-6'>
                 {chapter.sections.map((section) => {
                   const inlineContradictions =
-                    section.key !== "contradictions"
+                    section.key !== 'contradictions'
                       ? (contradictionsBySection.get(section.key) ?? [])
-                      : [];
+                      : []
                   return (
                     <section
-                      className="rounded-lg border border-rule bg-eo-card p-4"
+                      className='rounded-lg border border-rule bg-eo-card p-4'
                       key={section.key}
                     >
-                      <div className="mb-4 flex items-center gap-2">
+                      <div className='mb-4 flex items-center gap-2'>
                         <AiGeneratedMarker iconOnly />
-                        <h4 className="m-0 text-lg font-medium text-ink">
+                        <h4 className='m-0 text-lg font-medium text-ink'>
                           {section.title}
                         </h4>
                       </div>
@@ -454,25 +454,25 @@ export function BriefUnderstandingDocument({
                         />
                       ) : null}
                       <div>
-                        {section.key === "contradictions" ? (
+                        {section.key === 'contradictions' ? (
                           <>
                             <ContradictionList
                               contradictions={contradictions}
                             />
                             {!publicReview && understanding.eventId ? (
-                              <p className="m-0 mt-4 text-sm text-ink-4">
-                                Contradictions are resolved in{" "}
+                              <p className='m-0 mt-4 text-sm text-ink-4'>
+                                Contradictions are resolved in{' '}
                                 <Link
-                                  className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                                  className='inline-flex items-center gap-1 font-medium text-accent hover:underline'
                                   href={`/events/${understanding.eventId}/concept/open-questions`}
                                 >
                                   Open Questions
-                                  <Icon name="ChevronRight" size={12} />
+                                  <Icon name='ChevronRight' size={12} />
                                 </Link>
                               </p>
                             ) : null}
                           </>
-                        ) : section.key === "audience" ? (
+                        ) : section.key === 'audience' ? (
                           <AudienceUnderstandingView
                             audience={understanding.content.audience}
                           />
@@ -488,7 +488,7 @@ export function BriefUnderstandingDocument({
                       {planId &&
                       !publicReview &&
                       EDITABLE_SECTIONS.has(section.key) ? (
-                        <div className="mt-4 border-t border-rule pt-4">
+                        <div className='mt-4 border-t border-rule pt-4'>
                           <SectionEditor
                             content={understanding.content}
                             planId={planId}
@@ -497,20 +497,20 @@ export function BriefUnderstandingDocument({
                         </div>
                       ) : null}
                     </section>
-                  );
+                  )
                 })}
               </div>
-              {chapter.id === "uob-confirmation" &&
+              {chapter.id === 'uob-confirmation' &&
               publicReview &&
               clarificationQuestionsContent ? (
-                <div className="pt-6">{clarificationQuestionsContent}</div>
+                <div className='pt-6'>{clarificationQuestionsContent}</div>
               ) : null}
             </section>
           ))}
         </div>
       </div>
     </section>
-  );
+  )
 }
 
 export function BriefUnderstandingReviewPanel({
@@ -520,86 +520,86 @@ export function BriefUnderstandingReviewPanel({
   latestVersionNumber,
   allChaptersConfirmed = true,
 }: {
-  readonly clientContacts: readonly ClientContact[];
-  readonly eventId?: string;
-  readonly planId: string;
-  readonly latestVersionNumber: number;
-  readonly allChaptersConfirmed?: boolean;
+  readonly clientContacts: readonly ClientContact[]
+  readonly eventId?: string
+  readonly planId: string
+  readonly latestVersionNumber: number
+  readonly allChaptersConfirmed?: boolean
 }) {
-  const reviewQuery = useBriefUnderstandingReviewStatus(planId);
-  const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId);
+  const reviewQuery = useBriefUnderstandingReviewStatus(planId)
+  const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId)
   const form = useForm<{ recipients: string[] }>({
     defaultValues: { recipients: [] },
-  });
-  const selectedEmails = form.watch("recipients");
-  const [error, setError] = useState<string | null>(null);
-  const recipients = reviewQuery.data?.recipients ?? [];
+  })
+  const selectedEmails = form.watch('recipients')
+  const [error, setError] = useState<string | null>(null)
+  const recipients = reviewQuery.data?.recipients ?? []
   const pending = recipients.filter(
-    (recipient) => recipient.status === "PENDING" && !recipient.expired,
-  );
+    (recipient) => recipient.status === 'PENDING' && !recipient.expired,
+  )
   const changes = recipients.filter(
-    (recipient) => recipient.status === "CHANGES_REQUESTED",
-  );
+    (recipient) => recipient.status === 'CHANGES_REQUESTED',
+  )
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
+    event.preventDefault()
+    setError(null)
     sendReview.mutate(selectedEmails, {
       onSuccess: () => form.reset({ recipients: [] }),
       onError: (mutationError) =>
         setError(
           getApiErrorMessage(
             mutationError,
-            "Unable to send the brief understanding for client review.",
+            'Unable to send the brief understanding for client review.',
           ),
         ),
-    });
+    })
   }
 
   if (pending.length > 0 && changes.length === 0) {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3">
+      <div className='flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3'>
         <Icon
-          className="mt-0.5 shrink-0 text-amber-600"
-          name="Clock"
+          className='mt-0.5 shrink-0 text-amber-600'
+          name='Clock'
           size={14}
         />
         <div>
-          <div className="text-xs font-medium text-ink">
+          <div className='text-xs font-medium text-ink'>
             Awaiting client confirmation
           </div>
-          <p className="m-0 mt-0.5 text-xs text-ink-3">
-            Sent to{" "}
+          <p className='m-0 mt-0.5 text-xs text-ink-3'>
+            Sent to{' '}
             {pending
               .map(
                 (recipient) =>
-                  recipient.clientName || recipient.clientEmail || "client",
+                  recipient.clientName || recipient.clientEmail || 'client',
               )
-              .join(", ")}
+              .join(', ')}
             .
           </p>
         </div>
       </div>
-    );
+    )
   }
 
   return (
-    <div className="space-y-3">
+    <div className='space-y-3'>
       {changes.length > 0 ? (
-        <div className="rounded-lg border border-orange-500/20 bg-orange-500/10 px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-orange-700">
-            <Icon name="AlertTriangle" size={14} />
+        <div className='rounded-lg border border-orange-500/20 bg-orange-500/10 px-4 py-3'>
+          <div className='flex items-center gap-2 text-xs font-medium text-orange-700'>
+            <Icon name='AlertTriangle' size={14} />
             Client changes requested
           </div>
           {changes.map((recipient) => (
             <div
-              className="mt-2"
+              className='mt-2'
               key={recipient.clientEmail ?? recipient.clientName}
             >
-              <div className="text-xs font-medium text-ink">
+              <div className='text-xs font-medium text-ink'>
                 {recipient.clientName || recipient.clientEmail}
               </div>
-              <p className="m-0 mt-0.5 text-xs text-ink-3">
+              <p className='m-0 mt-0.5 text-xs text-ink-3'>
                 {recipient.clientComment}
               </p>
             </div>
@@ -607,39 +607,39 @@ export function BriefUnderstandingReviewPanel({
         </div>
       ) : null}
       <form
-        className="rounded-lg border border-accent/20 bg-accent-tint p-4"
+        className='rounded-lg border border-accent/20 bg-accent-tint p-4'
         onSubmit={handleSubmit}
       >
-        <div className="text-xs font-medium text-ink">
+        <div className='text-xs font-medium text-ink'>
           {changes.length > 0 || latestVersionNumber > 0
-            ? `Send revised brief understanding${latestVersionNumber > 0 ? ` (v${latestVersionNumber + 1})` : ""}`
-            : "Send for client confirmation"}
+            ? `Send revised brief understanding${latestVersionNumber > 0 ? ` (v${latestVersionNumber + 1})` : ''}`
+            : 'Send for client confirmation'}
         </div>
-        <p className="m-0 mt-0.5 text-xs text-ink-3">
+        <p className='m-0 mt-0.5 text-xs text-ink-3'>
           {latestVersionNumber > 0 && changes.length === 0
             ? `Version ${latestVersionNumber} is confirmed. Sending will start a new review cycle.`
-            : "Select the saved client contacts responsible for confirming that the brief has been understood correctly."}
+            : 'Select the saved client contacts responsible for confirming that the brief has been understood correctly.'}
         </p>
         {clientContacts.length > 0 ? (
           <FormProvider {...form}>
-            <div className="mt-3">
+            <div className='mt-3'>
               <MultiSelect
-                className="min-h-10 bg-eo-card"
-                name="recipients"
+                className='min-h-10 bg-eo-card'
+                name='recipients'
                 options={clientContacts.map((contact) => ({
                   value: contact.email,
-                  label: `${contact.name} · ${contact.email}${contact.role ? ` · ${contact.role}` : ""}`,
+                  label: `${contact.name} · ${contact.email}${contact.role ? ` · ${contact.role}` : ''}`,
                 }))}
-                placeholder="Select client contacts"
+                placeholder='Select client contacts'
               />
             </div>
           </FormProvider>
         ) : (
-          <p className="m-0 mt-3 text-xs text-danger">
-            No client contacts are saved for this event.{" "}
+          <p className='m-0 mt-3 text-xs text-danger'>
+            No client contacts are saved for this event.{' '}
             {eventId ? (
               <Link
-                className="underline underline-offset-2 hover:text-danger/80"
+                className='underline underline-offset-2 hover:text-danger/80'
                 href={`/events/${eventId}/people`}
               >
                 Add contacts in the People page
@@ -650,32 +650,32 @@ export function BriefUnderstandingReviewPanel({
             .
           </p>
         )}
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className='mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
           {error ? (
-            <p className="m-0 text-xs text-danger">{error}</p>
+            <p className='m-0 text-xs text-danger'>{error}</p>
           ) : (
             <span />
           )}
           <Button
-            className="w-full justify-center sm:w-auto"
+            className='w-full justify-center sm:w-auto'
             disabled={
               selectedEmails.length === 0 ||
               sendReview.isPending ||
               !allChaptersConfirmed
             }
-            size="sm"
-            type="submit"
-            variant="primary"
+            size='sm'
+            type='submit'
+            variant='primary'
           >
-            <Icon name="ExternalLink" size={13} />
+            <Icon name='ExternalLink' size={13} />
             {!allChaptersConfirmed
-              ? "Confirm all chapters first"
+              ? 'Confirm all chapters first'
               : sendReview.isPending
-                ? "Sending..."
-                : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? "" : "s"}`}
+                ? 'Sending...'
+                : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? '' : 's'}`}
           </Button>
         </div>
       </form>
     </div>
-  );
+  )
 }

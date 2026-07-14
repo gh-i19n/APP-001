@@ -25,6 +25,7 @@ import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIs
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.EventProjectionService;
+import org.i19n.eventorch.modules.event.planning.application.EventDocumentService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,16 +61,21 @@ public class BriefIngestionService {
     private final EventProjectionService eventProjectionService;
     private final PlanningIssueRepository planningIssueRepository;
     private final PlanningIssueAnswerSchemaFactory planningIssueAnswerSchemaFactory;
+    private final EventDocumentService eventDocumentService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public record BriefIngestionResult(
         UUID planId,
         UUID documentId,
+        UUID fileDocumentId,
         UUID analysisId,
         int versionNumber,
         String eventName,
         String eventSlug
     ) {}
+
+    /** The uploaded file's bytes, present only when the brief was submitted with a file. */
+    public record UploadedFile(String filename, String contentType, byte[] content) {}
 
     @Transactional
     public BriefIngestionResult ingest(
@@ -77,7 +83,8 @@ public class BriefIngestionService {
         UUID organizationId,
         UUID userId,
         String rawText,
-        String source
+        String source,
+        UploadedFile uploadedFile
     ) {
         int nextVersion = (int) documentRepository.countByEventId(eventId) + 1;
 
@@ -88,6 +95,14 @@ public class BriefIngestionService {
         document.setRawText(rawText);
         document.setSource(source != null ? source : "PASTED");
         document.setCreatedBy(userId);
+        if (uploadedFile != null) {
+            var stored = eventDocumentService.storeDocument(
+                eventId, "BRIEF_SOURCE",
+                uploadedFile.filename(), uploadedFile.contentType(), uploadedFile.content(),
+                userId, rawText
+            );
+            document.setDocumentId(stored.getId());
+        }
         documentRepository.save(document);
 
         BriefAnalysis analysis = new BriefAnalysis();
@@ -213,6 +228,7 @@ public class BriefIngestionService {
         return new BriefIngestionResult(
             plan.getId(),
             document.getId(),
+            document.getDocumentId(),
             analysis.getId(),
             nextVersion,
             event != null ? event.getName() : plan.getEventName(),

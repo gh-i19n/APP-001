@@ -28,12 +28,14 @@ export function useSubmitBriefMutation(eventId?: string) {
         readonly eventId?: string;
         readonly rawText: string;
         readonly source?: "PASTED" | "UPLOADED";
+        readonly file?: File;
       },
     ) =>
       service.submitBrief(
         input.eventId ?? eventId!,
         input.rawText,
         input.source ?? "PASTED",
+        input.file,
       ),
     {
       invalidateQueries: (result, input) => {

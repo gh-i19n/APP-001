@@ -31,6 +31,7 @@ export { RunOfShowView } from "./_views/culmination/run-of-show-view";
 export { GraphView } from "./_views/planning/graph-view";
 export { EventOverviewView } from "./_views/navigation/event-overview-view";
 export { DocumentsView } from "./_views/shared/documents-view";
+export { DocumentViewerView } from "./_views/shared/document-viewer-view";
 
 /* Team & clients view */
 export { EventTeamAndClientsView } from "./_views/dashboards/team-clients-view";
@@ -42,8 +43,6 @@ export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
 export { MyWorkView } from "./_views/collaboration/my-work-view";
 export { ActivityView } from "./_views/collaboration/activity-view";
 
-/* Public brief intake */
-export { ExternalBriefPage } from "./_views/brief/external-brief-page";
 
 /* Services */
 export { EventsService } from "./services/events.service";

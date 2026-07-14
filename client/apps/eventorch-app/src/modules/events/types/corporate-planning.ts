@@ -573,6 +573,7 @@ export interface BriefDocumentVersion {
   readonly textLength: number;
   readonly preview: string;
   readonly createdAt: string;
+  readonly documentId: string | null;
 }
 
 export interface BriefUnderstanding {
@@ -1108,6 +1109,7 @@ export interface WorkstreamCatalogResult {
 export interface BriefIngestionResponse {
   readonly planId: string;
   readonly documentId: string;
+  readonly fileDocumentId: string | null;
   readonly versionNumber: number;
   readonly eventName: string;
   readonly eventSlug: string;

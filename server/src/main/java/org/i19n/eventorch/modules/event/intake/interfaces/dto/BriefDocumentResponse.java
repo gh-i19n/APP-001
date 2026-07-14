@@ -16,7 +16,8 @@ public record BriefDocumentResponse(
     String source,
     int textLength,
     String preview,
-    Instant createdAt
+    Instant createdAt,
+    UUID documentId
 ) {
     private static final int PREVIEW_LENGTH = 160;
 
@@ -31,7 +32,8 @@ public record BriefDocumentResponse(
             document.getSource(),
             raw.length(),
             preview,
-            document.getCreatedAt()
+            document.getCreatedAt(),
+            document.getDocumentId()
         );
     }
 }
