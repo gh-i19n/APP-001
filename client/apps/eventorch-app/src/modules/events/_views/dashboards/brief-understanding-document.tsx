@@ -105,7 +105,6 @@ const chapters: readonly UnderstandingChapter[] = [
       },
       { key: 'communications', title: 'Communications' },
       { key: 'registration', title: 'Registration' },
-      { key: 'services', title: 'Services and delivery scope' },
     ],
   },
   {

@@ -431,7 +431,6 @@ public class BriefUnderstandingService {
             Map.entry("avProductionAndTechnology", "uob-requirements"),
             Map.entry("communications", "uob-requirements"),
             Map.entry("registration", "uob-requirements"),
-            Map.entry("services", "uob-requirements"),
             Map.entry("budget", "uob-constraints"),
             Map.entry("complianceAndGovernance", "uob-constraints"),
             Map.entry("accessibilityAndInclusion", "uob-constraints"),

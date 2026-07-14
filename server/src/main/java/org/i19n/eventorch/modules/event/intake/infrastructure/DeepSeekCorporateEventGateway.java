@@ -605,7 +605,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 You are Eventorch's corporate event normalization engine. Map extracted fields into
                 Eventorch's canonical Corporate Event Planning Schema. Return only valid JSON.
 
-                The response must include these 23 top-level sections (use null for empty/missing sections):
+                The response must include these 22 top-level sections (use null for empty/missing sections):
                 - eventIdentity: { eventName, hostOrganisation, dates[], duration, eventType, timezone }
                 - objectives: { primaryObjective, secondaryObjectives[], kpis[], successCriteria }
                 - audience: { attendanceRange, audienceProfile, audienceSegments[],
@@ -616,9 +616,11 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 - venueAndSpaces: { venueName, venueAddress, city, country, requiredSpaces[], capacity, isConfirmed, accessibilityNotes }
                 - programme: { format, duration, startTime, endTime, sessions[], speakers[], agendaSummary }
                 - scope: { inclusions[], exclusions[], deliverables[] } — what is explicitly in
-                  scope, explicitly out of scope, and named deliverables for this event
+                  scope, explicitly out of scope, and named deliverables for this event.
+                  inclusions must name the specific services and categories being
+                  delivered (e.g. venue, catering, production, transport, staffing),
+                  not just contractual boundaries.
                 - budget: { total, currency, categories[], notes, isInclusiveOfVat, source }
-                - services: array of strings (service names needed)
                 - communications: { internalStrategy, externalStrategy, channels[], frequency, hasPreEventComms, hasPostEventComms }
                 - registration: { platform, expectedRegistrations, openingDate, closingDate, hasWaitlist, requiresApproval }
                 - accessibilityAndInclusion: { hasWheelchairAccess, hasSignLanguage, hasQuietRoom, hasPrayerRoom, dietaryAccommodation, additionalRequirements }
@@ -944,7 +946,6 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 parseProgramme(root.get("programme")),
                 parseScope(root.get("scope")),
                 parseBudget(root.get("budget")),
-                stringList(root.get("services")),
                 parseCommunications(root.get("communications")),
                 parseRegistration(root.get("registration")),
                 parseAccessibility(root.get("accessibilityAndInclusion")),

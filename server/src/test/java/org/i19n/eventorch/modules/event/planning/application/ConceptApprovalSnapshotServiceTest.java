@@ -74,7 +74,7 @@ class ConceptApprovalSnapshotServiceTest {
             List.of("Keynote stage"), List.of("Post-event editing"), List.of("Run-of-show document")
         );
         CorporateEventNormalization briefContent = new CorporateEventNormalization(
-            null, null, null, List.of(), null, null, scope, null, List.of(),
+            null, null, null, List.of(), null, null, scope, null,
             null, null, null, null, null, null, null, null, null, null,
             List.of(), List.of(), List.of(), null
         );

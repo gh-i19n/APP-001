@@ -31,11 +31,11 @@ public class BriefUnderstandingAnswerMergeService {
 
     private static final Set<String> SAFE_FIELD_PATHS = Set.of(
             "eventIdentity", "objectives", "audience", "venueAndSpaces",
-            "programme", "budget", "communications", "registration",
+            "programme", "scope", "budget", "communications", "registration",
             "accessibilityAndInclusion", "catering", "accommodation",
             "transportAndLogistics", "avProductionAndTechnology",
             "brandingAndSignage", "sustainability", "complianceAndGovernance",
-            "services", "stakeholders", "assumptions", "missingFields",
+            "stakeholders", "assumptions", "missingFields",
             "contradictions", "overallConfidence");
 
     private final PlanningIssuePort issueRepository;

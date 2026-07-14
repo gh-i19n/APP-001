@@ -446,8 +446,8 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             no markdown, no code fences, no preamble. Start with '{' and end with '}'. Use null for
             missing sections.
 
-            Include these 23 sections: eventIdentity, objectives, audience, stakeholders,
-            venueAndSpaces, programme, scope, budget, services, communications, registration,
+            Include these 22 sections: eventIdentity, objectives, audience, stakeholders,
+            venueAndSpaces, programme, scope, budget, communications, registration,
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance,
             assumptions, clarificationQuestions, contradictions, overallConfidence.
@@ -456,7 +456,9 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             and demographics. onsitePlanningCount is the TOTAL on-site headcount (the
             single canonical attendee number the plan uses).
             scope must include inclusions[], exclusions[], and deliverables[] — what is
-            explicitly in scope, explicitly out of scope, and named deliverables.
+            explicitly in scope, explicitly out of scope, and named deliverables. inclusions
+            must name the specific services and categories being delivered (e.g. venue,
+            catering, production, transport, staffing), not just contractual boundaries.
 
             CLARIFICATION QUESTIONS — strict rules:
             Only generate clarification questions for fields that directly block the PLANNING phase.
@@ -805,7 +807,6 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             parseProgramme(root.get("programme")),
             parseScope(root.get("scope")),
             parseBudget(root.get("budget")),
-            stringList(root.get("services")),
             parseCommunications(root.get("communications")),
             parseRegistration(root.get("registration")),
             parseAccessibility(root.get("accessibilityAndInclusion")),

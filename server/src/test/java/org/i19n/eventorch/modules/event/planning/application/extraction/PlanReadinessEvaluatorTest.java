@@ -209,7 +209,7 @@ class PlanReadinessEvaluatorTest {
         // readyBriefContent() has a non-empty scope; null it out for this test.
         CorporateEventNormalization noScope = new CorporateEventNormalization(
             null, context.briefContent().objectives(), null, List.of(), null, null,
-            null, null, List.of(), null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null,
             List.of(), List.of(), List.of(), null
         );
         context = contextWithBriefContent(noScope);
@@ -225,7 +225,7 @@ class PlanReadinessEvaluatorTest {
             new CorporateEventNormalization.Scope(List.of("Keynote"), List.of(), List.of());
         CorporateEventNormalization briefContent = new CorporateEventNormalization(
             null, readyBriefContent().objectives(), null, List.of(), null, null,
-            scope, null, List.of(), null, null, null, null, null, null, null, null, null, null,
+            scope, null, null, null, null, null, null, null, null, null, null, null,
             List.of(), List.of(), List.of(), null
         );
         PlanReadinessEvaluator.PlanReadinessContext context = contextWithBriefContent(briefContent);
@@ -599,7 +599,6 @@ class PlanReadinessEvaluatorTest {
             null,
             new CorporateEventNormalization.Scope(List.of("Keynote stage"), List.of(), List.of()),
             null,
-            List.of(),
             null,
             null,
             null,

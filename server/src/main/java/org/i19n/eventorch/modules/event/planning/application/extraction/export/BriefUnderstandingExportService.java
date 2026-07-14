@@ -47,11 +47,11 @@ public class BriefUnderstandingExportService {
                     new ExportSection("brandingAndSignage", "Experience, brand and creative requirements"))),
             new ExportChapter("What appears to be required", List.of(
                     new ExportSection("programme", "Format, content and programme"),
+                    new ExportSection("scope", "Scope: what's in and out"),
                     new ExportSection("venueAndSpaces", "Venue and environment"),
                     new ExportSection("avProductionAndTechnology", "Production and technology"),
                     new ExportSection("communications", "Communications"),
-                    new ExportSection("registration", "Registration"),
-                    new ExportSection("services", "Services and delivery scope"))),
+                    new ExportSection("registration", "Registration"))),
             new ExportChapter("What limits, risks or affects delivery", List.of(
                     new ExportSection("budget", "Budget understanding"),
                     new ExportSection("complianceAndGovernance", "Governance and compliance"),

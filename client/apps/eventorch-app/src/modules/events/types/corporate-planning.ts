@@ -494,9 +494,12 @@ export interface CorporateEventNormalization {
   readonly stakeholders: readonly Record<string, unknown>[];
   readonly venueAndSpaces: Record<string, unknown> | null;
   readonly programme: Record<string, unknown> | null;
-  readonly scope: Record<string, unknown> | null;
+  readonly scope: {
+    readonly inclusions: readonly string[];
+    readonly exclusions: readonly string[];
+    readonly deliverables: readonly string[];
+  } | null;
   readonly budget: Record<string, unknown> | null;
-  readonly services: readonly string[];
   readonly communications: Record<string, unknown> | null;
   readonly registration: Record<string, unknown> | null;
   readonly accessibilityAndInclusion: Record<string, unknown> | null;
