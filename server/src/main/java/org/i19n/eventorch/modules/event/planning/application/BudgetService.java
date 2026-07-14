@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
@@ -16,7 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -28,6 +31,7 @@ public class BudgetService {
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
     private final TenantContext tenantContext;
+    private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
 
     public record BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {}
 
@@ -65,9 +69,9 @@ public class BudgetService {
 
     @Transactional(readOnly = true)
     public BudgetWithLines getBudget(UUID eventId) {
-        requireEvent(eventId);
+        Event event = requireEvent(eventId);
         EventBudget budget = budgetPort.findBudgetByEventId(eventId)
-            .orElseGet(() -> newDraftBudget(eventId));
+            .orElseGet(() -> newDraftBudget(event));
         List<BudgetLine> lines = budget.getId() == null
             ? List.of()
             : budgetPort.findBudgetLines(budget.getId());
@@ -85,17 +89,89 @@ public class BudgetService {
     public EventBudget upsertBudget(UUID eventId, UpsertBudgetCommand cmd) {
         Event event = requireEvent(eventId);
         EventBudget budget = budgetPort.findBudgetByEventId(eventId)
-            .orElseGet(() -> newDraftBudget(eventId));
+            .orElseGet(() -> newDraftBudget(event));
         if (cmd.totalAmount() != null) budget.setTotalAmount(cmd.totalAmount());
         if (cmd.currency() != null && !cmd.currency().isBlank()) budget.setCurrency(cmd.currency());
         if (cmd.status() != null) budget.setStatus(cmd.status());
         budget.setNotes(cmd.notes());
         EventBudget saved = budgetPort.saveBudget(budget);
+        Set<String> mirrored = mirrorToEvent(event, saved);
         collaborationService.trackActivity(
             event.getOrganizationId(), eventId, "BUDGET_UPDATED",
             EventCollaborationService.EVENT_BUDGET, saved.getId(),
             tenantContext.getUserId(), "Event budget updated", null);
+        if (!mirrored.isEmpty()) {
+            // Raise the same UOB contradiction the Event-details form path
+            // raises when a new figure diverges from what the brief stated.
+            briefUnderstandingEditService.reconcileAfterEventDetailsUpdate(eventId, mirrored);
+        }
         return saved;
+    }
+
+    /**
+     * Keep the canonical {@link EventBudget} headline in lock-step with the
+     * Event's legacy planning fields when the budget is edited through the
+     * Event details form. Only the total and currency are mirrored — lines,
+     * status, and notes are owned exclusively by the Budget page.
+     */
+    @Transactional
+    public void syncFromEventPlanningFields(UUID eventId) {
+        Event event = requireEvent(eventId);
+        boolean hasHeadline = event.getPlanningBudget() != null
+            || (event.getPlanningCurrency() != null && !event.getPlanningCurrency().isBlank());
+        if (!hasHeadline) {
+            return;
+        }
+        EventBudget budget = budgetPort.findBudgetByEventId(eventId)
+            .orElseGet(() -> newDraftBudget(event));
+        boolean changed = budget.getId() == null;
+        if (event.getPlanningBudget() != null
+            && (budget.getTotalAmount() == null
+                || budget.getTotalAmount().compareTo(event.getPlanningBudget()) != 0)) {
+            budget.setTotalAmount(event.getPlanningBudget());
+            changed = true;
+        }
+        if (event.getPlanningCurrency() != null && !event.getPlanningCurrency().isBlank()
+            && !event.getPlanningCurrency().equals(budget.getCurrency())) {
+            budget.setCurrency(event.getPlanningCurrency());
+            changed = true;
+        }
+        if (changed) {
+            EventBudget saved = budgetPort.saveBudget(budget);
+            // Emit the same activity signal the Budget page emits, so every
+            // open surface for this event refreshes the budget live over SSE.
+            collaborationService.trackActivity(
+                event.getOrganizationId(), eventId, "BUDGET_UPDATED",
+                EventCollaborationService.EVENT_BUDGET, saved.getId(),
+                tenantContext.getUserId(), "Event budget updated", null);
+        }
+    }
+
+    /**
+     * Mirror the canonical budget headline back onto the Event's legacy
+     * planning fields so every reader of those fields (Overview hero, Event
+     * details form, event DTOs, impact analysis) reflects the single source
+     * of truth without a separate edit. Returns the Event field names that
+     * actually changed, so the caller can trigger the same UOB-reconciliation
+     * pass the Event-details form triggers when it edits these fields.
+     */
+    private Set<String> mirrorToEvent(Event event, EventBudget budget) {
+        Set<String> changedFields = new HashSet<>();
+        if (budget.getTotalAmount() != null
+            && (event.getPlanningBudget() == null
+                || event.getPlanningBudget().compareTo(budget.getTotalAmount()) != 0)) {
+            event.setPlanningBudget(budget.getTotalAmount());
+            changedFields.add("planningBudget");
+        }
+        if (budget.getCurrency() != null && !budget.getCurrency().isBlank()
+            && !budget.getCurrency().equals(event.getPlanningCurrency())) {
+            event.setPlanningCurrency(budget.getCurrency());
+            changedFields.add("planningCurrency");
+        }
+        if (!changedFields.isEmpty()) {
+            eventPort.saveEvent(event);
+        }
+        return changedFields;
     }
 
     @Transactional
@@ -209,14 +285,20 @@ public class BudgetService {
     }
 
     private EventBudget getOrCreateBudget(UUID eventId) {
-        requireEvent(eventId);
+        Event event = requireEvent(eventId);
         return budgetPort.findBudgetByEventId(eventId)
-            .orElseGet(() -> budgetPort.saveBudget(newDraftBudget(eventId)));
+            .orElseGet(() -> budgetPort.saveBudget(newDraftBudget(event)));
     }
 
-    private EventBudget newDraftBudget(UUID eventId) {
+    private EventBudget newDraftBudget(Event event) {
         EventBudget b = new EventBudget();
-        b.setEventId(eventId);
+        b.setEventId(event.getId());
+        if (event.getPlanningBudget() != null) {
+            b.setTotalAmount(event.getPlanningBudget());
+        }
+        if (event.getPlanningCurrency() != null && !event.getPlanningCurrency().isBlank()) {
+            b.setCurrency(event.getPlanningCurrency());
+        }
         return b;
     }
 

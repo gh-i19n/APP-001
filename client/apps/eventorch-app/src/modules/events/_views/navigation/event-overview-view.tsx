@@ -149,11 +149,7 @@ export function EventOverviewView() {
                 <EventNavigationCard
                   actionLabel="Open Budget"
                   description="Track allocations, quotes, commitments, invoices, payments, and variance."
-                  href={
-                    eventId
-                      ? `/events/${eventId}/coordination/budget`
-                      : "/events"
-                  }
+                  href={eventId ? `/events/${eventId}/budget` : "/events"}
                   icon="Wallet"
                   title="Budget"
                 />

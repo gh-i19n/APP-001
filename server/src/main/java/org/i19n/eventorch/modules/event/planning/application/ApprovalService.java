@@ -1,14 +1,17 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
 import org.springframework.context.ApplicationEventPublisher;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,8 @@ public class ApprovalService {
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
     private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
+    private final EventRepository eventRepository;
+    private final EventCollaborationService collaborationService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -142,7 +147,34 @@ public class ApprovalService {
         approval.setStatus(ApprovalStatus.valueOf(decision));
         Approval saved = approvalRepository.save(approval);
         eventPublisher.publishEvent(RealtimeSignal.review(saved.getEventId()));
+        notifyPlannerOfDecision(saved, comment);
         return saved;
+    }
+
+    private void notifyPlannerOfDecision(Approval saved, String comment) {
+        eventRepository.findById(saved.getEventId()).ifPresent(event -> {
+            UUID plannerId = event.getLeadPlannerId() != null
+                ? event.getLeadPlannerId()
+                : event.getCreatedBy();
+            collaborationService.notifyUser(
+                event,
+                plannerId,
+                null,
+                "APPROVAL_DECIDED",
+                decisionTitle(saved.getDecision()),
+                saved.getTitle() + (comment != null && !comment.isBlank() ? " — " + comment : ""),
+                "APPROVAL",
+                saved.getId()
+            );
+        });
+    }
+
+    private String decisionTitle(String decision) {
+        return switch (decision) {
+            case "APPROVED" -> "Approval granted";
+            case "CHANGES_REQUESTED" -> "Changes requested";
+            default -> "Approval rejected";
+        };
     }
 
     private void applyRecipient(Approval approval, UUID eventId, UUID recipientContactId) {

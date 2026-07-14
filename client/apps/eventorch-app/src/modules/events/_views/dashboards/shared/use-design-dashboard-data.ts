@@ -4,8 +4,10 @@ import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { usePlanningDashboardSnapshotByEvent } from "../../../hooks/use-corporate-plan";
 import { usePlannerEventBlueprint } from "../../../hooks/use-planner-event";
+import { useBudget } from "../../../hooks/use-budget";
 import { eventTypeOptions } from "../../../types/orchestration";
 import type { EventBlueprint } from "../../../types/orchestration";
+import type { BudgetResponse } from "../../../types/budget";
 import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
@@ -290,6 +292,7 @@ function buildDependencyEdges(
 function buildData(
   snapshot: PlanningDashboardSnapshot,
   blueprint?: EventBlueprint | null,
+  budget?: BudgetResponse | null,
 ): EventorchData {
   const services = buildServices(snapshot);
   const workstreams = buildWorkstreams(snapshot, services);
@@ -351,14 +354,16 @@ function buildData(
             ? blueprint.expectedAttendance
             : null,
       budgetLabel:
-        snapshot.overview.planningBudget !== null
-          ? formatBudget(
-              Number(snapshot.overview.planningBudget),
-              snapshot.overview.planningCurrency,
-            )
-          : blueprint?.budget && !blueprint.fallbackFields.includes("budget")
-            ? formatBudget(blueprint.budget, null)
-            : null,
+        budget?.totalAmount != null
+          ? formatBudget(budget.totalAmount, budget.currency)
+          : snapshot.overview.planningBudget !== null
+            ? formatBudget(
+                Number(snapshot.overview.planningBudget),
+                snapshot.overview.planningCurrency,
+              )
+            : blueprint?.budget && !blueprint.fallbackFields.includes("budget")
+              ? formatBudget(blueprint.budget, null)
+              : null,
       classification:
         snapshot.overview.primarySubtype?.replaceAll("_", " ") ??
         snapshot.overview.category,
@@ -439,10 +444,13 @@ export function useEventorchDesignData() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
   const blueprint = usePlannerEventBlueprint(eventId);
+  const budget = useBudget(eventId);
 
   return useMemo(
     () => ({
-      data: snapshot.data ? buildData(snapshot.data, blueprint.data) : null,
+      data: snapshot.data
+        ? buildData(snapshot.data, blueprint.data, budget.data)
+        : null,
       eventId,
       eventStatus: blueprint.data?.status ?? null,
       eventPhaseStates: blueprint.data?.phaseStates ?? null,
@@ -461,6 +469,7 @@ export function useEventorchDesignData() {
       snapshot.isFetching,
       blueprint.data,
       blueprint.isFetching,
+      budget.data,
     ],
   );
 }

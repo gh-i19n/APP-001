@@ -50,6 +50,7 @@ public class EventService {
     private final EventFieldAutoResolveService fieldAutoResolveService;
     private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
+    private final BudgetService budgetService;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -216,6 +217,10 @@ public class EventService {
         }
 
         Event saved = eventRepository.save(event);
+        if (updatedFields.contains("planningBudget")
+            || updatedFields.contains("planningCurrency")) {
+            budgetService.syncFromEventPlanningFields(eventId);
+        }
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
         briefUnderstandingEditService.reconcileAfterEventDetailsUpdate(eventId, updatedFields);
         return saved;

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { BASE_URL } from "@/lib/http/httpConfig";
 import { tokenManager } from "@/lib/http/token-manager";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
+import { invalidateBudgetData } from "./use-budget";
 
 /**
  * Live collaboration stream. Opens an SSE connection to the event and, on
@@ -61,6 +62,11 @@ export function useEventStream(eventId: string | undefined) {
       invalidate(["collaboration", eventId, "work-items"]);
       invalidate(queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId));
       invalidate(queryKeyRegistry.corporate.planningIssues(eventId));
+      // Budget is a shared single source of truth edited from three places
+      // (Event details, UOB, Budget page). Different surfaces can be keyed
+      // by the UUID or the canonical slug, so match by shape rather than by
+      // this component's own identifier value.
+      invalidateBudgetData(queryClient);
     };
 
     const connect = async () => {

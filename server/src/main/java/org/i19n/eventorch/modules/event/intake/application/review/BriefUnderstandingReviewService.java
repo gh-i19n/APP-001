@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.application.review;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
 import org.springframework.context.ApplicationEventPublisher;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
@@ -54,6 +55,7 @@ public class BriefUnderstandingReviewService {
     private final PlanningIssueResolutionService issueResolutionService;
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
+    private final EventCollaborationService collaborationService;
 
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
     private String clientPortalUrl;
@@ -197,6 +199,25 @@ public class BriefUnderstandingReviewService {
         tokenRepository.saveAndFlush(token);
         // Push the client's decision to every planner watching the event.
         eventPublisher.publishEvent(RealtimeSignal.review(plan.getEventId()));
+        eventRepository.findById(plan.getEventId()).ifPresent(event -> {
+            UUID plannerId = event.getLeadPlannerId() != null
+                ? event.getLeadPlannerId()
+                : event.getCreatedBy();
+            collaborationService.notifyUser(
+                event,
+                plannerId,
+                null,
+                "BRIEF_UNDERSTANDING_REVIEWED",
+                "APPROVED".equals(decision)
+                    ? "Brief understanding confirmed"
+                    : "Changes requested on brief understanding",
+                token.getClientComment() != null
+                    ? token.getClientComment()
+                    : "The client reviewed the understanding of the brief.",
+                "BRIEF_UNDERSTANDING_REVIEW",
+                token.getId()
+            );
+        });
 
         if ("CHANGES_REQUESTED".equals(decision)) {
             understandingService.markChangesRequested(token.getPlanId());

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -13,6 +15,7 @@ import {
 } from "@eventorch/ui/components/select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useUpdateUobSection } from "../../hooks/use-corporate-plan";
+import { useBudget, useUpsertBudget } from "../../hooks/use-budget";
 import type { CorporateEventNormalization } from "../../types/corporate-planning";
 import { EditorShell } from "./editor-shell";
 
@@ -21,6 +24,7 @@ const CURRENCY_OPTIONS = [
   { value: "USD", label: "USD — US dollar" },
   { value: "EUR", label: "EUR — Euro" },
   { value: "AED", label: "AED — UAE dirham" },
+  { value: "NGN", label: "NGN — Nigerian naira" },
   { value: "SGD", label: "SGD — Singapore dollar" },
   { value: "AUD", label: "AUD — Australian dollar" },
   { value: "CAD", label: "CAD — Canadian dollar" },
@@ -632,19 +636,39 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
 
 // ─── Budget ───────────────────────────────────────────────────────────────────
 
-interface BudgetEditorProps {
-  readonly planId: string;
-  readonly content: CorporateEventNormalization["budget"];
-}
-
 interface BudgetDraft {
   total: string;
   currency: string;
   notes: string;
 }
 
-export function BudgetEditor({ planId, content }: BudgetEditorProps) {
-  const mutation = useUpdateUobSection(planId);
+function formatBudgetAmount(amount: number | null, currency: string): string {
+  if (amount === null) return "—";
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+/**
+ * Budget is a shared, single-source-of-truth domain: this section edits the
+ * exact same canonical record as the Budget page and the Event details form
+ * (same query cache, same mutation), it just doesn't manage budget lines or
+ * financial records — those stay on the Budget page via the link below.
+ *
+ * Reads the event identifier from the URL rather than a prop: pages
+ * canonicalize between the event's UUID and slug, and this must stay on
+ * whichever identifier the Budget page and Event details form also use so
+ * all three share one cache entry.
+ */
+export function BudgetEditor() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const { data: budget } = useBudget(eventId);
+  const mutation = useUpsertBudget(eventId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<BudgetDraft>({
     total: "",
@@ -654,9 +678,9 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
 
   function startEditing() {
     setDraft({
-      total: content?.["total"] != null ? String(content["total"]) : "",
-      currency: (content?.["currency"] as string | null | undefined) ?? "GBP",
-      notes: (content?.["notes"] as string | null | undefined) ?? "",
+      total: budget?.totalAmount != null ? String(budget.totalAmount) : "",
+      currency: budget?.currency ?? "GBP",
+      notes: budget?.notes ?? "",
     });
     setEditing(true);
   }
@@ -671,13 +695,10 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
       : null;
     mutation.mutate(
       {
-        sectionKey: "budget",
-        fields: {
-          total:
-            parsedTotal != null && !isNaN(parsedTotal) ? parsedTotal : null,
-          currency: draft.currency || null,
-          notes: draft.notes.trim() || null,
-        },
+        totalAmount:
+          parsedTotal != null && !isNaN(parsedTotal) ? parsedTotal : null,
+        currency: draft.currency || undefined,
+        notes: draft.notes.trim() || null,
       },
       { onSuccess: () => setEditing(false) },
     );
@@ -687,7 +708,7 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
     <EditorShell
       editing={editing}
       isPending={mutation.isPending}
-      label="Budget"
+      label="Planning budget"
       onCancel={cancelEditing}
       onEdit={startEditing}
       onSave={handleSave}
@@ -740,7 +761,40 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
             />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Total budget</p>
+              <p className="m-0 text-sm text-ink">
+                {formatBudgetAmount(
+                  budget?.totalAmount ?? null,
+                  budget?.currency ?? "GBP",
+                )}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Currency</p>
+              <p className="m-0 text-sm text-ink">{budget?.currency ?? "—"}</p>
+            </div>
+          </div>
+          {budget?.notes ? (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs text-ink-4">Budget notes</p>
+              <p className="m-0 text-sm text-ink-2">{budget.notes}</p>
+            </div>
+          ) : null}
+          {eventId ? (
+            <Link
+              className="mt-3 flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+              href={`/events/${eventId}/budget`}
+            >
+              Manage budget lines and financial records
+              <Icon name="ChevronRight" size={12} />
+            </Link>
+          ) : null}
+        </div>
+      )}
     </EditorShell>
   );
 }

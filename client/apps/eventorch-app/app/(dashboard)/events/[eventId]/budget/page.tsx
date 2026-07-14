@@ -1,10 +1,5 @@
-import { redirect } from "next/navigation";
+import { BudgetView } from "@/modules/events";
 
-export default async function LegacyBudgetPage({
-  params,
-}: {
-  readonly params: Promise<{ readonly eventId: string }>;
-}) {
-  const { eventId } = await params;
-  redirect(`/events/${eventId}/coordination/budget`);
+export default function BudgetPage() {
+  return <BudgetView />;
 }

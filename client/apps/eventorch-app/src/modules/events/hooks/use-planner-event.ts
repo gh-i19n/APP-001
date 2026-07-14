@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { dependencies } from "@/lib/tools/dependencies";
@@ -17,6 +18,7 @@ import type {
   AddTeamMemberPayload,
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
+import { invalidateBudgetData } from "./use-budget";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
@@ -61,10 +63,16 @@ export function useCreateEventMutation() {
 }
 
 export function useUpdateEventMutation() {
+  const queryClient = useQueryClient();
   return useServiceMutation(
     (service, payload: UpdateEventPayload) => service.updateEvent(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
+      // Budget is a single source of truth: an Event-details budget edit
+      // mirrors into the canonical EventBudget server-side, so every
+      // budget/financial-control surface must refresh too, regardless of
+      // which identifier (UUID or slug) it happens to be keyed by.
+      onSuccess: () => invalidateBudgetData(queryClient),
     },
   );
 }

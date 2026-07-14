@@ -255,7 +255,7 @@ function SectionEditor({
     return <UobAudienceEditor content={content.audience} planId={planId} />;
   }
   if (sectionKey === "budget") {
-    return <BudgetEditor content={content.budget} planId={planId} />;
+    return <BudgetEditor />;
   }
   if (sectionKey === "scope") {
     return <UobScopeEditor content={content.scope} planId={planId} />;

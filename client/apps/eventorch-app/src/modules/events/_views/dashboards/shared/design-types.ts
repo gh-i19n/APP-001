@@ -9,6 +9,7 @@ export type EventorchSectionId =
   | "control"
   | "culmination"
   | "closeout"
+  | "budget"
   | "documents"
   | "people"
   | "activity";

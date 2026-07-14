@@ -115,11 +115,6 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         href: (id) => `/events/${id}/coordination/vendors`,
       },
       {
-        id: "budget",
-        label: "Budget",
-        href: (id) => `/events/${id}/coordination/budget`,
-      },
-      {
         id: "readiness",
         label: "Readiness",
         href: (id) => `/events/${id}/coordination/readiness`,
@@ -187,6 +182,12 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
 
 /** Shared cross-stage sections. */
 export const EVENT_SHARED_NAVIGATION: readonly EventNavigationItem[] = [
+  {
+    id: "budget",
+    label: "Budget",
+    icon: "Wallet",
+    href: (id) => `/events/${id}/budget`,
+  },
   {
     id: "documents",
     label: "Documents",

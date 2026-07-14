@@ -18,7 +18,7 @@ function exceptionHref(
   if (exception.entityType === "APPROVAL")
     return `/events/${eventId}/control/approvals`;
   if (exception.entityType === "BUDGET")
-    return `/events/${eventId}/coordination/budget`;
+    return `/events/${eventId}/budget`;
   return `/events/${eventId}/control/centre`;
 }
 

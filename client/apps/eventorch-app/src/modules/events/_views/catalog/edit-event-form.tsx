@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { Button } from "@eventorch/ui/components/button";
@@ -16,6 +17,8 @@ import {
   useUpdateEventMutation,
   useOrganizationMembers,
 } from "../../hooks/use-planner-event";
+import { useBudget } from "../../hooks/use-budget";
+import type { BudgetResponse } from "../../types/budget";
 import {
   usePreviewEventImpactMutation,
   useApplyEventChangesMutation,
@@ -74,6 +77,36 @@ export interface EditEventFormProps {
   };
 }
 
+/**
+ * Budget is a single source of truth: prefer the canonical EventBudget for
+ * the budget/currency fields, falling back to the snapshot-derived defaults
+ * only until it loads, so the form never opens on a stale budget.
+ */
+function toFormValues(
+  defaults: EditEventFormProps["defaults"],
+  budget?: BudgetResponse | null,
+): UpdateEventFormData {
+  return {
+    name: defaults.name ?? "",
+    eventType:
+      (defaults.eventType as UpdateEventFormData["eventType"]) ??
+      "CORPORATE_EVENT",
+    venueName: defaults.venueName ?? "",
+    venueAddress: defaults.venueAddress ?? "",
+    timezone: defaults.timezone ?? "",
+    startDate: defaults.startDate ?? "",
+    endDate: defaults.endDate ?? "",
+    description: defaults.description ?? "",
+    attendeeCount: defaults.attendeeCount ?? undefined,
+    planningBudget: budget?.totalAmount ?? defaults.planningBudget ?? undefined,
+    corporateClient: defaults.corporateClient ?? "",
+    leadPlannerName: defaults.leadPlannerName ?? "",
+    leadPlannerId: defaults.leadPlannerId ?? "",
+    planningDeadline: defaults.planningDeadline ?? "",
+    planningCurrency: budget?.currency ?? defaults.planningCurrency ?? "",
+  };
+}
+
 export function EditEventForm({
   open,
   onOpenChange,
@@ -85,6 +118,15 @@ export function EditEventForm({
   const previewMutation = usePreviewEventImpactMutation(eventId);
   const applyMutation = useApplyEventChangesMutation(eventId);
   const { data: members } = useOrganizationMembers();
+  // Budget must be read under the same identifier the Budget page and UOB
+  // section use (the URL param, which pages canonicalize between UUID and
+  // slug) — not the `eventId` prop, which callers sometimes pass as a raw
+  // UUID even while the URL has already moved to the slug — otherwise this
+  // form ends up on a second, silently-stale cache entry.
+  const params = useParams<{ readonly eventId?: string }>();
+  const budgetIdentifier =
+    typeof params.eventId === "string" ? params.eventId : eventId;
+  const { data: budget } = useBudget(budgetIdentifier);
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -95,26 +137,36 @@ export function EditEventForm({
 
   const form = useForm<UpdateEventFormData>({
     resolver: zodResolver(updateEventSchema),
-    defaultValues: {
-      name: defaults.name ?? "",
-      eventType:
-        (defaults.eventType as UpdateEventFormData["eventType"]) ??
-        "CORPORATE_EVENT",
-      venueName: defaults.venueName ?? "",
-      venueAddress: defaults.venueAddress ?? "",
-      timezone: defaults.timezone ?? "",
-      startDate: defaults.startDate ?? "",
-      endDate: defaults.endDate ?? "",
-      description: defaults.description ?? "",
-      attendeeCount: defaults.attendeeCount ?? undefined,
-      planningBudget: defaults.planningBudget ?? undefined,
-      corporateClient: defaults.corporateClient ?? "",
-      leadPlannerName: defaults.leadPlannerName ?? "",
-      leadPlannerId: defaults.leadPlannerId ?? "",
-      planningDeadline: defaults.planningDeadline ?? "",
-      planningCurrency: defaults.planningCurrency ?? "",
-    },
+    defaultValues: toFormValues(defaults, budget),
   });
+
+  // The dialog stays mounted, so re-seed the fields from the latest canonical
+  // values every time it opens — otherwise React Hook Form serves the values
+  // frozen at first mount and the budget reads stale.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      form.reset(toFormValues(defaults, budget));
+    }
+    wasOpen.current = open;
+  }, [open, defaults, budget, form]);
+
+  // Budget is a live reflection of the single source of truth. Keep the
+  // field tracking the canonical value even after the form is open (e.g. the
+  // budget query was mid-revalidation at open, or another surface just edited
+  // it), unless the user is actively editing it here.
+  useEffect(() => {
+    if (!open) return;
+    if (
+      budget?.totalAmount != null &&
+      !form.formState.dirtyFields.planningBudget
+    ) {
+      form.setValue("planningBudget", budget.totalAmount);
+    }
+    if (budget?.currency && !form.formState.dirtyFields.planningCurrency) {
+      form.setValue("planningCurrency", budget.currency);
+    }
+  }, [open, budget, form]);
 
   const buildEventPayload = useCallback(
     (payload: UpdateEventFormData): EventMutationPayload => {

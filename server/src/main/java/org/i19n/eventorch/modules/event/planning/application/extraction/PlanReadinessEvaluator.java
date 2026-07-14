@@ -924,7 +924,7 @@ public class PlanReadinessEvaluator {
     }
 
     private String budgetRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/coordination/budget";
+        return eventId == null ? null : "/events/" + eventId + "/budget";
     }
 
     private String serviceWorkspaceRoute(UUID eventId, ServiceRequirement service) {
