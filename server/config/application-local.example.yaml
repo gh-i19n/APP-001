@@ -8,6 +8,7 @@ eventorch:
       provider: deepseek
     deepseek:
       api-key: ${DEEPSEEK_API_KEY:}
+      
 
 # Copy this file to application-local.yaml for local-only overrides.
 # Keep shared defaults in src/main/resources/application.yaml.

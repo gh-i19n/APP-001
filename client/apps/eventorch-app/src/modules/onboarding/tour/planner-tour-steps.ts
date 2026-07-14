@@ -11,15 +11,6 @@ export const PLANNER_TOUR_STEPS: TourStep[] = [
     },
   },
   {
-    element: "[data-tour='event-prompt']",
-    popover: {
-      title: "AI-powered event creation",
-      description:
-        "The fastest way to start — paste or upload your event brief and we'll generate a full plan automatically.",
-      side: "top",
-    },
-  },
-  {
     element: "[data-tour='create-event']",
     popover: {
       title: "Manual create",

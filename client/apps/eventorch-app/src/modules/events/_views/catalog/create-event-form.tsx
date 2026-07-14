@@ -28,8 +28,10 @@ import { cn } from "@eventorch/ui/lib/utils";
  */
 export function CreateEventForm({
   onCancel,
+  onCreated,
 }: {
   readonly onCancel: () => void;
+  readonly onCreated?: (eventSlug: string) => void;
 }) {
   const router = useRouter();
   const mutation = useCreateEventMutation();
@@ -90,7 +92,8 @@ export function CreateEventForm({
           }),
         onSuccess: (event) => {
           const target = event.slug ?? event.id;
-          router.push(`/events/${target}/overview`);
+          if (onCreated) onCreated(target);
+          else router.push(`/events/${target}/overview`);
         },
       },
     );

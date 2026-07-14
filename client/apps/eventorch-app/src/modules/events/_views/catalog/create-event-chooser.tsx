@@ -11,14 +11,31 @@ import { EventPromptInput } from "./event-prompt-input";
 
 type Mode = "choose" | "brief" | "details";
 
+interface CreateEventChooserViewProperties {
+  readonly showBreadcrumb?: boolean;
+  readonly heading?: string;
+  readonly description?: string;
+  readonly onCreated?: (eventSlug: string) => void;
+  readonly initialPrompt?: string;
+  readonly initialMode?: Mode;
+}
+
 /**
  * The single New-event entry. One deliberate choice — start from a brief
  * (paste/upload → the brief is analysed into a Brief Understanding) or start
  * from details (the manual form) — both create one real event and land the
- * planner inside it.
+ * planner inside it. Reused from both `/events/new` (default props) and the
+ * onboarding wizard (custom heading, no breadcrumb, onCreated callback).
  */
-export function CreateEventChooserView() {
-  const [mode, setMode] = useState<Mode>("choose");
+export function CreateEventChooserView({
+  showBreadcrumb = true,
+  heading = "New event",
+  description,
+  onCreated,
+  initialPrompt,
+  initialMode = "choose",
+}: CreateEventChooserViewProperties = {}) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [generationPhase, setGenerationPhase] =
     useState<PlanGenerationPhase | null>(null);
 
@@ -32,24 +49,27 @@ export function CreateEventChooserView() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      <nav className="flex items-center gap-2 text-sm text-ink-4">
-        <Link className="hover:text-ink" href="/events">
-          Events
-        </Link>
-        <Icon name="ChevronRight" size={14} />
-        <span className="text-ink">New event</span>
-      </nav>
+      {showBreadcrumb ? (
+        <nav className="flex items-center gap-2 text-sm text-ink-4">
+          <Link className="hover:text-ink" href="/events">
+            Events
+          </Link>
+          <Icon name="ChevronRight" size={14} />
+          <span className="text-ink">New event</span>
+        </nav>
+      ) : null}
 
       <div>
         <h1 className="font-serif text-2xl font-semibold text-ink">
-          New event
+          {heading}
         </h1>
         <p className="mt-1 text-sm text-ink-4">
-          {mode === "choose"
-            ? "Start from a client brief, or enter the event details yourself."
-            : mode === "brief"
-              ? "Paste or upload the brief — Eventorch reads it into a shared Brief Understanding."
-              : "Enter what you know now. You can upload a brief later to enrich it."}
+          {description ??
+            (mode === "choose"
+              ? "Start from a client brief, or enter the event details yourself."
+              : mode === "brief"
+                ? "Paste or upload the brief — Eventorch reads it into a shared Brief Understanding."
+                : "Enter what you know now. You can upload a brief later to enrich it.")}
         </p>
       </div>
 
@@ -70,11 +90,15 @@ export function CreateEventChooserView() {
         </div>
       ) : mode === "brief" ? (
         <div className="space-y-4">
-          <EventPromptInput onPhaseChange={setGenerationPhase} />
+          <EventPromptInput
+            initialValue={initialPrompt}
+            onCreated={onCreated}
+            onPhaseChange={setGenerationPhase}
+          />
           <BackButton onClick={() => setMode("choose")} />
         </div>
       ) : (
-        <CreateEventForm onCancel={() => setMode("choose")} />
+        <CreateEventForm onCancel={() => setMode("choose")} onCreated={onCreated} />
       )}
     </div>
   );

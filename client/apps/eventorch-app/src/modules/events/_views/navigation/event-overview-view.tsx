@@ -2,8 +2,9 @@
 
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
+import { InviteTeamNudge } from '@/modules/invitations/components/invite-team-nudge'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { EditEventForm } from '../catalog/edit-event-form'
 import { EventPlanningHero } from '../dashboards/event-planning-hero'
@@ -16,8 +17,18 @@ export function EventOverviewView() {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
   const [editOpen, setEditOpen] = useState(false)
+  const [showInviteNudge, setShowInviteNudge] = useState(
+    () => searchParams.get('onboarding') === '1',
+  )
+
+  const dismissInviteNudge = () => {
+    setShowInviteNudge(false)
+    if (eventId) router.replace(`/events/${eventId}/overview`)
+  }
 
   return (
     <DesignShell active='overview'>
@@ -78,6 +89,15 @@ export function EventOverviewView() {
             ) : null}
             <section className='mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10'>
               <EventPlanningHero data={data} onEdit={() => setEditOpen(true)} />
+
+              {showInviteNudge && eventId ? (
+                <div className='mt-6'>
+                  <InviteTeamNudge
+                    eventId={eventId}
+                    onDismiss={dismissInviteNudge}
+                  />
+                </div>
+              ) : null}
 
               <div className='mt-8'>
                 <Link
