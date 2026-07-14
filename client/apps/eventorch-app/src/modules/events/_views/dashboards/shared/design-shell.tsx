@@ -198,7 +198,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
           </div>
         </header>
 
-        <main className='flex min-w-0 flex-1 overflow-hidden'>
+        <main className='flex min-w-0 flex-1'>
           {typeof children !== 'function' ? (
             <div className='flex w-full'>
               <div className='min-w-0 flex-1'>{children}</div>
