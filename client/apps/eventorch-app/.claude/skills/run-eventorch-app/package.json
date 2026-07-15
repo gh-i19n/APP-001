@@ -1,0 +1,9 @@
+{
+  "name": "run-eventorch-app-driver",
+  "private": true,
+  "type": "module",
+  "description": "Agent tooling only - not part of the app. Drives eventorch-app via the system's installed Chrome.",
+  "dependencies": {
+    "playwright-core": "^1.48.0"
+  }
+}

@@ -1,5 +1,54 @@
 # Current Feature Context
 
+## 2026-07-15 — Fix: shared Dialog/Sheet backdrop never rendered
+
+**Status**: Complete.
+
+- **Root cause**: Radix's own `DialogPrimitive.Overlay` (used by both
+  `packages/ui/src/components/dialog.tsx` and `sheet.tsx`, since Sheet is
+  built on `@radix-ui/react-dialog` too) renders `null` whenever the
+  Dialog's `modal` prop is falsy — verified in the compiled
+  `@radix-ui/react-dialog` source (`context.modal ? <Overlay/> : null`).
+  Both shared wrappers default `modal={false}` (from the earlier non-modal
+  cleanup — see the 2026-06-xx "layout distortion" entries below), and
+  nothing in the app opts back into `modal={true}`. Net effect: **no**
+  `Dialog`/`Sheet`/`AppDialog` anywhere in the app rendered a dimmed/blurred
+  backdrop — confirmed live via the `run-eventorch-app` driver before the
+  fix (`dialog-overlay` present in DOM but with no visible dim).
+- **Fix**: `DialogOverlay`/`SheetOverlay` now render a plain `div` (not
+  `DialogPrimitive.Overlay`/`SheetPrimitive.Overlay`) with the same
+  classes, `pointer-events-none` (preserves the non-modal
+  click-through-to-background behavior that already existed — there was
+  never a blocking layer to remove), and a hardcoded `data-state="open"`
+  for the `animate-in fade-in-0` entrance. `DialogPortal`/`SheetPortal`
+  already wrap each direct child in its own Radix `Presence` keyed on the
+  dialog's `open` state (independent of `modal`), so mount/unmount timing
+  is unaffected — only the close-out fade animation is lost (element now
+  unmounts instantly on close instead of fading out); this is an accepted,
+  minor trade-off since the alternative (reimplementing Radix's private
+  `DialogOverlayImpl`) isn't worth it for a fade-out.
+- Also fixed a latent string-concatenation bug in the same
+  `dialog.tsx` line while rewriting it (`"...animate-out" +
+  "data-[state=closed]:fade-out-0..."` was missing a space, merging into
+  one invalid Tailwind class).
+
+### Verification
+
+- `@eventorch/ui` typecheck ✅, Eventorch app typecheck ✅, targeted ESLint
+  (`dialog.tsx`, `sheet.tsx`) ✅, `git diff --check` ✅.
+- Live browser verification via `run-eventorch-app` driver: registered a
+  user, created a test event via API, opened the "Invite to workspace"
+  dialog on `/events/<slug>/people`. Screenshot + computed-style check
+  confirm `[data-slot=dialog-overlay]` now renders with
+  `background-color: black/50`, `backdrop-filter: blur(8px)`, `position:
+  fixed`, `z-index: 50`, `pointer-events: none`, `data-state: open` — and
+  the screenshot shows the background content visibly dimmed/blurred
+  behind the modal (previously fully sharp/undimmed).
+- Full frontend test run: 8 pre-existing failures (7 stale `ResolutionEngine`
+  assertions in `open-items-panel.test.tsx`, 1 `AddServiceForm` label
+  mismatch) — confirmed unrelated, none of those files import
+  `Dialog`/`Sheet`; matches drift already logged in `last-output.md`.
+
 ## 2026-07-11 — Audience: event attendeeCount ≝ total on-site (derived-only)
 
 **Status**: Complete. Fixes the reported bug (UOB audience segment edit not
