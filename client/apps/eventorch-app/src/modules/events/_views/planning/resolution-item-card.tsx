@@ -304,6 +304,7 @@ function OpenItemActions({
 export function ResolutionItemCard({
   item,
   saving,
+  currency,
   clientContacts,
   onResolveIssue,
   onAddService,
@@ -319,6 +320,7 @@ export function ResolutionItemCard({
 }: {
   readonly item: OpenItem;
   readonly saving: boolean;
+  readonly currency?: ResolutionEngineProps["currency"];
   readonly clientContacts?: ReadonlyArray<ClientContact>;
   readonly onResolveIssue: ResolutionEngineProps["onResolveIssue"];
   readonly onAddService: ResolutionEngineProps["onAddService"];
@@ -485,7 +487,11 @@ export function ResolutionItemCard({
   }
 
   if (resolved) {
-    const resolvedAnswer = formatResolutionAnswerValue(resolvedValue, field);
+    const resolvedAnswer = formatResolutionAnswerValue(
+      resolvedValue,
+      field,
+      currency,
+    );
     return (
       <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
         <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok" />
@@ -681,7 +687,8 @@ export function ResolutionItemCard({
               Brief says
             </p>
             <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
-              {item.proposedValue ?? "—"}
+              {formatResolutionAnswerValue(item.proposedValue, field, currency) ??
+                "—"}
             </p>
             <Button
               className="mt-2 h-6 px-2.5 text-xs"
@@ -699,7 +706,11 @@ export function ResolutionItemCard({
               Event form says
             </p>
             <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
-              {item.fieldCurrentValue ?? "—"}
+              {formatResolutionAnswerValue(
+                item.fieldCurrentValue,
+                field,
+                currency,
+              ) ?? "—"}
             </p>
             <Button
               className="mt-2 h-6 px-2.5 text-xs"

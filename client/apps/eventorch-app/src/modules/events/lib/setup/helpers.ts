@@ -70,11 +70,3 @@ export function calculateReadiness(blueprint: EventBlueprint): number {
 
   return Math.round((weighted / blueprint.services.length) * 100);
 }
-
-export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    currency: 'USD',
-    maximumFractionDigits: 0,
-    style: 'currency',
-  }).format(value);
-}

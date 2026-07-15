@@ -2,6 +2,7 @@ import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
 import { DashboardHeader } from "@eventorch/ui/lib/dashboard";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { GlobalSearchInput } from "@eventorch/ui/lib/inputs";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type { EventBlueprint, EventStatus } from "../types/orchestration";
 
 interface OrchestrationDashboardHeaderProperties {
@@ -130,18 +131,9 @@ function collectMetaItems(blueprint: EventBlueprint): readonly MetaItem[] {
     items.push({
       label: "budget",
       icon: "FileSpreadsheet",
-      value: formatBudget(blueprint.budget),
+      value: formatCurrency(blueprint.budget, blueprint.currency),
     });
   }
 
   return items;
-}
-
-function formatBudget(value: number): string {
-  if (!Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
 }

@@ -208,6 +208,7 @@ export function ClarificationQuestionsPanel({
       ) : (
         <ResolutionEngine
           clientContacts={clientContacts}
+          currency={snapshotQuery.data?.overview.planningCurrency}
           emptyMessage={emptyMessage}
           internalAssignees={membersQuery.data ?? []}
           items={items}

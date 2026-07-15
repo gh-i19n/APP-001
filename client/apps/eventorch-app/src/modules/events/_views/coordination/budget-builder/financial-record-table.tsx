@@ -7,6 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@eventorch/ui/components/table";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type { BudgetLineDto } from "../../../types/budget";
 import type { FinancialRecordDto } from "../../../types/financial-control";
 
@@ -14,14 +15,6 @@ interface FinancialRecordTableProperties {
   readonly currency: string;
   readonly lines: readonly BudgetLineDto[];
   readonly records: readonly FinancialRecordDto[];
-}
-
-function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 export function FinancialRecordTable({

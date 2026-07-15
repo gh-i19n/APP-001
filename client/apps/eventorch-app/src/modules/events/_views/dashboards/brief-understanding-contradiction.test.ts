@@ -25,6 +25,6 @@ describe("contradictionSummary", () => {
         field2: "budget.categories",
         value2: 74_500,
       }),
-    ).toBe("Budget is listed as “68500”, but Estimated spend is “74500”.");
+    ).toBe("Budget is listed as “68,500”, but Estimated spend is “74,500”.");
   });
 });

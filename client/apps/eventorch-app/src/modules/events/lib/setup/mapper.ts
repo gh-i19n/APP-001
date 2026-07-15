@@ -128,6 +128,7 @@ export function buildPlannerBlueprint(
     venue: isPresent(venue) ? venue : eventBlueprint.venue,
     expectedAttendance: expectedAttendance ?? eventBlueprint.expectedAttendance,
     budget: planningBudget ?? eventBlueprint.budget,
+    currency: source.detail?.planningCurrency ?? eventBlueprint.currency,
     targetServices:
       totalServices > 0 ? totalServices : eventBlueprint.targetServices,
     totalServices:

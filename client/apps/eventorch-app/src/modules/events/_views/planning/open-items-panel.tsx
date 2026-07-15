@@ -14,6 +14,7 @@ export type { OpenItem } from "./resolution-engine-types";
 export function ResolutionEngine({
   items,
   saving,
+  currency,
   layout = "list",
   showHeader = true,
   showFilters = true,
@@ -136,6 +137,7 @@ export function ResolutionEngine({
               key={item.id}
               item={item}
               saving={saving}
+              currency={currency}
               clientContacts={clientContacts}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}

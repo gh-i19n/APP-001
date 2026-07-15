@@ -123,6 +123,7 @@ export interface EventBlueprint {
   readonly organizer: string;
   readonly expectedAttendance: number;
   readonly budget: number;
+  readonly currency: string;
   readonly plannedSpend: number;
   readonly targetServices: number;
   readonly totalServices: number;

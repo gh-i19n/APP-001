@@ -14,6 +14,7 @@ import {
   SelectItem,
 } from "@eventorch/ui/components/select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import { useUpdateUobSection } from "../../hooks/use-corporate-plan";
 import { useBudget, useUpsertBudget } from "../../hooks/use-budget";
 import type { CorporateEventNormalization } from "../../types/corporate-planning";
@@ -644,12 +645,7 @@ interface BudgetDraft {
 
 function formatBudgetAmount(amount: number | null, currency: string): string {
   if (amount === null) return "—";
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return formatCurrency(amount, currency);
 }
 
 /**

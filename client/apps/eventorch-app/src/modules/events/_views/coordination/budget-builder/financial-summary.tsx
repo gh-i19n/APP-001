@@ -1,16 +1,9 @@
 import { Card, CardContent } from "@eventorch/ui/components/card";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type { FinancialControlResponse } from "../../../types/financial-control";
 
 interface FinancialSummaryProperties {
   readonly financials: FinancialControlResponse;
-}
-
-function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 export function FinancialSummary({ financials }: FinancialSummaryProperties) {

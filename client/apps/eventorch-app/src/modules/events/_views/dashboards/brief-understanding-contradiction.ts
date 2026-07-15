@@ -1,3 +1,9 @@
+import {
+  formatDateRange,
+  formatDateTime,
+  formatNumber,
+} from "@eventorch/ui/lib/utils";
+
 const contradictionFieldLabels: Record<string, string> = {
   "eventIdentity.eventName": "Event name",
   "eventIdentity.hostOrganisation": "Host organisation",
@@ -47,16 +53,35 @@ function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== "";
 }
 
+const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const NUMERIC_PATTERN = /^-?\d+(\.\d+)?$/;
+
+function formatContradictionValue(value: unknown): string {
+  if (typeof value === "number") return formatNumber(value);
+  if (typeof value === "string") {
+    if (ISO_DATETIME_PATTERN.test(value)) return formatDateTime(value);
+    if (ISO_DATE_PATTERN.test(value)) return formatDateRange(value, value);
+    if (NUMERIC_PATTERN.test(value)) {
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) return formatNumber(numeric);
+    }
+  }
+  return String(value);
+}
+
 export function contradictionSummary(item: ContradictionEntry): string {
   const resolution = item.resolution?.trim();
   if (resolution) return resolution;
 
   const firstValue = hasValue(item.value1)
-    ? ` is listed as “${String(item.value1)}”`
+    ? ` is listed as “${formatContradictionValue(item.value1)}”`
     : "";
   const secondField = item.field2
     ? `, but ${contradictionLabel(item.field2)}${
-        hasValue(item.value2) ? ` is “${String(item.value2)}”` : ""
+        hasValue(item.value2)
+          ? ` is “${formatContradictionValue(item.value2)}”`
+          : ""
       }`
     : "";
 

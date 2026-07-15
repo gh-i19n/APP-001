@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemT
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionMode;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -256,6 +257,68 @@ class EventProjectionServiceTest {
         assertThat(result.newIssues()).hasSize(1);
         assertThat(result.newIssues().getFirst().getFieldPath())
             .isEqualTo("startDate");
+    }
+
+    @Test
+    void formattedBriefBudgetDoesNotConflictWithEqualEventFormAmount() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Tokyo Summit");
+        event.setSlug("tokyo-summit");
+        event.setEventCode("TOKYO-1");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setPlanningCurrency("JPY");
+        event.setPlanningBudget(new BigDecimal("26000000"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "budget.total",
+                "¥26,000,000",
+                null,
+                "Budget",
+                "Planning budget: ¥26,000,000"
+            ))
+        );
+
+        assertThat(event.getPlanningBudget()).isEqualByComparingTo("26000000");
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void differingBriefBudgetStillConflictsAndFormatsTheEventFormValue() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Tokyo Summit");
+        event.setSlug("tokyo-summit");
+        event.setEventCode("TOKYO-2");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setPlanningCurrency("JPY");
+        event.setPlanningBudget(new BigDecimal("26000000"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "budget.total",
+                "¥30,000,000",
+                null,
+                "Budget",
+                "Planning budget: ¥30,000,000"
+            ))
+        );
+
+        assertThat(event.getPlanningBudget()).isEqualByComparingTo("26000000");
+        assertThat(result.newIssues()).hasSize(1);
+        assertThat(result.newIssues().getFirst().getQuestion())
+            .contains("¥30,000,000")
+            .contains("¥26,000,000")
+            .doesNotContain("26000000");
+
+        verify(metadataRepository).saveAll(anyList());
     }
 
     @Test

@@ -16,6 +16,7 @@ export const eventBlueprint: EventBlueprint = {
   organizer: "Acme Events",
   expectedAttendance: 420,
   budget: 84000,
+  currency: "USD",
   plannedSpend: 72100,
   targetServices: 21,
   totalServices: 12,

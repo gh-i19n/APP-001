@@ -481,6 +481,9 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
 
             Other rules:
             - Do not hallucinate missing values. Set fields to null if unknown.
+            - duration fields (eventIdentity.duration, programme.duration) must be a
+              human-readable length with an explicit unit, e.g. "3 days", "4 hours",
+              "Half-day" — never a bare number.
             - Report contradictions only for directly conflicting facts in the brief.
             - Minimum Planning Phase fields: eventName, dates, onsitePlanningCount, primaryObjective.
             - If the brief lists multiple audience counts, do not collapse them into one

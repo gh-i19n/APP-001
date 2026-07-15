@@ -62,6 +62,8 @@ export type ResolvableOpenItem = Exclude<
 export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
+  /** The event's planning currency, used to format MONEY-valueType fields. */
+  readonly currency?: string | null;
   readonly layout?: "list" | "grid";
   readonly showHeader?: boolean;
   readonly showFilters?: boolean;

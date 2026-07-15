@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type { BudgetLineDto } from "../../../types/budget";
 import type { UpdateBudgetLinePayload } from "../../../types/budget";
 
@@ -13,15 +14,6 @@ interface BudgetLineRowProperties {
   readonly onUpdate: (lineId: string, payload: UpdateBudgetLinePayload) => void;
   readonly onRemove: (lineId: string) => void;
   readonly isPending?: boolean;
-}
-
-function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 export function BudgetLineRow({

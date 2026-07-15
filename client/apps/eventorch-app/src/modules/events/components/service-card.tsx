@@ -1,9 +1,8 @@
 import { Badge } from "@eventorch/ui/components/badge";
 import { Card, CardContent } from "@eventorch/ui/components/card";
-import { cn, formatInitials } from "@eventorch/ui/lib/utils";
+import { cn, formatCurrency, formatInitials } from "@eventorch/ui/lib/utils";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { StatusBadge } from "./status-badge";
-import { formatCurrency } from "../lib/setup/helpers";
 import type { OrchestratedService } from "../types/orchestration";
 
 interface ServiceCardProperties {
@@ -77,7 +76,9 @@ export function ServiceCard({ service }: ServiceCardProperties) {
           <span className="font-mono text-xs">
             {service.budget === null
               ? "Budget TBD"
-              : formatCurrency(service.budget)}
+              : // OrchestratedService carries no currency; this legacy card is
+                // currently unreferenced (no <ServiceCard usages in the app).
+                formatCurrency(service.budget, "USD")}
           </span>
         </div>
       </CardContent>

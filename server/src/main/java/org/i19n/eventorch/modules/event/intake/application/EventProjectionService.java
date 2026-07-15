@@ -18,10 +18,13 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -173,13 +176,12 @@ public class EventProjectionService {
                     } catch (NumberFormatException e) { yield false; }
                 }
                 case "planningBudget" -> {
-                    try {
-                        BigDecimal budget = new BigDecimal(value.trim());
-                        if (event.getPlanningBudget() != null
-                            && event.getPlanningBudget().compareTo(budget) == 0) yield false;
-                        event.setPlanningBudget(budget);
-                        yield true;
-                    } catch (NumberFormatException e) { yield false; }
+                    BigDecimal budget = parseCurrencyAmount(value);
+                    if (budget == null) yield false;
+                    if (event.getPlanningBudget() != null
+                        && event.getPlanningBudget().compareTo(budget) == 0) yield false;
+                    event.setPlanningBudget(budget);
+                    yield true;
                 }
                 case "startDate" -> {
                     LocalDate date = boundaryDate(value, true);
@@ -237,9 +239,12 @@ public class EventProjectionService {
             return switch (fieldPath) {
                 case "attendeeCount" ->
                     attendeeCountMatches(event.getAttendeeCount(), value);
-                case "planningBudget" ->
-                    event.getPlanningBudget() != null
-                        && event.getPlanningBudget().compareTo(new BigDecimal(value.trim())) == 0;
+                case "planningBudget" -> {
+                    BigDecimal parsed = parseCurrencyAmount(value);
+                    yield parsed != null
+                        && event.getPlanningBudget() != null
+                        && event.getPlanningBudget().compareTo(parsed) == 0;
+                }
                 case "startDate" ->
                     event.getStartDate() != null
                         && event.getStartDate().equals(boundaryDate(value, true));
@@ -308,11 +313,49 @@ public class EventProjectionService {
         );
     }
 
+    /**
+     * Brief-extracted monetary values may include currency symbols and
+     * thousands separators (e.g. "¥26,000,000"). Strip everything but the
+     * digits, decimal point, and sign before comparing against or storing
+     * into the event's BigDecimal amount — otherwise a formatted brief
+     * value never matches an equal, unformatted event value.
+     */
+    private static BigDecimal parseCurrencyAmount(String raw) {
+        if (raw == null) return null;
+        String stripped = raw.trim().replaceAll("[^0-9.\\-]", "");
+        if (stripped.isEmpty() || stripped.equals("-") || stripped.equals(".")) return null;
+        try {
+            return new BigDecimal(stripped);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String formatMoney(BigDecimal amount, String currencyCode) {
+        NumberFormat formatter;
+        try {
+            Currency currency = currencyCode != null && !currencyCode.isBlank()
+                ? Currency.getInstance(currencyCode)
+                : null;
+            formatter = NumberFormat.getCurrencyInstance(Locale.US);
+            if (currency != null) {
+                formatter.setCurrency(currency);
+            }
+        } catch (IllegalArgumentException e) {
+            formatter = NumberFormat.getNumberInstance(Locale.US);
+        }
+        formatter.setMaximumFractionDigits(0);
+        formatter.setMinimumFractionDigits(0);
+        return formatter.format(amount);
+    }
+
     private String eventValue(Event event, String fieldPath) {
         return switch (fieldPath) {
             case "name" -> event.getName();
             case "attendeeCount" -> event.getAttendeeCount() != null ? event.getAttendeeCount().toString() : null;
-            case "planningBudget" -> event.getPlanningBudget() != null ? event.getPlanningBudget().toPlainString() : null;
+            case "planningBudget" -> event.getPlanningBudget() != null
+                ? formatMoney(event.getPlanningBudget(), event.getPlanningCurrency())
+                : null;
             case "startDate" -> event.getStartDate() != null ? event.getStartDate().toString() : null;
             case "endDate" -> event.getEndDate() != null ? event.getEndDate().toString() : null;
             case "venueName" -> event.getVenueName();
