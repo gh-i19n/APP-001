@@ -159,6 +159,10 @@ const SECTION_KEYS = new Set<string>(
   chapters.flatMap((chapter) => chapter.sections.map((section) => section.key)),
 )
 
+function sectionAnchorId(chapterId: string, sectionKey: string): string {
+  return `${chapterId}--${sectionKey}`
+}
+
 function contradictionSectionKey(entry: ContradictionEntry): string | null {
   for (const field of [entry.field1, entry.field2]) {
     if (!field) continue
@@ -308,6 +312,22 @@ export function BriefUnderstandingDocument({
       : 'default'
   }
 
+  const sectionTone = (section: UnderstandingSection): DocumentOutlineTone => {
+    if (section.key === 'contradictions') {
+      return contradictions.length > 0 ? 'risk' : 'ok'
+    }
+    if (section.key === 'assumptions') {
+      return reviewAssumptionCount > 0 ? 'warn' : 'ok'
+    }
+    return contradictionsBySection.has(section.key) ? 'warn' : 'default'
+  }
+
+  const sectionCount = (section: UnderstandingSection): number | undefined => {
+    if (section.key === 'contradictions') return contradictions.length
+    if (section.key === 'assumptions') return reviewAssumptionCount
+    return contradictionsBySection.get(section.key)?.length
+  }
+
   const outlineItems: readonly DocumentOutlineItem[] = chapters.map(
     (chapter) => ({
       id: chapter.id,
@@ -321,6 +341,12 @@ export function BriefUnderstandingDocument({
                 total + (contradictionsBySection.get(section.key)?.length ?? 0),
               0,
             ),
+      children: chapter.sections.map((section) => ({
+        id: sectionAnchorId(chapter.id, section.key),
+        label: section.title,
+        tone: sectionTone(section),
+        count: sectionCount(section),
+      })),
     }),
   )
 
@@ -378,7 +404,7 @@ export function BriefUnderstandingDocument({
         ) : null}
       </div>
 
-      <div className='lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)]'>
+      <div className='lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[22rem_minmax(0,1fr)]'>
         {/* The wrapper stretches to the full row height so the sticky
             outline has room to travel while the chapters scroll. */}
         <div className='hidden lg:block'>
@@ -437,7 +463,8 @@ export function BriefUnderstandingDocument({
                       : []
                   return (
                     <section
-                      className='rounded-lg border border-rule bg-eo-card p-4'
+                      className='scroll-mt-24 rounded-lg border border-rule bg-eo-card p-4'
+                      id={sectionAnchorId(chapter.id, section.key)}
                       key={section.key}
                     >
                       <div className='mb-4 flex items-center gap-2'>

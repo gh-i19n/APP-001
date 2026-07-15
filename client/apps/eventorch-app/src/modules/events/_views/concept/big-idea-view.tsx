@@ -16,7 +16,7 @@ export function BigIdeaView() {
 
   return (
     <DesignShell active="concept">
-      <section className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
+      <section className="w-full px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           Concept
         </p>

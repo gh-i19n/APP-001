@@ -104,7 +104,7 @@ export function StageGateView({
 
   return (
     <DesignShell active={stage}>
-      <section className="mx-auto w-full max-w-4xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
+      <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           {stageNavigation.label}
         </p>

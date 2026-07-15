@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Appro
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
+import org.i19n.eventorch.modules.invitation.domain.model.ExternalPortalAccess;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ public class ApprovalService {
     private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
     private final EventRepository eventRepository;
     private final EventCollaborationService collaborationService;
+    private final ApprovalRequestEmailService approvalRequestEmailService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -108,10 +110,10 @@ public class ApprovalService {
         a.setSentAt(Instant.now());
         a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
         Approval saved = approvalRepository.save(a);
-        externalPortalAccessService.grantClientPortalAccess(
+        ExternalPortalAccess access = externalPortalAccessService.ensureClientPortalAccess(
                 saved.getEventId(),
-                saved.getRecipientContactId(),
-                saved.getRequestedBy());
+                saved.getRecipientContactId());
+        approvalRequestEmailService.sendApprovalRequestEmail(saved, access, saved.getRequestedBy());
         return saved;
     }
 

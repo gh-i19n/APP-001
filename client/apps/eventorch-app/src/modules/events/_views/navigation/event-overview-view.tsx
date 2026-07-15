@@ -87,7 +87,7 @@ export function EventOverviewView() {
                 }}
               />
             ) : null}
-            <section className='mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10'>
+            <section className='w-full px-4 pb-14 pt-8 sm:px-6 lg:px-10'>
               <EventPlanningHero data={data} onEdit={() => setEditOpen(true)} />
 
               {showInviteNudge && eventId ? (

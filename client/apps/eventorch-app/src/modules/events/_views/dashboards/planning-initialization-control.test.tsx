@@ -3,11 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { PlanningInitializationControl } from "./planning-initialization-control";
 
 describe("PlanningInitializationControl", () => {
-  it("stays hidden until both planning artifacts are generated", () => {
+  it("stays disabled until the client has approved the concept", () => {
     const { rerender } = render(
       <PlanningInitializationControl
-        understandingGenerated
-        bigIdeaGenerated={false}
+        conceptApproved={false}
         hasWorkspace={false}
         initializing={false}
         onInitialize={vi.fn()}
@@ -15,15 +14,14 @@ describe("PlanningInitializationControl", () => {
     );
 
     expect(
-      screen.queryByRole("button", {
-        name: "Generate workstream and services",
+      screen.getByRole("button", {
+        name: "Waiting on the client's approval of the concept",
       }),
-    ).not.toBeInTheDocument();
+    ).toBeDisabled();
 
     rerender(
       <PlanningInitializationControl
-        understandingGenerated
-        bigIdeaGenerated
+        conceptApproved
         hasWorkspace={false}
         initializing={false}
         onInitialize={vi.fn()}
@@ -37,12 +35,11 @@ describe("PlanningInitializationControl", () => {
     ).toBeEnabled();
   });
 
-  it("does not require approval state to initialize the workspace", () => {
+  it("does not require a Big Idea to become available once the concept is approved", () => {
     const onInitialize = vi.fn();
     render(
       <PlanningInitializationControl
-        understandingGenerated
-        bigIdeaGenerated
+        conceptApproved
         hasWorkspace={false}
         initializing={false}
         onInitialize={onInitialize}
@@ -58,22 +55,21 @@ describe("PlanningInitializationControl", () => {
     expect(onInitialize).toHaveBeenCalledOnce();
   });
 
-  it("can remain available on the services page without generated artifacts", () => {
+  it("stays disabled while the concept is unapproved even if a custom label is supplied", () => {
     render(
       <PlanningInitializationControl
-        alwaysAvailable
-        understandingGenerated={false}
-        bigIdeaGenerated={false}
-        hasWorkspace={false}
+        conceptApproved={false}
+        hasWorkspace
         initializing={false}
+        label="Regenerate plan"
         onInitialize={vi.fn()}
       />,
     );
 
     expect(
       screen.getByRole("button", {
-        name: "Generate workstream and services",
+        name: "Waiting on the client's approval of the concept",
       }),
-    ).toBeEnabled();
+    ).toBeDisabled();
   });
 });

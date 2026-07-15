@@ -26,6 +26,7 @@ import {
   useWorkstreamCatalog,
 } from "../../hooks/use-corporate-plan";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
+import { useConceptApprovalStatus } from "../../hooks/use-approvals";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -722,6 +723,7 @@ export function ServicesView() {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
   const generatePlanning = useGeneratePlanMutation(eventId);
+  const conceptApproval = useConceptApprovalStatus(eventId);
   const [generationError, setGenerationError] = useState<string | null>(null);
 
   return (
@@ -745,9 +747,7 @@ export function ServicesView() {
               </div>
               {planId ? (
                 <PlanningInitializationControl
-                  alwaysAvailable
-                  understandingGenerated
-                  bigIdeaGenerated
+                  conceptApproved={conceptApproval.approved}
                   hasWorkspace={data.workstreams.length > 0}
                   initializing={generatePlanning.isPending}
                   label="Generate workstream and services"
@@ -768,6 +768,11 @@ export function ServicesView() {
             </div>
             {generationError ? (
               <p className="mt-3 text-sm text-danger">{generationError}</p>
+            ) : !conceptApproval.approved && planId ? (
+              <p className="mt-3 text-sm text-ink-4">
+                The client needs to approve the event concept before the
+                workstream and services plan can be generated.
+              </p>
             ) : null}
           </div>
           <ServiceRows data={data} />

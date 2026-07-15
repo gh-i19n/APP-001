@@ -28,6 +28,23 @@ export function useConceptApprovalSummary(eventId?: string) {
   );
 }
 
+/**
+ * Derives whether the client has approved the event concept from the same
+ * approvals list every other approval UI reads — the canonical source for
+ * any feature gated on concept approval (e.g. workstream generation).
+ */
+export function useConceptApprovalStatus(eventId?: string) {
+  const query = useApprovals(eventId);
+  const conceptApprovals = (query.data ?? []).filter(
+    (approval) => approval.subjectType === "EVENT_PLAN",
+  );
+  return {
+    ...query,
+    approved: conceptApprovals.some((approval) => approval.status === "APPROVED"),
+    latest: conceptApprovals[0] ?? null,
+  };
+}
+
 export function useWithdrawApprovalMutation(eventId?: string) {
   return useServiceMutation(
     (service, approvalId: string) => service.withdraw(eventId!, approvalId),

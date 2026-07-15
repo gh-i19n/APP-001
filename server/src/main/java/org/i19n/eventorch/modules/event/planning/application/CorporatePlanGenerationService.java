@@ -63,6 +63,7 @@ public class CorporatePlanGenerationService {
     private final EventCollaborationService collaborationService;
     private final EventTeamMemberPort teamMemberPort;
     private final TenantContext tenantContext;
+    private final ApprovalService approvalService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -70,14 +71,14 @@ public class CorporatePlanGenerationService {
         CorporateEventPlan plan = planRepository.findById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
+        if (!approvalService.hasApprovedApproval(plan.getEventId(), ApprovalSubjectType.EVENT_PLAN)) {
+            throw new IllegalStateException(
+                    "The client must approve the event concept before the workstream and services plan can be generated.");
+        }
+
         CorporateEventNormalization normalization = briefUnderstandingService
                 .currentDraftNormalization(planId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Generate the Understanding of the Brief before initializing the planning workspace."));
-        if (parseBigIdea(plan.getBigIdeaJson()) == null) {
-            throw new IllegalStateException(
-                    "Generate the Big Idea before initializing the planning workspace.");
-        }
+                .orElse(null);
         CorporateEventClassification classification = new CorporateEventClassification(
                 plan.getCategory(),
                 plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,

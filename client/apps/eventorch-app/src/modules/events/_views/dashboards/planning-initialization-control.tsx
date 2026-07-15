@@ -1,43 +1,37 @@
 import { Button } from "@eventorch/ui/components/button";
 
 interface PlanningInitializationControlProperties {
-  readonly understandingGenerated: boolean;
-  readonly bigIdeaGenerated: boolean;
+  /** Whether the client has approved the event concept — the sole gate on workstream generation. */
+  readonly conceptApproved: boolean;
   readonly hasWorkspace: boolean;
   readonly initializing: boolean;
   readonly onInitialize: () => void;
   readonly disabled?: boolean;
-  readonly alwaysAvailable?: boolean;
   readonly label?: string;
 }
 
 export function PlanningInitializationControl({
-  understandingGenerated,
-  bigIdeaGenerated,
+  conceptApproved,
   hasWorkspace,
   initializing,
   onInitialize,
   disabled = false,
-  alwaysAvailable = false,
   label,
 }: PlanningInitializationControlProperties) {
-  const hidden =
-    !alwaysAvailable &&
-    (!understandingGenerated || !bigIdeaGenerated) &&
-    !initializing;
-  if (hidden) return null;
   return (
     <Button
-      disabled={disabled || initializing}
+      disabled={disabled || initializing || !conceptApproved}
       onClick={onInitialize}
       type="button"
     >
       {initializing
         ? "Initializing..."
-        : (label ??
-          (hasWorkspace
-            ? "Regenerate plan"
-            : "Generate workstream and services"))}
+        : !conceptApproved
+          ? "Waiting on the client's approval of the concept"
+          : (label ??
+            (hasWorkspace
+              ? "Regenerate plan"
+              : "Generate workstream and services"))}
     </Button>
   );
 }
