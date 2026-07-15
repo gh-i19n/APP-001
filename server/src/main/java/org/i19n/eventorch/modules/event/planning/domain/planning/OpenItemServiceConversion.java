@@ -13,7 +13,7 @@ import org.i19n.eventorch.shared.BaseEntity;
 import java.util.UUID;
 
 @Entity
-@Table(name = "open_item_service_conversions", schema = "eventorch")
+@Table(name = "open_item_service_conversions")
 @Getter
 @Setter
 @NoArgsConstructor

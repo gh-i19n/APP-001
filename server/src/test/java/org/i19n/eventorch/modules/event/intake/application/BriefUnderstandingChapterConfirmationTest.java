@@ -94,7 +94,7 @@ class BriefUnderstandingChapterConfirmationTest {
         BriefUnderstandingResponse afterEdit = service.patchDraftSection(
                 planId, "eventIdentity",
                 Map.of("eventName", tools.jackson.databind.json.JsonMapper.builder()
-                        .build().createObjectNode().put("eventName", "Renamed Summit")));
+                        .build().getNodeFactory().stringNode("Renamed Summit")));
 
         assertThat(afterEdit.confirmedChapters()).doesNotContain("uob-identity");
     }

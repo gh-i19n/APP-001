@@ -28,44 +28,37 @@ public class OrganizationRegistrationController {
 
     @PostMapping("/authentication/register")
     public ResponseEntity<ApiResponse<RegistrationResponse>> registerOrganization(
-        @Valid @RequestBody RegisterOrganizationRequest request
-    ) {
+            @Valid @RequestBody RegisterOrganizationRequest request) {
         RegistrationResponse response = RegistrationResponse.from(registrationService.register(
-            request.organizationName(),
-            request.firstName(),
-            request.lastName(),
-            request.email(),
-            request.password(),
-            request.userType()
-        ));
+                request.organizationName(),
+                request.firstName(),
+                request.lastName(),
+                request.email(),
+                request.password(),
+                request.userType()));
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.success(response));
+                .body(ApiResponse.success(response));
     }
 
     @PostMapping("/authentication/login")
     public ResponseEntity<ApiResponse<RegistrationResponse>> login(
-        @Valid @RequestBody LoginRequest request
-    ) {
+            @Valid @RequestBody LoginRequest request) {
         RegistrationResponse response = RegistrationResponse.from(
-            authenticationService.login(request.email(), request.password())
-        );
+                authenticationService.login(request.email(), request.password()));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @PostMapping("/authentication/refresh")
     public ResponseEntity<ApiResponse<RegistrationResponse>> refresh(
-        @Valid @RequestBody RefreshTokenRequest request
-    ) {
+            @Valid @RequestBody RefreshTokenRequest request) {
         RegistrationResponse response = RegistrationResponse.from(
-            authenticationTokenService.refresh(request.refreshToken())
-        );
+                authenticationTokenService.refresh(request.refreshToken()));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @PostMapping("/authentication/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
-        @Valid @RequestBody RefreshTokenRequest request
-    ) {
+            @Valid @RequestBody RefreshTokenRequest request) {
         authenticationTokenService.revoke(request.refreshToken());
         return ResponseEntity.ok(ApiResponse.success(null));
     }

@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(name = "service_tasks", schema = "eventorch")
+@Table(name = "service_tasks")
 @Getter
 @Setter
 @NoArgsConstructor

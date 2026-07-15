@@ -14,7 +14,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(name = "work_items", schema = "eventorch")
+@Table(name = "work_items")
 @Getter
 @Setter
 @NoArgsConstructor

@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.application.extraction;
 
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingAnswerMergeService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.intake.application.extraction.AudienceDerivationCalculator;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
@@ -33,6 +35,12 @@ class BriefUnderstandingServiceTest {
 
     @Mock
     private BriefUnderstandingVersionRepository versionRepository;
+
+    @Mock
+    private BriefUnderstandingAnswerMergeService answerMergeService;
+
+    @Mock
+    private AudienceDerivationCalculator audienceDerivationCalculator;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -89,19 +97,19 @@ class BriefUnderstandingServiceTest {
         );
         when(understandingRepository.findByPlanId(planId))
             .thenReturn(Optional.of(understanding));
-        when(versionRepository.save(any(BriefUnderstandingVersion.class)))
+        when(versionRepository.saveVersion(any(BriefUnderstandingVersion.class)))
             .thenAnswer(invocation -> {
                 BriefUnderstandingVersion version = invocation.getArgument(0);
                 version.setId(UUID.randomUUID());
                 return version;
             });
-        when(understandingRepository.save(understanding)).thenReturn(understanding);
+        when(understandingRepository.saveUnderstanding(understanding)).thenReturn(understanding);
 
         var response = service.confirm(planId, userId);
 
         ArgumentCaptor<BriefUnderstandingVersion> versionCaptor =
             ArgumentCaptor.forClass(BriefUnderstandingVersion.class);
-        verify(versionRepository).save(versionCaptor.capture());
+        verify(versionRepository).saveVersion(versionCaptor.capture());
         BriefUnderstandingVersion version = versionCaptor.getValue();
 
         assertThat(version.getVersionNumber()).isEqualTo(3);

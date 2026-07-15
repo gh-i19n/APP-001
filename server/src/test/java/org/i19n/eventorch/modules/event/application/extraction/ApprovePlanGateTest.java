@@ -6,6 +6,8 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandin
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
 import org.i19n.eventorch.modules.event.planning.application.CorporatePlanGenerationService;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
@@ -13,12 +15,14 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirement
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetLineRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventBudgetRepository;
@@ -60,6 +64,8 @@ class ApprovePlanGateTest {
     private BudgetLineRepository budgetLineRepository;
     @Autowired
     private PlanObjectiveRepository objectiveRepository;
+    @Autowired
+    private ApprovalRepository approvalRepository;
 
     @Test
     void rejectsApprovalWhenChecklistIncomplete() {
@@ -76,6 +82,7 @@ class ApprovePlanGateTest {
     @Test
     void approvesWhenChecklistComplete() {
         CorporateEventPlan plan = seedPlan(ServiceRequirementStatus.READY_FOR_COORDINATION);
+        approveConcept(plan.getEventId());
 
         CorporateEventPlan result = service.approvePlan(plan.getId());
 
@@ -95,6 +102,7 @@ class ApprovePlanGateTest {
 
         Event event = new Event();
         event.setId(eventId);
+        event.setOrganizationId(UUID.randomUUID());
         event.setName("Gate Test Summit");
         event.setSlug("gate-test-summit");
         event.setEventCode("EVT-001");
@@ -102,6 +110,7 @@ class ApprovePlanGateTest {
         event.setVenueName("Grand Hall");
         event.setStartDate(LocalDate.of(2026, 6, 15));
         event.setEndDate(LocalDate.of(2026, 6, 16));
+        event.setAttendeeCount(150);
         eventRepository.save(event);
 
         EventBudget budget = new EventBudget();
@@ -138,7 +147,7 @@ class ApprovePlanGateTest {
         understanding.setLatestVersionNumber(1);
         try {
             understanding.setDraftJson(
-                    JsonMapper.builder().build().writeValueAsString(CorporateEventNormalization.empty()));
+                    JsonMapper.builder().build().writeValueAsString(normalizationWithScope()));
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to seed the brief understanding fixture.", exception);
         }
@@ -181,5 +190,26 @@ class ApprovePlanGateTest {
         serviceRequirementRepository.save(serviceRequirement);
 
         return plan;
+    }
+
+    private void approveConcept(UUID eventId) {
+        Approval approval = new Approval();
+        approval.setEventId(eventId);
+        approval.setSubjectType(ApprovalSubjectType.EVENT_PLAN);
+        approval.setTitle("Approve the event concept");
+        approval.setStatus(ApprovalStatus.APPROVED);
+        approval.setRequestedBy(UUID.randomUUID());
+        approvalRepository.save(approval);
+    }
+
+    private CorporateEventNormalization normalizationWithScope() {
+        return new CorporateEventNormalization(
+                null, null, null, java.util.List.of(), null, null,
+                new CorporateEventNormalization.Scope(
+                        java.util.List.of("Venue setup"),
+                        java.util.List.of("Off-site excursions"),
+                        java.util.List.of("Run sheet")),
+                null, null, null, null, null, null, null, null, null, null, null,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(), null);
     }
 }

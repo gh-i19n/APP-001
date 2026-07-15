@@ -80,6 +80,7 @@ class GeneratePlanConceptApprovalGateTest {
 
         Event event = new Event();
         event.setId(eventId);
+        event.setOrganizationId(UUID.randomUUID());
         event.setName("Concept Gate Summit");
         event.setSlug("concept-gate-summit-" + planId);
         event.setEventCode("EVT-" + planId.toString().substring(0, 8));

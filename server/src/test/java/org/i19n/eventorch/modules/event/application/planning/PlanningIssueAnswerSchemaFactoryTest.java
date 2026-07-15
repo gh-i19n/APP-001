@@ -44,7 +44,7 @@ class PlanningIssueAnswerSchemaFactoryTest {
         assertThat(factory.applyTo(issue)).isTrue();
 
         var root = JsonMapper.builder().build().readTree(issue.getAnswerSchemaJson());
-        assertThat(root.get("field").get("valueType").toString()).isEqualTo("BOOLEAN");
+        assertThat(root.get("field").get("valueType").asString()).isEqualTo("BOOLEAN");
         assertThat(issue.getExpectedAnswerType()).isEqualTo("BOOLEAN");
     }
 

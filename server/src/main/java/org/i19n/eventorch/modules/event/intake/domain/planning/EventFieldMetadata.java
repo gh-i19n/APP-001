@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "event_field_metadata", schema = "eventorch")
+@Table(name = "event_field_metadata")
 @Getter
 @Setter
 @NoArgsConstructor

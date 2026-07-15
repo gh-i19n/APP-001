@@ -4,9 +4,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.shared.email.EmailDeliveryException;
 import org.i19n.eventorch.shared.email.EmailDeliveryPort;
 import org.i19n.eventorch.shared.email.EmailMessage;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,8 +16,6 @@ import java.time.Duration;
 import java.util.List;
 
 @Slf4j
-@Component
-@ConditionalOnProperty(name = "eventorch.email.provider", havingValue = "resend")
 public class ResendEmailGateway implements EmailDeliveryPort {
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -28,14 +23,15 @@ public class ResendEmailGateway implements EmailDeliveryPort {
         .connectTimeout(Duration.ofSeconds(5))
         .build();
 
-    @Value("${eventorch.email.resend.api-key:}")
-    private String apiKey;
+    private final String apiKey;
+    private final String baseUrl;
+    private final String fromAddress;
 
-    @Value("${eventorch.email.resend.base-url:https://api.resend.com}")
-    private String baseUrl;
-
-    @Value("${eventorch.email.from:}")
-    private String fromAddress;
+    public ResendEmailGateway(String apiKey, String baseUrl, String fromAddress) {
+        this.apiKey = apiKey;
+        this.baseUrl = baseUrl;
+        this.fromAddress = fromAddress;
+    }
 
     @Override
     public boolean available() {
