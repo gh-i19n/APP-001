@@ -684,7 +684,7 @@ export function ResolutionItemCard({
         <div className="grid gap-2 pl-4.5 sm:grid-cols-2">
           <div className="rounded-md border border-rule bg-paper p-2.5">
             <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
-              Brief says
+              Uploaded brief
             </p>
             <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
               {formatResolutionAnswerValue(item.proposedValue, field, currency) ??
@@ -703,7 +703,7 @@ export function ResolutionItemCard({
           </div>
           <div className="rounded-md border border-rule bg-paper p-2.5">
             <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
-              Event form says
+              Current Understanding of the Brief
             </p>
             <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
               {formatResolutionAnswerValue(
@@ -722,7 +722,7 @@ export function ResolutionItemCard({
               type="button"
               variant="outline"
             >
-              Keep form value
+              Keep understanding value
             </Button>
           </div>
         </div>

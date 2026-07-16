@@ -15,6 +15,7 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefDocument;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefAnalysisRepository;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefDocumentRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -207,9 +208,16 @@ public class BriefIngestionService {
                     EventProjectionService.ProjectionMode.AUTHORITATIVE);
                 eventRepository.save(event);
             } else {
+                // On brief re-ingest, stale contradictions from the previous brief version
+                // become irrelevant. Clear any unresolved contradictions before processing
+                // the new brief so the planner sees only fresh drift conflicts against the
+                // current Understanding.
+                clearStaleBriefContradictions(eventId);
+
                 EventProjectionService.ProjectionResult projection =
                     eventProjectionService.apply(event, extractionFields,
-                        EventProjectionService.ProjectionMode.RECONCILE);
+                        EventProjectionService.ProjectionMode.RECONCILE,
+                        EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
                 eventRepository.save(event);
 
                 List<PlanningIssue> newIssues = newProjectionIssues(projection.newIssues(), eventId);
@@ -577,6 +585,25 @@ public class BriefIngestionService {
 
     public List<org.i19n.eventorch.modules.event.intake.domain.planning.BriefDocument> listBriefDocuments(UUID eventId) {
         return documentRepository.findByEventIdOrderByVersionNumberDesc(eventId);
+    }
+
+    /**
+     * When a new brief version is uploaded (re-ingest), any unresolved
+     * contradictions from the previous brief version are stale and irrelevant.
+     * Clear them so the planner sees only fresh drift contradictions against
+     * the current Understanding, not old unresolved questions.
+     */
+    private void clearStaleBriefContradictions(UUID eventId) {
+        List<PlanningIssue> staleIssues = planningIssueRepository
+            .findByEventIdAndSourceAndStatusAndResolutionItemType(
+                eventId,
+                PlanningIssue.PlanningIssueSource.AI_INFERRED,
+                PlanningIssue.PlanningIssueStatus.OPEN,
+                ResolutionItemType.CONFLICTING_INFORMATION
+            );
+        for (PlanningIssue issue : staleIssues) {
+            planningIssueRepository.delete(issue);
+        }
     }
 
     private String serialize(Object obj) {

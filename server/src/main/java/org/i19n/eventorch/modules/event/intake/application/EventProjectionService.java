@@ -74,9 +74,26 @@ public class EventProjectionService {
         AUTHORITATIVE
     }
 
+    /**
+     * Context for how the projection was triggered, used to generate
+     * human-readable conflict messages.
+     *
+     * <ul>
+     *   <li>{@code FIRST_INGEST} — brief v1 seeding the event (no conflicts
+     *       expected, but if raised they compare brief vs event form).</li>
+     *   <li>{@code RE_INGEST_DRIFT} — brief v2+ uploaded, comparing against the
+     *       current Understanding (the event just mirrors the UOB, so conflicts
+     *       compare brief v2 vs UOB v1).</li>
+     * </ul>
+     */
+    public enum ProjectionContext {
+        FIRST_INGEST,
+        RE_INGEST_DRIFT
+    }
+
     @Transactional
     public ProjectionResult apply(Event event, List<BriefExtractionResult.ExtractedField> fields) {
-        return apply(event, fields, ProjectionMode.RECONCILE);
+        return apply(event, fields, ProjectionMode.RECONCILE, ProjectionContext.FIRST_INGEST);
     }
 
     @Transactional
@@ -84,6 +101,16 @@ public class EventProjectionService {
         Event event,
         List<BriefExtractionResult.ExtractedField> fields,
         ProjectionMode mode
+    ) {
+        return apply(event, fields, mode, ProjectionContext.FIRST_INGEST);
+    }
+
+    @Transactional
+    public ProjectionResult apply(
+        Event event,
+        List<BriefExtractionResult.ExtractedField> fields,
+        ProjectionMode mode,
+        ProjectionContext context
     ) {
         if (fields == null || fields.isEmpty()) return new ProjectionResult(List.of(), List.of(), List.of());
 
@@ -120,7 +147,7 @@ public class EventProjectionService {
                             } else {
                                 newIssues.add(createIssue(
                                     event.getId(),
-                                    conflictingEventField(event, eventField, field),
+                                    conflictingEventField(event, eventField, field, context),
                                     ResolutionItemType.CONFLICTING_INFORMATION
                                 ));
                             }
@@ -331,12 +358,17 @@ public class EventProjectionService {
     private BriefExtractionResult.ExtractedField conflictingEventField(
         Event event,
         String eventField,
-        BriefExtractionResult.ExtractedField field
+        BriefExtractionResult.ExtractedField field,
+        ProjectionContext context
     ) {
         String existing = eventValue(event, eventField);
         String label = humanLabel(eventField);
+        String comparingAgainst = switch (context) {
+            case FIRST_INGEST -> "the event form";
+            case RE_INGEST_DRIFT -> "the current Understanding of the Brief";
+        };
         String question = "The uploaded brief says " + label + " is \""
-            + field.value() + "\", but the event form currently says \""
+            + field.value() + "\", but " + comparingAgainst + " currently says \""
             + existing + "\". Which value should the plan use?";
         return BriefExtractionResult.ExtractedField.conflictingField(
             eventField,

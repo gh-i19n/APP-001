@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
@@ -33,6 +34,10 @@ public interface PlanningIssueRepository
     List<PlanningIssue> findByEventIdAndSourceAndStatusAndFieldPathIn(
         UUID eventId, PlanningIssue.PlanningIssueSource source,
         PlanningIssue.PlanningIssueStatus status, Collection<String> fieldPaths);
+
+    List<PlanningIssue> findByEventIdAndSourceAndStatusAndResolutionItemType(
+        UUID eventId, PlanningIssue.PlanningIssueSource source,
+        PlanningIssue.PlanningIssueStatus status, ResolutionItemType resolutionItemType);
 
     List<PlanningIssue> findByAssignedToIsNotNullAndStatusAndDueDateBetween(
         PlanningIssue.PlanningIssueStatus status, LocalDate from, LocalDate to);

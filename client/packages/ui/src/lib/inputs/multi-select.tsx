@@ -3,7 +3,6 @@
 import { cn } from "../utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
-import { Checkbox } from "@eventorch/ui/components/checkbox";
 import { Label } from "@eventorch/ui/components/label";
 import {
   Popover,
@@ -122,11 +121,29 @@ export function MultiSelect({
                               {option.label}
                             </span>
                           </span>
-                          <Checkbox
-                            checked={checked}
-                            disabled={disabled || readOnly}
-                            className="pointer-events-none"
-                          />
+                          <div
+                            className={cn(
+                              "size-4 shrink-0 rounded border border-input",
+                              checked && "bg-primary border-primary",
+                            )}
+                            aria-hidden="true"
+                          >
+                            {checked && (
+                              <svg
+                                className="size-full text-primary-foreground p-0.5"
+                                viewBox="0 0 16 16"
+                              >
+                                <polyline
+                                  points="2 8 6 12 14 4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            )}
+                          </div>
                         </button>
                       );
                     })}
