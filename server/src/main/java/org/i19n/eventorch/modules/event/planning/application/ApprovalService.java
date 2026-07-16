@@ -6,7 +6,6 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Realt
 import org.springframework.context.ApplicationEventPublisher;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
-import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
@@ -102,10 +101,9 @@ public class ApprovalService {
         }
         a.setToken(generateToken());
         a.setSnapshotJson(
-            a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
-                ? conceptApprovalSnapshotService.buildSnapshotJson(a.getEventId())
-                : snapshotJson
-        );
+                a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
+                        ? conceptApprovalSnapshotService.buildSnapshotJson(a.getEventId())
+                        : snapshotJson);
         a.setStatus(ApprovalStatus.SENT);
         a.setSentAt(Instant.now());
         a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
@@ -156,18 +154,17 @@ public class ApprovalService {
     private void notifyPlannerOfDecision(Approval saved, String comment) {
         eventRepository.findById(saved.getEventId()).ifPresent(event -> {
             UUID plannerId = event.getLeadPlannerId() != null
-                ? event.getLeadPlannerId()
-                : event.getCreatedBy();
+                    ? event.getLeadPlannerId()
+                    : event.getCreatedBy();
             collaborationService.notifyUser(
-                event,
-                plannerId,
-                null,
-                "APPROVAL_DECIDED",
-                decisionTitle(saved.getDecision()),
-                saved.getTitle() + (comment != null && !comment.isBlank() ? " — " + comment : ""),
-                "APPROVAL",
-                saved.getId()
-            );
+                    event,
+                    plannerId,
+                    null,
+                    "APPROVAL_DECIDED",
+                    decisionTitle(saved.getDecision()),
+                    saved.getTitle() + (comment != null && !comment.isBlank() ? " — " + comment : ""),
+                    "APPROVAL",
+                    saved.getId());
         });
     }
 

@@ -22,55 +22,51 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ClientPortalController {
 
-    private final ExternalPortalAccessService portalAccessService;
-    private final ClientPortalService clientPortalService;
+  private final ExternalPortalAccessService portalAccessService;
+  private final ClientPortalService clientPortalService;
 
-    @GetMapping("/api/v1/events/{eventId}/client-portal-access")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
-    public ResponseEntity<ApiResponse<List<PortalAccessResponse>>> listAccess(@PathVariable String eventId) {
-        List<PortalAccessResponse> response = portalAccessService.listClientPortalAccess(eventId)
-            .stream()
-            .map(PortalAccessResponse::from)
-            .toList();
-        return ResponseEntity.ok(ApiResponse.success(response));
-    }
+  @GetMapping("/api/v1/events/{eventId}/client-portal-access")
+  @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+  public ResponseEntity<ApiResponse<List<PortalAccessResponse>>> listAccess(@PathVariable String eventId) {
+    List<PortalAccessResponse> response = portalAccessService.listClientPortalAccess(eventId)
+        .stream()
+        .map(PortalAccessResponse::from)
+        .toList();
+    return ResponseEntity.ok(ApiResponse.success(response));
+  }
 
-    @PostMapping("/api/v1/events/{eventId}/client-contacts/{contactId}/client-portal-access")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<PortalAccessResponse>> grantAccess(
-        @PathVariable String eventId,
-        @PathVariable UUID contactId
-    ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-            PortalAccessResponse.from(portalAccessService.grantClientPortalAccess(eventId, contactId))
-        ));
-    }
+  @PostMapping("/api/v1/events/{eventId}/client-contacts/{contactId}/client-portal-access")
+  @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+  public ResponseEntity<ApiResponse<PortalAccessResponse>> grantAccess(
+      @PathVariable String eventId,
+      @PathVariable UUID contactId) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+        PortalAccessResponse.from(portalAccessService.grantClientPortalAccess(eventId, contactId))));
+  }
 
-    @DeleteMapping("/api/v1/events/{eventId}/client-portal-access/{accessId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<PortalAccessResponse>> revokeAccess(
-        @PathVariable String eventId,
-        @PathVariable UUID accessId
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(
-            PortalAccessResponse.from(portalAccessService.revokeClientPortalAccess(eventId, accessId))
-        ));
-    }
+  @DeleteMapping("/api/v1/events/{eventId}/client-portal-access/{accessId}")
+  @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+  public ResponseEntity<ApiResponse<PortalAccessResponse>> revokeAccess(
+      @PathVariable String eventId,
+      @PathVariable UUID accessId) {
+    return ResponseEntity.ok(ApiResponse.success(
+        PortalAccessResponse.from(portalAccessService.revokeClientPortalAccess(eventId, accessId))));
+  }
 
-    @GetMapping("/api/v1/client/{token}")
-    public ResponseEntity<ApiResponse<ClientPortalService.ClientPortalView>> getPortal(@PathVariable String token) {
-        return ResponseEntity.ok(ApiResponse.success(clientPortalService.getPortal(token)));
-    }
+  @GetMapping("/api/v1/client/{token}")
+  public ResponseEntity<ApiResponse<ClientPortalService.ClientPortalView>> getPortal(@PathVariable String token) {
+    return ResponseEntity.ok(ApiResponse.success(clientPortalService.getPortal(token)));
+  }
 
-    @PostMapping("/api/v1/client/{token}/approvals/{approvalId}/decide")
-    public ResponseEntity<ApiResponse<Void>> decideApproval(
-        @PathVariable String token,
-        @PathVariable UUID approvalId,
-        @RequestBody DecisionRequest request
-    ) {
-        clientPortalService.decideApproval(token, approvalId, request.decision(), request.comment());
-        return ResponseEntity.ok(ApiResponse.success(null));
-    }
+  @PostMapping("/api/v1/client/{token}/approvals/{approvalId}/decide")
+  public ResponseEntity<ApiResponse<Void>> decideApproval(
+      @PathVariable String token,
+      @PathVariable UUID approvalId,
+      @RequestBody DecisionRequest request) {
+    clientPortalService.decideApproval(token, approvalId, request.decision(), request.comment());
+    return ResponseEntity.ok(ApiResponse.success(null));
+  }
 
-    public record DecisionRequest(String decision, String comment) {}
+  public record DecisionRequest(String decision, String comment) {
+  }
 }
