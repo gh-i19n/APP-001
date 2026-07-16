@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ClientContact } from "../../types/corporate-planning";
 import {
   useAssignPlanningIssueMutation,
+  useBriefUnderstanding,
   useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToRiskMutation,
   useConvertOpenItemToServiceMutation,
@@ -76,6 +77,11 @@ export function ClarificationQuestionsPanel({
 }: ClarificationQuestionsPanelProps) {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const effectivePlanId = planId ?? snapshotQuery.data?.overview.planId;
+  const understandingQuery = useBriefUnderstanding(effectivePlanId);
+  const briefConfirmed =
+    understandingQuery.data?.latestConfirmedVersionId != null;
+  const briefEdited =
+    briefConfirmed && understandingQuery.data?.status !== "CONFIRMED";
   const issuesQuery = usePlanningIssues(eventId);
   const resolveIssue = useResolvePlanningIssueMutation(
     eventId,
@@ -209,6 +215,8 @@ export function ClarificationQuestionsPanel({
         <ResolutionEngine
           clientContacts={clientContacts}
           currency={snapshotQuery.data?.overview.planningCurrency}
+          briefConfirmed={briefConfirmed}
+          briefEdited={briefEdited}
           emptyMessage={emptyMessage}
           internalAssignees={membersQuery.data ?? []}
           items={items}

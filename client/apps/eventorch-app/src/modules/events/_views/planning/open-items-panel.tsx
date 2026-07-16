@@ -20,6 +20,8 @@ export function ResolutionEngine({
   showFilters = true,
   emptyMessage,
   clientContacts,
+  briefConfirmed = false,
+  briefEdited = false,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -139,6 +141,8 @@ export function ResolutionEngine({
               saving={saving}
               currency={currency}
               clientContacts={clientContacts}
+              briefConfirmed={briefConfirmed}
+              briefEdited={briefEdited}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}

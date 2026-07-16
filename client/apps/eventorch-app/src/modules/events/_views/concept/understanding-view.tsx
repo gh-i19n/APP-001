@@ -115,6 +115,7 @@ export function UnderstandingView() {
                 (understandingQuery.data.confirmedChapters ?? []).length >= 5
               }
               clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
+              confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}
               eventId={eventId}
               latestVersionNumber={understandingQuery.data.latestVersionNumber}
               planId={planId}

@@ -575,12 +575,15 @@ export function BriefUnderstandingReviewPanel({
   planId,
   latestVersionNumber,
   allChaptersConfirmed = true,
+  confirmedUnedited = false,
 }: {
   readonly clientContacts: readonly ClientContact[]
   readonly eventId?: string
   readonly planId: string
   readonly latestVersionNumber: number
   readonly allChaptersConfirmed?: boolean
+  /** True when the client has confirmed this brief and no section has been edited since. */
+  readonly confirmedUnedited?: boolean
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId)
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId)
@@ -672,15 +675,18 @@ export function BriefUnderstandingReviewPanel({
             : 'Send for client confirmation'}
         </div>
         <p className='m-0 mt-0.5 text-xs text-ink-3'>
-          {latestVersionNumber > 0 && changes.length === 0
-            ? `Version ${latestVersionNumber} is confirmed. Sending will start a new review cycle.`
-            : 'Select the saved client contacts responsible for confirming that the brief has been understood correctly.'}
+          {confirmedUnedited
+            ? `Version ${latestVersionNumber} is confirmed and unchanged. Edit a section to start a new review cycle.`
+            : latestVersionNumber > 0 && changes.length === 0
+              ? `Version ${latestVersionNumber} is confirmed. Sending will start a new review cycle.`
+              : 'Select the saved client contacts responsible for confirming that the brief has been understood correctly.'}
         </p>
         {clientContacts.length > 0 ? (
           <FormProvider {...form}>
             <div className='mt-3'>
               <MultiSelect
                 className='min-h-10 bg-eo-card'
+                disabled={confirmedUnedited}
                 name='recipients'
                 options={clientContacts.map((contact) => ({
                   value: contact.email,
@@ -717,7 +723,8 @@ export function BriefUnderstandingReviewPanel({
             disabled={
               selectedEmails.length === 0 ||
               sendReview.isPending ||
-              !allChaptersConfirmed
+              !allChaptersConfirmed ||
+              confirmedUnedited
             }
             size='sm'
             type='submit'
@@ -726,9 +733,11 @@ export function BriefUnderstandingReviewPanel({
             <Icon name='ExternalLink' size={13} />
             {!allChaptersConfirmed
               ? 'Confirm all chapters first'
-              : sendReview.isPending
-                ? 'Sending...'
-                : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? '' : 's'}`}
+              : confirmedUnedited
+                ? 'No changes to send'
+                : sendReview.isPending
+                  ? 'Sending...'
+                  : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? '' : 's'}`}
           </Button>
         </div>
       </form>

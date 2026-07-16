@@ -306,6 +306,8 @@ export function ResolutionItemCard({
   saving,
   currency,
   clientContacts,
+  briefConfirmed = false,
+  briefEdited = false,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -322,6 +324,8 @@ export function ResolutionItemCard({
   readonly saving: boolean;
   readonly currency?: ResolutionEngineProps["currency"];
   readonly clientContacts?: ReadonlyArray<ClientContact>;
+  readonly briefConfirmed?: boolean;
+  readonly briefEdited?: boolean;
   readonly onResolveIssue: ResolutionEngineProps["onResolveIssue"];
   readonly onAddService: ResolutionEngineProps["onAddService"];
   readonly onEscalateIssue?: ResolutionEngineProps["onEscalateIssue"];
@@ -606,7 +610,7 @@ export function ResolutionItemCard({
             <Select
               value={selectedContactEmail}
               onValueChange={setSelectedContactEmail}
-              disabled={escSaving}
+              disabled={escSaving || (briefConfirmed && !briefEdited)}
             >
               <SelectTrigger className="h-7 w-full border-rule bg-paper text-xs shadow-none">
                 <SelectValue placeholder="Select client contact" />

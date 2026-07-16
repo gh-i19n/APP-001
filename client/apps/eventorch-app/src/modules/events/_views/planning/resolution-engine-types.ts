@@ -69,6 +69,10 @@ export interface ResolutionEngineProps {
   readonly showFilters?: boolean;
   readonly emptyMessage?: string;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
+  /** Whether the Brief Understanding has been confirmed by the client. */
+  readonly briefConfirmed?: boolean;
+  /** Whether the confirmed Brief Understanding has been edited since confirmation. */
+  readonly briefEdited?: boolean;
   readonly internalAssignees?: readonly InternalAssignee[];
   readonly onResolveIssue: (input: {
     issueId: string;
