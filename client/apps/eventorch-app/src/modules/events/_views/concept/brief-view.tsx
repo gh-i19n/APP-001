@@ -17,6 +17,7 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { BriefEngine } from "../brief/brief-engine";
+import { Card } from "@eventorch/ui/components/card";
 
 /**
  * The Brief page owns source material and intake: event facts, brief
@@ -91,7 +92,7 @@ export function BriefView() {
             <article className="px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
               <EventPlanningHero data={data} onEdit={() => setEditOpen(true)} />
 
-              <section className="mt-8 overflow-hidden rounded-xl border border-rule bg-eo-card">
+              <Card className="mt-8 overflow-hidden rounded-xl bg-eo-card">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-4">
                   <div className="flex items-center gap-2.5">
                     <Icon className="text-accent" name="FileText" size={16} />
@@ -198,7 +199,7 @@ export function BriefView() {
                     </ul>
                   ) : null}
                 </div>
-              </section>
+              </Card>
             </article>
           </>
         );

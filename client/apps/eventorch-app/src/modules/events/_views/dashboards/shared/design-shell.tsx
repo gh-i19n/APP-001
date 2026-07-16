@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@eventorch/ui/components/button'
+import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
 import { CountdownTimer } from '@eventorch/ui/components/countdown-timer'
 import {
   SidebarInset,
@@ -26,6 +27,7 @@ import {
 } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
+  buildEventBreadcrumbTrail,
   deriveCurrentStage,
   resolveStageStates,
   stageEntryHref,
@@ -197,6 +199,13 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             </div>
           </div>
         </header>
+
+        <div className='sticky top-16 z-40 flex h-9 items-center border-b border-rule bg-paper/95 backdrop-blur-md px-4 sm:px-6'>
+          <BreadcrumbTrail
+            onBack
+            items={buildEventBreadcrumbTrail(active, eventId, eventName, pathname)}
+          />
+        </div>
 
         <main className='flex min-w-0 flex-1'>
           {typeof children !== 'function' ? (

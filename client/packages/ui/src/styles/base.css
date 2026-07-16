@@ -39,12 +39,15 @@ html {
         font-size: 16px;
     }
 
+    body {
+        color: var(--foreground);
+        background: var(--background);
+    }
+
     /*body {*/
     /*    min-height: 100vh;*/
     /*    font-size: var(--text-base);*/
     /*    line-height: var(--leading-normal);*/
-    /*    color: var(--foreground);*/
-    /*    background: var(--background);*/
     /*    letter-spacing: 0;*/
     /*    text-rendering: optimizeLegibility;*/
     /*}*/

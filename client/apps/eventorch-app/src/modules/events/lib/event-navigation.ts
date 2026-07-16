@@ -1,4 +1,5 @@
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import type { BreadcrumbTrailItem } from "@eventorch/ui/components/breadcrumbs";
 import type {
   EventStage,
   EventStageStates,
@@ -308,4 +309,50 @@ function normalizePath(value: string): string {
   const [path] = value.split(/[?#]/, 1);
   if (!path || path === "/") return "/";
   return path.replace(/\/+$/, "");
+}
+
+/**
+ * Builds the "Events / {event} / ..." breadcrumb trail for an event
+ * workspace page from the same lifecycle-navigation data that drives the
+ * sidebar, so the trail can never name a section the sidebar doesn't.
+ */
+export function buildEventBreadcrumbTrail(
+  active: EventorchSectionId,
+  eventId: string | undefined,
+  eventName: string,
+  pathname: string,
+): readonly BreadcrumbTrailItem[] {
+  const eventsRoot: BreadcrumbTrailItem = { label: "Events", href: "/events" };
+  if (!eventId) return [eventsRoot, { label: eventName }];
+
+  const overviewHref = `/events/${eventId}/overview`;
+  const stage = EVENT_LIFECYCLE_NAVIGATION.find((item) => item.id === active);
+
+  if (stage) {
+    const stageHref = `/events/${eventId}/${stage.id}`;
+    const section = stage.sections.find((item) =>
+      isNavigationPathActive(pathname, item.href(eventId)),
+    );
+    return [
+      eventsRoot,
+      { label: eventName, href: overviewHref },
+      section
+        ? { label: stage.label, href: stageHref }
+        : { label: stage.label },
+      ...(section ? [{ label: section.label }] : []),
+    ];
+  }
+
+  const flatSection = [...EVENT_WORKSPACE_NAVIGATION, ...EVENT_SHARED_NAVIGATION]
+    .find((item) => item.id === active);
+
+  if (!flatSection || flatSection.id === "overview") {
+    return [eventsRoot, { label: eventName }];
+  }
+
+  return [
+    eventsRoot,
+    { label: eventName, href: overviewHref },
+    { label: flatSection.label },
+  ];
 }

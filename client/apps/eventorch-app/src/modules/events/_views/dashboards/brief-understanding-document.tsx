@@ -42,6 +42,7 @@ import {
   UobScopeEditor,
 } from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
+import { Card } from '@eventorch/ui/components/card';
 
 interface BriefUnderstandingDocumentProperties {
   readonly understanding: BriefUnderstanding
@@ -409,7 +410,7 @@ export function BriefUnderstandingDocument({
             outline has room to travel while the chapters scroll. */}
         <div className='hidden lg:block'>
           <DocumentOutline
-            className='sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto'
+            className='sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto'
             items={outlineItems}
           />
         </div>
@@ -462,8 +463,8 @@ export function BriefUnderstandingDocument({
                       ? (contradictionsBySection.get(section.key) ?? [])
                       : []
                   return (
-                    <section
-                      className='scroll-mt-24 rounded-lg border border-rule bg-eo-card p-4'
+                    <Card
+                      className='scroll-mt-24 rounded-lg bg-eo-card p-4'
                       id={sectionAnchorId(chapter.id, section.key)}
                       key={section.key}
                     >
@@ -522,7 +523,7 @@ export function BriefUnderstandingDocument({
                           />
                         </div>
                       ) : null}
-                    </section>
+                    </Card>
                   )
                 })}
               </div>

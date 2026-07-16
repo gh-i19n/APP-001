@@ -5,6 +5,7 @@ import { Button } from '@eventorch/ui/components/button'
 import { Separator } from '@eventorch/ui/components/separator'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { EventorchData } from './shared/design-types'
+import { Card } from '@eventorch/ui/components/card';
 
 interface EventPlanningHeroProps {
   readonly data: EventorchData
@@ -131,7 +132,7 @@ export function EventPlanningHero({ data, onEdit }: EventPlanningHeroProps) {
   ]
 
   return (
-    <section className='mb-10 overflow-hidden rounded-xl border border-rule bg-eo-card'>
+    <Card className='mb-10 overflow-hidden rounded-xl bg-eo-card'>
       <div className='grid gap-8 p-5 sm:p-7 lg:grid-cols-3 lg:p-8'>
         <div className='min-w-0 lg:col-span-2'>
           <div className='mb-4 flex flex-wrap items-center gap-2'>
@@ -207,6 +208,6 @@ export function EventPlanningHero({ data, onEdit }: EventPlanningHeroProps) {
           {event.createdByName ?? event.owner}
         </span>
       </div>
-    </section>
+    </Card>
   )
 }

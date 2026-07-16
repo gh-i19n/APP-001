@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode } from "react";
+import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useSession } from "@/lib/session";
@@ -56,36 +57,15 @@ export function WorkspaceShell({
             </span>
           </Link>
 
-          <nav
-            aria-label="breadcrumb"
-            className="flex items-center gap-1 text-sm min-w-0"
-          >
-            <Link
-              href={`/events/${eventId}/overview`}
-              className="max-w-xs truncate text-ink-4 transition-colors hover:text-ink"
-            >
-              {eventName}
-            </Link>
-            <Icon
-              name="ChevronRight"
-              size={13}
-              className="text-ink-6 flex-shrink-0"
-            />
-            <Link
-              href={servicesHref}
-              className="text-ink-4 hover:text-ink transition-colors flex-shrink-0"
-            >
-              Services
-            </Link>
-            <Icon
-              name="ChevronRight"
-              size={13}
-              className="text-ink-6 flex-shrink-0"
-            />
-            <span className="max-w-sm truncate font-medium text-ink">
-              {service.label}
-            </span>
-          </nav>
+          <BreadcrumbTrail
+            className="min-w-0"
+            onBack
+            items={[
+              { label: eventName, href: `/events/${eventId}/overview` },
+              { label: "Services", href: servicesHref },
+              { label: service.label },
+            ]}
+          />
         </div>
 
         <div className="hidden lg:block" />
@@ -130,16 +110,7 @@ export function WorkspaceShell({
             <span className="text-ink-4">{service.progressPercent}% ready</span>
           </>
         )}
-        <span className="ml-auto flex items-center gap-3">
-          {actions}
-          <Link
-            href={servicesHref}
-            className="flex items-center gap-1 text-ink-4 hover:text-ink transition-colors flex-shrink-0"
-          >
-            <Icon name="ArrowLeft" size={12} />
-            Back to services
-          </Link>
-        </span>
+        <span className="ml-auto flex items-center gap-3">{actions}</span>
       </div>
 
       <main className="min-h-screen bg-paper">

@@ -137,6 +137,7 @@
     --background: #14130f;
     --foreground: #f2efe7;
     --card: #1b1a15;
+    --card-foreground: #f2efe7;
     --border: #2d2a22;
     --input: #1b1a15;
     --ring: #bc8e4f;
@@ -161,6 +162,7 @@
     --error-50: #2b1b16;
     --error-75: #56362b;
     --error-100: #805140;
+    --destructive: #d07a62;
     --destructive-hover: #b8654d;
     --destructive-foreground: #14130f;
     --info: #7f9fbd;
@@ -175,12 +177,16 @@
 
     --muted: #1b1a15;
     --muted-foreground: #8e897c;
+    --default: #f2efe7;
     --default-foreground: #14130f;
     --subtle: #23211b;
     --subtle-hover: #2d2a22;
+    --subtle-foreground: #f2efe7;
     --loading: #23211b;
     --loading-hover: #2d2a22;
+    --loading-foreground: #8e897c;
     --outline: #3a372e;
+    --outline-foreground: #f2efe7;
 
     --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);

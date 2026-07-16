@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EVENT_LIFECYCLE_NAVIGATION,
+  buildEventBreadcrumbTrail,
   deriveCurrentStage,
   isNavigationPathActive,
   resolveStageStates,
@@ -99,5 +100,76 @@ describe("stage state resolution", () => {
     expect(fallback.coordination).toBe("COMPLETE");
     expect(fallback.control).toBe("IN_PROGRESS");
     expect(deriveCurrentStage(fallback)).toBe("control");
+  });
+});
+
+describe("buildEventBreadcrumbTrail", () => {
+  it("falls back to the event name alone while the event id is unresolved", () => {
+    expect(
+      buildEventBreadcrumbTrail("concept", undefined, "Untitled event", "/"),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Untitled event" },
+    ]);
+  });
+
+  it("trails Events / event / stage on a stage's own index page", () => {
+    expect(
+      buildEventBreadcrumbTrail(
+        "concept",
+        "event-1",
+        "Product Summit",
+        "/events/event-1/concept",
+      ),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Product Summit", href: "/events/event-1/overview" },
+      { label: "Concept" },
+    ]);
+  });
+
+  it("trails Events / event / stage / section on a built stage section", () => {
+    expect(
+      buildEventBreadcrumbTrail(
+        "concept",
+        "event-1",
+        "Product Summit",
+        "/events/event-1/concept/brief",
+      ),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Product Summit", href: "/events/event-1/overview" },
+      { label: "Concept", href: "/events/event-1/concept" },
+      { label: "Brief" },
+    ]);
+  });
+
+  it("trails Events / event / section for a flat (non-lifecycle) page", () => {
+    expect(
+      buildEventBreadcrumbTrail(
+        "budget",
+        "event-1",
+        "Product Summit",
+        "/events/event-1/budget",
+      ),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Product Summit", href: "/events/event-1/overview" },
+      { label: "Budget" },
+    ]);
+  });
+
+  it("collapses to Events / event on the overview page itself", () => {
+    expect(
+      buildEventBreadcrumbTrail(
+        "overview",
+        "event-1",
+        "Product Summit",
+        "/events/event-1/overview",
+      ),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Product Summit" },
+    ]);
   });
 });

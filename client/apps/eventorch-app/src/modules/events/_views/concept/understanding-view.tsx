@@ -87,7 +87,7 @@ export function UnderstandingView() {
                 onClick={() => handleExport("pdf")}
                 size="sm"
                 type="button"
-                variant="outline"
+                variant="primary"
               >
                 <Icon className="mr-1.5" name="Download" size={13} />
                 Export PDF
@@ -97,7 +97,7 @@ export function UnderstandingView() {
                 onClick={() => handleExport("docx")}
                 size="sm"
                 type="button"
-                variant="outline"
+                variant="primary"
               >
                 <Icon className="mr-1.5" name="FileText" size={13} />
                 Export DOCX
