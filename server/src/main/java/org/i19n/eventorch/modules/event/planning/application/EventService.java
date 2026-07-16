@@ -155,52 +155,68 @@ public class EventService {
 
         Set<String> updatedFields = new HashSet<>();
 
-        if (command.getName() != null) {
-            event.rename(command.getName());
-            updatedFields.add("name");
+        // When a Brief Understanding owns this event, brief-derived fields are
+        // read-only here: they are edited in the UOB and projected onto the
+        // event one-directionally (brief -> UOB -> event). Only planner-
+        // operational fields stay editable, and no reverse form-to-UOB
+        // reconciliation runs, so a form save can never raise a contradiction.
+        // Manual events with no UOB keep full editability.
+        boolean hasUob = briefUnderstandingEditService.hasUnderstanding(eventId);
+
+        if (!hasUob) {
+            if (command.getName() != null) {
+                event.rename(command.getName());
+                updatedFields.add("name");
+            }
+            if (command.getDescription() != null) {
+                event.setDescription(command.getDescription());
+                updatedFields.add("description");
+            }
+            if (command.getVenueName() != null) {
+                event.setVenueName(command.getVenueName());
+                updatedFields.add("venueName");
+            }
+            if (command.getVenueAddress() != null) {
+                event.setVenueAddress(command.getVenueAddress());
+                updatedFields.add("venueAddress");
+            }
+            if (command.getTimezone() != null) {
+                event.setTimezone(command.getTimezone());
+                updatedFields.add("timezone");
+            }
+            if (command.getStartDate() != null) {
+                event.setStartDate(command.getStartDate());
+                updatedFields.add("startDate");
+            }
+            if (command.getEndDate() != null) {
+                event.setEndDate(command.getEndDate());
+                updatedFields.add("endDate");
+            }
+            if (event.datesInverted()) {
+                throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
+                    "The event would end before it starts. Check the start and end dates.");
+            }
+            if (command.getAttendeeCount() != null) {
+                event.setAttendeeCount(command.getAttendeeCount());
+                updatedFields.add("attendeeCount");
+            }
+            if (command.getPlanningBudget() != null) {
+                event.setPlanningBudget(command.getPlanningBudget());
+                updatedFields.add("planningBudget");
+            }
+            if (command.getCorporateClient() != null) {
+                event.setCorporateClient(command.getCorporateClient());
+                updatedFields.add("corporateClient");
+            }
+            if (command.getPlanningCurrency() != null) {
+                event.setPlanningCurrency(command.getPlanningCurrency());
+                updatedFields.add("planningCurrency");
+            }
         }
-        if (command.getDescription() != null) {
-            event.setDescription(command.getDescription());
-            updatedFields.add("description");
-        }
+
+        // Planner-operational fields are always editable on the form.
         if (command.getEventType() != null) {
             event.setEventType(command.getEventType());
-        }
-        if (command.getVenueName() != null) {
-            event.setVenueName(command.getVenueName());
-            updatedFields.add("venueName");
-        }
-        if (command.getVenueAddress() != null) {
-            event.setVenueAddress(command.getVenueAddress());
-            updatedFields.add("venueAddress");
-        }
-        if (command.getTimezone() != null) {
-            event.setTimezone(command.getTimezone());
-            updatedFields.add("timezone");
-        }
-        if (command.getStartDate() != null) {
-            event.setStartDate(command.getStartDate());
-            updatedFields.add("startDate");
-        }
-        if (command.getEndDate() != null) {
-            event.setEndDate(command.getEndDate());
-            updatedFields.add("endDate");
-        }
-        if (event.datesInverted()) {
-            throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
-                "The event would end before it starts. Check the start and end dates.");
-        }
-        if (command.getAttendeeCount() != null) {
-            event.setAttendeeCount(command.getAttendeeCount());
-            updatedFields.add("attendeeCount");
-        }
-        if (command.getPlanningBudget() != null) {
-            event.setPlanningBudget(command.getPlanningBudget());
-            updatedFields.add("planningBudget");
-        }
-        if (command.getCorporateClient() != null) {
-            event.setCorporateClient(command.getCorporateClient());
-            updatedFields.add("corporateClient");
         }
         if (command.getLeadPlannerName() != null) {
             event.setLeadPlannerName(command.getLeadPlannerName());
@@ -211,18 +227,17 @@ public class EventService {
         if (command.getPlanningDeadline() != null) {
             event.setPlanningDeadline(command.getPlanningDeadline());
         }
-        if (command.getPlanningCurrency() != null) {
-            event.setPlanningCurrency(command.getPlanningCurrency());
-            updatedFields.add("planningCurrency");
-        }
 
         Event saved = eventRepository.save(event);
+        // Budget stays a single source of truth. For manual (no-UOB) events the
+        // form still seeds/updates the canonical EventBudget. When a UOB owns
+        // the event, budget flows UOB -> EventBudget on confirm and the form
+        // never touches it here.
         if (updatedFields.contains("planningBudget")
             || updatedFields.contains("planningCurrency")) {
             budgetService.syncFromEventPlanningFields(eventId);
         }
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
-        briefUnderstandingEditService.reconcileAfterEventDetailsUpdate(eventId, updatedFields);
         return saved;
     }
 

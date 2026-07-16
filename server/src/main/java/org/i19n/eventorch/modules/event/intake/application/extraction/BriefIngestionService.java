@@ -181,48 +181,49 @@ public class BriefIngestionService {
             enrichFromNormalization(result.extractedFields(), normalization);
 
         Event event = eventRepository.findById(eventId).orElse(null);
-        // An event created from a brief derives its identity from the brief:
-        // the first ingest FILLS its (placeholder/empty) fields rather than
-        // conflicting against planner-entered values. This is an explicit
-        // origin flag, not name-sniffing (see V95).
-        boolean isBriefDerived = event != null
-            && event.isCreatedFromBrief()
-            && nextVersion == 1;
+        // Data flows one way: brief -> UOB -> event. The Brief Understanding is
+        // the single source of truth for brief-derived fields; the event stores
+        // them as a downstream projection (they are read-only on the event form).
+        //
+        //  * First ingest (v1): the brief defines the event, so it seeds and
+        //    overwrites the event authoritatively and raises NO contradictions.
+        //  * Re-ingest (v2+): the event faithfully mirrors the current UOB, so a
+        //    RECONCILE pass surfaces genuine brief-version DRIFT — the new brief
+        //    disagreeing with the current understanding — for the planner to
+        //    resolve through the existing flow.
+        boolean firstIngest = nextVersion == 1;
 
         if (event != null && !event.isGraphLocked()) {
-            // For Plan Engine events, suppress AI-detected normalization
-            // contradictions. These are contradictions the AI found within the
-            // brief itself, not planner-form vs brief conflicts. They should not
-            // appear as UOB contradictions or CONFLICTING_INFORMATION issues
-            // because there was no manual event form to compare against.
-            if (isBriefDerived && extractionFields != null) {
-                extractionFields = extractionFields.stream()
-                    .filter(f -> f.status() != ExtractionStatus.CONFLICTING)
-                    .toList();
-            }
+            if (firstIngest) {
+                // Drop AI within-brief CONFLICTING fields: there is no prior
+                // version to reconcile against on the very first ingest.
+                List<BriefExtractionResult.ExtractedField> seedFields = extractionFields == null
+                    ? null
+                    : extractionFields.stream()
+                        .filter(f -> f.status() != ExtractionStatus.CONFLICTING)
+                        .toList();
+                preApplyNormalizationToEvent(event, normalization, true);
+                eventProjectionService.apply(event, seedFields,
+                    EventProjectionService.ProjectionMode.AUTHORITATIVE);
+                eventRepository.save(event);
+            } else {
+                EventProjectionService.ProjectionResult projection =
+                    eventProjectionService.apply(event, extractionFields,
+                        EventProjectionService.ProjectionMode.RECONCILE);
+                eventRepository.save(event);
 
-            // Pre-apply normalization values to the Event so the projection engine
-            // sees matching data and does not create false CONFLICTING_INFORMATION
-            // issues against system defaults (e.g. timezone "UTC", placeholder name).
-            // This is essential for Plan Engine events that are created entirely
-            // from the brief without any manual planner input.
-            preApplyNormalizationToEvent(event, normalization, isBriefDerived);
-
-            EventProjectionService.ProjectionResult projection =
-                eventProjectionService.apply(event, extractionFields);
-            eventRepository.save(event);
-
-            List<PlanningIssue> newIssues = newProjectionIssues(projection.newIssues(), eventId);
-            if (!newIssues.isEmpty()) {
-                for (PlanningIssue issue : newIssues) {
-                    planningIssueAnswerSchemaFactory.applyTo(issue);
-                    planningIssueRepository.save(issue);
+                List<PlanningIssue> newIssues = newProjectionIssues(projection.newIssues(), eventId);
+                if (!newIssues.isEmpty()) {
+                    for (PlanningIssue issue : newIssues) {
+                        planningIssueAnswerSchemaFactory.applyTo(issue);
+                        planningIssueRepository.save(issue);
+                    }
                 }
+                briefUnderstandingService.appendConflictContradictions(
+                    plan.getId(),
+                    projection.newIssues()
+                );
             }
-            briefUnderstandingService.appendConflictContradictions(
-                plan.getId(),
-                projection.newIssues()
-            );
         }
 
         return new BriefIngestionResult(

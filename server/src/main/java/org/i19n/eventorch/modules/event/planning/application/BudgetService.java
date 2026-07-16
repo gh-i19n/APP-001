@@ -1,7 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
@@ -31,7 +30,6 @@ public class BudgetService {
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
     private final TenantContext tenantContext;
-    private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
 
     public record BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {}
 
@@ -95,16 +93,16 @@ public class BudgetService {
         if (cmd.status() != null) budget.setStatus(cmd.status());
         budget.setNotes(cmd.notes());
         EventBudget saved = budgetPort.saveBudget(budget);
-        Set<String> mirrored = mirrorToEvent(event, saved);
+        // Keep the event's legacy planning fields in lock-step with the
+        // canonical EventBudget (event is downstream). The budget is a single
+        // source of truth once seeded from the UOB on confirm, so a Budget-page
+        // edit never reconciles back against the UOB — that reverse loop was the
+        // source of false form-vs-UOB contradictions.
+        mirrorToEvent(event, saved);
         collaborationService.trackActivity(
             event.getOrganizationId(), eventId, "BUDGET_UPDATED",
             EventCollaborationService.EVENT_BUDGET, saved.getId(),
             tenantContext.getUserId(), "Event budget updated", null);
-        if (!mirrored.isEmpty()) {
-            // Raise the same UOB contradiction the Event-details form path
-            // raises when a new figure diverges from what the brief stated.
-            briefUnderstandingEditService.reconcileAfterEventDetailsUpdate(eventId, mirrored);
-        }
         return saved;
     }
 
@@ -152,8 +150,7 @@ public class BudgetService {
      * planning fields so every reader of those fields (Overview hero, Event
      * details form, event DTOs, impact analysis) reflects the single source
      * of truth without a separate edit. Returns the Event field names that
-     * actually changed, so the caller can trigger the same UOB-reconciliation
-     * pass the Event-details form triggers when it edits these fields.
+     * actually changed.
      */
     private Set<String> mirrorToEvent(Event event, EventBudget budget) {
         Set<String> changedFields = new HashSet<>();

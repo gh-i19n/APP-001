@@ -8,7 +8,10 @@ import { InviteTeamNudge } from '@/modules/invitations/components/invite-team-nu
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { EditEventForm } from '../catalog/edit-event-form'
 import { EventPlanningHero } from '../dashboards/event-planning-hero'
-import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-plan'
+import {
+  usePlanningDashboardSnapshotByEvent,
+  useBriefUnderstanding,
+} from '../../hooks/use-corporate-plan'
 import { EventNavigationCard } from './event-navigation-card'
 import { summarizeServiceHealth } from './event-overview-health'
 import { OverviewAttentionBlock } from './overview-attention-block'
@@ -20,6 +23,10 @@ export function EventOverviewView() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const understandingQuery = useBriefUnderstanding(
+    snapshotQuery.data?.overview.planId,
+  )
+  const hasUnderstanding = understandingQuery.data != null
   const [editOpen, setEditOpen] = useState(false)
   const [showInviteNudge, setShowInviteNudge] = useState(
     () => searchParams.get('onboarding') === '1',
@@ -65,6 +72,7 @@ export function EventOverviewView() {
                 onOpenChange={setEditOpen}
                 eventId={overview.eventId ?? eventId}
                 planActive={data.workstreams.length > 0}
+                hasUnderstanding={hasUnderstanding}
                 defaults={{
                   name: overview.eventName ?? '',
                   eventType: overview.category ?? null,

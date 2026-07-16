@@ -68,6 +68,39 @@ class EventProjectionServiceTest {
     }
 
     @Test
+    void authoritativeModeOverwritesAConflictingEventValueWithoutRaisingAnIssue() {
+        // When the Brief Understanding is the source of truth (planner UOB edit),
+        // a differing value overwrites the downstream event field rather than
+        // raising a form-vs-UOB contradiction.
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Manual Launch Event");
+        event.setSlug("manual-launch-event");
+        event.setEventCode("MANU-1234");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setAttendeeCount(250);
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "audience.onsitePlanningCount",
+                "400",
+                null,
+                "Audience",
+                "Expected attendance: 400"
+            )),
+            EventProjectionService.ProjectionMode.AUTHORITATIVE
+        );
+
+        assertThat(event.getAttendeeCount()).isEqualTo(400);
+        assertThat(result.appliedFields()).contains("attendeeCount");
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
     void attendeeCountDoesNotConflictWhenBriefContainsMatchingInPersonSegment() {
         UUID eventId = UUID.randomUUID();
         Event event = new Event();

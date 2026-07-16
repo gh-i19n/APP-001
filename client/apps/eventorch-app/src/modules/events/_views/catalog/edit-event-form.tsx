@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
@@ -53,11 +54,34 @@ function mapImpactData(response: PlanImpactPreviewResponse): ImpactPreviewData {
   };
 }
 
+/**
+ * Fields the Brief Understanding owns. When a UOB exists these are read-only on
+ * the event form — they are edited in the Brief Understanding and projected onto
+ * the event one-directionally (brief → UOB → event), so the form can never push
+ * a rival value or raise a contradiction. Planner-operational fields
+ * (lead planner, planning deadline, event type) stay editable here.
+ */
+const BRIEF_DERIVED_FIELDS: ReadonlySet<string> = new Set([
+  "name",
+  "description",
+  "startDate",
+  "endDate",
+  "venueName",
+  "venueAddress",
+  "timezone",
+  "attendeeCount",
+  "planningBudget",
+  "planningCurrency",
+  "corporateClient",
+]);
+
 export interface EditEventFormProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly eventId: string;
   readonly planActive?: boolean;
+  /** When true, brief-derived fields render read-only (edited in the UOB). */
+  readonly hasUnderstanding?: boolean;
   readonly defaults: {
     readonly name: string;
     readonly eventType: string | null;
@@ -112,6 +136,7 @@ export function EditEventForm({
   onOpenChange,
   eventId,
   planActive,
+  hasUnderstanding = false,
   defaults,
 }: EditEventFormProps) {
   const mutation = useUpdateEventMutation();
@@ -349,6 +374,23 @@ export function EditEventForm({
           </div>
         ) : null}
 
+        {hasUnderstanding ? (
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-rule bg-paper-2 px-4 py-2.5 text-sm text-ink-4">
+            <Icon className="mt-0.5 shrink-0 text-accent" name="FileText" size={15} />
+            <p className="m-0">
+              Brief details are managed in the Brief Understanding — the source
+              of truth for this event.{" "}
+              <Link
+                className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                href={`/events/${params.eventId ?? eventId}/concept/understanding`}
+              >
+                Edit in Brief Understanding
+                <Icon name="ChevronRight" size={12} />
+              </Link>
+            </p>
+          </div>
+        ) : null}
+
         <FormProvider {...form}>
           <form
             className="grid grid-cols-2 gap-4"
@@ -363,6 +405,7 @@ export function EditEventForm({
                 type={resolveFieldType(fieldSchema["x-source"], name)}
                 placeholder={fieldSchema["x-description"]}
                 required={false}
+                readOnly={hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name)}
                 options={
                   name === "leadPlannerId"
                     ? memberOptions

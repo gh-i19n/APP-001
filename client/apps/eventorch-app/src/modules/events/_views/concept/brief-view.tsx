@@ -49,6 +49,7 @@ export function BriefView() {
                 onOpenChange={setEditOpen}
                 eventId={overview.eventId ?? eventId}
                 planActive={data.workstreams.length > 0}
+                hasUnderstanding={hasUnderstanding}
                 defaults={{
                   name: overview.eventName ?? "",
                   eventType: overview.category ?? null,

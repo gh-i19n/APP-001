@@ -1,6 +1,5 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
-import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
@@ -16,12 +15,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,8 +37,6 @@ class BudgetServiceTest {
     private EventCollaborationService collaborationService;
     @Mock
     private TenantContext tenantContext;
-    @Mock
-    private ApplyBriefUnderstandingEditService briefUnderstandingEditService;
 
     private BudgetService newService() {
         return new BudgetService(
@@ -49,8 +44,7 @@ class BudgetServiceTest {
             serviceRequirementPort,
             eventPort,
             collaborationService,
-            tenantContext,
-            briefUnderstandingEditService
+            tenantContext
         );
     }
 
@@ -223,7 +217,11 @@ class BudgetServiceTest {
     }
 
     @Test
-    void upsertBudgetReconcilesTheUobWhenTheMirroredTotalDivergesFromTheBrief() {
+    void upsertBudgetPersistsTheBudgetAndMirrorsItOntoTheEvent() {
+        // The Budget page owns the canonical EventBudget. A budget edit is a
+        // one-way source of truth — it mirrors onto the event's legacy planning
+        // fields but never reconciles back against the UOB, so it can no longer
+        // raise a form-vs-UOB contradiction.
         BudgetService service = newService();
         UUID orgId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
@@ -245,35 +243,9 @@ class BudgetServiceTest {
             new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
         );
 
-        verify(briefUnderstandingEditService).reconcileAfterEventDetailsUpdate(
-            eq(eventId), eq(Set.of("planningBudget"))
-        );
-    }
-
-    @Test
-    void upsertBudgetDoesNotReconcileWhenTheMirrorIsAlreadyInLockStep() {
-        BudgetService service = newService();
-        UUID orgId = UUID.randomUUID();
-        UUID eventId = UUID.randomUUID();
-
-        Event event = new Event();
-        event.setId(eventId);
-        event.setOrganizationId(orgId);
-        event.setPlanningBudget(new BigDecimal("7000000"));
-        event.setPlanningCurrency("NGN");
-
-        when(tenantContext.getOrganizationId()).thenReturn(orgId);
-        when(tenantContext.getUserId()).thenReturn(UUID.randomUUID());
-        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
-        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.empty());
-        when(budgetPort.saveBudget(any(EventBudget.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        service.upsertBudget(
-            eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), "NGN", null, null)
-        );
-
-        verify(briefUnderstandingEditService, never())
-            .reconcileAfterEventDetailsUpdate(any(UUID.class), any());
+        ArgumentCaptor<EventBudget> savedBudget = ArgumentCaptor.forClass(EventBudget.class);
+        verify(budgetPort).saveBudget(savedBudget.capture());
+        assertThat(savedBudget.getValue().getTotalAmount()).isEqualByComparingTo("7000000");
+        assertThat(event.getPlanningBudget()).isEqualByComparingTo("7000000");
     }
 }

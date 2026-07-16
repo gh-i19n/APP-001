@@ -12,8 +12,10 @@ import { MultiSelect } from '@eventorch/ui/lib/inputs/multi-select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { FormProvider, useForm } from 'react-hook-form'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useParams } from 'next/navigation'
+import { useMemo, useState } from 'react'
 import { getApiErrorMessage } from '@/lib/tools/api-error-message'
+import { useBudget } from '../../hooks/use-budget'
 import type {
   BriefUnderstanding,
   ClientContact,
@@ -282,6 +284,29 @@ export function BriefUnderstandingDocument({
     CONFIRMED: 'Confirmed',
   }[understanding.status]
 
+  const params = useParams<{ readonly eventId?: string }>()
+  const budgetIdentifier =
+    typeof params.eventId === 'string' ? params.eventId : undefined
+  // The Budget understanding total/currency reflect the canonical EventBudget
+  // (the same record the Planning budget editor writes), so editing the budget
+  // updates the section total live — the two share one query cache and the
+  // upsert invalidates it. Other budget fields (notes, VAT, source) stay as the
+  // brief-derived understanding values.
+  const { data: canonicalBudget } = useBudget(budgetIdentifier)
+  const budgetSectionValue = useMemo(() => {
+    const base = sectionValue(understanding.content, 'budget')
+    if (!canonicalBudget) return base
+    return {
+      ...base,
+      ...(canonicalBudget.totalAmount != null
+        ? { total: canonicalBudget.totalAmount }
+        : {}),
+      ...(canonicalBudget.currency
+        ? { currency: canonicalBudget.currency }
+        : {}),
+    }
+  }, [understanding.content, canonicalBudget])
+
   const contradictions = (understanding.content.contradictions ??
     []) as readonly ContradictionEntry[]
   const confirmedChapters = new Set(understanding.confirmedChapters ?? [])
@@ -417,7 +442,7 @@ export function BriefUnderstandingDocument({
 
         <div className='min-w-0 space-y-12'>
           {chapters.map((chapter, chapterIndex) => (
-            <section className='scroll-mt-24' id={chapter.id} key={chapter.id}>
+            <section className='scroll-mt-28' id={chapter.id} key={chapter.id}>
               <div className='mb-5 flex items-baseline gap-3 border-b border-rule pb-3'>
                 <span className='font-mono text-sm text-ink-5'>
                   {chapterIndex + 1}
@@ -464,7 +489,7 @@ export function BriefUnderstandingDocument({
                       : []
                   return (
                     <Card
-                      className='scroll-mt-24 rounded-lg bg-eo-card p-4'
+                      className='scroll-mt-28 rounded-lg bg-eo-card p-4'
                       id={sectionAnchorId(chapter.id, section.key)}
                       key={section.key}
                     >
@@ -505,10 +530,14 @@ export function BriefUnderstandingDocument({
                           />
                         ) : (
                           <UnderstandingFieldList
-                            value={sectionValue(
-                              understanding.content,
-                              section.key,
-                            )}
+                            value={
+                              section.key === 'budget'
+                                ? budgetSectionValue
+                                : sectionValue(
+                                    understanding.content,
+                                    section.key,
+                                  )
+                            }
                           />
                         )}
                       </div>

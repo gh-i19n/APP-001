@@ -70,6 +70,17 @@ public class BriefUnderstandingService {
         return response(understandingRepository.saveUnderstanding(understanding));
     }
 
+    /** Marks a contradiction as brief-version drift (new brief vs current UOB). */
+    private static final String BRIEF_DRIFT_PREFIX = "brief.";
+    /** Legacy marker for the retired form-vs-UOB reverse sync; filtered on read. */
+    private static final String LEGACY_FORM_PREFIX = "eventForm.";
+
+    /**
+     * Appends brief-version DRIFT contradictions to the UOB: facts a re-uploaded
+     * brief states that disagree with the current understanding. This is the only
+     * remaining producer of event-field contradictions now that the event form is
+     * a one-way projection of the UOB — a form edit can no longer raise one.
+     */
     @Transactional
     public BriefUnderstandingResponse appendConflictContradictions(
             UUID planId,
@@ -108,7 +119,7 @@ public class BriefUnderstandingService {
             ObjectNode contradiction = objectMapper.createObjectNode();
             if (issue.getFieldPath() != null && !issue.getFieldPath().isBlank()) {
                 contradiction.put("field1", issue.getFieldPath());
-                contradiction.put("field2", "eventForm." + issue.getFieldPath());
+                contradiction.put("field2", BRIEF_DRIFT_PREFIX + issue.getFieldPath());
             }
             contradiction.put("resolution", issue.getQuestion());
             contradictions.add(contradiction);
@@ -522,7 +533,39 @@ public class BriefUnderstandingService {
         return BriefUnderstandingResponse.from(
                 understanding,
                 List.copyOf(readConfirmedChapters(understanding)),
-                deserialize(understanding.getDraftJson()));
+                deserializeForDisplay(understanding.getDraftJson()));
+    }
+
+    /**
+     * Deserialize the draft for display, dropping legacy form-vs-UOB
+     * contradictions. The reverse form-to-UOB sync that produced
+     * {@code eventForm.*} contradictions has been retired — the event form is
+     * now a one-way projection of the UOB — so any such entry left in stored
+     * drafts is stale noise and is filtered out on read. Genuine within-brief
+     * and brief-drift ({@code brief.*}) contradictions are preserved.
+     */
+    private CorporateEventNormalization deserializeForDisplay(String json) {
+        try {
+            JsonNode rootNode = objectMapper.readTree(json);
+            JsonNode contradictionsNode = rootNode.get("contradictions");
+            if (rootNode instanceof ObjectNode root
+                    && contradictionsNode != null && contradictionsNode.isArray()) {
+                ArrayNode kept = objectMapper.createArrayNode();
+                for (JsonNode entry : contradictionsNode) {
+                    JsonNode field2 = entry.get("field2");
+                    if (field2 != null && field2.isString()
+                            && field2.asString().startsWith(LEGACY_FORM_PREFIX)) {
+                        continue;
+                    }
+                    kept.add(entry);
+                }
+                root.set("contradictions", kept);
+                return objectMapper.treeToValue(root, CorporateEventNormalization.class);
+            }
+        } catch (Exception exception) {
+            // Fall back to the plain read if the contradiction surgery fails.
+        }
+        return deserialize(json);
     }
 
     private String serialize(CorporateEventNormalization normalization) {

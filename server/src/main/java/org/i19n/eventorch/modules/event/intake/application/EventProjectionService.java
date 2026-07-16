@@ -57,8 +57,34 @@ public class EventProjectionService {
         "planningDeadline", "leadPlannerName", "venueAddress"
     );
 
+    /**
+     * How a brief-derived value is reconciled against a non-empty event field.
+     *
+     * <ul>
+     *   <li>{@code RECONCILE} — brief ingestion: a differing, manually-set
+     *       event value is preserved and a {@code CONFLICTING_INFORMATION}
+     *       question is raised instead of overwriting.</li>
+     *   <li>{@code AUTHORITATIVE} — the Brief Understanding is the source of
+     *       truth (planner UOB edit): the downstream event field is overwritten
+     *       to match and no contradiction is raised.</li>
+     * </ul>
+     */
+    public enum ProjectionMode {
+        RECONCILE,
+        AUTHORITATIVE
+    }
+
     @Transactional
     public ProjectionResult apply(Event event, List<BriefExtractionResult.ExtractedField> fields) {
+        return apply(event, fields, ProjectionMode.RECONCILE);
+    }
+
+    @Transactional
+    public ProjectionResult apply(
+        Event event,
+        List<BriefExtractionResult.ExtractedField> fields,
+        ProjectionMode mode
+    ) {
         if (fields == null || fields.isEmpty()) return new ProjectionResult(List.of(), List.of(), List.of());
 
         List<EventFieldMetadata> metadataUpdates = new ArrayList<>();
@@ -85,11 +111,19 @@ public class EventProjectionService {
                             boolean changed = applyField(event, eventField, value);
                             if (changed) appliedFields.add(eventField);
                         } else if (!eventFieldMatches(event, eventField, value)) {
-                            newIssues.add(createIssue(
-                                event.getId(),
-                                conflictingEventField(event, eventField, field),
-                                ResolutionItemType.CONFLICTING_INFORMATION
-                            ));
+                            if (mode == ProjectionMode.AUTHORITATIVE) {
+                                // The Brief Understanding is the source of truth:
+                                // overwrite the downstream event field to match
+                                // rather than raising a contradiction.
+                                boolean changed = applyField(event, eventField, value);
+                                if (changed) appliedFields.add(eventField);
+                            } else {
+                                newIssues.add(createIssue(
+                                    event.getId(),
+                                    conflictingEventField(event, eventField, field),
+                                    ResolutionItemType.CONFLICTING_INFORMATION
+                                ));
+                            }
                         }
                     }
                     recordMetadata(event.getId(), field,
