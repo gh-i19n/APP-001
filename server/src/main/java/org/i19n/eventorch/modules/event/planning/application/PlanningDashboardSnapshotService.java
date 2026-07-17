@@ -46,6 +46,7 @@ public class PlanningDashboardSnapshotService {
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final DependencyGraphValidator dependencyGraphValidator;
     private final PlanReadinessEvaluator planReadinessEvaluator;
+    private final BudgetEstimateService budgetEstimateService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional(readOnly = true)
@@ -107,7 +108,8 @@ public class PlanningDashboardSnapshotService {
                         risks,
                         graphValidation.valid(),
                         graphValidation.issues(),
-                        planProgressPercent));
+                        planProgressPercent,
+                        budgetEstimateService.hasApprovedEstimateForPlan(planId)));
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems = planReadinessEvaluator
                 .toDefinitionOfDoneItems(coordinationHandover);
         boolean canApprove = planReadinessEvaluator.canApprove(coordinationHandover);

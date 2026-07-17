@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
@@ -184,6 +185,23 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             return parseObjectivePriorities(content);
         } catch (Exception e) {
             log.warn("Anthropic objective priorities generation failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public BudgetEstimateDraft estimateBudget(BudgetEstimatePrompt prompt) {
+        if (!available()) {
+            log.warn("Anthropic budget estimate requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096);
+            if (content == null || content.isBlank()) return null;
+            return BudgetEstimateAi.parse(content, objectMapper);
+        } catch (Exception e) {
+            log.warn("Anthropic budget estimate failed: {}", e.getMessage());
             return null;
         }
     }

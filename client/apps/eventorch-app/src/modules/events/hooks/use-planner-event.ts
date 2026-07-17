@@ -192,8 +192,6 @@ export function useAddOrganizationMemberMutation() {
     (
       service,
       payload: {
-        firstName: string;
-        lastName: string;
         email: string;
         role: string;
       },

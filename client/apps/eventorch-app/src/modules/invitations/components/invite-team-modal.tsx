@@ -44,6 +44,7 @@ export function InviteTeamModal({
   const [eventRole, setEventRole] = useState<EventRole>("COLLABORATOR");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [directlyAdded, setDirectlyAdded] = useState(false);
 
   const invite = useSendWorkspaceInviteMutation(eventId);
 
@@ -53,16 +54,18 @@ export function InviteTeamModal({
     setEventRole("COLLABORATOR");
     setError(null);
     setSent(false);
+    setDirectlyAdded(false);
   }
 
   async function handleSend() {
     setError(null);
     try {
-      await invite.mutateAsync({
+      const result = await invite.mutateAsync({
         email,
         displayName: displayName || null,
         eventRole,
       });
+      setDirectlyAdded(result.outcome === "DIRECTLY_ADDED");
       setSent(true);
     } catch (err) {
       setError(
@@ -116,11 +119,22 @@ export function InviteTeamModal({
     >
       {sent ? (
         <div className="py-6 text-center space-y-2">
-          <div className="text-3xl">✉️</div>
-          <p className="text-sm font-medium text-ink">Invitation sent</p>
+          <div className="text-3xl">{directlyAdded ? "✅" : "✉️"}</div>
+          <p className="text-sm font-medium text-ink">
+            {directlyAdded ? "Added to this event" : "Invitation sent"}
+          </p>
           <p className="text-sm text-ink-4">
-            An invite link has been sent to{" "}
-            <span className="text-ink">{email}</span>.
+            {directlyAdded ? (
+              <>
+                <span className="text-ink">{email}</span> already has an account
+                and was added to this event&rsquo;s team — no email needed.
+              </>
+            ) : (
+              <>
+                An invite link has been sent to{" "}
+                <span className="text-ink">{email}</span>.
+              </>
+            )}
           </p>
         </div>
       ) : (

@@ -66,6 +66,8 @@ class ApprovePlanGateTest {
     private PlanObjectiveRepository objectiveRepository;
     @Autowired
     private ApprovalRepository approvalRepository;
+    @Autowired
+    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateRepository budgetEstimateRepository;
 
     @Test
     void rejectsApprovalWhenChecklistIncomplete() {
@@ -160,6 +162,19 @@ class ApprovePlanGateTest {
         objective.setSortOrder(1);
         objective.setText("Deliver a controlled handover");
         objectiveRepository.save(objective);
+
+        // An approved budget estimate is a Concept gate blocker.
+        org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate estimate =
+            new org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate();
+        estimate.setId(UUID.randomUUID());
+        estimate.setPlanId(planId);
+        estimate.setEventId(eventId);
+        estimate.setStatus(
+            org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus.APPROVED);
+        estimate.setDraftJson("{\"draft\":{\"lines\":[]},\"analysis\":null}");
+        estimate.setLatestVersionNumber(1);
+        estimate.setLatestApprovedVersionId(UUID.randomUUID());
+        budgetEstimateRepository.save(estimate);
 
         Workstream workstream = new Workstream();
         workstream.setId(workstreamId);

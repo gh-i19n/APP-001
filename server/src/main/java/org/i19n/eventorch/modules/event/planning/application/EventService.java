@@ -16,22 +16,35 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.planning.application.planning.EventFieldAutoResolveService;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.OrgType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.TeamMemberLayer;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.EventSpecification;
+import org.i19n.eventorch.modules.identity.application.MembershipService;
+import org.i19n.eventorch.modules.identity.domain.OrgClaims;
+import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.i19n.eventorch.shared.dto.SortParser;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -51,6 +64,9 @@ public class EventService {
     private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
     private final BudgetService budgetService;
+    private final EventTeamMemberRepository teamMemberRepository;
+    private final UserRepository userRepository;
+    private final MembershipService membershipService;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -92,7 +108,47 @@ public class EventService {
         plan.setCreatedBy(tenantContext.getUserId());
         corporateEventPlanRepository.save(plan);
 
+        // The creator is the event's Lead Planner: seed them onto the team so
+        // they retain access and visibility once the event list and per-event
+        // permissions are scoped to membership.
+        seedCreatorAsLeadPlanner(saved);
+
         return saved;
+    }
+
+    private void seedCreatorAsLeadPlanner(Event event) {
+        UUID creatorId = event.getCreatedBy();
+        if (creatorId == null
+            || teamMemberRepository.findByUserIdAndEventId(creatorId, event.getId()).isPresent()) {
+            return;
+        }
+        String name = event.getLeadPlannerName();
+        String email = null;
+        var user = userRepository.findByIdAndOrganizationId(creatorId, event.getOrganizationId())
+            .orElse(null);
+        if (user != null) {
+            String fullName = ((user.getFirstName() != null ? user.getFirstName() : "") + " "
+                + (user.getLastName() != null ? user.getLastName() : "")).trim();
+            if (!fullName.isBlank()) {
+                name = fullName;
+            }
+            email = user.getEmail();
+        }
+        if (name == null || name.isBlank()) {
+            name = email != null && !email.isBlank() ? email : "Lead Planner";
+        }
+
+        EventTeamMember member = new EventTeamMember();
+        member.setId(UUID.randomUUID());
+        member.setEventId(event.getId());
+        member.setUserId(creatorId);
+        member.setName(name);
+        member.setEmail(email);
+        member.setRole("Lead Planner");
+        member.setOrgType(OrgType.INTERNAL);
+        member.setLayer(TeamMemberLayer.PLANNING);
+        member.setEventRole(EventRole.LEAD_PLANNER);
+        teamMemberRepository.save(member);
     }
 
     @Transactional(readOnly = true)
@@ -131,10 +187,28 @@ public class EventService {
                                                         String search) {
         Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
+        UUID organizationId = tenantContext.getOrganizationId();
 
-        var spec = EventSpecification.build(tenantContext.getOrganizationId(), status, search);
+        // events.view_all (org admins) sees every event; everyone else sees only
+        // events they are a team member of (mirrors EventPermissions.can). A
+        // member with no events gets an empty page rather than a malformed
+        // empty IN clause.
+        Collection<UUID> restrictToEventIds = null;
+        if (!membershipService.hasClaim(
+                tenantContext.getUserId(), organizationId, OrgClaims.OrgClaim.EVENTS_VIEW_ALL)) {
+            restrictToEventIds = teamMemberRepository
+                .findByUserId(tenantContext.getUserId()).stream()
+                .map(EventTeamMember::getEventId)
+                .collect(Collectors.toSet());
+            if (restrictToEventIds.isEmpty()) {
+                return PaginatedResponse.from(Page.empty(pageable));
+            }
+        }
+
+        var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds);
         return PaginatedResponse.from(eventRepository.findAll(spec, pageable));
     }
+
 
     @Transactional
     public Event updateEvent(UUID eventId, UpdateEventCommand command) {
@@ -309,9 +383,10 @@ public class EventService {
     }
 
     /**
-     * Stage transitions are important domain mutations: they emit an
-     * activity entry and notify the lead planner (gate changes are what the
-     * team plans around).
+     * Stage transitions are important domain mutations: they emit an activity
+     * entry and notify the whole planning team (gate changes — "ready for gate",
+     * "passed its gate" — are what the team plans around), never just the lead
+     * planner. The actor who triggered the change is skipped by notifyUser.
      */
     private void recordStageTransition(Event event, EventStage stage, String type, String summary) {
         UUID actorId = tenantContext.getUserId();
@@ -325,19 +400,35 @@ public class EventService {
             summary,
             null
         );
-        UUID plannerId = event.getLeadPlannerId() != null
-            ? event.getLeadPlannerId()
-            : event.getCreatedBy();
-        collaborationService.notifyUser(
-            event,
-            plannerId,
-            actorId,
-            type,
-            summary,
-            event.getName(),
-            "EVENT",
-            event.getId()
-        );
+        notifyPlanningTeam(event, actorId, type, summary);
+    }
+
+    /** Notifies every planning-team member of the event (plus the lead planner and creator), except the actor. */
+    private void notifyPlanningTeam(Event event, UUID actorId, String type, String summary) {
+        Set<UUID> recipients = new LinkedHashSet<>();
+        if (event.getLeadPlannerId() != null) {
+            recipients.add(event.getLeadPlannerId());
+        }
+        if (event.getCreatedBy() != null) {
+            recipients.add(event.getCreatedBy());
+        }
+        teamMemberRepository.findByEventIdOrderByCreatedAtAsc(event.getId()).stream()
+            .map(EventTeamMember::getUserId)
+            .filter(Objects::nonNull)
+            .forEach(recipients::add);
+
+        for (UUID recipientId : recipients) {
+            collaborationService.notifyUser(
+                event,
+                recipientId,
+                actorId,
+                type,
+                summary,
+                event.getName(),
+                "EVENT",
+                event.getId()
+            );
+        }
     }
 
     private String stageLabel(EventStage stage) {

@@ -6,6 +6,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "@/lib/session";
+import { OrgSwitcher } from "@/modules/auth/components/org-switcher";
 import { useLogout } from "@/modules/auth";
 import { DeleteEventDialog } from "../../components/delete-event-dialog";
 import { useEventList } from "../../hooks/use-planner-event";
@@ -70,6 +71,7 @@ export function EventListView() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
+          <OrgSwitcher />
           <UserMenu
             email={userEmail}
             name={userName}

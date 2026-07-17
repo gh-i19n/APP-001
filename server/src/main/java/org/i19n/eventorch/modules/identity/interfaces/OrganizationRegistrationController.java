@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.identity.interfaces;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.identity.application.AuthenticationTokenService;
 import org.i19n.eventorch.modules.identity.application.OrganizationAuthenticationService;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -61,5 +65,24 @@ public class OrganizationRegistrationController {
             @Valid @RequestBody RefreshTokenRequest request) {
         authenticationTokenService.revoke(request.refreshToken());
         return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    /**
+     * Rotates the session onto another organization the caller belongs to.
+     * Validated against the refresh token + an ACTIVE membership in the target
+     * org — the old token pair is revoked, the new pair is org-pinned.
+     */
+    @PostMapping("/authentication/switch-organization")
+    public ResponseEntity<ApiResponse<RegistrationResponse>> switchOrganization(
+            @Valid @RequestBody SwitchOrganizationRequest request) {
+        RegistrationResponse response = RegistrationResponse.from(
+                authenticationTokenService.switchOrganization(
+                        request.refreshToken(), request.organizationId()));
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    public record SwitchOrganizationRequest(
+            @NotBlank String refreshToken,
+            @NotNull UUID organizationId) {
     }
 }

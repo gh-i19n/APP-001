@@ -9,7 +9,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
-import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
+import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 class EventPermissionsWorkItemTest {
 
     private final TenantContext tenantContext = mock(TenantContext.class);
-    private final UserRepository userRepository = mock(UserRepository.class);
+    private final MembershipService membershipService = mock(MembershipService.class);
     private final EventTeamMemberRepository teamMemberRepository =
         mock(EventTeamMemberRepository.class);
     private final CorporateEventPlanRepository planRepository =
@@ -37,7 +37,7 @@ class EventPermissionsWorkItemTest {
     private final WorkItemPort workItemPort = mock(WorkItemPort.class);
 
     private final EventPermissions permissions = new EventPermissions(
-        tenantContext, userRepository, teamMemberRepository, planRepository,
+        tenantContext, membershipService, teamMemberRepository, planRepository,
         eventRepository, planningIssuePort, serviceRequirementPort, workItemPort
     );
 
@@ -50,8 +50,10 @@ class EventPermissionsWorkItemTest {
     void setUp() {
         when(tenantContext.getUserId()).thenReturn(userId);
         when(tenantContext.getOrganizationId()).thenReturn(organizationId);
-        when(userRepository.findByIdAndOrganizationId(any(), any()))
-            .thenReturn(Optional.empty());
+        // Active org member, but not an admin — so authorization falls through to
+        // the event team role.
+        when(membershipService.isMember(any(), any())).thenReturn(true);
+        when(membershipService.hasClaim(any(), any(), any())).thenReturn(false);
     }
 
     @Test

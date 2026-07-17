@@ -28,6 +28,7 @@ import {
   useWithdrawApprovalMutation,
 } from "../../hooks/use-approvals";
 import { useEventClientContacts } from "../../services/event-client-contact.service";
+import { useBudgetEstimate } from "../../hooks/use-budget-estimate";
 import { ClientGovernanceDialog } from "../dashboards/client-governance-dialog";
 import { ConceptSummaryPreview } from "./concept-summary-preview";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
@@ -71,6 +72,16 @@ export function ClientApprovalGate({
   const summaryQuery = useConceptApprovalSummary(
     subjectType === "EVENT_PLAN" ? eventId : undefined,
   );
+  const estimateQuery = useBudgetEstimate(
+    subjectType === "EVENT_PLAN" ? eventId : undefined,
+  );
+
+  // The concept package must carry an approved budget estimate, so the concept
+  // gate cannot be submitted until the planner has approved it on the Budget
+  // page. Other gate types (e.g. BUDGET) are unaffected.
+  const requiresBudgetEstimate = subjectType === "EVENT_PLAN";
+  const budgetEstimateApproved = estimateQuery.data?.status === "APPROVED";
+  const budgetGateSatisfied = !requiresBudgetEstimate || budgetEstimateApproved;
 
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -127,6 +138,31 @@ export function ClientApprovalGate({
           </p>
         ) : null}
 
+        {requiresBudgetEstimate && canRequest ? (
+          <div className="flex items-start gap-2 rounded-md border border-rule bg-paper px-3 py-2">
+            <Icon
+              className={budgetEstimateApproved ? "text-success" : "text-warning"}
+              name={budgetEstimateApproved ? "CheckCircle" : "AlertCircle"}
+              size={15}
+            />
+            <p className="m-0 text-xs text-ink-4">
+              {budgetEstimateApproved ? (
+                "Budget estimate approved."
+              ) : (
+                <>
+                  Approve the budget estimate before requesting client approval.{" "}
+                  <Link
+                    className="font-medium text-accent hover:underline"
+                    href={`/events/${eventId}/budget`}
+                  >
+                    Go to Budget
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {canRequest ? (
             contacts.length > 0 ? (
@@ -149,7 +185,7 @@ export function ClientApprovalGate({
                   </Select>
                 ) : null}
                 <Button
-                  disabled={!selectedContact}
+                  disabled={!selectedContact || !budgetGateSatisfied}
                   onClick={() => setGovernanceOpen(true)}
                   size="sm"
                 >

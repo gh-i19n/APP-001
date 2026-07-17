@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.application.extraction.port;
 
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -25,6 +26,8 @@ public interface CorporateEventAIPort {
     BigIdea regenerateBigIdeaSection(BigIdeaSectionPrompt prompt);
 
     ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt);
+
+    BudgetEstimateDraft estimateBudget(BudgetEstimatePrompt prompt);
 
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 
@@ -72,5 +75,29 @@ public interface CorporateEventAIPort {
         List<String> secondaryObjectives,
         List<String> kpis,
         String successCriteria
+    ) {}
+
+    /**
+     * Everything the budget estimator needs, drawn from the confirmed
+     * Understanding of the Brief. The estimate is grounded on these factors —
+     * chiefly location ({@code venueCity}/{@code venueCountry}) and attendance
+     * ({@code expectedAttendance}) — measured against {@code givenBudgetTotal}.
+     */
+    record BudgetEstimatePrompt(
+        String eventName,
+        String eventType,
+        String currency,
+        Double givenBudgetTotal,
+        String venueName,
+        String venueCity,
+        String venueCountry,
+        Integer expectedAttendance,
+        String duration,
+        boolean multiDay,
+        List<String> scopeInclusions,
+        List<String> scopeExclusions,
+        List<String> scopeDeliverables,
+        String programmeFormat,
+        List<String> sessions
     ) {}
 }

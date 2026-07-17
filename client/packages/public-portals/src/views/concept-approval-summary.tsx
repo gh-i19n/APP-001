@@ -12,6 +12,17 @@ interface ConceptApprovalObjective {
   readonly priority: number;
 }
 
+interface ConceptApprovalBudgetEstimateShape {
+  readonly currency: string | null;
+  readonly givenBudget: number | null;
+  readonly estimatedTotal: number | null;
+  readonly variance: number | null;
+  readonly variancePercent: number | null;
+  readonly status: string | null;
+  readonly overallConfidence: string | null;
+  readonly factorsConsidered: readonly string[];
+}
+
 interface ConceptApprovalSnapshotShape {
   readonly eventName: string | null;
   readonly startDate: string | null;
@@ -26,6 +37,19 @@ interface ConceptApprovalSnapshotShape {
   readonly scopeInclusions: readonly string[];
   readonly scopeExclusions: readonly string[];
   readonly scopeDeliverables: readonly string[];
+  readonly budgetEstimate: ConceptApprovalBudgetEstimateShape | null;
+}
+
+function formatMoney(amount: number, currency: string | null): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency ?? "GBP",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${amount}`;
+  }
 }
 
 function formatEventLine(
@@ -172,6 +196,57 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
                 ))}
               </ul>
             </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {snapshot.budgetEstimate ? (
+        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+            Budget estimate
+          </p>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            {snapshot.budgetEstimate.givenBudget != null ? (
+              <span className="text-xs text-ink-4">
+                Given:{" "}
+                <span className="font-medium text-ink-2">
+                  {formatMoney(
+                    snapshot.budgetEstimate.givenBudget,
+                    snapshot.budgetEstimate.currency,
+                  )}
+                </span>
+              </span>
+            ) : null}
+            {snapshot.budgetEstimate.estimatedTotal != null ? (
+              <span className="text-xs text-ink-4">
+                Estimated:{" "}
+                <span className="font-medium text-ink-2">
+                  {formatMoney(
+                    snapshot.budgetEstimate.estimatedTotal,
+                    snapshot.budgetEstimate.currency,
+                  )}
+                </span>
+              </span>
+            ) : null}
+            {snapshot.budgetEstimate.variance != null &&
+            snapshot.budgetEstimate.variancePercent != null ? (
+              <span className="text-xs text-ink-4">
+                Variance:{" "}
+                <span className="font-medium text-ink-2">
+                  {formatMoney(
+                    snapshot.budgetEstimate.variance,
+                    snapshot.budgetEstimate.currency,
+                  )}{" "}
+                  ({snapshot.budgetEstimate.variancePercent > 0 ? "+" : ""}
+                  {snapshot.budgetEstimate.variancePercent}%)
+                </span>
+              </span>
+            ) : null}
+          </div>
+          {snapshot.budgetEstimate.factorsConsidered.length > 0 ? (
+            <p className="m-0 mt-2 text-xs text-ink-5">
+              Based on: {snapshot.budgetEstimate.factorsConsidered.join(" · ")}
+            </p>
           ) : null}
         </div>
       ) : null}

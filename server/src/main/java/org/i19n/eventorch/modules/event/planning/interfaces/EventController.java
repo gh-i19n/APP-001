@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -44,6 +45,8 @@ public class EventController {
     private final EventIdResolver eventIdResolver;
     private final StageReadinessService stageReadinessService;
     private final CompleteStageService completeStageService;
+    private final org.i19n.eventorch.modules.event.planning.application.EventPermissions eventPermissions;
+    private final org.i19n.eventorch.shared.TenantContext tenantContext;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<EventListResponse>>> list(
@@ -85,7 +88,12 @@ public class EventController {
     @GetMapping("/{eventId}")
     public ResponseEntity<ApiResponse<EventResponse>> getById(@PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
-        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+        UUID userId = tenantContext.getUserId();
+        var role = eventPermissions.roleOf(event.getId(), userId);
+        List<String> permissions = eventPermissions.permissionsOf(event.getId(), userId).stream()
+            .map(Enum::name).toList();
+        return ResponseEntity.ok(ApiResponse.success(
+            EventResponse.from(event, role != null ? role.name() : null, permissions)));
     }
 
     @PutMapping("/{eventId}")

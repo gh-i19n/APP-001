@@ -1,0 +1,60 @@
+import { HttpAdapter } from "@/lib/http/http-adapter";
+import type { ApiResponse } from "../types/orchestration";
+import type {
+  BudgetEstimateDraft,
+  BudgetEstimateResponse,
+} from "../types/budget-estimate";
+
+const unwrap = <T>(
+  response: ApiResponse<T> | undefined,
+  fallback: string,
+): T => {
+  if (response?.status === "success" && response.data != null)
+    return response.data;
+  throw new Error(response?.message ?? fallback);
+};
+
+export class BudgetEstimateService {
+  constructor(private readonly http: HttpAdapter) {}
+
+  /**
+   * Returns the current estimate, or null when none has been generated yet —
+   * the endpoint answers 200 with a null body in that case, which is not an
+   * error the UI should surface.
+   */
+  async getEstimate(eventId: string): Promise<BudgetEstimateResponse | null> {
+    const response = await this.http.get<
+      ApiResponse<BudgetEstimateResponse | null>
+    >(`/api/v1/planning/events/${eventId}/budget/estimate`);
+    const api = response?.data;
+    if (api?.status === "success") return api.data ?? null;
+    throw new Error(api?.message ?? "Unable to load budget estimate.");
+  }
+
+  async generate(eventId: string): Promise<BudgetEstimateResponse> {
+    const response = await this.http.post<ApiResponse<BudgetEstimateResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/estimate/generate`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to generate budget estimate.");
+  }
+
+  async update(
+    eventId: string,
+    draft: BudgetEstimateDraft,
+  ): Promise<BudgetEstimateResponse> {
+    const response = await this.http.put<ApiResponse<BudgetEstimateResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/estimate`,
+      draft,
+    );
+    return unwrap(response?.data, "Unable to update budget estimate.");
+  }
+
+  async approve(eventId: string): Promise<BudgetEstimateResponse> {
+    const response = await this.http.post<ApiResponse<BudgetEstimateResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/estimate/approve`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to approve budget estimate.");
+  }
+}

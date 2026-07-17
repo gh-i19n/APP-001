@@ -399,6 +399,17 @@ public class BriefUnderstandingService {
     }
 
     /**
+     * When the Understanding of the Brief was last modified — used by downstream
+     * artifacts (e.g. the budget estimate) to detect that they were generated
+     * from an older version of the brief and are now out of date.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Instant> currentDraftUpdatedAt(UUID planId) {
+        return understandingRepository.findByPlanId(planId)
+                .map(BriefUnderstanding::getUpdatedAt);
+    }
+
+    /**
      * Returns the current draft normalization, but only after requiring that at
      * least one confirmed
      * version exists. This ensures the planner has reviewed the brief at least once

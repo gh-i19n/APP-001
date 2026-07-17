@@ -9,6 +9,7 @@ import {
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatInitials } from "@eventorch/ui/lib/utils";
+import { useCan } from "@/lib/session";
 import {
   useUpdateOrgMemberMutation,
   useRemoveOrgMemberMutation,
@@ -34,9 +35,11 @@ export function MemberRow({
 }) {
   const update = useUpdateOrgMemberMutation();
   const remove = useRemoveOrgMemberMutation();
+  const { can } = useCan();
 
   const isAdmin = member.role === "ORG_ADMIN";
   const isSelf = member.id === currentUserId;
+  const canManage = can("org.members.manage");
 
   const initials = formatInitials(`${member.firstName} ${member.lastName}`);
 
@@ -56,7 +59,7 @@ export function MemberRow({
       >
         {ORG_ROLE_LABELS[member.role] ?? member.role}
       </span>
-      {!isSelf && (
+      {!isSelf && canManage && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button

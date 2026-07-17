@@ -73,11 +73,12 @@ export function PlanningTeamPicker({
   }
 
   function handleAddNew() {
-    if (!newFirstName.trim() || !newLastName.trim() || !newEmail.trim()) return;
+    if (!newEmail.trim()) return;
+    // Org members must be existing accounts (created via event invites). The
+    // backend attaches the identity by email and derives its name; the local
+    // name fields are only a hint for the person adding them.
     addMemberMutation.mutate(
       {
-        firstName: newFirstName.trim(),
-        lastName: newLastName.trim(),
         email: newEmail.trim(),
         role: selectedRole,
       },

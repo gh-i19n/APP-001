@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -32,11 +34,15 @@ public class TenantFilter extends OncePerRequestFilter {
             String organizationId = jwt.getClaimAsString("organization_id");
             String userId = jwt.getClaimAsString("sub");
             String email = jwt.getClaimAsString("email");
+            String orgRole = jwt.getClaimAsString("org_role");
+            List<String> claims = jwt.getClaimAsStringList("claims");
 
             tenantContext.populate(
                 organizationId != null ? UUID.fromString(organizationId) : null,
                 userId != null ? UUID.fromString(userId) : null,
-                email
+                email,
+                orgRole,
+                claims != null ? Set.copyOf(claims) : Set.of()
             );
         }
 

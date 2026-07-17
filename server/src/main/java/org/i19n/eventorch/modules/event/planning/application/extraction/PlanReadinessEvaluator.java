@@ -54,7 +54,8 @@ public class PlanReadinessEvaluator {
         List<RiskItem> risks,
         boolean graphValid,
         List<String> graphIssues,
-        Integer planProgressPercent
+        Integer planProgressPercent,
+        boolean budgetEstimateApproved
     ) {}
 
     private static final List<ServiceRequirementStatus> COORDINATION_READY_STATUSES = List.of(
@@ -227,6 +228,18 @@ public class PlanReadinessEvaluator {
                         ? "Scope inclusions, exclusions, or deliverables are documented."
                         : "Define what is in and out of scope for this event before coordination.",
                     understandingRoute(eventId),
+                    List.of()
+                ),
+                check(
+                    "BUDGET_ESTIMATE_APPROVED",
+                    "PLAN_FOUNDATION",
+                    "Budget estimate approved",
+                    PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
+                    context.budgetEstimateApproved(),
+                    context.budgetEstimateApproved()
+                        ? "The budget estimate has been reviewed and approved."
+                        : "Generate and approve the budget estimate before requesting client approval.",
+                    budgetRoute(eventId),
                     List.of()
                 ),
                 check(

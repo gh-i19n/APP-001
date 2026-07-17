@@ -1,6 +1,9 @@
 package org.i19n.eventorch.modules.identity.application;
 
+import org.i19n.eventorch.modules.identity.domain.model.MembershipStatus;
+import org.i19n.eventorch.modules.identity.domain.model.OrgRole;
 import org.i19n.eventorch.modules.identity.domain.model.Organization;
+import org.i19n.eventorch.modules.identity.domain.model.OrganizationMembership;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.OrganizationRepository;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
@@ -30,8 +33,20 @@ class UserProfileServiceTest {
     @Mock
     private OrganizationRepository organizationRepository;
 
+    @Mock
+    private MembershipService membershipService;
+
     @InjectMocks
     private UserProfileService userProfileService;
+
+    private OrganizationMembership membership(UUID userId, UUID organizationId, OrgRole role) {
+        OrganizationMembership m = new OrganizationMembership();
+        m.setUserId(userId);
+        m.setOrganizationId(organizationId);
+        m.setOrgRole(role);
+        m.setStatus(MembershipStatus.ACTIVE);
+        return m;
+    }
 
     @Test
     void testGetProfileReturnsUserProfileWithOrgInfo() {
@@ -44,7 +59,6 @@ class UserProfileServiceTest {
         user.setEmail("john@example.com");
         user.setFirstName("John");
         user.setLastName("Doe");
-        user.setRole("ORG_MEMBER");
         user.setOnboardingCompleted(true);
         user.setUserType("planner");
         user.setLastLoginAt(Instant.now());
@@ -59,6 +73,8 @@ class UserProfileServiceTest {
             .thenReturn(Optional.of(user));
         when(organizationRepository.findById(organizationId))
             .thenReturn(Optional.of(org));
+        when(membershipService.find(userId, organizationId))
+            .thenReturn(Optional.of(membership(userId, organizationId, OrgRole.ORG_MEMBER)));
 
         // Act
         UserProfileResponse response = userProfileService.getProfile(userId, organizationId);
@@ -97,7 +113,6 @@ class UserProfileServiceTest {
         user.setEmail("jane@example.com");
         user.setFirstName("Jane");
         user.setLastName("Smith");
-        user.setRole("ORG_ADMIN");
         user.setOnboardingCompleted(true);
         user.setUserType("admin");
         user.setLastLoginAt(Instant.now());
@@ -114,6 +129,8 @@ class UserProfileServiceTest {
             .thenReturn(Optional.of(user));
         when(organizationRepository.findById(organizationId))
             .thenReturn(Optional.of(org));
+        when(membershipService.find(userId, organizationId))
+            .thenReturn(Optional.of(membership(userId, organizationId, OrgRole.ORG_ADMIN)));
 
         // Act
         UserProfileResponse response = userProfileService.updateProfile(userId, organizationId, request);

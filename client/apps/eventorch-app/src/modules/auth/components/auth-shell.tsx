@@ -20,7 +20,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <div className="absolute top-[-20%] right-[-20%] w-[60%] aspect-square rounded-full bg-accent/6 blur-[100px]" />
           <div className="absolute bottom-[-10%] left-[-10%] w-[40%] aspect-square rounded-full bg-accent-2/4 blur-[80px]" />
 
-          <div className="relative z-[1]">
+          <div className="relative z-1">
             <Link className="inline-flex items-center gap-2.5 mb-12" href="/">
               <span className="grid place-items-center w-8 h-8 rounded-lg bg-auth-panel-ink text-auth-panel font-serif text-lg italic font-medium">
                 e
@@ -58,7 +58,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="relative z-[1]">
+          <div className="relative z-1">
             <p className="text-lg leading-relaxed text-auth-panel-muted max-w-md m-0">
               Coordinate services, dependencies, risks, and readiness from a
               workspace shaped for repeated planning work.

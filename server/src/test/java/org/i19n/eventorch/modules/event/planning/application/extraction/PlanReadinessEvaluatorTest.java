@@ -67,7 +67,8 @@ class PlanReadinessEvaluatorTest {
                 List.of(),
                 true,
                 List.of(),
-                0
+                0,
+                false
             );
 
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
@@ -112,7 +113,8 @@ class PlanReadinessEvaluatorTest {
                 List.of(),
                 true,
                 List.of(),
-                0
+                0,
+                false
             );
 
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
@@ -154,6 +156,7 @@ class PlanReadinessEvaluatorTest {
                 "EVENT_BASELINE_DEFINED",
                 "OBJECTIVES_DEFINED",
                 "SCOPE_DEFINED",
+                "BUDGET_ESTIMATE_APPROVED",
                 "EVENT_PLAN_APPROVED"
             );
 
@@ -204,7 +207,7 @@ class PlanReadinessEvaluatorTest {
             base.bigIdeaGenerated(), base.bigIdeaApproved(), base.workspaceInitialized(),
             base.objectives(), base.workstreams(), base.services(), base.issues(), base.tasks(),
             base.deliverables(), base.approvals(), base.budgetLines(), base.dependencies(), base.risks(),
-            base.graphValid(), base.graphIssues(), base.planProgressPercent()
+            base.graphValid(), base.graphIssues(), base.planProgressPercent(), base.budgetEstimateApproved()
         );
     }
 
@@ -580,7 +583,8 @@ class PlanReadinessEvaluatorTest {
             risks,
             graphValid,
             graphIssues,
-            planProgressPercent
+            planProgressPercent,
+            true
         );
     }
 

@@ -21,6 +21,7 @@ public class UserProfileService {
 
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
+    private final MembershipService membershipService;
 
     @Transactional
     public RegistrationResponse.UserSummary setUserType(UUID userId, UUID organizationId, String userType) {
@@ -28,9 +29,7 @@ public class UserProfileService {
                 .orElseThrow(() -> new IllegalStateException("User not found"));
         user.setUserType(userType);
         userRepository.save(user);
-        return new RegistrationResponse.UserSummary(
-                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
-                user.getRole(), user.isOnboardingCompleted(), user.getUserType());
+        return userSummary(user, organizationId);
     }
 
     @Transactional
@@ -43,9 +42,7 @@ public class UserProfileService {
             user.setUserType(request.userType());
         }
         userRepository.save(user);
-        return new RegistrationResponse.UserSummary(
-                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
-                user.getRole(), true, user.getUserType());
+        return userSummary(user, organizationId);
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +51,7 @@ public class UserProfileService {
                 .orElseThrow(() -> new IllegalStateException("User not found"));
         Organization org = organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new IllegalStateException("Organization not found"));
-        return UserProfileResponse.from(user, org);
+        return UserProfileResponse.from(user, org, orgRoleOf(userId, organizationId));
     }
 
     @Transactional
@@ -66,6 +63,20 @@ public class UserProfileService {
         userRepository.save(user);
         Organization org = organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new IllegalStateException("Organization not found"));
-        return UserProfileResponse.from(user, org);
+        return UserProfileResponse.from(user, org, orgRoleOf(userId, organizationId));
+    }
+
+    private RegistrationResponse.UserSummary userSummary(User user, UUID organizationId) {
+        return new RegistrationResponse.UserSummary(
+                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
+                orgRoleOf(user.getId(), organizationId),
+                user.isOnboardingCompleted(), user.getUserType());
+    }
+
+    /** The caller's role in the ACTIVE organization — per-membership, never global. */
+    private String orgRoleOf(UUID userId, UUID organizationId) {
+        return membershipService.find(userId, organizationId)
+                .map(membership -> membership.getOrgRole().name())
+                .orElse(null);
     }
 }

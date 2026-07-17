@@ -40,6 +40,9 @@ class ConceptApprovalSnapshotServiceTest {
     @Mock
     private BriefUnderstandingService briefUnderstandingService;
 
+    @Mock
+    private BudgetEstimateService budgetEstimateService;
+
     @InjectMocks
     private ConceptApprovalSnapshotService service;
 

@@ -9,17 +9,18 @@ import lombok.Setter;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
-import java.util.UUID;
 
+/**
+ * A global identity: one login per email, org-free. Which organizations this
+ * person belongs to — and what they may do in each — lives exclusively on
+ * {@link OrganizationMembership}; nothing org- or role-shaped belongs here.
+ */
 @Entity
 @Table(name = "users")
 @Getter
 @Setter
 @NoArgsConstructor
 public class User extends BaseEntity {
-
-    @Column(name = "organization_id", nullable = false)
-    private UUID organizationId;
 
     @Column(nullable = false, unique = true)
     private String email;
@@ -35,9 +36,6 @@ public class User extends BaseEntity {
 
     @Column(name = "avatar_url")
     private String avatarUrl;
-
-    @Column(nullable = false)
-    private String role = "ORG_ADMIN";
 
     @Column(name = "last_login_at")
     private Instant lastLoginAt;

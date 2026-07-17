@@ -55,6 +55,9 @@ class ApprovalServiceTest {
     @Mock
     private ApprovalRequestEmailService approvalRequestEmailService;
 
+    @Mock
+    private BudgetEstimateService budgetEstimateService;
+
     private ApprovalService service;
 
     private ApprovalService newService() {
@@ -66,7 +69,8 @@ class ApprovalServiceTest {
             conceptApprovalSnapshotService,
             eventRepository,
             collaborationService,
-            approvalRequestEmailService
+            approvalRequestEmailService,
+            budgetEstimateService
         );
     }
 

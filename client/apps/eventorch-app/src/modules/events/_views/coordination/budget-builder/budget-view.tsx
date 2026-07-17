@@ -13,10 +13,17 @@ import {
   useCreateFinancialRecord,
   useFinancialControl,
 } from "../../../hooks/use-financial-control";
+import {
+  useApproveBudgetEstimate,
+  useBudgetEstimate,
+  useGenerateBudgetEstimate,
+  useUpdateBudgetEstimate,
+} from "../../../hooks/use-budget-estimate";
 import { DesignShell } from "../../dashboards/shared/design-shell";
 import { BudgetSummaryBar } from "./budget-summary-bar";
 import { BudgetLineRow } from "./budget-line-row";
 import { AddLineForm } from "./add-line-form";
+import { BudgetEstimatePanel } from "./budget-estimate-panel";
 import { FinancialRecordForm } from "./financial-record-form";
 import { FinancialRecordTable } from "./financial-record-table";
 import { FinancialSummary } from "./financial-summary";
@@ -33,6 +40,11 @@ export function BudgetView() {
   const removeLine = useRemoveBudgetLine(eventId);
   const { data: financials } = useFinancialControl(eventId);
   const createFinancialRecord = useCreateFinancialRecord(eventId);
+  const { data: estimate, isLoading: isEstimateLoading } =
+    useBudgetEstimate(eventId);
+  const generateEstimate = useGenerateBudgetEstimate(eventId);
+  const updateEstimate = useUpdateBudgetEstimate(eventId);
+  const approveEstimate = useApproveBudgetEstimate(eventId);
 
   const isPending =
     upsert.isPending ||
@@ -103,6 +115,26 @@ export function BudgetView() {
                 />
               </div>
             </div>
+
+            <BudgetEstimatePanel
+              estimate={estimate ?? null}
+              currency={budget.currency}
+              isLoading={isEstimateLoading}
+              isGenerating={generateEstimate.isPending}
+              isSaving={updateEstimate.isPending}
+              isApproving={approveEstimate.isPending}
+              onGenerate={() => generateEstimate.mutate(undefined)}
+              onSaveLines={(lines) =>
+                updateEstimate.mutate({
+                  lines,
+                  assumptions: estimate?.draft.assumptions ?? [],
+                  factorsConsidered: estimate?.draft.factorsConsidered ?? [],
+                  overallConfidence: estimate?.draft.overallConfidence ?? null,
+                  currency: estimate?.draft.currency ?? budget.currency,
+                })
+              }
+              onApprove={() => approveEstimate.mutate(undefined)}
+            />
 
             {financials ? (
               <div className="mt-8 space-y-4">

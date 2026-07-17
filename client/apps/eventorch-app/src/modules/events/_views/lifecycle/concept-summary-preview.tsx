@@ -45,6 +45,7 @@ export function ConceptSummaryPreview({
     snapshot.scopeInclusions.length > 0 ||
     snapshot.scopeExclusions.length > 0 ||
     snapshot.scopeDeliverables.length > 0;
+  const budgetEstimate = snapshot.budgetEstimate;
 
   return (
     <div className="space-y-4">
@@ -151,8 +152,62 @@ export function ConceptSummaryPreview({
           ) : null}
         </div>
       ) : null}
+
+      {budgetEstimate ? (
+        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+            Budget estimate
+          </p>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            {budgetEstimate.givenBudget != null ? (
+              <span className="text-xs text-ink-4">
+                Given:{" "}
+                <span className="font-medium text-ink-2">
+                  {formatMoney(budgetEstimate.givenBudget, budgetEstimate.currency)}
+                </span>
+              </span>
+            ) : null}
+            {budgetEstimate.estimatedTotal != null ? (
+              <span className="text-xs text-ink-4">
+                Estimated:{" "}
+                <span className="font-medium text-ink-2">
+                  {formatMoney(budgetEstimate.estimatedTotal, budgetEstimate.currency)}
+                </span>
+              </span>
+            ) : null}
+            {budgetEstimate.variance != null &&
+            budgetEstimate.variancePercent != null ? (
+              <span className="text-xs text-ink-4">
+                Variance:{" "}
+                <span className="font-medium text-ink-2">
+                  {formatMoney(budgetEstimate.variance, budgetEstimate.currency)} (
+                  {budgetEstimate.variancePercent > 0 ? "+" : ""}
+                  {budgetEstimate.variancePercent}%)
+                </span>
+              </span>
+            ) : null}
+          </div>
+          {budgetEstimate.factorsConsidered.length > 0 ? (
+            <p className="m-0 mt-2 text-xs text-ink-5">
+              Based on: {budgetEstimate.factorsConsidered.join(" · ")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function formatMoney(amount: number, currency: string | null): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency ?? "GBP",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${amount}`;
+  }
 }
 
 /** Same rendering, fed a raw snapshotJson string (for approval-history rows). */

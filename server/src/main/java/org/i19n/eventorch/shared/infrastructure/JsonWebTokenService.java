@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -30,13 +31,22 @@ public class JsonWebTokenService {
         this.refreshTokenDuration = refreshTokenDuration;
     }
 
-    public String generateAccessToken(UUID userId, UUID organizationId, String email, String role) {
+    /**
+     * Access tokens are minted per active organization: {@code org_role} and
+     * {@code claims} describe the user's standing in THAT organization only.
+     * Claims in the token exist for the frontend's benefit — server-side
+     * authorization re-checks memberships in the database.
+     */
+    public String generateAccessToken(
+            UUID userId, UUID organizationId, String email,
+            String orgRole, List<String> claims) {
         return Jwts.builder()
             .subject(userId.toString())
             .id(UUID.randomUUID().toString())
             .claim("organization_id", organizationId.toString())
             .claim("email", email)
-            .claim("role", role)
+            .claim("org_role", orgRole)
+            .claim("claims", claims)
             .issuedAt(Date.from(Instant.now()))
             .expiration(Date.from(Instant.now().plus(accessTokenDuration)))
             .signWith(secretKey, Jwts.SIG.HS256)

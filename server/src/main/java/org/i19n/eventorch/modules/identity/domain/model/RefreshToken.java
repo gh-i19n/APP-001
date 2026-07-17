@@ -21,6 +21,14 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    /**
+     * The organization this session is pinned to — token rotation preserves
+     * the active org. Nullable: rows minted before the multi-tenant refactor
+     * fall back to the user's default membership on refresh.
+     */
+    @Column(name = "organization_id")
+    private UUID organizationId;
+
     @Column(name = "token_hash", nullable = false)
     private String tokenHash;
 

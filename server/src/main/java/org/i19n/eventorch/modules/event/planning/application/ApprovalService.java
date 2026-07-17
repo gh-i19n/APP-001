@@ -34,6 +34,7 @@ public class ApprovalService {
     private final EventRepository eventRepository;
     private final EventCollaborationService collaborationService;
     private final ApprovalRequestEmailService approvalRequestEmailService;
+    private final BudgetEstimateService budgetEstimateService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -98,6 +99,14 @@ public class ApprovalService {
         requireDraft(a);
         if (a.getRecipientContactId() == null) {
             throw new IllegalStateException("A saved client contact is required before sending");
+        }
+        // The concept package sent to the client must include an analysed budget
+        // estimate, so a concept cannot be submitted for approval until the
+        // planner has approved the budget estimate on the Budget page.
+        if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
+            && !budgetEstimateService.hasApprovedEstimate(a.getEventId())) {
+            throw new IllegalStateException(
+                "Approve the budget estimate before submitting the concept for client approval.");
         }
         a.setToken(generateToken());
         a.setSnapshotJson(

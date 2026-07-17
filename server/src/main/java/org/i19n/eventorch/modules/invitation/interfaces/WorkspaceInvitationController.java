@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.invitation.application.WorkspaceInvitationServ
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
 import org.i19n.eventorch.modules.invitation.interfaces.dto.AcceptWorkspaceInviteRequest;
 import org.i19n.eventorch.modules.invitation.interfaces.dto.SendWorkspaceInviteRequest;
+import org.i19n.eventorch.modules.invitation.interfaces.dto.SendWorkspaceInviteResponse;
 import org.i19n.eventorch.modules.invitation.interfaces.dto.WorkspaceInvitationResponse;
 import org.i19n.eventorch.modules.identity.application.result.AuthenticationResult;
 import org.i19n.eventorch.modules.identity.interfaces.dto.RegistrationResponse;
@@ -32,20 +33,24 @@ public class WorkspaceInvitationController {
 
     @PostMapping("/api/v1/events/{eventId}/workspace-invitations")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
-    public ResponseEntity<ApiResponse<WorkspaceInvitationResponse>> send(
+    public ResponseEntity<ApiResponse<SendWorkspaceInviteResponse>> send(
         @PathVariable String eventId,
         @Valid @RequestBody SendWorkspaceInviteRequest request
     ) {
         Event event = eventService.findEventByIdOrSlug(eventId);
-        return invitationService.send(
+        WorkspaceInvitationService.InvitationOutcome result = invitationService.send(
             event.getId(), tenantContext.getUserId(), request.email(), request.displayName(),
             request.eventRole() != null ? request.eventRole() : EventRole.COLLABORATOR
-        ).map(invitation -> {
+        );
+        if (result.outcome() == WorkspaceInvitationService.InvitationOutcome.Outcome.INVITE_SENT) {
             String inviterName = invitationService.resolveUserName(tenantContext.getUserId());
             return ResponseEntity.status(HttpStatus.CREATED)
-                .<ApiResponse<WorkspaceInvitationResponse>>body(
-                    ApiResponse.success(WorkspaceInvitationResponse.from(invitation, event.getName(), inviterName)));
-        }).orElseGet(() -> ResponseEntity.ok(ApiResponse.success(null)));
+                .body(ApiResponse.success(new SendWorkspaceInviteResponse(
+                    result.outcome().name(),
+                    WorkspaceInvitationResponse.from(result.invitation(), event.getName(), inviterName))));
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+            new SendWorkspaceInviteResponse(result.outcome().name(), null)));
     }
 
     @GetMapping("/api/v1/events/{eventId}/workspace-invitations")

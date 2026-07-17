@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -32,6 +34,7 @@ public class ConceptApprovalSnapshotService {
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final PlanObjectiveService planObjectiveService;
     private final BriefUnderstandingService briefUnderstandingService;
+    private final BudgetEstimateService budgetEstimateService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -48,9 +51,29 @@ public class ConceptApprovalSnapshotService {
         List<ObjectiveSummary> objectives,
         List<String> scopeInclusions,
         List<String> scopeExclusions,
-        List<String> scopeDeliverables
+        List<String> scopeDeliverables,
+        BudgetEstimateSummary budgetEstimate
     ) {
         public record ObjectiveSummary(String text, String target, int priority) {}
+
+        /**
+         * The approved budget estimate analysed against the given budget, shown
+         * to the client in the Concept Approval package. Null when the planner
+         * has not approved an estimate yet.
+         */
+        public record BudgetEstimateSummary(
+            String currency,
+            java.math.BigDecimal givenBudget,
+            java.math.BigDecimal estimatedTotal,
+            java.math.BigDecimal variance,
+            Double variancePercent,
+            String status,
+            String overallConfidence,
+            List<String> factorsConsidered,
+            List<CapabilityShare> breakdown
+        ) {
+            public record CapabilityShare(String capability, java.math.BigDecimal amount, Double shareOfTotal) {}
+        }
     }
 
     @Transactional(readOnly = true)
@@ -83,6 +106,11 @@ public class ConceptApprovalSnapshotService {
                 .orElse(null)
             : null;
 
+        ConceptApprovalSnapshot.BudgetEstimateSummary budgetEstimate = budgetEstimateService
+            .approvedDocument(eventId)
+            .map(this::toBudgetEstimateSummary)
+            .orElse(null);
+
         return new ConceptApprovalSnapshot(
             event != null ? event.getName() : null,
             event != null && event.getStartDate() != null ? event.getStartDate().toString() : null,
@@ -96,7 +124,34 @@ public class ConceptApprovalSnapshotService {
             objectives,
             scope != null ? scope.inclusions() : List.of(),
             scope != null ? scope.exclusions() : List.of(),
-            scope != null ? scope.deliverables() : List.of()
+            scope != null ? scope.deliverables() : List.of(),
+            budgetEstimate
+        );
+    }
+
+    private ConceptApprovalSnapshot.BudgetEstimateSummary toBudgetEstimateSummary(
+            BudgetEstimateDocument document) {
+        BudgetEstimateAnalysis analysis = document != null ? document.analysis() : null;
+        if (analysis == null) {
+            return null;
+        }
+        List<ConceptApprovalSnapshot.BudgetEstimateSummary.CapabilityShare> breakdown =
+            analysis.breakdown().stream()
+                .map(item -> new ConceptApprovalSnapshot.BudgetEstimateSummary.CapabilityShare(
+                    item.capabilityType() != null ? item.capabilityType().name() : null,
+                    item.amount(),
+                    item.shareOfTotal()))
+                .toList();
+        return new ConceptApprovalSnapshot.BudgetEstimateSummary(
+            analysis.currency(),
+            analysis.givenBudget(),
+            analysis.estimatedTotal(),
+            analysis.variance(),
+            analysis.variancePercent(),
+            analysis.status() != null ? analysis.status().name() : null,
+            analysis.overallConfidence(),
+            analysis.factorsConsidered(),
+            breakdown
         );
     }
 }

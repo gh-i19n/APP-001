@@ -11,6 +11,7 @@ public record UserProfileResponse(
         String email,
         String firstName,
         String lastName,
+        /** The caller's role in the ACTIVE organization (per-membership). */
         String role,
         boolean onboardingCompleted,
         String userType,
@@ -20,13 +21,13 @@ public record UserProfileResponse(
     public record OrganizationSummary(UUID id, String name, String slug) {
     }
 
-    public static UserProfileResponse from(User user, Organization org) {
+    public static UserProfileResponse from(User user, Organization org, String orgRole) {
         return new UserProfileResponse(
                 user.getId(),
                 user.getEmail(),
                 user.getFirstName(),
                 user.getLastName(),
-                user.getRole(),
+                orgRole,
                 user.isOnboardingCompleted(),
                 user.getUserType(),
                 user.getLastLoginAt(),

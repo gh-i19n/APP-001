@@ -16,6 +16,7 @@ public class OrganizationAuthenticationService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationTokenService authenticationTokenService;
+    private final MembershipService membershipService;
 
     @Transactional
     public AuthenticationResult login(String email, String password) {
@@ -26,6 +27,9 @@ public class OrganizationAuthenticationService {
             throw new BadCredentialsException("Invalid email or password");
         }
 
-        return authenticationTokenService.issueTokens(user, user.getOrganizationId());
+        // Fresh login lands in the default (oldest active) organization; the
+        // client can switch afterwards. Refreshes preserve the pinned org.
+        return authenticationTokenService.issueTokens(
+            user, membershipService.defaultMembership(user));
     }
 }

@@ -6,6 +6,7 @@ import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useSession } from "@/lib/session";
+import { OrgSwitcher } from "@/modules/auth/components/org-switcher";
 import { useLogout } from "@/modules/auth";
 import type {
   PlanningServiceNode,
@@ -75,6 +76,7 @@ export function WorkspaceShell({
             <Icon name="Briefcase" size={11} />
             Planner workspace
           </span>
+          <OrgSwitcher />
           <UserMenu
             email={userEmail}
             name={owner}

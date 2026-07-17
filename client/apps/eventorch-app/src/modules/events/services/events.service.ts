@@ -107,18 +107,33 @@ export class EventsService {
   }
 
   async getOrganizationMembers(): Promise<OrganizationMember[]> {
-    const response = await this.http.get<ApiResponse<OrganizationMember[]>>(
-      "/api/v1/organization/members",
-    );
-    return unwrapApiResponse(
+    // Backend returns memberships as { userId, orgRole, ... }; map to the
+    // frontend's stable { id, role } shape so consumers stay unchanged.
+    const response = await this.http.get<
+      ApiResponse<
+        {
+          userId: string;
+          firstName: string;
+          lastName: string;
+          email: string;
+          orgRole: string;
+        }[]
+      >
+    >("/api/v1/organization/members");
+    const members = unwrapApiResponse(
       response?.data,
       "Unable to load organization members.",
     );
+    return members.map((m) => ({
+      id: m.userId,
+      firstName: m.firstName,
+      lastName: m.lastName,
+      email: m.email,
+      role: m.orgRole,
+    }));
   }
 
   async addOrganizationMember(payload: {
-    firstName: string;
-    lastName: string;
     email: string;
     role: string;
   }): Promise<OrganizationMember> {
