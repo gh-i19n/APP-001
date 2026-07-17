@@ -8,7 +8,6 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.identity.application.AuthenticationTokenService;
 import org.i19n.eventorch.modules.identity.application.MembershipService;
-import org.i19n.eventorch.modules.identity.domain.model.OrgRole;
 import org.i19n.eventorch.modules.identity.domain.model.OrganizationMembership;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;

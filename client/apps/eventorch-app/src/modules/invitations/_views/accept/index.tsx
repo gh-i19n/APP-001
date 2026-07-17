@@ -11,13 +11,7 @@ import {
   useWorkspaceInvitation,
   useAcceptWorkspaceInvitation,
 } from "../../services/workspace-invitation.service";
-
-const EVENT_ROLE_LABELS: Record<string, string> = {
-  LEAD_PLANNER: "Lead Planner",
-  WORKSTREAM_LEAD: "Workstream Lead",
-  SERVICE_OWNER: "Service Owner",
-  COLLABORATOR: "Collaborator",
-};
+import { INVITE_ROLE_LABELS } from "../../lib/invite-role-labels";
 
 interface AcceptViewProps {
   readonly token: string;
@@ -62,7 +56,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
     );
   }
 
-  const roleName = EVENT_ROLE_LABELS[invite.eventRole] ?? invite.eventRole;
+  const roleName = INVITE_ROLE_LABELS[invite.eventRole] ?? invite.eventRole;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

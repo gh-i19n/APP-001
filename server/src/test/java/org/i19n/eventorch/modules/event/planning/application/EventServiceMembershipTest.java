@@ -55,6 +55,7 @@ class EventServiceMembershipTest {
             teamMemberRepository, userRepository, membershipService);
     }
 
+    @SuppressWarnings("unchecked")
     @Test
     void eventsViewAllClaimSeesAllEventsWithoutMembershipRestriction() {
         EventService service = newService();
@@ -74,6 +75,7 @@ class EventServiceMembershipTest {
         verify(teamMemberRepository, never()).findByUserId(any());
     }
 
+    @SuppressWarnings("unchecked")
     @Test
     void nonAdminIsScopedToTeamMembershipEvents() {
         EventService service = newService();
@@ -98,6 +100,7 @@ class EventServiceMembershipTest {
         verify(eventRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
+    @SuppressWarnings("unchecked")
     @Test
     void nonAdminWithNoMembershipsSeesNothingAndSkipsQuery() {
         EventService service = newService();

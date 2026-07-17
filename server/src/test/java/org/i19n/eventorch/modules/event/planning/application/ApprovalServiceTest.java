@@ -2,7 +2,6 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;

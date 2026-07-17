@@ -4,4 +4,4 @@
 -- estimates predate the column and are treated as not-stale until regenerated.
 
 ALTER TABLE budget_estimates
-    ADD COLUMN source_uob_updated_at TIMESTAMPTZ;
+ADD COLUMN source_uob_updated_at TIMESTAMPTZ;

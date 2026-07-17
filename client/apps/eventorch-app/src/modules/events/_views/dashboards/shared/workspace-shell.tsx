@@ -50,7 +50,7 @@ export function WorkspaceShell({
       <header className="sticky top-0 z-50 grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link
-            className="inline-flex items-center gap-2.5 flex-shrink-0"
+            className="inline-flex items-center gap-2.5 shrink-0"
             href="/events"
           >
             <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
@@ -72,7 +72,7 @@ export function WorkspaceShell({
         <div className="hidden lg:block" />
 
         <div className="flex items-center gap-2.5">
-          <span className="hidden items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium bg-accent-tint border border-transparent text-accent-ink flex-shrink-0 sm:inline-flex">
+          <span className="hidden items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium bg-accent-tint border border-transparent text-accent-ink shrink-0 sm:inline-flex">
             <Icon name="Briefcase" size={11} />
             Planner workspace
           </span>

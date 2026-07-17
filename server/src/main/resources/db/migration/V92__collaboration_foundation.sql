@@ -8,19 +8,35 @@
 --    same kind of record). Existing synced items are backfilled onto their
 --    home stage.
 
-ALTER TABLE eventorch.service_requirements ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE eventorch.workstreams          ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE eventorch.risk_items           ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE eventorch.budget_lines         ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE eventorch.event_budgets        ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE eventorch.service_tasks        ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE eventorch.work_items           ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE eventorch.service_requirements
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
 
-ALTER TABLE eventorch.work_items ADD COLUMN IF NOT EXISTS stage VARCHAR(20);
+ALTER TABLE eventorch.workstreams
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE eventorch.risk_items
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE eventorch.budget_lines
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE eventorch.event_budgets
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE eventorch.service_tasks
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE eventorch.work_items
+ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE eventorch.work_items
+ADD COLUMN IF NOT EXISTS stage VARCHAR(20);
 
 UPDATE eventorch.work_items
-SET stage = CASE
-    WHEN item_type = 'CLARIFICATION' THEN 'CONCEPT'
-    ELSE 'COORDINATION'
-END
-WHERE stage IS NULL;
+SET
+    stage = CASE
+        WHEN item_type = 'CLARIFICATION' THEN 'CONCEPT'
+        ELSE 'COORDINATION'
+    END
+WHERE
+    stage IS NULL;

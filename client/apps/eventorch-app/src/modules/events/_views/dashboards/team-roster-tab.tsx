@@ -20,11 +20,8 @@ import {
 import { Input } from "@eventorch/ui/components/input";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type {
-  AddTeamMemberPayload,
   EventRole,
   EventTeamMemberResponse,
-  OrgType,
-  TeamMemberLayer,
 } from "../../types/corporate-planning";
 import {
   useAddTeamMemberMutation,
@@ -34,76 +31,34 @@ import {
 } from "../../hooks/use-planner-event";
 import { InviteTeamModal } from "@/modules/invitations/components/invite-team-modal";
 import {
+  INVITE_ROLE_LABELS,
+  INVITE_ROLE_OPTIONS,
+} from "@/modules/invitations/lib/invite-role-labels";
+import {
   useEventWorkspaceInvitations,
   useRevokeWorkspaceInviteMutation,
 } from "@/modules/invitations/services/workspace-invitation.service";
 import type { WorkspaceInvitationDetails } from "@/modules/invitations/services/workspace-invitation.service";
 import { useOnboardingTeamMembers } from "@/modules/onboarding/services/onboarding.service";
 
-const LAYER_LABELS: Record<TeamMemberLayer, string> = {
-  GOVERNANCE: "Governance",
-  PLANNING: "Planning",
-  DELIVERY: "Service Delivery",
-};
-
-const LAYER_DESCRIPTION: Record<TeamMemberLayer, string> = {
-  GOVERNANCE: "Client, sponsor, executive stakeholders",
-  PLANNING: "Core planning team — workstream leads, coordinators",
-  DELIVERY: "Vendors, suppliers, service owners",
-};
-
-const ORG_TYPE_LABELS: Record<OrgType, string> = {
-  INTERNAL: "Internal",
-  AGENCY: "Agency",
-  VENDOR: "Vendor",
-  FREELANCER: "Freelancer",
-};
-
-const EVENT_ROLE_LABELS: Record<EventRole, string> = {
-  LEAD_PLANNER: "Lead Planner",
-  WORKSTREAM_LEAD: "Workstream Lead",
-  SERVICE_OWNER: "Service Owner",
-  COLLABORATOR: "Collaborator",
-};
-
-const EVENT_ROLES: EventRole[] = [
-  "LEAD_PLANNER",
-  "WORKSTREAM_LEAD",
-  "SERVICE_OWNER",
-  "COLLABORATOR",
-];
-
-const ORG_TYPES: OrgType[] = ["INTERNAL", "AGENCY", "VENDOR", "FREELANCER"];
-const LAYERS: TeamMemberLayer[] = ["GOVERNANCE", "PLANNING", "DELIVERY"];
-
 interface MemberFormValues {
   name: string;
   email: string;
-  role: string;
-  orgType: OrgType;
-  layer: TeamMemberLayer;
   eventRole: EventRole;
 }
-
-const EMPTY_FORM: MemberFormValues = {
-  name: "",
-  email: "",
-  role: "",
-  orgType: "INTERNAL",
-  layer: "PLANNING",
-  eventRole: "COLLABORATOR",
-};
 
 function MemberDialog({
   open,
   onOpenChange,
   initial,
+  hasAccount,
   saving,
   onSave,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly initial: MemberFormValues;
+  readonly hasAccount: boolean;
   readonly saving: boolean;
   readonly onSave: (values: MemberFormValues) => void;
 }) {
@@ -113,14 +68,13 @@ function MemberDialog({
     setValues((prev) => ({ ...prev, ...patch }));
   }
 
-  const isEdit = initial.name !== "";
   const canSave = values.name.trim().length > 0;
 
   return (
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEdit ? "Edit member" : "Add team member"}
+      title={hasAccount ? "Edit invited planner" : "Edit member"}
       className="max-w-xl!"
       footer={
         <div className="flex justify-end gap-2">
@@ -137,88 +91,50 @@ function MemberDialog({
             onClick={() => onSave(values)}
             disabled={!canSave || saving}
           >
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Add member"}
+            {saving ? "Saving…" : "Save changes"}
           </Button>
         </div>
       }
     >
       <div className="grid gap-3.5 py-1">
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-            Name *
-          </label>
-          <Input
-            value={values.name}
-            onChange={(e) => set({ name: e.target.value })}
-            placeholder="Full name"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-            Role
-          </label>
-          <Input
-            value={values.role}
-            onChange={(e) => set({ role: e.target.value })}
-            placeholder="e.g. Venue Manager"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-            Email
-          </label>
-          <Input
-            type="email"
-            value={values.email}
-            onChange={(e) => set({ email: e.target.value })}
-            placeholder="email@example.com"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Layer
-            </label>
-            <Select
-              value={values.layer}
-              onValueChange={(v) => set({ layer: v as TeamMemberLayer })}
-            >
-              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LAYERS.map((l) => (
-                  <SelectItem key={l} value={l}>
-                    {LAYER_LABELS[l]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        {hasAccount ? (
+          <div className="grid gap-1.5 rounded-md border border-rule bg-paper-2 px-3 py-2.5">
+            <div className="text-sm font-medium text-ink">{values.name}</div>
+            <div className="text-xs text-ink-4">
+              {values.email || "No email on file"}
+            </div>
+            <div className="text-xs text-ink-5">
+              Name and email come from their Eventorch account and can&rsquo;t
+              be edited here.
+            </div>
           </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-              Org type
-            </label>
-            <Select
-              value={values.orgType}
-              onValueChange={(v) => set({ orgType: v as OrgType })}
-            >
-              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ORG_TYPES.map((o) => (
-                  <SelectItem key={o} value={o}>
-                    {ORG_TYPE_LABELS[o]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        ) : (
+          <>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+                Name *
+              </label>
+              <Input
+                value={values.name}
+                onChange={(e) => set({ name: e.target.value })}
+                placeholder="Full name"
+                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+                Email
+              </label>
+              <Input
+                type="email"
+                value={values.email}
+                onChange={(e) => set({ email: e.target.value })}
+                placeholder="email@example.com"
+                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              />
+            </div>
+          </>
+        )}
         <div className="grid gap-1.5">
           <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
             Access role
@@ -228,12 +144,17 @@ function MemberDialog({
             onValueChange={(v) => set({ eventRole: v as EventRole })}
           >
             <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-              <SelectValue />
+              <SelectValue>{INVITE_ROLE_LABELS[values.eventRole]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {EVENT_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {EVENT_ROLE_LABELS[r]}
+              {INVITE_ROLE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  <div className="flex flex-col items-start gap-0.5">
+                    <span className="text-sm text-ink">{option.label}</span>
+                    <span className="text-xs text-ink-4">
+                      {option.description}
+                    </span>
+                  </div>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -272,10 +193,7 @@ function MemberRow({
           ) : null}
         </div>
         <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
-          {EVENT_ROLE_LABELS[member.eventRole]}
-        </span>
-        <span className="text-xs text-ink-5 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
-          {ORG_TYPE_LABELS[member.orgType]}
+          {INVITE_ROLE_LABELS[member.eventRole]}
         </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -311,21 +229,17 @@ function MemberRow({
         initial={{
           name: member.name,
           email: member.email ?? "",
-          role: member.role ?? "",
-          orgType: member.orgType,
-          layer: member.layer,
           eventRole: member.eventRole,
         }}
+        hasAccount={member.userId != null}
         saving={update.isPending}
         onSave={(values) => {
+          const hasAccount = member.userId != null;
           update.mutate(
             {
               memberId: member.id,
-              name: values.name,
-              email: values.email || null,
-              role: values.role || null,
-              orgType: values.orgType,
-              layer: values.layer,
+              name: hasAccount ? undefined : values.name,
+              email: hasAccount ? undefined : values.email || null,
               eventRole: values.eventRole,
             },
             { onSuccess: () => setEditing(false) },
@@ -367,7 +281,7 @@ function PendingInvitationRow({
         ) : null}
       </div>
       <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
-        {EVENT_ROLE_LABELS[invitation.eventRole]}
+        {INVITE_ROLE_LABELS[invitation.eventRole]}
       </span>
       {expired ? (
         <span className="text-xs text-ink-5 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
@@ -407,7 +321,6 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const { data: pendingInvitations = [] } =
     useEventWorkspaceInvitations(eventId);
   const { data: orgMembers = [] } = useOnboardingTeamMembers();
-  const [addOpen, setAddOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const add = useAddTeamMemberMutation(eventId);
   const orgMembersWithoutSelf = orgMembers.slice(1);
@@ -422,26 +335,17 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
     <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
         <p className="flex-1 text-sm leading-relaxed text-ink-4">
-          Team members assigned to this event. Planning layer members can be set
-          as workstream leads and service owners.
+          Team members assigned to this event.
         </p>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className="flex">
           <Button
             type="button"
-            variant="outline"
+            variant="primaryOutline"
             data-tour="invite-team"
             onClick={() => setInviteOpen(true)}
           >
             <Icon name="Send" size={14} className="mr-1.5" />
             Invite
-          </Button>
-          <Button
-            type="button"
-            variant="primaryOutline"
-            onClick={() => setAddOpen(true)}
-          >
-            <Icon name="Plus" size={14} className="mr-1.5" />
-            Add member
           </Button>
         </div>
       </div>
@@ -509,30 +413,10 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           ) : null}
 
           {members.length > 0 ? (
-            <div className="grid gap-5">
-              {LAYERS.map((layer) => {
-                const layerMembers = members.filter(
-                  (m: EventTeamMemberResponse) => m.layer === layer,
-                );
-                if (layerMembers.length === 0) return null;
-                return (
-                  <div key={layer}>
-                    <div className="mb-2">
-                      <div className="text-xs font-semibold text-ink uppercase tracking-widest">
-                        {LAYER_LABELS[layer]}
-                      </div>
-                      <div className="text-xs text-ink-4">
-                        {LAYER_DESCRIPTION[layer]}
-                      </div>
-                    </div>
-                    <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
-                      {layerMembers.map((m: EventTeamMemberResponse) => (
-                        <MemberRow key={m.id} member={m} eventId={eventId} />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
+              {members.map((m: EventTeamMemberResponse) => (
+                <MemberRow key={m.id} member={m} eventId={eventId} />
+              ))}
             </div>
           ) : null}
         </>
@@ -564,26 +448,6 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           </div>
         </div>
       ) : null}
-
-      <MemberDialog
-        open={addOpen}
-        onOpenChange={(open) => {
-          if (!open) setAddOpen(false);
-        }}
-        initial={EMPTY_FORM}
-        saving={add.isPending}
-        onSave={(values) => {
-          const payload: AddTeamMemberPayload = {
-            name: values.name,
-            email: values.email || null,
-            role: values.role || null,
-            orgType: values.orgType,
-            layer: values.layer,
-            eventRole: values.eventRole,
-          };
-          add.mutate(payload, { onSuccess: () => setAddOpen(false) });
-        }}
-      />
 
       <InviteTeamModal
         eventId={eventId}

@@ -498,7 +498,7 @@ export function ResolutionItemCard({
     );
     return (
       <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
-        <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok" />
+        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-ok" />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-ink-4 leading-snug line-through decoration-ink-5">
             {item.label}
@@ -540,7 +540,7 @@ export function ResolutionItemCard({
     return (
       <li className="rounded-md border border-warn/20 bg-eo-card p-2.5">
         <div className="flex items-start gap-2.5">
-          <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-warn" />
+          <span className="mt-1 size-1.5 shrink-0 rounded-full bg-warn" />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
@@ -561,7 +561,7 @@ export function ResolutionItemCard({
         className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}
       >
         <span
-          className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
         />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-ink leading-snug">
@@ -572,7 +572,7 @@ export function ResolutionItemCard({
           type="button"
           disabled={saving}
           onClick={() => onAddService({ workstreamId: item.workstreamId! })}
-          className="mt-0.5 flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
+          className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
         >
           <Icon name="Plus" size={10} />
           Add
@@ -676,7 +676,7 @@ export function ResolutionItemCard({
       >
         <div className="flex items-start gap-2.5">
           <span
-            className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+            className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium text-ink leading-snug">
@@ -690,7 +690,7 @@ export function ResolutionItemCard({
             <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
               Uploaded brief
             </p>
-            <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
+            <p className="m-0 mt-1 wrap-break-word text-xs font-medium text-ink">
               {formatResolutionAnswerValue(item.proposedValue, field, currency) ??
                 "—"}
             </p>
@@ -709,7 +709,7 @@ export function ResolutionItemCard({
             <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
               Current Understanding of the Brief
             </p>
-            <p className="m-0 mt-1 break-words text-xs font-medium text-ink">
+            <p className="m-0 mt-1 wrap-break-word text-xs font-medium text-ink">
               {formatResolutionAnswerValue(
                 item.fieldCurrentValue,
                 field,
@@ -763,7 +763,7 @@ export function ResolutionItemCard({
       >
         <div className="flex items-start gap-2.5">
           <span
-            className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+            className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium text-ink leading-snug">
@@ -902,7 +902,7 @@ export function ResolutionItemCard({
       className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}
     >
       <span
-        className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+        className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
       />
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-ink leading-snug">

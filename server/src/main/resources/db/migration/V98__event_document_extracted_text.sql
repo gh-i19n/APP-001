@@ -1,2 +1,1 @@
-ALTER TABLE event_documents
-    ADD COLUMN extracted_text TEXT;
+ALTER TABLE event_documents ADD COLUMN extracted_text TEXT;

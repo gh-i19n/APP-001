@@ -46,8 +46,7 @@ public class WorkspaceInvitationEmailService {
                     .map(u -> u.getFirstName() + " " + u.getLastName())
                     .orElse(inviterName);
             }
-            String roleName = invitation.getEventRole().replace("_", " ").toLowerCase();
-            roleName = Character.toUpperCase(roleName.charAt(0)) + roleName.substring(1);
+            String roleName = humanRole(invitation.getEventRole());
 
             String subject = inviterName + " invited you to collaborate on \"" + eventName + "\"";
             String html = buildHtml(invitation, eventName, inviterName, roleName, acceptUrl);
@@ -110,12 +109,24 @@ public class WorkspaceInvitationEmailService {
         }
     }
 
+    /**
+     * Invite-facing role names, matching the frontend's invite tiers:
+     * WORKSTREAM_LEAD is presented as "Editor" throughout the invite journey.
+     */
     private static String humanRole(String eventRole) {
         if (eventRole == null || eventRole.isBlank()) {
             return "Collaborator";
         }
-        String roleName = eventRole.replace("_", " ").toLowerCase();
-        return Character.toUpperCase(roleName.charAt(0)) + roleName.substring(1);
+        return switch (eventRole) {
+            case "LEAD_PLANNER" -> "Lead planner";
+            case "WORKSTREAM_LEAD" -> "Editor";
+            case "SERVICE_OWNER" -> "Service owner";
+            case "COLLABORATOR" -> "Collaborator";
+            default -> {
+                String roleName = eventRole.replace("_", " ").toLowerCase();
+                yield Character.toUpperCase(roleName.charAt(0)) + roleName.substring(1);
+            }
+        };
     }
 
     private String buildHtml(

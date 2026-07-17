@@ -1,5 +1,17 @@
-{"properties": [{
-  "name": "eventorch.email.from",
-  "type": "java.lang.String",
-  "description": "A description for 'eventorch.email.from'"
-}]}
+{"properties": [
+  {
+    "name": "eventorch.email.from",
+    "type": "java.lang.String",
+    "description": "A description for 'eventorch.email.from'"
+  },
+  {
+    "name": "cors.allowed-origin-patterns",
+    "type": "java.lang.String",
+    "description": "A description for 'cors.allowed-origin-patterns'"
+  },
+  {
+    "name": "eventorch.email.resend.api-key",
+    "type": "java.lang.String",
+    "description": "A description for 'eventorch.email.resend.api-key'"
+  }
+]}
