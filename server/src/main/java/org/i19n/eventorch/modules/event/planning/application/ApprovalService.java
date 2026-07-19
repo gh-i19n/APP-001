@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Realt
 import org.springframework.context.ApplicationEventPublisher;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
+import org.i19n.eventorch.modules.event.planning.domain.event.ApprovalDecidedEvent;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventClientContact;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
@@ -63,6 +64,11 @@ public class ApprovalService {
         return approvalRepository.existsByEventIdAndSubjectTypeAndStatus(eventId, subjectType, ApprovalStatus.APPROVED);
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasPendingApproval(UUID eventId, ApprovalSubjectType subjectType) {
+        return approvalRepository.existsByEventIdAndSubjectTypeAndStatus(eventId, subjectType, ApprovalStatus.SENT);
+    }
+
     @Transactional
     public Approval create(UUID eventId, CreateApprovalCommand cmd) {
         Approval a = new Approval();
@@ -102,11 +108,12 @@ public class ApprovalService {
         }
         // The concept package sent to the client must include an analysed budget
         // estimate, so a concept cannot be submitted for approval until the
-        // planner has approved the budget estimate on the Budget page.
+        // planner has accepted the budget estimate. ("Approve" is reserved for
+        // the client's decision on the concept; the planner "accepts" the estimate.)
         if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
             && !budgetEstimateService.hasApprovedEstimate(a.getEventId())) {
             throw new IllegalStateException(
-                "Approve the budget estimate before submitting the concept for client approval.");
+                "Accept the budget estimate before submitting the concept for client approval.");
         }
         a.setToken(generateToken());
         a.setSnapshotJson(
@@ -156,6 +163,11 @@ public class ApprovalService {
         approval.setStatus(ApprovalStatus.valueOf(decision));
         Approval saved = approvalRepository.save(approval);
         eventPublisher.publishEvent(RealtimeSignal.review(saved.getEventId()));
+        // Domain event so subject-specific reactions (e.g. budget locking on a
+        // granted BUDGET approval) run after this transaction commits without
+        // ApprovalService knowing about them.
+        eventPublisher.publishEvent(new ApprovalDecidedEvent(
+                saved.getEventId(), saved.getId(), saved.getSubjectType(), decision));
         notifyPlannerOfDecision(saved, comment);
         return saved;
     }

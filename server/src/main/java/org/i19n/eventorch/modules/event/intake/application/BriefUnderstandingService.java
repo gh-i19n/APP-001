@@ -329,6 +329,116 @@ public class BriefUnderstandingService {
         return false;
     }
 
+    /**
+     * Dismisses an intra-document contradiction — the AI's own draft
+     * disagreeing with itself (e.g. two sections implying different event
+     * durations), as opposed to a brief-drift contradiction (a re-uploaded
+     * brief disagreeing with the already-confirmed UOB, marked by a
+     * {@code field2} starting with {@link #BRIEF_DRIFT_PREFIX}). Brief-drift
+     * contradictions have a backing {@code PlanningIssue} and are resolved
+     * through Open Questions instead; this method rejects them so that path
+     * stays the single source of truth for that kind.
+     *
+     * <p>Matched by full field equality rather than an index, since the
+     * planner-facing list is a filtered display view
+     * ({@link #deserializeForDisplay}) whose positions can differ from the
+     * raw stored array. Removing at most one matching entry is idempotent —
+     * dismissing an already-removed contradiction is a harmless no-op.
+     */
+    @Transactional
+    public BriefUnderstandingResponse dismissContradiction(
+            UUID planId,
+            CorporateEventNormalization.ContradictionItem target) {
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+
+        if (target.field2() != null && target.field2().startsWith(BRIEF_DRIFT_PREFIX)) {
+            throw new IllegalArgumentException(
+                    "This contradiction reflects a brief change and is resolved from Open Questions.");
+        }
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        JsonNode contradictionsNode = root.get("contradictions");
+        if (contradictionsNode instanceof ArrayNode contradictions) {
+            ArrayNode retained = objectMapper.createArrayNode();
+            boolean removed = false;
+            for (JsonNode item : contradictions) {
+                if (!removed && matchesContradiction(item, target)) {
+                    removed = true;
+                    continue;
+                }
+                retained.add(item);
+            }
+            root.set("contradictions", retained);
+        }
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    private boolean matchesContradiction(
+            JsonNode item,
+            CorporateEventNormalization.ContradictionItem target) {
+        return Objects.equals(textOrNull(item.get("field1")), target.field1())
+                && Objects.equals(textOrNull(item.get("value1")), target.value1())
+                && Objects.equals(textOrNull(item.get("field2")), target.field2())
+                && Objects.equals(textOrNull(item.get("value2")), target.value2())
+                && Objects.equals(textOrNull(item.get("resolution")), target.resolution());
+    }
+
+    /**
+     * Marks an assumption as reviewed. Unlike contradictions and clarification
+     * questions, an assumption is advisory context the AI noted — there is
+     * nothing to "resolve," only to acknowledge — so this clears the
+     * {@code needsReview} flag in place rather than removing the entry: the
+     * assumption itself remains valid documented context.
+     */
+    @Transactional
+    public BriefUnderstandingResponse acknowledgeAssumption(
+            UUID planId,
+            CorporateEventNormalization.AssumptionItem target) {
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        JsonNode assumptionsNode = root.get("assumptions");
+        if (assumptionsNode instanceof ArrayNode assumptions) {
+            for (JsonNode item : assumptions) {
+                if (item instanceof ObjectNode assumptionNode
+                        && Objects.equals(textOrNull(assumptionNode.get("assumption")), target.assumption())
+                        && Objects.equals(textOrNull(assumptionNode.get("basis")), target.basis())) {
+                    assumptionNode.put("needsReview", false);
+                    break;
+                }
+            }
+        }
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    private String textOrNull(JsonNode node) {
+        return node == null || node.isNull() ? null : node.asString();
+    }
+
     private BriefUnderstandingStatus resolveStatusAfterEdit(BriefUnderstanding understanding) {
         if (understanding.getLatestConfirmedVersionId() == null) {
             return BriefUnderstandingStatus.DRAFT;

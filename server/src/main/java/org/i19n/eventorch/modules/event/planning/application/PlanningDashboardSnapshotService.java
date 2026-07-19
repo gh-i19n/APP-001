@@ -121,7 +121,16 @@ public class PlanningDashboardSnapshotService {
                         event != null ? event.getSlug() : null,
                         event != null ? event.getEventCode() : null,
                         data.createdByName(),
-                        plan.getEventName(),
+                        // Source the display name from the downstream event, like
+                        // every other overview field — NOT from plan.eventName,
+                        // which brief ingestion overwrites to the latest brief
+                        // value on every upload. During a pending brief-drift name
+                        // conflict the event deliberately holds the prior value
+                        // (RECONCILE raises the conflict instead of overwriting),
+                        // so plan.eventName would show the un-adopted new value and
+                        // make the Open Questions decision card compare the brief
+                        // against itself (both sides identical).
+                        event != null ? event.getName() : plan.getEventName(),
                         plan.getCategory(),
                         plan.getPrimarySubtype(),
                         plan.getStatus(),

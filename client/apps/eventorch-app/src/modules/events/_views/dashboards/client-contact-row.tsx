@@ -18,7 +18,7 @@ import {
   type ClientPortalAccess,
   type EventClientContact,
 } from "../../services/event-client-contact.service";
-import { useAuthStore } from "@/modules/auth";
+import { useSession } from "@/lib/session";
 import {
   useCreateApprovalMutation,
   useSendApprovalMutation,
@@ -37,7 +37,12 @@ export function ClientContactRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
-  const user = useAuthStore((state) => state.user);
+  // useAuthStore only holds the just-logged-in-this-tab identity (never
+  // rehydrated on page load/refresh) — useSession() is the source that's
+  // reliably populated for an already-authenticated visit, which is the
+  // normal case here.
+  const { data: session } = useSession();
+  const user = session?.user;
   const update = useUpdateClientContactMutation(eventId);
   const remove = useRemoveClientContactMutation(eventId);
   const grantPortalAccess = useGrantClientPortalAccessMutation(eventId);

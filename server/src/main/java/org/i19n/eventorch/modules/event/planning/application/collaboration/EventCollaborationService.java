@@ -426,6 +426,11 @@ public class EventCollaborationService {
         return allowed.contains(normalized) ? normalized : fallback;
     }
 
+    private static String truncate(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) return value;
+        return value.substring(0, maxLength - 1) + "…";
+    }
+
     @Transactional
     public WorkItem synchronizeWorkItem(WorkItemProjection projection) {
         Conversation conversation = ensureConversation(
@@ -590,7 +595,13 @@ public class EventCollaborationService {
         workItem.setParentContextId(null);
         workItem.setItemType("CLARIFICATION");
         workItem.setStage("CONCEPT");
-        workItem.setTitle(issue.getQuestion());
+        // WorkItem.title is a short display label (VARCHAR(500)), unlike
+        // PlanningIssue.question (TEXT, unlimited) — a conflict over a long
+        // free-text field (e.g. description) embeds the full value twice in
+        // the generated question and can exceed 500 characters. Truncate
+        // defensively so a long question can never fail this insert; the full
+        // text remains intact on the issue itself and in the UOB contradiction.
+        workItem.setTitle(truncate(issue.getQuestion(), 500));
         workItem.setDescription(issue.getReason());
         workItem.setStatus(issue.getStatus().name());
         workItem.setPriority(issue.getSeverity().name());

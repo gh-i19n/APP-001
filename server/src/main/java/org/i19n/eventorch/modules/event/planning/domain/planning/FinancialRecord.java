@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.planning.domain.enums.FinancialRecordStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.FinancialRecordType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.FundingSource;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.math.BigDecimal;
@@ -49,6 +50,11 @@ public class FinancialRecord extends BaseEntity {
 
     @Column(nullable = false, precision = 20, scale = 2)
     private BigDecimal amount;
+
+    /** Meaningful on BUDGET_CHANGE records only; defaults to BUDGET. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "funding_source", nullable = false, length = 20)
+    private FundingSource fundingSource = FundingSource.BUDGET;
 
     @Column(length = 120)
     private String reference;

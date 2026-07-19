@@ -1,11 +1,13 @@
 package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.BudgetEstimateBridgeService;
 import org.i19n.eventorch.modules.event.planning.application.BudgetService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.SeedFromEstimateResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +29,7 @@ import java.util.UUID;
 public class BudgetController {
 
     private final BudgetService budgetService;
+    private final BudgetEstimateBridgeService budgetEstimateBridgeService;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
@@ -43,7 +46,8 @@ public class BudgetController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.from(
             budgetService.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
-                request.totalAmount(), request.currency(), request.status(), request.notes())))));
+                request.totalAmount(), request.currency(), request.status(),
+                request.notes(), request.contingencyAmount())))));
     }
 
     @PostMapping("/lines")
@@ -69,6 +73,15 @@ public class BudgetController {
             request.label(), request.category(), request.capabilityType(),
             request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
+    }
+
+    @PostMapping("/lines/seed-from-estimate")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<SeedFromEstimateResponse>> seedFromEstimate(
+        @PathVariable String eventId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(SeedFromEstimateResponse.from(
+            budgetEstimateBridgeService.seedLinesFromApprovedEstimate(eventId))));
     }
 
     @DeleteMapping("/lines/{lineId}")
@@ -108,16 +121,20 @@ public class BudgetController {
         BigDecimal totalAmount,
         String currency,
         BudgetStatus status,
-        String notes
+        String notes,
+        BigDecimal contingencyAmount
     ) {}
 
+    // sortOrder is a boxed Integer on purpose: Jackson 3 rejects a request
+    // body that omits a primitive field, and the UI legitimately omits
+    // sortOrder (add = append, update = keep current).
     public record AddLineRequest(
         String label,
         String category,
         EventCapability capabilityType,
         UUID workstreamId,
         BigDecimal allocatedAmount,
-        int sortOrder,
+        Integer sortOrder,
         String notes
     ) {}
 
@@ -127,7 +144,7 @@ public class BudgetController {
         EventCapability capabilityType,
         UUID workstreamId,
         BigDecimal allocatedAmount,
-        int sortOrder,
+        Integer sortOrder,
         String notes
     ) {}
 

@@ -195,6 +195,45 @@ export function useUpdateUobSection(planId?: string) {
   );
 }
 
+export function useDismissContradiction(planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      contradiction: {
+        readonly field1?: string;
+        readonly value1?: unknown;
+        readonly field2?: string;
+        readonly value2?: unknown;
+        readonly resolution?: string;
+      },
+    ) => service.dismissContradiction(planId!, contradiction),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useAcknowledgeAssumption(planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      assumption: { readonly assumption: string; readonly basis: string | null },
+    ) => service.acknowledgeAssumption(planId!, assumption),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useBriefUnderstandingReviewStatus(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId ?? "none"),

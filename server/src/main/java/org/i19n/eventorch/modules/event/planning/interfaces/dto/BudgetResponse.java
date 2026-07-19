@@ -17,7 +17,10 @@ public record BudgetResponse(
     String currency,
     BudgetStatus status,
     String notes,
+    BigDecimal contingencyAmount,
     BigDecimal allocatedTotal,
+    BigDecimal subtotal,
+    BigDecimal grandTotal,
     BigDecimal unallocated,
     List<BudgetLineDto> lines,
     Instant createdAt,
@@ -28,10 +31,16 @@ public record BudgetResponse(
         BigDecimal allocatedTotal = result.lines().stream()
             .map(BudgetLine::getAllocatedAmount)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal contingency = budget.getContingencyAmount() == null
+            ? BigDecimal.ZERO
+            : budget.getContingencyAmount();
         return new BudgetResponse(
             budget.getId(), budget.getEventId(), budget.getTotalAmount(),
             budget.getCurrency(), budget.getStatus(), budget.getNotes(),
+            budget.getContingencyAmount(),
             allocatedTotal,
+            allocatedTotal,
+            allocatedTotal.add(contingency),
             budget.getTotalAmount() == null
                 ? null
                 : budget.getTotalAmount().subtract(allocatedTotal),

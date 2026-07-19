@@ -39,6 +39,12 @@ public interface PlanningIssueRepository
         UUID eventId, PlanningIssue.PlanningIssueSource source,
         PlanningIssue.PlanningIssueStatus status, ResolutionItemType resolutionItemType);
 
+    @Override
+    List<PlanningIssue> findByEventIdAndSourceAndResolutionItemTypeAndFieldPathAndStatusIn(
+        UUID eventId, PlanningIssue.PlanningIssueSource source,
+        ResolutionItemType resolutionItemType, String fieldPath,
+        Collection<PlanningIssue.PlanningIssueStatus> statuses);
+
     List<PlanningIssue> findByAssignedToIsNotNullAndStatusAndDueDateBetween(
         PlanningIssue.PlanningIssueStatus status, LocalDate from, LocalDate to);
 

@@ -45,6 +45,19 @@ export interface ContradictionEntry {
   readonly resolution?: string;
 }
 
+/** Marks brief-version drift (new brief vs. current UOB) — see BriefUnderstandingService. */
+const BRIEF_DRIFT_PREFIX = "brief.";
+
+/**
+ * True for a contradiction backed by a real Open Questions item (a re-uploaded
+ * brief disagreeing with the confirmed UOB). False for an intra-document
+ * contradiction — the AI's own draft disagreeing with itself — which has no
+ * Open Questions entry and is dismissed inline instead.
+ */
+export function isBriefDriftContradiction(entry: ContradictionEntry): boolean {
+  return entry.field2?.startsWith(BRIEF_DRIFT_PREFIX) ?? false;
+}
+
 function contradictionLabel(fieldPath: string): string {
   return contradictionFieldLabels[fieldPath] ?? fieldPath;
 }

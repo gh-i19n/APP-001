@@ -7,6 +7,7 @@ import { dependencies } from "@/lib/tools/dependencies";
 import type { BudgetService } from "../services/budget.service";
 import type {
   AddBudgetLinePayload,
+  SendBudgetForApprovalPayload,
   UpdateBudgetLinePayload,
   UpsertBudgetPayload,
 } from "../types/budget";
@@ -87,5 +88,78 @@ export function useRemoveBudgetLine(eventId: string | undefined) {
   return useServiceMutation(
     (service, lineId: string) => service.removeLine(eventId!, lineId),
     { onSuccess: () => invalidateBudgetData(queryClient) },
+  );
+}
+
+export function useBudgetVersions(eventId: string | undefined) {
+  return useServiceQuery(
+    // Shape ["planning", id, "budget", "versions"] is deliberately covered by
+    // invalidateBudgetData, so version history refreshes with every budget
+    // mutation without extra wiring.
+    [...queryKeyRegistry.planning.budget(eventId ?? ""), "versions"],
+    (service) => service.getVersions(eventId!),
+    { enabled: !!eventId, staleTime: 0 },
+  );
+}
+
+export function useSendBudgetForApproval(eventId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, payload: SendBudgetForApprovalPayload) =>
+      service.sendForApproval(eventId!, payload),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.approvals(eventId)] : [],
+      onSuccess: () => invalidateBudgetData(queryClient),
+    },
+  );
+}
+
+export function useReopenBudget(eventId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useServiceMutation((service) => service.reopen(eventId!), {
+    invalidateQueries: () =>
+      eventId ? [queryKeyRegistry.planning.approvals(eventId)] : [],
+    onSuccess: () => invalidateBudgetData(queryClient),
+  });
+}
+
+/**
+ * One-shot, idempotent import of the approved Concept estimate's lines into
+ * the Coordination budget (repeat runs only add refs not present yet).
+ */
+export function useSeedBudgetFromEstimate(eventId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service) => service.seedFromEstimate(eventId!),
+    { onSuccess: () => invalidateBudgetData(queryClient) },
+  );
+}
+
+/**
+ * Linking a service to a budget line changes where its commitments roll up
+ * and feeds the Coordination readiness check ("critical services are
+ * budgeted"), so refresh the service surfaces alongside the budget shape.
+ */
+export function useLinkServiceToBudgetLine(eventId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, variables: { serviceId: string; budgetLineId: string }) =>
+      service.linkService(eventId!, variables.serviceId, variables.budgetLineId),
+    {
+      invalidateQueries: () => [queryKeyRegistry.corporate.all],
+      onSuccess: () => invalidateBudgetData(queryClient),
+    },
+  );
+}
+
+export function useUnlinkServiceFromBudgetLine(eventId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, serviceId: string) => service.unlinkService(eventId!, serviceId),
+    {
+      invalidateQueries: () => [queryKeyRegistry.corporate.all],
+      onSuccess: () => invalidateBudgetData(queryClient),
+    },
   );
 }

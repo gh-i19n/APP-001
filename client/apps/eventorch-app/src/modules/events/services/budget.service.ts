@@ -4,9 +4,13 @@ import type {
   AddBudgetLinePayload,
   BudgetLineDto,
   BudgetResponse,
+  BudgetVersionView,
+  SeedFromEstimateResponse,
+  SendBudgetForApprovalPayload,
   UpdateBudgetLinePayload,
   UpsertBudgetPayload,
 } from "../types/budget";
+import type { ApprovalResponse } from "../types/approval";
 
 const unwrap = <T>(
   response: ApiResponse<T> | undefined,
@@ -61,10 +65,44 @@ export class BudgetService {
     return unwrap(response?.data, "Unable to update budget line.");
   }
 
+  async seedFromEstimate(eventId: string): Promise<SeedFromEstimateResponse> {
+    const response = await this.http.post<ApiResponse<SeedFromEstimateResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/lines/seed-from-estimate`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to import the approved estimate.");
+  }
+
   async removeLine(eventId: string, lineId: string): Promise<void> {
     await this.http.delete<void>(
       `/api/v1/planning/events/${eventId}/budget/lines/${lineId}`,
     );
+  }
+
+  async getVersions(eventId: string): Promise<readonly BudgetVersionView[]> {
+    const response = await this.http.get<
+      ApiResponse<readonly BudgetVersionView[]>
+    >(`/api/v1/planning/events/${eventId}/budget/versions`);
+    return unwrap(response?.data, "Unable to load budget versions.");
+  }
+
+  async sendForApproval(
+    eventId: string,
+    payload: SendBudgetForApprovalPayload,
+  ): Promise<ApprovalResponse> {
+    const response = await this.http.post<ApiResponse<ApprovalResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/versions/send-for-approval`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to send the budget for approval.");
+  }
+
+  async reopen(eventId: string): Promise<BudgetResponse> {
+    const response = await this.http.post<ApiResponse<BudgetResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/versions/reopen`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to reopen the budget.");
   }
 
   async linkService(

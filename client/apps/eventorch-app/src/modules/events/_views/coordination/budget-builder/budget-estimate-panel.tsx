@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { formatCurrency as formatCurrencyBase } from "@eventorch/ui/lib/utils";
-import type { EventCapability } from "../../../types/corporate-planning";
+import { capabilityLabel } from "./budget-categories";
 import type {
   BudgetEstimateAnalysis,
   BudgetEstimateLine,
@@ -32,18 +32,6 @@ interface BudgetEstimatePanelProps {
   readonly onApprove: () => void;
 }
 
-const CAPABILITY_LABELS: Record<EventCapability, string> = {
-  EVENT_DEFINITION: "Event definition",
-  PROGRAMME_AND_EXPERIENCE: "Programme & experience",
-  VENUE_AND_PRODUCTION: "Venue & production",
-  GUEST_MANAGEMENT: "Guest management",
-  HOSPITALITY_AND_TRAVEL: "Hospitality & travel",
-  MARKETING_AND_COMMS: "Marketing & comms",
-  COMMERCIAL_AND_PROCUREMENT: "Commercial & procurement",
-  RISK_AND_COMPLIANCE: "Risk & compliance",
-  TEAM_AND_DELIVERY: "Team & delivery",
-};
-
 const VARIANCE_META: Record<
   BudgetVarianceStatus,
   { readonly label: string; readonly variant: "success" | "info" | "danger" | "secondary" }
@@ -53,10 +41,6 @@ const VARIANCE_META: Record<
   OVER: { label: "Over budget", variant: "danger" },
   NO_BUDGET: { label: "No budget set", variant: "secondary" },
 };
-
-function capabilityLabel(capability: EventCapability | null): string {
-  return capability ? CAPABILITY_LABELS[capability] : "General";
-}
 
 function formatCurrency(amount: number | null, currency: string): string {
   if (amount === null) return "—";
@@ -292,13 +276,15 @@ function AnalysisSummary({
   const meta = VARIANCE_META[analysis.status];
   return (
     <div className="grid gap-3 rounded-lg border border-rule bg-eo-card p-4 sm:grid-cols-3">
-      <Tile label="Given budget" value={formatCurrency(analysis.givenBudget, currency)} />
+      <Tile label="Client budget" value={formatCurrency(analysis.givenBudget, currency)} />
       <Tile
-        label="Estimated total"
+        label="Estimated cost"
         value={formatCurrency(analysis.estimatedTotal, currency)}
       />
       <div>
-        <p className="text-xs text-ink-5">Variance</p>
+        {/* "Gap", not "variance" — variance is the Coordination ledger's word
+            (committed vs allocated); this is feasibility (cost vs client budget). */}
+        <p className="text-xs text-ink-5">Gap vs client budget</p>
         <div className="mt-1 flex items-center gap-2">
           <Badge variant={meta.variant}>{meta.label}</Badge>
           {analysis.variance != null && analysis.variancePercent != null ? (

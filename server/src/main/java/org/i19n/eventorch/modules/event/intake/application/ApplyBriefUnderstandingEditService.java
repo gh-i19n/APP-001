@@ -1,12 +1,17 @@
 package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
+import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueResolutionService;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +19,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,6 +37,7 @@ import java.util.UUID;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ApplyBriefUnderstandingEditService {
 
     /** Sections whose fields map onto canonical Event fields. */
@@ -39,10 +46,19 @@ public class ApplyBriefUnderstandingEditService {
 
     private static final String EDIT_SOURCE_SECTION = "Planner edit to the Brief Understanding";
 
+    /** Still-open statuses a direct UOB edit can settle. */
+    private static final Set<PlanningIssue.PlanningIssueStatus> UNRESOLVED_STATUSES = Set.of(
+        PlanningIssue.PlanningIssueStatus.OPEN,
+        PlanningIssue.PlanningIssueStatus.REOPENED,
+        PlanningIssue.PlanningIssueStatus.ESCALATED
+    );
+
     private final BriefUnderstandingService briefUnderstandingService;
     private final BriefUnderstandingPort understandingRepository;
     private final EventProjectionService eventProjectionService;
     private final EventRepository eventRepository;
+    private final PlanningIssuePort planningIssuePort;
+    private final PlanningIssueResolutionService planningIssueResolutionService;
 
     /**
      * Whether a Brief Understanding owns the given event. When true, the event
@@ -93,8 +109,54 @@ public class ApplyBriefUnderstandingEditService {
         // The planner's UOB edit is the source of truth: project it onto the
         // downstream event field authoritatively, overwriting rather than
         // raising a form-vs-UOB contradiction.
-        eventProjectionService.apply(event, fields, EventProjectionService.ProjectionMode.AUTHORITATIVE);
+        EventProjectionService.ProjectionResult result = eventProjectionService.apply(
+            event, fields, EventProjectionService.ProjectionMode.AUTHORITATIVE);
         eventRepository.save(event);
+
+        resolveStaleFieldConflicts(understanding.getEventId(), result.appliedFields(), fields);
+    }
+
+    /**
+     * A direct UOB edit that overwrites a canonical event field also answers
+     * any brief-drift conflict still open on that same field — without this,
+     * the conflict's decision card goes stale: both of its choices end up
+     * reading the field's new (already-applied) value, and neither button
+     * can restore the value the conflict actually asked about.
+     */
+    private void resolveStaleFieldConflicts(
+        UUID eventId,
+        List<String> appliedEventFields,
+        List<BriefExtractionResult.ExtractedField> editedFields
+    ) {
+        if (appliedEventFields.isEmpty()) return;
+
+        Map<String, String> valueByEventField = new HashMap<>();
+        for (BriefExtractionResult.ExtractedField field : editedFields) {
+            String eventField = eventProjectionService.normalizeFieldPath(field.fieldPath());
+            if (eventField != null) {
+                valueByEventField.put(eventField, field.value());
+            }
+        }
+
+        for (String eventField : appliedEventFields) {
+            String newValue = valueByEventField.get(eventField);
+            if (newValue == null) continue;
+
+            List<PlanningIssue> staleConflicts = planningIssuePort
+                .findByEventIdAndSourceAndResolutionItemTypeAndFieldPathAndStatusIn(
+                    eventId,
+                    PlanningIssue.PlanningIssueSource.AI_INFERRED,
+                    ResolutionItemType.CONFLICTING_INFORMATION,
+                    eventField,
+                    UNRESOLVED_STATUSES);
+            for (PlanningIssue issue : staleConflicts) {
+                planningIssueResolutionService.resolveIssue(
+                    eventId, issue.getId(), Map.of("value", newValue), null);
+                log.debug(
+                    "Auto-resolved stale brief-drift conflict {} on field {} after a direct UOB edit",
+                    issue.getId(), eventField);
+            }
+        }
     }
 
     /**

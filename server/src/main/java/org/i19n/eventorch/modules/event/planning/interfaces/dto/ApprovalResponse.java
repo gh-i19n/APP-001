@@ -28,4 +28,16 @@ public record ApprovalResponse(
     String snapshotJson,
     Instant createdAt,
     Instant updatedAt
-) {}
+) {
+    public static ApprovalResponse from(
+        org.i19n.eventorch.modules.event.planning.domain.planning.Approval a
+    ) {
+        return new ApprovalResponse(
+            a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
+            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(),
+            a.getRecipientContactId(), a.getRecipientName(), a.getRecipientEmail(),
+            a.getDueDate(), a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
+            a.getDecision(), a.getDecisionComment(), a.getSnapshotJson(),
+            a.getCreatedAt(), a.getUpdatedAt());
+    }
+}

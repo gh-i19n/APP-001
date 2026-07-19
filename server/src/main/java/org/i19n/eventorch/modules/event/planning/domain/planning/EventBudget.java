@@ -32,6 +32,20 @@ public class EventBudget extends BaseEntity {
     @Column(name = "total_amount", precision = 20, scale = 2)
     private BigDecimal totalAmount;
 
+    /** Reserve on top of the line subtotal; drawn down by CONTINGENCY budget changes. */
+    @Column(name = "contingency_amount", precision = 20, scale = 2)
+    private BigDecimal contingencyAmount;
+
+    /**
+     * Provenance of contingency merged in by the estimate bridge (see
+     * BudgetEstimateBridgeService) — the same idempotency idiom as
+     * {@link BudgetLine#getSourceEstimateRef()}, but for the reserve field
+     * rather than a line, since an estimate's "Contingency" line is merged
+     * into this field instead of becoming an ordinary budget line.
+     */
+    @Column(name = "contingency_source_estimate_ref", length = 255)
+    private String contingencySourceEstimateRef;
+
     @Column(nullable = false, length = 10)
     private String currency = "GBP";
 
@@ -41,4 +55,10 @@ public class EventBudget extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    @Column(name = "latest_version_number", nullable = false)
+    private int latestVersionNumber = 0;
+
+    @Column(name = "latest_approved_version_id")
+    private UUID latestApprovedVersionId;
 }

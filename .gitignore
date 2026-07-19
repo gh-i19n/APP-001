@@ -53,6 +53,13 @@ docker-compose.override.yml
 coverage/
 .husky/_
 
+# TypeScript build cache
+*.tsbuildinfo
+
+# Runtime data
+data/
+var/
+
 # Misc
 *.swp
 *.swo

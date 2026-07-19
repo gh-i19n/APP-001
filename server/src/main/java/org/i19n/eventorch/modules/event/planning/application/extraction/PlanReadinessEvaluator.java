@@ -231,15 +231,18 @@ public class PlanReadinessEvaluator {
                     List.of()
                 ),
                 check(
+                    // Machine code unchanged (referenced by clients); only the
+                    // planner-facing wording moves from "approved" to "accepted"
+                    // so "approved" reads exclusively as the CLIENT's decision.
                     "BUDGET_ESTIMATE_APPROVED",
                     "PLAN_FOUNDATION",
-                    "Budget estimate approved",
+                    "Budget estimate accepted",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     context.budgetEstimateApproved(),
                     context.budgetEstimateApproved()
-                        ? "The budget estimate has been reviewed and approved."
-                        : "Generate and approve the budget estimate before requesting client approval.",
-                    budgetRoute(eventId),
+                        ? "You've reviewed and accepted the budget estimate."
+                        : "Generate and accept the budget estimate before requesting client approval.",
+                    conceptApprovalRoute(eventId),
                     List.of()
                 ),
                 check(

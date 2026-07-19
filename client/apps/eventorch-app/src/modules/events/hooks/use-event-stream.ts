@@ -54,6 +54,11 @@ export function useEventStream(eventId: string | undefined) {
           queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
         );
         invalidate(queryKeyRegistry.corporate.planningIssues(eventId));
+        // The stage-gate checklist (e.g. "Client approval granted") reads
+        // stage readiness separately from the dashboard snapshot — without
+        // this it stayed stale until a manual refresh even though the
+        // approval itself had already landed.
+        invalidate(["events", eventId, "stage-readiness"]);
         return;
       }
       // Event-wide change: refresh the collaboration + planning surfaces.
@@ -62,6 +67,7 @@ export function useEventStream(eventId: string | undefined) {
       invalidate(["collaboration", eventId, "work-items"]);
       invalidate(queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId));
       invalidate(queryKeyRegistry.corporate.planningIssues(eventId));
+      invalidate(["events", eventId, "stage-readiness"]);
       // Budget is a shared single source of truth edited from three places
       // (Event details, UOB, Budget page). Different surfaces can be keyed
       // by the UUID or the canonical slug, so match by shape rather than by

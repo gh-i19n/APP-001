@@ -1,7 +1,11 @@
 "use client";
 
+import { useMemo } from "react";
 import { useParams } from "next/navigation";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
+import type { BudgetLineDto } from "../../../types/budget";
+import type { LineRollup } from "../../../types/financial-control";
 import {
   useBudget,
   useUpsertBudget,
@@ -13,20 +17,42 @@ import {
   useCreateFinancialRecord,
   useFinancialControl,
 } from "../../../hooks/use-financial-control";
-import {
-  useApproveBudgetEstimate,
-  useBudgetEstimate,
-  useGenerateBudgetEstimate,
-  useUpdateBudgetEstimate,
-} from "../../../hooks/use-budget-estimate";
+import { useApprovals } from "../../../hooks/use-approvals";
 import { DesignShell } from "../../dashboards/shared/design-shell";
+import { BudgetApprovalPanel } from "./budget-approval-panel";
 import { BudgetSummaryBar } from "./budget-summary-bar";
 import { BudgetLineRow } from "./budget-line-row";
 import { AddLineForm } from "./add-line-form";
-import { BudgetEstimatePanel } from "./budget-estimate-panel";
+import { BudgetDashboardSection } from "./budget-dashboard-section";
+import { BudgetEstimateReference } from "./budget-estimate-reference";
 import { FinancialRecordForm } from "./financial-record-form";
 import { FinancialRecordTable } from "./financial-record-table";
 import { FinancialSummary } from "./financial-summary";
+import { UNCATEGORISED } from "./budget-categories";
+
+interface CategoryGroup {
+  readonly category: string;
+  readonly lines: readonly BudgetLineDto[];
+  readonly subtotal: number;
+}
+
+function groupByCategory(lines: readonly BudgetLineDto[]): CategoryGroup[] {
+  const groups = new Map<string, BudgetLineDto[]>();
+  for (const line of lines) {
+    const category = line.category?.trim() || UNCATEGORISED;
+    const bucket = groups.get(category);
+    if (bucket) {
+      bucket.push(line);
+    } else {
+      groups.set(category, [line]);
+    }
+  }
+  return [...groups.entries()].map(([category, groupLines]) => ({
+    category,
+    lines: groupLines,
+    subtotal: groupLines.reduce((sum, line) => sum + line.allocatedAmount, 0),
+  }));
+}
 
 export function BudgetView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -40,17 +66,36 @@ export function BudgetView() {
   const removeLine = useRemoveBudgetLine(eventId);
   const { data: financials } = useFinancialControl(eventId);
   const createFinancialRecord = useCreateFinancialRecord(eventId);
-  const { data: estimate, isLoading: isEstimateLoading } =
-    useBudgetEstimate(eventId);
-  const generateEstimate = useGenerateBudgetEstimate(eventId);
-  const updateEstimate = useUpdateBudgetEstimate(eventId);
-  const approveEstimate = useApproveBudgetEstimate(eventId);
+  const { data: approvals = [] } = useApprovals(eventId);
+
+  const pendingBudgetApproval =
+    approvals.find(
+      (approval) =>
+        approval.subjectType === "BUDGET" && approval.status === "SENT",
+    ) ?? null;
+  const locked = budget?.status === "LOCKED";
+  // Mirrors the server-side guard: a locked or out-for-approval budget
+  // rejects structural edits, so don't offer them.
+  const readOnly = locked || pendingBudgetApproval !== null;
 
   const isPending =
     upsert.isPending ||
     addLine.isPending ||
     updateLine.isPending ||
     removeLine.isPending;
+
+  const rollupsByLine = useMemo(() => {
+    const map = new Map<string, LineRollup>();
+    for (const rollup of financials?.lineRollups ?? []) {
+      map.set(rollup.budgetLineId, rollup);
+    }
+    return map;
+  }, [financials?.lineRollups]);
+
+  const categoryGroups = useMemo(
+    () => groupByCategory(budget?.lines ?? []),
+    [budget?.lines],
+  );
 
   return (
     <DesignShell active="budget">
@@ -79,6 +124,7 @@ export function BudgetView() {
             <BudgetSummaryBar
               budget={budget}
               isSaving={upsert.isPending}
+              readOnly={readOnly}
               onUpdateTotal={(totalAmount) =>
                 upsert.mutate({
                   totalAmount,
@@ -86,55 +132,82 @@ export function BudgetView() {
                   status: budget.status,
                 })
               }
+              onUpdateContingency={(contingencyAmount) =>
+                upsert.mutate({
+                  currency: budget.currency,
+                  status: budget.status,
+                  contingencyAmount,
+                })
+              }
             />
 
-            <div className="space-y-1.5">
+            {eventId ? (
+              <BudgetEstimateReference
+                currency={budget.currency}
+                eventId={eventId}
+                readOnly={readOnly}
+              />
+            ) : null}
+
+            <div className="space-y-4">
               {budget.lines.length === 0 ? (
                 <p className="py-4 text-center text-sm text-ink-5">
                   No budget lines yet. Add one below.
                 </p>
               ) : (
-                budget.lines.map((line) => (
-                  <BudgetLineRow
-                    key={line.id}
-                    currency={budget.currency}
-                    isPending={isPending}
-                    line={line}
-                    onRemove={(lineId) => removeLine.mutate(lineId)}
-                    onUpdate={(lineId, payload) =>
-                      updateLine.mutate({ lineId, payload })
-                    }
-                  />
+                categoryGroups.map((group) => (
+                  <div key={group.category}>
+                    <div className="mb-1.5 flex items-baseline justify-between px-1">
+                      <span className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+                        {group.category}
+                      </span>
+                      <span className="text-xs font-medium tabular-nums text-ink-4">
+                        {formatCurrency(group.subtotal, budget.currency)}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {group.lines.map((line) => (
+                        <BudgetLineRow
+                          key={line.id}
+                          currency={budget.currency}
+                          isPending={isPending || readOnly}
+                          line={line}
+                          rollup={rollupsByLine.get(line.id) ?? null}
+                          onRemove={(lineId) => removeLine.mutate(lineId)}
+                          onUpdate={(lineId, payload) =>
+                            updateLine.mutateAsync({ lineId, payload })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
                 ))
               )}
 
-              <div className="pt-1">
-                <AddLineForm
-                  isPending={addLine.isPending}
-                  onAdd={(payload) => addLine.mutate(payload)}
-                />
-              </div>
+              {!readOnly ? (
+                <div className="pt-1">
+                  <AddLineForm
+                    isPending={addLine.isPending}
+                    onAdd={(payload) => addLine.mutateAsync(payload)}
+                  />
+                </div>
+              ) : null}
             </div>
 
-            <BudgetEstimatePanel
-              estimate={estimate ?? null}
-              currency={budget.currency}
-              isLoading={isEstimateLoading}
-              isGenerating={generateEstimate.isPending}
-              isSaving={updateEstimate.isPending}
-              isApproving={approveEstimate.isPending}
-              onGenerate={() => generateEstimate.mutate(undefined)}
-              onSaveLines={(lines) =>
-                updateEstimate.mutate({
-                  lines,
-                  assumptions: estimate?.draft.assumptions ?? [],
-                  factorsConsidered: estimate?.draft.factorsConsidered ?? [],
-                  overallConfidence: estimate?.draft.overallConfidence ?? null,
-                  currency: estimate?.draft.currency ?? budget.currency,
-                })
-              }
-              onApprove={() => approveEstimate.mutate(undefined)}
-            />
+            {eventId ? (
+              <BudgetApprovalPanel
+                budget={budget}
+                // URL identifier (not budget.eventId): keeps the panel's query
+                // keys aligned with the page's own approvals/budget queries,
+                // which are keyed by the same slug-or-UUID.
+                eventId={eventId}
+                pendingApproval={pendingBudgetApproval}
+              />
+            ) : null}
+
+            {financials ? (
+              <BudgetDashboardSection financials={financials} />
+            ) : null}
 
             {financials ? (
               <div className="mt-8 space-y-4">

@@ -104,6 +104,102 @@ class EventCollaborationServiceTest {
     }
 
     @Test
+    void aLongContradictionQuestionIsTruncatedForTheWorkItemTitleNotDropped() {
+        // A conflict over a long free-text field (e.g. description) embeds
+        // the full value twice in the generated question — comfortably over
+        // WorkItem.title's 500-char column limit. Regression guard for the
+        // "value too long for type character varying(500)" failure that
+        // rolled back the whole resolveIssue transaction.
+        UUID organizationId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID issueId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(organizationId);
+
+        String longValue = "Introduce a fictional new enterprise AI platform and partner "
+            + "ecosystem for CIOs, AI leaders, developers, customers, and media, translating "
+            + "complex technology into credible business outcomes, generating demand and "
+            + "equipping partners and technical audiences with clear adoption pathways.";
+        String longQuestion = "The uploaded brief says description is \"" + longValue
+            + "\", but the current Understanding of the Brief currently says \"To " + longValue
+            + "\". Which value should the plan use?";
+        assertThat(longQuestion.length()).isGreaterThan(500);
+
+        PlanningIssue issue = new PlanningIssue();
+        issue.setId(issueId);
+        issue.setEventId(eventId);
+        issue.setQuestion(longQuestion);
+        issue.setReason("Detected during brief analysis.");
+        issue.setSeverity(PlanningIssue.PlanningIssueSeverity.MEDIUM);
+        issue.setStatus(PlanningIssue.PlanningIssueStatus.OPEN);
+
+        when(conversationPort.findByOrganizationIdAndContextTypeAndContextId(
+            organizationId, EventCollaborationService.PLANNING_ISSUE, issueId
+        )).thenReturn(Optional.empty());
+        when(conversationPort.saveConversation(any())).thenAnswer(invocation -> {
+            Conversation conversation = invocation.getArgument(0);
+            conversation.setId(UUID.randomUUID());
+            return conversation;
+        });
+        when(workItemPort.findByOrganizationIdAndContextTypeAndContextId(
+            organizationId, EventCollaborationService.PLANNING_ISSUE, issueId
+        )).thenReturn(Optional.empty());
+
+        service.synchronizePlanningIssue(
+            issue, event, actorId, "CLARIFICATION_RESOLVED", "Clarification resolved");
+
+        ArgumentCaptor<WorkItem> workItemCaptor = ArgumentCaptor.forClass(WorkItem.class);
+        verify(workItemPort).saveWorkItem(workItemCaptor.capture());
+        String title = workItemCaptor.getValue().getTitle();
+        assertThat(title).hasSizeLessThanOrEqualTo(500);
+        assertThat(title).endsWith("…");
+        assertThat(longQuestion).startsWith(title.substring(0, title.length() - 1));
+    }
+
+    @Test
+    void aShortQuestionIsStoredAsTheWorkItemTitleUnchanged() {
+        UUID organizationId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID issueId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(organizationId);
+
+        PlanningIssue issue = new PlanningIssue();
+        issue.setId(issueId);
+        issue.setEventId(eventId);
+        issue.setQuestion("What is the final guest count?");
+        issue.setReason("Capacity depends on this answer.");
+        issue.setSeverity(PlanningIssue.PlanningIssueSeverity.MEDIUM);
+        issue.setStatus(PlanningIssue.PlanningIssueStatus.OPEN);
+
+        when(conversationPort.findByOrganizationIdAndContextTypeAndContextId(
+            organizationId, EventCollaborationService.PLANNING_ISSUE, issueId
+        )).thenReturn(Optional.empty());
+        when(conversationPort.saveConversation(any())).thenAnswer(invocation -> {
+            Conversation conversation = invocation.getArgument(0);
+            conversation.setId(UUID.randomUUID());
+            return conversation;
+        });
+        when(workItemPort.findByOrganizationIdAndContextTypeAndContextId(
+            organizationId, EventCollaborationService.PLANNING_ISSUE, issueId
+        )).thenReturn(Optional.empty());
+
+        service.synchronizePlanningIssue(
+            issue, event, actorId, "CLARIFICATION_ASSIGNED", "Clarification assigned");
+
+        ArgumentCaptor<WorkItem> workItemCaptor = ArgumentCaptor.forClass(WorkItem.class);
+        verify(workItemPort).saveWorkItem(workItemCaptor.capture());
+        assertThat(workItemCaptor.getValue().getTitle())
+            .isEqualTo("What is the final guest count?");
+    }
+
+    @Test
     void addsTrimmedCommentToTheContextConversation() {
         UUID organizationId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();

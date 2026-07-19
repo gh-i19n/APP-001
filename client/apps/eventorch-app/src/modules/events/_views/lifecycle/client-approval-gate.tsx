@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useAuthStore } from "@/modules/auth";
+import { useSession } from "@/lib/session";
 import {
   useApprovals,
   useConceptApprovalSummary,
@@ -63,7 +63,12 @@ export function ClientApprovalGate({
   subjectType,
   requestTitle,
 }: ClientApprovalGateProperties) {
-  const user = useAuthStore((state) => state.user);
+  // useAuthStore only holds the just-logged-in-this-tab identity (never
+  // rehydrated on page load/refresh) — useSession() is the source that's
+  // reliably populated for an already-authenticated visit, which is the
+  // normal case here.
+  const { data: session } = useSession();
+  const user = session?.user;
   const approvalsQuery = useApprovals(eventId);
   const contactsQuery = useEventClientContacts(eventId);
   const createApproval = useCreateApprovalMutation(eventId);
@@ -146,19 +151,9 @@ export function ClientApprovalGate({
               size={15}
             />
             <p className="m-0 text-xs text-ink-4">
-              {budgetEstimateApproved ? (
-                "Budget estimate approved."
-              ) : (
-                <>
-                  Approve the budget estimate before requesting client approval.{" "}
-                  <Link
-                    className="font-medium text-accent hover:underline"
-                    href={`/events/${eventId}/budget`}
-                  >
-                    Go to Budget
-                  </Link>
-                </>
-              )}
+              {budgetEstimateApproved
+                ? "Budget estimate accepted."
+                : "Accept the budget estimate above before requesting client approval."}
             </p>
           </div>
         ) : null}

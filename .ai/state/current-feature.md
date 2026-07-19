@@ -1,5 +1,371 @@
 # Current Feature Context
 
+## 2026-07-19 — Contingency estimate line still imported as a spendable line
+The V105 contingency-merge (estimate "Contingency" line → dedicated
+`contingencyAmount` field, not a spendable BudgetLine) matched the label
+*exactly* (`normalize(label).equals("contingency")`). But the AI names it
+"Contingency reserve" (leading word + descriptor: also "Contingency (10%)",
+"Contingency at 10% of direct costs"), so it fell through and imported as an
+ordinary line under Risk & Compliance while the Contingency summary field
+stayed "—". Fixed: new `isContingencyLabel(label)` helper matches on the
+normalized label's leading word (`startsWith("contingency")`) — a real cost
+line is virtually never named starting with "contingency". New test
+`aContingencyReserveLineIsRecognisedByItsLeadingWordNotAnExactMatch`; bridge
+suite green.
+NOTE for the existing Access Bank event: its "Contingency reserve" line was
+imported BEFORE this fix, so it's already a plain BudgetLine (NGN 30,800,000)
+and the field is empty. Re-import won't fix it (dedup skips the existing line,
+and would double-count if it now also merged) — the planner must delete that
+stray line first, then re-import (or set contingency manually). Fresh imports
+are correct.
+
+## 2026-07-19 — Gate estimate→budget import on client concept approval
+Product correctness: the "Import as budget lines" action on the Budget page
+was reachable whenever the planner had *accepted* the estimate
+(`hasApprovedVersion`), regardless of whether the client had approved (or had
+outright REJECTED) the concept. Importing a rejected concept's estimate into
+the operational budget is wrong — building the budget from the estimate is a
+Coordination act that must wait for the Concept gate (client concept approval)
+to pass. Fixed at both layers:
+- **Backend (real gate):** `BudgetEstimateBridgeService.seedLinesFromApprovedEstimate`
+  now requires an `EVENT_PLAN` approval with status APPROVED
+  (`approvalRepository.existsByEventIdAndSubjectTypeAndStatus(..., EVENT_PLAN,
+  APPROVED)`) — else throws "The client must approve the event concept before
+  its estimate can be imported…". Placed after the accepted-estimate check so
+  "accept the estimate" still takes precedence when nothing exists yet. New
+  test `rejectsImportUntilTheClientHasApprovedTheConcept`; existing bridge
+  success tests now stub concept-approved=true in setUp.
+- **Frontend (UX + reflects rejection):** `budget-estimate-reference.tsx` now
+  reads `useConceptApprovalStatus`; import button shows only when
+  `hasApprovedVersion && concept.approved && !readOnly`. Otherwise an inline
+  status replaces the button, keyed on the latest concept approval status:
+  REJECTED / CHANGES_REQUESTED → danger-toned "Concept rejected — import
+  unlocks after re-approval" (AlertTriangle); SENT → "Awaiting the client's
+  concept decision"; none → "Import unlocks after the client approves the
+  concept" (Clock). "View in Concept" link always present so the planner can
+  act. This is what surfaces the rejection on the Budget page.
+Backend Budget+Approval suites green; frontend tsc + eslint clean.
+
+## 2026-07-19 — Labeling fix: "Budget estimate approved" reads like a client approval
+Reported as a "very wrong outcome": client REJECTED the concept, yet the
+"Budget estimate approved" checklist item was ticked green. NOT a data bug —
+verified the two checkboxes read genuinely independent sources:
+- "Client approval granted" ← latest EVENT_PLAN `Approval.status == APPROVED`
+  (correctly false → unticked after the rejection).
+- "Budget estimate approved" ← `budgetEstimateService.hasApprovedEstimateForPlan`
+  = the PLANNER's internal acceptance of the AI estimate
+  (`BudgetEstimateStatus.APPROVED`), the prerequisite that lets the concept be
+  sent at all. Genuinely still true after a client rejection (planner accepted
+  it; client rejected the whole concept — two different approvals).
+Root problem = wording: the estimate panel already uses the planner's verb
+("Accept estimate" / "Accepted · vN" / "Accept it to include it…"), but the
+readiness checklist + a couple prerequisite messages said "approved", which
+collides with the CLIENT's "approval" and misreads as a client decision.
+Fix = reserve "approve/approved" for the client's concept decision; the
+planner "accepts" the estimate everywhere:
+- `PlanReadinessEvaluator` BUDGET_ESTIMATE_APPROVED item: title
+  "Budget estimate approved" → "Budget estimate accepted"; both detail strings
+  reworded to "accept". Machine code `BUDGET_ESTIMATE_APPROVED` left unchanged
+  (clients reference it).
+- `client-approval-gate.tsx` satisfied note "Budget estimate approved." →
+  "Budget estimate accepted." (unsatisfied branch already said "Accept …").
+- Error messages in `ApprovalService.send` and `BudgetEstimateBridgeService`
+  "Approve the budget estimate…" → "Accept the budget estimate…" (+ the one
+  `BudgetEstimateBridgeServiceTest` assertion updated).
+Internal identifiers (`useApproveBudgetEstimate`, `onApprove`, `isApproved`,
+enum `APPROVED`) intentionally unchanged — not user-facing. Backend compile +
+affected tests green; frontend tsc + eslint clean.
+
+## 2026-07-18 — Bug fix: stage-gate checklist stale until refresh after client approval
+Root cause: the client's approval decision (on the external portal) publishes
+`RealtimeSignal.review(eventId)` (`ApprovalService.recordDecisionForRecipient`),
+which the frontend SSE handler (`use-event-stream.ts`, `topic === "review"`)
+already handled by invalidating brief-understanding/big-idea/approvals/
+dashboard-snapshot/planning-issues caches — but the stage-gate checklist
+("Client approval granted" checkbox on `StageGateView`) reads a completely
+separate query, `useStageReadiness` → `queryKeyRegistry.events.stageReadiness`
+(`["events", eventId, "stage-readiness", stage]`), which was never in that
+invalidation list. So the approval itself landed instantly but the checkbox
+stayed stale until a manual page refresh re-fetched everything from scratch.
+Fixed: added `invalidate(["events", eventId, "stage-readiness"])` to both the
+`review` branch and the generic event-wide fallback branch in
+`use-event-stream.ts` (TanStack's default prefix match covers every stage for
+the event in one call). Confirmed `eventId` is consistently the same raw URL
+param on both sides (`DesignShell`'s `useEventorchDesignData()` and
+`ConceptApprovalView`/`StageGateView` both read `useParams().eventId` on the
+same page render — no UUID-vs-slug cross-surface mismatch risk here, unlike
+the budget page). `tsc --noEmit` + eslint clean.
+
+## 2026-07-18 — Bug fix: "Send request" silently does nothing (governance / concept approval)
+Root cause: two components read the requesting user's id from
+`useAuthStore()` (`modules/auth/stores/auth-store.ts`), a plain in-memory
+Zustand store `setUser` is only called from the login/register mutation
+success handlers (`use-auth-service.ts`) — it is **never rehydrated on page
+load or refresh**. So on any normal already-authenticated visit (the common
+case — not the split-second right after typing a password), `user` is `null`
+here even though the visitor is fully authenticated (their real session lives
+in the `__evt_meta`/token cookie, read via `useSession()` from `@/lib/session`,
+already used correctly elsewhere e.g. `service-workspace-shell.tsx`). Both
+call sites guarded the missing user with a silent `if (!user?.id) return;` —
+no error, no console output, button just does nothing. This is exactly the
+"Send request" symptom (governance request dialog) and affects "Send for
+approval" on the Concept Approval gate identically (same bug, not yet
+reported but confirmed present).
+Fixed: both files now use `useSession()` (`data.user.id`) instead of
+`useAuthStore()`.
+- `client-contact-row.tsx` (governance request dialog → `createApproval`/
+  `sendApproval`)
+- `client-approval-gate.tsx` (concept/budget approval send flow)
+`tsc --noEmit` + eslint clean on both. `useAuthStore` itself is untouched
+(still legitimately populated/cleared by login/register/logout) — only these
+two read sites were wrong to depend on it for "am I authenticated right now."
+
+## 2026-07-18 — Open Questions name-conflict card shows identical values (ROOT CAUSE)
+The actual cause of "Uploaded brief" and "Current Understanding" showing the
+same value on a brief-drift **event-name** decision card (the earlier
+truncation + auto-resolve fixes below were real but addressed different
+symptoms). The card's "current" value = `conflictCurrentValue(overview,
+fieldPath)` reads the live dashboard `overview`. EVERY overview field that a
+decision card can conflict on is sourced from the preserved downstream
+`event` (startDate, corporateClient, planningBudget, description, …) — EXCEPT
+`overview.eventName`, which uniquely came from `plan.getEventName()`
+(`PlanningDashboardSnapshotService` line ~124). Brief ingestion overwrites
+`plan.eventName` to the newest brief value on every upload
+(`BriefIngestionService` ~L162-167), while `event.getName()` is deliberately
+held at the prior value on re-ingest (RECONCILE raises the conflict instead of
+overwriting). So for a name conflict the "current" column showed the
+un-adopted new brief value = the uploaded-brief value → both sides identical,
+and neither button could change anything. Description/corporateClient
+conflicts compared fine precisely because they were already event-sourced.
+Fix (one line + comment): `overview.eventName` now sources
+`event != null ? event.getName() : plan.getEventName()` — every overview
+conflict field is now uniformly event-sourced, matching the question text's
+`existing` value (also event-sourced) and the concept-approval snapshot (which
+already used `event.getName()`). No migration; fixes existing rows too. Full
+backend suite green. Header/title surfaces that read `overview.eventName` now
+show the in-effect event name during a pending name conflict (correct — the
+new name isn't adopted until the planner resolves the conflict).
+
+## 2026-07-18 — Open Questions decision-card bugs (brief-drift conflicts)
+User-reported, reproduced from a real case (NVIDIA event, "2027" vs "2028"
+event-name conflict + a long `description` conflict):
+
+1. **"value too long" in terminal / resolution silently rolls back.**
+   `EventCollaborationService.synchronizePlanningIssue()` wrote
+   `workItem.setTitle(issue.getQuestion())` into `WorkItem.title`
+   (`@Column(length = 500)`), but `PlanningIssue.question` is `TEXT`
+   (unlimited). A conflict over a long free-text field (e.g. `description`)
+   embeds the full value **twice** in the auto-generated sentence
+   ("brief says X, but current UOB says Y") — easily >500 chars — so the
+   `workItemPort.saveWorkItem()` insert threw a Postgres length violation
+   *inside* `PlanningIssueResolutionService.resolveIssue()`'s single
+   `@Transactional` method, rolling back the whole resolution (issue status,
+   `eventRepository.saveEvent()`, everything) even though earlier steps in
+   the method appeared to run. Fixed: `synchronizePlanningIssue` now
+   truncates the title defensively (`truncate(question, 500)`, private
+   static helper) — the full question stays intact on `PlanningIssue` and in
+   the UOB contradiction JSON; only the short work-item display label is
+   capped.
+2. **"Uploaded brief" and "Current understanding" show the same value; either
+   choice does nothing.** `ResolutionItemCard`'s decision-card
+   `fieldCurrentValue` is computed **live** from the event's current field
+   (`conflictCurrentValue()` reading `snapshotQuery.data.overview`), not a
+   frozen snapshot from when the conflict was created. Root cause: a planner
+   can edit a UOB section directly (e.g. the Executive Summary's event name)
+   — `ApplyBriefUnderstandingEditService.projectEditedSectionOntoEvent()`
+   authoritatively overwrites the mapped event field via
+   `EventProjectionService.apply(..., AUTHORITATIVE)` with **zero awareness**
+   of any already-open brief-drift `PlanningIssue` on that same field. So a
+   direct edit can silently settle the same disagreement a stale decision
+   card is still asking about — the live `fieldCurrentValue` then matches
+   `proposedValue` (both now the post-edit value), both buttons show the same
+   thing, and neither can restore what the card used to be asking. Fixed:
+   `projectEditedSectionOntoEvent` now looks up any OPEN/REOPENED/ESCALATED
+   `AI_INFERRED` + `CONFLICTING_INFORMATION` `PlanningIssue` on each field it
+   just overwrote (new port method
+   `PlanningIssuePort.findByEventIdAndSourceAndResolutionItemTypeAndFieldPathAndStatusIn`,
+   `EventProjectionService.normalizeFieldPath` made public for the aiPath→
+   eventField lookup) and auto-resolves it through the existing
+   `PlanningIssueResolutionService.resolveIssue(...)` (reused, not
+   duplicated — so it also purges the matching UOB contradiction JSON entry
+   via the existing `applyResolvedClarifications` path).
+
+Tests: 2 new in `EventCollaborationServiceTest` (long-question truncation
+regression + short-question passthrough), 2 new in
+`ApplyBriefUnderstandingEditServiceTest` (auto-resolve on matching stale
+conflict + no-op when none exists). Full backend suite green
+(`./gradlew test`).
+
+## 2026-07-18 — UOB: resolve intra-document contradictions + acknowledge assumptions
+Root cause (investigated via subagent, then fixed): "contradiction" in the UOB
+is actually two mechanisms sharing one array/label —
+(a) brief-drift (re-uploaded brief vs. confirmed UOB), backed by a real
+`PlanningIssue` and resolved through Open Questions, marked by `field2`
+starting with `"brief."` (`BriefUnderstandingService.BRIEF_DRIFT_PREFIX`);
+(b) intra-document (the AI's own draft contradicting itself), which had **no
+backing PlanningIssue and no resolution mechanism at all** —
+`SystemRulePlanningIssueService` only ever synced `clarificationQuestions()`,
+never `contradictions()`. The UOB's "resolved in Open Questions" link was
+shown unconditionally for both kinds, so kind-(b) items were a dead end:
+nothing to click in Open Questions, and the contradiction persisted forever
+in `draftJson` since there was never anything to resolve.
+Separately, assumptions (`needsReview` flag) had zero acknowledge/dismiss
+action anywhere — the "N to review" counter could never reach zero by planner
+action. (DeepSeek-only assumption flagging is not a bug — prompts/parsing are
+provider-agnostic; it's a weakly-specified prompt field that DeepSeek's model
+happens to volunteer more than Claude/GPT do under the same instructions —
+prompt-engineering fix, not implemented, out of scope for this pass.)
+
+Fixed:
+- `BriefUnderstandingService.dismissContradiction(planId, ContradictionItem)`
+  — removes an intra-document entry matched by full field equality (not
+  index, since the planner-facing list is filtered/reordered relative to raw
+  storage); rejects (400) any entry whose `field2` starts with `"brief."` so
+  brief-drift stays exclusively an Open-Questions flow.
+  `acknowledgeAssumption(planId, AssumptionItem)` — clears `needsReview`
+  in place, keeps the assumption (it's still valid documented context).
+  New endpoints: `POST /plans/{planId}/understanding/draft/contradictions/dismiss`,
+  `POST /plans/{planId}/understanding/draft/assumptions/acknowledge`.
+- Frontend: `ContradictionList` (`conflict-decision-cards.tsx`) now shows a
+  "Resolved" button per intra-document entry only (brief-drift entries keep
+  no button — the "resolved in Open Questions" link below the list now only
+  renders when a brief-drift entry actually remains). New
+  `AssumptionList`/`assumption-review-list.tsx` renders each assumption with
+  an "Acknowledge" action when `needsReview`, else a "Reviewed" badge; wired
+  into `brief-understanding-document.tsx`'s `assumptions` section (previously
+  fell through to the generic read-only `UnderstandingFieldList`). New
+  `isBriefDriftContradiction()` helper in `brief-understanding-contradiction.ts`
+  is the single discriminator shared by both the badge-link condition and
+  `ContradictionList`'s per-item button.
+- 5 new backend tests (`BriefUnderstandingServiceTest`), 3 new frontend tests
+  (`brief-understanding-contradiction.test.ts`).
+
+## 2026-07-18 — Coordination budget/financial engine (cost-only), Phases 1–3
+
+**Status**: Complete. Backend tests green (`./gradlew test --tests '*Budget*'
+--tests '*FinancialControl*' --tests '*Approval*'`), frontend `tsc` + eslint
+clean. Not yet verified against the live dev server (8080) — backend restart
+required (new migrations V103, V104).
+
+Plan: `/home/i19n/.claude/plans/i-belive-the-concept-greedy-honey.md`.
+Connects existing dormant machinery rather than rebuilding; all financial
+math stays in `FinancialControlService` (ADR-014 discipline).
+
+### Phase 1 — categories, per-line rollups, service↔line linking, dashboard
+- `FinancialControlService`: new `LineRollup`/`CategoryRollup` on
+  `FinancialSnapshot` (per-line committed/invoiced/paid/outstanding/variance/
+  utilisation; category grouping with "Uncategorised" bucket).
+  **Behavior change**: `resolveOrCreateLine` now creates auto-lines with
+  `allocatedAmount = 0` (was: full proposal amount) so unbudgeted commitments
+  surface as variance + readiness gaps instead of silently inflating
+  allocation. `PlanReadinessEvaluator`'s "critical services are budgeted"
+  check now correctly flags them.
+- New `application/BudgetCategoryDefaults.java` — canonical capability→
+  category display map (mirrored in frontend
+  `budget-builder/budget-categories.ts`; bridge + suggestions share spelling).
+- Frontend: budget lines grouped by category with subtotals; add/edit line
+  exposes category (datalist suggestions) + capability; per-line financial
+  strip; new `budget-dashboard-section.tsx` (utilization + per-category
+  over/under, `Progress` primitive only — no charts); previously-unused
+  link/unlink service↔budget-line endpoints surfaced via
+  `ServiceBudgetLinkPanel` in the service workspace (planner mode).
+
+### Phase 2 — contingency + estimate→budget bridge (V103)
+- `V103__budget_contingency_and_estimate_bridge.sql`:
+  `event_budgets.contingency_amount`, `financial_records.funding_source`
+  (default 'BUDGET'), `budget_lines.source_estimate_ref`.
+- Contingency: `FinancialSnapshot` gains contingencyAmount/Used/Remaining;
+  CONTINGENCY draws only on BUDGET_CHANGE, validated at the APPROVED
+  transition (positive + ≤ remaining). Summary bar shows Subtotal /
+  Contingency (editable) / Grand total.
+- New `BudgetEstimateBridgeService` (separate from BudgetService to avoid the
+  BudgetEstimateService→BudgetService DI cycle): idempotent import of the
+  approved Concept estimate's lines into budget lines (provenance =
+  `source_estimate_ref`; skips existing refs/labels; currency-mismatch throws;
+  category derived via BudgetCategoryDefaults). Endpoint:
+  `POST /budget/lines/seed-from-estimate` → `{imported, skipped, budget}`.
+
+### Phase 3 — budget versions + BUDGET approval workflow (V104)
+- `V104__budget_versions.sql`: `budget_versions` table +
+  `event_budgets.latest_version_number/latest_approved_version_id`.
+- `BudgetVersionService`: sendForApproval (freezes `BudgetSnapshotDocument`
+  into the approval's snapshotJson via the generic ApprovalService branch),
+  captureApprovedVersion (idempotent per approval; version N+1 from the
+  approval's own snapshot; budget → LOCKED), listVersions, reopen
+  (LOCKED→ACTIVE).
+- `ApprovalService` now publishes `domain/event/ApprovalDecidedEvent` on
+  decision; new `BudgetLockOnApprovalListener` (`@TransactionalEventListener`
+  + REQUIRES_NEW) reacts to BUDGET+APPROVED.
+- Mutation guards in `BudgetService.assertMutable`: LOCKED or pending BUDGET
+  approval blocks upsert amounts/line CRUD/bridge (ApprovalRepository injected
+  directly — documented cycle-avoidance; ApprovalService precedent).
+  `syncFromEventPlanningFields` (UOB-confirm listener path) skips silently.
+  `linkService`/`unlinkService` stay allowed; approved BUDGET_CHANGE records
+  remain the sanctioned mutation path for a locked budget.
+- New `BudgetVersionController` (`/budget/versions`: GET, POST
+  /send-for-approval, POST /reopen; withdraw reuses generic approvals
+  endpoint). `ApprovalResponse.from(...)` factory added.
+- Frontend: `budget-approval-panel.tsx` (status chip, send dialog with client
+  contact picker, version history, reopen/withdraw); page edit affordances
+  disabled while locked/pending (summary bar `readOnly`, add-line + import
+  hidden). Panel keyed by the URL identifier (slug or UUID) so its query keys
+  match the page's.
+
+### Follow-up (same day) — estimate/budget clash resolution
+The AI budget estimate's home moved to its true stage per ADR-014:
+- Full `BudgetEstimatePanel` (generate/edit/accept) now renders on the
+  **Concept Approval page** (`concept-approval-view.tsx`, wired by new
+  `_views/concept/concept-budget-estimate.tsx`), directly above the
+  `ClientApprovalGate` it gates. Gate's "Go to Budget" link removed —
+  message now points at the panel above.
+- Coordination Budget page shows only a collapsed one-line projection: new
+  `budget-estimate-reference.tsx` (estimated cost vs client budget, gap
+  badge, stale hint, "Import as budget lines" action, "View in Concept"
+  link). `budget-view.tsx` no longer hosts estimate editing.
+- Terminology de-clash: estimate analysis tiles relabeled Client budget /
+  Estimated cost / **Gap vs client budget** — "variance" is now exclusively
+  the Coordination ledger's word (committed vs allocated).
+- Backend: `PlanReadinessEvaluator` BUDGET_ESTIMATE_APPROVED readiness item
+  now routes to `/concept/approval` (existing `conceptApprovalRoute` helper)
+  instead of the Budget page.
+
+### Bug fix (2026-07-18) — estimate's "Contingency" line imported as a spendable line
+Found via manual review of an imported estimate: the AI estimate reasons
+about contingency as an ordinary cost line (label "Contingency", capability
+COMMERCIAL_AND_PROCUREMENT), so the bridge was creating it as a normal
+`BudgetLine` — editable, removable, linkable, commitment-eligible — while the
+budget's dedicated `contingencyAmount` field (built in Phase 2 specifically
+to be a protected, separately-tracked reserve) stayed empty. Risk: double-
+counting if the planner later also set the real field, and no overdraw
+protection on money that was supposed to be the safety buffer.
+Fixed in `BudgetEstimateBridgeService`: estimate lines whose normalized label
+is exactly "contingency" are split out before the regular per-line loop and
+merged additively into `EventBudget.contingencyAmount` instead of becoming a
+line. New V105 migration adds `event_budgets.contingency_source_estimate_ref`
+— the same idempotency idiom as `budget_lines.source_estimate_ref`, but for
+the reserve field: re-running the import skips a contingency line whose
+combined ref matches what's already merged; a regenerated estimate (new
+scopeReference) merges again, additively, on top of the existing reserve.
+5 new tests in `BudgetEstimateBridgeServiceTest` (merge, case-insensitivity,
+additive-on-existing-reserve, idempotent re-run, new-version re-merge).
+
+### Bug fix (2026-07-18) — manual add/edit budget line silently failing
+Decision: manual "Add budget line" stays (estimate-import is the happy path;
+manual add is the professional escape hatch — post-Concept scope, client
+cost-center structures, reopen-amend cycles). Root cause found via live API
+repro against 8080: `AddLineRequest`/`UpdateLineRequest.sortOrder` was a
+primitive `int` and **Jackson 3 rejects request bodies that omit a primitive
+field** (400 "malformed") — the UI never sends sortOrder, so manual add/edit
+had always failed while the form optimistically reset, swallowing the error.
+Fixed: boxed `Integer sortOrder` end-to-end (null = append on add, keep on
+update); `AddLineForm`/`BudgetLineRow` now await the mutation, stay open and
+show the error on failure, reset only on success. Watch for the same
+primitive-field pattern in other request records.
+
+### Out of scope (deliberate)
+Revenue/profit; multi-currency FX; PO entity; invoice attachments; per-line
+payment terms; multi-step approval routing.
+
 ## 2026-07-15 — Fix: shared Dialog/Sheet backdrop never rendered
 
 **Status**: Complete.

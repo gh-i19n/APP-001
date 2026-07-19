@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventCollabora
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,8 @@ class BudgetServiceTest {
     @Mock
     private EventCollaborationService collaborationService;
     @Mock
+    private ApprovalRepository approvalRepository;
+    @Mock
     private TenantContext tenantContext;
 
     private BudgetService newService() {
@@ -44,6 +47,7 @@ class BudgetServiceTest {
             serviceRequirementPort,
             eventPort,
             collaborationService,
+            approvalRepository,
             tenantContext
         );
     }
@@ -121,7 +125,7 @@ class BudgetServiceTest {
 
         EventBudget saved = service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("20000.00"), null, null, "Updated")
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("20000.00"), null, null, "Updated", null)
         );
 
         assertThat(saved.getTotalAmount()).isEqualByComparingTo("20000.00");
@@ -149,7 +153,7 @@ class BudgetServiceTest {
 
         service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null, null)
         );
 
         ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
@@ -240,12 +244,136 @@ class BudgetServiceTest {
 
         service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null, null)
         );
 
         ArgumentCaptor<EventBudget> savedBudget = ArgumentCaptor.forClass(EventBudget.class);
         verify(budgetPort).saveBudget(savedBudget.capture());
         assertThat(savedBudget.getValue().getTotalAmount()).isEqualByComparingTo("7000000");
         assertThat(event.getPlanningBudget()).isEqualByComparingTo("7000000");
+    }
+
+    @Test
+    void upsertBudgetStoresContingencyAndRejectsNegativeValues() {
+        BudgetService service = newService();
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(orgId);
+
+        when(tenantContext.getOrganizationId()).thenReturn(orgId);
+        when(tenantContext.getUserId()).thenReturn(UUID.randomUUID());
+        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.empty());
+        when(budgetPort.saveBudget(any(EventBudget.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        EventBudget saved = service.upsertBudget(
+            eventId,
+            new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("4500"))
+        );
+        assertThat(saved.getContingencyAmount()).isEqualByComparingTo("4500");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
+            eventId,
+            new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("-1"))
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Contingency");
+    }
+
+    @Test
+    void lockedBudgetRejectsStructuralMutations() {
+        BudgetService service = newService();
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(orgId);
+
+        EventBudget locked = new EventBudget();
+        locked.setId(budgetId);
+        locked.setEventId(eventId);
+        locked.setStatus(org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus.LOCKED);
+
+        when(tenantContext.getOrganizationId()).thenReturn(orgId);
+        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(locked));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
+            eventId,
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null, null)
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("locked");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.addLine(
+            eventId,
+            new BudgetService.AddLineCommand("Venue", null, null, null, BigDecimal.ONE, 0, null)
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("locked");
+
+        verify(budgetPort, never()).saveBudget(any(EventBudget.class));
+        verify(budgetPort, never()).saveBudgetLine(any());
+    }
+
+    @Test
+    void pendingBudgetApprovalBlocksEditsUntilWithdrawn() {
+        BudgetService service = newService();
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(orgId);
+
+        EventBudget active = new EventBudget();
+        active.setId(budgetId);
+        active.setEventId(eventId);
+
+        when(tenantContext.getOrganizationId()).thenReturn(orgId);
+        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(active));
+        when(approvalRepository.existsByEventIdAndSubjectTypeAndStatus(
+            eventId,
+            org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType.BUDGET,
+            org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus.SENT))
+            .thenReturn(true);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
+            eventId,
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null, null)
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("out for approval");
+    }
+
+    @Test
+    void syncFromEventPlanningFieldsSkipsSilentlyWhenBudgetIsLocked() {
+        BudgetService service = newService();
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(orgId);
+        event.setPlanningBudget(new BigDecimal("9999"));
+
+        EventBudget locked = new EventBudget();
+        locked.setId(budgetId);
+        locked.setEventId(eventId);
+        locked.setTotalAmount(new BigDecimal("5000"));
+        locked.setStatus(org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus.LOCKED);
+
+        when(tenantContext.getOrganizationId()).thenReturn(orgId);
+        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(locked));
+
+        // Listener path: must skip without throwing and without saving.
+        service.syncFromEventPlanningFields(eventId);
+
+        verify(budgetPort, never()).saveBudget(any(EventBudget.class));
     }
 }

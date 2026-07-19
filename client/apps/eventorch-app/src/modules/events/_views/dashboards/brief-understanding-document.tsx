@@ -22,15 +22,19 @@ import type {
   CorporateEventNormalization,
 } from '../../types/corporate-planning'
 import {
+  useAcknowledgeAssumption,
   useBriefUnderstandingReviewStatus,
   useCreateBriefUnderstandingReviewLinkMutation,
+  useDismissContradiction,
 } from '../../hooks/use-corporate-plan'
 import { useConfirmUnderstandingChapterMutation } from '../../hooks/use-corporate-plan'
 import {
   contradictionSummary,
+  isBriefDriftContradiction,
   type ContradictionEntry,
 } from './brief-understanding-contradiction'
 import { ContradictionList } from './conflict-decision-cards'
+import { AssumptionList, type AssumptionEntry } from './assumption-review-list'
 import {
   ProvenanceChips,
   type ProvenanceBySection,
@@ -314,6 +318,11 @@ export function BriefUnderstandingDocument({
     planId,
     understanding.eventId,
   )
+  const dismissContradictionMutation = useDismissContradiction(planId)
+  const acknowledgeAssumptionMutation = useAcknowledgeAssumption(planId)
+  const hasRemainingBriefDriftContradiction = contradictions.some(
+    isBriefDriftContradiction,
+  )
   const contradictionsBySection = groupContradictionsBySection(contradictions)
   const reviewAssumptionCount = (
     understanding.content.assumptions ?? []
@@ -510,10 +519,22 @@ export function BriefUnderstandingDocument({
                           <>
                             <ContradictionList
                               contradictions={contradictions}
+                              dismissing={dismissContradictionMutation.isPending}
+                              onDismiss={
+                                !publicReview && planId
+                                  ? (entry) =>
+                                      dismissContradictionMutation.mutate(
+                                        entry,
+                                      )
+                                  : undefined
+                              }
                             />
-                            {!publicReview && understanding.eventId ? (
+                            {!publicReview &&
+                            understanding.eventId &&
+                            hasRemainingBriefDriftContradiction ? (
                               <p className='m-0 mt-4 text-sm text-ink-4'>
-                                Contradictions are resolved in{' '}
+                                Contradictions tied to a brief change are
+                                resolved in{' '}
                                 <Link
                                   className='inline-flex items-center gap-1 font-medium text-accent hover:underline'
                                   href={`/events/${understanding.eventId}/concept/open-questions`}
@@ -527,6 +548,25 @@ export function BriefUnderstandingDocument({
                         ) : section.key === 'audience' ? (
                           <AudienceUnderstandingView
                             audience={understanding.content.audience}
+                          />
+                        ) : section.key === 'assumptions' ? (
+                          <AssumptionList
+                            acknowledging={
+                              acknowledgeAssumptionMutation.isPending
+                            }
+                            assumptions={
+                              (understanding.content.assumptions ??
+                                []) as readonly AssumptionEntry[]
+                            }
+                            onAcknowledge={
+                              !publicReview && planId
+                                ? (entry) =>
+                                    acknowledgeAssumptionMutation.mutate({
+                                      assumption: entry.assumption,
+                                      basis: entry.basis,
+                                    })
+                                : undefined
+                            }
                           />
                         ) : (
                           <UnderstandingFieldList

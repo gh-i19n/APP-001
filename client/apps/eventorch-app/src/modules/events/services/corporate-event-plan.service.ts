@@ -181,6 +181,51 @@ export class CorporateEventPlanService {
     );
   }
 
+  /**
+   * Dismisses an intra-document contradiction (the AI's own draft
+   * disagreeing with itself). Brief-drift contradictions — field2 starting
+   * with "brief." — are rejected by the backend; those resolve through Open
+   * Questions instead.
+   */
+  async dismissContradiction(
+    planId: string,
+    contradiction: {
+      readonly field1?: string;
+      readonly value1?: unknown;
+      readonly field2?: string;
+      readonly value2?: unknown;
+      readonly resolution?: string;
+    },
+  ): Promise<BriefUnderstanding | null> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/draft/contradictions/dismiss`,
+      contradiction,
+    );
+    if (response?.data?.status === "success") {
+      return response.data.data ?? null;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to dismiss the contradiction.",
+    );
+  }
+
+  /** Marks an assumption reviewed — clears needsReview, keeps the assumption. */
+  async acknowledgeAssumption(
+    planId: string,
+    assumption: { readonly assumption: string; readonly basis: string | null },
+  ): Promise<BriefUnderstanding | null> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/draft/assumptions/acknowledge`,
+      assumption,
+    );
+    if (response?.data?.status === "success") {
+      return response.data.data ?? null;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to acknowledge the assumption.",
+    );
+  }
+
   async getBriefUnderstandingReviewStatus(
     planId: string,
   ): Promise<

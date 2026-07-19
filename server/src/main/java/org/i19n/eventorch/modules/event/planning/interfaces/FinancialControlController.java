@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.FinancialControlService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.FinancialRecordStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.FinancialRecordType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.FundingSource;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.FinancialControlResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
@@ -71,12 +72,14 @@ public class FinancialControlController {
         String reference,
         String description,
         LocalDate effectiveDate,
-        LocalDate dueDate
+        LocalDate dueDate,
+        FundingSource fundingSource
     ) {
         FinancialControlService.CreateRecordCommand toCommand() {
             return new FinancialControlService.CreateRecordCommand(
                 budgetLineId, serviceRequirementId, parentRecordId, recordType,
-                status, amount, reference, description, effectiveDate, dueDate
+                status, amount, reference, description, effectiveDate, dueDate,
+                fundingSource
             );
         }
     }

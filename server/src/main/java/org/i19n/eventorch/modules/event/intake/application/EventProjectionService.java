@@ -507,7 +507,8 @@ public class EventProjectionService {
         Map.entry("objectives.primaryObjective", "description")
     );
 
-    private String normalizeFieldPath(String aiPath) {
+    /** The canonical Event field a given AI-schema path maps onto, if any. */
+    public String normalizeFieldPath(String aiPath) {
         if (aiPath == null) return null;
         String mapped = AI_PATH_TO_EVENT_FIELD.get(aiPath);
         if (mapped != null) return mapped;

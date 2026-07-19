@@ -16,6 +16,7 @@ import type {
   CreateFinancialRecordPayload,
   FinancialRecordDto,
   FinancialRecordType,
+  FundingSource,
 } from "../../../types/financial-control";
 
 interface FinancialRecordFormProperties {
@@ -45,6 +46,7 @@ export function FinancialRecordForm({
   const [parentRecordId, setParentRecordId] = useState("");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
+  const [fundingSource, setFundingSource] = useState<FundingSource>("BUDGET");
 
   function submit() {
     const parsed = Number(amount);
@@ -56,6 +58,7 @@ export function FinancialRecordForm({
       amount: parsed,
       reference: reference.trim() || null,
       effectiveDate: new Date().toISOString().slice(0, 10),
+      fundingSource: recordType === "BUDGET_CHANGE" ? fundingSource : "BUDGET",
     });
     setAmount("");
     setReference("");
@@ -100,6 +103,25 @@ export function FinancialRecordForm({
             </SelectContent>
           </Select>
         </div>
+        {recordType === "BUDGET_CHANGE" ? (
+          <div className="space-y-1.5">
+            <Label>Funded from</Label>
+            <Select
+              value={fundingSource}
+              onValueChange={(value) =>
+                setFundingSource(value as FundingSource)
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="BUDGET">Budget</SelectItem>
+                <SelectItem value="CONTINGENCY">Contingency</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
         {recordType === "PAYMENT" ? (
           <div className="space-y-1.5">
             <Label>Invoice</Label>

@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application.port;
 
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -38,6 +39,19 @@ public interface PlanningIssuePort {
         PlanningIssue.PlanningIssueSource source,
         PlanningIssue.PlanningIssueStatus status,
         Collection<String> fieldPaths
+    );
+
+    /**
+     * Open (or reopened/escalated) AI-inferred issues of a given kind on a
+     * single field — used to auto-resolve a stale brief-drift conflict when a
+     * planner's direct UOB edit authoritatively settles the same field.
+     */
+    List<PlanningIssue> findByEventIdAndSourceAndResolutionItemTypeAndFieldPathAndStatusIn(
+        UUID eventId,
+        PlanningIssue.PlanningIssueSource source,
+        ResolutionItemType resolutionItemType,
+        String fieldPath,
+        Collection<PlanningIssue.PlanningIssueStatus> statuses
     );
 
     List<PlanningIssue> findByAssignedToIsNotNullAndStatusAndDueDateBetween(
