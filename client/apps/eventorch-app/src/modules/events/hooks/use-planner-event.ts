@@ -173,6 +173,38 @@ export function useCompleteStageMutation() {
   );
 }
 
+export function useConceptReopenImpact(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.conceptReopenImpact(eventId ?? "none"),
+    (service) => service.getConceptReopenImpact(eventId!),
+    { enabled: Boolean(eventId), staleTime: 0 },
+  );
+}
+
+export function useReopenConceptMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly eventId: string; readonly reason: string }) =>
+      service.reopenConcept(input.eventId, input.reason),
+    {
+      // Unlocking the concept changes the snapshot's conceptLocked flag, the
+      // concept readiness check, and re-enables UOB editing — refresh the
+      // surfaces that read them.
+      invalidateQueries: () =>
+        [
+          queryKeyRegistry.events.all,
+          queryKeyRegistry.corporate.all,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          eventId
+            ? queryKeyRegistry.events.stageReadiness(eventId, "CONCEPT")
+            : null,
+          eventId ? queryKeyRegistry.planning.approvals(eventId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useActivatePhaseMutation() {
   return useServiceMutation(
     (service, payload: ActivatePhasePayload) => service.activatePhase(payload),

@@ -5,6 +5,7 @@ import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { ApprovalService } from "../services/approval.service";
 import type {
+  AddRecipientPayload,
   CreateApprovalPayload,
   SendApprovalPayload,
 } from "../types/approval";
@@ -80,6 +81,32 @@ export function useSendApprovalMutation(eventId?: string) {
         readonly payload?: SendApprovalPayload;
       },
     ) => service.send(eventId!, input.approvalId, input.payload),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.approvals(eventId)] : [],
+    },
+  );
+}
+
+export function useAddRecipientMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly approvalId: string; readonly payload: AddRecipientPayload },
+    ) => service.addRecipient(eventId!, input.approvalId, input.payload),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.approvals(eventId)] : [],
+    },
+  );
+}
+
+export function useRemoveRecipientMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly approvalId: string; readonly recipientId: string },
+    ) => service.removeRecipient(eventId!, input.approvalId, input.recipientId),
     {
       invalidateQueries: () =>
         eventId ? [queryKeyRegistry.planning.approvals(eventId)] : [],

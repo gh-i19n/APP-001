@@ -75,6 +75,18 @@ public class ApplyBriefUnderstandingEditService {
         String sectionKey,
         Map<String, JsonNode> fields
     ) {
+        // The concept is a controlled baseline once the client approves it —
+        // editing it in place would silently change what they signed off on.
+        // A planner must explicitly reopen the concept for amendment first.
+        understandingRepository.findByPlanId(planId)
+            .map(BriefUnderstanding::getEventId)
+            .flatMap(eventRepository::findById)
+            .filter(Event::isConceptLocked)
+            .ifPresent(event -> {
+                throw new IllegalStateException(
+                    "The concept is client-approved and locked. Reopen it for amendment to make changes.");
+            });
+
         briefUnderstandingService.patchDraftSection(planId, sectionKey, fields);
 
         if ("audience".equals(sectionKey)) {

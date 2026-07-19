@@ -48,7 +48,10 @@ public class ClientPortalService {
         String decisionComment,
         String snapshotJson,
         boolean expired,
-        org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType subjectType
+        org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType subjectType,
+        String yourDecision,
+        java.time.Instant yourDecidedAt,
+        String yourComment
     ) {}
 
     public record ClientPortalView(
@@ -87,7 +90,7 @@ public class ClientPortalService {
         List<ClientPortalApproval> approvals = approvalService
             .listByRecipientContact(access.getClientContactId())
             .stream()
-            .map(this::toPortalApproval)
+            .map(approval -> toPortalApproval(approval, access.getClientContactId()))
             .toList();
         List<ClientPortalReviewTask> reviews = reviewTasksFor(access);
         return new ClientPortalView(
@@ -140,7 +143,10 @@ public class ClientPortalService {
         );
     }
 
-    private ClientPortalApproval toPortalApproval(Approval approval) {
+    private ClientPortalApproval toPortalApproval(Approval approval, UUID contactId) {
+        var yours = approvalService.recipientsOf(approval.getId()).stream()
+            .filter(r -> r.getContactId().equals(contactId))
+            .findFirst();
         return new ClientPortalApproval(
             approval.getId(),
             approval.getTitle(),
@@ -155,7 +161,10 @@ public class ClientPortalService {
             approval.getDecisionComment(),
             approval.getSnapshotJson(),
             approval.isExpired(),
-            approval.getSubjectType()
+            approval.getSubjectType(),
+            yours.map(r -> r.getDecision()).orElse(null),
+            yours.map(r -> r.getDecidedAt()).orElse(null),
+            yours.map(r -> r.getDecisionComment()).orElse(null)
         );
     }
 

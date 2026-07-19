@@ -21,12 +21,14 @@ import {
   useFieldMetadata,
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
+import { useReopenConceptMutation } from "../../hooks/use-planner-event";
 import {
   BriefUnderstandingDocument,
   BriefUnderstandingReviewPanel,
 } from "../dashboards/brief-understanding-document";
 import { buildProvenanceBySection } from "../dashboards/brief-understanding-provenance";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { ReopenConceptDialog } from "./reopen-concept-dialog";
 
 /**
  * The Brief Understanding as its own Concept section: the living document
@@ -44,6 +46,9 @@ export function UnderstandingView() {
   const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data);
   const [exportError, setExportError] = useState<string | null>(null);
   const hasUnderstanding = Boolean(understandingQuery.data);
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
+  const reopenConcept = useReopenConceptMutation(eventId);
+  const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
 
   async function handleExport(format: "pdf" | "docx") {
     setExportError(null);
@@ -107,6 +112,51 @@ export function UnderstandingView() {
         </div>
         {exportError ? (
           <p className="mb-4 text-sm text-danger">{exportError}</p>
+        ) : null}
+        {conceptLocked && hasUnderstanding ? (
+          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-rule bg-paper-2 px-4 py-3">
+            <Icon className="shrink-0 text-ink-4" name="FileCheck" size={15} />
+            <p className="m-0 flex-1 text-sm text-ink-3">
+              <span className="font-medium text-ink">
+                Concept approved &amp; locked.
+              </span>{" "}
+              This is the baseline the client signed off on — it can&rsquo;t be
+              edited in place. Reopen it for amendment to make changes; the
+              client must re-approve before you can complete Concept.
+            </p>
+            {eventId ? (
+              <Button
+                onClick={() => setReopenDialogOpen(true)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Reopen for amendment
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {eventId ? (
+          <ReopenConceptDialog
+            eventId={eventId}
+            onConfirm={(reason) =>
+              reopenConcept.mutate(
+                { eventId, reason },
+                { onSuccess: () => setReopenDialogOpen(false) },
+              )
+            }
+            onOpenChange={setReopenDialogOpen}
+            open={reopenDialogOpen}
+            reopening={reopenConcept.isPending}
+          />
+        ) : null}
+        {reopenConcept.isError ? (
+          <p className="mb-4 text-sm text-danger">
+            {getApiErrorMessage(
+              reopenConcept.error,
+              "Unable to reopen the concept.",
+            )}
+          </p>
         ) : null}
         {planId && understandingQuery.data ? (
           <div className="mb-8">
@@ -172,6 +222,7 @@ export function UnderstandingView() {
         ) : understandingQuery.data ? (
           <BriefUnderstandingDocument
             clientContacts={snapshotQuery.data?.overview.clientContacts}
+            locked={conceptLocked}
             planId={planId}
             provenance={provenance}
             understanding={understandingQuery.data}

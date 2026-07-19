@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
@@ -35,10 +36,13 @@ class EventPermissionsWorkItemTest {
     private final ServiceRequirementPort serviceRequirementPort =
         mock(ServiceRequirementPort.class);
     private final WorkItemPort workItemPort = mock(WorkItemPort.class);
+    private final ConceptInternalReviewRepository conceptInternalReviewRepository =
+        mock(ConceptInternalReviewRepository.class);
 
     private final EventPermissions permissions = new EventPermissions(
         tenantContext, membershipService, teamMemberRepository, planRepository,
-        eventRepository, planningIssuePort, serviceRequirementPort, workItemPort
+        eventRepository, planningIssuePort, serviceRequirementPort, workItemPort,
+        conceptInternalReviewRepository
     );
 
     private final UUID userId = UUID.randomUUID();

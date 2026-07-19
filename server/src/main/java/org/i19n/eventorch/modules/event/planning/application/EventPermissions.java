@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
@@ -31,6 +32,7 @@ public class EventPermissions {
     private final PlanningIssuePort planningIssueRepository;
     private final ServiceRequirementPort serviceRequirementPort;
     private final WorkItemPort workItemPort;
+    private final ConceptInternalReviewRepository conceptInternalReviewRepository;
 
     /** Checks permission against a direct event ID. */
     public boolean can(UUID eventId, String permission) {
@@ -117,6 +119,18 @@ public class EventPermissions {
                 issue.getEventId().equals(resolvedEventId)
                     && userId.equals(issue.getAssignedTo())
             )
+            .orElse(false);
+    }
+
+    /**
+     * A concept review may be decided by its assigned reviewer, or by anyone
+     * holding EDIT_PLAN (e.g. an org admin standing in).
+     */
+    public boolean canDecideConceptReview(UUID reviewId) {
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        return conceptInternalReviewRepository.findById(reviewId)
+            .map(review -> userId.equals(review.getReviewerId()) || can(review.getEventId(), EventPermission.EDIT_PLAN.name()))
             .orElse(false);
     }
 

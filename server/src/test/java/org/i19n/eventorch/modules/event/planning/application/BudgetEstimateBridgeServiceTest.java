@@ -6,8 +6,6 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Bu
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -66,6 +64,8 @@ class BudgetEstimateBridgeServiceTest {
         event = new Event();
         event.setId(eventId);
         event.setOrganizationId(organizationId);
+        // Concept is client-approved and locked — the precondition for import.
+        event.setConceptLockedAt(java.time.Instant.now());
         budget = new EventBudget();
         budget.setId(budgetId);
         budget.setEventId(eventId);
@@ -81,11 +81,6 @@ class BudgetEstimateBridgeServiceTest {
                 if (line.getId() == null) line.setId(UUID.randomUUID());
                 return line;
             });
-        // Default: the client has approved the concept, so the estimate may be
-        // imported. Tests that assert the concept gate override this.
-        lenient().when(approvalRepository.existsByEventIdAndSubjectTypeAndStatus(
-            eventId, ApprovalSubjectType.EVENT_PLAN, ApprovalStatus.APPROVED))
-            .thenReturn(true);
     }
 
     private BudgetEstimateDocument document(BudgetEstimateDraft.EstimateLine... lines) {
@@ -176,15 +171,12 @@ class BudgetEstimateBridgeServiceTest {
 
     @Test
     void rejectsImportUntilTheClientHasApprovedTheConcept() {
-        // Estimate accepted, but the concept was rejected / not yet approved —
-        // importing a rejected concept's estimate into the operational budget
-        // must be blocked.
+        // Estimate accepted, but the concept is not a locked baseline (rejected,
+        // pending, or reopened for amendment) — importing must be blocked.
+        event.setConceptLockedAt(null);
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
             estimateLine("Venue", null, EventCapability.VENUE_AND_PRODUCTION, "1000")
         )));
-        when(approvalRepository.existsByEventIdAndSubjectTypeAndStatus(
-            eventId, ApprovalSubjectType.EVENT_PLAN, ApprovalStatus.APPROVED))
-            .thenReturn(false);
 
         assertThatThrownBy(() -> service.seedLinesFromApprovedEstimate(eventId.toString()))
             .isInstanceOf(IllegalArgumentException.class)

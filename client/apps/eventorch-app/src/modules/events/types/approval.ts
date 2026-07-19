@@ -15,6 +15,17 @@ export type ApprovalSubjectType =
   | "PROGRAMME"
   | "CUSTOM";
 
+export interface ApprovalRecipientDto {
+  readonly id: string;
+  readonly contactId: string;
+  readonly name: string;
+  readonly email: string;
+  readonly decision: string | null;
+  readonly decisionComment: string | null;
+  readonly decidedAt: string | null;
+  readonly isPrimary: boolean;
+}
+
 export interface ApprovalResponse {
   readonly id: string;
   readonly eventId: string;
@@ -36,6 +47,7 @@ export interface ApprovalResponse {
   readonly snapshotJson: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly recipients: readonly ApprovalRecipientDto[];
 }
 
 export interface CreateApprovalPayload {
@@ -57,6 +69,44 @@ export interface UpdateApprovalPayload {
 
 export interface SendApprovalPayload {
   readonly snapshotJson?: string | null;
+}
+
+export interface AddRecipientPayload {
+  readonly contactId: string;
+}
+
+export type ConceptReviewStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "CHANGES_REQUESTED"
+  | "WITHDRAWN"
+  | "SUPERSEDED";
+
+export interface ConceptInternalReviewResponse {
+  readonly id: string;
+  readonly eventId: string;
+  readonly requestedBy: string;
+  readonly reviewerId: string;
+  readonly status: ConceptReviewStatus;
+  readonly comment: string | null;
+  readonly decidedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface RequestConceptReviewPayload {
+  readonly reviewerId: string;
+}
+
+export interface DecideConceptReviewPayload {
+  readonly decision: "APPROVED" | "CHANGES_REQUESTED";
+  readonly comment?: string | null;
+}
+
+export interface ConceptReopenImpact {
+  readonly servicesInSourcingOrLater: number;
+  readonly servicesCommittedOrBeyond: number;
+  readonly committedTotal: number;
+  readonly workstreamsInProgress: number;
 }
 
 export interface ConceptApprovalObjective {

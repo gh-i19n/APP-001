@@ -3,7 +3,9 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CompleteStageService;
+import org.i19n.eventorch.modules.event.planning.application.ConceptAmendmentService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
+import org.i19n.eventorch.modules.event.planning.application.EventImpactService;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,6 +48,8 @@ public class EventController {
     private final EventIdResolver eventIdResolver;
     private final StageReadinessService stageReadinessService;
     private final CompleteStageService completeStageService;
+    private final ConceptAmendmentService conceptAmendmentService;
+    private final EventImpactService eventImpactService;
     private final org.i19n.eventorch.modules.event.planning.application.EventPermissions eventPermissions;
     private final org.i19n.eventorch.shared.TenantContext tenantContext;
 
@@ -192,6 +197,27 @@ public class EventController {
         StageReadinessResponse readiness = stageReadinessService.evaluate(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(readiness));
     }
+
+    @GetMapping("/{eventId}/concept/reopen-impact")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<EventImpactService.ConceptReopenImpact>> reopenImpact(
+        @PathVariable String eventId
+    ) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        return ResponseEntity.ok(ApiResponse.success(eventImpactService.reopenImpactSummary(resolvedId)));
+    }
+
+    @PostMapping("/{eventId}/concept/reopen")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<EventResponse>> reopenConcept(
+        @PathVariable String eventId,
+        @RequestBody ReopenConceptRequest request
+    ) {
+        Event event = conceptAmendmentService.reopenForAmendment(eventId, request.reason());
+        return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
+    }
+
+    public record ReopenConceptRequest(String reason) {}
 
     private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {
         return new PaginatedResponse<>(

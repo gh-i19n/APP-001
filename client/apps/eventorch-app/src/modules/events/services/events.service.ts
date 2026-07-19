@@ -22,6 +22,7 @@ import type {
 } from "../types/corporate-planning";
 import type { CloseoutChecklistDto } from "../types/closeout";
 import type { ControlCentreDto } from "../types/control";
+import type { ConceptReopenImpact } from "../types/approval";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
@@ -241,6 +242,29 @@ export class EventsService {
       `/api/v1/events/${eventId}/stages/${stage}/readiness`,
     );
     return unwrapApiResponse(response?.data, "Unable to load stage readiness.");
+  }
+
+  /**
+   * Reopens a client-approved concept for amendment — clears the baseline
+   * lock so the Understanding of the Brief can be edited again. Re-approval is
+   * required before the Concept stage can be completed.
+   */
+  async reopenConcept(eventId: string, reason: string): Promise<EventApiDetail> {
+    const response = await this.http.post<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/concept/reopen`,
+      { reason },
+    );
+    return unwrapApiResponse(response?.data, "Unable to reopen the concept.");
+  }
+
+  async getConceptReopenImpact(eventId: string): Promise<ConceptReopenImpact> {
+    const response = await this.http.get<ApiResponse<ConceptReopenImpact>>(
+      `/api/v1/events/${eventId}/concept/reopen-impact`,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load the reopen impact summary.",
+    );
   }
 
   async getControlCentre(eventId: string): Promise<ControlCentreDto> {

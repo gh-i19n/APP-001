@@ -1,5 +1,153 @@
 # Current Feature Context
 
+## 2026-07-19 — Closing the three Concept-journey gaps (internal review, reopen reason/impact, multi-party sign-off)
+Followed the published industry-standard-vs-Eventorch Concept journey
+comparison: three items rated below "meets" — no internal reviewer before a
+concept reaches the client, reopen capturing no reason/impact, and single-
+recipient-only client sign-off. All three closed this session, plan-mode
+approved first (`/home/i19n/.claude/plans/i-belive-the-concept-greedy-honey.md`).
+Migrations V107, V108 (head was V106).
+
+**1. Internal review gate** — new `concept_internal_reviews` table (V107),
+`ConceptReviewStatus{PENDING,APPROVED,CHANGES_REQUESTED,WITHDRAWN,SUPERSEDED}`,
+`ConceptInternalReview` entity, `ConceptInternalReviewService` (request/decide/
+isApproved/supersedeOnReopen — reviewer must be a distinct `EventTeamMember`,
+no self-review; one active PENDING request per event). Wired as a second gate
+in `ApprovalService.send()` alongside the existing budget-estimate check, for
+EVENT_PLAN only. New `ConceptReviewController`
+(`/api/v1/planning/events/{eventId}/concept-review`); `EventPermissions.
+canDecideConceptReview` (assigned reviewer, or EDIT_PLAN as admin fallback).
+Known simplification: an approved review isn't invalidated by every UOB edit,
+only by an explicit reopen (see below) — stated as an accepted trade-off
+rather than adding a cross-module staleness port for marginal benefit.
+Frontend: `concept-review.service.ts` + `use-concept-review.ts`;
+`client-approval-gate.tsx` gained a review block (reviewer picker, pending/
+approved/changes-requested states, inline Approve/Request-changes when the
+viewer is the assigned reviewer) — `reviewGateSatisfied` now joins
+`budgetGateSatisfied` in disabling "Request client approval".
+
+**2. Reopen: required reason + impact summary** — no migration needed, reuses
+the existing activity `detailsJson` audit trail. `ConceptAmendmentService.
+reopenForAmendment` now takes a required `reason`; also calls
+`conceptInternalReviewService.supersedeOnReopen` (forces a fresh review before
+re-send) and records `{reason, servicesInSourcingOrLater,
+servicesCommittedOrBeyond, committedTotal, workstreamsInProgress}` via Jackson
+3 `JsonMapper` into the `CONCEPT_REOPENED` activity. New `EventImpactService.
+reopenImpactSummary(eventId)` — a current-state read (not a field-diff, so
+`PlanImpactAnalyzer` doesn't apply here) built from the existing package-
+private `loadContext` plus `FinancialControlService.getSnapshot(...).
+committedTotal()` (delegates the money math to the canonical subsystem per
+CLAUDE.md). New `GET /events/{eventId}/concept/reopen-impact` (READ). Frontend:
+new `ReopenConceptDialog` (fetches the impact, shows a warning banner when
+Coordination has already progressed, requires a non-blank reason textarea)
+replaces the old one-click reopen button in `understanding-view.tsx`;
+`useReopenConceptMutation` payload is now `{eventId, reason}`.
+
+**3. Multi-party client sign-off** — new `approval_recipients` table (V108,
+backfilled one row per existing approval from its current primary-recipient
+columns so single-recipient approvals are byte-identical afterward).
+`Approval.recipientContactId/name/email` still mean "the primary recipient" —
+unchanged create/DRAFT flow. `ApprovalService.addRecipient`/`removeRecipient`
+(DRAFT only); `send()` seeds the primary's recipient row then loops every
+recipient for portal access + email. `recordDecisionForRecipient` now looks up
+the specific `ApprovalRecipient` row: REJECTED/CHANGES_REQUESTED settles the
+whole `Approval` immediately (fail-fast); APPROVED only settles the whole
+request once **every** recipient has approved (partial approvals fire a
+lighter "partial approval recorded" planner notification, no
+`ApprovalDecidedEvent` until fully settled). `ApprovalRepository.
+findAllWhereContactIsRecipient` fixes `ClientPortalService.listByRecipientContact`
+so a co-recipient (not just the primary) sees the approval in their own
+portal; `ClientPortalApproval` gained `yourDecision/yourDecidedAt/yourComment`.
+`ApprovalResponse` gained an additive `recipients: RecipientDto[]`. Generic on
+`Approval.subjectType`, so BUDGET etc. get multi-party for free, though only
+the Concept gate's UI was changed. Frontend: new `ContactMultiSelect`
+(Popover+Command+Checkbox composition, no existing multi-select primitive in
+`@eventorch/ui`) replaces the single `Select` in `client-approval-gate.tsx`
+when more than one client contact exists; per-recipient decision chips render
+on the approval card once sent.
+
+Tests: new `ConceptInternalReviewServiceTest`, new `EventImpactServiceTest`
+(`reopenImpactSummary` lifecycle-bucket counting), `ApprovalServiceTest`
+additions (partial vs. full multi-recipient settlement, fail-fast reject,
+already-decided guard), `ConceptAmendmentServiceTest` additions (reason
+required, review superseded on reopen). Full backend suite green
+(`./gradlew test`, JDK 21 at `/opt/jdk-21.0.11+10` — the `~/.jdks/temurin-25.0.3`
+path referenced by the verify skill doesn't exist in this environment).
+Frontend `tsc --noEmit` + eslint clean across all changed files.
+
+**Deliberately not done** (flagged, not asked for): no peer-review-style
+"someone other than the requester must decide" enforcement beyond self-review
+being blocked (org admins can still decide via EDIT_PLAN fallback); no
+concurrent-approval deadline/reminder emails for multi-party sign-off; no UI
+change to `approvals-view.tsx` or `budget-approval-panel.tsx` (they still show
+only the primary recipient's name — accurate, just not multi-recipient-aware,
+out of scope per the plan).
+
+## 2026-07-19 — Concept baseline lock at client approval + governed reopen
+Governance feature (analysis-then-build): once the client approves the concept
+it becomes a controlled baseline — no silent in-place edits — but reopenable
+via an explicit, audited change-control action. Mirrors the budget's
+reopen→amend→re-approve→re-lock, applied to the concept.
+
+Model: `events.concept_locked_at TIMESTAMPTZ` (V106, with a backfill setting it
+for events that already have an APPROVED EVENT_PLAN approval so existing data
+isn't treated as un-approved). `Event.isConceptLocked()` = the CURRENT concept
+is client-approved and not reopened — this is now the single predicate the
+gates read.
+
+Backend:
+- `ConceptLockOnApprovalListener` (@TransactionalEventListener + REQUIRES_NEW on
+  `ApprovalDecidedEvent`, pattern = BudgetLockOnApprovalListener): EVENT_PLAN +
+  APPROVED → `ConceptAmendmentService.lockOnApproval` (idempotent, activity
+  `CONCEPT_LOCKED`).
+- `ConceptAmendmentService.reopenForAmendment(eventIdOrSlug)`: requires locked,
+  clears `conceptLockedAt`, activity `CONCEPT_REOPENED`. Endpoint
+  `POST /api/v1/events/{eventId}/concept/reopen` (`APPROVE_PLAN`) in
+  EventController.
+- Edit guard: `ApplyBriefUnderstandingEditService.patchDraftSection` throws
+  when `event.isConceptLocked()` — "Reopen it for amendment to make changes."
+- Unified the "concept currently approved" semantics on `isConceptLocked()`
+  (so reopen un-gates everything, and re-approval re-locks): the estimate→
+  budget import gate (`BudgetEstimateBridgeService`), Concept stage completion
+  (`CompleteStageService` — removed its ApprovalService dep), and the
+  `EVENT_PLAN_APPROVED` readiness check (`PlanReadinessEvaluator`, with a new
+  "reopened for amendment — re-request approval" message).
+- `conceptLocked` exposed on `PlanOverview` snapshot.
+- Tests: new `ConceptAmendmentServiceTest`; updated CompleteStageServiceTest,
+  PlanReadinessEvaluatorTest, ApprovePlanGateTest, BudgetEstimateBridgeService
+  Test (all lock the concept for the "ready/approved" scenarios). Full suite
+  green.
+
+Frontend:
+- `PlanningSnapshotOverview.conceptLocked`; `EventsService.reopenConcept`;
+  `useReopenConceptMutation` (invalidates snapshot + stage-readiness +
+  approvals).
+- `understanding-view.tsx`: lock banner ("Concept approved & locked … Reopen
+  for amendment") with a reopen button when `overview.conceptLocked`.
+- `BriefUnderstandingDocument` gains `locked` prop → `readOnly = publicReview
+  || locked` disables section editors, chapter confirm, contradiction-dismiss
+  and assumption-acknowledge (same read-only treatment as the client portal).
+tsc + eslint clean; dashboard vitest green.
+
+Follow-up fix (same day): after reopen, the ClientApprovalGate still hid the
+"Request client approval" CTA because `canRequest` was derived only from the
+latest approval record's status (still APPROVED post-reopen). Fixed: the gate
+now reads `overview.conceptLocked` (fetches the snapshot for EVENT_PLAN gates)
+— `reopenedAfterApproval = conceptGate && latest.status === APPROVED &&
+!conceptLocked` re-enables the CTA, shows a "Reopened for amendment" warning
+badge + explanatory line instead of the stale "Approved", and defaults
+conceptLocked to true while the snapshot loads to avoid flashing the CTA on a
+genuinely-locked concept. Sending a new request → latest becomes SENT →
+normal awaiting/withdraw flow; client re-approval re-locks via the listener.
+
+FOLLOW-UP (not built): the reopen records an audit activity but does not yet
+run a Coordination impact assessment (EventImpactService / blast-radius exists
+and is the natural tool). Also: `isGraphLocked()` (coordination-active) still
+independently blocks structural edits; the concept lock is the new,
+earlier-triggered governance layer. Contradiction-dismiss / assumption-
+acknowledge endpoints are UI-gated when locked but not yet backend-gated (only
+patchDraftSection is) — tighten if needed.
+
 ## 2026-07-19 — Contingency estimate line still imported as a spendable line
 The V105 contingency-merge (estimate "Contingency" line → dedicated
 `contingencyAmount` field, not a spendable BudgetLine) matched the label

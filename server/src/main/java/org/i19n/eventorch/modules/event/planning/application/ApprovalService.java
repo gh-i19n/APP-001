@@ -8,7 +8,9 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.event.ApprovalDecidedEvent;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ApprovalRecipient;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventClientContact;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRecipientRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
@@ -28,6 +30,7 @@ import java.util.UUID;
 public class ApprovalService {
 
     private final ApprovalRepository approvalRepository;
+    private final ApprovalRecipientRepository recipientRepository;
     private final EventClientContactRepository clientContactRepository;
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
@@ -36,6 +39,7 @@ public class ApprovalService {
     private final EventCollaborationService collaborationService;
     private final ApprovalRequestEmailService approvalRequestEmailService;
     private final BudgetEstimateService budgetEstimateService;
+    private final ConceptInternalReviewService conceptInternalReviewService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -57,6 +61,11 @@ public class ApprovalService {
     @Transactional(readOnly = true)
     public List<Approval> listByEvent(UUID eventId) {
         return approvalRepository.findByEventIdOrderByCreatedAtDesc(eventId);
+    }
+
+    @Transactional(readOnly = true)
+    public Approval get(UUID approvalId) {
+        return load(approvalId);
     }
 
     @Transactional(readOnly = true)
@@ -115,6 +124,14 @@ public class ApprovalService {
             throw new IllegalStateException(
                 "Accept the budget estimate before submitting the concept for client approval.");
         }
+        // A second team member must review the concept before it reaches the
+        // client — closes the "no internal reviewer" gap against standard
+        // planning practice.
+        if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
+            && !conceptInternalReviewService.isApproved(a.getEventId())) {
+            throw new IllegalStateException(
+                "An internal reviewer must approve the concept before it can be sent to the client.");
+        }
         a.setToken(generateToken());
         a.setSnapshotJson(
                 a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
@@ -124,11 +141,69 @@ public class ApprovalService {
         a.setSentAt(Instant.now());
         a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
         Approval saved = approvalRepository.save(a);
-        ExternalPortalAccess access = externalPortalAccessService.ensureClientPortalAccess(
-                saved.getEventId(),
-                saved.getRecipientContactId());
-        approvalRequestEmailService.sendApprovalRequestEmail(saved, access, saved.getRequestedBy());
+
+        seedPrimaryRecipientRow(saved);
+        for (ApprovalRecipient recipient : recipientRepository.findByApprovalIdOrderByCreatedAtAsc(saved.getId())) {
+            ExternalPortalAccess access = externalPortalAccessService.ensureClientPortalAccess(
+                    saved.getEventId(), recipient.getContactId());
+            approvalRequestEmailService.sendApprovalRequestEmail(saved, access, saved.getRequestedBy());
+        }
         return saved;
+    }
+
+    /**
+     * Additional recipients an approval is sent to, alongside the primary
+     * contact set at creation — every recipient must approve for the whole
+     * request to settle as APPROVED. Only while DRAFT, so recipients can't be
+     * changed once the client-facing send has gone out.
+     */
+    @Transactional
+    public ApprovalRecipient addRecipient(UUID approvalId, UUID contactId) {
+        Approval a = load(approvalId);
+        requireDraft(a);
+        if (recipientRepository.existsByApprovalIdAndContactId(approvalId, contactId)
+                || contactId.equals(a.getRecipientContactId())) {
+            throw new IllegalArgumentException("This contact is already a recipient of this approval.");
+        }
+        EventClientContact contact = clientContactRepository.findByIdAndEventId(contactId, a.getEventId())
+                .orElseThrow(() -> new IllegalArgumentException("Client contact not found: " + contactId));
+        ApprovalRecipient recipient = new ApprovalRecipient();
+        recipient.setApprovalId(approvalId);
+        recipient.setContactId(contact.getId());
+        recipient.setName(contact.getName());
+        recipient.setEmail(contact.getEmail());
+        recipient.setPrimary(false);
+        return recipientRepository.save(recipient);
+    }
+
+    @Transactional
+    public void removeRecipient(UUID approvalId, UUID recipientId) {
+        Approval a = load(approvalId);
+        requireDraft(a);
+        ApprovalRecipient recipient = recipientRepository.findById(recipientId)
+                .orElseThrow(() -> new IllegalArgumentException("Recipient not found: " + recipientId));
+        if (recipient.isPrimary()) {
+            throw new IllegalArgumentException("The primary recipient can't be removed — update it instead.");
+        }
+        recipientRepository.delete(recipient);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApprovalRecipient> recipientsOf(UUID approvalId) {
+        return recipientRepository.findByApprovalIdOrderByCreatedAtAsc(approvalId);
+    }
+
+    private void seedPrimaryRecipientRow(Approval a) {
+        if (recipientRepository.existsByApprovalIdAndContactId(a.getId(), a.getRecipientContactId())) {
+            return;
+        }
+        ApprovalRecipient primary = new ApprovalRecipient();
+        primary.setApprovalId(a.getId());
+        primary.setContactId(a.getRecipientContactId());
+        primary.setName(a.getRecipientName());
+        primary.setEmail(a.getRecipientEmail());
+        primary.setPrimary(true);
+        recipientRepository.save(primary);
     }
 
     @Transactional
@@ -143,9 +218,16 @@ public class ApprovalService {
 
     @Transactional(readOnly = true)
     public List<Approval> listByRecipientContact(UUID recipientContactId) {
-        return approvalRepository.findByRecipientContactIdOrderByCreatedAtDesc(recipientContactId);
+        return approvalRepository.findAllWhereContactIsRecipient(recipientContactId);
     }
 
+    /**
+     * Records one recipient's decision. A rejection or change request settles
+     * the whole approval immediately (fail-fast — no point waiting on the
+     * others); an approval only settles the whole request once every
+     * recipient has approved, so a single named contact and a multi-party
+     * sign-off go through the exact same path.
+     */
     @Transactional
     public Approval recordDecisionForRecipient(
             UUID approvalId,
@@ -153,13 +235,31 @@ public class ApprovalService {
             String decision,
             String comment) {
         Approval approval = load(approvalId);
-        if (!recipientContactId.equals(approval.getRecipientContactId())) {
-            throw new IllegalArgumentException("Approval does not belong to this client portal");
+        ApprovalRecipient recipient = recipientRepository.findByApprovalIdAndContactId(approvalId, recipientContactId)
+                .orElseThrow(() -> new IllegalArgumentException("Approval does not belong to this client portal"));
+        if (recipient.hasDecided()) {
+            throw new IllegalStateException("A decision has already been recorded for this recipient");
         }
         validateDecisionState(approval, decision, comment);
+
+        recipient.setDecision(decision);
+        recipient.setDecisionComment(comment);
+        recipient.setDecidedAt(Instant.now());
+        recipientRepository.save(recipient);
+
+        boolean settles = !"APPROVED".equals(decision)
+                || recipientRepository.findByApprovalIdOrderByCreatedAtAsc(approvalId).stream()
+                    .allMatch(r -> "APPROVED".equals(r.getDecision()));
+
+        if (!settles) {
+            eventPublisher.publishEvent(RealtimeSignal.review(approval.getEventId()));
+            notifyPlannerOfPartialDecision(approval, recipient);
+            return approval;
+        }
+
         approval.setDecision(decision);
         approval.setDecisionComment(comment);
-        approval.setDecidedAt(Instant.now());
+        approval.setDecidedAt(recipient.getDecidedAt());
         approval.setStatus(ApprovalStatus.valueOf(decision));
         Approval saved = approvalRepository.save(approval);
         eventPublisher.publishEvent(RealtimeSignal.review(saved.getEventId()));
@@ -170,6 +270,19 @@ public class ApprovalService {
                 saved.getEventId(), saved.getId(), saved.getSubjectType(), decision));
         notifyPlannerOfDecision(saved, comment);
         return saved;
+    }
+
+    private void notifyPlannerOfPartialDecision(Approval approval, ApprovalRecipient recipient) {
+        eventRepository.findById(approval.getEventId()).ifPresent(event -> {
+            UUID plannerId = event.getLeadPlannerId() != null
+                    ? event.getLeadPlannerId()
+                    : event.getCreatedBy();
+            collaborationService.notifyUser(
+                    event, plannerId, null, "APPROVAL_PARTIAL_DECISION",
+                    "Partial approval recorded",
+                    recipient.getName() + " approved \"" + approval.getTitle() + "\" — waiting on the other recipients.",
+                    "APPROVAL", approval.getId());
+        });
     }
 
     private void notifyPlannerOfDecision(Approval saved, String comment) {

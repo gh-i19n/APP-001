@@ -2,9 +2,11 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ApprovalRecipient;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record ApprovalResponse(
@@ -27,10 +29,35 @@ public record ApprovalResponse(
     String decisionComment,
     String snapshotJson,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    List<RecipientDto> recipients
 ) {
+    public record RecipientDto(
+        UUID id,
+        UUID contactId,
+        String name,
+        String email,
+        String decision,
+        String decisionComment,
+        Instant decidedAt,
+        boolean isPrimary
+    ) {
+        public static RecipientDto from(ApprovalRecipient r) {
+            return new RecipientDto(
+                r.getId(), r.getContactId(), r.getName(), r.getEmail(),
+                r.getDecision(), r.getDecisionComment(), r.getDecidedAt(), r.isPrimary());
+        }
+    }
+
     public static ApprovalResponse from(
         org.i19n.eventorch.modules.event.planning.domain.planning.Approval a
+    ) {
+        return from(a, List.of());
+    }
+
+    public static ApprovalResponse from(
+        org.i19n.eventorch.modules.event.planning.domain.planning.Approval a,
+        List<ApprovalRecipient> recipients
     ) {
         return new ApprovalResponse(
             a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
@@ -38,6 +65,7 @@ public record ApprovalResponse(
             a.getRecipientContactId(), a.getRecipientName(), a.getRecipientEmail(),
             a.getDueDate(), a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
             a.getDecision(), a.getDecisionComment(), a.getSnapshotJson(),
-            a.getCreatedAt(), a.getUpdatedAt());
+            a.getCreatedAt(), a.getUpdatedAt(),
+            recipients.stream().map(RecipientDto::from).toList());
     }
 }

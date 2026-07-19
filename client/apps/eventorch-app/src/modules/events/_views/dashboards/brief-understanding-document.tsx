@@ -62,6 +62,13 @@ interface BriefUnderstandingDocumentProperties {
    * is fetched there.
    */
   readonly provenance?: ProvenanceBySection
+  /**
+   * The concept is a client-approved, locked baseline. Renders every editing
+   * affordance (section editors, chapter confirm, contradiction/assumption
+   * actions) read-only — the backend rejects edits too. Reopen-for-amendment
+   * (in the parent view) clears it.
+   */
+  readonly locked?: boolean
 }
 
 interface UnderstandingSection {
@@ -279,7 +286,11 @@ export function BriefUnderstandingDocument({
   publicReview = false,
   clarificationQuestionsContent,
   provenance,
+  locked = false,
 }: BriefUnderstandingDocumentProperties) {
+  // A locked (client-approved) concept is read-only, exactly like the public
+  // client view — no section editors, chapter confirm, or inline actions.
+  const readOnly = publicReview || locked
   const confirmed = understanding.status === 'CONFIRMED'
   const statusLabel = {
     DRAFT: 'Draft',
@@ -459,7 +470,7 @@ export function BriefUnderstandingDocument({
                 <h3 className='m-0 font-serif text-xl font-medium text-ink'>
                   {chapter.title}
                 </h3>
-                {!publicReview && planId ? (
+                {!readOnly && planId ? (
                   <Button
                     className='ml-auto shrink-0'
                     disabled={chapterMutation.isPending}
@@ -521,7 +532,7 @@ export function BriefUnderstandingDocument({
                               contradictions={contradictions}
                               dismissing={dismissContradictionMutation.isPending}
                               onDismiss={
-                                !publicReview && planId
+                                !readOnly && planId
                                   ? (entry) =>
                                       dismissContradictionMutation.mutate(
                                         entry,
@@ -529,7 +540,7 @@ export function BriefUnderstandingDocument({
                                   : undefined
                               }
                             />
-                            {!publicReview &&
+                            {!readOnly &&
                             understanding.eventId &&
                             hasRemainingBriefDriftContradiction ? (
                               <p className='m-0 mt-4 text-sm text-ink-4'>
@@ -559,7 +570,7 @@ export function BriefUnderstandingDocument({
                                 []) as readonly AssumptionEntry[]
                             }
                             onAcknowledge={
-                              !publicReview && planId
+                              !readOnly && planId
                                 ? (entry) =>
                                     acknowledgeAssumptionMutation.mutate({
                                       assumption: entry.assumption,
@@ -582,7 +593,7 @@ export function BriefUnderstandingDocument({
                         )}
                       </div>
                       {planId &&
-                      !publicReview &&
+                      !readOnly &&
                       EDITABLE_SECTIONS.has(section.key) ? (
                         <div className='mt-4 border-t border-rule pt-4'>
                           <SectionEditor

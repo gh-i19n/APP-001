@@ -84,6 +84,16 @@ public class Event extends TenantAwareEntity {
     @Column(name = "planner_approved_at")
     private Instant plannerApprovedAt;
 
+    /**
+     * When the client approved the concept and its baseline locked. Non-null =
+     * the concept is a controlled baseline: in-place edits to the Understanding
+     * of the Brief are blocked until an explicit reopen-for-amendment clears
+     * this, and re-approval sets it again. Equivalent to "the current concept
+     * is client-approved and not reopened".
+     */
+    @Column(name = "concept_locked_at")
+    private Instant conceptLockedAt;
+
     @Column(name = "planning_budget_override_acknowledged", nullable = false)
     private boolean planningBudgetOverrideAcknowledged = false;
 
@@ -241,6 +251,11 @@ public class Event extends TenantAwareEntity {
             case CULMINATION  -> this.eventDayPhaseStatus     = PhaseStatus.COMPLETED;
             case CLOSEOUT     -> this.postEventPhaseStatus    = PhaseStatus.COMPLETED;
         }
+    }
+
+    /** The client has approved the current concept and it is a locked baseline. */
+    public boolean isConceptLocked() {
+        return conceptLockedAt != null;
     }
 
     /** Locked once coordination or event-day work has started — prevents structural blueprint changes. */

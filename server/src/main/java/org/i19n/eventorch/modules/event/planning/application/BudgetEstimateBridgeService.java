@@ -68,11 +68,11 @@ public class BudgetEstimateBridgeService {
             .orElseThrow(() -> new IllegalArgumentException(
                 "Accept the budget estimate before importing it into the budget."));
         // Building the operational budget from the estimate is a Coordination
-        // activity — it must wait until the client has approved the full
-        // concept (the estimate was one line item in the concept package). A
-        // rejected or pending concept must never seed budget lines.
-        if (!approvalRepository.existsByEventIdAndSubjectTypeAndStatus(
-            event.getId(), ApprovalSubjectType.EVENT_PLAN, ApprovalStatus.APPROVED)) {
+        // activity — it must wait until the concept is a client-approved,
+        // locked baseline (the estimate was one line item in the concept
+        // package). A rejected, pending, or reopened-for-amendment concept must
+        // never seed budget lines.
+        if (!event.isConceptLocked()) {
             throw new IllegalArgumentException(
                 "The client must approve the event concept before its estimate can be imported into the budget.");
         }

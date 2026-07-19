@@ -160,6 +160,11 @@ public class PlanReadinessEvaluator {
         boolean eventPlanApproved = latestEventPlanApproval
             .map(approval -> approval.getStatus() == ApprovalStatus.APPROVED)
             .orElse(false);
+        // The concept counts as approved for the gate only while its baseline
+        // is locked — a concept reopened for amendment after approval is no
+        // longer "granted" until it is re-approved (which re-locks it).
+        boolean conceptLocked = context.event() != null && context.event().isConceptLocked();
+        boolean conceptReopenedAfterApproval = eventPlanApproved && !conceptLocked;
         Map<UUID, List<ServiceTask>> tasksByService = safeList(context.tasks()).stream()
             .collect(Collectors.groupingBy(ServiceTask::getServiceRequirementId));
 
@@ -250,14 +255,16 @@ public class PlanReadinessEvaluator {
                     "PLAN_FOUNDATION",
                     "Client approval granted",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
-                    eventPlanApproved,
-                    eventPlanApproved
+                    conceptLocked,
+                    conceptLocked
                         ? "The client has approved the event concept."
-                        : latestEventPlanApproval.isEmpty()
-                            ? "Request client approval of the event concept before completing this stage."
-                            : latestEventPlanApproval.get().getStatus() == ApprovalStatus.SENT
-                                ? "Awaiting the client's decision on the event concept."
-                                : "The client has not approved the event concept yet — review and re-request approval.",
+                        : conceptReopenedAfterApproval
+                            ? "The concept was reopened for amendment — re-request client approval before completing this stage."
+                            : latestEventPlanApproval.isEmpty()
+                                ? "Request client approval of the event concept before completing this stage."
+                                : latestEventPlanApproval.get().getStatus() == ApprovalStatus.SENT
+                                    ? "Awaiting the client's decision on the event concept."
+                                    : "The client has not approved the event concept yet — review and re-request approval.",
                     conceptApprovalRoute(eventId),
                     List.of()
                 )

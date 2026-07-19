@@ -215,6 +215,12 @@ class ApprovePlanGateTest {
         approval.setStatus(ApprovalStatus.APPROVED);
         approval.setRequestedBy(UUID.randomUUID());
         approvalRepository.save(approval);
+        // Mirror ConceptLockOnApprovalListener: a granted concept approval
+        // locks the concept baseline, which the EVENT_PLAN_APPROVED readiness
+        // check now reads.
+        Event event = eventRepository.findById(eventId).orElseThrow();
+        event.setConceptLockedAt(java.time.Instant.now());
+        eventRepository.save(event);
     }
 
     private CorporateEventNormalization normalizationWithScope() {

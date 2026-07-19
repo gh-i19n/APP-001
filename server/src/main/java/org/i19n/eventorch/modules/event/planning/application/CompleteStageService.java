@@ -2,7 +2,6 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.exception.StageGateBlockedException;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
@@ -25,7 +24,6 @@ public class CompleteStageService {
 
     private final EventService eventService;
     private final StageReadinessService stageReadinessService;
-    private final ApprovalService approvalService;
 
     @Transactional
     public Event completeStage(String idOrSlug, EventStage stage) {
@@ -41,8 +39,12 @@ public class CompleteStageService {
                 .forEach(unmet::add);
 
             Event event = eventService.findEventByIdOrSlug(idOrSlug);
-            if (!approvalService.hasApprovedApproval(event.getId(), ApprovalSubjectType.EVENT_PLAN)) {
-                unmet.add("Client approval of the event plan");
+            // isConceptLocked() = the CURRENT concept is client-approved and not
+            // reopened for amendment. Stricter than "has ever been approved":
+            // a concept reopened after approval must be re-approved (which
+            // re-locks it) before Concept can complete.
+            if (!event.isConceptLocked()) {
+                unmet.add("Client approval of the current event concept");
             }
 
             if (!unmet.isEmpty()) {

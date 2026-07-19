@@ -526,6 +526,9 @@ class PlanReadinessEvaluatorTest {
         UUID eventId = UUID.randomUUID();
         CorporateEventPlan plan = plan(planId, eventId);
         Event event = event(eventId);
+        // "Fully ready" includes the client gate: the concept is approved and
+        // locked (EVENT_PLAN_APPROVED reads the concept baseline lock).
+        event.setConceptLockedAt(java.time.Instant.now());
         PlanObjective objective = objective(planId);
         EventBudget budget = budget(eventId);
         BudgetLine budgetLine = budgetLine(budget.getId());
