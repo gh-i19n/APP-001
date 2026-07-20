@@ -1,12 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
 import type { PlanningIssue } from "../../types/corporate-planning";
-import {
-  contradictionSummary,
-  isBriefDriftContradiction,
-  type ContradictionEntry,
-} from "./brief-understanding-contradiction";
 
 const FIELD_LABELS: Record<string, string> = {
   name: "Event name",
@@ -51,50 +45,3 @@ export function conflictCurrentValue(
   return String(value);
 }
 
-export function ContradictionList({
-  contradictions,
-  onDismiss,
-  dismissing = false,
-}: {
-  readonly contradictions: readonly ContradictionEntry[];
-  /**
-   * Dismisses an intra-document contradiction in place. Omitted (or a
-   * brief-drift entry) renders no action — brief-drift contradictions are
-   * resolved through the Open Questions link shown below the list instead.
-   */
-  readonly onDismiss?: (entry: ContradictionEntry) => void;
-  readonly dismissing?: boolean;
-}) {
-  if (contradictions.length === 0) {
-    return <p className="text-sm text-ink-4">No contradictions detected.</p>;
-  }
-  return (
-    <div className="space-y-3">
-      {contradictions.map((item, index) => {
-        const briefDrift = isBriefDriftContradiction(item);
-        return (
-          <div
-            className="flex items-start justify-between gap-3 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2.5"
-            key={index}
-          >
-            <p className="m-0 text-sm leading-relaxed text-ink">
-              {contradictionSummary(item)}
-            </p>
-            {!briefDrift && onDismiss ? (
-              <Button
-                className="shrink-0"
-                disabled={dismissing}
-                onClick={() => onDismiss(item)}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                Resolved
-              </Button>
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
-  );
-}

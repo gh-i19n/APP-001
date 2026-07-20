@@ -10,9 +10,18 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useSession } from "@/lib/session";
 import { bffClient } from "@/lib/http/bff-client";
 import { tokenManager } from "@/lib/http/token-manager";
+
+interface OrgSwitcherProps {
+  /**
+   * Rendering surface. "bar" (default) is the light top-bar chip; "sidebar"
+   * is the full-width dark-panel trigger used in the event sidebar rail.
+   */
+  readonly variant?: "bar" | "sidebar";
+}
 
 /**
  * Switches the active organization. Hidden unless the identity belongs to more
@@ -20,11 +29,12 @@ import { tokenManager } from "@/lib/http/token-manager";
  * refresh the session and clear the react-query cache (queries are keyed on the
  * active org) before returning to the events list.
  */
-export function OrgSwitcher() {
+export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
   const { data, refresh } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [switching, setSwitching] = useState(false);
+  const isSidebar = variant === "sidebar";
 
   const memberships = data?.user.memberships ?? [];
   const activeOrgId = data?.user.organizationId ?? null;
@@ -38,8 +48,28 @@ export function OrgSwitcher() {
     return null;
   }
 
+  const orgInitials = activeName
+    .split(" ")
+    .map((word) => word[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
   // A single org still shows its name (context), but isn't a switch target.
   if (memberships.length <= 1) {
+    if (isSidebar) {
+      return (
+        <div className="flex w-full items-center gap-2.5 rounded-lg border border-sidebar-foreground/10 bg-sidebar-foreground/5 px-2 py-1.5 text-left">
+          <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-[0.625rem] font-bold text-sidebar-foreground">
+            {orgInitials}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">
+            {activeName}
+          </span>
+        </div>
+      );
+    }
     return (
       <span className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-rule bg-eo-card px-2.5 py-1.5 text-xs font-medium text-ink-4">
         <Icon name="Building2" size={14} className="shrink-0" />
@@ -65,17 +95,44 @@ export function OrgSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          disabled={switching}
-          className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-rule bg-eo-card px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-paper"
-        >
-          <Icon name="Building2" size={14} className="shrink-0 text-ink-4" />
-          <span className="truncate">{activeName}</span>
-          <Icon name="ChevronsUpDown" size={14} className="shrink-0 text-ink-4" />
-        </button>
+        {isSidebar ? (
+          <button
+            type="button"
+            disabled={switching}
+            className="flex w-full items-center gap-2.5 rounded-lg border border-sidebar-foreground/10 bg-sidebar-foreground/5 px-2 py-1.5 text-left transition-colors hover:border-sidebar-foreground/20 hover:bg-sidebar-foreground/10"
+          >
+            <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-[0.625rem] font-bold text-sidebar-foreground">
+              {orgInitials}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">
+              {activeName}
+            </span>
+            <Icon
+              name="ChevronsUpDown"
+              size={12}
+              className="shrink-0 text-sidebar-foreground/45"
+            />
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={switching}
+            className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-rule bg-eo-card px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-paper"
+          >
+            <Icon name="Building2" size={14} className="shrink-0 text-ink-4" />
+            <span className="truncate">{activeName}</span>
+            <Icon
+              name="ChevronsUpDown"
+              size={14}
+              className="shrink-0 text-ink-4"
+            />
+          </button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-52">
+      <DropdownMenuContent
+        align="start"
+        className={cn("min-w-52", isSidebar && "w-(--radix-dropdown-menu-trigger-width)")}
+      >
         {memberships.map((membership) => (
           <DropdownMenuItem
             key={membership.organizationId}

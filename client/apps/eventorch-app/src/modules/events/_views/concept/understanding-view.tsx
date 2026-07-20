@@ -25,10 +25,19 @@ import { useReopenConceptMutation } from "../../hooks/use-planner-event";
 import {
   BriefUnderstandingDocument,
   BriefUnderstandingReviewPanel,
+  UNDERSTANDING_CHAPTER_COUNT,
 } from "../dashboards/brief-understanding-document";
 import { buildProvenanceBySection } from "../dashboards/brief-understanding-provenance";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { UnderstandingFactStrip } from "../dashboards/understanding-fact-strip";
 import { ReopenConceptDialog } from "./reopen-concept-dialog";
+
+const understandingStatusLabel: Record<string, string> = {
+  DRAFT: "Draft",
+  UNDER_REVIEW: "Under review",
+  CHANGES_REQUESTED: "Changes requested",
+  CONFIRMED: "Confirmed",
+};
 
 /**
  * The Brief Understanding as its own Concept section: the living document
@@ -71,18 +80,27 @@ export function UnderstandingView() {
 
   return (
     <DesignShell active="concept">
-      <article className="px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
+      <article className="px-4 max-w-7xl mx-auto pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-accent">
               Concept
             </p>
-            <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
-              Brief Understanding
-            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="font-serif text-3xl font-semibold text-ink">
+                Brief Understanding
+              </h1>
+              {understandingQuery.data ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ok-tint px-2.5 py-0.75 text-xs font-medium text-ok">
+                  ● {understandingStatusLabel[understandingQuery.data.status]}
+                </span>
+              ) : null}
+            </div>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
-              The shared reading of the brief — review each chapter, settle open
-              decisions, and confirm it before the Big Idea.
+              Derive event decisions and confirm before the Big Idea is
+              generated. No event-identity block repeated here — name, dates,
+              and budget already live in the header above and on the Events
+              table.
             </p>
           </div>
           {hasUnderstanding ? (
@@ -158,11 +176,15 @@ export function UnderstandingView() {
             )}
           </p>
         ) : null}
+        {snapshotQuery.data?.overview ? (
+          <UnderstandingFactStrip overview={snapshotQuery.data.overview} />
+        ) : null}
         {planId && understandingQuery.data ? (
           <div className="mb-8">
             <BriefUnderstandingReviewPanel
               allChaptersConfirmed={
-                (understandingQuery.data.confirmedChapters ?? []).length >= 5
+                (understandingQuery.data.confirmedChapters ?? []).length >=
+                UNDERSTANDING_CHAPTER_COUNT
               }
               clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
               confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}

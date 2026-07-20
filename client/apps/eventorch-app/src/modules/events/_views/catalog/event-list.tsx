@@ -12,8 +12,13 @@ import { DeleteEventDialog } from "../../components/delete-event-dialog";
 import { useEventList } from "../../hooks/use-planner-event";
 import { getEventLifecyclePath } from "../../lib/event-routing";
 import { eventTypeOptions, type EventStatus } from "../../types/orchestration";
+import { AttentionPlaceholder } from "./attention-placeholder";
 import { eventListColumns } from "./event-list-columns";
+import { PortfolioSnapshot } from "./portfolio-snapshot";
+import { UpcomingEvents } from "./upcoming-events";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
+
+const PORTFOLIO_SIZE = 100;
 
 const PAGE_SIZE = 20;
 
@@ -51,9 +56,11 @@ export function EventListView() {
     page,
     size: PAGE_SIZE,
   });
+  const { data: portfolio } = useEventList({ size: PORTFOLIO_SIZE });
 
   const items = paginated?.content ?? [];
   const totalPages = paginated?.totalPages ?? 0;
+  const portfolioItems = portfolio?.content ?? [];
   const userName = session?.user?.employee?.fullName ?? "Planner";
   const userEmail = session?.user?.employee?.email;
 
@@ -89,7 +96,7 @@ export function EventListView() {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-280 flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
         {/* Page header */}
         <div className="mb-8">
           <p className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
@@ -101,6 +108,40 @@ export function EventListView() {
           <p className="text-ink-4 text-sm mt-1.5 max-w-170">
             Create a new event from a brief or browse existing ones.
           </p>
+        </div>
+
+        <div className="mb-10 space-y-8">
+          <PortfolioSnapshot items={portfolioItems} />
+
+          <section>
+            <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
+              Upcoming events
+            </h2>
+            <UpcomingEvents items={portfolioItems} />
+          </section>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section>
+              <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
+                Needs your attention
+              </h2>
+              <AttentionPlaceholder
+                description="This will surface overdue approvals, budget variances, and at-risk services across every event once it's wired up."
+                icon="AlertCircle"
+                title="Not available yet"
+              />
+            </section>
+            <section>
+              <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
+                Your open items
+              </h2>
+              <AttentionPlaceholder
+                description="This will collect clarifications and tasks assigned to you across every event once it's wired up."
+                icon="ClipboardList"
+                title="Not available yet"
+              />
+            </section>
+          </div>
         </div>
 
         <section className="flex-1 space-y-6">

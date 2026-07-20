@@ -8,6 +8,11 @@ import {
 } from '@eventorch/ui/components/document-outline'
 import { Badge } from '@eventorch/ui/components/badge'
 import { Button } from '@eventorch/ui/components/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@eventorch/ui/components/collapsible'
 import { MultiSelect } from '@eventorch/ui/lib/inputs/multi-select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { FormProvider, useForm } from 'react-hook-form'
@@ -33,13 +38,12 @@ import {
   isBriefDriftContradiction,
   type ContradictionEntry,
 } from './brief-understanding-contradiction'
-import { ContradictionList } from './conflict-decision-cards'
-import { AssumptionList, type AssumptionEntry } from './assumption-review-list'
+import type { AssumptionEntry } from './assumption-review-list'
 import {
   ProvenanceChips,
   type ProvenanceBySection,
 } from './brief-understanding-provenance'
-import { UnderstandingFieldList } from './understanding-field-list'
+import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 import {
   EventIdentityEditor,
   UobObjectivesEditor,
@@ -49,6 +53,7 @@ import {
 } from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
 import { Card } from '@eventorch/ui/components/card';
+import { UnderstandingActionCard } from './understanding-action-card'
 
 interface BriefUnderstandingDocumentProperties {
   readonly understanding: BriefUnderstanding
@@ -83,6 +88,8 @@ interface UnderstandingChapter {
   readonly sections: readonly UnderstandingSection[]
   readonly singleColumn?: boolean
 }
+
+export const UNDERSTANDING_CHAPTER_COUNT = 4
 
 const chapters: readonly UnderstandingChapter[] = [
   {
@@ -141,15 +148,6 @@ const chapters: readonly UnderstandingChapter[] = [
         title: 'Transport and logistics',
       },
       { key: 'sustainability', title: 'Sustainability' },
-    ],
-  },
-  {
-    id: 'uob-confirmation',
-    title: 'What still requires confirmation',
-    singleColumn: true,
-    sections: [
-      { key: 'assumptions', title: 'Assumptions' },
-      { key: 'contradictions', title: 'Contradictions' },
     ],
   },
 ]
@@ -212,9 +210,8 @@ function InlineContradictionChips({
   return (
     <div className='mb-4 space-y-2'>
       {entries.map((entry, index) => (
-        <a
-          className='flex items-start gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-2 transition-colors hover:border-warn/60'
-          href='#uob-confirmation'
+        <div
+          className='flex items-start gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-2'
           key={index}
         >
           <Icon
@@ -225,7 +222,7 @@ function InlineContradictionChips({
           <span className='min-w-0 text-xs leading-relaxed text-ink'>
             {contradictionSummary(entry)}
           </span>
-        </a>
+        </div>
       ))}
     </div>
   )
@@ -241,6 +238,24 @@ function sectionValue(
     return value as Record<string, unknown>
   }
   return value === null || value === undefined ? {} : { value }
+}
+
+/**
+ * A section "counts" toward a chapter's fill total once it has any captured
+ * value. There's no canonical schema of every possible field per section
+ * today, so this counts populated sections rather than populated fields —
+ * a real, honest signal, just coarser than the per-field count a full
+ * fields-schema would allow.
+ */
+function chapterFillCount(
+  chapter: UnderstandingChapter,
+  content: CorporateEventNormalization,
+): { filled: number; total: number } {
+  const total = chapter.sections.length
+  const filled = chapter.sections.filter((section) =>
+    hasValue(sectionValue(content, section.key)),
+  ).length
+  return { filled, total }
 }
 
 const EDITABLE_SECTIONS = new Set([
@@ -335,22 +350,9 @@ export function BriefUnderstandingDocument({
     isBriefDriftContradiction,
   )
   const contradictionsBySection = groupContradictionsBySection(contradictions)
-  const reviewAssumptionCount = (
-    understanding.content.assumptions ?? []
-  ).filter(
-    (assumption) =>
-      typeof assumption === 'object' &&
-      assumption !== null &&
-      (assumption as { needsReview?: boolean }).needsReview === true,
-  ).length
 
   const chapterTone = (chapter: UnderstandingChapter): DocumentOutlineTone => {
     if (confirmedChapters.has(chapter.id)) return 'ok'
-    if (chapter.id === 'uob-confirmation') {
-      if (contradictions.length > 0) return 'risk'
-      if (reviewAssumptionCount > 0) return 'warn'
-      return 'ok'
-    }
     return chapter.sections.some((section) =>
       contradictionsBySection.has(section.key),
     )
@@ -358,20 +360,38 @@ export function BriefUnderstandingDocument({
       : 'default'
   }
 
-  const sectionTone = (section: UnderstandingSection): DocumentOutlineTone => {
-    if (section.key === 'contradictions') {
-      return contradictions.length > 0 ? 'risk' : 'ok'
-    }
-    if (section.key === 'assumptions') {
-      return reviewAssumptionCount > 0 ? 'warn' : 'ok'
-    }
-    return contradictionsBySection.has(section.key) ? 'warn' : 'default'
+  const sectionTone = (section: UnderstandingSection): DocumentOutlineTone =>
+    contradictionsBySection.has(section.key) ? 'warn' : 'default'
+
+  const sectionCount = (section: UnderstandingSection): number | undefined =>
+    contradictionsBySection.get(section.key)?.length
+
+  // Only the first chapter is expanded by default — matches the design's
+  // "everything else collapsed, chapter by chapter" pattern. Outline clicks
+  // expand their target chapter (see handleOutlineNavigate) so scroll-to-anchor
+  // never lands on a collapsed, empty shell.
+  const [openChapterIds, setOpenChapterIds] = useState<ReadonlySet<string>>(
+    () => new Set(chapters[0] ? [chapters[0].id] : []),
+  )
+
+  function setChapterOpen(chapterId: string, open: boolean) {
+    setOpenChapterIds((current) => {
+      const next = new Set(current)
+      if (open) next.add(chapterId)
+      else next.delete(chapterId)
+      return next
+    })
   }
 
-  const sectionCount = (section: UnderstandingSection): number | undefined => {
-    if (section.key === 'contradictions') return contradictions.length
-    if (section.key === 'assumptions') return reviewAssumptionCount
-    return contradictionsBySection.get(section.key)?.length
+  function handleOutlineNavigate(targetId: string) {
+    const chapter = chapters.find(
+      (candidate) =>
+        candidate.id === targetId ||
+        candidate.sections.some(
+          (section) => sectionAnchorId(candidate.id, section.key) === targetId,
+        ),
+    )
+    if (chapter) setChapterOpen(chapter.id, true)
   }
 
   const outlineItems: readonly DocumentOutlineItem[] = chapters.map(
@@ -379,14 +399,11 @@ export function BriefUnderstandingDocument({
       id: chapter.id,
       label: chapter.title,
       tone: chapterTone(chapter),
-      count:
-        chapter.id === 'uob-confirmation'
-          ? contradictions.length + reviewAssumptionCount
-          : chapter.sections.reduce(
-              (total, section) =>
-                total + (contradictionsBySection.get(section.key)?.length ?? 0),
-              0,
-            ),
+      count: chapter.sections.reduce(
+        (total, section) =>
+          total + (contradictionsBySection.get(section.key)?.length ?? 0),
+        0,
+      ),
       children: chapter.sections.map((section) => ({
         id: sectionAnchorId(chapter.id, section.key),
         label: section.title,
@@ -414,30 +431,6 @@ export function BriefUnderstandingDocument({
             Client confirmation creates an immutable version and unlocks Big
             Idea generation.
           </p>
-          {contradictions.length > 0 || reviewAssumptionCount > 0 ? (
-            <a
-              className='mt-3 inline-flex items-center gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-warn/60'
-              href='#uob-confirmation'
-            >
-              <Icon className='text-warn' name='AlertTriangle' size={13} />
-              {[
-                contradictions.length > 0
-                  ? `${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}`
-                  : null,
-                reviewAssumptionCount > 0
-                  ? `${reviewAssumptionCount} assumption${reviewAssumptionCount === 1 ? '' : 's'} to review`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              <span className='text-ink-4'>— review below</span>
-            </a>
-          ) : (
-            <p className='mt-3 inline-flex items-center gap-2 text-xs text-ink-4'>
-              <Icon className='text-ok' name='CheckCircle2' size={13} />
-              No contradictions or review assumptions outstanding.
-            </p>
-          )}
         </div>
         {!publicReview ? (
           <p className='m-0 text-xs text-ink-4'>
@@ -450,6 +443,39 @@ export function BriefUnderstandingDocument({
         ) : null}
       </div>
 
+      <UnderstandingActionCard
+        acknowledgingAssumption={acknowledgeAssumptionMutation.isPending}
+        assumptionsNeedingReview={
+          ((understanding.content.assumptions ??
+            []) as readonly AssumptionEntry[]).filter(
+            (assumption) => assumption.needsReview,
+          )
+        }
+        clarificationQuestionsContent={
+          publicReview ? clarificationQuestionsContent : undefined
+        }
+        contradictions={contradictions}
+        dismissingContradiction={dismissContradictionMutation.isPending}
+        eventId={understanding.eventId ?? undefined}
+        hasRemainingBriefDriftContradiction={
+          !readOnly && hasRemainingBriefDriftContradiction
+        }
+        onAcknowledgeAssumption={
+          !readOnly && planId
+            ? (entry) =>
+                acknowledgeAssumptionMutation.mutate({
+                  assumption: entry.assumption,
+                  basis: entry.basis,
+                })
+            : undefined
+        }
+        onDismissContradiction={
+          !readOnly && planId
+            ? (entry) => dismissContradictionMutation.mutate(entry)
+            : undefined
+        }
+      />
+
       <div className='lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[22rem_minmax(0,1fr)]'>
         {/* The wrapper stretches to the full row height so the sticky
             outline has room to travel while the chapters scroll. */}
@@ -457,19 +483,42 @@ export function BriefUnderstandingDocument({
           <DocumentOutline
             className='sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto'
             items={outlineItems}
+            onNavigate={handleOutlineNavigate}
           />
         </div>
 
-        <div className='min-w-0 space-y-12'>
-          {chapters.map((chapter, chapterIndex) => (
-            <section className='scroll-mt-28' id={chapter.id} key={chapter.id}>
-              <div className='mb-5 flex items-baseline gap-3 border-b border-rule pb-3'>
-                <span className='font-mono text-sm text-ink-5'>
-                  {chapterIndex + 1}
+        <div className='min-w-0 space-y-3'>
+          {chapters.map((chapter, chapterIndex) => {
+            const isOpen = openChapterIds.has(chapter.id)
+            const fill = chapterFillCount(chapter, understanding.content)
+            return (
+            <Collapsible
+              className='scroll-mt-28 rounded-lg border border-rule'
+              id={chapter.id}
+              key={chapter.id}
+              onOpenChange={(open) => setChapterOpen(chapter.id, open)}
+              open={isOpen}
+            >
+              <CollapsibleTrigger className='flex w-full items-center justify-between gap-3 px-4.5 py-3.5 text-left'>
+                <span className='flex items-baseline gap-3'>
+                  <span className='font-mono text-sm text-ink-5'>
+                    {chapterIndex + 1}
+                  </span>
+                  <span className='font-medium text-ink'>{chapter.title}</span>
                 </span>
-                <h3 className='m-0 font-serif text-xl font-medium text-ink'>
-                  {chapter.title}
-                </h3>
+                <span className='flex shrink-0 items-center gap-3'>
+                  <span className='text-xs text-ink-4'>
+                    {fill.filled} of {fill.total} captured
+                  </span>
+                  <Icon
+                    className={`text-ink-4 transition-transform ${isOpen ? 'rotate-90' : ''}`}
+                    name='ChevronRight'
+                    size={14}
+                  />
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className='border-t border-rule px-4.5 pb-4.5 pt-4'>
+              <div className='mb-5 flex items-baseline gap-3'>
                 {!readOnly && planId ? (
                   <Button
                     className='ml-auto shrink-0'
@@ -526,58 +575,9 @@ export function BriefUnderstandingDocument({
                         />
                       ) : null}
                       <div>
-                        {section.key === 'contradictions' ? (
-                          <>
-                            <ContradictionList
-                              contradictions={contradictions}
-                              dismissing={dismissContradictionMutation.isPending}
-                              onDismiss={
-                                !readOnly && planId
-                                  ? (entry) =>
-                                      dismissContradictionMutation.mutate(
-                                        entry,
-                                      )
-                                  : undefined
-                              }
-                            />
-                            {!readOnly &&
-                            understanding.eventId &&
-                            hasRemainingBriefDriftContradiction ? (
-                              <p className='m-0 mt-4 text-sm text-ink-4'>
-                                Contradictions tied to a brief change are
-                                resolved in{' '}
-                                <Link
-                                  className='inline-flex items-center gap-1 font-medium text-accent hover:underline'
-                                  href={`/events/${understanding.eventId}/concept/open-questions`}
-                                >
-                                  Open Questions
-                                  <Icon name='ChevronRight' size={12} />
-                                </Link>
-                              </p>
-                            ) : null}
-                          </>
-                        ) : section.key === 'audience' ? (
+                        {section.key === 'audience' ? (
                           <AudienceUnderstandingView
                             audience={understanding.content.audience}
-                          />
-                        ) : section.key === 'assumptions' ? (
-                          <AssumptionList
-                            acknowledging={
-                              acknowledgeAssumptionMutation.isPending
-                            }
-                            assumptions={
-                              (understanding.content.assumptions ??
-                                []) as readonly AssumptionEntry[]
-                            }
-                            onAcknowledge={
-                              !readOnly && planId
-                                ? (entry) =>
-                                    acknowledgeAssumptionMutation.mutate({
-                                      assumption: entry.assumption,
-                                      basis: entry.basis,
-                                    })
-                                : undefined
-                            }
                           />
                         ) : (
                           <UnderstandingFieldList
@@ -607,13 +607,10 @@ export function BriefUnderstandingDocument({
                   )
                 })}
               </div>
-              {chapter.id === 'uob-confirmation' &&
-              publicReview &&
-              clarificationQuestionsContent ? (
-                <div className='pt-6'>{clarificationQuestionsContent}</div>
-              ) : null}
-            </section>
-          ))}
+              </CollapsibleContent>
+            </Collapsible>
+            )
+          })}
         </div>
       </div>
     </section>

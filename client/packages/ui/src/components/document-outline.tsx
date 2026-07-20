@@ -32,6 +32,14 @@ interface DocumentOutlineProperties {
    * the viewport as active.
    */
   readonly rootMargin?: string;
+  /**
+   * Called with an item's id when its link is clicked, before the default
+   * hash-anchor jump. Lets a caller whose sections can be collapsed (e.g.
+   * an accordion of chapters) expand the target first — the outline itself
+   * has no notion of collapsed content. The default `href="#id"` navigation
+   * still runs afterward, so this is additive, not a replacement.
+   */
+  readonly onNavigate?: (id: string) => void;
 }
 
 const dotClassByTone: Record<DocumentOutlineTone, string> = {
@@ -79,6 +87,7 @@ export function DocumentOutline({
   title = "On this page",
   className,
   rootMargin = "-15% 0px -75% 0px",
+  onNavigate,
 }: DocumentOutlineProperties) {
   const leaves = collectLeaves(items);
   const [activeId, setActiveId] = useState<string | null>(
@@ -132,6 +141,7 @@ export function DocumentOutline({
                       : "border-transparent text-ink-4 hover:border-rule hover:text-ink",
                 )}
                 href={`#${item.id}`}
+                onClick={onNavigate ? () => onNavigate(item.id) : undefined}
               >
                 <span
                   aria-hidden

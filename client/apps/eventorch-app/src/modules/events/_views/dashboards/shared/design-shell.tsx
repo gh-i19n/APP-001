@@ -8,8 +8,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@eventorch/ui/components/sidebar'
-import { type StageStepperItem } from '@eventorch/ui/components/stage-stepper'
-import { EventSwitcher } from '@eventorch/ui/lib/event-switcher'
+import { StageStepper, type StageStepperItem } from '@eventorch/ui/components/stage-stepper'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
 
@@ -20,11 +19,7 @@ import { useSession } from '@/lib/session'
 import { useLogout } from '@/modules/auth'
 import { NotificationBell } from '../../collaboration/notification-bell'
 import { useEventStream } from '../../../hooks/use-event-stream'
-import { useEventList } from '../../../hooks/use-planner-event'
-import {
-  canonicalizeEventPath,
-  getEventLifecyclePath,
-} from '../../../lib/event-routing'
+import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
   buildEventBreadcrumbTrail,
@@ -83,7 +78,6 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   const { data: session } = useSession()
   const logout = useLogout()
   useEventStream(eventId)
-  const { data: eventList } = useEventList({ size: 50 })
   const eventName = designData?.event.name ?? 'Select an event'
   const eventClient = designData?.event.client ?? 'Eventorch'
   const owner =
@@ -124,10 +118,10 @@ export function DesignShell({ active, children }: DesignShellProperties) {
               </span>
             </div>
 
-            {/*<StageStepper*/}
-            {/*  className="mx-auto shrink-0 px-2"*/}
-            {/*  items={stepperItems}*/}
-            {/*/>*/}
+            <StageStepper
+              className='mx-auto hidden shrink-0 px-2 lg:flex'
+              items={stepperItems}
+            />
 
             <div className='ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5'>
               {designData && designData.event.dates ? (
@@ -147,34 +141,6 @@ export function DesignShell({ active, children }: DesignShellProperties) {
               ) : null}
               <div className='hidden xl:block'>
                 <CountdownTimer startDate={eventStartDate} />
-              </div>
-              <div className='hidden lg:block'>
-                <EventSwitcher
-                  badge={eventClient.slice(0, 2).toUpperCase()}
-                  items={(eventList?.content ?? []).map((ev) => ({
-                    id: ev.id,
-                    name: ev.name ?? 'Untitled event',
-                    meta: ev.eventType?.replaceAll('_', ' ') ?? 'Event',
-                    isActive: ev.id === eventId || ev.slug === eventId,
-                  }))}
-                  label={eventClient}
-                  onBrowseAll={() => router.push('/events')}
-                  onSelect={(id) => {
-                    const ev = (eventList?.content ?? []).find(
-                      (event) => event.id === id,
-                    )
-                    if (ev) {
-                      router.push(
-                        getEventLifecyclePath(
-                          ev.id,
-                          ev.status ?? 'PLANNING',
-                          ev.slug,
-                        ),
-                      )
-                    }
-                  }}
-                  sublabel={eventName}
-                />
               </div>
               <NotificationBell eventId={eventId} />
               <UserMenu

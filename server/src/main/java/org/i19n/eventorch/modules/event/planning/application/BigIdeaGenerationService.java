@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -33,6 +34,7 @@ public class BigIdeaGenerationService {
     private final CorporateEventPlanRepository planRepository;
     private final BigIdeaVersionPort bigIdeaVersionPort;
     private final BriefUnderstandingService briefUnderstandingService;
+    private final PlanObjectiveService planObjectiveService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -44,7 +46,8 @@ public class BigIdeaGenerationService {
         ensureRegenerationAllowed(existing);
 
         CorporateEventNormalization norm = normalizationForBigIdea(planId);
-        CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm);
+        List<PlanObjectiveService.ObjectiveDto> objectives = requireObjectives(planId);
+        CorporateEventAIPort.BigIdeaPrompt prompt = buildPrompt(plan, norm, objectives);
 
         BigIdea generated = aiPort.generateBigIdea(prompt);
         if (generated == null) {
@@ -107,7 +110,8 @@ public class BigIdeaGenerationService {
         ensureRegenerationAllowed(existing);
 
         CorporateEventNormalization norm = normalizationForBigIdea(planId);
-        CorporateEventAIPort.BigIdeaPrompt context = buildPrompt(plan, norm);
+        List<PlanObjectiveService.ObjectiveDto> objectives = requireObjectives(planId);
+        CorporateEventAIPort.BigIdeaPrompt context = buildPrompt(plan, norm, objectives);
 
         String existingJson;
         try {
@@ -408,6 +412,16 @@ public class BigIdeaGenerationService {
             ));
     }
 
+    private List<PlanObjectiveService.ObjectiveDto> requireObjectives(UUID planId) {
+        List<PlanObjectiveService.ObjectiveDto> objectives = planObjectiveService.getObjectives(planId);
+        if (objectives.isEmpty()) {
+            throw new IllegalStateException(
+                "Add at least one planning objective before generating the Big Idea."
+            );
+        }
+        return objectives;
+    }
+
     @Transactional
     public BigIdea updateStatus(UUID planId, String newStatus) {
         BigIdea existing = getBigIdea(planId);
@@ -436,7 +450,9 @@ public class BigIdeaGenerationService {
     }
 
     private CorporateEventAIPort.BigIdeaPrompt buildPrompt(
-            CorporateEventPlan plan, CorporateEventNormalization norm) {
+            CorporateEventPlan plan,
+            CorporateEventNormalization norm,
+            List<PlanObjectiveService.ObjectiveDto> objectives) {
         String eventName = null;
         String hostOrg = null;
         String primaryObjective = null;
@@ -486,6 +502,38 @@ public class BigIdeaGenerationService {
                 agendaSummary = norm.programme().agendaSummary();
                 sessions = norm.programme().sessions() != null
                     ? norm.programme().sessions() : List.of();
+            }
+        }
+
+        // The planner's own tracked objectives (plan_objectives table) take priority over
+        // whatever the AI guessed from the raw brief text — they're deliberately curated,
+        // not extracted. Highest-priority objective leads; the rest become secondary.
+        // Their metric/target/measurement fields enrich (never replace) the brief-derived
+        // successCriteria, since that's literally what "how success is measured" means.
+        if (!objectives.isEmpty()) {
+            primaryObjective = objectives.get(0).text();
+            secondaryObjectives = objectives.size() > 1
+                ? objectives.subList(1, objectives.size()).stream()
+                    .map(PlanObjectiveService.ObjectiveDto::text)
+                    .toList()
+                : List.of();
+
+            String measurableLines = objectives.stream()
+                .filter(o -> o.metric() != null || o.target() != null)
+                .map(o -> {
+                    StringBuilder line = new StringBuilder(
+                        o.metric() != null ? o.metric() : o.text());
+                    if (o.target() != null) line.append(": ").append(o.target());
+                    if (o.measurementMethod() != null) {
+                        line.append(" (").append(o.measurementMethod()).append(")");
+                    }
+                    return line.toString();
+                })
+                .collect(Collectors.joining("; "));
+            if (!measurableLines.isEmpty()) {
+                successCriteria = (successCriteria != null && !successCriteria.isBlank())
+                    ? successCriteria + " " + measurableLines
+                    : measurableLines;
             }
         }
 

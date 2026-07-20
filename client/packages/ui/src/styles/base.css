@@ -66,6 +66,11 @@ html {
     h2 {
         font-family: var(--font-family-serif), serif;
         font-weight: 400;
+        /* Fraunces variable axes: opsz high for display sizes (sharpens
+           automatically at small ones), SOFT/WONK at 0 — the calmest
+           setting the family offers, reads as considered rather than
+           storybook. No-ops harmlessly on the serif fallback stack. */
+        font-variation-settings: "opsz" 72, "SOFT" 0, "WONK" 0;
     }
 
     h1 {

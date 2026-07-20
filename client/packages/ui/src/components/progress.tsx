@@ -6,9 +6,12 @@ import * as React from 'react';
 
 function Progress({
   className,
+  indicatorClassName,
   value,
   ...properties
-}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+}: React.ComponentProps<typeof ProgressPrimitive.Root> & {
+  indicatorClassName?: string;
+}) {
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
@@ -21,7 +24,10 @@ function Progress({
     >
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
-        className="bg-default h-full w-full flex-1 transition-all"
+        className={cn(
+          'bg-default h-full w-full flex-1 transition-all',
+          indicatorClassName
+        )}
         style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
       />
     </ProgressPrimitive.Root>

@@ -21,7 +21,7 @@ function fieldLabel(key: string) {
     .replace(/^./, (character) => character.toUpperCase());
 }
 
-function hasValue(value: unknown): boolean {
+export function hasValue(value: unknown): boolean {
   if (value === null || value === undefined || value === "") return false;
   if (Array.isArray(value)) return value.some(hasValue);
   if (typeof value === "object") {
