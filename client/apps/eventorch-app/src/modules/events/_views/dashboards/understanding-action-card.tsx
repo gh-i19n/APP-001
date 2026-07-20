@@ -3,6 +3,7 @@
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { AssumptionEntry } from "./assumption-review-list";
 import {
   contradictionSummary,
@@ -21,6 +22,15 @@ interface UnderstandingActionCardProps {
   readonly hasRemainingBriefDriftContradiction?: boolean;
   readonly eventId?: string;
   readonly clarificationQuestionsContent?: React.ReactNode;
+  /**
+   * Pre-redesign, assumptions/contradictions were their own chapter with a
+   * manual "Confirm chapter" button like every other chapter. Now that it's
+   * this standalone strip, there's no button left to click — so the moment
+   * this card goes all-clear, it confirms that chapter on the planner's
+   * behalf instead of leaving the gate permanently unconfirmable.
+   */
+  readonly onAutoConfirmChapter?: () => void;
+  readonly alreadyConfirmed?: boolean;
 }
 
 interface ActionRow {
@@ -48,18 +58,42 @@ export function UnderstandingActionCard({
   hasRemainingBriefDriftContradiction,
   eventId,
   clarificationQuestionsContent,
+  onAutoConfirmChapter,
+  alreadyConfirmed,
 }: UnderstandingActionCardProps) {
   const allClear =
     assumptionsNeedingReview.length === 0 && contradictions.length === 0;
+  const [dismissed, setDismissed] = useState(false);
+
+  // New outstanding items (e.g. a re-uploaded brief) should reopen the
+  // strip even if the planner previously dismissed an earlier all-clear.
+  useEffect(() => {
+    if (!allClear) setDismissed(false);
+  }, [allClear]);
+
+  // Silently close the gate the moment it goes all-clear — no manual
+  // "Confirm chapter" click, since there's no button left to click for it.
+  useEffect(() => {
+    if (allClear && !alreadyConfirmed) onAutoConfirmChapter?.();
+  }, [allClear, alreadyConfirmed, onAutoConfirmChapter]);
 
   if (allClear) {
+    if (dismissed) return null;
     return (
       <div className="mb-8 flex items-center gap-2 rounded-lg border border-ok/30 bg-ok-tint px-6 py-4">
-        <Icon className="text-ok" name="CheckCircle2" size={16} />
-        <p className="m-0 text-sm text-ok">
+        <Icon className="text-ok shrink-0" name="CheckCircle2" size={16} />
+        <p className="m-0 flex-1 text-sm text-ok">
           Nothing outstanding — all assumptions and contradictions have been
           reviewed.
         </p>
+        <button
+          aria-label="Dismiss"
+          className="shrink-0 rounded-md p-1 text-ok transition-colors hover:bg-ok/10"
+          onClick={() => setDismissed(true)}
+          type="button"
+        >
+          <Icon name="X" size={14} />
+        </button>
       </div>
     );
   }

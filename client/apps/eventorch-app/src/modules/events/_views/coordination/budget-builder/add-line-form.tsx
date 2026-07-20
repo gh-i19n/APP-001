@@ -78,7 +78,7 @@ export function AddLineForm({
   if (!open) {
     return (
       <Button
-        className="flex w-full items-center gap-2 rounded-lg border border-dashed border-rule px-3 py-2.5 text-sm text-ink-4 transition-colors hover:border-accent/40 hover:bg-accent-tint hover:text-accent"
+        className="flex w-full items-center gap-2 bg-accent-tint rounded-lg border border-dashed border-rule px-3 py-2.5 text-sm text-ink-4 transition-colors hover:border-accent/40 hover:bg-accent-tint hover:text-accent"
         type="button"
         variant="ghost"
         onClick={() => setOpen(true)}

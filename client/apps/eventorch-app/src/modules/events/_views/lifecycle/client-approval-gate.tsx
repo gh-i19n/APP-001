@@ -343,6 +343,7 @@ export function ClientApprovalGate({
 
       {subjectType === "EVENT_PLAN" ? (
         <AppDialog
+          className="sm:max-w-3xl"
           onOpenChange={setPreviewOpen}
           open={previewOpen}
           title="Concept summary preview"

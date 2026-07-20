@@ -225,6 +225,7 @@ export function ApprovalsView() {
       </div>
 
       <AppDialog
+        className="sm:max-w-5xl"
         onOpenChange={(open) => {
           if (!open) setPreviewApproval(null);
         }}

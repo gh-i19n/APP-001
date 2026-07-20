@@ -1,27 +1,27 @@
-"use client";
+'use client'
 
-import type { ConceptApprovalSnapshot } from "../../types/approval";
+import type { ConceptApprovalSnapshot } from '../../types/approval'
 
 const PRIORITY_TONE: Record<number, string> = {
-  1: "bg-accent-tint text-accent-ink",
-  2: "bg-accent-tint/70 text-accent-ink",
-  3: "bg-rule text-ink-4",
-  4: "bg-rule text-ink-5",
-  5: "bg-rule/50 text-ink-5",
-};
+  1: 'bg-accent-tint text-accent-ink',
+  2: 'bg-accent-tint/70 text-accent-ink',
+  3: 'bg-rule text-ink-4',
+  4: 'bg-rule text-ink-5',
+  5: 'bg-rule/50 text-ink-5',
+}
 
 function formatEventLine(snapshot: ConceptApprovalSnapshot): string | null {
-  const parts: string[] = [];
+  const parts: string[] = []
   if (snapshot.startDate) {
     const range =
       snapshot.endDate && snapshot.endDate !== snapshot.startDate
         ? `${snapshot.startDate} – ${snapshot.endDate}`
-        : snapshot.startDate;
-    parts.push(range);
+        : snapshot.startDate
+    parts.push(range)
   }
-  if (snapshot.venueName) parts.push(snapshot.venueName);
-  if (snapshot.attendeeCount) parts.push(`${snapshot.attendeeCount} attendees`);
-  return parts.length > 0 ? parts.join(" · ") : null;
+  if (snapshot.venueName) parts.push(snapshot.venueName)
+  if (snapshot.attendeeCount) parts.push(`${snapshot.attendeeCount} attendees`)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 /**
@@ -34,179 +34,198 @@ function formatEventLine(snapshot: ConceptApprovalSnapshot): string | null {
 export function ConceptSummaryPreview({
   snapshot,
 }: {
-  readonly snapshot: ConceptApprovalSnapshot;
+  readonly snapshot: ConceptApprovalSnapshot
 }) {
-  const eventLine = formatEventLine(snapshot);
+  const eventLine = formatEventLine(snapshot)
   const hasBigIdea = Boolean(
-    snapshot.bigIdeaTheme || snapshot.bigIdeaTagline || snapshot.bigIdeaKeyMessage,
-  );
-  const hasObjectives = snapshot.objectives.length > 0;
+    snapshot.bigIdeaTheme ||
+    snapshot.bigIdeaTagline ||
+    snapshot.bigIdeaKeyMessage,
+  )
+  const hasObjectives = snapshot.objectives.length > 0
   const hasScope =
     snapshot.scopeInclusions.length > 0 ||
     snapshot.scopeExclusions.length > 0 ||
-    snapshot.scopeDeliverables.length > 0;
-  const budgetEstimate = snapshot.budgetEstimate;
+    snapshot.scopeDeliverables.length > 0
+  const budgetEstimate = snapshot.budgetEstimate
 
   return (
-    <div className="space-y-4">
+    <div className='space-y-4'>
       {snapshot.eventName || eventLine ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3">
+        <div className='rounded-xl border border-rule bg-eo-card px-4 py-3'>
           {snapshot.eventName ? (
-            <p className="m-0 font-serif text-lg font-medium text-ink">
+            <p className='m-0 font-serif text-lg font-medium text-ink'>
               {snapshot.eventName}
             </p>
           ) : null}
           {eventLine ? (
-            <p className="m-0 mt-1 text-xs text-ink-4">{eventLine}</p>
+            <p className='m-0 mt-1 text-xs text-ink-4'>{eventLine}</p>
           ) : null}
         </div>
       ) : null}
 
-      {hasBigIdea ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 text-xs font-semibold uppercase tracking-widest text-ink-5">
-            Big idea
-          </p>
-          {snapshot.bigIdeaTheme ? (
-            <p className="m-0 mt-2 text-sm font-medium text-ink">
-              {snapshot.bigIdeaTheme}
+      <div className='grid gap-4 sm:grid-cols-2'>
+        {hasBigIdea ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Big idea
             </p>
-          ) : null}
-          {snapshot.bigIdeaTagline ? (
-            <p className="m-0 mt-1 text-sm italic text-ink-3">
-              {snapshot.bigIdeaTagline}
-            </p>
-          ) : null}
-          {snapshot.bigIdeaKeyMessage ? (
-            <p className="m-0 mt-2 text-xs leading-relaxed text-ink-4">
-              {snapshot.bigIdeaKeyMessage}
-            </p>
-          ) : null}
-          {!snapshot.bigIdeaTheme && snapshot.businessObjective ? (
-            <p className="m-0 mt-2 text-xs leading-relaxed text-ink-4">
-              {snapshot.businessObjective}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {hasObjectives ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
-            Planning objectives
-          </p>
-          <ul className="m-0 list-none space-y-1.5 p-0">
-            {snapshot.objectives.map((objective, index) => (
-              <li className="flex items-center gap-2.5" key={index}>
-                <span
-                  className={`inline-flex h-5 w-7 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-medium ${PRIORITY_TONE[objective.priority] ?? "bg-rule text-ink-5"}`}
-                >
-                  P{objective.priority}
-                </span>
-                <span className="flex-1 text-xs text-ink-2">{objective.text}</span>
-                {objective.target ? (
-                  <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-accent-tint px-1.5 font-mono text-xs text-accent-ink">
-                    {objective.target}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {hasScope ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
-            Scope
-          </p>
-          {snapshot.scopeInclusions.length > 0 ? (
-            <div className="mb-2">
-              <p className="m-0 text-xs font-medium text-ink-4">In scope</p>
-              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2">
-                {snapshot.scopeInclusions.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {snapshot.scopeExclusions.length > 0 ? (
-            <div className="mb-2">
-              <p className="m-0 text-xs font-medium text-ink-4">Out of scope</p>
-              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2">
-                {snapshot.scopeExclusions.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {snapshot.scopeDeliverables.length > 0 ? (
-            <div>
-              <p className="m-0 text-xs font-medium text-ink-4">Deliverables</p>
-              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2">
-                {snapshot.scopeDeliverables.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {budgetEstimate ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
-            Budget estimate
-          </p>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            {budgetEstimate.givenBudget != null ? (
-              <span className="text-xs text-ink-4">
-                Given:{" "}
-                <span className="font-medium text-ink-2">
-                  {formatMoney(budgetEstimate.givenBudget, budgetEstimate.currency)}
-                </span>
-              </span>
+            {snapshot.bigIdeaTheme ? (
+              <p className='m-0 mt-2 text-sm font-medium text-ink'>
+                {snapshot.bigIdeaTheme}
+              </p>
             ) : null}
-            {budgetEstimate.estimatedTotal != null ? (
-              <span className="text-xs text-ink-4">
-                Estimated:{" "}
-                <span className="font-medium text-ink-2">
-                  {formatMoney(budgetEstimate.estimatedTotal, budgetEstimate.currency)}
-                </span>
-              </span>
+            {snapshot.bigIdeaTagline ? (
+              <p className='m-0 mt-1 text-sm italic text-ink-3'>
+                {snapshot.bigIdeaTagline}
+              </p>
             ) : null}
-            {budgetEstimate.variance != null &&
-            budgetEstimate.variancePercent != null ? (
-              <span className="text-xs text-ink-4">
-                Variance:{" "}
-                <span className="font-medium text-ink-2">
-                  {formatMoney(budgetEstimate.variance, budgetEstimate.currency)} (
-                  {budgetEstimate.variancePercent > 0 ? "+" : ""}
-                  {budgetEstimate.variancePercent}%)
-                </span>
-              </span>
+            {snapshot.bigIdeaKeyMessage ? (
+              <p className='m-0 mt-2 text-xs leading-relaxed text-ink-4'>
+                {snapshot.bigIdeaKeyMessage}
+              </p>
+            ) : null}
+            {!snapshot.bigIdeaTheme && snapshot.businessObjective ? (
+              <p className='m-0 mt-2 text-xs leading-relaxed text-ink-4'>
+                {snapshot.businessObjective}
+              </p>
             ) : null}
           </div>
-          {budgetEstimate.factorsConsidered.length > 0 ? (
-            <p className="m-0 mt-2 text-xs text-ink-5">
-              Based on: {budgetEstimate.factorsConsidered.join(" · ")}
+        ) : null}
+
+        {hasObjectives ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Planning objectives
             </p>
-          ) : null}
-        </div>
-      ) : null}
+            <ul className='m-0 list-none space-y-1.5 p-0'>
+              {snapshot.objectives.map((objective, index) => (
+                <li className='flex items-center gap-2.5' key={index}>
+                  <span
+                    className={`inline-flex h-5 w-7 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-medium ${PRIORITY_TONE[objective.priority] ?? 'bg-rule text-ink-5'}`}
+                  >
+                    P{objective.priority}
+                  </span>
+                  <span className='flex-1 text-xs text-ink-2'>
+                    {objective.text}
+                  </span>
+                  {objective.target ? (
+                    <span className='inline-flex h-5 shrink-0 items-center rounded-sm bg-accent-tint px-1.5 font-mono text-xs text-accent-ink'>
+                      {objective.target}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {hasScope ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Scope
+            </p>
+            {snapshot.scopeInclusions.length > 0 ? (
+              <div className='mb-2'>
+                <p className='m-0 text-xs font-medium text-ink-4'>In scope</p>
+                <ul className='m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2'>
+                  {snapshot.scopeInclusions.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {snapshot.scopeExclusions.length > 0 ? (
+              <div className='mb-2'>
+                <p className='m-0 text-xs font-medium text-ink-4'>
+                  Out of scope
+                </p>
+                <ul className='m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2'>
+                  {snapshot.scopeExclusions.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {snapshot.scopeDeliverables.length > 0 ? (
+              <div>
+                <p className='m-0 text-xs font-medium text-ink-4'>
+                  Deliverables
+                </p>
+                <ul className='m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2'>
+                  {snapshot.scopeDeliverables.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {budgetEstimate ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Budget estimate
+            </p>
+            <div className='flex flex-col gap-1'>
+              {budgetEstimate.givenBudget != null ? (
+                <span className='text-xs text-ink-4'>
+                  Given:{' '}
+                  <span className='font-medium text-ink-2'>
+                    {formatMoney(
+                      budgetEstimate.givenBudget,
+                      budgetEstimate.currency,
+                    )}
+                  </span>
+                </span>
+              ) : null}
+              {budgetEstimate.estimatedTotal != null ? (
+                <span className='text-xs text-ink-4'>
+                  Estimated:{' '}
+                  <span className='font-medium text-ink-2'>
+                    {formatMoney(
+                      budgetEstimate.estimatedTotal,
+                      budgetEstimate.currency,
+                    )}
+                  </span>
+                </span>
+              ) : null}
+              {budgetEstimate.variance != null &&
+              budgetEstimate.variancePercent != null ? (
+                <span className='text-xs text-ink-4'>
+                  Variance:{' '}
+                  <span className='font-medium text-ink-2'>
+                    {formatMoney(
+                      budgetEstimate.variance,
+                      budgetEstimate.currency,
+                    )}{' '}
+                    ({budgetEstimate.variancePercent > 0 ? '+' : ''}
+                    {budgetEstimate.variancePercent}%)
+                  </span>
+                </span>
+              ) : null}
+            </div>
+            {budgetEstimate.factorsConsidered.length > 0 ? (
+              <p className='m-0 mt-2 text-xs text-ink-5'>
+                Based on: {budgetEstimate.factorsConsidered.join(' · ')}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
-  );
+  )
 }
 
 function formatMoney(amount: number, currency: string | null): string {
   try {
     return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currency ?? "GBP",
+      style: 'currency',
+      currency: currency ?? 'GBP',
       maximumFractionDigits: 0,
-    }).format(amount);
+    }).format(amount)
   } catch {
-    return `${amount}`;
+    return `${amount}`
   }
 }
 
@@ -214,13 +233,13 @@ function formatMoney(amount: number, currency: string | null): string {
 export function ConceptSummaryPreviewFromJson({
   json,
 }: {
-  readonly json: string;
+  readonly json: string
 }) {
-  let snapshot: ConceptApprovalSnapshot;
+  let snapshot: ConceptApprovalSnapshot
   try {
-    snapshot = JSON.parse(json) as ConceptApprovalSnapshot;
+    snapshot = JSON.parse(json) as ConceptApprovalSnapshot
   } catch {
-    return null;
+    return null
   }
-  return <ConceptSummaryPreview snapshot={snapshot} />;
+  return <ConceptSummaryPreview snapshot={snapshot} />
 }

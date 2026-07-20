@@ -89,7 +89,17 @@ interface UnderstandingChapter {
   readonly singleColumn?: boolean
 }
 
-export const UNDERSTANDING_CHAPTER_COUNT = 4
+/**
+ * The assumptions/contradictions chapter id — pre-redesign this was a 5th
+ * chapter ("What still requires confirmation") with its own manual "Confirm
+ * chapter" button in `chapters` below. It's now the standalone
+ * UnderstandingActionCard strip above the chapter list instead, so nothing
+ * calls confirmUnderstandingChapter for it anymore; UnderstandingActionCard
+ * fires that call itself the instant it goes all-clear (see there).
+ */
+export const ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID = 'uob-confirmation'
+
+export const UNDERSTANDING_CHAPTER_COUNT = 5
 
 const chapters: readonly UnderstandingChapter[] = [
   {
@@ -436,15 +446,18 @@ export function BriefUnderstandingDocument({
           <p className='m-0 text-xs text-ink-4'>
             {confirmed
               ? `Confirmed version ${understanding.latestVersionNumber}`
-              : confirmedChapters.size === chapters.length
+              : confirmedChapters.size === UNDERSTANDING_CHAPTER_COUNT
                 ? 'All chapters reviewed — send to the client for confirmation'
-                : `${confirmedChapters.size} of ${chapters.length} chapters reviewed`}
+                : `${confirmedChapters.size} of ${UNDERSTANDING_CHAPTER_COUNT} chapters reviewed`}
           </p>
         ) : null}
       </div>
 
       <UnderstandingActionCard
         acknowledgingAssumption={acknowledgeAssumptionMutation.isPending}
+        alreadyConfirmed={confirmedChapters.has(
+          ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
+        )}
         assumptionsNeedingReview={
           ((understanding.content.assumptions ??
             []) as readonly AssumptionEntry[]).filter(
@@ -466,6 +479,15 @@ export function BriefUnderstandingDocument({
                 acknowledgeAssumptionMutation.mutate({
                   assumption: entry.assumption,
                   basis: entry.basis,
+                })
+            : undefined
+        }
+        onAutoConfirmChapter={
+          !readOnly && planId && !chapterMutation.isPending
+            ? () =>
+                chapterMutation.mutate({
+                  chapterId: ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
+                  confirm: true,
                 })
             : undefined
         }

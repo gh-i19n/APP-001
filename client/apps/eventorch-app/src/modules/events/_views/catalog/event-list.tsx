@@ -98,16 +98,26 @@ export function EventListView() {
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
         {/* Page header */}
-        <div className="mb-8">
-          <p className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
-            Event Management
-          </p>
-          <h1 className="font-serif text-3xl font-normal tracking-tight text-ink m-0">
-            Events
-          </h1>
-          <p className="text-ink-4 text-sm mt-1.5 max-w-170">
-            Create a new event from a brief or browse existing ones.
-          </p>
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
+              Event Management
+            </p>
+            <h1 className="font-serif text-3xl font-normal tracking-tight text-ink m-0">
+              Events
+            </h1>
+            <p className="text-ink-4 text-sm mt-1.5 max-w-170">
+              Create a new event from a brief or browse existing ones.
+            </p>
+          </div>
+          <Link
+            data-tour="create-event"
+            className="inline-flex shrink-0 items-center justify-center gap-2 h-9 px-4 rounded-md text-sm font-medium bg-accent text-paper hover:bg-accent/90 transition-[background,border-color] duration-160"
+            href="/events/new"
+          >
+            <Icon name="Plus" size={14} />
+            New event
+          </Link>
         </div>
 
         <div className="mb-10 space-y-8">
@@ -145,24 +155,14 @@ export function EventListView() {
         </div>
 
         <section className="flex-1 space-y-6">
-          {/* Sub-header + search + filter */}
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
-                Existing events
-              </h2>
-              <p className="text-ink-4 text-sm mt-1">
-                Open a previous event blueprint or manage its lifecycle stage.
-              </p>
-            </div>
-            <Link
-              data-tour="create-event"
-              className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-md text-sm font-medium bg-accent text-paper hover:bg-accent/90 transition-[background,border-color] duration-160"
-              href="/events/new"
-            >
-              <Icon name="Plus" size={14} />
-              New event
-            </Link>
+          {/* Sub-header */}
+          <div>
+            <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
+              Existing events
+            </h2>
+            <p className="text-ink-4 text-sm mt-1">
+              Open a previous event blueprint or manage its lifecycle stage.
+            </p>
           </div>
 
           {/* Search + filter row */}
@@ -226,8 +226,8 @@ export function EventListView() {
                 No events yet
               </h2>
               <p className="mt-1.5 max-w-md text-sm text-ink-4">
-                Describe the event below to create the event and generate its
-                first service plan.
+                Use New event above to describe it and generate its first
+                service plan.
               </p>
             </div>
           ) : (
