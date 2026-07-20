@@ -3,11 +3,7 @@ package org.i19n.eventorch.shared.infrastructure.email;
 import org.i19n.eventorch.shared.email.EmailDeliveryException;
 import org.i19n.eventorch.shared.email.EmailDeliveryPort;
 import org.i19n.eventorch.shared.email.EmailMessage;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.stereotype.Component;
 
-@Component
-@ConditionalOnMissingBean(EmailDeliveryPort.class)
 public class NoopEmailDeliveryGateway implements EmailDeliveryPort {
 
     @Override

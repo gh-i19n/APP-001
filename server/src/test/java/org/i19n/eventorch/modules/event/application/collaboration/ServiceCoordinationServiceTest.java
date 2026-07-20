@@ -36,6 +36,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -94,13 +95,13 @@ class ServiceCoordinationServiceTest {
             .thenReturn(Optional.of(requirement));
         when(planPort.findCorporateEventPlanById(planId)).thenReturn(Optional.of(plan));
         when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
-        when(proposalPort.findByServiceRequirementIdOrderByCreatedAtDesc(serviceId))
+        lenient().when(proposalPort.findByServiceRequirementIdOrderByCreatedAtDesc(serviceId))
             .thenReturn(List.of());
-        when(assignmentPort.findByServiceRequirementIdOrderByAssignedAtDesc(serviceId))
+        lenient().when(assignmentPort.findByServiceRequirementIdOrderByAssignedAtDesc(serviceId))
             .thenReturn(List.of());
-        when(invitationPort.findByServiceRequirementIdOrderBySentAtDesc(serviceId))
+        lenient().when(invitationPort.findByServiceRequirementIdOrderBySentAtDesc(serviceId))
             .thenReturn(List.of());
-        when(activityEntryPort.findTop100ByOrganizationIdAndEventIdOrderByCreatedAtDesc(
+        lenient().when(activityEntryPort.findTop100ByOrganizationIdAndEventIdOrderByCreatedAtDesc(
             organizationId,
             eventId
         )).thenReturn(List.of());

@@ -29,7 +29,7 @@ public class EventFieldAutoResolveService {
 
     private static final Map<String, String> EVENT_FIELD_TO_FIELD_PATH = Map.of(
         "planningBudget",  "budget.total",
-        "attendeeCount",   "audience.expectedAttendance",
+        "attendeeCount",   "audience.onsitePlanningCount",
         "startDate",       "eventIdentity.dates",
         "endDate",         "eventIdentity.dates",
         "venueName",       "venueAndSpaces.venueName",

@@ -11,7 +11,29 @@
       "Bash(PGPASSWORD=eventorch_dev psql *)",
       "Bash(pnpm run typecheck *)",
       "Bash(pnpm run test *)",
-      "Bash(pnpm vitest *)"
+      "Bash(pnpm vitest *)",
+      "mcp__chrome-devtools__new_page",
+      "mcp__chrome-devtools__fill",
+      "mcp__chrome-devtools__evaluate_script",
+      "mcp__chrome-devtools__type_text",
+      "mcp__chrome-devtools__wait_for",
+      "mcp__chrome-devtools__list_console_messages",
+      "mcp__chrome-devtools__list_pages",
+      "Bash(python3 -)",
+      "Bash(python3 -c ' *)",
+      "mcp__chrome-devtools__press_key",
+      "WebFetch(domain:dribbble.com)",
+      "mcp__chrome-devtools__select_page",
+      "Bash(xargs -I{} echo {})",
+      "Bash(JAVA_HOME=/opt/jdk-21.0.11+10 ./gradlew compileJava -q)",
+      "Bash(echo \"exit code: $?\")",
+      "Bash(grep -n \"^  [A-Z][a-zA-Z]*,$\" /home/i19n/Documents/APP-001/client/packages/ui/src/lib/icons/lucide.ts)",
+      "Read(//dev/**)",
+      "WebFetch(domain:claude.ai)",
+      "Bash(xargs -n1 basename)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(echo \"APP EXIT:$?\")",
+      "Bash(echo \"UI EXIT:$?\")"
     ]
   }
 }

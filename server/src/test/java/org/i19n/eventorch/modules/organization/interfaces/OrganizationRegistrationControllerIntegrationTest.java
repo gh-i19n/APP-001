@@ -1,4 +1,4 @@
-package org.i19n.eventorch.modules.identity.interfaces;
+package org.i19n.eventorch.modules.organization.interfaces;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

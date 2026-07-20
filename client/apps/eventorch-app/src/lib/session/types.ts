@@ -1,12 +1,27 @@
-import type { Employee, AuthTokens, Role } from "@/lib/auth-types";
+import type { Employee, AuthTokens } from "@/lib/auth-types";
 
-/** Stored in __evt_meta cookie — HMAC-SHA256 signed */
+/** One organization the signed-in identity belongs to (for the org switcher). */
+export interface MembershipSummary {
+  organizationId: string;
+  name: string | null;
+  slug: string | null;
+  orgRole: string;
+}
+
+/**
+ * Stored in __evt_meta cookie — HMAC-SHA256 signed. Org role and claims are the
+ * caller's standing in the ACTIVE organization, resolved by the backend; the
+ * frontend never synthesizes them.
+ */
 export interface SessionMeta {
   id: string;
   fullName: string;
   email: string;
-  role: { id: string; name: string };
-  permissions: string[];
+  organizationId: string | null;
+  organizationName: string | null;
+  orgRole: string | null;
+  claims: string[];
+  memberships: MembershipSummary[];
   onboardingCompleted: boolean;
   userType: string | null;
   exp: number; // Unix seconds
@@ -17,8 +32,11 @@ export interface AppSession {
   user: {
     id: string;
     employee: Employee;
-    role: Role;
-    permissions: string[];
+    organizationId: string | null;
+    organizationName: string | null;
+    orgRole: string | null;
+    claims: string[];
+    memberships: MembershipSummary[];
     onboardingCompleted: boolean;
     userType: string | null;
   };
@@ -35,13 +53,12 @@ export interface UseSessionReturn {
   refresh: () => Promise<void>;
 }
 
-/** Body sent to POST /api/auth/session after a successful login */
+/** Body sent to POST /api/auth/session after a successful login/register/accept */
 export interface SetSessionBody {
   employee: {
     id: string;
     fullName: string;
     email: string;
-    role: { id: string; name: string };
     onboardingCompleted: boolean;
     userType?: string | null;
   };
@@ -49,7 +66,11 @@ export interface SetSessionBody {
     accessToken: string;
     refreshToken: string;
   };
-  permissions: string[];
+  organizationId: string | null;
+  organizationName: string | null;
+  orgRole: string | null;
+  claims: string[];
+  memberships: MembershipSummary[];
 }
 
 /** Response from GET /api/auth/token */

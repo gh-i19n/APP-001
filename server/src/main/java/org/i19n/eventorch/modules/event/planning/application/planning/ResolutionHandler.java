@@ -4,7 +4,6 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface ResolutionHandler {
 

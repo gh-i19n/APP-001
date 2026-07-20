@@ -1,7 +1,9 @@
 import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
+  AddRecipientPayload,
   ApprovalResponse,
+  ConceptApprovalSnapshot,
   CreateApprovalPayload,
   SendApprovalPayload,
   UpdateApprovalPayload,
@@ -72,5 +74,34 @@ export class ApprovalService {
       {},
     );
     return unwrap(response?.data, "Unable to withdraw approval.");
+  }
+
+  async getConceptSummary(eventId: string): Promise<ConceptApprovalSnapshot> {
+    const response = await this.http.get<ApiResponse<ConceptApprovalSnapshot>>(
+      `/api/v1/planning/events/${eventId}/approvals/concept-summary`,
+    );
+    return unwrap(response?.data, "Unable to load the concept summary.");
+  }
+
+  async addRecipient(
+    eventId: string,
+    approvalId: string,
+    payload: AddRecipientPayload,
+  ): Promise<ApprovalResponse> {
+    const response = await this.http.post<ApiResponse<ApprovalResponse>>(
+      `/api/v1/planning/events/${eventId}/approvals/${approvalId}/recipients`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to add recipient.");
+  }
+
+  async removeRecipient(
+    eventId: string,
+    approvalId: string,
+    recipientId: string,
+  ): Promise<void> {
+    await this.http.delete<ApiResponse<void>>(
+      `/api/v1/planning/events/${eventId}/approvals/${approvalId}/recipients/${recipientId}`,
+    );
   }
 }

@@ -16,22 +16,35 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.planning.application.planning.EventFieldAutoResolveService;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.OrgType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.TeamMemberLayer;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.EventSpecification;
+import org.i19n.eventorch.modules.identity.application.MembershipService;
+import org.i19n.eventorch.modules.identity.domain.OrgClaims;
+import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.i19n.eventorch.shared.dto.PaginatedResponse;
 import org.i19n.eventorch.shared.dto.SortParser;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -50,6 +63,10 @@ public class EventService {
     private final EventFieldAutoResolveService fieldAutoResolveService;
     private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
+    private final BudgetService budgetService;
+    private final EventTeamMemberRepository teamMemberRepository;
+    private final UserRepository userRepository;
+    private final MembershipService membershipService;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -74,6 +91,7 @@ public class EventService {
         event.setPlanningDeadline(command.getPlanningDeadline());
         event.setPlanningCurrency(command.getPlanningCurrency());
         event.setCreatedBy(tenantContext.getUserId());
+        event.setCreatedFromBrief(command.isCreatedFromBrief());
 
         // Pre-assign the UUID so slug/code can be derived before the first save.
         UUID newId = UUID.randomUUID();
@@ -90,7 +108,47 @@ public class EventService {
         plan.setCreatedBy(tenantContext.getUserId());
         corporateEventPlanRepository.save(plan);
 
+        // The creator is the event's Lead Planner: seed them onto the team so
+        // they retain access and visibility once the event list and per-event
+        // permissions are scoped to membership.
+        seedCreatorAsLeadPlanner(saved);
+
         return saved;
+    }
+
+    private void seedCreatorAsLeadPlanner(Event event) {
+        UUID creatorId = event.getCreatedBy();
+        if (creatorId == null
+            || teamMemberRepository.findByUserIdAndEventId(creatorId, event.getId()).isPresent()) {
+            return;
+        }
+        String name = event.getLeadPlannerName();
+        String email = null;
+        var user = userRepository.findByIdAndOrganizationId(creatorId, event.getOrganizationId())
+            .orElse(null);
+        if (user != null) {
+            String fullName = ((user.getFirstName() != null ? user.getFirstName() : "") + " "
+                + (user.getLastName() != null ? user.getLastName() : "")).trim();
+            if (!fullName.isBlank()) {
+                name = fullName;
+            }
+            email = user.getEmail();
+        }
+        if (name == null || name.isBlank()) {
+            name = email != null && !email.isBlank() ? email : "Lead Planner";
+        }
+
+        EventTeamMember member = new EventTeamMember();
+        member.setId(UUID.randomUUID());
+        member.setEventId(event.getId());
+        member.setUserId(creatorId);
+        member.setName(name);
+        member.setEmail(email);
+        member.setRole("Lead Planner");
+        member.setOrgType(OrgType.INTERNAL);
+        member.setLayer(TeamMemberLayer.PLANNING);
+        member.setEventRole(EventRole.LEAD_PLANNER);
+        teamMemberRepository.save(member);
     }
 
     @Transactional(readOnly = true)
@@ -129,10 +187,28 @@ public class EventService {
                                                         String search) {
         Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
+        UUID organizationId = tenantContext.getOrganizationId();
 
-        var spec = EventSpecification.build(tenantContext.getOrganizationId(), status, search);
+        // events.view_all (org admins) sees every event; everyone else sees only
+        // events they are a team member of (mirrors EventPermissions.can). A
+        // member with no events gets an empty page rather than a malformed
+        // empty IN clause.
+        Collection<UUID> restrictToEventIds = null;
+        if (!membershipService.hasClaim(
+                tenantContext.getUserId(), organizationId, OrgClaims.OrgClaim.EVENTS_VIEW_ALL)) {
+            restrictToEventIds = teamMemberRepository
+                .findByUserId(tenantContext.getUserId()).stream()
+                .map(EventTeamMember::getEventId)
+                .collect(Collectors.toSet());
+            if (restrictToEventIds.isEmpty()) {
+                return PaginatedResponse.from(Page.empty(pageable));
+            }
+        }
+
+        var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds);
         return PaginatedResponse.from(eventRepository.findAll(spec, pageable));
     }
+
 
     @Transactional
     public Event updateEvent(UUID eventId, UpdateEventCommand command) {
@@ -153,48 +229,68 @@ public class EventService {
 
         Set<String> updatedFields = new HashSet<>();
 
-        if (command.getName() != null) {
-            event.rename(command.getName());
-            updatedFields.add("name");
+        // When a Brief Understanding owns this event, brief-derived fields are
+        // read-only here: they are edited in the UOB and projected onto the
+        // event one-directionally (brief -> UOB -> event). Only planner-
+        // operational fields stay editable, and no reverse form-to-UOB
+        // reconciliation runs, so a form save can never raise a contradiction.
+        // Manual events with no UOB keep full editability.
+        boolean hasUob = briefUnderstandingEditService.hasUnderstanding(eventId);
+
+        if (!hasUob) {
+            if (command.getName() != null) {
+                event.rename(command.getName());
+                updatedFields.add("name");
+            }
+            if (command.getDescription() != null) {
+                event.setDescription(command.getDescription());
+                updatedFields.add("description");
+            }
+            if (command.getVenueName() != null) {
+                event.setVenueName(command.getVenueName());
+                updatedFields.add("venueName");
+            }
+            if (command.getVenueAddress() != null) {
+                event.setVenueAddress(command.getVenueAddress());
+                updatedFields.add("venueAddress");
+            }
+            if (command.getTimezone() != null) {
+                event.setTimezone(command.getTimezone());
+                updatedFields.add("timezone");
+            }
+            if (command.getStartDate() != null) {
+                event.setStartDate(command.getStartDate());
+                updatedFields.add("startDate");
+            }
+            if (command.getEndDate() != null) {
+                event.setEndDate(command.getEndDate());
+                updatedFields.add("endDate");
+            }
+            if (event.datesInverted()) {
+                throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
+                    "The event would end before it starts. Check the start and end dates.");
+            }
+            if (command.getAttendeeCount() != null) {
+                event.setAttendeeCount(command.getAttendeeCount());
+                updatedFields.add("attendeeCount");
+            }
+            if (command.getPlanningBudget() != null) {
+                event.setPlanningBudget(command.getPlanningBudget());
+                updatedFields.add("planningBudget");
+            }
+            if (command.getCorporateClient() != null) {
+                event.setCorporateClient(command.getCorporateClient());
+                updatedFields.add("corporateClient");
+            }
+            if (command.getPlanningCurrency() != null) {
+                event.setPlanningCurrency(command.getPlanningCurrency());
+                updatedFields.add("planningCurrency");
+            }
         }
-        if (command.getDescription() != null) {
-            event.setDescription(command.getDescription());
-            updatedFields.add("description");
-        }
+
+        // Planner-operational fields are always editable on the form.
         if (command.getEventType() != null) {
             event.setEventType(command.getEventType());
-        }
-        if (command.getVenueName() != null) {
-            event.setVenueName(command.getVenueName());
-            updatedFields.add("venueName");
-        }
-        if (command.getVenueAddress() != null) {
-            event.setVenueAddress(command.getVenueAddress());
-            updatedFields.add("venueAddress");
-        }
-        if (command.getTimezone() != null) {
-            event.setTimezone(command.getTimezone());
-            updatedFields.add("timezone");
-        }
-        if (command.getStartDate() != null) {
-            event.setStartDate(command.getStartDate());
-            updatedFields.add("startDate");
-        }
-        if (command.getEndDate() != null) {
-            event.setEndDate(command.getEndDate());
-            updatedFields.add("endDate");
-        }
-        if (command.getAttendeeCount() != null) {
-            event.setAttendeeCount(command.getAttendeeCount());
-            updatedFields.add("attendeeCount");
-        }
-        if (command.getPlanningBudget() != null) {
-            event.setPlanningBudget(command.getPlanningBudget());
-            updatedFields.add("planningBudget");
-        }
-        if (command.getCorporateClient() != null) {
-            event.setCorporateClient(command.getCorporateClient());
-            updatedFields.add("corporateClient");
         }
         if (command.getLeadPlannerName() != null) {
             event.setLeadPlannerName(command.getLeadPlannerName());
@@ -205,14 +301,17 @@ public class EventService {
         if (command.getPlanningDeadline() != null) {
             event.setPlanningDeadline(command.getPlanningDeadline());
         }
-        if (command.getPlanningCurrency() != null) {
-            event.setPlanningCurrency(command.getPlanningCurrency());
-            updatedFields.add("planningCurrency");
-        }
 
         Event saved = eventRepository.save(event);
+        // Budget stays a single source of truth. For manual (no-UOB) events the
+        // form still seeds/updates the canonical EventBudget. When a UOB owns
+        // the event, budget flows UOB -> EventBudget on confirm and the form
+        // never touches it here.
+        if (updatedFields.contains("planningBudget")
+            || updatedFields.contains("planningCurrency")) {
+            budgetService.syncFromEventPlanningFields(eventId);
+        }
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
-        briefUnderstandingEditService.reconcileAfterEventDetailsUpdate(eventId, updatedFields);
         return saved;
     }
 
@@ -284,9 +383,10 @@ public class EventService {
     }
 
     /**
-     * Stage transitions are important domain mutations: they emit an
-     * activity entry and notify the lead planner (gate changes are what the
-     * team plans around).
+     * Stage transitions are important domain mutations: they emit an activity
+     * entry and notify the whole planning team (gate changes — "ready for gate",
+     * "passed its gate" — are what the team plans around), never just the lead
+     * planner. The actor who triggered the change is skipped by notifyUser.
      */
     private void recordStageTransition(Event event, EventStage stage, String type, String summary) {
         UUID actorId = tenantContext.getUserId();
@@ -300,19 +400,35 @@ public class EventService {
             summary,
             null
         );
-        UUID plannerId = event.getLeadPlannerId() != null
-            ? event.getLeadPlannerId()
-            : event.getCreatedBy();
-        collaborationService.notifyUser(
-            event,
-            plannerId,
-            actorId,
-            type,
-            summary,
-            event.getName(),
-            "EVENT",
-            event.getId()
-        );
+        notifyPlanningTeam(event, actorId, type, summary);
+    }
+
+    /** Notifies every planning-team member of the event (plus the lead planner and creator), except the actor. */
+    private void notifyPlanningTeam(Event event, UUID actorId, String type, String summary) {
+        Set<UUID> recipients = new LinkedHashSet<>();
+        if (event.getLeadPlannerId() != null) {
+            recipients.add(event.getLeadPlannerId());
+        }
+        if (event.getCreatedBy() != null) {
+            recipients.add(event.getCreatedBy());
+        }
+        teamMemberRepository.findByEventIdOrderByCreatedAtAsc(event.getId()).stream()
+            .map(EventTeamMember::getUserId)
+            .filter(Objects::nonNull)
+            .forEach(recipients::add);
+
+        for (UUID recipientId : recipients) {
+            collaborationService.notifyUser(
+                event,
+                recipientId,
+                actorId,
+                type,
+                summary,
+                event.getName(),
+                "EVENT",
+                event.getId()
+            );
+        }
     }
 
     private String stageLabel(EventStage stage) {

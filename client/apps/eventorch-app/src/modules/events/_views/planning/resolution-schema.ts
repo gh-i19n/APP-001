@@ -1,3 +1,4 @@
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type {
   PlanningIssueAnswerControl,
   PlanningIssueAnswerValueType,
@@ -111,11 +112,12 @@ export function coerceResolutionValue(
 export function formatResolutionAnswerValue(
   value: unknown,
   field?: ResolutionFieldSchema | null,
+  currency?: string | null,
 ): string | null {
   if (value === null || value === undefined || value === "") return null;
   if (Array.isArray(value)) {
     const text = value
-      .map((entry) => formatResolutionAnswerValue(entry, field))
+      .map((entry) => formatResolutionAnswerValue(entry, field, currency))
       .filter((entry): entry is string => Boolean(entry))
       .join(", ");
     return text || null;
@@ -135,6 +137,12 @@ export function formatResolutionAnswerValue(
           Number(dateOnly[3]),
         ),
       );
+    }
+  }
+  if (field?.valueType === "MONEY") {
+    const amount = Number(value);
+    if (Number.isFinite(amount)) {
+      return formatCurrency(amount, currency ?? "USD");
     }
   }
   return String(value);

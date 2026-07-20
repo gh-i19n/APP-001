@@ -38,20 +38,19 @@ public class OpenItemConstraintConversionService {
 
     @Transactional
     public OpenItemServiceConversionResponse convert(
-        UUID planId,
-        OpenItemServiceConversion.SourceType sourceType,
-        UUID sourceId,
-        ConvertOpenItemToConstraintRequest request,
-        UUID organizationId,
-        UUID convertedBy
-    ) {
+            UUID planId,
+            OpenItemServiceConversion.SourceType sourceType,
+            UUID sourceId,
+            ConvertOpenItemToConstraintRequest request,
+            UUID organizationId,
+            UUID convertedBy) {
         CorporateEventPlan plan = requireOwnedPlan(planId, organizationId);
 
         conversionRepository.findByPlanIdAndSourceTypeAndSourceId(planId, sourceType, sourceId)
-            .ifPresent(existing -> {
-                throw new IllegalArgumentException(
-                    "This open item has already been converted.");
-            });
+                .ifPresent(existing -> {
+                    throw new IllegalArgumentException(
+                            "This open item has already been converted.");
+                });
 
         String sourceAnswer = loadSourceAnswer(plan, sourceType, sourceId);
         String description = normalizeDescription(request.constraintDescription(), sourceAnswer);
@@ -60,15 +59,15 @@ public class OpenItemConstraintConversionService {
             throw new IllegalArgumentException("Target service is required for constraint conversion.");
         }
         ServiceRequirement service = serviceRequirementRepository.findById(request.targetServiceId())
-            .filter(candidate -> candidate.getPlanId().equals(planId) && candidate.isActive())
-            .orElseThrow(() -> new IllegalArgumentException(
-                "Target service does not belong to this plan."));
+                .filter(candidate -> candidate.getPlanId().equals(planId) && candidate.isActive())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Target service does not belong to this plan."));
 
         UUID constraintEntryId = UUID.randomUUID();
         appendConstraint(service, constraintEntryId, description,
-            normalizeType(request.constraintType()),
-            normalizeSeverity(request.constraintSeverity()),
-            sourceType);
+                normalizeType(request.constraintType()),
+                normalizeSeverity(request.constraintSeverity()),
+                sourceType);
         serviceRequirementRepository.save(service);
 
         OpenItemServiceConversion conversion = new OpenItemServiceConversion();
@@ -88,30 +87,29 @@ public class OpenItemConstraintConversionService {
 
     private CorporateEventPlan requireOwnedPlan(UUID planId, UUID organizationId) {
         CorporateEventPlan plan = planRepository.findById(planId)
-            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
-            .orElseThrow(() -> new IllegalArgumentException(
-                "Plan does not belong to this organization."));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Plan does not belong to this organization."));
         return plan;
     }
 
     private String loadSourceAnswer(
-        CorporateEventPlan plan,
-        OpenItemServiceConversion.SourceType sourceType,
-        UUID sourceId
-    ) {
+            CorporateEventPlan plan,
+            OpenItemServiceConversion.SourceType sourceType,
+            UUID sourceId) {
         return switch (sourceType) {
             case PLANNING_ISSUE -> {
                 PlanningIssue issue = planningIssueRepository.findById(sourceId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                        "Planning issue not found: " + sourceId));
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Planning issue not found: " + sourceId));
                 if (!issue.getEventId().equals(plan.getEventId())) {
                     throw new IllegalArgumentException(
-                        "Planning issue does not belong to this plan.");
+                            "Planning issue does not belong to this plan.");
                 }
                 if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.RESOLVED) {
                     throw new IllegalArgumentException(
-                        "Planning issue must be resolved before conversion.");
+                            "Planning issue must be resolved before conversion.");
                 }
                 yield answerText(issue.getAnswerJson());
             }
@@ -119,13 +117,12 @@ public class OpenItemConstraintConversionService {
     }
 
     private void appendConstraint(
-        ServiceRequirement service,
-        UUID constraintEntryId,
-        String description,
-        String type,
-        String severity,
-        OpenItemServiceConversion.SourceType sourceType
-    ) {
+            ServiceRequirement service,
+            UUID constraintEntryId,
+            String description,
+            String type,
+            String severity,
+            OpenItemServiceConversion.SourceType sourceType) {
         ArrayNode constraints = readConstraints(service.getConstraintsJson());
         ObjectNode entry = objectMapper.createObjectNode();
         entry.put("id", constraintEntryId.toString());
@@ -144,11 +141,11 @@ public class OpenItemConstraintConversionService {
         try {
             JsonNode parsed = objectMapper.readTree(json);
             return parsed != null && parsed.isArray()
-                ? (ArrayNode) parsed.deepCopy()
-                : objectMapper.createArrayNode();
+                    ? (ArrayNode) parsed.deepCopy()
+                    : objectMapper.createArrayNode();
         } catch (Exception exception) {
             throw new IllegalArgumentException(
-                "Existing service constraints are malformed.", exception);
+                    "Existing service constraints are malformed.", exception);
         }
     }
 
@@ -160,7 +157,7 @@ public class OpenItemConstraintConversionService {
             JsonNode answer = objectMapper.readTree(answerJson);
             JsonNode value = answer != null ? answer.get("value") : null;
             if (value != null && !value.isNull()) {
-                return value.isTextual() ? value.asText() : value.toString();
+                return value.isString() ? value.asString() : value.toString();
             }
             return answer != null ? answer.toString() : answerJson;
         } catch (Exception exception) {
@@ -177,12 +174,14 @@ public class OpenItemConstraintConversionService {
     }
 
     private String normalizeType(String type) {
-        if (type == null || type.isBlank()) return DEFAULT_CONSTRAINT_TYPE;
+        if (type == null || type.isBlank())
+            return DEFAULT_CONSTRAINT_TYPE;
         return type.trim().toUpperCase();
     }
 
     private String normalizeSeverity(String severity) {
-        if (severity == null || severity.isBlank()) return DEFAULT_SEVERITY;
+        if (severity == null || severity.isBlank())
+            return DEFAULT_SEVERITY;
         return severity.trim().toUpperCase();
     }
 
@@ -191,7 +190,7 @@ public class OpenItemConstraintConversionService {
             return objectMapper.writeValueAsString(value);
         } catch (Exception exception) {
             throw new IllegalArgumentException(
-                "Unable to serialize service constraints.", exception);
+                    "Unable to serialize service constraints.", exception);
         }
     }
 }

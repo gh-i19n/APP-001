@@ -14,6 +14,16 @@ description: How to launch and drive Eventorch locally to verify backend/API cha
   `docker exec server-postgres-1 psql -U eventorch -d eventorch -c "..."`
   (role `postgres` does not exist — use `eventorch`.)
 - Flyway state: `select version, description, success from flyway_schema_history order by installed_rank desc`.
+- **Uploaded-file storage is shared with the real dev instance by default** —
+  `eventorch.storage.local.base-dir` defaults to `./data/uploads`, resolved
+  from the working directory, so an 8081 test run and the real 8080 instance
+  write to the *same* directory on disk unless overridden. Always launch the
+  disposable instance with its own isolated storage dir, e.g.:
+  `EVENTORCH_STORAGE_DIR=/tmp/claude-scratch-uploads SERVER_PORT=8081 ./gradlew bootRun`.
+  Never `rm -rf` the default `data/uploads` path as a "cleanup" step — it may
+  contain real files from the dev instance, not just test artifacts, and
+  there is no backup. (Learned the hard way: a blanket cleanup once deleted
+  a real uploaded brief document.)
 
 ## Auth (get tokens without the UI)
 

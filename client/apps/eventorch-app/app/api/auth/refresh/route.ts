@@ -6,6 +6,7 @@ import {
   COOKIE_SESSION_META,
 } from "@/lib/session/cookie-names";
 import { signMeta } from "@/lib/session/session-manager";
+import type { MembershipSummary } from "@/lib/session/types";
 import { requiredServerEnv } from "@/lib/server-env";
 
 const BACKEND_URL = requiredServerEnv(
@@ -79,12 +80,22 @@ export async function POST(): Promise<NextResponse> {
     const refreshMaxAge = 60 * 60 * 24 * 30; // 30 days
 
     const metaExp = Math.floor(Date.now() / 1000) + accessExpiresIn;
+    // Org role and claims come from the backend's refresh payload for the
+    // pinned org — never fabricated here. (This route previously hardcoded
+    // admin + ["*"], silently escalating every refreshed session.)
+    const activeOrg = payload.activeOrganization as
+      | { id: string; name: string | null; slug: string | null }
+      | null
+      | undefined;
     const metaPayload = {
       id: payload.user.id as string,
       fullName: `${payload.user.firstName as string} ${payload.user.lastName as string}`,
       email: payload.user.email as string,
-      role: { id: "admin", name: "Administrator" },
-      permissions: ["*"],
+      organizationId: activeOrg?.id ?? null,
+      organizationName: activeOrg?.name ?? null,
+      orgRole: (payload.orgRole as string | null) ?? null,
+      claims: (payload.claims as string[]) ?? [],
+      memberships: (payload.memberships as MembershipSummary[]) ?? [],
       exp: metaExp,
       onboardingCompleted:
         ((payload.user as Record<string, unknown>)
@@ -105,8 +116,11 @@ export async function POST(): Promise<NextResponse> {
           fullName: metaPayload.fullName,
           email: metaPayload.email,
         },
-        role: metaPayload.role,
-        permissions: metaPayload.permissions,
+        organizationId: metaPayload.organizationId,
+        organizationName: metaPayload.organizationName,
+        orgRole: metaPayload.orgRole,
+        claims: metaPayload.claims,
+        memberships: metaPayload.memberships,
       },
       expires: new Date(metaExp * 1000).toISOString(),
     });

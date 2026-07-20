@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "@eventorch/ui/globals.css";
-@import "@xyflow/react/dist/style.css";
 
 @source "./**/*.{ts,tsx}";
 @source "../src/**/*.{ts,tsx}";

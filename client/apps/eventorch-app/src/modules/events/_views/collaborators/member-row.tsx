@@ -8,6 +8,8 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatInitials } from "@eventorch/ui/lib/utils";
+import { useCan } from "@/lib/session";
 import {
   useUpdateOrgMemberMutation,
   useRemoveOrgMemberMutation,
@@ -33,15 +35,13 @@ export function MemberRow({
 }) {
   const update = useUpdateOrgMemberMutation();
   const remove = useRemoveOrgMemberMutation();
+  const { can } = useCan();
 
   const isAdmin = member.role === "ORG_ADMIN";
   const isSelf = member.id === currentUserId;
+  const canManage = can("org.members.manage");
 
-  const initials = [member.firstName, member.lastName]
-    .filter(Boolean)
-    .map((n) => n[0] ?? "")
-    .join("")
-    .toUpperCase();
+  const initials = formatInitials(`${member.firstName} ${member.lastName}`);
 
   return (
     <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4">
@@ -59,7 +59,7 @@ export function MemberRow({
       >
         {ORG_ROLE_LABELS[member.role] ?? member.role}
       </span>
-      {!isSelf && (
+      {!isSelf && canManage && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button

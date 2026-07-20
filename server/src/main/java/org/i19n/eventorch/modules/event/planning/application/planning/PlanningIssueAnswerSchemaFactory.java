@@ -18,8 +18,7 @@ import java.util.regex.Pattern;
 public class PlanningIssueAnswerSchemaFactory {
 
     private static final Pattern BOOLEAN_QUESTION = Pattern.compile(
-        "^(is|are|am|was|were|do|does|did|can|could|should|would|will|has|have|had|must|may)\\b"
-    );
+            "^(is|are|am|was|were|do|does|did|can|could|should|would|will|has|have|had|must|may)\\b");
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -28,38 +27,34 @@ public class PlanningIssueAnswerSchemaFactory {
     }
 
     public PlanningIssueAnswerSchema create(
-        String question,
-        String expectedAnswerType,
-        ResolutionMode resolutionMode
-    ) {
+            String question,
+            String expectedAnswerType,
+            ResolutionMode resolutionMode) {
         String normalizedQuestion = normalize(question);
-        PlanningIssueAnswerSchema.ValueType valueType =
-            classify(normalizedQuestion, expectedAnswerType, resolutionMode);
+        PlanningIssueAnswerSchema.ValueType valueType = classify(normalizedQuestion, expectedAnswerType,
+                resolutionMode);
 
         List<PlanningIssueAnswerSchema.Option> options = optionsFor(valueType, question, resolutionMode);
 
         return new PlanningIssueAnswerSchema(
-            1,
-            new PlanningIssueAnswerSchema.Field(
-                "value",
-                question,
-                valueType,
-                controlFor(valueType),
-                true,
-                placeholderFor(valueType),
-                options,
-                constraintsFor(valueType)
-            )
-        );
+                1,
+                new PlanningIssueAnswerSchema.Field(
+                        "value",
+                        question,
+                        valueType,
+                        controlFor(valueType),
+                        true,
+                        placeholderFor(valueType),
+                        options,
+                        constraintsFor(valueType)));
     }
 
     public boolean applyTo(PlanningIssue issue) {
         return applyTo(
-            issue,
-            issue.getAnswerSchemaJson() == null
-                || issue.getAnswerSchemaJson().isBlank()
-                || isCanonical(issue.getAnswerSchemaJson())
-        );
+                issue,
+                issue.getAnswerSchemaJson() == null
+                        || issue.getAnswerSchemaJson().isBlank()
+                        || isCanonical(issue.getAnswerSchemaJson()));
     }
 
     private boolean applyTo(PlanningIssue issue, boolean trustExpectedAnswerType) {
@@ -69,7 +64,7 @@ public class PlanningIssueAnswerSchemaFactory {
         String schemaJson = writeJson(schema);
         expectedAnswerType = schema.field().valueType().name();
         boolean changed = !schemaJson.equals(issue.getAnswerSchemaJson())
-            || !expectedAnswerType.equals(issue.getExpectedAnswerType());
+                || !expectedAnswerType.equals(issue.getExpectedAnswerType());
         if (changed) {
             issue.setAnswerSchemaJson(schemaJson);
             issue.setExpectedAnswerType(expectedAnswerType);
@@ -78,7 +73,8 @@ public class PlanningIssueAnswerSchemaFactory {
     }
 
     private boolean isCanonical(String schemaJson) {
-        if (schemaJson == null || schemaJson.isBlank()) return false;
+        if (schemaJson == null || schemaJson.isBlank())
+            return false;
         try {
             var root = objectMapper.readTree(schemaJson);
             return root.has("version") && root.has("field") && root.get("field").isObject();
@@ -88,19 +84,12 @@ public class PlanningIssueAnswerSchemaFactory {
     }
 
     private PlanningIssueAnswerSchema.ValueType classify(
-        String question,
-        String expectedAnswerType
-    ) {
-        return classify(question, expectedAnswerType, null);
-    }
-
-    private PlanningIssueAnswerSchema.ValueType classify(
-        String question,
-        String expectedAnswerType,
-        ResolutionMode resolutionMode
-    ) {
+            String question,
+            String expectedAnswerType,
+            ResolutionMode resolutionMode) {
         PlanningIssueAnswerSchema.ValueType explicit = explicitType(expectedAnswerType);
-        if (explicit != null) return explicit;
+        if (explicit != null)
+            return explicit;
 
         if (resolutionMode != null) {
             return switch (resolutionMode) {
@@ -118,31 +107,31 @@ public class PlanningIssueAnswerSchemaFactory {
         }
 
         if (containsAny(question, "which of the following", "select one", "choose one",
-            "pick one", "which option")) {
+                "pick one", "which option")) {
             return PlanningIssueAnswerSchema.ValueType.SINGLE_SELECT;
         }
         if (containsAny(question, "select all", "choose all", "which of these",
-            "select multiple", "check all")) {
+                "select multiple", "check all")) {
             return PlanningIssueAnswerSchema.ValueType.MULTI_SELECT;
         }
 
         if (BOOLEAN_QUESTION.matcher(question).find()
-            || endsWithAny(question, " required", " needed", " applicable", " approved",
-                " confirmed", " available", " included")) {
+                || endsWithAny(question, " required", " needed", " applicable", " approved",
+                        " confirmed", " available", " included")) {
             return PlanningIssueAnswerSchema.ValueType.BOOLEAN;
         }
         if (containsAny(question, "budget", "cost", "amount", "funding", "price", "fee")) {
             return PlanningIssueAnswerSchema.ValueType.MONEY;
         }
         if (containsAny(question, "how many", "attendee", "attendance", "guest count",
-            "capacity", "quantity", "number of")) {
+                "capacity", "quantity", "number of")) {
             return PlanningIssueAnswerSchema.ValueType.INTEGER;
         }
         if (containsAny(question, "what date", "which date", "event date", "deadline",
-            "due date", "start date", "end date", "when will", "when is", "when does",
-            "when do", "when should", "when can", "when would", "date of", "on what day",
-            "which day", "what day", "timeframe", "timeline", "schedule",
-            "target date", "planned date") || containsWord(question, "date")) {
+                "due date", "start date", "end date", "when will", "when is", "when does",
+                "when do", "when should", "when can", "when would", "date of", "on what day",
+                "which day", "what day", "timeframe", "timeline", "schedule",
+                "target date", "planned date") || containsWord(question, "date")) {
             return PlanningIssueAnswerSchema.ValueType.DATE;
         }
         if (containsAny(question, "email", "e-mail")) {
@@ -155,8 +144,8 @@ public class PlanningIssueAnswerSchemaFactory {
             return PlanningIssueAnswerSchema.ValueType.URL;
         }
         if (containsAny(question, "strategy", "describe", "details", "requirements",
-            "objectives", "approach", "plan for", "rationale", "expectations",
-            "considerations", "scope")) {
+                "objectives", "approach", "plan for", "rationale", "expectations",
+                "considerations", "scope")) {
             return PlanningIssueAnswerSchema.ValueType.LONG_TEXT;
         }
         return PlanningIssueAnswerSchema.ValueType.TEXT;
@@ -164,7 +153,7 @@ public class PlanningIssueAnswerSchemaFactory {
 
     private PlanningIssueAnswerSchema.ValueType explicitType(String expectedAnswerType) {
         if (expectedAnswerType == null || expectedAnswerType.isBlank()
-            || "FREE_TEXT_CONFIRMATION".equalsIgnoreCase(expectedAnswerType)) {
+                || "FREE_TEXT_CONFIRMATION".equalsIgnoreCase(expectedAnswerType)) {
             return null;
         }
         String value = expectedAnswerType.trim().toUpperCase(Locale.ROOT);
@@ -185,8 +174,7 @@ public class PlanningIssueAnswerSchemaFactory {
     }
 
     private PlanningIssueAnswerSchema.Control controlFor(
-        PlanningIssueAnswerSchema.ValueType valueType
-    ) {
+            PlanningIssueAnswerSchema.ValueType valueType) {
         return switch (valueType) {
             case BOOLEAN -> PlanningIssueAnswerSchema.Control.RADIO_GROUP;
             case SINGLE_SELECT -> PlanningIssueAnswerSchema.Control.SELECT;
@@ -219,35 +207,28 @@ public class PlanningIssueAnswerSchemaFactory {
     }
 
     private List<PlanningIssueAnswerSchema.Option> optionsFor(
-        PlanningIssueAnswerSchema.ValueType valueType
-    ) {
-        return optionsFor(valueType, null, null);
-    }
-
-    private List<PlanningIssueAnswerSchema.Option> optionsFor(
-        PlanningIssueAnswerSchema.ValueType valueType,
-        String question,
-        ResolutionMode resolutionMode
-    ) {
+            PlanningIssueAnswerSchema.ValueType valueType,
+            String question,
+            ResolutionMode resolutionMode) {
         if (valueType == PlanningIssueAnswerSchema.ValueType.BOOLEAN) {
             return List.of(
-                new PlanningIssueAnswerSchema.Option(true, "Yes"),
-                new PlanningIssueAnswerSchema.Option(false, "No")
-            );
+                    new PlanningIssueAnswerSchema.Option(true, "Yes"),
+                    new PlanningIssueAnswerSchema.Option(false, "No"));
         }
         if (valueType == PlanningIssueAnswerSchema.ValueType.SINGLE_SELECT
-            || valueType == PlanningIssueAnswerSchema.ValueType.MULTI_SELECT) {
+                || valueType == PlanningIssueAnswerSchema.ValueType.MULTI_SELECT) {
             return generateContextualOptions(question);
         }
         return List.of();
     }
 
     private List<PlanningIssueAnswerSchema.Option> generateContextualOptions(String question) {
-        if (question == null) return List.of();
+        if (question == null)
+            return List.of();
         List<PlanningIssueAnswerSchema.Option> options = new ArrayList<>();
 
         if (containsAny(question, "venue type", "venue category", "type of venue",
-            "kind of venue")) {
+                "kind of venue")) {
             options.add(new PlanningIssueAnswerSchema.Option("conference_center", "Conference Center"));
             options.add(new PlanningIssueAnswerSchema.Option("hotel", "Hotel"));
             options.add(new PlanningIssueAnswerSchema.Option("outdoor", "Outdoor Venue"));
@@ -273,10 +254,9 @@ public class PlanningIssueAnswerSchemaFactory {
     }
 
     private Map<String, Object> constraintsFor(
-        PlanningIssueAnswerSchema.ValueType valueType
-    ) {
+            PlanningIssueAnswerSchema.ValueType valueType) {
         if (valueType == PlanningIssueAnswerSchema.ValueType.INTEGER
-            || valueType == PlanningIssueAnswerSchema.ValueType.MONEY) {
+                || valueType == PlanningIssueAnswerSchema.ValueType.MONEY) {
             return Map.of("minimum", 0);
         }
         return Map.of();
@@ -284,14 +264,16 @@ public class PlanningIssueAnswerSchemaFactory {
 
     private boolean containsAny(String value, String... candidates) {
         for (String candidate : candidates) {
-            if (value.contains(candidate)) return true;
+            if (value.contains(candidate))
+                return true;
         }
         return false;
     }
 
     private boolean containsWord(String value, String word) {
         int index = value.indexOf(word);
-        if (index == -1) return false;
+        if (index == -1)
+            return false;
         boolean leftBoundary = index == 0 || !Character.isLetter(value.charAt(index - 1));
         int after = index + word.length();
         boolean rightBoundary = after >= value.length() || !Character.isLetter(value.charAt(after));
@@ -300,10 +282,11 @@ public class PlanningIssueAnswerSchemaFactory {
 
     private boolean endsWithAny(String value, String... candidates) {
         String withoutQuestionMark = value.endsWith("?")
-            ? value.substring(0, value.length() - 1).stripTrailing()
-            : value;
+                ? value.substring(0, value.length() - 1).stripTrailing()
+                : value;
         for (String candidate : candidates) {
-            if (withoutQuestionMark.endsWith(candidate)) return true;
+            if (withoutQuestionMark.endsWith(candidate))
+                return true;
         }
         return false;
     }

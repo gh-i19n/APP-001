@@ -12,6 +12,7 @@ import type {
   DependencyEdgeItem,
   EventBigIdea,
   ObjectiveDto,
+  ObjectivesDraftDto,
   OpenItemServiceConversionResult,
   PlanImpactPreviewResponse,
   PlanningIssue,
@@ -26,6 +27,8 @@ import type {
   WorkstreamItem,
   DeliverableItem,
   TaskItem,
+  BriefDocumentVersion,
+  FieldProvenance,
 } from "../types/corporate-planning";
 import type { DependencyType } from "../types/orchestration";
 
@@ -40,14 +43,33 @@ const unwrap = <T>(
 export class CorporateEventPlanService {
   constructor(private readonly http: HttpAdapter) {}
 
+  async getFieldMetadata(eventId: string): Promise<FieldProvenance[]> {
+    const response = await this.http.get<ApiResponse<FieldProvenance[]>>(
+      `/api/v1/planning/plans/events/${eventId}/field-metadata`,
+    );
+    return unwrap(response?.data, "Unable to load field provenance.");
+  }
+
+  async listBriefVersions(eventId: string): Promise<BriefDocumentVersion[]> {
+    const response = await this.http.get<ApiResponse<BriefDocumentVersion[]>>(
+      `/api/v1/events/${eventId}/briefs`,
+    );
+    return unwrap(response?.data, "Unable to load brief versions.");
+  }
+
   async submitBrief(
     eventId: string,
     rawText: string,
     source: "PASTED" | "UPLOADED" = "PASTED",
+    file?: File,
   ): Promise<BriefIngestionResponse> {
+    const form = new FormData();
+    form.append("rawText", rawText);
+    form.append("source", source);
+    if (file) form.append("file", file);
     const response = await this.http.post<ApiResponse<BriefIngestionResponse>>(
       `/api/v1/events/${eventId}/briefs`,
-      { rawText, source },
+      form,
     );
     return unwrap(response?.data, "Unable to submit brief.");
   }
@@ -82,6 +104,35 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to generate plan.");
+  }
+
+  async confirmUnderstandingChapter(
+    planId: string,
+    chapterId: string,
+  ): Promise<BriefUnderstanding> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/chapters/${chapterId}/confirm`,
+      {},
+    );
+    if (response?.data?.status === "success" && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to confirm the chapter.",
+    );
+  }
+
+  async unconfirmUnderstandingChapter(
+    planId: string,
+    chapterId: string,
+  ): Promise<BriefUnderstanding> {
+    const response = await this.http.delete<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/chapters/${chapterId}/confirm`,
+    );
+    if (response?.data?.status === "success" && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response?.data?.message ?? "Unable to reopen the chapter.");
   }
 
   async getBriefUnderstanding(
@@ -127,6 +178,51 @@ export class CorporateEventPlanService {
     }
     throw new Error(
       response?.data?.message ?? "Unable to update the Brief Understanding.",
+    );
+  }
+
+  /**
+   * Dismisses an intra-document contradiction (the AI's own draft
+   * disagreeing with itself). Brief-drift contradictions — field2 starting
+   * with "brief." — are rejected by the backend; those resolve through Open
+   * Questions instead.
+   */
+  async dismissContradiction(
+    planId: string,
+    contradiction: {
+      readonly field1?: string;
+      readonly value1?: unknown;
+      readonly field2?: string;
+      readonly value2?: unknown;
+      readonly resolution?: string;
+    },
+  ): Promise<BriefUnderstanding | null> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/draft/contradictions/dismiss`,
+      contradiction,
+    );
+    if (response?.data?.status === "success") {
+      return response.data.data ?? null;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to dismiss the contradiction.",
+    );
+  }
+
+  /** Marks an assumption reviewed — clears needsReview, keeps the assumption. */
+  async acknowledgeAssumption(
+    planId: string,
+    assumption: { readonly assumption: string; readonly basis: string | null },
+  ): Promise<BriefUnderstanding | null> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/draft/assumptions/acknowledge`,
+      assumption,
+    );
+    if (response?.data?.status === "success") {
+      return response.data.data ?? null;
+    }
+    throw new Error(
+      response?.data?.message ?? "Unable to acknowledge the assumption.",
     );
   }
 
@@ -561,6 +657,16 @@ export class CorporateEventPlanService {
     );
   }
 
+  async exportBriefUnderstanding(
+    planId: string,
+    format: "pdf" | "docx",
+  ): Promise<Blob> {
+    return this.http.getBlob(
+      `/api/v1/planning/plans/${planId}/understanding/export`,
+      { format },
+    );
+  }
+
   async getWorkstreamCatalog(
     planId: string,
     workstreamSlug: string,
@@ -608,6 +714,29 @@ export class CorporateEventPlanService {
       objectives,
     );
     return unwrap(response?.data, "Unable to save objectives.");
+  }
+
+  async getObjectivesDraft(planId: string): Promise<ObjectivesDraftDto | null> {
+    const response = await this.http.get<ApiResponse<ObjectivesDraftDto>>(
+      `/api/v1/planning/plans/${planId}/objectives/draft`,
+    );
+    if (response?.status === 404) return null;
+    return unwrap(response?.data, "Unable to load the objectives draft.");
+  }
+
+  async applyObjectivesDraft(planId: string): Promise<ObjectiveDto[]> {
+    const response = await this.http.post<ApiResponse<ObjectiveDto[]>>(
+      `/api/v1/planning/plans/${planId}/objectives/draft/apply`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to apply the objectives draft.");
+  }
+
+  async dismissObjectivesDraft(planId: string): Promise<void> {
+    await this.http.post<ApiResponse<void>>(
+      `/api/v1/planning/plans/${planId}/objectives/draft/dismiss`,
+      {},
+    );
   }
 
   async getAudience(planId: string): Promise<AudienceDto> {

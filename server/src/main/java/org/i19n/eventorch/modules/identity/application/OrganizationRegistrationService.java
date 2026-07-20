@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
 import org.i19n.eventorch.modules.identity.application.result.AuthenticationResult;
 import org.i19n.eventorch.modules.identity.domain.model.Organization;
+import org.i19n.eventorch.modules.identity.domain.model.OrgRole;
+import org.i19n.eventorch.modules.identity.domain.model.OrganizationMembership;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.OrganizationRepository;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
@@ -22,6 +24,7 @@ public class OrganizationRegistrationService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationTokenService authenticationTokenService;
+    private final MembershipService membershipService;
 
     @Transactional
     public AuthenticationResult register(
@@ -41,17 +44,20 @@ public class OrganizationRegistrationService {
         organization.setSlug(generateUniqueSlug(organizationName));
         organization = organizationRepository.save(organization);
 
+        // Identity is org-free; the founder's admin standing lives on their
+        // membership in the organization they just created.
         User user = new User();
-        user.setOrganizationId(organization.getId());
         user.setEmail(email.toLowerCase().trim());
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setFirstName(firstName);
         user.setLastName(lastName);
-        user.setRole("ORG_ADMIN");
         user.setUserType(userType);
         user = userRepository.save(user);
 
-        return authenticationTokenService.issueTokens(user, organization.getId());
+        OrganizationMembership membership =
+            membershipService.create(user.getId(), organization.getId(), OrgRole.ORG_ADMIN);
+
+        return authenticationTokenService.issueTokens(user, membership);
     }
 
     private String generateUniqueSlug(String name) {

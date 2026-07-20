@@ -1,5 +1,5 @@
-import { CreateEventFormView } from '@/modules/events';
+import { CreateEventChooserView } from "@/modules/events";
 
 export default function CreateEventPage() {
-  return <CreateEventFormView />;
+  return <CreateEventChooserView />;
 }

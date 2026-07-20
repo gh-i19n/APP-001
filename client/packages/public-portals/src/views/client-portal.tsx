@@ -17,6 +17,7 @@ import type {
   ClientPortalDecisionPayload,
   ClientPortalReviewStatus,
 } from "../types/client-portal";
+import { ConceptApprovalSummary } from "./concept-approval-summary";
 
 type Decision = "APPROVED" | "CHANGES_REQUESTED" | "REJECTED";
 
@@ -390,7 +391,13 @@ export function ClientPortal({ token }: { readonly token: string }) {
 
                       {approval.snapshotJson ? (
                         <div className="mt-5">
-                          <SnapshotSection json={approval.snapshotJson} />
+                          {approval.subjectType === "EVENT_PLAN" ? (
+                            <ConceptApprovalSummary
+                              json={approval.snapshotJson}
+                            />
+                          ) : (
+                            <SnapshotSection json={approval.snapshotJson} />
+                          )}
                         </div>
                       ) : null}
 

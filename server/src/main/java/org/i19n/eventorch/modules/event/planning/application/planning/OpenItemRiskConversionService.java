@@ -36,19 +36,18 @@ public class OpenItemRiskConversionService {
 
     @Transactional
     public OpenItemServiceConversionResponse convert(
-        UUID planId,
-        OpenItemServiceConversion.SourceType sourceType,
-        UUID sourceId,
-        ConvertOpenItemToRiskRequest request,
-        UUID organizationId,
-        UUID convertedBy
-    ) {
+            UUID planId,
+            OpenItemServiceConversion.SourceType sourceType,
+            UUID sourceId,
+            ConvertOpenItemToRiskRequest request,
+            UUID organizationId,
+            UUID convertedBy) {
         CorporateEventPlan plan = requireOwnedPlan(planId, organizationId);
 
         conversionRepository.findByPlanIdAndSourceTypeAndSourceId(planId, sourceType, sourceId)
-            .ifPresent(existing -> {
-                throw new IllegalArgumentException("This open item has already been converted.");
-            });
+                .ifPresent(existing -> {
+                    throw new IllegalArgumentException("This open item has already been converted.");
+                });
 
         String sourceAnswer = loadSourceAnswer(plan, sourceType, sourceId);
         String description = normalizeDescription(request.riskDescription(), sourceAnswer);
@@ -60,7 +59,8 @@ public class OpenItemRiskConversionService {
         risk.setLikelihood(parsePriority(request.likelihood()));
         risk.setImpact(parsePriority(request.impact()));
         risk.setMitigation(request.mitigation() != null && !request.mitigation().isBlank()
-            ? request.mitigation().trim() : null);
+                ? request.mitigation().trim()
+                : null);
         risk.setLinkedServiceIdsJson(serializeLinkedServiceIds(request.linkedServiceIds()));
         risk.setPhase("PLANNING");
         risk = riskItemRepository.save(risk);
@@ -80,30 +80,29 @@ public class OpenItemRiskConversionService {
 
     private CorporateEventPlan requireOwnedPlan(UUID planId, UUID organizationId) {
         CorporateEventPlan plan = planRepository.findById(planId)
-            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
-            .orElseThrow(() -> new IllegalArgumentException(
-                "Plan does not belong to this organization."));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Plan does not belong to this organization."));
         return plan;
     }
 
     private String loadSourceAnswer(
-        CorporateEventPlan plan,
-        OpenItemServiceConversion.SourceType sourceType,
-        UUID sourceId
-    ) {
+            CorporateEventPlan plan,
+            OpenItemServiceConversion.SourceType sourceType,
+            UUID sourceId) {
         return switch (sourceType) {
             case PLANNING_ISSUE -> {
                 PlanningIssue issue = planningIssueRepository.findById(sourceId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                        "Planning issue not found: " + sourceId));
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Planning issue not found: " + sourceId));
                 if (!issue.getEventId().equals(plan.getEventId())) {
                     throw new IllegalArgumentException(
-                        "Planning issue does not belong to this plan.");
+                            "Planning issue does not belong to this plan.");
                 }
                 if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.RESOLVED) {
                     throw new IllegalArgumentException(
-                        "Planning issue must be resolved before conversion.");
+                            "Planning issue must be resolved before conversion.");
                 }
                 yield answerText(issue.getAnswerJson());
             }
@@ -118,7 +117,7 @@ public class OpenItemRiskConversionService {
             JsonNode answer = objectMapper.readTree(answerJson);
             JsonNode value = answer != null ? answer.get("value") : null;
             if (value != null && !value.isNull()) {
-                return value.isTextual() ? value.asText() : value.toString();
+                return value.isString() ? value.asString() : value.toString();
             }
             return answer != null ? answer.toString() : answerJson;
         } catch (Exception exception) {
@@ -135,7 +134,8 @@ public class OpenItemRiskConversionService {
     }
 
     private Priority parsePriority(String raw) {
-        if (raw == null || raw.isBlank()) return Priority.MEDIUM;
+        if (raw == null || raw.isBlank())
+            return Priority.MEDIUM;
         try {
             return Priority.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException ignored) {
@@ -144,7 +144,8 @@ public class OpenItemRiskConversionService {
     }
 
     private String serializeLinkedServiceIds(List<String> ids) {
-        if (ids == null || ids.isEmpty()) return null;
+        if (ids == null || ids.isEmpty())
+            return null;
         try {
             ArrayNode array = objectMapper.createArrayNode();
             ids.stream().filter(id -> id != null && !id.isBlank()).forEach(array::add);

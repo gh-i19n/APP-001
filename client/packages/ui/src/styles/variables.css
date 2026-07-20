@@ -1,13 +1,13 @@
 :root {
-    --font-family-sans: "Inter Tight", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-family-mono: "JetBrains Mono", "IBM Plex Mono", "SF Mono", "Cascadia Code", "Roboto Mono", ui-monospace, monospace;
-    --font-family-serif: Newsreader, "Source Serif 4", Georgia, serif;
+    --font-family-sans: var(--font-inter-tight), "Inter Tight", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-family-mono: var(--font-jetbrains-mono), "JetBrains Mono", "IBM Plex Mono", "SF Mono", "Cascadia Code", "Roboto Mono", ui-monospace, monospace;
+    --font-family-serif: var(--font-fraunces), Fraunces, "Source Serif 4", Georgia, serif;
 
     --motion-fast: 160ms;
     --motion-normal: 240ms;
     --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-    --background: #f0ede5;
+    --background: #ffffff;
     --foreground: #15171a;
     --card: #ffffff;
     --card-foreground: #15171a;
@@ -20,12 +20,12 @@
     --primary: #D97757;
     --primary-50: #faeae3;
     --primary-75: #f2c4b0;
-    --primary-foreground: #ffffff;
+    --primary-foreground: #f0ede5;
 
     --secondary: #e07a4a;
     --secondary-foreground: #ffffff;
     --accent: #D97757;
-    --accent-foreground: #ffffff;
+    --accent-foreground: #f0ede5;
 
     --success: #3f6b4f;
     --success-50: #dfe8df;
@@ -98,7 +98,7 @@
     --sidebar-foreground: #f4f1ea;
 
     /* Eventorch design tokens */
-    --paper: #f0ede5;
+    --paper: #ffffff;
     --paper-2: #e8e4db;
     --paper-3: #ddd8cf;
     --eo-card: #ffffff;
@@ -137,6 +137,7 @@
     --background: #14130f;
     --foreground: #f2efe7;
     --card: #1b1a15;
+    --card-foreground: #f2efe7;
     --border: #2d2a22;
     --input: #1b1a15;
     --ring: #bc8e4f;
@@ -154,13 +155,14 @@
     --success: #7fb48d;
     --success-50: #1f2a22;
     --success-100: #3d5445;
-    --warning: #d0a15c;
-    --warning-50: #2b2418;
-    --warning-100: #564830;
+    --warning: #c97b3a;
+    --warning-50: #2b2118;
+    --warning-100: #564130;
     --error: #d07a62;
     --error-50: #2b1b16;
     --error-75: #56362b;
     --error-100: #805140;
+    --destructive: #d07a62;
     --destructive-hover: #b8654d;
     --destructive-foreground: #14130f;
     --info: #7f9fbd;
@@ -175,12 +177,16 @@
 
     --muted: #1b1a15;
     --muted-foreground: #8e897c;
+    --default: #f2efe7;
     --default-foreground: #14130f;
     --subtle: #23211b;
     --subtle-hover: #2d2a22;
+    --subtle-foreground: #f2efe7;
     --loading: #23211b;
     --loading-hover: #2d2a22;
+    --loading-foreground: #8e897c;
     --outline: #3a372e;
+    --outline-foreground: #f2efe7;
 
     --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
@@ -208,8 +214,8 @@
     --accent-ink: #efcf9f;
     --ok: #7fb48d;
     --ok-tint: #1f2a22;
-    --warn: #d0a15c;
-    --warn-tint: #2b2418;
+    --warn: #c97b3a;
+    --warn-tint: #2c2116;
     --risk: #d07a62;
     --risk-tint: #2b1b16;
     --info-tint: #1b232c;

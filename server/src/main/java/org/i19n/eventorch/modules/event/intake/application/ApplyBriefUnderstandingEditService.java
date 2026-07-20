@@ -7,36 +7,33 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
-import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueAnswerSchemaFactory;
+import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueResolutionService;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Applies a planner's edit to a Brief Understanding section and keeps the
  * canonical Event consistent with it: derived audience values are recomputed
  * through the canonical calculator, and edited values that map onto canonical
- * event fields run through {@link EventProjectionService} with the same
- * fill / confirm / conflict semantics as brief ingestion. A value that
- * differs from a non-empty event field never overwrites it silently — it
- * raises a CONFLICTING_INFORMATION open question instead.
+ * event fields are projected onto the Event through {@link EventProjectionService}
+ * in {@code AUTHORITATIVE} mode. The Brief Understanding is the single source of
+ * truth for brief-derived fields, so the mapped event field is overwritten to
+ * match — the data flows one way (brief → UOB → event) and a planner edit never
+ * raises a form-vs-UOB contradiction.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,25 +46,28 @@ public class ApplyBriefUnderstandingEditService {
 
     private static final String EDIT_SOURCE_SECTION = "Planner edit to the Brief Understanding";
 
-    /** Canonical Event fields with a Brief Understanding counterpart. */
-    private static final Map<String, String> EVENT_FIELD_TO_AI_PATH = Map.ofEntries(
-        Map.entry("name", "eventIdentity.eventName"),
-        Map.entry("corporateClient", "eventIdentity.hostOrganisation"),
-        Map.entry("timezone", "eventIdentity.timezone"),
-        Map.entry("description", "objectives.primaryObjective"),
-        Map.entry("attendeeCount", "audience.expectedAttendance"),
-        Map.entry("planningBudget", "budget.total"),
-        Map.entry("planningCurrency", "budget.currency"),
-        Map.entry("venueName", "venueAndSpaces.venueName"),
-        Map.entry("venueAddress", "venueAndSpaces.venueAddress")
+    /** Still-open statuses a direct UOB edit can settle. */
+    private static final Set<PlanningIssue.PlanningIssueStatus> UNRESOLVED_STATUSES = Set.of(
+        PlanningIssue.PlanningIssueStatus.OPEN,
+        PlanningIssue.PlanningIssueStatus.REOPENED,
+        PlanningIssue.PlanningIssueStatus.ESCALATED
     );
 
     private final BriefUnderstandingService briefUnderstandingService;
     private final BriefUnderstandingPort understandingRepository;
     private final EventProjectionService eventProjectionService;
     private final EventRepository eventRepository;
-    private final PlanningIssueRepository planningIssueRepository;
-    private final PlanningIssueAnswerSchemaFactory planningIssueAnswerSchemaFactory;
+    private final PlanningIssuePort planningIssuePort;
+    private final PlanningIssueResolutionService planningIssueResolutionService;
+
+    /**
+     * Whether a Brief Understanding owns the given event. When true, the event
+     * form treats brief-derived fields as read-only projections of the UOB.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasUnderstanding(UUID eventId) {
+        return understandingRepository.findByEventId(eventId).isPresent();
+    }
 
     @Transactional
     public BriefUnderstandingResponse patchDraftSection(
@@ -75,6 +75,18 @@ public class ApplyBriefUnderstandingEditService {
         String sectionKey,
         Map<String, JsonNode> fields
     ) {
+        // The concept is a controlled baseline once the client approves it —
+        // editing it in place would silently change what they signed off on.
+        // A planner must explicitly reopen the concept for amendment first.
+        understandingRepository.findByPlanId(planId)
+            .map(BriefUnderstanding::getEventId)
+            .flatMap(eventRepository::findById)
+            .filter(Event::isConceptLocked)
+            .ifPresent(event -> {
+                throw new IllegalStateException(
+                    "The concept is client-approved and locked. Reopen it for amendment to make changes.");
+            });
+
         briefUnderstandingService.patchDraftSection(planId, sectionKey, fields);
 
         if ("audience".equals(sectionKey)) {
@@ -106,156 +118,57 @@ public class ApplyBriefUnderstandingEditService {
             mappedFieldsFor(sectionKey, editedFields, normalization);
         if (fields.isEmpty()) return;
 
-        EventProjectionService.ProjectionResult projection =
-            eventProjectionService.apply(event, fields);
+        // The planner's UOB edit is the source of truth: project it onto the
+        // downstream event field authoritatively, overwriting rather than
+        // raising a form-vs-UOB contradiction.
+        EventProjectionService.ProjectionResult result = eventProjectionService.apply(
+            event, fields, EventProjectionService.ProjectionMode.AUTHORITATIVE);
         eventRepository.save(event);
 
-        List<PlanningIssue> newIssues =
-            withoutDuplicateOpenIssues(projection.newIssues(), event.getId());
-        for (PlanningIssue issue : newIssues) {
-            planningIssueAnswerSchemaFactory.applyTo(issue);
-            planningIssueRepository.save(issue);
-        }
-        briefUnderstandingService.appendConflictContradictions(planId, newIssues);
+        resolveStaleFieldConflicts(understanding.getEventId(), result.appliedFields(), fields);
     }
 
     /**
-     * The reverse direction: after the planner edits event details, compare
-     * the changed canonical fields against the Brief Understanding facts.
-     * A differing brief fact raises the same CONFLICTING_INFORMATION open
-     * question as brief ingestion (never silently rewritten); a fact that now
-     * agrees with the event settles any lingering open conflict question for
-     * that field and cleans the UOB contradiction through the resolution
-     * merge.
+     * A direct UOB edit that overwrites a canonical event field also answers
+     * any brief-drift conflict still open on that same field — without this,
+     * the conflict's decision card goes stale: both of its choices end up
+     * reading the field's new (already-applied) value, and neither button
+     * can restore the value the conflict actually asked about.
      */
-    @Transactional
-    public void reconcileAfterEventDetailsUpdate(
+    private void resolveStaleFieldConflicts(
         UUID eventId,
-        Set<String> updatedEventFields
+        List<String> appliedEventFields,
+        List<BriefExtractionResult.ExtractedField> editedFields
     ) {
-        if (updatedEventFields == null || updatedEventFields.isEmpty()) return;
+        if (appliedEventFields.isEmpty()) return;
 
-        BriefUnderstanding understanding =
-            understandingRepository.findByEventId(eventId).orElse(null);
-        if (understanding == null) return;
-
-        Event event = eventRepository.findById(eventId).orElse(null);
-        if (event == null) return;
-
-        CorporateEventNormalization normalization =
-            briefUnderstandingService.deserializeSnapshot(understanding.getDraftJson());
-        if (normalization == null) return;
-
-        Map<String, String> uobValuesByEventField = new LinkedHashMap<>();
-        List<BriefExtractionResult.ExtractedField> fields = new ArrayList<>();
-        for (String eventField : updatedEventFields) {
-            String aiPath = EVENT_FIELD_TO_AI_PATH.get(eventField);
-            if (aiPath == null) continue;
-            String uobValue = normalizationValue(normalization, aiPath);
-            if (uobValue == null || uobValue.isBlank()) continue;
-            uobValuesByEventField.put(eventField, uobValue);
-            fields.add(BriefExtractionResult.ExtractedField.explicitField(
-                aiPath, uobValue, BigDecimal.ONE,
-                "Event details edit", null
-            ));
+        Map<String, String> valueByEventField = new HashMap<>();
+        for (BriefExtractionResult.ExtractedField field : editedFields) {
+            String eventField = eventProjectionService.normalizeFieldPath(field.fieldPath());
+            if (eventField != null) {
+                valueByEventField.put(eventField, field.value());
+            }
         }
-        if (fields.isEmpty()) return;
 
-        EventProjectionService.ProjectionResult projection =
-            eventProjectionService.apply(event, fields);
-        eventRepository.save(event);
+        for (String eventField : appliedEventFields) {
+            String newValue = valueByEventField.get(eventField);
+            if (newValue == null) continue;
 
-        List<PlanningIssue> newIssues =
-            withoutDuplicateOpenIssues(projection.newIssues(), eventId);
-        for (PlanningIssue issue : newIssues) {
-            planningIssueAnswerSchemaFactory.applyTo(issue);
-            planningIssueRepository.save(issue);
+            List<PlanningIssue> staleConflicts = planningIssuePort
+                .findByEventIdAndSourceAndResolutionItemTypeAndFieldPathAndStatusIn(
+                    eventId,
+                    PlanningIssue.PlanningIssueSource.AI_INFERRED,
+                    ResolutionItemType.CONFLICTING_INFORMATION,
+                    eventField,
+                    UNRESOLVED_STATUSES);
+            for (PlanningIssue issue : staleConflicts) {
+                planningIssueResolutionService.resolveIssue(
+                    eventId, issue.getId(), Map.of("value", newValue), null);
+                log.debug(
+                    "Auto-resolved stale brief-drift conflict {} on field {} after a direct UOB edit",
+                    issue.getId(), eventField);
+            }
         }
-        briefUnderstandingService.appendConflictContradictions(
-            understanding.getPlanId(), newIssues);
-
-        Set<String> conflictedFields = projection.newIssues().stream()
-            .map(PlanningIssue::getFieldPath)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
-        settleAgreedConflicts(eventId, uobValuesByEventField, conflictedFields);
-    }
-
-    /**
-     * Open conflict questions whose event field and brief fact now hold the
-     * same value are settled with that agreed value; the resolution merge
-     * then removes the matching UOB contradiction.
-     */
-    private void settleAgreedConflicts(
-        UUID eventId,
-        Map<String, String> uobValuesByEventField,
-        Set<String> conflictedFields
-    ) {
-        List<String> agreedFields = uobValuesByEventField.keySet().stream()
-            .filter(field -> !conflictedFields.contains(field))
-            .toList();
-        if (agreedFields.isEmpty()) return;
-
-        List<PlanningIssue> openConflicts = planningIssueRepository
-            .findByEventIdAndSourceAndStatusAndFieldPathIn(
-                eventId,
-                PlanningIssue.PlanningIssueSource.AI_INFERRED,
-                PlanningIssue.PlanningIssueStatus.OPEN,
-                agreedFields
-            ).stream()
-            .filter(issue -> issue.getResolutionItemType()
-                == ResolutionItemType.CONFLICTING_INFORMATION)
-            .toList();
-        if (openConflicts.isEmpty()) return;
-
-        Instant now = Instant.now();
-        for (PlanningIssue issue : openConflicts) {
-            String agreedValue = uobValuesByEventField.get(issue.getFieldPath());
-            issue.setAnswerJson("{\"value\":" + jsonValue(agreedValue) + "}");
-            issue.setStatus(PlanningIssue.PlanningIssueStatus.RESOLVED);
-            issue.setResolvedBy("system:event-details-update");
-            issue.setResolvedAt(now);
-            planningIssueRepository.save(issue);
-        }
-        briefUnderstandingService.applyResolvedClarifications(eventId);
-        log.info("Settled {} agreed conflict question(s) for event {} after details update",
-            openConflicts.size(), eventId);
-    }
-
-    private String jsonValue(String value) {
-        if (value == null) return "null";
-        if (value.matches("-?\\d+(\\.\\d+)?")) return value;
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-    }
-
-    /** String form of the Brief Understanding fact behind an AI path. */
-    private String normalizationValue(
-        CorporateEventNormalization normalization,
-        String aiPath
-    ) {
-        return switch (aiPath) {
-            case "eventIdentity.eventName" -> normalization.eventIdentity() != null
-                ? normalization.eventIdentity().eventName() : null;
-            case "eventIdentity.hostOrganisation" -> normalization.eventIdentity() != null
-                ? normalization.eventIdentity().hostOrganisation() : null;
-            case "eventIdentity.timezone" -> normalization.eventIdentity() != null
-                ? normalization.eventIdentity().timezone() : null;
-            case "objectives.primaryObjective" -> normalization.objectives() != null
-                ? normalization.objectives().primaryObjective() : null;
-            case "audience.expectedAttendance" -> normalization.audience() != null
-                && normalization.audience().expectedAttendance() != null
-                ? String.valueOf(normalization.audience().expectedAttendance()) : null;
-            case "budget.total" -> normalization.budget() != null
-                && normalization.budget().total() != null
-                ? BigDecimal.valueOf(normalization.budget().total()).toPlainString() : null;
-            case "budget.currency" -> normalization.budget() != null
-                ? normalization.budget().currency() : null;
-            case "venueAndSpaces.venueName" -> normalization.venueAndSpaces() != null
-                ? normalization.venueAndSpaces().venueName() : null;
-            case "venueAndSpaces.venueAddress" -> normalization.venueAndSpaces() != null
-                ? normalization.venueAndSpaces().venueAddress() : null;
-            default -> null;
-        };
     }
 
     /**
@@ -291,12 +204,19 @@ public class ApplyBriefUnderstandingEditService {
             case "audience" -> {
                 CorporateEventNormalization.Audience audience = normalization.audience();
                 if (audience == null) break;
-                // Reconciled value: segments may have absorbed the edit.
-                addEdited(fields, editedFields, "expectedAttendance",
-                    "audience.expectedAttendance",
-                    audience.expectedAttendance() != null
-                        ? String.valueOf(audience.expectedAttendance())
-                        : null);
+                // attendeeCount mirrors the total on-site headcount. It changes
+                // whether the planner edits the flat on-site count OR the segmented
+                // breakdown (the breakdown editor sends "breakdown", the flat
+                // editor sends "onsitePlanningCount"), so gate on either and
+                // project the reconciled on-site total.
+                boolean attendanceEdited = editedFields.contains("onsitePlanningCount")
+                    || editedFields.contains("breakdown");
+                if (attendanceEdited && audience.planningAttendance() != null) {
+                    fields.add(BriefExtractionResult.ExtractedField.explicitField(
+                        "audience.onsitePlanningCount",
+                        String.valueOf(audience.planningAttendance()),
+                        BigDecimal.ONE, EDIT_SOURCE_SECTION, null));
+                }
             }
             case "budget" -> {
                 CorporateEventNormalization.Budget budget = normalization.budget();
@@ -324,45 +244,5 @@ public class ApplyBriefUnderstandingEditService {
         collector.add(BriefExtractionResult.ExtractedField.explicitField(
             aiPath, value, BigDecimal.ONE, EDIT_SOURCE_SECTION, null
         ));
-    }
-
-    /**
-     * Duplicate suppression matching brief ingestion: an unresolved
-     * AI-inferred open question for the same event/field path is not created
-     * twice.
-     */
-    private List<PlanningIssue> withoutDuplicateOpenIssues(
-        List<PlanningIssue> candidates,
-        UUID eventId
-    ) {
-        if (candidates == null || candidates.isEmpty()) return List.of();
-
-        Map<String, PlanningIssue> byFieldPath = candidates.stream()
-            .filter(issue -> issue.getFieldPath() != null && !issue.getFieldPath().isBlank())
-            .collect(Collectors.toMap(
-                PlanningIssue::getFieldPath,
-                Function.identity(),
-                (first, ignored) -> first,
-                LinkedHashMap::new
-            ));
-        if (byFieldPath.isEmpty()) return candidates;
-
-        planningIssueRepository
-            .findByEventIdAndSourceAndStatusAndFieldPathIn(
-                eventId,
-                PlanningIssue.PlanningIssueSource.AI_INFERRED,
-                PlanningIssue.PlanningIssueStatus.OPEN,
-                byFieldPath.keySet()
-            )
-            .stream()
-            .map(PlanningIssue::getFieldPath)
-            .filter(Objects::nonNull)
-            .forEach(byFieldPath::remove);
-
-        List<PlanningIssue> result = new ArrayList<>(candidates.stream()
-            .filter(issue -> issue.getFieldPath() == null || issue.getFieldPath().isBlank())
-            .toList());
-        result.addAll(byFieldPath.values());
-        return result;
     }
 }

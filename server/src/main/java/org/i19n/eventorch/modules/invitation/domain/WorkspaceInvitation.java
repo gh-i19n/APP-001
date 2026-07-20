@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "workspace_invitations", schema = "eventorch")
+@Table(name = "workspace_invitations")
 @Getter
 @Setter
 @NoArgsConstructor

@@ -56,7 +56,7 @@ public class PlanningIssuePatchApplier {
         JsonNode changes = readChanges(patch);
 
         if (patch.getOperation() == PlanPatch.PatchOperation.MARK_NOT_APPLICABLE
-            || booleanValue(changes.get("notApplicable"))) {
+                || booleanValue(changes.get("notApplicable"))) {
             service.setStatus(ServiceRequirementStatus.NOT_APPLICABLE);
         }
 
@@ -65,11 +65,11 @@ public class PlanningIssuePatchApplier {
         }
 
         if (changes.has("status")) {
-            parseServiceStatus(changes.get("status").asText()).ifPresent(service::setStatus);
+            parseServiceStatus(changes.get("status").asString()).ifPresent(service::setStatus);
         }
 
         if (changes.has("description")) {
-            service.setDescription(changes.get("description").asText());
+            service.setDescription(changes.get("description").asString());
         }
 
         if (changes.has("scope") || changes.has("known")) {
@@ -100,7 +100,7 @@ public class PlanningIssuePatchApplier {
         JsonNode changes = readChanges(patch);
 
         if (changes.has("mitigation")) {
-            risk.setMitigation(changes.get("mitigation").asText());
+            risk.setMitigation(changes.get("mitigation").asString());
         } else {
             return fail(patch, "Risk patch does not contain a mitigation update.");
         }
@@ -113,7 +113,7 @@ public class PlanningIssuePatchApplier {
 
     private CorporateEventPlan findPlan(UUID eventId) {
         return planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)
-            .orElseThrow(() -> new IllegalArgumentException("Planning plan not found for event: " + eventId));
+                .orElseThrow(() -> new IllegalArgumentException("Planning plan not found for event: " + eventId));
     }
 
     private ServiceRequirement findService(UUID planId, String targetId) {
@@ -124,16 +124,16 @@ public class PlanningIssuePatchApplier {
         UUID uuid = parseUuid(targetId);
         if (uuid != null) {
             return serviceRequirementRepository.findById(uuid)
-                .filter(service -> service.getPlanId().equals(planId))
-                .orElseThrow(() -> new IllegalArgumentException("Service requirement not found: " + targetId));
+                    .filter(service -> service.getPlanId().equals(planId))
+                    .orElseThrow(() -> new IllegalArgumentException("Service requirement not found: " + targetId));
         }
 
         return serviceRequirementRepository.findByPlanIdOrderByCategoryAscServiceNameAsc(planId)
-            .stream()
-            .filter(service -> targetId.equalsIgnoreCase(service.getServiceCode())
-                || targetId.equalsIgnoreCase(service.getServiceName()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Service requirement not found: " + targetId));
+                .stream()
+                .filter(service -> targetId.equalsIgnoreCase(service.getServiceCode())
+                        || targetId.equalsIgnoreCase(service.getServiceName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Service requirement not found: " + targetId));
     }
 
     private RiskItem findRisk(UUID planId, String targetId) {
@@ -144,15 +144,15 @@ public class PlanningIssuePatchApplier {
         UUID uuid = parseUuid(targetId);
         if (uuid != null) {
             return riskItemRepository.findById(uuid)
-                .filter(risk -> risk.getPlanId().equals(planId))
-                .orElseThrow(() -> new IllegalArgumentException("Risk item not found: " + targetId));
+                    .filter(risk -> risk.getPlanId().equals(planId))
+                    .orElseThrow(() -> new IllegalArgumentException("Risk item not found: " + targetId));
         }
 
         return riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId)
-            .stream()
-            .filter(risk -> targetId.equalsIgnoreCase(risk.getRiskCode()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Risk item not found: " + targetId));
+                .stream()
+                .filter(risk -> targetId.equalsIgnoreCase(risk.getRiskCode()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Risk item not found: " + targetId));
     }
 
     private JsonNode readChanges(PlanPatch patch) {
@@ -207,10 +207,11 @@ public class PlanningIssuePatchApplier {
     }
 
     private void mergeScopeArray(Map<String, List<String>> scope, String key, JsonNode values) {
-        if (values == null || !values.isArray()) return;
+        if (values == null || !values.isArray())
+            return;
         List<String> target = scope.get(key);
         for (JsonNode value : values) {
-            String text = value.asText();
+            String text = value.asString();
             if (text != null && !text.isBlank() && !target.contains(text)) {
                 target.add(text);
             }

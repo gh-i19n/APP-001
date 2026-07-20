@@ -1,0 +1,338 @@
+package org.i19n.eventorch.modules.event.planning.application;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
+import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.application.port.BudgetEstimatePort;
+import org.i19n.eventorch.modules.event.planning.application.port.BudgetEstimateVersionPort;
+import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimateVersion;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Orchestrates the Concept-stage budget estimate: fetch the confirmed UOB and
+ * the given budget, ask the AI engine for a bottom-up estimate, run the
+ * canonical {@link BudgetEstimateAnalyzer} to compare it against the given
+ * budget, and persist a draft the planner can edit and approve. Approval
+ * snapshots an immutable version; the given budget is never mutated.
+ *
+ * <p>Mirrors {@code BigIdeaGenerationService}: AI drafts → planner accepts →
+ * snapshot.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class BudgetEstimateService {
+
+    private final CorporateEventAIPort aiPort;
+    private final BudgetEstimateAnalyzer analyzer;
+    private final BudgetEstimatePort estimatePort;
+    private final BudgetEstimateVersionPort versionPort;
+    private final BriefUnderstandingService briefUnderstandingService;
+    private final BudgetService budgetService;
+    private final CorporateEventPlanRepository planRepository;
+
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
+
+    public record BudgetEstimateView(
+        UUID id,
+        UUID planId,
+        UUID eventId,
+        BudgetEstimateStatus status,
+        int latestVersionNumber,
+        boolean hasApprovedVersion,
+        BudgetEstimateDraft draft,
+        BudgetEstimateAnalysis analysis,
+        boolean sourceChanged,
+        Instant updatedAt
+    ) {}
+
+    @Transactional(readOnly = true)
+    public Optional<BudgetEstimateView> getEstimate(UUID eventId) {
+        UUID planId = resolvePlanId(eventId);
+        Optional<BudgetEstimate> found = estimatePort.findByPlanId(planId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        Instant currentUobUpdatedAt = briefUnderstandingService
+            .currentDraftUpdatedAt(planId).orElse(null);
+        return found.map(estimate -> toView(estimate, givenBudget, currentUobUpdatedAt));
+    }
+
+    /**
+     * Returns the approved estimate document for an event, or empty when no
+     * estimate has been approved yet. Used by the Concept Approval package,
+     * which must only ever show a planner-accepted figure.
+     */
+    @Transactional(readOnly = true)
+    public Optional<BudgetEstimateDocument> approvedDocument(UUID eventId) {
+        Optional<CorporateEventPlan> plan = planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId);
+        if (plan.isEmpty()) {
+            return Optional.empty();
+        }
+        return estimatePort.findByPlanId(plan.get().getId())
+            .filter(estimate -> estimate.getStatus() == BudgetEstimateStatus.APPROVED
+                && estimate.getLatestApprovedVersionId() != null)
+            .flatMap(estimate -> versionPort.findById(estimate.getLatestApprovedVersionId()))
+            .map(version -> deserialize(version.getSnapshotJson()));
+    }
+
+    /** Whether the event has a planner-approved budget estimate — the gate for sending a concept for client approval. */
+    @Transactional(readOnly = true)
+    public boolean hasApprovedEstimate(UUID eventId) {
+        return planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)
+            .map(plan -> hasApprovedEstimateForPlan(plan.getId()))
+            .orElse(false);
+    }
+
+    /** Plan-scoped variant, used when the caller already resolved the plan (e.g. readiness evaluation). */
+    @Transactional(readOnly = true)
+    public boolean hasApprovedEstimateForPlan(UUID planId) {
+        return estimatePort.findByPlanId(planId)
+            .map(estimate -> estimate.getStatus() == BudgetEstimateStatus.APPROVED
+                && estimate.getLatestApprovedVersionId() != null)
+            .orElse(false);
+    }
+
+    @Transactional
+    public BudgetEstimateView generateEstimate(UUID eventId, UUID generatedBy) {
+        CorporateEventPlan plan = requirePlan(eventId);
+        UUID planId = plan.getId();
+
+        // Ground the estimate on the current UOB draft. We deliberately do not
+        // require the brief to be *confirmed* — the estimate is advisory and the
+        // planner reviews it before accepting — but the brief must at least
+        // exist, since scope, location, and attendance come from it.
+        CorporateEventNormalization norm = briefUnderstandingService
+            .currentDraftNormalization(planId)
+            .orElseThrow(() -> new IllegalStateException(
+                "Generate the Understanding of the Brief before estimating the budget."));
+
+        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        Instant sourceUobUpdatedAt = briefUnderstandingService
+            .currentDraftUpdatedAt(planId).orElse(null);
+
+        CorporateEventAIPort.BudgetEstimatePrompt prompt = buildPrompt(plan, norm, givenBudget);
+        BudgetEstimateDraft draft = aiPort.estimateBudget(prompt);
+        if (draft == null || draft.lines().isEmpty()) {
+            throw new IllegalStateException(
+                "The budget estimator returned no estimate. Check that the AI provider is configured and the brief has scope.");
+        }
+
+        BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
+        BudgetEstimateDocument document = new BudgetEstimateDocument(draft, analysis);
+
+        BudgetEstimate estimate = estimatePort.findByPlanId(planId).orElseGet(BudgetEstimate::new);
+        estimate.setPlanId(planId);
+        estimate.setEventId(eventId);
+        estimate.setStatus(BudgetEstimateStatus.GENERATED);
+        estimate.setDraftJson(serialize(document));
+        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
+        estimate.setSourceUobUpdatedAt(sourceUobUpdatedAt);
+        estimate.setGeneratedBy(generatedBy);
+        return toView(estimatePort.save(estimate), givenBudget, sourceUobUpdatedAt);
+    }
+
+    /**
+     * Applies a planner edit to the estimate lines, re-runs the analysis
+     * against the current given budget, and marks the estimate DRAFT (diverged
+     * from the generated/approved figure).
+     */
+    @Transactional
+    public BudgetEstimateView updateDraft(UUID eventId, BudgetEstimateDraft editedDraft) {
+        UUID planId = resolvePlanId(eventId);
+        BudgetEstimate estimate = estimatePort.findByPlanId(planId)
+            .orElseThrow(() -> new NoSuchElementException("No budget estimate found for this event."));
+
+        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetEstimateAnalysis analysis = analyzer.analyze(editedDraft, givenBudget);
+        estimate.setDraftJson(serialize(new BudgetEstimateDocument(editedDraft, analysis)));
+        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
+        estimate.setStatus(BudgetEstimateStatus.DRAFT);
+        // A line edit does not re-read the brief, so the source-UOB marker is
+        // left untouched — the estimate stays flagged stale if the brief moved.
+        Instant currentUobUpdatedAt = briefUnderstandingService
+            .currentDraftUpdatedAt(planId).orElse(null);
+        return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
+    }
+
+    @Transactional
+    public BudgetEstimateView approveEstimate(UUID eventId, UUID approvedBy) {
+        UUID planId = resolvePlanId(eventId);
+        BudgetEstimate estimate = estimatePort.findByPlanId(planId)
+            .orElseThrow(() -> new NoSuchElementException("No budget estimate found for this event."));
+
+        // Freeze the analysis against the current given budget so the approved
+        // snapshot the client sees matches the live variance shown on the page,
+        // even if the headline budget changed since generation.
+        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
+        BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
+        BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
+        estimate.setDraftJson(serialize(new BudgetEstimateDocument(draft, analysis)));
+        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
+
+        int versionNumber = estimate.getLatestVersionNumber() + 1;
+        Instant approvedAt = Instant.now();
+
+        BudgetEstimateVersion version = new BudgetEstimateVersion();
+        version.setEstimateId(estimate.getId());
+        version.setVersionNumber(versionNumber);
+        version.setSnapshotJson(estimate.getDraftJson());
+        version.setGivenBudgetSnapshot(estimate.getGivenBudgetSnapshot());
+        version.setApprovedBy(approvedBy);
+        version.setApprovedAt(approvedAt);
+        BudgetEstimateVersion saved = versionPort.save(version);
+
+        estimate.setStatus(BudgetEstimateStatus.APPROVED);
+        estimate.setLatestVersionNumber(versionNumber);
+        estimate.setLatestApprovedVersionId(saved.getId());
+        estimate.setApprovedBy(approvedBy);
+        Instant currentUobUpdatedAt = briefUnderstandingService
+            .currentDraftUpdatedAt(planId).orElse(null);
+        return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
+    }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    private CorporateEventAIPort.BudgetEstimatePrompt buildPrompt(
+            CorporateEventPlan plan, CorporateEventNormalization norm, EventBudget givenBudget) {
+        String eventName = null;
+        String eventType = null;
+        boolean multiDay = false;
+        String duration = null;
+        String venueName = null;
+        String venueCity = null;
+        String venueCountry = null;
+        Integer attendance = null;
+        List<String> inclusions = List.of();
+        List<String> exclusions = List.of();
+        List<String> deliverables = List.of();
+        String programmeFormat = null;
+        List<String> sessions = List.of();
+
+        if (norm != null) {
+            if (norm.eventIdentity() != null) {
+                eventName = norm.eventIdentity().eventName();
+                eventType = norm.eventIdentity().eventType();
+                duration = norm.eventIdentity().duration();
+                multiDay = norm.eventIdentity().dates() != null && norm.eventIdentity().dates().size() > 1;
+            }
+            if (norm.venueAndSpaces() != null) {
+                venueName = norm.venueAndSpaces().venueName();
+                venueCity = norm.venueAndSpaces().city();
+                venueCountry = norm.venueAndSpaces().country();
+            }
+            if (norm.audience() != null) {
+                attendance = norm.audience().planningAttendance();
+            }
+            if (norm.scope() != null) {
+                inclusions = nullToEmpty(norm.scope().inclusions());
+                exclusions = nullToEmpty(norm.scope().exclusions());
+                deliverables = nullToEmpty(norm.scope().deliverables());
+            }
+            if (norm.programme() != null) {
+                programmeFormat = norm.programme().format();
+                sessions = nullToEmpty(norm.programme().sessions());
+            }
+        }
+
+        if (eventName == null) {
+            eventName = plan.getEventName();
+        }
+        if (eventType == null && plan.getPrimarySubtype() != null) {
+            eventType = plan.getPrimarySubtype().name();
+        }
+
+        String currency = givenBudget != null ? givenBudget.getCurrency() : null;
+        Double givenTotal = givenBudget != null && givenBudget.getTotalAmount() != null
+            ? givenBudget.getTotalAmount().doubleValue()
+            : null;
+
+        return new CorporateEventAIPort.BudgetEstimatePrompt(
+            eventName, eventType, currency, givenTotal,
+            venueName, venueCity, venueCountry, attendance,
+            duration, multiDay,
+            inclusions, exclusions, deliverables,
+            programmeFormat, sessions
+        );
+    }
+
+    private BudgetEstimateView toView(
+            BudgetEstimate estimate, EventBudget givenBudget, Instant currentUobUpdatedAt) {
+        BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
+        BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
+        // Variance is pure math over the current given budget, so recompute it on
+        // every read — it never goes stale when the headline budget changes
+        // without a regenerate. (Line figures still require a regenerate.)
+        BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
+        boolean sourceChanged = currentUobUpdatedAt != null
+            && estimate.getSourceUobUpdatedAt() != null
+            && currentUobUpdatedAt.isAfter(estimate.getSourceUobUpdatedAt());
+        return new BudgetEstimateView(
+            estimate.getId(),
+            estimate.getPlanId(),
+            estimate.getEventId(),
+            estimate.getStatus(),
+            estimate.getLatestVersionNumber(),
+            estimate.getLatestApprovedVersionId() != null,
+            draft,
+            analysis,
+            sourceChanged,
+            estimate.getUpdatedAt()
+        );
+    }
+
+    private List<String> nullToEmpty(List<String> value) {
+        return value != null ? value : List.of();
+    }
+
+    private String serialize(BudgetEstimateDocument document) {
+        try {
+            return objectMapper.writeValueAsString(document);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to store the budget estimate.", e);
+        }
+    }
+
+    private BudgetEstimateDocument deserialize(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, BudgetEstimateDocument.class);
+        } catch (Exception e) {
+            log.warn("Failed to deserialise budget estimate: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private UUID resolvePlanId(UUID eventId) {
+        return requirePlan(eventId).getId();
+    }
+
+    private CorporateEventPlan requirePlan(UUID eventId) {
+        return planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)
+            .orElseThrow(() -> new NoSuchElementException("No plan found for event: " + eventId));
+    }
+}

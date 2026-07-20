@@ -27,6 +27,7 @@ export function BriefEngine({
   const [uploadedFile, setUploadedFile] = useState<{
     name: string;
     content: string;
+    file: File;
   } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export function BriefEngine({
         eventId,
         rawText: combinedBrief.trim(),
         source: uploadedFile ? "UPLOADED" : "PASTED",
+        file: uploadedFile?.file,
       },
       {
         onSuccess: () => {
@@ -93,10 +95,10 @@ export function BriefEngine({
     try {
       if (extension === "txt") {
         const content = await file.text();
-        setUploadedFile({ name: file.name, content });
+        setUploadedFile({ name: file.name, content, file });
       } else {
         const extracted = await extractBriefFile.mutateAsync(file);
-        setUploadedFile({ name: file.name, content: extracted.text });
+        setUploadedFile({ name: file.name, content: extracted.text, file });
       }
     } catch (readError) {
       setError(

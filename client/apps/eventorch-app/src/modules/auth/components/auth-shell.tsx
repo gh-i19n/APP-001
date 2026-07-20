@@ -8,7 +8,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         {/* Brand/Story panel */}
         <div className="hidden lg:flex lg:w-[45%] xl:w-[42%] relative flex-col justify-between p-10 xl:p-14 bg-auth-panel text-auth-panel-ink overflow-hidden">
           <div
-            className="absolute inset-0 opacity-[0.04] pointer-events-none"
+            className="absolute inset-0 opacity-5 pointer-events-none"
             style={{
               backgroundImage: `
                 radial-gradient(circle at 25% 25%, var(--accent-2) 1px, transparent 1px),
@@ -17,10 +17,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               backgroundSize: "48px 48px",
             }}
           />
-          <div className="absolute top-[-20%] right-[-20%] w-[60%] aspect-square rounded-full bg-accent/6 blur-[100px]" />
-          <div className="absolute bottom-[-10%] left-[-10%] w-[40%] aspect-square rounded-full bg-accent-2/4 blur-[80px]" />
+          <div className="absolute -top-1/5 -right-1/5 w-3/5 aspect-square rounded-full bg-accent/6 blur-3xl" />
+          <div className="absolute -bottom-1/10 -left-1/10 w-2/5 aspect-square rounded-full bg-accent-2/4 blur-2xl" />
 
-          <div className="relative z-[1]">
+          <div className="relative z-1">
             <Link className="inline-flex items-center gap-2.5 mb-12" href="/">
               <span className="grid place-items-center w-8 h-8 rounded-lg bg-auth-panel-ink text-auth-panel font-serif text-lg italic font-medium">
                 e
@@ -34,7 +34,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             <p className="text-accent-2/80 text-xs font-semibold uppercase tracking-widest mb-4">
               Event orchestration platform
             </p>
-            <h1 className="font-serif text-[clamp(36px,5vw,64px)] font-normal tracking-tight leading-none text-auth-panel-ink m-0 max-w-96">
+            <h1 className="font-serif text-4xl lg:text-5xl 2xl:text-6xl font-normal tracking-tight leading-none text-auth-panel-ink m-0 max-w-96">
               A calm workspace for{" "}
               <em className="text-accent-2 italic">brief-led</em> event
               operations.
@@ -58,7 +58,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="relative z-[1]">
+          <div className="relative z-1">
             <p className="text-lg leading-relaxed text-auth-panel-muted max-w-md m-0">
               Coordinate services, dependencies, risks, and readiness from a
               workspace shaped for repeated planning work.

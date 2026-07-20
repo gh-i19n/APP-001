@@ -24,6 +24,8 @@ export const queryKeyRegistry = {
     dependencies: (eventId: string) =>
       ["planning", eventId, "dependencies"] as const,
     budget: (eventId: string) => ["planning", eventId, "budget"] as const,
+    budgetEstimate: (eventId: string) =>
+      ["planning", eventId, "budget", "estimate"] as const,
     financialControl: (eventId: string) =>
       ["planning", eventId, "financial-control"] as const,
     risks: (eventId: string) => ["planning", eventId, "risks"] as const,
@@ -37,8 +39,16 @@ export const queryKeyRegistry = {
     proposals: (eventId: string, serviceId: string) =>
       ["planning", eventId, "services", serviceId, "proposals"] as const,
     approvals: (eventId: string) => ["planning", eventId, "approvals"] as const,
+    conceptReview: (eventId: string) =>
+      ["planning", eventId, "concept-review"] as const,
+    conceptReopenImpact: (eventId: string) =>
+      ["planning", eventId, "concept-reopen-impact"] as const,
     controlCentre: (eventId: string) =>
       ["planning", eventId, "control-centre"] as const,
+    closeoutChecklist: (eventId: string) =>
+      ["planning", eventId, "closeout-checklist"] as const,
+    documents: (eventId: string) =>
+      ["planning", eventId, "documents"] as const,
   },
 
   providers: {
@@ -75,6 +85,8 @@ export const queryKeyRegistry = {
 
   collaboration: {
     myWork: (eventId: string) => ["collaboration", eventId, "my-work"] as const,
+    workItems: (eventId: string, stage: string) =>
+      ["collaboration", eventId, "work-items", stage] as const,
     comments: (eventId: string, contextType: string, contextId: string) =>
       ["collaboration", eventId, "comments", contextType, contextId] as const,
     activity: (eventId: string) =>
@@ -111,6 +123,10 @@ export const queryKeyRegistry = {
       ["corporate-planning", "open-items-conversions", planId] as const,
     bigIdea: (planId: string) =>
       ["corporate-planning", "big-idea", planId] as const,
+    briefVersions: (eventId: string) =>
+      ["corporate-planning", "brief-versions", eventId] as const,
+    fieldMetadata: (eventId: string) =>
+      ["corporate-planning", "field-metadata", eventId] as const,
     briefUnderstanding: (planId: string) =>
       ["corporate-planning", "brief-understanding", planId] as const,
     briefUnderstandingReviewStatus: (planId: string) =>
@@ -150,6 +166,10 @@ export const queryKeyRegistry = {
     members: () => ["organizations", "members"] as const,
     notificationPreferences: () =>
       ["organizations", "notification-preferences"] as const,
+  },
+
+  users: {
+    me: () => ["users", "me"] as const,
   },
 } as const;
 

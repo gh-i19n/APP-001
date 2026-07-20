@@ -84,8 +84,21 @@ public class Event extends TenantAwareEntity {
     @Column(name = "planner_approved_at")
     private Instant plannerApprovedAt;
 
+    /**
+     * When the client approved the concept and its baseline locked. Non-null =
+     * the concept is a controlled baseline: in-place edits to the Understanding
+     * of the Brief are blocked until an explicit reopen-for-amendment clears
+     * this, and re-approval sets it again. Equivalent to "the current concept
+     * is client-approved and not reopened".
+     */
+    @Column(name = "concept_locked_at")
+    private Instant conceptLockedAt;
+
     @Column(name = "planning_budget_override_acknowledged", nullable = false)
     private boolean planningBudgetOverrideAcknowledged = false;
+
+    @Column(name = "created_from_brief", nullable = false)
+    private boolean createdFromBrief = false;
 
     @Column(name = "corporate_client")
     private String corporateClient;
@@ -240,6 +253,11 @@ public class Event extends TenantAwareEntity {
         }
     }
 
+    /** The client has approved the current concept and it is a locked baseline. */
+    public boolean isConceptLocked() {
+        return conceptLockedAt != null;
+    }
+
     /** Locked once coordination or event-day work has started — prevents structural blueprint changes. */
     public boolean isGraphLocked() {
         return coordinationPhaseStatus == PhaseStatus.ACTIVE
@@ -306,6 +324,11 @@ public class Event extends TenantAwareEntity {
         } else {
             this.status = EventStatus.PLANNING;
         }
+    }
+
+    /** True when both dates are set and the event would end before it starts. */
+    public boolean datesInverted() {
+        return startDate != null && endDate != null && endDate.isBefore(startDate);
     }
 
     public void applyBrief(

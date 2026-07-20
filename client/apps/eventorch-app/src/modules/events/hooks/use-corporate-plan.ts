@@ -28,12 +28,14 @@ export function useSubmitBriefMutation(eventId?: string) {
         readonly eventId?: string;
         readonly rawText: string;
         readonly source?: "PASTED" | "UPLOADED";
+        readonly file?: File;
       },
     ) =>
       service.submitBrief(
         input.eventId ?? eventId!,
         input.rawText,
         input.source ?? "PASTED",
+        input.file,
       ),
     {
       invalidateQueries: (result, input) => {
@@ -41,6 +43,7 @@ export function useSubmitBriefMutation(eventId?: string) {
         return [
           id ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(id) : null,
           id ? queryKeyRegistry.corporate.planningIssues(id) : null,
+          id ? queryKeyRegistry.corporate.briefVersions(id) : null,
           result.planId
             ? queryKeyRegistry.corporate.briefUnderstanding(result.planId)
             : null,
@@ -94,11 +97,54 @@ export function useGeneratePlanMutation(eventId?: string) {
   );
 }
 
+export function useFieldMetadata(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.fieldMetadata(eventId ?? "none"),
+    (service) => service.getFieldMetadata(eventId!),
+    { enabled: !!eventId, staleTime: 15_000 },
+  );
+}
+
+export function useBriefVersions(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.briefVersions(eventId ?? "none"),
+    (service) => service.listBriefVersions(eventId!),
+    { enabled: !!eventId, staleTime: 15_000 },
+  );
+}
+
 export function useBriefUnderstanding(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.briefUnderstanding(planId ?? "none"),
     (service) => service.getBriefUnderstanding(planId!),
     { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function useConfirmUnderstandingChapterMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly chapterId: string; readonly confirm: boolean },
+    ) =>
+      input.confirm
+        ? service.confirmUnderstandingChapter(planId!, input.chapterId)
+        : service.unconfirmUnderstandingChapter(planId!, input.chapterId),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
   );
 }
 
@@ -144,6 +190,45 @@ export function useUpdateUobSection(planId?: string) {
           queryKeyRegistry.corporate.all,
           queryKeyRegistry.events.all,
           queryKeyRegistry.events.plannerBlueprint(),
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useDismissContradiction(planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      contradiction: {
+        readonly field1?: string;
+        readonly value1?: unknown;
+        readonly field2?: string;
+        readonly value2?: unknown;
+        readonly resolution?: string;
+      },
+    ) => service.dismissContradiction(planId!, contradiction),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useAcknowledgeAssumption(planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      assumption: { readonly assumption: string; readonly basis: string | null },
+    ) => service.acknowledgeAssumption(planId!, assumption),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
@@ -842,6 +927,12 @@ export function useExportBigIdeaMutation(planId?: string) {
   );
 }
 
+export function useExportBriefUnderstandingMutation(planId?: string) {
+  return useServiceMutation((service, format: "pdf" | "docx") =>
+    service.exportBriefUnderstanding(planId!, format),
+  );
+}
+
 export function useCreateBigIdeaReviewLinkMutation(planId?: string) {
   const queryClient = useQueryClient();
   return useServiceMutation(
@@ -917,6 +1008,36 @@ export function useSaveObjectivesMutation(planId: string, eventId?: string) {
         ].filter((q) => q != null),
     },
   );
+}
+
+export function useObjectivesDraft(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.detail(`${planId ?? "none"}-objectives-draft`),
+    (service) => service.getObjectivesDraft(planId!),
+    { enabled: !!planId, staleTime: 30_000 },
+  );
+}
+
+export function useApplyObjectivesDraftMutation(planId: string, eventId?: string) {
+  return useServiceMutation((service) => service.applyObjectivesDraft(planId), {
+    invalidateQueries: () =>
+      [
+        queryKeyRegistry.corporate.detail(`${planId}-objectives`),
+        queryKeyRegistry.corporate.detail(`${planId}-objectives-draft`),
+        eventId
+          ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+          : null,
+        queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+      ].filter((q) => q != null),
+  });
+}
+
+export function useDismissObjectivesDraftMutation(planId: string) {
+  return useServiceMutation((service) => service.dismissObjectivesDraft(planId), {
+    invalidateQueries: () => [
+      queryKeyRegistry.corporate.detail(`${planId}-objectives-draft`),
+    ],
+  });
 }
 
 export function useEscalatePlanningIssueMutation(eventId?: string) {

@@ -18,11 +18,21 @@ import {
   resolveFieldOptions,
   isRequired,
 } from "../../form-schemas";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@eventorch/ui/lib/utils";
 
-export function CreateEventFormView() {
+/**
+ * The manual "Start from details" form. Creates one real event and lands the
+ * planner inside it (parallel to the brief-first path), then they can add a
+ * brief later. Embeddable in the New-event chooser via onCancel.
+ */
+export function CreateEventForm({
+  onCancel,
+  onCreated,
+}: {
+  readonly onCancel: () => void;
+  readonly onCreated?: (eventSlug: string) => void;
+}) {
   const router = useRouter();
   const mutation = useCreateEventMutation();
   const { data: members } = useOrganizationMembers();
@@ -80,8 +90,10 @@ export function CreateEventFormView() {
             message:
               err instanceof Error ? err.message : "Failed to create event.",
           }),
-        onSuccess: () => {
-          router.push("/events");
+        onSuccess: (event) => {
+          const target = event.slug ?? event.id;
+          if (onCreated) onCreated(target);
+          else router.push(`/events/${target}/overview`);
         },
       },
     );
@@ -91,24 +103,7 @@ export function CreateEventFormView() {
   const sortedFields = getSortedFields(CreateEventFormSchema);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
-      <nav className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Link className="hover:text-foreground" href="/events">
-          Events
-        </Link>
-
-        <Icon name="ChevronRight" size={14} />
-        <span className="text-foreground">New event</span>
-      </nav>
-
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Create event</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Create a new event blueprint. You can then open it and run the Plan
-          Agent to generate a full plan from a brief.
-        </p>
-      </div>
-
+    <div className="space-y-5">
       {rootError ? (
         <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
           <Icon name="AlertTriangle" size={16} />
@@ -140,11 +135,9 @@ export function CreateEventFormView() {
               </section>
 
               <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-                <Link href="/events">
-                  <Button type="button" variant="outline">
-                    Cancel
-                  </Button>
-                </Link>
+                <Button onClick={onCancel} type="button" variant="outline">
+                  Back
+                </Button>
                 <Button
                   disabled={mutation.isPending}
                   type="submit"

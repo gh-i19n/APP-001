@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(name = "deliverables", schema = "eventorch")
+@Table(name = "deliverables")
 @Getter
 @Setter
 @NoArgsConstructor

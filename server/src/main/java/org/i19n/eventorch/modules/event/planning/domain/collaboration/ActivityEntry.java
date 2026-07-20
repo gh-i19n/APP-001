@@ -11,7 +11,7 @@ import org.i19n.eventorch.shared.TenantAwareEntity;
 import java.util.UUID;
 
 @Entity
-@Table(name = "activity_entries", schema = "eventorch")
+@Table(name = "activity_entries")
 @Getter
 @Setter
 @NoArgsConstructor

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type { ServiceCoordinationWorkspaceDto } from "../../../types/collaboration";
 import { ServiceVendorActivityPanel } from "./service-vendor-activity-panel";
 
@@ -154,15 +155,6 @@ function EmptyState({ copy }: { readonly copy: string }) {
 
 function formatLabel(value: string): string {
   return value.replaceAll("_", " ").toLowerCase();
-}
-
-function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 function formatDate(value: string): string {

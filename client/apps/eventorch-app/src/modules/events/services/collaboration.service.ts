@@ -69,6 +69,14 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to load notifications.");
   }
 
+  async listWorkItems(eventId: string, stage?: string): Promise<WorkItemDto[]> {
+    const suffix = stage ? `?stage=${encodeURIComponent(stage)}` : "";
+    const response = await this.http.get<ApiResponse<WorkItemDto[]>>(
+      `/api/v1/events/${eventId}/collaboration/work-items${suffix}`,
+    );
+    return unwrap(response?.data, "Unable to load work items.");
+  }
+
   async markNotificationRead(
     eventId: string,
     notificationId: string,

@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ClientContact } from "../../types/corporate-planning";
 import {
   useAssignPlanningIssueMutation,
+  useBriefUnderstanding,
   useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToRiskMutation,
   useConvertOpenItemToServiceMutation,
@@ -22,6 +23,10 @@ import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
 import { ConvertOpenItemToServiceModal } from "./convert-open-item-to-service-modal";
 import { IssueBlastRadiusDialog } from "./issue-blast-radius-dialog";
 import { ResolutionEngine, type OpenItem } from "./open-items-panel";
+import {
+  conflictCurrentValue,
+  isDecisionCardConflict,
+} from "../dashboards/conflict-decision-cards";
 import type { ResolvableOpenItem } from "./resolution-engine-types";
 
 interface ClarificationQuestionsPanelProps {
@@ -72,6 +77,11 @@ export function ClarificationQuestionsPanel({
 }: ClarificationQuestionsPanelProps) {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const effectivePlanId = planId ?? snapshotQuery.data?.overview.planId;
+  const understandingQuery = useBriefUnderstanding(effectivePlanId);
+  const briefConfirmed =
+    understandingQuery.data?.latestConfirmedVersionId != null;
+  const briefEdited =
+    briefConfirmed && understandingQuery.data?.status !== "CONFIRMED";
   const issuesQuery = usePlanningIssues(eventId);
   const resolveIssue = useResolvePlanningIssueMutation(
     eventId,
@@ -137,6 +147,14 @@ export function ClarificationQuestionsPanel({
         overdue: issue.overdue,
         resolutionMode: issue.resolutionMode,
         resolutionItemType: issue.resolutionItemType,
+        fieldDecision: isDecisionCardConflict(issue),
+        proposedValue: issue.proposedValue,
+        fieldCurrentValue: conflictCurrentValue(
+          snapshotQuery.data?.overview as unknown as
+            | Record<string, unknown>
+            | undefined,
+          issue.fieldPath,
+        ),
         gapType: issue.gapType,
         affectedObjectsJson: issue.affectedObjectsJson,
         convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
@@ -196,6 +214,9 @@ export function ClarificationQuestionsPanel({
       ) : (
         <ResolutionEngine
           clientContacts={clientContacts}
+          currency={snapshotQuery.data?.overview.planningCurrency}
+          briefConfirmed={briefConfirmed}
+          briefEdited={briefEdited}
           emptyMessage={emptyMessage}
           internalAssignees={membersQuery.data ?? []}
           items={items}

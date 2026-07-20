@@ -8,7 +8,7 @@ import { tokenManager } from "./token-manager";
 import { bffClient } from "./bff-client";
 import { requiredPublicEnv } from "../env";
 
-const BASE_URL = requiredPublicEnv(
+export const BASE_URL = requiredPublicEnv(
   "NEXT_PUBLIC_API_URL",
   process.env.NEXT_PUBLIC_API_URL,
 );

@@ -35,14 +35,21 @@ function DialogClose({
 function DialogOverlay({
   className,
   ...properties
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+}: React.ComponentProps<"div">) {
+  // Radix's own DialogPrimitive.Overlay renders null whenever the Dialog's
+  // `modal` prop is falsy, and this project's Dialog defaults modal={false}
+  // (see packages/ui/src/components/dialog.tsx Dialog). A plain div here
+  // still mounts/unmounts correctly because DialogPortal wraps every direct
+  // child in its own Presence keyed on the dialog's open state, independent
+  // of `modal`. pointer-events-none keeps it purely visual so background
+  // content stays interactive, matching the non-modal behavior.
   return (
-    <DialogPrimitive.Overlay
+    <div
       data-slot="dialog-overlay"
+      data-state="open"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out" +
-          "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed" +
-          " inset-0 z-50 bg-black/50 backdrop-blur-sm",
+        "animate-in fade-in-0 pointer-events-none fixed inset-0 z-50" +
+          " bg-black/50 backdrop-blur-sm",
         className,
       )}
       {...properties}

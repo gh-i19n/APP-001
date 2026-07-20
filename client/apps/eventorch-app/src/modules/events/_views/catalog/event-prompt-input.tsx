@@ -16,20 +16,25 @@ import type { PlanGenerationPhase } from "../../types/plan-generation";
 
 interface EventPromptInputProperties {
   readonly onPhaseChange?: (phase: PlanGenerationPhase | null) => void;
+  readonly onCreated?: (eventSlug: string) => void;
+  readonly initialValue?: string;
 }
 
 export function EventPromptInput({
   onPhaseChange,
+  onCreated,
+  initialValue,
 }: EventPromptInputProperties = {}) {
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
   const createEvent = useCreateEventMutation();
   const deleteEvent = useDeleteEventMutation();
   const extractBriefFile = useExtractBriefFileMutation();
-  const [brief, setBrief] = useState("");
+  const [brief, setBrief] = useState(initialValue ?? "");
   const [uploadedFile, setUploadedFile] = useState<{
     name: string;
     content: string;
+    file: File;
   } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +60,13 @@ export function EventPromptInput({
     try {
       reportPhase("creating-event");
       const event = await createEvent.mutateAsync({
-        name: "Drafting event\u2026",
+        // Neutral placeholder \u2014 the brief renames it. The createdFromBrief
+        // flag (not the name string) tells the backend this event's identity
+        // derives from the brief, so the first ingest fills rather than
+        // conflicts.
+        name: "New event",
         eventType: "CORPORATE_EVENT",
+        createdFromBrief: true,
       });
       createdEventId = event.id;
 
@@ -65,11 +75,13 @@ export function EventPromptInput({
         eventId: event.id,
         rawText: combinedBrief.trim(),
         source: uploadedFile ? "UPLOADED" : "PASTED",
+        file: uploadedFile?.file,
       });
 
       reportPhase("generating");
       reportPhase("done");
-      router.push(`/events/${ingestion.eventSlug}/overview`);
+      if (onCreated) onCreated(ingestion.eventSlug);
+      else router.push(`/events/${ingestion.eventSlug}/overview`);
     } catch (e) {
       if (createdEventId)
         await deleteEvent.mutateAsync(createdEventId).catch(() => {});
@@ -116,10 +128,10 @@ export function EventPromptInput({
     try {
       if (extension === "txt") {
         const content = await file.text();
-        setUploadedFile({ name: file.name, content });
+        setUploadedFile({ name: file.name, content, file });
       } else {
         const extracted = await extractBriefFile.mutateAsync(file);
-        setUploadedFile({ name: file.name, content: extracted.text });
+        setUploadedFile({ name: file.name, content: extracted.text, file });
       }
     } catch (readError) {
       setError(

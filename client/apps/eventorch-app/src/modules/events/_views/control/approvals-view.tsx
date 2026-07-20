@@ -1,5 +1,6 @@
 "use client";
 
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../../hooks/use-approvals";
 import type { ApprovalResponse, ApprovalStatus } from "../../types/approval";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { ConceptSummaryPreviewFromJson } from "../lifecycle/concept-summary-preview";
 
 const STATUS_VARIANTS: Record<
   ApprovalStatus,
@@ -113,6 +115,8 @@ export function ApprovalsView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const approvals = useApprovals(eventId);
   const [error, setError] = useState<string | null>(null);
+  const [previewApproval, setPreviewApproval] =
+    useState<ApprovalResponse | null>(null);
   const rows = approvals.data ?? [];
 
   return (
@@ -192,11 +196,24 @@ export function ApprovalsView() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <ApprovalActions
-                          approval={approval}
-                          eventId={eventId!}
-                          onError={setError}
-                        />
+                        <div className="flex justify-end gap-2">
+                          {approval.subjectType === "EVENT_PLAN" &&
+                          approval.snapshotJson ? (
+                            <Button
+                              onClick={() => setPreviewApproval(approval)}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                            >
+                              View summary
+                            </Button>
+                          ) : null}
+                          <ApprovalActions
+                            approval={approval}
+                            eventId={eventId!}
+                            onError={setError}
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -206,6 +223,19 @@ export function ApprovalsView() {
           )}
         </div>
       </div>
+
+      <AppDialog
+        className="sm:max-w-5xl"
+        onOpenChange={(open) => {
+          if (!open) setPreviewApproval(null);
+        }}
+        open={previewApproval != null}
+        title="Concept summary"
+      >
+        {previewApproval?.snapshotJson ? (
+          <ConceptSummaryPreviewFromJson json={previewApproval.snapshotJson} />
+        ) : null}
+      </AppDialog>
     </DesignShell>
   );
 }

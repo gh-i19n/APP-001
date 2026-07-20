@@ -8,9 +8,11 @@ export {
 } from './cookie-names';
 export type {
   SessionMeta,
+  MembershipSummary,
   AppSession,
   SessionStatus,
   UseSessionReturn,
   SetSessionBody,
   TokenResponse,
 } from './types';
+export { useCan } from './use-can';

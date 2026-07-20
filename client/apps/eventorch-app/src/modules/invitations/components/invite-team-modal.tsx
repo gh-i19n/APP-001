@@ -13,20 +13,7 @@ import {
 import { Input } from "@eventorch/ui/components/input";
 import type { EventRole } from "@/modules/events/types/corporate-planning";
 import { useSendWorkspaceInviteMutation } from "../services/workspace-invitation.service";
-
-const EVENT_ROLE_LABELS: Record<EventRole, string> = {
-  LEAD_PLANNER: "Lead Planner",
-  WORKSTREAM_LEAD: "Workstream Lead",
-  SERVICE_OWNER: "Service Owner",
-  COLLABORATOR: "Collaborator",
-};
-
-const EVENT_ROLES: EventRole[] = [
-  "LEAD_PLANNER",
-  "WORKSTREAM_LEAD",
-  "SERVICE_OWNER",
-  "COLLABORATOR",
-];
+import { INVITE_ROLE_OPTIONS } from "../lib/invite-role-labels";
 
 interface InviteTeamModalProps {
   readonly eventId: string;
@@ -44,6 +31,7 @@ export function InviteTeamModal({
   const [eventRole, setEventRole] = useState<EventRole>("COLLABORATOR");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [directlyAdded, setDirectlyAdded] = useState(false);
 
   const invite = useSendWorkspaceInviteMutation(eventId);
 
@@ -53,16 +41,18 @@ export function InviteTeamModal({
     setEventRole("COLLABORATOR");
     setError(null);
     setSent(false);
+    setDirectlyAdded(false);
   }
 
   async function handleSend() {
     setError(null);
     try {
-      await invite.mutateAsync({
+      const result = await invite.mutateAsync({
         email,
         displayName: displayName || null,
         eventRole,
       });
+      setDirectlyAdded(result.outcome === "DIRECTLY_ADDED");
       setSent(true);
     } catch (err) {
       setError(
@@ -116,11 +106,22 @@ export function InviteTeamModal({
     >
       {sent ? (
         <div className="py-6 text-center space-y-2">
-          <div className="text-3xl">✉️</div>
-          <p className="text-sm font-medium text-ink">Invitation sent</p>
+          <div className="text-3xl">{directlyAdded ? "✅" : "✉️"}</div>
+          <p className="text-sm font-medium text-ink">
+            {directlyAdded ? "Added to this event" : "Invitation sent"}
+          </p>
           <p className="text-sm text-ink-4">
-            An invite link has been sent to{" "}
-            <span className="text-ink">{email}</span>.
+            {directlyAdded ? (
+              <>
+                <span className="text-ink">{email}</span> already has an account
+                and was added to this event&rsquo;s team — no email needed.
+              </>
+            ) : (
+              <>
+                An invite link has been sent to{" "}
+                <span className="text-ink">{email}</span>.
+              </>
+            )}
           </p>
         </div>
       ) : (
@@ -157,12 +158,22 @@ export function InviteTeamModal({
               onValueChange={(v) => setEventRole(v as EventRole)}
             >
               <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
-                <SelectValue />
+                <SelectValue>
+                  {
+                    INVITE_ROLE_OPTIONS.find((o) => o.value === eventRole)
+                      ?.label
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {EVENT_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {EVENT_ROLE_LABELS[r]}
+                {INVITE_ROLE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    <div className="flex flex-col items-start gap-0.5">
+                      <span className="text-sm text-ink">{option.label}</span>
+                      <span className="text-xs text-ink-4">
+                        {option.description}
+                      </span>
+                    </div>
                   </SelectItem>
                 ))}
               </SelectContent>

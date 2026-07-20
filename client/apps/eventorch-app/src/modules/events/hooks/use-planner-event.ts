@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { dependencies } from "@/lib/tools/dependencies";
@@ -17,6 +18,7 @@ import type {
   AddTeamMemberPayload,
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
+import { invalidateBudgetData } from "./use-budget";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
@@ -61,10 +63,16 @@ export function useCreateEventMutation() {
 }
 
 export function useUpdateEventMutation() {
+  const queryClient = useQueryClient();
   return useServiceMutation(
     (service, payload: UpdateEventPayload) => service.updateEvent(payload),
     {
       invalidateQueries: eventQueriesToRefresh,
+      // Budget is a single source of truth: an Event-details budget edit
+      // mirrors into the canonical EventBudget server-side, so every
+      // budget/financial-control surface must refresh too, regardless of
+      // which identifier (UUID or slug) it happens to be keyed by.
+      onSuccess: () => invalidateBudgetData(queryClient),
     },
   );
 }
@@ -100,6 +108,18 @@ export function useControlCentre(eventId?: string) {
   return useServiceQuery(
     queryKeyRegistry.planning.controlCentre(eventId ?? "none"),
     (service) => service.getControlCentre(eventId ?? ""),
+    {
+      enabled: Boolean(eventId),
+      staleTime: 30_000,
+      retry: false,
+    },
+  );
+}
+
+export function useCloseoutChecklist(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.closeoutChecklist(eventId ?? "none"),
+    (service) => service.getCloseoutChecklist(eventId ?? ""),
     {
       enabled: Boolean(eventId),
       staleTime: 30_000,
@@ -153,6 +173,38 @@ export function useCompleteStageMutation() {
   );
 }
 
+export function useConceptReopenImpact(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.conceptReopenImpact(eventId ?? "none"),
+    (service) => service.getConceptReopenImpact(eventId!),
+    { enabled: Boolean(eventId), staleTime: 0 },
+  );
+}
+
+export function useReopenConceptMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly eventId: string; readonly reason: string }) =>
+      service.reopenConcept(input.eventId, input.reason),
+    {
+      // Unlocking the concept changes the snapshot's conceptLocked flag, the
+      // concept readiness check, and re-enables UOB editing — refresh the
+      // surfaces that read them.
+      invalidateQueries: () =>
+        [
+          queryKeyRegistry.events.all,
+          queryKeyRegistry.corporate.all,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          eventId
+            ? queryKeyRegistry.events.stageReadiness(eventId, "CONCEPT")
+            : null,
+          eventId ? queryKeyRegistry.planning.approvals(eventId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useActivatePhaseMutation() {
   return useServiceMutation(
     (service, payload: ActivatePhasePayload) => service.activatePhase(payload),
@@ -172,8 +224,6 @@ export function useAddOrganizationMemberMutation() {
     (
       service,
       payload: {
-        firstName: string;
-        lastName: string;
         email: string;
         role: string;
       },

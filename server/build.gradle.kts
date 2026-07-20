@@ -1,7 +1,20 @@
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        // Flyway Gradle plugin runs on its own classpath and needs the JDBC
+        // driver + postgres-specific Flyway module for `flywayClean` etc.
+        classpath("org.postgresql:postgresql:42.7.11")
+        classpath("org.flywaydb:flyway-database-postgresql:12.4.0")
+    }
+}
+
 plugins {
     java
-    id("org.springframework.boot") version "4.0.6"
+    id("org.springframework.boot") version "4.1.0"
     id("io.spring.dependency-management") version "1.1.7"
+    id("org.flywaydb.flyway") version "12.4.0"
 }
 
 group = "org.i19n"
@@ -58,4 +71,18 @@ dependencyManagement {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// Dev-only reset tool: `./gradlew flywayClean` drops every object in the
+// schema, `./gradlew flywayMigrate` (or just `bootRun`, which migrates on
+// startup) rebuilds it from the versioned migrations. Reads the same env
+// vars as the app's datasource config so it always targets whatever DB the
+// app itself would connect to — never run this against a prod-configured
+// environment.
+flyway {
+    url = System.getenv("SPRING_DATASOURCE_URL") ?: "jdbc:postgresql://localhost:5433/eventorch"
+    user = System.getenv("SPRING_DATASOURCE_USERNAME") ?: "eventorch"
+    password = System.getenv("SPRING_DATASOURCE_PASSWORD") ?: "eventorch_dev"
+    schemas = arrayOf("eventorch")
+    cleanDisabled = false
 }

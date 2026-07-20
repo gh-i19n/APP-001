@@ -61,7 +61,8 @@ public record PlanningDashboardSnapshotResponse(
         Instant createdAt,
         Instant updatedAt,
         Instant approvedAt,
-        Integer planProgressPercent
+        Integer planProgressPercent,
+        boolean conceptLocked
     ) {}
 
     public record Readiness(

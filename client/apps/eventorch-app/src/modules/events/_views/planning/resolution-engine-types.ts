@@ -29,6 +29,12 @@ interface OpenItemBase {
   readonly resolutionItemType?: string | null;
   readonly gapType?: string | null;
   readonly affectedObjectsJson?: string | null;
+  /** Open brief-vs-form conflict on a canonical event field (decision card). */
+  readonly fieldDecision?: boolean;
+  /** The brief's value for the conflicted field. */
+  readonly proposedValue?: string | null;
+  /** The event form's current value for the conflicted field. */
+  readonly fieldCurrentValue?: string | null;
 }
 
 export interface InternalAssignee {
@@ -56,11 +62,17 @@ export type ResolvableOpenItem = Exclude<
 export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
+  /** The event's planning currency, used to format MONEY-valueType fields. */
+  readonly currency?: string | null;
   readonly layout?: "list" | "grid";
   readonly showHeader?: boolean;
   readonly showFilters?: boolean;
   readonly emptyMessage?: string;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
+  /** Whether the Brief Understanding has been confirmed by the client. */
+  readonly briefConfirmed?: boolean;
+  /** Whether the confirmed Brief Understanding has been edited since confirmation. */
+  readonly briefEdited?: boolean;
   readonly internalAssignees?: readonly InternalAssignee[];
   readonly onResolveIssue: (input: {
     issueId: string;

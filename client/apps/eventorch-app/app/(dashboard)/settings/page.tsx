@@ -3,6 +3,12 @@ import Link from "next/link";
 
 const LINKS = [
   {
+    label: "Profile",
+    href: "/settings/profile",
+    description: "View and edit your name and account details.",
+    icon: "Profile" as const,
+  },
+  {
     label: "Collaborators",
     href: "/settings/collaborators",
     description: "Manage your team members and their workspace access.",

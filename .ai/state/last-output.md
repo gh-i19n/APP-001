@@ -1,3 +1,14 @@
+## 2026-07-15 — Fix: shared Dialog/Sheet backdrop never rendered
+
+Root cause: Radix's `DialogPrimitive.Overlay` renders `null` whenever
+`modal` is falsy; shared `Dialog`/`Sheet` default `modal={false}`, so no
+dialog anywhere in the app ever rendered a backdrop. Fixed by rendering a
+plain `div` (not the Radix `Overlay` primitive) for `DialogOverlay`/
+`SheetOverlay` — still mounts/unmounts correctly via `DialogPortal`/
+`SheetPortal`'s per-child `Presence(open)`, independent of `modal`.
+`pointer-events-none` preserves existing non-modal click-through behavior.
+Full detail in `current-feature.md`.
+
 # Current Work: 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
 
 **Author**: Claude

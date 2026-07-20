@@ -11,7 +11,7 @@ import org.i19n.eventorch.shared.BaseEntity;
 import java.util.UUID;
 
 @Entity
-@Table(name = "provider_offerings", schema = "eventorch")
+@Table(name = "provider_offerings")
 @Getter
 @Setter
 @NoArgsConstructor

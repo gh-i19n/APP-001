@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemT
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionMode;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -39,7 +40,7 @@ class EventProjectionServiceTest {
         EventProjectionService.ProjectionResult result = service.apply(
             event,
             List.of(BriefExtractionResult.ExtractedField.explicitField(
-                "audience.expectedAttendance",
+                "audience.onsitePlanningCount",
                 "400",
                 null,
                 "Audience",
@@ -67,6 +68,39 @@ class EventProjectionServiceTest {
     }
 
     @Test
+    void authoritativeModeOverwritesAConflictingEventValueWithoutRaisingAnIssue() {
+        // When the Brief Understanding is the source of truth (planner UOB edit),
+        // a differing value overwrites the downstream event field rather than
+        // raising a form-vs-UOB contradiction.
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Manual Launch Event");
+        event.setSlug("manual-launch-event");
+        event.setEventCode("MANU-1234");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setAttendeeCount(250);
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "audience.onsitePlanningCount",
+                "400",
+                null,
+                "Audience",
+                "Expected attendance: 400"
+            )),
+            EventProjectionService.ProjectionMode.AUTHORITATIVE
+        );
+
+        assertThat(event.getAttendeeCount()).isEqualTo(400);
+        assertThat(result.appliedFields()).contains("attendeeCount");
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
     void attendeeCountDoesNotConflictWhenBriefContainsMatchingInPersonSegment() {
         UUID eventId = UUID.randomUUID();
         Event event = new Event();
@@ -80,7 +114,7 @@ class EventProjectionServiceTest {
         EventProjectionService.ProjectionResult result = service.apply(
             event,
             List.of(BriefExtractionResult.ExtractedField.explicitField(
-                "audience.expectedAttendance",
+                "audience.onsitePlanningCount",
                 "2000 in person; 75000 online registrations; 250 speakers, partners, media and production personnel onsite",
                 null,
                 "Audience",
@@ -188,6 +222,134 @@ class EventProjectionServiceTest {
             .isEqualTo(ResolutionItemType.CONFLICTING_INFORMATION);
         assertThat(issue.getResolutionMode()).isEqualTo(ResolutionMode.DATE);
         assertThat(issue.getFieldPath()).isEqualTo("startDate");
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void dateRangeValueDoesNotConflictWithMatchingFormDates() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setStartDate(LocalDate.parse("2027-09-15"));
+        event.setEndDate(LocalDate.parse("2027-09-17"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "eventIdentity.dates",
+                "[\"2027-09-15\", \"2027-09-17\"]",
+                null,
+                "Event Overview",
+                "15–17 September 2027"
+            ))
+        );
+
+        assertThat(result.newIssues()).isEmpty();
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2027-09-15"));
+    }
+
+    @Test
+    void dateRangeValueFillsAnEmptyStartDateWithTheEarliestDay() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "eventIdentity.dates",
+                "[\"2027-09-15\", \"2027-09-17\"]",
+                null,
+                "Event Overview",
+                "15–17 September 2027"
+            ))
+        );
+
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2027-09-15"));
+        assertThat(result.appliedFields()).isNotEmpty();
+        assertThat(result.newIssues()).isEmpty();
+    }
+
+    @Test
+    void dateRangeValueStillConflictsWhenTheFormStartDateDisagrees() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setStartDate(LocalDate.parse("2027-10-01"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "eventIdentity.dates",
+                "[\"2027-09-15\", \"2027-09-17\"]",
+                null,
+                "Event Overview",
+                "15–17 September 2027"
+            ))
+        );
+
+        assertThat(event.getStartDate()).isEqualTo(LocalDate.parse("2027-10-01"));
+        assertThat(result.newIssues()).hasSize(1);
+        assertThat(result.newIssues().getFirst().getFieldPath())
+            .isEqualTo("startDate");
+    }
+
+    @Test
+    void formattedBriefBudgetDoesNotConflictWithEqualEventFormAmount() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Tokyo Summit");
+        event.setSlug("tokyo-summit");
+        event.setEventCode("TOKYO-1");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setPlanningCurrency("JPY");
+        event.setPlanningBudget(new BigDecimal("26000000"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "budget.total",
+                "¥26,000,000",
+                null,
+                "Budget",
+                "Planning budget: ¥26,000,000"
+            ))
+        );
+
+        assertThat(event.getPlanningBudget()).isEqualByComparingTo("26000000");
+        assertThat(result.newIssues()).isEmpty();
+
+        verify(metadataRepository).saveAll(anyList());
+    }
+
+    @Test
+    void differingBriefBudgetStillConflictsAndFormatsTheEventFormValue() {
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Tokyo Summit");
+        event.setSlug("tokyo-summit");
+        event.setEventCode("TOKYO-2");
+        event.setCreatedBy(UUID.randomUUID());
+        event.setPlanningCurrency("JPY");
+        event.setPlanningBudget(new BigDecimal("26000000"));
+
+        EventProjectionService.ProjectionResult result = service.apply(
+            event,
+            List.of(BriefExtractionResult.ExtractedField.explicitField(
+                "budget.total",
+                "¥30,000,000",
+                null,
+                "Budget",
+                "Planning budget: ¥30,000,000"
+            ))
+        );
+
+        assertThat(event.getPlanningBudget()).isEqualByComparingTo("26000000");
+        assertThat(result.newIssues()).hasSize(1);
+        assertThat(result.newIssues().getFirst().getQuestion())
+            .contains("¥30,000,000")
+            .contains("¥26,000,000")
+            .doesNotContain("26000000");
 
         verify(metadataRepository).saveAll(anyList());
     }

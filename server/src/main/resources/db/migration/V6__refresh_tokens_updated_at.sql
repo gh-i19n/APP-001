@@ -4,4 +4,4 @@
 -- ============================================================================
 
 ALTER TABLE eventorch.refresh_tokens
-    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();

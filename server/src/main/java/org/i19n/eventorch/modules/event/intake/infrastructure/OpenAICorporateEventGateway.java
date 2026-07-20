@@ -4,6 +4,8 @@ import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -147,6 +149,40 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             return parseBigIdea(content);
         } catch (Exception e) {
             log.warn("OpenAI Big Idea generation failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt) {
+        if (!available()) {
+            log.warn("OpenAI objective priorities generation requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, objectivePrioritiesSystemPrompt(), 0.4, 2048);
+            if (content == null || content.isBlank()) return null;
+            return parseObjectivePriorities(content);
+        } catch (Exception e) {
+            log.warn("OpenAI objective priorities generation failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public BudgetEstimateDraft estimateBudget(BudgetEstimatePrompt prompt) {
+        if (!available()) {
+            log.warn("OpenAI budget estimate requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096);
+            if (content == null || content.isBlank()) return null;
+            return BudgetEstimateAi.parse(content, objectMapper);
+        } catch (Exception e) {
+            log.warn("OpenAI budget estimate failed: {}", e.getMessage());
             return null;
         }
     }
@@ -378,7 +414,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             - overallConfidence: number 0.0-1.0 (your confidence in the overall extraction)
             - rawFindings: array of strings (short factual statements from the brief)
             - fields: array of objects with:
-              - fieldPath: string (e.g. "eventIdentity.eventName", "audience.expectedAttendance")
+              - fieldPath: string (e.g. "eventIdentity.eventName", "audience.onsitePlanningCount")
               - value: string or null
               - confidence: number 0.0-1.0
               - sourceSection: string or null (which section of the brief this came from)
@@ -391,7 +427,8 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Extract ALL of the following categories when present in the brief:
             eventIdentity (eventName, hostOrganisation, dates, duration, eventType, timezone)
             objectives (primaryObjective, secondaryObjectives, kpis, successCriteria)
-            audience (expectedAttendance, attendanceRange, audienceProfile, audienceSegments,
+            scope (inclusions, exclusions, deliverables)
+            audience (attendanceRange, audienceProfile, audienceSegments,
             breakdown, onsitePlanningCount, onlinePlanningCount, totalReach)
             venueAndSpaces (venueName, venueAddress, city, country, capacity, isConfirmed)
             programme (format, startTime, endTime, sessions, speakers)
@@ -412,7 +449,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             - Do NOT hallucinate. If not mentioned in the brief, set value to null.
             - Mark inferred values with isInferred: true.
             - Always provide sourceSection and sourceText when available.
-            - Include at least: eventName, hostOrganisation, dates, expectedAttendance,
+            - Include at least: eventName, hostOrganisation, dates, onsitePlanningCount,
               primaryObjective if the brief mentions them.
 
             eventName rules (CRITICAL):
@@ -494,13 +531,22 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             The response must include these 22 top-level sections (use null for empty/missing sections):
             - eventIdentity: { eventName, hostOrganisation, dates[], duration, eventType, timezone }
             - objectives: { primaryObjective, secondaryObjectives[], kpis[], successCriteria }
-            - audience: { expectedAttendance, attendanceRange, audienceProfile, audienceSegments[],
+            - audience: { attendanceRange, audienceProfile, audienceSegments[],
               breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language, demographics }
+              (onsitePlanningCount = TOTAL on-site headcount, the canonical attendee number;
+              sum of ONSITE + SUPPORT + HYBRID breakdown counts, or the flat count when unsegmented)
             - stakeholders: array of { role, name, organisation, involvement, isDecisionMaker }
             - venueAndSpaces: { venueName, venueAddress, city, country, requiredSpaces[], capacity, isConfirmed, accessibilityNotes }
             - programme: { format, duration, startTime, endTime, sessions[], speakers[], agendaSummary }
+            - scope: { inclusions[], exclusions[], deliverables[] } — what is explicitly in
+              scope, explicitly out of scope, and named deliverables for this event.
+              inclusions must name the specific services and categories being delivered
+              (e.g. venue, catering, production, transport, staffing), not just
+              contractual boundaries.
+              duration fields (eventIdentity.duration, programme.duration) must be a
+              human-readable length with an explicit unit, e.g. "3 days", "4 hours",
+              "Half-day" — never a bare number.
             - budget: { total, currency, categories[], notes, isInclusiveOfVat, source }
-            - services: array of strings (service names needed)
             - communications: { internalStrategy, externalStrategy, channels[], frequency, hasPreEventComms, hasPostEventComms }
             - registration: { platform, expectedRegistrations, openingDate, closingDate, hasWaitlist, requiresApproval }
             - accessibilityAndInclusion: { hasWheelchairAccess, hasSignLanguage, hasQuietRoom, hasPrayerRoom, dietaryAccommodation, additionalRequirements }
@@ -520,7 +566,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Only generate questions for fields that directly block the PLANNING phase.
             The only fields that warrant questions are:
               - eventIdentity.dates — event date(s) entirely unknown or unconfirmed
-              - audience.expectedAttendance — attendee count unknown (required for venue sizing)
+              - audience.onsitePlanningCount — on-site attendee count unknown (required for venue sizing)
               - budget.total — total budget unknown (required before any supplier engagement)
               - venueAndSpaces.venueName — no venue named and no search has begun
               - objectives.primaryObjective — primary business objective is genuinely unclear
@@ -537,14 +583,69 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             Other rules:
             - Do not hallucinate. Set fields to null if unknown.
             - Mark assumptions explicitly. Report contradictions only for directly conflicting facts.
-            - Minimum Planning Phase fields: eventName, dates, expectedAttendance, primaryObjective.
+            - Minimum Planning Phase fields: eventName, dates, onsitePlanningCount, primaryObjective.
             - If the brief lists multiple audience counts, do not collapse them into one
-              number. Set expectedAttendance to the primary in-person attendee count,
-              add each count to audience.breakdown as { label, count, mode, planningUses[] },
-              derive onsitePlanningCount from onsite/support/hybrid counts, derive
-              onlinePlanningCount from online/hybrid counts, and derive totalReach
-              from all audience counts. Use mode values ONSITE, ONLINE, HYBRID, or SUPPORT.
+              number. Add each count to audience.breakdown as
+              { label, count, mode, planningUses[] } using mode values ONSITE, ONLINE,
+              HYBRID, or SUPPORT; set onsitePlanningCount to the TOTAL on-site headcount
+              (sum of ONSITE + SUPPORT + HYBRID counts), onlinePlanningCount from
+              online/hybrid counts, and totalReach from all audience counts. When the
+              brief gives a single flat count with no segments, set onsitePlanningCount
+              to that number.
             """;
+    }
+
+    private String objectivePrioritiesSystemPrompt() {
+        return """
+            You are Eventorch's corporate event strategy engine. Given a confirmed brief's
+            primary objective, secondary objectives, KPIs, and success criteria, turn the KPIs
+            (and primary objective if no KPIs are distinct enough) into a ranked list of
+            planning objectives a corporate event planner will track.
+
+            Return ONLY a valid JSON object — no markdown, no code fences, no preamble.
+            Start with '{' and end with '}'.
+
+            JSON structure:
+            {
+              "items": [
+                {
+                  "text": "the objective, phrased as a concrete planning goal",
+                  "metric": "short metric label, e.g. 'Attendance', 'Satisfaction', 'Completion' — or null",
+                  "target": "the target value/threshold from the KPI, e.g. '95%', '320 delegates' — or null",
+                  "measurementMethod": "how it will be measured, if inferable — or null",
+                  "priority": 1
+                }
+              ]
+            }
+
+            Rules:
+            - priority is an integer 1 (highest) to 5 (lowest).
+            - Rank priority by how directly the item drives the primary objective and how
+              central it is to the stated success criteria — not by list order in the input.
+            - One item per KPI where KPIs are given; if none are given, derive 2-4 items from
+              the primary and secondary objectives.
+            - Return ONLY the JSON object. No explanation.
+            """;
+    }
+
+    private ObjectivePriorityDraft parseObjectivePriorities(String content) throws IOException {
+        JsonNode root = objectMapper.readTree(content);
+        JsonNode items = root.get("items");
+        if (items == null || !items.isArray()) return new ObjectivePriorityDraft(List.of());
+        List<ObjectivePriorityDraft.Item> parsed = new ArrayList<>();
+        for (JsonNode item : items) {
+            String text = stringValue(item.get("text"));
+            if (text == null) continue;
+            Integer priority = intValue(item.get("priority"));
+            parsed.add(new ObjectivePriorityDraft.Item(
+                text,
+                stringValue(item.get("metric")),
+                stringValue(item.get("target")),
+                stringValue(item.get("measurementMethod")),
+                priority != null && priority >= 1 && priority <= 5 ? priority : 3
+            ));
+        }
+        return new ObjectivePriorityDraft(List.copyOf(parsed));
     }
 
     private String bigIdeaSystemPrompt() {
@@ -854,8 +955,8 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
             parseStakeholders(root.get("stakeholders")),
             parseVenue(root.get("venueAndSpaces")),
             parseProgramme(root.get("programme")),
+            parseScope(root.get("scope")),
             parseBudget(root.get("budget")),
-            stringList(root.get("services")),
             parseCommunications(root.get("communications")),
             parseRegistration(root.get("registration")),
             parseAccessibility(root.get("accessibilityAndInclusion")),
@@ -898,16 +999,32 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
         );
     }
 
+    private CorporateEventNormalization.Scope parseScope(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new CorporateEventNormalization.Scope(
+            stringList(n.get("inclusions")),
+            stringList(n.get("exclusions")),
+            stringList(n.get("deliverables"))
+        );
+    }
+
     private CorporateEventNormalization.Audience parseAudience(JsonNode n) {
         if (n == null || n.isNull()) return null;
-        Integer attendance = intValue(n.get("expectedAttendance"));
+        List<CorporateEventNormalization.AudienceBreakdownItem> breakdown =
+            parseAudienceBreakdown(n.get("breakdown"));
+        Integer onsite = intValue(n.get("onsitePlanningCount"));
+        // Back-compat: a flat single-count brief with no breakdown may still
+        // arrive as the legacy "expectedAttendance" — treat it as the on-site
+        // headcount. With a breakdown, on-site is derived from the segments.
+        if (onsite == null && breakdown.isEmpty()) {
+            onsite = intValue(n.get("expectedAttendance"));
+        }
         return new CorporateEventNormalization.Audience(
-            attendance,
-            attendance == null ? stringValue(n.get("attendanceRange")) : null,
+            stringValue(n.get("attendanceRange")),
             stringValue(n.get("audienceProfile")),
             stringList(n.get("audienceSegments")),
-            parseAudienceBreakdown(n.get("breakdown")),
-            intValue(n.get("onsitePlanningCount")),
+            breakdown,
+            onsite,
             intValue(n.get("onlinePlanningCount")),
             intValue(n.get("totalReach")),
             stringValue(n.get("language")),
@@ -1099,6 +1216,7 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
         }
         return List.copyOf(list);
     }
+
 
     private List<CorporateEventNormalization.ClarificationQuestionItem>
     parseClarificationQuestions(JsonNode n) {

@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import {
@@ -10,7 +13,10 @@ import {
   SelectContent,
   SelectItem,
 } from "@eventorch/ui/components/select";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import { useUpdateUobSection } from "../../hooks/use-corporate-plan";
+import { useBudget, useUpsertBudget } from "../../hooks/use-budget";
 import type { CorporateEventNormalization } from "../../types/corporate-planning";
 import { EditorShell } from "./editor-shell";
 
@@ -19,6 +25,7 @@ const CURRENCY_OPTIONS = [
   { value: "USD", label: "USD — US dollar" },
   { value: "EUR", label: "EUR — Euro" },
   { value: "AED", label: "AED — UAE dirham" },
+  { value: "NGN", label: "NGN — Nigerian naira" },
   { value: "SGD", label: "SGD — Singapore dollar" },
   { value: "AUD", label: "AUD — Australian dollar" },
   { value: "CAD", label: "CAD — Canadian dollar" },
@@ -269,6 +276,171 @@ export function UobObjectivesEditor({
   );
 }
 
+// ─── Scope ────────────────────────────────────────────────────────────────
+
+interface UobScopeEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["scope"];
+}
+
+interface ScopeDraft {
+  inclusions: string[];
+  exclusions: string[];
+  deliverables: string[];
+}
+
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => String(item)) : [];
+}
+
+interface ScopeListEditorProps {
+  readonly label: string;
+  readonly placeholder: string;
+  readonly items: readonly string[];
+  readonly onChange: (items: string[]) => void;
+}
+
+function ScopeListEditor({
+  label,
+  placeholder,
+  items,
+  onChange,
+}: ScopeListEditorProps) {
+  function updateItem(index: number, value: string) {
+    onChange(items.map((item, i) => (i === index ? value : item)));
+  }
+
+  function removeItem(index: number) {
+    onChange(items.filter((_, i) => i !== index));
+  }
+
+  function addItem() {
+    onChange([...items, ""]);
+  }
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-2">
+        <p className="m-0 text-xs text-ink-4">{label}</p>
+        <Button
+          className="ml-auto h-6 text-xs"
+          onClick={addItem}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          <Icon name="Plus" size={12} />
+          Add
+        </Button>
+      </div>
+      <div className="space-y-2">
+        {items.length === 0 ? (
+          <p className="m-0 text-xs text-ink-5">No items yet.</p>
+        ) : (
+          items.map((item, index) => (
+            <div className="flex items-center gap-2" key={index}>
+              <Input
+                className="h-9 flex-1 border-rule bg-paper-2 text-sm shadow-none"
+                onChange={(e) => updateItem(index, e.target.value)}
+                placeholder={placeholder}
+                value={item}
+              />
+              <Button
+                className="shrink-0"
+                onClick={() => removeItem(index)}
+                size="icon"
+                type="button"
+                variant="ghost"
+              >
+                <Icon name="CloseCircle" size={14} />
+              </Button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ScopeDraft>({
+    inclusions: [],
+    exclusions: [],
+    deliverables: [],
+  });
+
+  function startEditing() {
+    setDraft({
+      inclusions: toStringArray(content?.["inclusions"]),
+      exclusions: toStringArray(content?.["exclusions"]),
+      deliverables: toStringArray(content?.["deliverables"]),
+    });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+  }
+
+  function handleSave() {
+    const clean = (items: readonly string[]) =>
+      items.map((item) => item.trim()).filter(Boolean);
+    mutation.mutate(
+      {
+        sectionKey: "scope",
+        fields: {
+          inclusions: clean(draft.inclusions),
+          exclusions: clean(draft.exclusions),
+          deliverables: clean(draft.deliverables),
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  return (
+    <EditorShell
+      editing={editing}
+      isPending={mutation.isPending}
+      label="Scope"
+      onCancel={cancelEditing}
+      onEdit={startEditing}
+      onSave={handleSave}
+    >
+      {editing ? (
+        <div className="space-y-4">
+          <ScopeListEditor
+            items={draft.inclusions}
+            label="In scope"
+            onChange={(items) =>
+              setDraft((prev) => ({ ...prev, inclusions: items }))
+            }
+            placeholder="Keynote stage…"
+          />
+          <ScopeListEditor
+            items={draft.exclusions}
+            label="Out of scope"
+            onChange={(items) =>
+              setDraft((prev) => ({ ...prev, exclusions: items }))
+            }
+            placeholder="Post-event content editing…"
+          />
+          <ScopeListEditor
+            items={draft.deliverables}
+            label="Deliverables"
+            onChange={(items) =>
+              setDraft((prev) => ({ ...prev, deliverables: items }))
+            }
+            placeholder="Final run-of-show document…"
+          />
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}
+
 // ─── UOB Audience ─────────────────────────────────────────────────────────────
 
 interface UobAudienceEditorProps {
@@ -283,22 +455,22 @@ interface AudienceSegmentDraft {
 
 interface AudienceDraft {
   audienceProfile: string;
-  expectedAttendance: string;
+  onsitePlanningCount: string;
   segments: readonly AudienceSegmentDraft[];
 }
 
 /**
  * When the brief carries an audience breakdown, the segments are the source
  * of truth: the planner edits segment counts and the backend recomputes the
- * derived values (in-person attendees, planning counts, total reach). Only
- * briefs without a breakdown expose the single attendance number directly.
+ * derived values (on-site attendees, online audience, total reach). Only
+ * briefs without a breakdown expose the single on-site count directly.
  */
 export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   const mutation = useUpdateUobSection(planId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AudienceDraft>({
     audienceProfile: "",
-    expectedAttendance: "",
+    onsitePlanningCount: "",
     segments: [],
   });
   const breakdown = content?.breakdown ?? [];
@@ -307,9 +479,9 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   function startEditing() {
     setDraft({
       audienceProfile: content?.audienceProfile ?? "",
-      expectedAttendance:
-        content?.expectedAttendance != null
-          ? String(content.expectedAttendance)
+      onsitePlanningCount:
+        content?.onsitePlanningCount != null
+          ? String(content.onsitePlanningCount)
           : "",
       segments: breakdown.map((segment) => ({
         label: segment.label ?? "",
@@ -361,15 +533,15 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
       return;
     }
 
-    const parsedAttendance = draft.expectedAttendance.trim()
-      ? parseInt(draft.expectedAttendance, 10)
+    const parsedAttendance = draft.onsitePlanningCount.trim()
+      ? parseInt(draft.onsitePlanningCount, 10)
       : null;
     mutation.mutate(
       {
         sectionKey: "audience",
         fields: {
           audienceProfile: draft.audienceProfile.trim() || null,
-          expectedAttendance:
+          onsitePlanningCount:
             parsedAttendance != null && !isNaN(parsedAttendance)
               ? parsedAttendance
               : null,
@@ -442,18 +614,18 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
             </div>
           ) : (
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Expected attendance</p>
+              <p className="mb-1.5 text-xs text-ink-4">On-site attendees</p>
               <Input
                 className="h-9 w-40 border-rule bg-paper-2 text-sm shadow-none"
                 inputMode="numeric"
                 onChange={(e) =>
                   setDraft((prev) => ({
                     ...prev,
-                    expectedAttendance: e.target.value.replace(/\D/g, ""),
+                    onsitePlanningCount: e.target.value.replace(/\D/g, ""),
                   }))
                 }
                 placeholder="e.g. 250"
-                value={draft.expectedAttendance}
+                value={draft.onsitePlanningCount}
               />
             </div>
           )}
@@ -465,19 +637,34 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
 
 // ─── Budget ───────────────────────────────────────────────────────────────────
 
-interface BudgetEditorProps {
-  readonly planId: string;
-  readonly content: CorporateEventNormalization["budget"];
-}
-
 interface BudgetDraft {
   total: string;
   currency: string;
   notes: string;
 }
 
-export function BudgetEditor({ planId, content }: BudgetEditorProps) {
-  const mutation = useUpdateUobSection(planId);
+function formatBudgetAmount(amount: number | null, currency: string): string {
+  if (amount === null) return "—";
+  return formatCurrency(amount, currency);
+}
+
+/**
+ * Budget is a shared, single-source-of-truth domain: this section edits the
+ * exact same canonical record as the Budget page and the Event details form
+ * (same query cache, same mutation), it just doesn't manage budget lines or
+ * financial records — those stay on the Budget page via the link below.
+ *
+ * Reads the event identifier from the URL rather than a prop: pages
+ * canonicalize between the event's UUID and slug, and this must stay on
+ * whichever identifier the Budget page and Event details form also use so
+ * all three share one cache entry.
+ */
+export function BudgetEditor() {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const { data: budget } = useBudget(eventId);
+  const mutation = useUpsertBudget(eventId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<BudgetDraft>({
     total: "",
@@ -487,9 +674,9 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
 
   function startEditing() {
     setDraft({
-      total: content?.["total"] != null ? String(content["total"]) : "",
-      currency: (content?.["currency"] as string | null | undefined) ?? "GBP",
-      notes: (content?.["notes"] as string | null | undefined) ?? "",
+      total: budget?.totalAmount != null ? String(budget.totalAmount) : "",
+      currency: budget?.currency ?? "GBP",
+      notes: budget?.notes ?? "",
     });
     setEditing(true);
   }
@@ -504,13 +691,10 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
       : null;
     mutation.mutate(
       {
-        sectionKey: "budget",
-        fields: {
-          total:
-            parsedTotal != null && !isNaN(parsedTotal) ? parsedTotal : null,
-          currency: draft.currency || null,
-          notes: draft.notes.trim() || null,
-        },
+        totalAmount:
+          parsedTotal != null && !isNaN(parsedTotal) ? parsedTotal : null,
+        currency: draft.currency || undefined,
+        notes: draft.notes.trim() || null,
       },
       { onSuccess: () => setEditing(false) },
     );
@@ -520,7 +704,7 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
     <EditorShell
       editing={editing}
       isPending={mutation.isPending}
-      label="Budget"
+      label="Planning budget"
       onCancel={cancelEditing}
       onEdit={startEditing}
       onSave={handleSave}
@@ -573,7 +757,40 @@ export function BudgetEditor({ planId, content }: BudgetEditorProps) {
             />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Total budget</p>
+              <p className="m-0 text-sm text-ink">
+                {formatBudgetAmount(
+                  budget?.totalAmount ?? null,
+                  budget?.currency ?? "GBP",
+                )}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-ink-4">Currency</p>
+              <p className="m-0 text-sm text-ink">{budget?.currency ?? "—"}</p>
+            </div>
+          </div>
+          {budget?.notes ? (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs text-ink-4">Budget notes</p>
+              <p className="m-0 text-sm text-ink-2">{budget.notes}</p>
+            </div>
+          ) : null}
+          {eventId ? (
+            <Link
+              className="mt-3 flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+              href={`/events/${eventId}/budget`}
+            >
+              Manage budget lines and financial records
+              <Icon name="ChevronRight" size={12} />
+            </Link>
+          ) : null}
+        </div>
+      )}
     </EditorShell>
   );
 }

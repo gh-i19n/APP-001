@@ -5,8 +5,7 @@ import { StageGateView } from "../lifecycle/stage-gate-view";
 export function CoordinationReadinessView() {
   return (
     <StageGateView
-      description="Coordination Readiness: the readiness engine verifies the plan is deliverable — scope, accountability, operations, and commercials — before the baseline is governed by exception."
-      gateOwner="Planner (readiness engine)"
+      description="Before coordination begins, make sure the plan is solid — scope, who owns what, operations, and budget."
       stage="coordination"
       title="Readiness"
     />

@@ -1,4 +1,5 @@
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import type { BreadcrumbTrailItem } from "@eventorch/ui/components/breadcrumbs";
 import type {
   EventStage,
   EventStageStates,
@@ -71,6 +72,11 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         href: (id) => `/events/${id}/concept/brief`,
       },
       {
+        id: "understanding",
+        label: "Understanding",
+        href: (id) => `/events/${id}/concept/understanding`,
+      },
+      {
         id: "big-idea",
         label: "Big Idea",
         href: (id) => `/events/${id}/concept/big-idea`,
@@ -108,11 +114,6 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         id: "vendors",
         label: "Vendors",
         href: (id) => `/events/${id}/coordination/vendors`,
-      },
-      {
-        id: "budget",
-        label: "Budget",
-        href: (id) => `/events/${id}/coordination/budget`,
       },
       {
         id: "readiness",
@@ -165,12 +166,29 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     stageNumber: 5,
     label: "Closeout",
     icon: "FileCheck",
-    sections: [],
+    sections: [
+      {
+        id: "checklist",
+        label: "Completion Checklist",
+        href: (id) => `/events/${id}/closeout/checklist`,
+      },
+      {
+        id: "reconciliation",
+        label: "Reconciliation",
+        href: (id) => `/events/${id}/closeout/reconciliation`,
+      },
+    ],
   },
 ];
 
 /** Shared cross-stage sections. */
 export const EVENT_SHARED_NAVIGATION: readonly EventNavigationItem[] = [
+  {
+    id: "budget",
+    label: "Budget",
+    icon: "Wallet",
+    href: (id) => `/events/${id}/budget`,
+  },
   {
     id: "documents",
     label: "Documents",
@@ -291,4 +309,50 @@ function normalizePath(value: string): string {
   const [path] = value.split(/[?#]/, 1);
   if (!path || path === "/") return "/";
   return path.replace(/\/+$/, "");
+}
+
+/**
+ * Builds the "Events / {event} / ..." breadcrumb trail for an event
+ * workspace page from the same lifecycle-navigation data that drives the
+ * sidebar, so the trail can never name a section the sidebar doesn't.
+ */
+export function buildEventBreadcrumbTrail(
+  active: EventorchSectionId,
+  eventId: string | undefined,
+  eventName: string,
+  pathname: string,
+): readonly BreadcrumbTrailItem[] {
+  const eventsRoot: BreadcrumbTrailItem = { label: "Events", href: "/events" };
+  if (!eventId) return [eventsRoot, { label: eventName }];
+
+  const overviewHref = `/events/${eventId}/overview`;
+  const stage = EVENT_LIFECYCLE_NAVIGATION.find((item) => item.id === active);
+
+  if (stage) {
+    const stageHref = `/events/${eventId}/${stage.id}`;
+    const section = stage.sections.find((item) =>
+      isNavigationPathActive(pathname, item.href(eventId)),
+    );
+    return [
+      eventsRoot,
+      { label: eventName, href: overviewHref },
+      section
+        ? { label: stage.label, href: stageHref }
+        : { label: stage.label },
+      ...(section ? [{ label: section.label }] : []),
+    ];
+  }
+
+  const flatSection = [...EVENT_WORKSPACE_NAVIGATION, ...EVENT_SHARED_NAVIGATION]
+    .find((item) => item.id === active);
+
+  if (!flatSection || flatSection.id === "overview") {
+    return [eventsRoot, { label: eventName }];
+  }
+
+  return [
+    eventsRoot,
+    { label: eventName, href: overviewHref },
+    { label: flatSection.label },
+  ];
 }

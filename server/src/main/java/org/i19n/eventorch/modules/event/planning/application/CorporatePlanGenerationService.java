@@ -5,8 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
-import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ProgressCalculator;
-import org.i19n.eventorch.modules.event.planning.application.extraction.DependencyGraphValidator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanningServiceNormalizer;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
@@ -20,18 +18,16 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Pl
 import org.i19n.eventorch.modules.event.planning.domain.enums.*;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
-import org.i19n.eventorch.modules.event.intake.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.*;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.shared.TenantContext;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -61,64 +57,65 @@ public class CorporatePlanGenerationService {
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final PlanReadinessEvaluator planReadinessEvaluator;
-    private final DependencyGraphValidator dependencyGraphValidator;
-    private final ProgressCalculator progressCalculator;
     private final PlanningDashboardSnapshotService planningDashboardSnapshotService;
     private final PlanObjectiveRepository objectiveRepository;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final EventCollaborationService collaborationService;
     private final EventTeamMemberPort teamMemberPort;
     private final TenantContext tenantContext;
+    private final ApprovalService approvalService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
     public PlanningPlanGeneration generatePlan(UUID planId) {
         CorporateEventPlan plan = planRepository.findById(planId)
-                                                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+
+        if (!approvalService.hasApprovedApproval(plan.getEventId(), ApprovalSubjectType.EVENT_PLAN)) {
+            throw new IllegalStateException(
+                    "The client must approve the event concept before the workstream and services plan can be generated.");
+        }
 
         CorporateEventNormalization normalization = briefUnderstandingService
-            .currentDraftNormalization(planId)
-            .orElseThrow(() -> new IllegalStateException(
-                "Generate the Understanding of the Brief before initializing the planning workspace."
-            ));
-        if (parseBigIdea(plan.getBigIdeaJson()) == null) {
-            throw new IllegalStateException(
-                "Generate the Big Idea before initializing the planning workspace."
-            );
-        }
+                .currentDraftNormalization(planId)
+                .orElse(null);
         CorporateEventClassification classification = new CorporateEventClassification(
-            plan.getCategory(),
-            plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,
-            deserializeList(plan.getSecondarySubtypes(), String.class),
-            plan.getClassificationConfidence(),
-            plan.getClassificationReason(),
-            true, null
-        );
+                plan.getCategory(),
+                plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,
+                deserializeList(plan.getSecondarySubtypes(), String.class),
+                plan.getClassificationConfidence(),
+                plan.getClassificationReason(),
+                true, null);
 
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null
-            ? plan.getPrimarySubtype().name() : null;
+                ? plan.getPrimarySubtype().name()
+                : null;
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
-            catalog.resolvedWorkstreams(subtypeName, normalization));
+                catalog.resolvedWorkstreams(subtypeName, normalization));
 
-        // Deterministic generation: plan structure (workstreams, services, dependencies,
-        // risks) comes entirely from the corporate catalog. AI is used only upstream for
+        // Deterministic generation: plan structure (workstreams, services,
+        // dependencies,
+        // risks) comes entirely from the corporate catalog. AI is used only upstream
+        // for
         // brief extraction/normalization — never to author plan structure.
-        PlanningPlanGeneration generatedPlan =
-            deterministicPlanGeneration(plan, classification, normalization);
+        PlanningPlanGeneration generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
 
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
         persistObjectives(planId, generatedPlan.objectives());
-        // Merge the catalog first — while workstream and service slugs are still raw — then run a
-        // single normalize pass. Canonicalizing services and workstreams together lets each
-        // service's workstreamId resolve against the workstream identities, so the persisted
-        // service.workstreamId is exactly equal to a real workstream code (no prefix fallback).
+        // Merge the catalog first — while workstream and service slugs are still raw —
+        // then run a
+        // single normalize pass. Canonicalizing services and workstreams together lets
+        // each
+        // service's workstreamId resolve against the workstream identities, so the
+        // persisted
+        // service.workstreamId is exactly equal to a real workstream code (no prefix
+        // fallback).
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
 
-        List<PlanningPlanGeneration.DependencyDef> dependencyDefs =
-            generatedPlan.dependencies().isEmpty()
+        List<PlanningPlanGeneration.DependencyDef> dependencyDefs = generatedPlan.dependencies().isEmpty()
                 ? deriveServiceDependencyEdges(generatedPlan.effectiveServices())
                 : generatedPlan.dependencies();
 
@@ -135,14 +132,17 @@ public class CorporatePlanGenerationService {
         }
         if (generatedPlan.readinessScores() != null) {
             plan.setPlanningReadinessScore(
-                generatedPlan.readinessScores().planning() != null
-                    ? generatedPlan.readinessScores().planning().score() : null);
+                    generatedPlan.readinessScores().planning() != null
+                            ? generatedPlan.readinessScores().planning().score()
+                            : null);
             plan.setCoordinationReadinessScore(
-                generatedPlan.readinessScores().coordination() != null
-                    ? generatedPlan.readinessScores().coordination().score() : null);
+                    generatedPlan.readinessScores().coordination() != null
+                            ? generatedPlan.readinessScores().coordination().score()
+                            : null);
             plan.setExecutionReadinessScore(
-                generatedPlan.readinessScores().execution() != null
-                    ? generatedPlan.readinessScores().execution().score() : null);
+                    generatedPlan.readinessScores().execution() != null
+                            ? generatedPlan.readinessScores().execution().score()
+                            : null);
         }
         plan.setStatus(EventPlanStatus.PLANNING_READY);
         plan.setUpdatedAt(Instant.now());
@@ -154,11 +154,11 @@ public class CorporatePlanGenerationService {
     @Transactional
     public CorporateEventPlan approvePlan(UUID planId) {
         CorporateEventPlan plan = planRepository.findById(planId)
-                                                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
         if (plan.getStatus() != EventPlanStatus.PLANNING_READY) {
             throw new IllegalStateException(
-                "Plan must be in PLANNING_READY status to approve. Current: " + plan.getStatus());
+                    "Plan must be in PLANNING_READY status to approve. Current: " + plan.getStatus());
         }
 
         var readiness = planningDashboardSnapshotService.getByPlanId(planId).coordinationHandover();
@@ -178,46 +178,51 @@ public class CorporatePlanGenerationService {
         return planRepository.findById(planId).orElse(null);
     }
 
-    public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse
-    getAvailableWorkstreamServices(UUID planId, String workstreamSlug) {
+    public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse getAvailableWorkstreamServices(
+            UUID planId, String workstreamSlug) {
         CorporateEventPlan plan = planRepository.findById(planId)
-                                                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
 
-        // workstreamSlug is the normalizer code, e.g. "workstream-budget-financial-control".
+        // workstreamSlug is the normalizer code, e.g.
+        // "workstream-budget-financial-control".
         // Catalog entries use the raw slug, e.g. "budget-financial-control".
         String catalogSlug = workstreamSlug.startsWith("workstream-")
-            ? workstreamSlug.substring("workstream-".length())
-            : workstreamSlug;
+                ? workstreamSlug.substring("workstream-".length())
+                : workstreamSlug;
 
-        // ── Catalog entries for this workstream ─────────────────────────────────────────
+        // ── Catalog entries for this workstream
+        // ─────────────────────────────────────────
         var catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         var catalogEntries = catalog.workstreams(subtypeName).stream()
-                                    .filter(workstream -> catalogSlug.equals(workstream.slug()))
-                                    .flatMap(workstream -> EventPlanningCatalog.toEntries(List.of(workstream)).stream())
-                                    .toList();
+                .filter(workstream -> catalogSlug.equals(workstream.slug()))
+                .flatMap(workstream -> EventPlanningCatalog.toEntries(List.of(workstream)).stream())
+                .toList();
 
         Set<String> catalogSlugs = catalogEntries.stream()
-                                                 .map(org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry::slug)
-                                                 .collect(java.util.stream.Collectors.toSet());
+                .map(org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry::slug)
+                .collect(java.util.stream.Collectors.toSet());
 
-        // ── All DB service requirements for this workstream ─────────────────────────────
+        // ── All DB service requirements for this workstream
+        // ─────────────────────────────
         List<ServiceRequirement> wsDbServices = serviceRequirementRepository
-            .findByPlanIdOrderByCategoryAscServiceNameAsc(planId).stream()
-            .filter(s -> workstreamSlug.equals(s.getWorkstreamId()) && s.getServiceCode() != null)
-            .toList();
+                .findByPlanIdOrderByCategoryAscServiceNameAsc(planId).stream()
+                .filter(s -> workstreamSlug.equals(s.getWorkstreamId()) && s.getServiceCode() != null)
+                .toList();
 
         // Match each DB service to a catalog slug.
-        // Plan-generated services store serviceCode with "service-" prefix; catalog-added use raw slug.
-        // Track: which catalog slugs are active, and which DB rows were matched to the catalog.
+        // Plan-generated services store serviceCode with "service-" prefix;
+        // catalog-added use raw slug.
+        // Track: which catalog slugs are active, and which DB rows were matched to the
+        // catalog.
         Map<String, Boolean> catalogSlugActiveState = new HashMap<>();
         Set<java.util.UUID> matchedDbIds = new HashSet<>();
         for (ServiceRequirement s : wsDbServices) {
             String code = s.getServiceCode();
             String raw = code.startsWith("service-") ? code.substring("service-".length()) : code;
             String matchedSlug = catalogSlugs.contains(code) ? code
-                : catalogSlugs.contains(raw) ? raw
-                  : null;
+                    : catalogSlugs.contains(raw) ? raw
+                            : null;
             if (matchedSlug != null) {
                 // If multiple DB rows match the same catalog slug, active wins over inactive.
                 catalogSlugActiveState.merge(matchedSlug, s.isActive(), Boolean::logicalOr);
@@ -225,29 +230,32 @@ public class CorporatePlanGenerationService {
             }
         }
 
-        // ── Build unified response ───────────────────────────────────────────────────────
-        var responseServices = new java.util.ArrayList<
-            org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse>();
+        // ── Build unified response
+        // ───────────────────────────────────────────────────────
+        var responseServices = new java.util.ArrayList<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse>();
 
-        // 1. Catalog entries — active state comes from DB row if one exists, else inactive.
+        // 1. Catalog entries — active state comes from DB row if one exists, else
+        // inactive.
         for (var e : catalogEntries) {
             boolean active = catalogSlugActiveState.getOrDefault(e.slug(), false);
-            responseServices.add(new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse(
-                e.slug(), e.displayName(), e.category().name(),
-                e.defaultPriority().name(), e.defaultOwnerRole(), e.riskIfMissing(),
-                active, false));
+            responseServices
+                    .add(new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse(
+                            e.slug(), e.displayName(), e.category().name(),
+                            e.defaultPriority().name(), e.defaultOwnerRole(), e.riskIfMissing(),
+                            active, false));
         }
 
         // 2. Non-catalog DB services (plan-generated or user-created).
-        //    Show with their actual active flag so the toggle persists across modal opens.
+        // Show with their actual active flag so the toggle persists across modal opens.
         for (ServiceRequirement s : wsDbServices) {
             if (!matchedDbIds.contains(s.getId())) {
-                responseServices.add(new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse(
-                    s.getServiceCode(), s.getServiceName(),
-                    s.getCategory() != null ? s.getCategory() : "OTHER",
-                    s.getPriority() != null ? s.getPriority().name() : "MEDIUM",
-                    s.getSuggestedOwnerRole(), s.getRiskIfMissing(),
-                    s.isActive(), true));
+                responseServices.add(
+                        new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse(
+                                s.getServiceCode(), s.getServiceName(),
+                                s.getCategory() != null ? s.getCategory() : "OTHER",
+                                s.getPriority() != null ? s.getPriority().name() : "MEDIUM",
+                                s.getSuggestedOwnerRole(), s.getRiskIfMissing(),
+                                s.isActive(), true));
             }
         }
 
@@ -255,19 +263,21 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Adds a single catalog service to a workstream. Uses all catalog defaults so the service is
-     * immediately meaningful rather than a blank skeleton. Status starts as NEEDS_REVIEW so the
+     * Adds a single catalog service to a workstream. Uses all catalog defaults so
+     * the service is
+     * immediately meaningful rather than a blank skeleton. Status starts as
+     * NEEDS_REVIEW so the
      * planner knows it needs scoping.
      */
     @Transactional
     public ServiceRequirement addCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
         CorporateEventPlan plan = planRepository.findById(planId)
-                                                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
 
         String catalogSlug = workstreamSlug.startsWith("workstream-")
-            ? workstreamSlug.substring("workstream-".length())
-            : workstreamSlug;
+                ? workstreamSlug.substring("workstream-".length())
+                : workstreamSlug;
 
         // If a row already exists (e.g. previously deactivated), just flip it back on.
         Optional<ServiceRequirement> existing = findBySlugBothForms(planId, workstreamSlug, serviceSlug);
@@ -279,17 +289,17 @@ public class CorporatePlanGenerationService {
         }
 
         WorkstreamDefinition catalogWorkstream = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
-                                                                .workstreams(subtypeName).stream()
-                                                                .filter(workstream -> catalogSlug.equals(workstream.slug()))
-                                                                .findFirst()
-                                                                .orElseThrow(() -> new IllegalArgumentException(
-                                                                    "Catalog workstream not found: " + catalogSlug));
+                .workstreams(subtypeName).stream()
+                .filter(workstream -> catalogSlug.equals(workstream.slug()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Catalog workstream not found: " + catalogSlug));
         ServiceDefinition service = catalogWorkstream.services().stream()
-                                                     .filter(candidate -> serviceSlug.equals(candidate.slug()))
-                                                     .findFirst()
-                                                     .orElseThrow(() -> new IllegalArgumentException(
-                                                         "Catalog service not found: " + serviceSlug + " in " +
-                                                             "workstream " + catalogSlug));
+                .filter(candidate -> serviceSlug.equals(candidate.slug()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Catalog service not found: " + serviceSlug + " in " +
+                                "workstream " + catalogSlug));
 
         ServiceRequirement sr = new ServiceRequirement();
         sr.setId(UUID.randomUUID());
@@ -312,7 +322,8 @@ public class CorporatePlanGenerationService {
 
     @Transactional
     public void removeCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
-        // Set active=false so the service stays visible in the modal as inactive (never delete).
+        // Set active=false so the service stays visible in the modal as inactive (never
+        // delete).
         findBySlugBothForms(planId, workstreamSlug, serviceSlug).ifPresent(sr -> {
             sr.setActive(false);
             sr.setUpdatedAt(Instant.now());
@@ -321,13 +332,12 @@ public class CorporatePlanGenerationService {
     }
 
     private Optional<ServiceRequirement> findBySlugBothForms(
-        UUID planId, String workstreamSlug, String serviceSlug
-                                                            ) {
+            UUID planId, String workstreamSlug, String serviceSlug) {
         Optional<ServiceRequirement> sr = serviceRequirementRepository
-            .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, serviceSlug);
+                .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, serviceSlug);
         if (sr.isEmpty()) {
             sr = serviceRequirementRepository
-                .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, "service-" + serviceSlug);
+                    .findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamSlug, "service-" + serviceSlug);
         }
         return sr;
     }
@@ -336,12 +346,11 @@ public class CorporatePlanGenerationService {
         return workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
     }
 
-
     @Transactional
     public void archiveWorkstream(UUID planId, UUID workstreamId, UUID moveToWorkstreamId) {
         Workstream workstream = workstreamRepository.findById(workstreamId)
-                                                    .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
-                                                        "found: " + workstreamId));
+                .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
+                        "found: " + workstreamId));
         if (!planId.equals(workstream.getPlanId())) {
             throw new IllegalArgumentException("Workstream does not belong to plan: " + planId);
         }
@@ -349,8 +358,8 @@ public class CorporatePlanGenerationService {
         String targetCode = null;
         if (moveToWorkstreamId != null) {
             Workstream target = workstreamRepository.findById(moveToWorkstreamId)
-                                                    .orElseThrow(() -> new IllegalArgumentException("Target " +
-                                                        "workstream not found: " + moveToWorkstreamId));
+                    .orElseThrow(() -> new IllegalArgumentException("Target " +
+                            "workstream not found: " + moveToWorkstreamId));
             if (!planId.equals(target.getPlanId())) {
                 throw new IllegalArgumentException("Target workstream does not belong to plan: " + planId);
             }
@@ -358,10 +367,10 @@ public class CorporatePlanGenerationService {
         }
 
         List<ServiceRequirement> services = serviceRequirementRepository
-            .findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId)
-            .stream()
-            .filter(s -> workstream.getWorkstreamCode().equals(s.getWorkstreamId()))
-            .toList();
+                .findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId)
+                .stream()
+                .filter(s -> workstream.getWorkstreamCode().equals(s.getWorkstreamId()))
+                .toList();
 
         for (ServiceRequirement service : services) {
             service.setWorkstreamId(targetCode);
@@ -374,16 +383,19 @@ public class CorporatePlanGenerationService {
 
     @Transactional
     public Workstream updateWorkstream(UUID planId, UUID workstreamId, String name, String description,
-        String ownerRole, UUID leadTeamMemberId) {
+            String ownerRole, UUID leadTeamMemberId) {
         Workstream workstream = workstreamRepository.findById(workstreamId)
-                                                    .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
-                                                        "found: " + workstreamId));
+                .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
+                        "found: " + workstreamId));
         if (!planId.equals(workstream.getPlanId())) {
             throw new IllegalArgumentException("Workstream does not belong to plan: " + planId);
         }
-        if (name != null && !name.isBlank()) workstream.setName(name.strip());
-        if (description != null) workstream.setDescription(description.isBlank() ? null : description.strip());
-        if (ownerRole != null) workstream.setOwnerRole(ownerRole.isBlank() ? null : ownerRole.strip());
+        if (name != null && !name.isBlank())
+            workstream.setName(name.strip());
+        if (description != null)
+            workstream.setDescription(description.isBlank() ? null : description.strip());
+        if (ownerRole != null)
+            workstream.setOwnerRole(ownerRole.isBlank() ? null : ownerRole.strip());
         UUID previousLead = workstream.getLeadTeamMemberId();
         workstream.setLeadTeamMemberId(leadTeamMemberId);
         Workstream saved = workstreamRepository.save(workstream);
@@ -399,35 +411,36 @@ public class CorporatePlanGenerationService {
      */
     private void notifyWorkstreamLeadAssigned(Workstream workstream, UUID teamMemberId) {
         CorporateEventPlan plan = planRepository.findById(workstream.getPlanId()).orElse(null);
-        if (plan == null || plan.getEventId() == null) return;
+        if (plan == null || plan.getEventId() == null)
+            return;
         Event event = eventRepository.findById(plan.getEventId()).orElse(null);
-        if (event == null) return;
+        if (event == null)
+            return;
         EventTeamMember member = teamMemberPort
-            .findTeamMemberByIdAndEventId(teamMemberId, event.getId())
-            .orElse(null);
-        if (member == null) return;
+                .findTeamMemberByIdAndEventId(teamMemberId, event.getId())
+                .orElse(null);
+        if (member == null)
+            return;
 
         UUID actorId = tenantContext.getUserId();
         collaborationService.trackActivity(
-            event.getOrganizationId(),
-            event.getId(),
-            "WORKSTREAM_LEAD_ASSIGNED",
-            "WORKSTREAM",
-            workstream.getId(),
-            actorId,
-            member.getName() + " assigned to lead " + workstream.getName(),
-            null
-        );
+                event.getOrganizationId(),
+                event.getId(),
+                "WORKSTREAM_LEAD_ASSIGNED",
+                "WORKSTREAM",
+                workstream.getId(),
+                actorId,
+                member.getName() + " assigned to lead " + workstream.getName(),
+                null);
         collaborationService.notifyUser(
-            event,
-            member.getUserId(),
-            actorId,
-            "WORKSTREAM_ASSIGNED",
-            "Workstream assigned to you",
-            workstream.getName(),
-            "WORKSTREAM",
-            workstream.getId()
-        );
+                event,
+                member.getUserId(),
+                actorId,
+                "WORKSTREAM_ASSIGNED",
+                "Workstream assigned to you",
+                workstream.getName(),
+                "WORKSTREAM",
+                workstream.getId());
     }
 
     public List<ServiceRequirement> getServiceRequirements(UUID planId) {
@@ -435,9 +448,11 @@ public class CorporatePlanGenerationService {
     }
 
     private void syncEventServiceCount(UUID eventId, int serviceCount) {
-        if (eventId == null) return;
+        if (eventId == null)
+            return;
         Event event = eventRepository.findById(eventId).orElse(null);
-        if (event == null) return;
+        if (event == null)
+            return;
         event.setTotalServices(serviceCount);
         eventRepository.save(event);
     }
@@ -445,8 +460,8 @@ public class CorporatePlanGenerationService {
     @Transactional
     public ServiceRequirement updateServiceRequirementTiming(UUID serviceRequirementId, ServiceTiming timing) {
         ServiceRequirement requirement = serviceRequirementRepository.findById(serviceRequirementId)
-                                                                     .orElseThrow(() -> new IllegalArgumentException(
-                                                                         "Service requirement not found: " + serviceRequirementId));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Service requirement not found: " + serviceRequirementId));
         requirement.setTiming(timing);
         requirement.setUpdatedAt(Instant.now());
         return serviceRequirementRepository.save(requirement);
@@ -454,17 +469,16 @@ public class CorporatePlanGenerationService {
 
     @Transactional
     public ServiceRequirement updateServiceRequirementFields(
-        UUID serviceRequirementId, Map<String, Object> fields
-                                                            ) {
+            UUID serviceRequirementId, Map<String, Object> fields) {
         ServiceRequirement sr = serviceRequirementRepository.findById(serviceRequirementId)
-                                                            .orElseThrow(() -> new IllegalArgumentException(
-                                                                "Service requirement not found: " + serviceRequirementId));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Service requirement not found: " + serviceRequirementId));
 
         Object expectedVersion = fields.remove("expectedVersion");
         if (expectedVersion != null
-            && sr.getVersion() != Long.parseLong(expectedVersion.toString())) {
+                && sr.getVersion() != Long.parseLong(expectedVersion.toString())) {
             throw new org.springframework.dao.OptimisticLockingFailureException(
-                "This service was just changed by someone else. Refresh to see the latest version, then retry your change.");
+                    "This service was just changed by someone else. Refresh to see the latest version, then retry your change.");
         }
 
         for (var entry : fields.entrySet()) {
@@ -490,7 +504,7 @@ public class CorporatePlanGenerationService {
                 case "programmeItemIds" -> sr.setProgrammeItemIdsJson(serialize(entry.getValue()));
                 case "constraints" -> sr.setConstraintsJson(serialize(entry.getValue()));
                 case "assignedTeamMemberId" -> sr.setAssignedTeamMemberId(
-                    entry.getValue() == null ? null : UUID.fromString(entry.getValue().toString()));
+                        entry.getValue() == null ? null : UUID.fromString(entry.getValue().toString()));
                 default -> log.warn("Unknown service requirement field: {}", entry.getKey());
             }
         }
@@ -500,18 +514,20 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Adds a planner-created service requirement to a workstream. Only the planner's minimal
-     * decisions (name, workstream, priority) are supplied; the rest default — status NEEDS_REVIEW so
-     * the planner reviews it, PLANNING phase, PRE_EVENT timing, and a generic category. The planner
+     * Adds a planner-created service requirement to a workstream. Only the
+     * planner's minimal
+     * decisions (name, workstream, priority) are supplied; the rest default —
+     * status NEEDS_REVIEW so
+     * the planner reviews it, PLANNING phase, PRE_EVENT timing, and a generic
+     * category. The planner
      * refines the remaining detail through the edit form afterwards.
      */
     @Transactional
     public ServiceRequirement createServiceRequirement(
-        UUID planId, String serviceName, String workstreamId, Priority priority,
-        String category, ServiceTiming timing, String description, String suggestedOwnerRole
-                                                      ) {
+            UUID planId, String serviceName, String workstreamId, Priority priority,
+            String category, ServiceTiming timing, String description, String suggestedOwnerRole) {
         planRepository.findById(planId)
-                      .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
         ServiceRequirement sr = new ServiceRequirement();
         sr.setId(UUID.randomUUID());
@@ -535,8 +551,8 @@ public class CorporatePlanGenerationService {
     @Transactional
     public ServiceRequirement duplicateServiceRequirement(UUID planId, UUID serviceId) {
         ServiceRequirement original = serviceRequirementRepository.findById(serviceId)
-                                                                  .orElseThrow(() -> new IllegalArgumentException(
-                                                                      "Service not found: " + serviceId));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Service not found: " + serviceId));
         if (!planId.equals(original.getPlanId())) {
             throw new IllegalArgumentException("Service does not belong to plan: " + planId);
         }
@@ -572,8 +588,8 @@ public class CorporatePlanGenerationService {
     @Transactional
     public void deleteServiceRequirement(UUID planId, UUID serviceId) {
         ServiceRequirement sr = serviceRequirementRepository.findById(serviceId)
-                                                            .orElseThrow(() -> new IllegalArgumentException("Service " +
-                                                                "not found: " + serviceId));
+                .orElseThrow(() -> new IllegalArgumentException("Service " +
+                        "not found: " + serviceId));
         if (!planId.equals(sr.getPlanId())) {
             throw new IllegalArgumentException("Service does not belong to plan: " + planId);
         }
@@ -585,25 +601,16 @@ public class CorporatePlanGenerationService {
     private static String generateServiceCode(String name, UUID id) {
         String alpha = name.toUpperCase().replaceAll("[^A-Z]", "");
         String prefix = alpha.isEmpty() ? "SRVC"
-            : alpha.length() >= 4 ? alpha.substring(0, 4)
-              : (alpha + "XXXX").substring(0, 4);
+                : alpha.length() >= 4 ? alpha.substring(0, 4)
+                        : (alpha + "XXXX").substring(0, 4);
         String idHex = id.toString().replace("-", "").toUpperCase();
         return prefix + "-" + idHex.substring(0, 4);
     }
 
-    private static String slugify(String value) {
-        if (value == null) return "service";
-        String slug = value.toLowerCase().trim()
-                           .replaceAll("[^a-z0-9]+", "-")
-                           .replaceAll("(^-|-$)", "");
-        return slug.isBlank() ? "service" : slug;
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> void setIfEnum(java.util.function.Consumer<T> setter, Object value, Class<T> enumType) {
+    private <T extends Enum<T>> void setIfEnum(java.util.function.Consumer<T> setter, Object value, Class<T> enumType) {
         if (value instanceof String s) {
             try {
-                T enumValue = (T) Enum.valueOf((Class<Enum>) enumType, s.trim().toUpperCase());
+                T enumValue = Enum.valueOf(enumType, s.trim().toUpperCase());
                 setter.accept(enumValue);
             } catch (IllegalArgumentException e) {
                 log.warn("Invalid enum value {} for {}", s, enumType.getSimpleName());
@@ -631,16 +638,15 @@ public class CorporatePlanGenerationService {
 
     @Transactional
     public DependencyEdge createDependencyEdge(
-        UUID planId,
-        UUID upstreamServiceId,
-        UUID downstreamServiceId,
-        DependencyType dependencyType,
-        boolean blocking,
-        boolean critical,
-        String reason
-                                              ) {
+            UUID planId,
+            UUID upstreamServiceId,
+            UUID downstreamServiceId,
+            DependencyType dependencyType,
+            boolean blocking,
+            boolean critical,
+            String reason) {
         CorporateEventPlan plan = planRepository.findById(planId)
-                                                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
             throw new IllegalStateException("Approved plans cannot be edited.");
         }
@@ -652,8 +658,7 @@ public class CorporatePlanGenerationService {
         }
 
         List<DependencyEdge> existing = dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId);
-        boolean duplicate = existing.stream().anyMatch(edge ->
-            upstream.getId().toString().equals(edge.getFromId())
+        boolean duplicate = existing.stream().anyMatch(edge -> upstream.getId().toString().equals(edge.getFromId())
                 && downstream.getId().toString().equals(edge.getToId()));
         if (duplicate) {
             throw new IllegalArgumentException("This planning dependency already exists.");
@@ -673,8 +678,8 @@ public class CorporatePlanGenerationService {
         edge.setDependencyType(dependencyType != null ? dependencyType : DependencyType.FS);
         edge.setCriticality(critical ? Priority.CRITICAL : blocking ? Priority.HIGH : Priority.MEDIUM);
         edge.setReason(reason != null && !reason.isBlank()
-            ? reason.trim()
-            : downstream.getServiceName() + " depends on " + upstream.getServiceName() + ".");
+                ? reason.trim()
+                : downstream.getServiceName() + " depends on " + upstream.getServiceName() + ".");
         edge.setPhase("PLANNING");
         edge.setCreatedAt(Instant.now());
         edge.setUpdatedAt(Instant.now());
@@ -684,14 +689,14 @@ public class CorporatePlanGenerationService {
     @Transactional
     public void deleteDependencyEdge(UUID planId, UUID dependencyId) {
         CorporateEventPlan plan = planRepository.findById(planId)
-                                                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
             throw new IllegalStateException("Approved plans cannot be edited.");
         }
         DependencyEdge edge = dependencyEdgeRepository.findById(dependencyId)
-                                                      .filter(dependency -> dependency.getPlanId().equals(planId))
-                                                      .orElseThrow(() -> new IllegalArgumentException("Dependency " +
-                                                          "edge not found: " + dependencyId));
+                .filter(dependency -> dependency.getPlanId().equals(planId))
+                .orElseThrow(() -> new IllegalArgumentException("Dependency " +
+                        "edge not found: " + dependencyId));
         dependencyEdgeRepository.delete(edge);
     }
 
@@ -701,19 +706,19 @@ public class CorporatePlanGenerationService {
 
     private ServiceRequirement findServiceRequirementInPlan(UUID planId, UUID serviceRequirementId) {
         return serviceRequirementRepository.findById(serviceRequirementId)
-                                           .filter(service -> service.getPlanId().equals(planId))
-                                           .orElseThrow(() -> new IllegalArgumentException(
-                                               "Service requirement not found in plan: " + serviceRequirementId));
+                .filter(service -> service.getPlanId().equals(planId))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Service requirement not found in plan: " + serviceRequirementId));
     }
 
     private void assertNoDependencyCycle(
-        List<DependencyEdge> existing,
-        String upstreamServiceId,
-        String downstreamServiceId
-                                        ) {
+            List<DependencyEdge> existing,
+            String upstreamServiceId,
+            String downstreamServiceId) {
         Map<String, List<String>> adjacency = new HashMap<>();
         for (DependencyEdge edge : existing) {
-            if (edge.getFromId() == null || edge.getToId() == null) continue;
+            if (edge.getFromId() == null || edge.getToId() == null)
+                continue;
             adjacency.computeIfAbsent(edge.getFromId(), ignored -> new ArrayList<>()).add(edge.getToId());
         }
 
@@ -725,7 +730,8 @@ public class CorporatePlanGenerationService {
             if (current.equals(upstreamServiceId)) {
                 throw new IllegalArgumentException("Adding this dependency would create a cycle.");
             }
-            if (!visited.add(current)) continue;
+            if (!visited.add(current))
+                continue;
             for (String next : adjacency.getOrDefault(current, List.of())) {
                 stack.push(next);
             }
@@ -733,7 +739,7 @@ public class CorporatePlanGenerationService {
     }
 
     private void persistWorkstreams(UUID planId,
-        List<PlanningPlanGeneration.WorkstreamDef> defs) {
+            List<PlanningPlanGeneration.WorkstreamDef> defs) {
         workstreamRepository.deleteByPlanId(planId);
         for (PlanningPlanGeneration.WorkstreamDef def : defs) {
             Workstream w = new Workstream();
@@ -752,7 +758,8 @@ public class CorporatePlanGenerationService {
 
     private void persistObjectives(UUID planId, List<String> objectiveTexts) {
         objectiveRepository.deleteByPlanId(planId);
-        if (objectiveTexts == null || objectiveTexts.isEmpty()) return;
+        if (objectiveTexts == null || objectiveTexts.isEmpty())
+            return;
         for (int i = 0; i < objectiveTexts.size(); i++) {
             PlanObjective obj = new PlanObjective();
             obj.setId(UUID.randomUUID());
@@ -768,7 +775,7 @@ public class CorporatePlanGenerationService {
     }
 
     private void persistServiceRequirements(UUID planId,
-        List<PlanningPlanGeneration.ServiceDef> defs) {
+            List<PlanningPlanGeneration.ServiceDef> defs) {
         serviceRequirementRepository.deleteByPlanId(planId);
         for (PlanningPlanGeneration.ServiceDef def : defs) {
             ServiceRequirement sr = new ServiceRequirement();
@@ -791,7 +798,8 @@ public class CorporatePlanGenerationService {
             sr.setDeliverablesJson(serialize(def.deliverables()));
             sr.setTimingDetailsJson(serialize(def.timingDetails()));
             sr.setDependenciesJson(def.serviceDependencies() != null
-                ? serialize(def.serviceDependencies()) : serialize(def.dependencies()));
+                    ? serialize(def.serviceDependencies())
+                    : serialize(def.dependencies()));
             sr.setConstraintsJson(serialize(def.constraints()));
             sr.setRiskIdsJson(serialize(def.riskIds()));
             sr.setBudgetLineIdsJson(serialize(def.budgetLineIds()));
@@ -811,43 +819,48 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Lift each service's resolved {@code serviceDependencies.dependsOn} (already canonical
-     * service ids after normalization) into top-level service→service dependency edges, so the
-     * dependency graph is populated deterministically from the catalog's {@code dependsOnSlugs}.
-     * Edge direction: predecessor (the depended-on service) → successor (the dependent service).
+     * Lift each service's resolved {@code serviceDependencies.dependsOn} (already
+     * canonical
+     * service ids after normalization) into top-level service→service dependency
+     * edges, so the
+     * dependency graph is populated deterministically from the catalog's
+     * {@code dependsOnSlugs}.
+     * Edge direction: predecessor (the depended-on service) → successor (the
+     * dependent service).
      */
     private List<PlanningPlanGeneration.DependencyDef> deriveServiceDependencyEdges(
-        List<PlanningPlanGeneration.ServiceDef> services
-                                                                                   ) {
+            List<PlanningPlanGeneration.ServiceDef> services) {
         Map<String, String> codeToName = new HashMap<>();
         for (PlanningPlanGeneration.ServiceDef s : services) {
-            if (s.id() != null) codeToName.put(s.id(), s.serviceName());
+            if (s.id() != null)
+                codeToName.put(s.id(), s.serviceName());
         }
         List<PlanningPlanGeneration.DependencyDef> edges = new ArrayList<>();
         for (PlanningPlanGeneration.ServiceDef s : services) {
-            if (s.id() == null || s.serviceDependencies() == null) continue;
-            List<PlanningPlanGeneration.ServiceDependencyRefDef> dependsOn =
-                s.serviceDependencies().dependsOn();
-            if (dependsOn == null) continue;
+            if (s.id() == null || s.serviceDependencies() == null)
+                continue;
+            List<PlanningPlanGeneration.ServiceDependencyRefDef> dependsOn = s.serviceDependencies().dependsOn();
+            if (dependsOn == null)
+                continue;
             for (PlanningPlanGeneration.ServiceDependencyRefDef ref : dependsOn) {
-                if (ref.serviceId() == null) continue;
+                if (ref.serviceId() == null)
+                    continue;
                 edges.add(new PlanningPlanGeneration.DependencyDef(
-                    ref.serviceId() + "->" + s.id(),
-                    "SERVICE", ref.serviceId(),
-                    codeToName.getOrDefault(ref.serviceId(), ref.serviceId()),
-                    "SERVICE", s.id(), s.serviceName(),
-                    ref.dependencyType() != null ? ref.dependencyType() : "FS",
-                    ref.criticality() != null ? ref.criticality() : "MEDIUM",
-                    ref.reason() != null ? ref.reason() : "Catalog dependency",
-                    "PLANNING"
-                ));
+                        ref.serviceId() + "->" + s.id(),
+                        "SERVICE", ref.serviceId(),
+                        codeToName.getOrDefault(ref.serviceId(), ref.serviceId()),
+                        "SERVICE", s.id(), s.serviceName(),
+                        ref.dependencyType() != null ? ref.dependencyType() : "FS",
+                        ref.criticality() != null ? ref.criticality() : "MEDIUM",
+                        ref.reason() != null ? ref.reason() : "Catalog dependency",
+                        "PLANNING"));
             }
         }
         return List.copyOf(edges);
     }
 
     private void persistDependencyEdges(UUID planId,
-        List<PlanningPlanGeneration.DependencyDef> defs) {
+            List<PlanningPlanGeneration.DependencyDef> defs) {
         dependencyEdgeRepository.deleteByPlanId(planId);
         for (PlanningPlanGeneration.DependencyDef def : defs) {
             DependencyEdge edge = new DependencyEdge();
@@ -890,104 +903,100 @@ public class CorporatePlanGenerationService {
     }
 
     private PlanningPlanGeneration deterministicPlanGeneration(
-        CorporateEventPlan plan,
-        CorporateEventClassification classification,
-        CorporateEventNormalization normalization
-                                                              ) {
+            CorporateEventPlan plan,
+            CorporateEventClassification classification,
+            CorporateEventNormalization normalization) {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-        List<WorkstreamDefinition> catalogWorkstreams =
-            catalog.resolvedWorkstreams(subtypeName, normalization);
+        List<WorkstreamDefinition> catalogWorkstreams = catalog.resolvedWorkstreams(subtypeName, normalization);
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
         List<PlanningPlanGeneration.WorkstreamDef> workstreams = catalogWorkstreams.stream()
-                                                                                   .map(w -> new PlanningPlanGeneration.WorkstreamDef(
-                                                                                       w.slug(), w.displayName(),
-                                                                                       w.description(),
-                                                                                       w.defaultOwnerRole(),
-                                                                                       w.defaultPriority().name(),
-                                                                                       List.of(), List.of()))
-                                                                                   .toList();
+                .map(w -> new PlanningPlanGeneration.WorkstreamDef(
+                        w.slug(), w.displayName(),
+                        w.description(),
+                        w.defaultOwnerRole(),
+                        w.defaultPriority().name(),
+                        List.of(), List.of()))
+                .toList();
 
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
-                                                                   .map(e -> new PlanningPlanGeneration.ServiceDef(
-                                                                       e.displayName(), e.category().name(),
-                                                                       e.defaultStatus().name(),
-                                                                       e.requiredPhase().name(),
-                                                                       e.defaultTiming().name(),
-                                                                       "Added from corporate event catalog baseline.",
-                                                                       e.dependsOnSlugs(), e.riskIfMissing(),
-                                                                       e.defaultOwnerRole()))
-                                                                   .toList();
+                .map(e -> new PlanningPlanGeneration.ServiceDef(
+                        e.displayName(), e.category().name(),
+                        e.defaultStatus().name(),
+                        e.requiredPhase().name(),
+                        e.defaultTiming().name(),
+                        "Added from corporate event catalog baseline.",
+                        e.dependsOnSlugs(), e.riskIfMissing(),
+                        e.defaultOwnerRole()))
+                .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
-                                                                  .map(r -> new PlanningPlanGeneration.RiskDef(
-                                                                      r.slug(), r.risk(), r.defaultLikelihood().name(),
-                                                                      r.defaultImpact().name(), r.defaultMitigation(),
-                                                                      r.linkedServiceSlugs()))
-                                                                  .toList();
+                .map(r -> new PlanningPlanGeneration.RiskDef(
+                        r.slug(), r.risk(), r.defaultLikelihood().name(),
+                        r.defaultImpact().name(), r.defaultMitigation(),
+                        r.linkedServiceSlugs()))
+                .toList();
 
         List<String> objectives = buildFallbackObjectives(normalization, plan);
 
         return new PlanningPlanGeneration(
-            plan.getEventName() != null
-                ? "Planning Phase plan for " + plan.getEventName()
-                : "Corporate Event Planning Phase Plan",
-            objectives,
-            "Corporate audience — details to be confirmed",
-            List.of(), workstreams, services, services,
-            null, null, List.of(),
-            List.of(), risks, null, null,
-            List.of("Detailed attendee profile", "Budget breakdown"),
-            List.of("Please confirm the expected attendance and budget"),
-            buildReadinessScores(normalization), List.of()
-        );
+                plan.getEventName() != null
+                        ? "Planning Phase plan for " + plan.getEventName()
+                        : "Corporate Event Planning Phase Plan",
+                objectives,
+                "Corporate audience — details to be confirmed",
+                List.of(), workstreams, services, services,
+                null, null, List.of(),
+                List.of(), risks, null, null,
+                List.of("Detailed attendee profile", "Budget breakdown"),
+                List.of("Please confirm the expected attendance and budget"),
+                buildReadinessScores(normalization), List.of());
     }
 
-    // Deleted: defaultWorkstreams, defaultServices, defaultDependencies, defaultRisks.
+    // Deleted: defaultWorkstreams, defaultServices, defaultDependencies,
+    // defaultRisks.
     // Replaced by catalog-driven deterministicPlanGeneration.
 
     PlanningPlanGeneration.ReadinessScoresDef buildReadinessScores(
-        CorporateEventNormalization normalization
-                                                                  ) {
-        // A freshly generated plan has no scoped services yet, so readiness starts at 0.
+            CorporateEventNormalization normalization) {
+        // A freshly generated plan has no scoped services yet, so readiness starts at
+        // 0.
         // Live readiness is derived from service lifecycle progress at read time
         // (PlanningDashboardSnapshotService), not from this generation-time snapshot.
         java.util.List<String> planningMissing = new java.util.ArrayList<>();
         if (normalization != null) {
             if (normalization.eventIdentity() == null
-                || normalization.eventIdentity().eventName() == null) {
+                    || normalization.eventIdentity().eventName() == null) {
                 planningMissing.add("eventName");
             }
             if (normalization.eventIdentity() == null
-                || normalization.eventIdentity().dates() == null
-                || normalization.eventIdentity().dates().isEmpty()) {
+                    || normalization.eventIdentity().dates() == null
+                    || normalization.eventIdentity().dates().isEmpty()) {
                 planningMissing.add("eventDate");
             }
             if (normalization.audience() == null
-                || normalization.audience().expectedAttendance() == null) {
-                planningMissing.add("expectedAttendance");
+                    || normalization.audience().onsitePlanningCount() == null) {
+                planningMissing.add("onsitePlanningCount");
             }
             if (normalization.objectives() == null
-                || normalization.objectives().primaryObjective() == null) {
+                    || normalization.objectives().primaryObjective() == null) {
                 planningMissing.add("primaryObjective");
             }
         }
 
         return new PlanningPlanGeneration.ReadinessScoresDef(
-            new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY", planningMissing),
-            new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY",
-                List.of("supplierContractStatus", "supplierContacts", "procurementApprovals")),
-            new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY",
-                List.of("runOfShow", "securityPlan", "emergencyPlan", "loadInSchedule"))
-        );
+                new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY", planningMissing),
+                new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY",
+                        List.of("supplierContractStatus", "supplierContacts", "procurementApprovals")),
+                new PlanningPlanGeneration.PhaseScoreDef(0, "NOT_READY",
+                        List.of("runOfShow", "securityPlan", "emergencyPlan", "loadInSchedule")));
     }
 
     private List<String> buildFallbackObjectives(
-        CorporateEventNormalization normalization,
-        CorporateEventPlan plan
-                                                ) {
+            CorporateEventNormalization normalization,
+            CorporateEventPlan plan) {
         if (normalization != null && normalization.objectives() != null) {
             List<String> result = new ArrayList<>();
             if (normalization.objectives().primaryObjective() != null) {
@@ -996,27 +1005,28 @@ public class CorporatePlanGenerationService {
             if (normalization.objectives().secondaryObjectives() != null) {
                 result.addAll(normalization.objectives().secondaryObjectives());
             }
-            if (!result.isEmpty()) return List.copyOf(result);
+            if (!result.isEmpty())
+                return List.copyOf(result);
         }
         return List.of(
-            plan.getEventName() != null
-                ? "Deliver a successful " + plan.getEventName()
-                : "Deliver a successful corporate event"
-                      );
+                plan.getEventName() != null
+                        ? "Deliver a successful " + plan.getEventName()
+                        : "Deliver a successful corporate event");
     }
+
     private PlanningPlanGeneration enrichFromBigIdea(
-        PlanningPlanGeneration plan,
-        String bigIdeaJson
-    ) {
+            PlanningPlanGeneration plan,
+            String bigIdeaJson) {
         BigIdea bigIdea = parseBigIdea(bigIdeaJson);
-        if (bigIdea == null || !"APPROVED".equals(bigIdea.status())) return plan;
+        if (bigIdea == null || !"APPROVED".equals(bigIdea.status()))
+            return plan;
 
         List<String> objectives = new ArrayList<>(
-            plan.objectives() != null ? plan.objectives() : List.of());
+                plan.objectives() != null ? plan.objectives() : List.of());
         if (bigIdea.businessObjective() != null
-            && !bigIdea.businessObjective().isBlank()
-            && objectives.stream().noneMatch(
-                obj -> obj != null && obj.contains(bigIdea.businessObjective()))) {
+                && !bigIdea.businessObjective().isBlank()
+                && objectives.stream().noneMatch(
+                        obj -> obj != null && obj.contains(bigIdea.businessObjective()))) {
             objectives.add(bigIdea.businessObjective());
         }
 
@@ -1027,32 +1037,34 @@ public class CorporatePlanGenerationService {
                 summary.append(bigIdea.bigIdea());
             }
             if (bigIdea.theme() != null && !bigIdea.theme().isBlank()) {
-                if (!summary.isEmpty()) summary.append(" — ");
+                if (!summary.isEmpty())
+                    summary.append(" — ");
                 summary.append("Theme: ").append(bigIdea.theme());
             }
-            if (!summary.isEmpty()) eventSummary = summary.toString();
+            if (!summary.isEmpty())
+                eventSummary = summary.toString();
         }
 
         String audienceProfile = plan.audienceProfile();
         if ((audienceProfile == null || audienceProfile.isBlank())
-            && bigIdea.primaryAudience() != null
-            && !bigIdea.primaryAudience().isBlank()) {
+                && bigIdea.primaryAudience() != null
+                && !bigIdea.primaryAudience().isBlank()) {
             audienceProfile = bigIdea.primaryAudience();
         }
 
         return new PlanningPlanGeneration(
-            eventSummary, List.copyOf(objectives), audienceProfile,
-            plan.planningAssumptions(), plan.workstreams(), plan.services(),
-            plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
-            plan.stakeholders(), plan.dependencies(), plan.risks(),
-            plan.communications(), plan.sustainability(),
-            plan.missingInformationReport(), plan.plannerQuestions(),
-            plan.readinessScores(), plan.validationWarnings()
-        );
+                eventSummary, List.copyOf(objectives), audienceProfile,
+                plan.planningAssumptions(), plan.workstreams(), plan.services(),
+                plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
+                plan.stakeholders(), plan.dependencies(), plan.risks(),
+                plan.communications(), plan.sustainability(),
+                plan.missingInformationReport(), plan.plannerQuestions(),
+                plan.readinessScores(), plan.validationWarnings());
     }
 
     private BigIdea parseBigIdea(String bigIdeaJson) {
-        if (bigIdeaJson == null || bigIdeaJson.isBlank()) return null;
+        if (bigIdeaJson == null || bigIdeaJson.isBlank())
+            return null;
         try {
             return objectMapper.readValue(bigIdeaJson, BigIdea.class);
         } catch (Exception e) {
@@ -1062,20 +1074,21 @@ public class CorporatePlanGenerationService {
     }
 
     private PlanningPlanGeneration enrichObjectivesFromNormalization(
-        PlanningPlanGeneration plan,
-        CorporateEventNormalization normalization
-    ) {
-        if (normalization == null || normalization.objectives() == null) return plan;
+            PlanningPlanGeneration plan,
+            CorporateEventNormalization normalization) {
+        if (normalization == null || normalization.objectives() == null)
+            return plan;
         if (normalization.objectives().primaryObjective() == null
-            && (normalization.objectives().secondaryObjectives() == null
-            || normalization.objectives().secondaryObjectives().isEmpty())) {
+                && (normalization.objectives().secondaryObjectives() == null
+                        || normalization.objectives().secondaryObjectives().isEmpty())) {
             return plan;
         }
 
         List<String> current = plan.objectives();
         boolean hasSpecificObjectives = current != null && !current.isEmpty()
-            && current.stream().anyMatch(obj -> !isGenericObjective(obj));
-        if (hasSpecificObjectives) return plan;
+                && current.stream().anyMatch(obj -> !isGenericObjective(obj));
+        if (hasSpecificObjectives)
+            return plan;
 
         List<String> merged = new ArrayList<>();
         if (normalization.objectives().primaryObjective() != null) {
@@ -1087,29 +1100,30 @@ public class CorporatePlanGenerationService {
 
         log.info("Enriched plan with {} objectives from normalization", merged.size());
         return new PlanningPlanGeneration(
-            plan.eventSummary(), List.copyOf(merged), plan.audienceProfile(),
-            plan.planningAssumptions(), plan.workstreams(), plan.services(),
-            plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
-            plan.stakeholders(), plan.dependencies(), plan.risks(),
-            plan.communications(), plan.sustainability(),
-            plan.missingInformationReport(), plan.plannerQuestions(),
-            plan.readinessScores(), plan.validationWarnings()
-        );
+                plan.eventSummary(), List.copyOf(merged), plan.audienceProfile(),
+                plan.planningAssumptions(), plan.workstreams(), plan.services(),
+                plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
+                plan.stakeholders(), plan.dependencies(), plan.risks(),
+                plan.communications(), plan.sustainability(),
+                plan.missingInformationReport(), plan.plannerQuestions(),
+                plan.readinessScores(), plan.validationWarnings());
     }
 
     private boolean isGenericObjective(String objective) {
-        if (objective == null || objective.isBlank()) return true;
+        if (objective == null || objective.isBlank())
+            return true;
         String lower = objective.trim().toLowerCase();
         return lower.contains("deliver a successful")
-            || lower.contains("successful corporate event")
-            || lower.contains("successful event")
-            || lower.equals("corporate event planning phase plan")
-            || lower.startsWith("plan and execute")
-            || lower.startsWith("ensure a successful");
+                || lower.contains("successful corporate event")
+                || lower.contains("successful event")
+                || lower.equals("corporate event planning phase plan")
+                || lower.startsWith("plan and execute")
+                || lower.startsWith("ensure a successful");
     }
 
     private Priority parsePriority(String value) {
-        if (value == null) return Priority.MEDIUM;
+        if (value == null)
+            return Priority.MEDIUM;
         try {
             return Priority.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -1118,7 +1132,8 @@ public class CorporatePlanGenerationService {
     }
 
     private ServiceRequirementStatus parseServiceStatus(String value) {
-        if (value == null) return ServiceRequirementStatus.REQUIRED;
+        if (value == null)
+            return ServiceRequirementStatus.REQUIRED;
         try {
             return ServiceRequirementStatus.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -1127,7 +1142,8 @@ public class CorporatePlanGenerationService {
     }
 
     private PhaseScope parsePhaseScope(String value) {
-        if (value == null) return PhaseScope.PLANNING;
+        if (value == null)
+            return PhaseScope.PLANNING;
         try {
             return PhaseScope.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -1136,7 +1152,8 @@ public class CorporatePlanGenerationService {
     }
 
     private ServiceTiming parseServiceTiming(String value) {
-        if (value == null) return ServiceTiming.PRE_EVENT;
+        if (value == null)
+            return ServiceTiming.PRE_EVENT;
         try {
             return ServiceTiming.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -1145,7 +1162,8 @@ public class CorporatePlanGenerationService {
     }
 
     private DependencyType parseDependencyType(String value) {
-        if (value == null) return DependencyType.FS;
+        if (value == null)
+            return DependencyType.FS;
         try {
             return DependencyType.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -1154,7 +1172,8 @@ public class CorporatePlanGenerationService {
     }
 
     private DependencyNodeType parseDependencyNodeType(String value) {
-        if (value == null) return DependencyNodeType.SERVICE;
+        if (value == null)
+            return DependencyNodeType.SERVICE;
         try {
             return DependencyNodeType.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -1170,28 +1189,21 @@ public class CorporatePlanGenerationService {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private <T> List<T> deserializeList(String json, Class<T> elementClass) {
         try {
             return objectMapper.readValue(json,
-                objectMapper.getTypeFactory().constructCollectionType(List.class, elementClass));
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, elementClass));
         } catch (Exception e) {
             return List.of();
         }
     }
 
-    private static boolean isBigIdeaApproved(String bigIdeaJson) {
-        if (bigIdeaJson == null || bigIdeaJson.isBlank()) return false;
-        return bigIdeaJson.contains("\"status\":\"APPROVED\"")
-            || bigIdeaJson.contains("\"status\": \"APPROVED\"");
-    }
-
     @Transactional
     public void updateServiceLifecycle(UUID planId, UUID serviceId, String lifecycleStatus) {
-        CorporateEventPlan plan = planRepository.findById(planId)
-            .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        planRepository.findById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         ServiceRequirement service = serviceRequirementRepository.findById(serviceId)
-            .orElseThrow(() -> new IllegalArgumentException("Service not found: " + serviceId));
+                .orElseThrow(() -> new IllegalArgumentException("Service not found: " + serviceId));
         if (!service.getPlanId().equals(planId)) {
             throw new IllegalArgumentException("Service does not belong to plan");
         }

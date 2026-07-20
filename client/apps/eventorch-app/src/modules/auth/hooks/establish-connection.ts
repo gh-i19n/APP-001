@@ -6,15 +6,14 @@ import { bffClient } from "@/lib/http/bff-client";
 export async function establishSession(
   response: AuthenticationResponse,
 ): Promise<void> {
-  const isAdmin = response.user.role === "ORG_ADMIN";
+  // Org role and claims come straight from the backend for the ACTIVE org —
+  // never synthesized on the client. This is what makes an admin at one org a
+  // plain member at another.
   const body: SetSessionBody = {
     employee: {
       id: response.user.id,
       fullName: `${response.user.firstName} ${response.user.lastName}`,
       email: response.user.email,
-      role: isAdmin
-        ? { id: "org_admin", name: "Administrator" }
-        : { id: "org_member", name: "Member" },
       onboardingCompleted: response.user.onboardingCompleted ?? false,
       userType: response.user.userType ?? null,
     },
@@ -22,7 +21,11 @@ export async function establishSession(
       accessToken: response.accessToken,
       refreshToken: response.refreshToken,
     },
-    permissions: isAdmin ? ["*"] : ["read"],
+    organizationId: response.activeOrganization?.id ?? null,
+    organizationName: response.activeOrganization?.name ?? null,
+    orgRole: response.orgRole ?? null,
+    claims: response.claims ?? [],
+    memberships: response.memberships ?? [],
   };
 
   await bffClient.post("auth/session", body);

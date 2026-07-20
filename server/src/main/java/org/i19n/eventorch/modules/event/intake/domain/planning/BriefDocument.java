@@ -34,4 +34,8 @@ public class BriefDocument extends BaseEntity {
 
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
+
+    /** Set only when the brief was submitted with an uploaded file (source = UPLOADED). */
+    @Column(name = "document_id")
+    private UUID documentId;
 }

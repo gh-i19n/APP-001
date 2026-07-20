@@ -17,12 +17,6 @@ export interface OnboardingTeamMember {
   readonly role: string;
 }
 
-export interface NewTeamMember {
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly email: string;
-}
-
 async function setUserType(userType: string): Promise<void> {
   const res = await httpClient.patch<ApiResponse<unknown>>(
     "/api/v1/users/me/user-type",
@@ -80,28 +74,6 @@ export function useOnboardingTeamMembers() {
         throw new Error("Unable to load team members.");
       }
       return res.data.data ?? [];
-    },
-  });
-}
-
-export function useAddOnboardingTeamMemberMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (member: NewTeamMember) => {
-      const res = await httpClient.post<ApiResponse<OnboardingTeamMember>>(
-        "/api/v1/organization/members",
-        { ...member, role: "ORG_MEMBER" },
-      );
-      if (!res || res.status >= 400 || !res.data.data) {
-        const message = res?.data?.message ?? "Unable to add team member.";
-        throw new Error(message);
-      }
-      return res.data.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["onboarding", "organization-members"],
-      });
     },
   });
 }

@@ -5,10 +5,14 @@
 -- ============================================================================
 
 ALTER TABLE eventorch.events
-    DROP CONSTRAINT IF EXISTS events_event_type_check;
+DROP CONSTRAINT IF EXISTS events_event_type_check;
 
 ALTER TABLE eventorch.events
-    ADD CONSTRAINT events_event_type_check
-    CHECK (event_type IN (
-        'CORPORATE_EVENT','CONFERENCE','TRAINING_BOOTCAMP','PRODUCT_LAUNCH'
-    ));
+ADD CONSTRAINT events_event_type_check CHECK (
+    event_type IN (
+        'CORPORATE_EVENT',
+        'CONFERENCE',
+        'TRAINING_BOOTCAMP',
+        'PRODUCT_LAUNCH'
+    )
+);

@@ -3,9 +3,23 @@ export interface AuthenticatedUser {
   email: string;
   firstName: string;
   lastName: string;
-  role: string;
+  /** Transitional alias of orgRole (active org). Prefer AuthenticationResponse.orgRole. */
+  role: string | null;
   onboardingCompleted: boolean;
   userType: string | null;
+}
+
+export interface ActiveOrganization {
+  id: string;
+  name: string | null;
+  slug: string | null;
+}
+
+export interface MembershipSummary {
+  organizationId: string;
+  name: string | null;
+  slug: string | null;
+  orgRole: string;
 }
 
 export interface AuthenticationResponse {
@@ -13,6 +27,10 @@ export interface AuthenticationResponse {
   refreshToken: string;
   expiresIn: number;
   user: AuthenticatedUser;
+  activeOrganization: ActiveOrganization | null;
+  orgRole: string | null;
+  claims: string[];
+  memberships: MembershipSummary[];
 }
 
 export interface LoginPayload {
@@ -43,17 +61,4 @@ export interface AuthenticationState {
   expiresAt: number | null;
 }
 
-export interface SetSessionBody {
-  employee: {
-    id: string;
-    fullName: string;
-    email: string;
-    role: { id: string; name: string };
-    onboardingCompleted: boolean;
-  };
-  tokens: {
-    accessToken: string;
-    refreshToken: string;
-  };
-  permissions: string[];
-}
+export type { SetSessionBody } from "@/lib/session";

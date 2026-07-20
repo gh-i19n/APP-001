@@ -1,5 +1,7 @@
 "use client";
 
+import "@xyflow/react/dist/style.css";
+
 import { Button } from "@eventorch/ui/components/button";
 import {
   Empty,

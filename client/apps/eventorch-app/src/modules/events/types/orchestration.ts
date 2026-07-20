@@ -123,6 +123,7 @@ export interface EventBlueprint {
   readonly organizer: string;
   readonly expectedAttendance: number;
   readonly budget: number;
+  readonly currency: string;
   readonly plannedSpend: number;
   readonly targetServices: number;
   readonly totalServices: number;
@@ -206,6 +207,8 @@ export interface EventMutationPayload {
 
 export interface CreateEventPayload extends EventMutationPayload {
   readonly name: string;
+  /** True when the event is created from a brief (identity derives from it). */
+  readonly createdFromBrief?: boolean;
 }
 
 export interface UpdateEventPayload {

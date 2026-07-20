@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
-import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.shared.email.EventorchEmailTemplateRenderer;
 import org.i19n.eventorch.shared.email.EmailDeliveryPort;
@@ -47,8 +46,7 @@ public class WorkspaceInvitationEmailService {
                     .map(u -> u.getFirstName() + " " + u.getLastName())
                     .orElse(inviterName);
             }
-            String roleName = invitation.getEventRole().replace("_", " ").toLowerCase();
-            roleName = Character.toUpperCase(roleName.charAt(0)) + roleName.substring(1);
+            String roleName = humanRole(invitation.getEventRole());
 
             String subject = inviterName + " invited you to collaborate on \"" + eventName + "\"";
             String html = buildHtml(invitation, eventName, inviterName, roleName, acceptUrl);
@@ -62,6 +60,73 @@ public class WorkspaceInvitationEmailService {
                 acceptUrl
             );
         }
+    }
+
+    /**
+     * Notifies an EXISTING account that they were added straight onto an
+     * event's team (the direct-add path — no registration needed). Distinct
+     * from {@link #sendInviteEmail}: this links to the event, not a sign-up.
+     */
+    void sendAddedToEventEmail(String email, Event event, String eventRole, UUID invitedByUserId) {
+        if (event == null) {
+            return;
+        }
+        String eventName = event.getName() != null ? event.getName() : "an event";
+        String eventUrl = appUrl + "/events/"
+            + (event.getSlug() != null ? event.getSlug() : event.getId());
+        if (!emailDeliveryPort.available()) {
+            log.warn(
+                "Email delivery is not configured. {} was added to \"{}\" — no notification email sent.",
+                email, eventName);
+            return;
+        }
+        try {
+            String inviterName = "Your team";
+            if (invitedByUserId != null) {
+                inviterName = userRepository.findById(invitedByUserId)
+                    .map(u -> u.getFirstName() + " " + u.getLastName())
+                    .orElse(inviterName);
+            }
+            String roleName = humanRole(eventRole);
+            String subject = "You've been added to \"" + eventName + "\"";
+            String html = EventorchEmailTemplateRenderer.render(
+                "Added to an event",
+                email,
+                EventorchEmailTemplateRenderer.paragraphHtml(
+                    EventorchEmailTemplateRenderer.esc(inviterName)
+                        + " added you to the planning workspace for "
+                        + EventorchEmailTemplateRenderer.strong(eventName)
+                        + " as " + EventorchEmailTemplateRenderer.strong(roleName)
+                        + ". Switch to this organization in Eventorch to open it."
+                ),
+                "Open the event",
+                eventUrl,
+                "You are receiving this because you already have an Eventorch account."
+            );
+            emailDeliveryPort.sendHtml(new EmailMessage(email, subject, html));
+        } catch (Exception e) {
+            log.warn("Failed to send added-to-event email to {}: {}", email, e.getMessage());
+        }
+    }
+
+    /**
+     * Invite-facing role names, matching the frontend's invite tiers:
+     * WORKSTREAM_LEAD is presented as "Editor" throughout the invite journey.
+     */
+    private static String humanRole(String eventRole) {
+        if (eventRole == null || eventRole.isBlank()) {
+            return "Collaborator";
+        }
+        return switch (eventRole) {
+            case "LEAD_PLANNER" -> "Lead planner";
+            case "WORKSTREAM_LEAD" -> "Editor";
+            case "SERVICE_OWNER" -> "Service owner";
+            case "COLLABORATOR" -> "Collaborator";
+            default -> {
+                String roleName = eventRole.replace("_", " ").toLowerCase();
+                yield Character.toUpperCase(roleName.charAt(0)) + roleName.substring(1);
+            }
+        };
     }
 
     private String buildHtml(

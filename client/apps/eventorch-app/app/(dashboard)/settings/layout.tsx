@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLogout } from "@/modules/auth/hooks/use-logout";
 import { useSession } from "@/lib/session";
+import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { ReactNode } from "react";
@@ -22,6 +23,11 @@ const NAV = [
   {
     group: "Account",
     items: [
+      {
+        label: "Profile",
+        href: "/settings/profile",
+        icon: "Profile" as const,
+      },
       {
         label: "Notifications",
         href: "/settings/notifications",
@@ -51,6 +57,14 @@ export default function SettingsLayout({
   const { data: session } = useSession();
   const userName = session?.user?.employee?.fullName ?? "Planner";
   const userEmail = session?.user?.employee?.email;
+  const allSettingsNavItems: { label: string; href: string }[] = NAV.reduce(
+    (items: { label: string; href: string }[], section) =>
+      items.concat(section.items),
+    [],
+  );
+  const activeItem = allSettingsNavItems.find(
+    (item) => pathname === item.href,
+  );
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -68,9 +82,13 @@ export default function SettingsLayout({
           <span className="hidden text-lg font-light text-rule sm:inline">
             /
           </span>
-          <span className="hidden text-sm font-medium text-ink sm:inline">
-            Settings
-          </span>
+          <BreadcrumbTrail
+            className="hidden sm:block"
+            items={[
+              { label: "Settings", href: activeItem ? "/settings" : null },
+              ...(activeItem ? [{ label: activeItem.label }] : []),
+            ]}
+          />
         </div>
         <div className="flex items-center gap-3">
           <Link
@@ -85,7 +103,14 @@ export default function SettingsLayout({
             name={userName}
             onLogout={logout}
             showThemeToggle
-            links={[{ label: "Settings", href: "/settings", icon: "Settings" }]}
+            links={[
+              {
+                label: "View profile",
+                href: "/settings/profile",
+                icon: "Profile",
+              },
+              { label: "Settings", href: "/settings", icon: "Settings" },
+            ]}
           />
         </div>
       </header>

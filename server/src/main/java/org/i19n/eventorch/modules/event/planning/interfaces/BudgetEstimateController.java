@@ -1,0 +1,69 @@
+package org.i19n.eventorch.modules.event.planning.interfaces;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.BudgetEstimateService;
+import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetEstimateResponse;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The budget estimate engine lives with all other budget concerns under the
+ * shared budget path. Parses the request, resolves the event, delegates to
+ * {@link BudgetEstimateService}, and maps the result to a response DTO.
+ */
+@RestController
+@RequestMapping("/api/v1/planning/events/{eventId}/budget/estimate")
+@RequiredArgsConstructor
+public class BudgetEstimateController {
+
+    private final BudgetEstimateService budgetEstimateService;
+    private final EventIdResolver eventIdResolver;
+    private final TenantContext tenantContext;
+
+    @GetMapping
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> get(@PathVariable String eventId) {
+        BudgetEstimateResponse response = budgetEstimateService
+            .getEstimate(eventIdResolver.resolve(eventId))
+            .map(BudgetEstimateResponse::from)
+            .orElse(null);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/generate")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> generate(@PathVariable String eventId) {
+        return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
+            budgetEstimateService.generateEstimate(
+                eventIdResolver.resolve(eventId), tenantContext.getUserId()))));
+    }
+
+    @PutMapping
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> update(
+        @PathVariable String eventId,
+        @RequestBody BudgetEstimateDraft draft
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
+            budgetEstimateService.updateDraft(eventIdResolver.resolve(eventId), draft))));
+    }
+
+    @PostMapping("/approve")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> approve(@PathVariable String eventId) {
+        return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
+            budgetEstimateService.approveEstimate(
+                eventIdResolver.resolve(eventId), tenantContext.getUserId()))));
+    }
+}

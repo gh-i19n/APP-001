@@ -5,6 +5,7 @@ import java.util.UUID;
 public record BriefIngestionResponse(
     UUID planId,
     UUID documentId,
+    UUID fileDocumentId,
     int versionNumber,
     String eventName,
     String eventSlug

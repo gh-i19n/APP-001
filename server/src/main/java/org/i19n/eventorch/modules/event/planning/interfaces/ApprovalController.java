@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
+import org.i19n.eventorch.modules.event.planning.application.ConceptApprovalSnapshotService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
@@ -9,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.ApprovalResponse
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +30,7 @@ public class ApprovalController {
 
     private final ApprovalService approvalService;
     private final EventIdResolver eventIdResolver;
+    private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
@@ -36,6 +39,20 @@ public class ApprovalController {
         List<ApprovalResponse> items = approvalService.listByEvent(resolvedId)
             .stream().map(this::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(items));
+    }
+
+    /**
+     * Lets the planner preview exactly what the client will see before
+     * sending an EVENT_PLAN approval request — the same data
+     * {@link ApprovalService#send} authoritatively attaches to the approval.
+     */
+    @GetMapping("/concept-summary")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<ConceptApprovalSnapshotService.ConceptApprovalSnapshot>> conceptSummary(
+        @PathVariable String eventId
+    ) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        return ResponseEntity.ok(ApiResponse.success(conceptApprovalSnapshotService.buildSnapshot(resolvedId)));
     }
 
     @PostMapping
@@ -84,6 +101,28 @@ public class ApprovalController {
         return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.withdraw(approvalId))));
     }
 
+    @PostMapping("/{approvalId}/recipients")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> addRecipient(
+        @PathVariable String eventId,
+        @PathVariable UUID approvalId,
+        @RequestBody AddRecipientRequest request
+    ) {
+        approvalService.addRecipient(approvalId, request.contactId());
+        return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.get(approvalId))));
+    }
+
+    @DeleteMapping("/{approvalId}/recipients/{recipientId}")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<Void>> removeRecipient(
+        @PathVariable String eventId,
+        @PathVariable UUID approvalId,
+        @PathVariable UUID recipientId
+    ) {
+        approvalService.removeRecipient(approvalId, recipientId);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
     // ── Request records ──────────────────────────────────────────────────────
 
     public record CreateApprovalRequest(
@@ -105,16 +144,11 @@ public class ApprovalController {
 
     public record SendApprovalRequest(String snapshotJson) {}
 
+    public record AddRecipientRequest(UUID contactId) {}
+
     // ── Mapper ───────────────────────────────────────────────────────────────
 
     private ApprovalResponse toResponse(Approval a) {
-        return new ApprovalResponse(
-            a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
-            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(), a.getRecipientContactId(),
-            a.getRecipientName(), a.getRecipientEmail(), a.getDueDate(),
-            a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
-            a.getDecision(), a.getDecisionComment(),
-            a.getCreatedAt(), a.getUpdatedAt()
-        );
+        return ApprovalResponse.from(a, approvalService.recipientsOf(a.getId()));
     }
 }

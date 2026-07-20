@@ -16,6 +16,7 @@ import {
 import { useEventTeamMembers } from "../../../hooks/use-planner-event";
 import type { PlanningServiceNode } from "../../../types/corporate-planning";
 import { GenericServiceBriefPanel } from "./generic-service-brief-panel";
+import { ServiceBudgetLinkPanel } from "./service-budget-link-panel";
 import { ServiceCoordinationOverview } from "./service-coordination-overview";
 import { ServiceTaskPanel } from "./service-task-panel";
 import { ServiceVendorDeliveryPanel } from "./service-vendor-delivery-panel";
@@ -133,6 +134,14 @@ export function ServiceWorkspaceShell({
               service={service}
             />
           )}
+
+          {mode === "planner" ? (
+            <ServiceBudgetLinkPanel
+              budgetLineId={service.budgetLineId}
+              eventId={eventId}
+              serviceId={service.id}
+            />
+          ) : null}
 
           <ServiceVendorDeliveryPanel
             eventId={eventId}

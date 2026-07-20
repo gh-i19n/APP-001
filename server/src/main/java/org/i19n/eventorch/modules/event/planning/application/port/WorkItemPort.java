@@ -34,5 +34,16 @@ public interface WorkItemPort {
         String contextType
     );
 
+    List<WorkItem> findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
+        UUID organizationId,
+        UUID eventId
+    );
+
+    List<WorkItem> findByOrganizationIdAndEventIdAndStageOrderByDueDateAscCreatedAtDesc(
+        UUID organizationId,
+        UUID eventId,
+        String stage
+    );
+
     WorkItem saveWorkItem(WorkItem workItem);
 }

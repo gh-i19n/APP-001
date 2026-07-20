@@ -2,9 +2,11 @@ package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.BigIdeaReviewTokenPort;
 import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.invitation.domain.enums.PortalAudience;
@@ -27,6 +29,7 @@ public class ClientPortalService {
     private final EventCollaborationPort eventPort;
     private final CorporateEventPlanPort planPort;
     private final BigIdeaReviewTokenPort reviewTokenPort;
+    private final EventCollaborationService collaborationService;
 
     private static final String BRIEF_UNDERSTANDING = "BRIEF_UNDERSTANDING";
     private static final String BIG_IDEA = "BIG_IDEA";
@@ -44,7 +47,11 @@ public class ClientPortalService {
         String decision,
         String decisionComment,
         String snapshotJson,
-        boolean expired
+        boolean expired,
+        org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType subjectType,
+        String yourDecision,
+        java.time.Instant yourDecidedAt,
+        String yourComment
     ) {}
 
     public record ClientPortalView(
@@ -70,14 +77,20 @@ public class ClientPortalService {
 
     @Transactional
     public ClientPortalView getPortal(String token) {
+        boolean firstActivation = portalAccessService
+            .loadByToken(token, PortalAudience.CLIENT)
+            .getActivatedAt() == null;
         ExternalPortalAccess access = portalAccessService.activate(token, PortalAudience.CLIENT);
+        if (firstActivation) {
+            notifyPortalActivated(access);
+        }
         String eventName = eventPort.findEventById(access.getEventId())
             .map(event -> event.getName())
             .orElse("Event");
         List<ClientPortalApproval> approvals = approvalService
             .listByRecipientContact(access.getClientContactId())
             .stream()
-            .map(this::toPortalApproval)
+            .map(approval -> toPortalApproval(approval, access.getClientContactId()))
             .toList();
         List<ClientPortalReviewTask> reviews = reviewTasksFor(access);
         return new ClientPortalView(
@@ -108,7 +121,32 @@ public class ClientPortalService {
         );
     }
 
-    private ClientPortalApproval toPortalApproval(Approval approval) {
+    private void notifyPortalActivated(ExternalPortalAccess access) {
+        eventPort.findEventById(access.getEventId()).ifPresent(event ->
+            notifyPlannerOfActivation(event, access));
+    }
+
+    private void notifyPlannerOfActivation(Event event, ExternalPortalAccess access) {
+        UUID plannerId = event.getLeadPlannerId() != null
+            ? event.getLeadPlannerId()
+            : event.getCreatedBy();
+        collaborationService.notifyUser(
+            event,
+            plannerId,
+            null,
+            "CLIENT_PORTAL_ACTIVATED",
+            "Client portal opened",
+            (access.getDisplayName() != null ? access.getDisplayName() : "A client")
+                + " opened the client portal.",
+            "CLIENT_PORTAL_ACCESS",
+            access.getId()
+        );
+    }
+
+    private ClientPortalApproval toPortalApproval(Approval approval, UUID contactId) {
+        var yours = approvalService.recipientsOf(approval.getId()).stream()
+            .filter(r -> r.getContactId().equals(contactId))
+            .findFirst();
         return new ClientPortalApproval(
             approval.getId(),
             approval.getTitle(),
@@ -122,7 +160,11 @@ public class ClientPortalService {
             approval.getDecision(),
             approval.getDecisionComment(),
             approval.getSnapshotJson(),
-            approval.isExpired()
+            approval.isExpired(),
+            approval.getSubjectType(),
+            yours.map(r -> r.getDecision()).orElse(null),
+            yours.map(r -> r.getDecidedAt()).orElse(null),
+            yours.map(r -> r.getDecisionComment()).orElse(null)
         );
     }
 

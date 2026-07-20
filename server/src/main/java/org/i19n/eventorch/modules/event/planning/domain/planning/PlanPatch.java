@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "plan_patch", schema = "eventorch")
+@Table(name = "plan_patch")
 @Getter
 @Setter
 @NoArgsConstructor

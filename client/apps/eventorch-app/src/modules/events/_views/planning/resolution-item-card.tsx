@@ -43,6 +43,27 @@ const SEVERITY_DOT: Record<OpenItem["severity"], string> = {
   CRITICAL: "bg-risk",
 };
 
+function isPriorityItem(item: OpenItem): boolean {
+  return item.severity === "HIGH" || item.severity === "CRITICAL";
+}
+
+/** Plain-language stand-in for "REQUIRED" — planners, not engineers, read this. */
+function NeedsThisFirstTag() {
+  return (
+    <span className="text-xs font-semibold uppercase tracking-wider text-warn">
+      Needs this first
+    </span>
+  );
+}
+
+function StatusPill({ children }: { readonly children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-2 py-0.5 text-xs font-medium text-ink-4">
+      {children}
+    </span>
+  );
+}
+
 const SEVERITY_HOVER: Record<OpenItem["severity"], string> = {
   LOW: "hover:border-ink-5/30 hover:bg-paper-2",
   MEDIUM: "hover:border-warn/40 hover:bg-warn-tint/20",
@@ -129,6 +150,8 @@ function OpenItemActions({
   escalated,
   canAssign,
   canEscalate,
+  canResolveDecision,
+  fieldDecision,
   resolved,
   disabled,
   canConvert,
@@ -148,11 +171,14 @@ function OpenItemActions({
   onConvertToConstraint,
   onConvertToRisk,
   onCheckBlastRadius,
+  onResolveDecision,
 }: {
   readonly assigned: boolean;
   readonly escalated: boolean;
   readonly canAssign: boolean;
   readonly canEscalate: boolean;
+  readonly canResolveDecision: boolean;
+  readonly fieldDecision: boolean;
   readonly resolved: boolean;
   readonly disabled: boolean;
   readonly canConvert: boolean;
@@ -176,6 +202,7 @@ function OpenItemActions({
   readonly onConvertToConstraint: () => void;
   readonly onConvertToRisk: () => void;
   readonly onCheckBlastRadius: () => void;
+  readonly onResolveDecision: () => void;
 }) {
   const alreadyConverted = Boolean(
     convertedServiceName ??
@@ -192,13 +219,29 @@ function OpenItemActions({
           : null;
 
   return (
-    <div onClick={(event) => event.stopPropagation()}>
+    <div
+      className="flex shrink-0 items-center gap-1.5"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {canResolveDecision ? (
+        <Button
+          className="h-7 px-2.5 text-xs"
+          disabled={disabled}
+          onClick={onResolveDecision}
+          size="sm"
+          type="button"
+          variant="primary"
+        >
+          {fieldDecision ? "Resolve decision" : "Resolve"}
+        </Button>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label="Open item actions"
-            className="grid size-7 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
+            aria-label="More actions"
+            title="Assign internally, set a due date, or escalate to client"
+            className="grid size-7 shrink-0 place-items-center rounded-md border border-rule text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
           >
             <Icon name="MoreHorizontal" size={15} />
           </button>
@@ -242,7 +285,7 @@ function OpenItemActions({
               <Icon name="Check" size={14} />
               {convertedLabel}
             </DropdownMenuItem>
-          ) : (
+          ) : resolved ? (
             <>
               <DropdownMenuItem
                 disabled={!canConvert || disabled}
@@ -251,9 +294,6 @@ function OpenItemActions({
               >
                 <Icon name="Plus" size={14} />
                 Convert to service requirement
-                {!resolved ? (
-                  <span className="ml-auto text-ink-5">Resolve first</span>
-                ) : null}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!canConvertToConstraint || disabled}
@@ -262,31 +302,26 @@ function OpenItemActions({
               >
                 <Icon name="AlertTriangle" size={14} />
                 Convert to constraint
-                {!resolved ? (
-                  <span className="ml-auto text-ink-5">Resolve first</span>
-                ) : null}
               </DropdownMenuItem>
-              {resolved ? (
-                <DropdownMenuItem
-                  disabled={!canConvertToRisk || disabled}
-                  className="cursor-pointer text-xs"
-                  onSelect={onConvertToRisk}
-                >
-                  <Icon name="Flame" size={14} />
-                  Convert to risk
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  disabled={!canCheckBlastRadius || disabled}
-                  className="cursor-pointer text-xs"
-                  onSelect={onCheckBlastRadius}
-                >
-                  <Icon name="Flame" size={14} />
-                  Check blast radius
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem
+                disabled={!canConvertToRisk || disabled}
+                className="cursor-pointer text-xs"
+                onSelect={onConvertToRisk}
+              >
+                <Icon name="Flame" size={14} />
+                Convert to risk
+              </DropdownMenuItem>
             </>
-          )}
+          ) : canCheckBlastRadius ? (
+            <DropdownMenuItem
+              disabled={disabled}
+              className="cursor-pointer text-xs"
+              onSelect={onCheckBlastRadius}
+            >
+              <Icon name="Flame" size={14} />
+              Check blast radius
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -296,7 +331,10 @@ function OpenItemActions({
 export function ResolutionItemCard({
   item,
   saving,
+  currency,
   clientContacts,
+  briefConfirmed = false,
+  briefEdited = false,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -311,7 +349,10 @@ export function ResolutionItemCard({
 }: {
   readonly item: OpenItem;
   readonly saving: boolean;
+  readonly currency?: ResolutionEngineProps["currency"];
   readonly clientContacts?: ReadonlyArray<ClientContact>;
+  readonly briefConfirmed?: boolean;
+  readonly briefEdited?: boolean;
   readonly onResolveIssue: ResolutionEngineProps["onResolveIssue"];
   readonly onAddService: ResolutionEngineProps["onAddService"];
   readonly onEscalateIssue?: ResolutionEngineProps["onEscalateIssue"];
@@ -330,7 +371,7 @@ export function ResolutionItemCard({
 }) {
   const resolved = isResolvedItem(item);
   const [mode, setMode] = useState<
-    "idle" | "resolve" | "assign" | "escalate" | "due-date"
+    "idle" | "resolve" | "decision" | "assign" | "escalate" | "due-date"
   >("idle");
   const [localEscalated, setLocalEscalated] = useState(false);
   const isEscalated = item.status === "ESCALATED" || localEscalated;
@@ -383,7 +424,7 @@ export function ResolutionItemCard({
       <OpenItemActions
         assigned={Boolean(item.assignedTo)}
         escalated={isEscalated}
-        canAssign={Boolean(onAssignIssue)}
+        canAssign={Boolean(onAssignIssue) && !resolved}
         canEscalate={Boolean(onEscalateIssue) && !resolved}
         resolved={resolved}
         disabled={saving || escSaving || !actionableAnswer}
@@ -405,17 +446,28 @@ export function ResolutionItemCard({
           !alreadyConverted &&
           Boolean(onConvertToRisk)
         }
-        canCheckBlastRadius={!resolved && Boolean(onCheckBlastRadius)}
+        canCheckBlastRadius={
+          !resolved &&
+          Boolean(onCheckBlastRadius) &&
+          (item.severity === "HIGH" || item.severity === "CRITICAL")
+        }
+        canResolveDecision={!resolved}
+        fieldDecision={Boolean(item.fieldDecision)}
         convertedServiceName={item.convertedServiceName}
         convertedTargetType={item.convertedTargetType}
         convertedConstraintServiceName={item.convertedConstraintServiceName}
         convertedRiskDescription={item.convertedRiskDescription}
         hasDueDate={Boolean(item.dueDate)}
-        canSetDueDate={item.kind === "issue" && Boolean(onSetDueDate)}
+        canSetDueDate={
+          item.kind === "issue" && Boolean(onSetDueDate) && !resolved
+        }
         onAssign={() => setMode("assign")}
         onEscalate={() => setMode("escalate")}
         onSetDueDate={() => setMode("due-date")}
         onConvert={() => onConvertToService?.(item)}
+        onResolveDecision={() =>
+          setMode(item.fieldDecision ? "decision" : "resolve")
+        }
         onConvertToConstraint={() => onConvertToConstraint?.(item)}
         onConvertToRisk={() => onConvertToRisk?.(item)}
         onCheckBlastRadius={() => onCheckBlastRadius?.(item)}
@@ -466,10 +518,14 @@ export function ResolutionItemCard({
   }
 
   if (resolved) {
-    const resolvedAnswer = formatResolutionAnswerValue(resolvedValue, field);
+    const resolvedAnswer = formatResolutionAnswerValue(
+      resolvedValue,
+      field,
+      currency,
+    );
     return (
       <li className="flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5">
-        <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-ok" />
+        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-ok" />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-ink-4 leading-snug line-through decoration-ink-5">
             {item.label}
@@ -511,14 +567,15 @@ export function ResolutionItemCard({
     return (
       <li className="rounded-md border border-warn/20 bg-eo-card p-2.5">
         <div className="flex items-start gap-2.5">
-          <span className="mt-1 size-1.5 flex-shrink-0 rounded-full bg-warn" />
+          <span className="mt-1 size-1.5 shrink-0 rounded-full bg-warn" />
           <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
+              <StatusPill>Awaiting client response</StatusPill>
+            </div>
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
-            <span className="mt-0.5 block text-xs text-warn">
-              Awaiting client response
-            </span>
           </div>
           {actions}
         </div>
@@ -532,7 +589,7 @@ export function ResolutionItemCard({
         className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}
       >
         <span
-          className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
         />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-ink leading-snug">
@@ -543,7 +600,7 @@ export function ResolutionItemCard({
           type="button"
           disabled={saving}
           onClick={() => onAddService({ workstreamId: item.workstreamId! })}
-          className="mt-0.5 flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
+          className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
         >
           <Icon name="Plus" size={10} />
           Add
@@ -562,6 +619,11 @@ export function ResolutionItemCard({
             className={`shrink-0 w-1.5 h-1.5 mt-1.25 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
@@ -581,7 +643,7 @@ export function ResolutionItemCard({
             <Select
               value={selectedContactEmail}
               onValueChange={setSelectedContactEmail}
-              disabled={escSaving}
+              disabled={escSaving || (briefConfirmed && !briefEdited)}
             >
               <SelectTrigger className="h-7 w-full border-rule bg-paper text-xs shadow-none">
                 <SelectValue placeholder="Select client contact" />
@@ -634,6 +696,104 @@ export function ResolutionItemCard({
     );
   }
 
+  if (mode === "decision" && item.kind === "issue") {
+    const decide = async (value: string) => {
+      const answer = { [field.key]: value };
+      await onResolveIssue({ issueId: item.id, answer });
+      onResolved(item, answer, new Date().toISOString());
+      setMode("idle");
+    };
+    return (
+      <li
+        className={`bg-eo-card border rounded-md p-2.5 flex flex-col gap-2.5 ${SEVERITY_ACTIVE[item.severity]}`}
+      >
+        <div className="flex items-start gap-2.5">
+          <span
+            className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+          />
+          <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
+            <div className="text-xs font-medium text-ink leading-snug">
+              {item.label}
+            </div>
+          </div>
+          {actions}
+        </div>
+        <div className="grid gap-2 pl-4.5 sm:grid-cols-2">
+          <div className="rounded-md border border-rule bg-paper p-2.5">
+            <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
+              Uploaded brief
+            </p>
+            <p className="m-0 mt-1 wrap-break-word text-xs font-medium text-ink">
+              {formatResolutionAnswerValue(item.proposedValue, field, currency) ??
+                "—"}
+            </p>
+            <Button
+              className="mt-2 h-6 px-2.5 text-xs"
+              disabled={saving || !item.proposedValue}
+              onClick={() => item.proposedValue && decide(item.proposedValue)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Use brief value
+            </Button>
+          </div>
+          <div className="rounded-md border border-rule bg-paper p-2.5">
+            <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
+              Current Understanding of the Brief
+            </p>
+            <p className="m-0 mt-1 wrap-break-word text-xs font-medium text-ink">
+              {formatResolutionAnswerValue(
+                item.fieldCurrentValue,
+                field,
+                currency,
+              ) ?? "—"}
+            </p>
+            <Button
+              className="mt-2 h-6 px-2.5 text-xs"
+              disabled={saving || item.fieldCurrentValue == null}
+              onClick={() =>
+                item.fieldCurrentValue != null && decide(item.fieldCurrentValue)
+              }
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Keep understanding value
+            </Button>
+          </div>
+        </div>
+        <div className="flex gap-1.5 pl-4.5">
+          <Button
+            className="h-6 px-2 text-xs"
+            disabled={saving}
+            onClick={() => setMode("resolve")}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Enter another value…
+          </Button>
+          <Button
+            className="h-6 px-2 text-xs"
+            disabled={saving}
+            onClick={() => setMode("idle")}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Cancel
+          </Button>
+        </div>
+      </li>
+    );
+  }
+
   if (mode === "resolve") {
     return (
       <li
@@ -641,9 +801,14 @@ export function ResolutionItemCard({
       >
         <div className="flex items-start gap-2.5">
           <span
-            className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+            className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
@@ -701,6 +866,11 @@ export function ResolutionItemCard({
             className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium leading-snug text-ink">
               {item.label}
             </div>
@@ -727,6 +897,11 @@ export function ResolutionItemCard({
             className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium leading-snug text-ink">
               {item.label}
             </div>
@@ -777,13 +952,16 @@ export function ResolutionItemCard({
 
   return (
     <li
-      className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors cursor-pointer ${SEVERITY_HOVER[item.severity]}`}
-      onClick={() => setMode("resolve")}
+      className={`group flex items-start gap-2.5 bg-eo-card border border-rule rounded-md p-2.5 transition-colors ${SEVERITY_HOVER[item.severity]}`}
     >
       <span
-        className={`mt-1 size-1.5 flex-shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
+        className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
       />
       <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
+          <StatusPill>{item.assignedTo ? "Assigned" : "Unassigned"}</StatusPill>
+        </div>
         <div className="text-xs font-medium text-ink leading-snug">
           {item.label}
         </div>

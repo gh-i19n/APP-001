@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record EventResponse(
@@ -41,9 +42,17 @@ public record EventResponse(
     UUID createdBy,
     Instant createdAt,
     Instant updatedAt,
-    UUID organizationId
+    UUID organizationId,
+    /** The caller's event role (null for org admins with no team row). */
+    String myEventRole,
+    /** The caller's effective event permissions, for UI gating. */
+    List<String> myPermissions
 ) {
     public static EventResponse from(Event event) {
+        return from(event, null, List.of());
+    }
+
+    public static EventResponse from(Event event, String myEventRole, List<String> myPermissions) {
         return new EventResponse(
             event.getId(),
             event.getSlug(),
@@ -75,7 +84,9 @@ public record EventResponse(
             event.getCreatedBy(),
             event.getCreatedAt(),
             event.getUpdatedAt(),
-            event.getOrganizationId()
+            event.getOrganizationId(),
+            myEventRole,
+            myPermissions != null ? myPermissions : List.of()
         );
     }
 }

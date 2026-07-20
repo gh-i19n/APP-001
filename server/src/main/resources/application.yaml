@@ -52,6 +52,10 @@ eventorch:
       base-url: ${RESEND_BASE_URL:https://api.resend.com}
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL:PT72H}
+  storage:
+    provider: ${EVENTORCH_STORAGE_PROVIDER:local-disk}
+    local:
+      base-dir: ${EVENTORCH_STORAGE_DIR:./data/uploads}
   plan-agent:
     ai:
       provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER:deepseek}

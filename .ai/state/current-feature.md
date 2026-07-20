@@ -1,5 +1,1076 @@
 # Current Feature Context
 
+## 2026-07-19 — Closing the three Concept-journey gaps (internal review, reopen reason/impact, multi-party sign-off)
+Followed the published industry-standard-vs-Eventorch Concept journey
+comparison: three items rated below "meets" — no internal reviewer before a
+concept reaches the client, reopen capturing no reason/impact, and single-
+recipient-only client sign-off. All three closed this session, plan-mode
+approved first (`/home/i19n/.claude/plans/i-belive-the-concept-greedy-honey.md`).
+Migrations V107, V108 (head was V106).
+
+**1. Internal review gate** — new `concept_internal_reviews` table (V107),
+`ConceptReviewStatus{PENDING,APPROVED,CHANGES_REQUESTED,WITHDRAWN,SUPERSEDED}`,
+`ConceptInternalReview` entity, `ConceptInternalReviewService` (request/decide/
+isApproved/supersedeOnReopen — reviewer must be a distinct `EventTeamMember`,
+no self-review; one active PENDING request per event). Wired as a second gate
+in `ApprovalService.send()` alongside the existing budget-estimate check, for
+EVENT_PLAN only. New `ConceptReviewController`
+(`/api/v1/planning/events/{eventId}/concept-review`); `EventPermissions.
+canDecideConceptReview` (assigned reviewer, or EDIT_PLAN as admin fallback).
+Known simplification: an approved review isn't invalidated by every UOB edit,
+only by an explicit reopen (see below) — stated as an accepted trade-off
+rather than adding a cross-module staleness port for marginal benefit.
+Frontend: `concept-review.service.ts` + `use-concept-review.ts`;
+`client-approval-gate.tsx` gained a review block (reviewer picker, pending/
+approved/changes-requested states, inline Approve/Request-changes when the
+viewer is the assigned reviewer) — `reviewGateSatisfied` now joins
+`budgetGateSatisfied` in disabling "Request client approval".
+
+**2. Reopen: required reason + impact summary** — no migration needed, reuses
+the existing activity `detailsJson` audit trail. `ConceptAmendmentService.
+reopenForAmendment` now takes a required `reason`; also calls
+`conceptInternalReviewService.supersedeOnReopen` (forces a fresh review before
+re-send) and records `{reason, servicesInSourcingOrLater,
+servicesCommittedOrBeyond, committedTotal, workstreamsInProgress}` via Jackson
+3 `JsonMapper` into the `CONCEPT_REOPENED` activity. New `EventImpactService.
+reopenImpactSummary(eventId)` — a current-state read (not a field-diff, so
+`PlanImpactAnalyzer` doesn't apply here) built from the existing package-
+private `loadContext` plus `FinancialControlService.getSnapshot(...).
+committedTotal()` (delegates the money math to the canonical subsystem per
+CLAUDE.md). New `GET /events/{eventId}/concept/reopen-impact` (READ). Frontend:
+new `ReopenConceptDialog` (fetches the impact, shows a warning banner when
+Coordination has already progressed, requires a non-blank reason textarea)
+replaces the old one-click reopen button in `understanding-view.tsx`;
+`useReopenConceptMutation` payload is now `{eventId, reason}`.
+
+**3. Multi-party client sign-off** — new `approval_recipients` table (V108,
+backfilled one row per existing approval from its current primary-recipient
+columns so single-recipient approvals are byte-identical afterward).
+`Approval.recipientContactId/name/email` still mean "the primary recipient" —
+unchanged create/DRAFT flow. `ApprovalService.addRecipient`/`removeRecipient`
+(DRAFT only); `send()` seeds the primary's recipient row then loops every
+recipient for portal access + email. `recordDecisionForRecipient` now looks up
+the specific `ApprovalRecipient` row: REJECTED/CHANGES_REQUESTED settles the
+whole `Approval` immediately (fail-fast); APPROVED only settles the whole
+request once **every** recipient has approved (partial approvals fire a
+lighter "partial approval recorded" planner notification, no
+`ApprovalDecidedEvent` until fully settled). `ApprovalRepository.
+findAllWhereContactIsRecipient` fixes `ClientPortalService.listByRecipientContact`
+so a co-recipient (not just the primary) sees the approval in their own
+portal; `ClientPortalApproval` gained `yourDecision/yourDecidedAt/yourComment`.
+`ApprovalResponse` gained an additive `recipients: RecipientDto[]`. Generic on
+`Approval.subjectType`, so BUDGET etc. get multi-party for free, though only
+the Concept gate's UI was changed. Frontend: new `ContactMultiSelect`
+(Popover+Command+Checkbox composition, no existing multi-select primitive in
+`@eventorch/ui`) replaces the single `Select` in `client-approval-gate.tsx`
+when more than one client contact exists; per-recipient decision chips render
+on the approval card once sent.
+
+Tests: new `ConceptInternalReviewServiceTest`, new `EventImpactServiceTest`
+(`reopenImpactSummary` lifecycle-bucket counting), `ApprovalServiceTest`
+additions (partial vs. full multi-recipient settlement, fail-fast reject,
+already-decided guard), `ConceptAmendmentServiceTest` additions (reason
+required, review superseded on reopen). Full backend suite green
+(`./gradlew test`, JDK 21 at `/opt/jdk-21.0.11+10` — the `~/.jdks/temurin-25.0.3`
+path referenced by the verify skill doesn't exist in this environment).
+Frontend `tsc --noEmit` + eslint clean across all changed files.
+
+**Deliberately not done** (flagged, not asked for): no peer-review-style
+"someone other than the requester must decide" enforcement beyond self-review
+being blocked (org admins can still decide via EDIT_PLAN fallback); no
+concurrent-approval deadline/reminder emails for multi-party sign-off; no UI
+change to `approvals-view.tsx` or `budget-approval-panel.tsx` (they still show
+only the primary recipient's name — accurate, just not multi-recipient-aware,
+out of scope per the plan).
+
+## 2026-07-19 — Concept baseline lock at client approval + governed reopen
+Governance feature (analysis-then-build): once the client approves the concept
+it becomes a controlled baseline — no silent in-place edits — but reopenable
+via an explicit, audited change-control action. Mirrors the budget's
+reopen→amend→re-approve→re-lock, applied to the concept.
+
+Model: `events.concept_locked_at TIMESTAMPTZ` (V106, with a backfill setting it
+for events that already have an APPROVED EVENT_PLAN approval so existing data
+isn't treated as un-approved). `Event.isConceptLocked()` = the CURRENT concept
+is client-approved and not reopened — this is now the single predicate the
+gates read.
+
+Backend:
+- `ConceptLockOnApprovalListener` (@TransactionalEventListener + REQUIRES_NEW on
+  `ApprovalDecidedEvent`, pattern = BudgetLockOnApprovalListener): EVENT_PLAN +
+  APPROVED → `ConceptAmendmentService.lockOnApproval` (idempotent, activity
+  `CONCEPT_LOCKED`).
+- `ConceptAmendmentService.reopenForAmendment(eventIdOrSlug)`: requires locked,
+  clears `conceptLockedAt`, activity `CONCEPT_REOPENED`. Endpoint
+  `POST /api/v1/events/{eventId}/concept/reopen` (`APPROVE_PLAN`) in
+  EventController.
+- Edit guard: `ApplyBriefUnderstandingEditService.patchDraftSection` throws
+  when `event.isConceptLocked()` — "Reopen it for amendment to make changes."
+- Unified the "concept currently approved" semantics on `isConceptLocked()`
+  (so reopen un-gates everything, and re-approval re-locks): the estimate→
+  budget import gate (`BudgetEstimateBridgeService`), Concept stage completion
+  (`CompleteStageService` — removed its ApprovalService dep), and the
+  `EVENT_PLAN_APPROVED` readiness check (`PlanReadinessEvaluator`, with a new
+  "reopened for amendment — re-request approval" message).
+- `conceptLocked` exposed on `PlanOverview` snapshot.
+- Tests: new `ConceptAmendmentServiceTest`; updated CompleteStageServiceTest,
+  PlanReadinessEvaluatorTest, ApprovePlanGateTest, BudgetEstimateBridgeService
+  Test (all lock the concept for the "ready/approved" scenarios). Full suite
+  green.
+
+Frontend:
+- `PlanningSnapshotOverview.conceptLocked`; `EventsService.reopenConcept`;
+  `useReopenConceptMutation` (invalidates snapshot + stage-readiness +
+  approvals).
+- `understanding-view.tsx`: lock banner ("Concept approved & locked … Reopen
+  for amendment") with a reopen button when `overview.conceptLocked`.
+- `BriefUnderstandingDocument` gains `locked` prop → `readOnly = publicReview
+  || locked` disables section editors, chapter confirm, contradiction-dismiss
+  and assumption-acknowledge (same read-only treatment as the client portal).
+tsc + eslint clean; dashboard vitest green.
+
+Follow-up fix (same day): after reopen, the ClientApprovalGate still hid the
+"Request client approval" CTA because `canRequest` was derived only from the
+latest approval record's status (still APPROVED post-reopen). Fixed: the gate
+now reads `overview.conceptLocked` (fetches the snapshot for EVENT_PLAN gates)
+— `reopenedAfterApproval = conceptGate && latest.status === APPROVED &&
+!conceptLocked` re-enables the CTA, shows a "Reopened for amendment" warning
+badge + explanatory line instead of the stale "Approved", and defaults
+conceptLocked to true while the snapshot loads to avoid flashing the CTA on a
+genuinely-locked concept. Sending a new request → latest becomes SENT →
+normal awaiting/withdraw flow; client re-approval re-locks via the listener.
+
+FOLLOW-UP (not built): the reopen records an audit activity but does not yet
+run a Coordination impact assessment (EventImpactService / blast-radius exists
+and is the natural tool). Also: `isGraphLocked()` (coordination-active) still
+independently blocks structural edits; the concept lock is the new,
+earlier-triggered governance layer. Contradiction-dismiss / assumption-
+acknowledge endpoints are UI-gated when locked but not yet backend-gated (only
+patchDraftSection is) — tighten if needed.
+
+## 2026-07-19 — Contingency estimate line still imported as a spendable line
+The V105 contingency-merge (estimate "Contingency" line → dedicated
+`contingencyAmount` field, not a spendable BudgetLine) matched the label
+*exactly* (`normalize(label).equals("contingency")`). But the AI names it
+"Contingency reserve" (leading word + descriptor: also "Contingency (10%)",
+"Contingency at 10% of direct costs"), so it fell through and imported as an
+ordinary line under Risk & Compliance while the Contingency summary field
+stayed "—". Fixed: new `isContingencyLabel(label)` helper matches on the
+normalized label's leading word (`startsWith("contingency")`) — a real cost
+line is virtually never named starting with "contingency". New test
+`aContingencyReserveLineIsRecognisedByItsLeadingWordNotAnExactMatch`; bridge
+suite green.
+NOTE for the existing Access Bank event: its "Contingency reserve" line was
+imported BEFORE this fix, so it's already a plain BudgetLine (NGN 30,800,000)
+and the field is empty. Re-import won't fix it (dedup skips the existing line,
+and would double-count if it now also merged) — the planner must delete that
+stray line first, then re-import (or set contingency manually). Fresh imports
+are correct.
+
+## 2026-07-19 — Gate estimate→budget import on client concept approval
+Product correctness: the "Import as budget lines" action on the Budget page
+was reachable whenever the planner had *accepted* the estimate
+(`hasApprovedVersion`), regardless of whether the client had approved (or had
+outright REJECTED) the concept. Importing a rejected concept's estimate into
+the operational budget is wrong — building the budget from the estimate is a
+Coordination act that must wait for the Concept gate (client concept approval)
+to pass. Fixed at both layers:
+- **Backend (real gate):** `BudgetEstimateBridgeService.seedLinesFromApprovedEstimate`
+  now requires an `EVENT_PLAN` approval with status APPROVED
+  (`approvalRepository.existsByEventIdAndSubjectTypeAndStatus(..., EVENT_PLAN,
+  APPROVED)`) — else throws "The client must approve the event concept before
+  its estimate can be imported…". Placed after the accepted-estimate check so
+  "accept the estimate" still takes precedence when nothing exists yet. New
+  test `rejectsImportUntilTheClientHasApprovedTheConcept`; existing bridge
+  success tests now stub concept-approved=true in setUp.
+- **Frontend (UX + reflects rejection):** `budget-estimate-reference.tsx` now
+  reads `useConceptApprovalStatus`; import button shows only when
+  `hasApprovedVersion && concept.approved && !readOnly`. Otherwise an inline
+  status replaces the button, keyed on the latest concept approval status:
+  REJECTED / CHANGES_REQUESTED → danger-toned "Concept rejected — import
+  unlocks after re-approval" (AlertTriangle); SENT → "Awaiting the client's
+  concept decision"; none → "Import unlocks after the client approves the
+  concept" (Clock). "View in Concept" link always present so the planner can
+  act. This is what surfaces the rejection on the Budget page.
+Backend Budget+Approval suites green; frontend tsc + eslint clean.
+
+## 2026-07-19 — Labeling fix: "Budget estimate approved" reads like a client approval
+Reported as a "very wrong outcome": client REJECTED the concept, yet the
+"Budget estimate approved" checklist item was ticked green. NOT a data bug —
+verified the two checkboxes read genuinely independent sources:
+- "Client approval granted" ← latest EVENT_PLAN `Approval.status == APPROVED`
+  (correctly false → unticked after the rejection).
+- "Budget estimate approved" ← `budgetEstimateService.hasApprovedEstimateForPlan`
+  = the PLANNER's internal acceptance of the AI estimate
+  (`BudgetEstimateStatus.APPROVED`), the prerequisite that lets the concept be
+  sent at all. Genuinely still true after a client rejection (planner accepted
+  it; client rejected the whole concept — two different approvals).
+Root problem = wording: the estimate panel already uses the planner's verb
+("Accept estimate" / "Accepted · vN" / "Accept it to include it…"), but the
+readiness checklist + a couple prerequisite messages said "approved", which
+collides with the CLIENT's "approval" and misreads as a client decision.
+Fix = reserve "approve/approved" for the client's concept decision; the
+planner "accepts" the estimate everywhere:
+- `PlanReadinessEvaluator` BUDGET_ESTIMATE_APPROVED item: title
+  "Budget estimate approved" → "Budget estimate accepted"; both detail strings
+  reworded to "accept". Machine code `BUDGET_ESTIMATE_APPROVED` left unchanged
+  (clients reference it).
+- `client-approval-gate.tsx` satisfied note "Budget estimate approved." →
+  "Budget estimate accepted." (unsatisfied branch already said "Accept …").
+- Error messages in `ApprovalService.send` and `BudgetEstimateBridgeService`
+  "Approve the budget estimate…" → "Accept the budget estimate…" (+ the one
+  `BudgetEstimateBridgeServiceTest` assertion updated).
+Internal identifiers (`useApproveBudgetEstimate`, `onApprove`, `isApproved`,
+enum `APPROVED`) intentionally unchanged — not user-facing. Backend compile +
+affected tests green; frontend tsc + eslint clean.
+
+## 2026-07-18 — Bug fix: stage-gate checklist stale until refresh after client approval
+Root cause: the client's approval decision (on the external portal) publishes
+`RealtimeSignal.review(eventId)` (`ApprovalService.recordDecisionForRecipient`),
+which the frontend SSE handler (`use-event-stream.ts`, `topic === "review"`)
+already handled by invalidating brief-understanding/big-idea/approvals/
+dashboard-snapshot/planning-issues caches — but the stage-gate checklist
+("Client approval granted" checkbox on `StageGateView`) reads a completely
+separate query, `useStageReadiness` → `queryKeyRegistry.events.stageReadiness`
+(`["events", eventId, "stage-readiness", stage]`), which was never in that
+invalidation list. So the approval itself landed instantly but the checkbox
+stayed stale until a manual page refresh re-fetched everything from scratch.
+Fixed: added `invalidate(["events", eventId, "stage-readiness"])` to both the
+`review` branch and the generic event-wide fallback branch in
+`use-event-stream.ts` (TanStack's default prefix match covers every stage for
+the event in one call). Confirmed `eventId` is consistently the same raw URL
+param on both sides (`DesignShell`'s `useEventorchDesignData()` and
+`ConceptApprovalView`/`StageGateView` both read `useParams().eventId` on the
+same page render — no UUID-vs-slug cross-surface mismatch risk here, unlike
+the budget page). `tsc --noEmit` + eslint clean.
+
+## 2026-07-18 — Bug fix: "Send request" silently does nothing (governance / concept approval)
+Root cause: two components read the requesting user's id from
+`useAuthStore()` (`modules/auth/stores/auth-store.ts`), a plain in-memory
+Zustand store `setUser` is only called from the login/register mutation
+success handlers (`use-auth-service.ts`) — it is **never rehydrated on page
+load or refresh**. So on any normal already-authenticated visit (the common
+case — not the split-second right after typing a password), `user` is `null`
+here even though the visitor is fully authenticated (their real session lives
+in the `__evt_meta`/token cookie, read via `useSession()` from `@/lib/session`,
+already used correctly elsewhere e.g. `service-workspace-shell.tsx`). Both
+call sites guarded the missing user with a silent `if (!user?.id) return;` —
+no error, no console output, button just does nothing. This is exactly the
+"Send request" symptom (governance request dialog) and affects "Send for
+approval" on the Concept Approval gate identically (same bug, not yet
+reported but confirmed present).
+Fixed: both files now use `useSession()` (`data.user.id`) instead of
+`useAuthStore()`.
+- `client-contact-row.tsx` (governance request dialog → `createApproval`/
+  `sendApproval`)
+- `client-approval-gate.tsx` (concept/budget approval send flow)
+`tsc --noEmit` + eslint clean on both. `useAuthStore` itself is untouched
+(still legitimately populated/cleared by login/register/logout) — only these
+two read sites were wrong to depend on it for "am I authenticated right now."
+
+## 2026-07-18 — Open Questions name-conflict card shows identical values (ROOT CAUSE)
+The actual cause of "Uploaded brief" and "Current Understanding" showing the
+same value on a brief-drift **event-name** decision card (the earlier
+truncation + auto-resolve fixes below were real but addressed different
+symptoms). The card's "current" value = `conflictCurrentValue(overview,
+fieldPath)` reads the live dashboard `overview`. EVERY overview field that a
+decision card can conflict on is sourced from the preserved downstream
+`event` (startDate, corporateClient, planningBudget, description, …) — EXCEPT
+`overview.eventName`, which uniquely came from `plan.getEventName()`
+(`PlanningDashboardSnapshotService` line ~124). Brief ingestion overwrites
+`plan.eventName` to the newest brief value on every upload
+(`BriefIngestionService` ~L162-167), while `event.getName()` is deliberately
+held at the prior value on re-ingest (RECONCILE raises the conflict instead of
+overwriting). So for a name conflict the "current" column showed the
+un-adopted new brief value = the uploaded-brief value → both sides identical,
+and neither button could change anything. Description/corporateClient
+conflicts compared fine precisely because they were already event-sourced.
+Fix (one line + comment): `overview.eventName` now sources
+`event != null ? event.getName() : plan.getEventName()` — every overview
+conflict field is now uniformly event-sourced, matching the question text's
+`existing` value (also event-sourced) and the concept-approval snapshot (which
+already used `event.getName()`). No migration; fixes existing rows too. Full
+backend suite green. Header/title surfaces that read `overview.eventName` now
+show the in-effect event name during a pending name conflict (correct — the
+new name isn't adopted until the planner resolves the conflict).
+
+## 2026-07-18 — Open Questions decision-card bugs (brief-drift conflicts)
+User-reported, reproduced from a real case (NVIDIA event, "2027" vs "2028"
+event-name conflict + a long `description` conflict):
+
+1. **"value too long" in terminal / resolution silently rolls back.**
+   `EventCollaborationService.synchronizePlanningIssue()` wrote
+   `workItem.setTitle(issue.getQuestion())` into `WorkItem.title`
+   (`@Column(length = 500)`), but `PlanningIssue.question` is `TEXT`
+   (unlimited). A conflict over a long free-text field (e.g. `description`)
+   embeds the full value **twice** in the auto-generated sentence
+   ("brief says X, but current UOB says Y") — easily >500 chars — so the
+   `workItemPort.saveWorkItem()` insert threw a Postgres length violation
+   *inside* `PlanningIssueResolutionService.resolveIssue()`'s single
+   `@Transactional` method, rolling back the whole resolution (issue status,
+   `eventRepository.saveEvent()`, everything) even though earlier steps in
+   the method appeared to run. Fixed: `synchronizePlanningIssue` now
+   truncates the title defensively (`truncate(question, 500)`, private
+   static helper) — the full question stays intact on `PlanningIssue` and in
+   the UOB contradiction JSON; only the short work-item display label is
+   capped.
+2. **"Uploaded brief" and "Current understanding" show the same value; either
+   choice does nothing.** `ResolutionItemCard`'s decision-card
+   `fieldCurrentValue` is computed **live** from the event's current field
+   (`conflictCurrentValue()` reading `snapshotQuery.data.overview`), not a
+   frozen snapshot from when the conflict was created. Root cause: a planner
+   can edit a UOB section directly (e.g. the Executive Summary's event name)
+   — `ApplyBriefUnderstandingEditService.projectEditedSectionOntoEvent()`
+   authoritatively overwrites the mapped event field via
+   `EventProjectionService.apply(..., AUTHORITATIVE)` with **zero awareness**
+   of any already-open brief-drift `PlanningIssue` on that same field. So a
+   direct edit can silently settle the same disagreement a stale decision
+   card is still asking about — the live `fieldCurrentValue` then matches
+   `proposedValue` (both now the post-edit value), both buttons show the same
+   thing, and neither can restore what the card used to be asking. Fixed:
+   `projectEditedSectionOntoEvent` now looks up any OPEN/REOPENED/ESCALATED
+   `AI_INFERRED` + `CONFLICTING_INFORMATION` `PlanningIssue` on each field it
+   just overwrote (new port method
+   `PlanningIssuePort.findByEventIdAndSourceAndResolutionItemTypeAndFieldPathAndStatusIn`,
+   `EventProjectionService.normalizeFieldPath` made public for the aiPath→
+   eventField lookup) and auto-resolves it through the existing
+   `PlanningIssueResolutionService.resolveIssue(...)` (reused, not
+   duplicated — so it also purges the matching UOB contradiction JSON entry
+   via the existing `applyResolvedClarifications` path).
+
+Tests: 2 new in `EventCollaborationServiceTest` (long-question truncation
+regression + short-question passthrough), 2 new in
+`ApplyBriefUnderstandingEditServiceTest` (auto-resolve on matching stale
+conflict + no-op when none exists). Full backend suite green
+(`./gradlew test`).
+
+## 2026-07-18 — UOB: resolve intra-document contradictions + acknowledge assumptions
+Root cause (investigated via subagent, then fixed): "contradiction" in the UOB
+is actually two mechanisms sharing one array/label —
+(a) brief-drift (re-uploaded brief vs. confirmed UOB), backed by a real
+`PlanningIssue` and resolved through Open Questions, marked by `field2`
+starting with `"brief."` (`BriefUnderstandingService.BRIEF_DRIFT_PREFIX`);
+(b) intra-document (the AI's own draft contradicting itself), which had **no
+backing PlanningIssue and no resolution mechanism at all** —
+`SystemRulePlanningIssueService` only ever synced `clarificationQuestions()`,
+never `contradictions()`. The UOB's "resolved in Open Questions" link was
+shown unconditionally for both kinds, so kind-(b) items were a dead end:
+nothing to click in Open Questions, and the contradiction persisted forever
+in `draftJson` since there was never anything to resolve.
+Separately, assumptions (`needsReview` flag) had zero acknowledge/dismiss
+action anywhere — the "N to review" counter could never reach zero by planner
+action. (DeepSeek-only assumption flagging is not a bug — prompts/parsing are
+provider-agnostic; it's a weakly-specified prompt field that DeepSeek's model
+happens to volunteer more than Claude/GPT do under the same instructions —
+prompt-engineering fix, not implemented, out of scope for this pass.)
+
+Fixed:
+- `BriefUnderstandingService.dismissContradiction(planId, ContradictionItem)`
+  — removes an intra-document entry matched by full field equality (not
+  index, since the planner-facing list is filtered/reordered relative to raw
+  storage); rejects (400) any entry whose `field2` starts with `"brief."` so
+  brief-drift stays exclusively an Open-Questions flow.
+  `acknowledgeAssumption(planId, AssumptionItem)` — clears `needsReview`
+  in place, keeps the assumption (it's still valid documented context).
+  New endpoints: `POST /plans/{planId}/understanding/draft/contradictions/dismiss`,
+  `POST /plans/{planId}/understanding/draft/assumptions/acknowledge`.
+- Frontend: `ContradictionList` (`conflict-decision-cards.tsx`) now shows a
+  "Resolved" button per intra-document entry only (brief-drift entries keep
+  no button — the "resolved in Open Questions" link below the list now only
+  renders when a brief-drift entry actually remains). New
+  `AssumptionList`/`assumption-review-list.tsx` renders each assumption with
+  an "Acknowledge" action when `needsReview`, else a "Reviewed" badge; wired
+  into `brief-understanding-document.tsx`'s `assumptions` section (previously
+  fell through to the generic read-only `UnderstandingFieldList`). New
+  `isBriefDriftContradiction()` helper in `brief-understanding-contradiction.ts`
+  is the single discriminator shared by both the badge-link condition and
+  `ContradictionList`'s per-item button.
+- 5 new backend tests (`BriefUnderstandingServiceTest`), 3 new frontend tests
+  (`brief-understanding-contradiction.test.ts`).
+
+## 2026-07-18 — Coordination budget/financial engine (cost-only), Phases 1–3
+
+**Status**: Complete. Backend tests green (`./gradlew test --tests '*Budget*'
+--tests '*FinancialControl*' --tests '*Approval*'`), frontend `tsc` + eslint
+clean. Not yet verified against the live dev server (8080) — backend restart
+required (new migrations V103, V104).
+
+Plan: `/home/i19n/.claude/plans/i-belive-the-concept-greedy-honey.md`.
+Connects existing dormant machinery rather than rebuilding; all financial
+math stays in `FinancialControlService` (ADR-014 discipline).
+
+### Phase 1 — categories, per-line rollups, service↔line linking, dashboard
+- `FinancialControlService`: new `LineRollup`/`CategoryRollup` on
+  `FinancialSnapshot` (per-line committed/invoiced/paid/outstanding/variance/
+  utilisation; category grouping with "Uncategorised" bucket).
+  **Behavior change**: `resolveOrCreateLine` now creates auto-lines with
+  `allocatedAmount = 0` (was: full proposal amount) so unbudgeted commitments
+  surface as variance + readiness gaps instead of silently inflating
+  allocation. `PlanReadinessEvaluator`'s "critical services are budgeted"
+  check now correctly flags them.
+- New `application/BudgetCategoryDefaults.java` — canonical capability→
+  category display map (mirrored in frontend
+  `budget-builder/budget-categories.ts`; bridge + suggestions share spelling).
+- Frontend: budget lines grouped by category with subtotals; add/edit line
+  exposes category (datalist suggestions) + capability; per-line financial
+  strip; new `budget-dashboard-section.tsx` (utilization + per-category
+  over/under, `Progress` primitive only — no charts); previously-unused
+  link/unlink service↔budget-line endpoints surfaced via
+  `ServiceBudgetLinkPanel` in the service workspace (planner mode).
+
+### Phase 2 — contingency + estimate→budget bridge (V103)
+- `V103__budget_contingency_and_estimate_bridge.sql`:
+  `event_budgets.contingency_amount`, `financial_records.funding_source`
+  (default 'BUDGET'), `budget_lines.source_estimate_ref`.
+- Contingency: `FinancialSnapshot` gains contingencyAmount/Used/Remaining;
+  CONTINGENCY draws only on BUDGET_CHANGE, validated at the APPROVED
+  transition (positive + ≤ remaining). Summary bar shows Subtotal /
+  Contingency (editable) / Grand total.
+- New `BudgetEstimateBridgeService` (separate from BudgetService to avoid the
+  BudgetEstimateService→BudgetService DI cycle): idempotent import of the
+  approved Concept estimate's lines into budget lines (provenance =
+  `source_estimate_ref`; skips existing refs/labels; currency-mismatch throws;
+  category derived via BudgetCategoryDefaults). Endpoint:
+  `POST /budget/lines/seed-from-estimate` → `{imported, skipped, budget}`.
+
+### Phase 3 — budget versions + BUDGET approval workflow (V104)
+- `V104__budget_versions.sql`: `budget_versions` table +
+  `event_budgets.latest_version_number/latest_approved_version_id`.
+- `BudgetVersionService`: sendForApproval (freezes `BudgetSnapshotDocument`
+  into the approval's snapshotJson via the generic ApprovalService branch),
+  captureApprovedVersion (idempotent per approval; version N+1 from the
+  approval's own snapshot; budget → LOCKED), listVersions, reopen
+  (LOCKED→ACTIVE).
+- `ApprovalService` now publishes `domain/event/ApprovalDecidedEvent` on
+  decision; new `BudgetLockOnApprovalListener` (`@TransactionalEventListener`
+  + REQUIRES_NEW) reacts to BUDGET+APPROVED.
+- Mutation guards in `BudgetService.assertMutable`: LOCKED or pending BUDGET
+  approval blocks upsert amounts/line CRUD/bridge (ApprovalRepository injected
+  directly — documented cycle-avoidance; ApprovalService precedent).
+  `syncFromEventPlanningFields` (UOB-confirm listener path) skips silently.
+  `linkService`/`unlinkService` stay allowed; approved BUDGET_CHANGE records
+  remain the sanctioned mutation path for a locked budget.
+- New `BudgetVersionController` (`/budget/versions`: GET, POST
+  /send-for-approval, POST /reopen; withdraw reuses generic approvals
+  endpoint). `ApprovalResponse.from(...)` factory added.
+- Frontend: `budget-approval-panel.tsx` (status chip, send dialog with client
+  contact picker, version history, reopen/withdraw); page edit affordances
+  disabled while locked/pending (summary bar `readOnly`, add-line + import
+  hidden). Panel keyed by the URL identifier (slug or UUID) so its query keys
+  match the page's.
+
+### Follow-up (same day) — estimate/budget clash resolution
+The AI budget estimate's home moved to its true stage per ADR-014:
+- Full `BudgetEstimatePanel` (generate/edit/accept) now renders on the
+  **Concept Approval page** (`concept-approval-view.tsx`, wired by new
+  `_views/concept/concept-budget-estimate.tsx`), directly above the
+  `ClientApprovalGate` it gates. Gate's "Go to Budget" link removed —
+  message now points at the panel above.
+- Coordination Budget page shows only a collapsed one-line projection: new
+  `budget-estimate-reference.tsx` (estimated cost vs client budget, gap
+  badge, stale hint, "Import as budget lines" action, "View in Concept"
+  link). `budget-view.tsx` no longer hosts estimate editing.
+- Terminology de-clash: estimate analysis tiles relabeled Client budget /
+  Estimated cost / **Gap vs client budget** — "variance" is now exclusively
+  the Coordination ledger's word (committed vs allocated).
+- Backend: `PlanReadinessEvaluator` BUDGET_ESTIMATE_APPROVED readiness item
+  now routes to `/concept/approval` (existing `conceptApprovalRoute` helper)
+  instead of the Budget page.
+
+### Bug fix (2026-07-18) — estimate's "Contingency" line imported as a spendable line
+Found via manual review of an imported estimate: the AI estimate reasons
+about contingency as an ordinary cost line (label "Contingency", capability
+COMMERCIAL_AND_PROCUREMENT), so the bridge was creating it as a normal
+`BudgetLine` — editable, removable, linkable, commitment-eligible — while the
+budget's dedicated `contingencyAmount` field (built in Phase 2 specifically
+to be a protected, separately-tracked reserve) stayed empty. Risk: double-
+counting if the planner later also set the real field, and no overdraw
+protection on money that was supposed to be the safety buffer.
+Fixed in `BudgetEstimateBridgeService`: estimate lines whose normalized label
+is exactly "contingency" are split out before the regular per-line loop and
+merged additively into `EventBudget.contingencyAmount` instead of becoming a
+line. New V105 migration adds `event_budgets.contingency_source_estimate_ref`
+— the same idempotency idiom as `budget_lines.source_estimate_ref`, but for
+the reserve field: re-running the import skips a contingency line whose
+combined ref matches what's already merged; a regenerated estimate (new
+scopeReference) merges again, additively, on top of the existing reserve.
+5 new tests in `BudgetEstimateBridgeServiceTest` (merge, case-insensitivity,
+additive-on-existing-reserve, idempotent re-run, new-version re-merge).
+
+### Bug fix (2026-07-18) — manual add/edit budget line silently failing
+Decision: manual "Add budget line" stays (estimate-import is the happy path;
+manual add is the professional escape hatch — post-Concept scope, client
+cost-center structures, reopen-amend cycles). Root cause found via live API
+repro against 8080: `AddLineRequest`/`UpdateLineRequest.sortOrder` was a
+primitive `int` and **Jackson 3 rejects request bodies that omit a primitive
+field** (400 "malformed") — the UI never sends sortOrder, so manual add/edit
+had always failed while the form optimistically reset, swallowing the error.
+Fixed: boxed `Integer sortOrder` end-to-end (null = append on add, keep on
+update); `AddLineForm`/`BudgetLineRow` now await the mutation, stay open and
+show the error on failure, reset only on success. Watch for the same
+primitive-field pattern in other request records.
+
+### Out of scope (deliberate)
+Revenue/profit; multi-currency FX; PO entity; invoice attachments; per-line
+payment terms; multi-step approval routing.
+
+## 2026-07-15 — Fix: shared Dialog/Sheet backdrop never rendered
+
+**Status**: Complete.
+
+- **Root cause**: Radix's own `DialogPrimitive.Overlay` (used by both
+  `packages/ui/src/components/dialog.tsx` and `sheet.tsx`, since Sheet is
+  built on `@radix-ui/react-dialog` too) renders `null` whenever the
+  Dialog's `modal` prop is falsy — verified in the compiled
+  `@radix-ui/react-dialog` source (`context.modal ? <Overlay/> : null`).
+  Both shared wrappers default `modal={false}` (from the earlier non-modal
+  cleanup — see the 2026-06-xx "layout distortion" entries below), and
+  nothing in the app opts back into `modal={true}`. Net effect: **no**
+  `Dialog`/`Sheet`/`AppDialog` anywhere in the app rendered a dimmed/blurred
+  backdrop — confirmed live via the `run-eventorch-app` driver before the
+  fix (`dialog-overlay` present in DOM but with no visible dim).
+- **Fix**: `DialogOverlay`/`SheetOverlay` now render a plain `div` (not
+  `DialogPrimitive.Overlay`/`SheetPrimitive.Overlay`) with the same
+  classes, `pointer-events-none` (preserves the non-modal
+  click-through-to-background behavior that already existed — there was
+  never a blocking layer to remove), and a hardcoded `data-state="open"`
+  for the `animate-in fade-in-0` entrance. `DialogPortal`/`SheetPortal`
+  already wrap each direct child in its own Radix `Presence` keyed on the
+  dialog's `open` state (independent of `modal`), so mount/unmount timing
+  is unaffected — only the close-out fade animation is lost (element now
+  unmounts instantly on close instead of fading out); this is an accepted,
+  minor trade-off since the alternative (reimplementing Radix's private
+  `DialogOverlayImpl`) isn't worth it for a fade-out.
+- Also fixed a latent string-concatenation bug in the same
+  `dialog.tsx` line while rewriting it (`"...animate-out" +
+  "data-[state=closed]:fade-out-0..."` was missing a space, merging into
+  one invalid Tailwind class).
+
+### Verification
+
+- `@eventorch/ui` typecheck ✅, Eventorch app typecheck ✅, targeted ESLint
+  (`dialog.tsx`, `sheet.tsx`) ✅, `git diff --check` ✅.
+- Live browser verification via `run-eventorch-app` driver: registered a
+  user, created a test event via API, opened the "Invite to workspace"
+  dialog on `/events/<slug>/people`. Screenshot + computed-style check
+  confirm `[data-slot=dialog-overlay]` now renders with
+  `background-color: black/50`, `backdrop-filter: blur(8px)`, `position:
+  fixed`, `z-index: 50`, `pointer-events: none`, `data-state: open` — and
+  the screenshot shows the background content visibly dimmed/blurred
+  behind the modal (previously fully sharp/undimmed).
+- Full frontend test run: 8 pre-existing failures (7 stale `ResolutionEngine`
+  assertions in `open-items-panel.test.tsx`, 1 `AddServiceForm` label
+  mismatch) — confirmed unrelated, none of those files import
+  `Dialog`/`Sheet`; matches drift already logged in `last-output.md`.
+
+## 2026-07-11 — Audience: event attendeeCount ≝ total on-site (derived-only)
+
+**Status**: Complete. Fixes the reported bug (UOB audience segment edit not
+reflecting on the event) at its root — a modeling gap, not a sync bug.
+
+- **Root cause**: `event.attendeeCount` had no defined meaning vs the UOB's
+  segmented audience (on-site/online), and was sourced from
+  `expectedAttendance` = the *primary on-site segment*, not the on-site
+  total. Worse, the segment editor patches `breakdown` (not
+  `expectedAttendance`), so the edit-sync projection gate never fired →
+  silent no-op on the event.
+- **Model decision (user): derived-only.** The event holds ONE canonical
+  number = **total on-site attendance**; online + total reach stay derived
+  on the UOB breakdown and are shown in the UOB audience section
+  (`AudienceUnderstandingView` already renders Onsite/Online/Total reach).
+- Backend: new canonical `CorporateEventNormalization.Audience.planningAttendance()`
+  = `onsitePlanningCount` when a breakdown exists, else `expectedAttendance`.
+  Re-sourced `attendeeCount` from it in all three projection points
+  (`BriefIngestionService.enrichFromNormalization` x2, `preApplyNormalizationToEvent`).
+  `ApplyBriefUnderstandingEditService` audience case now gates on
+  `breakdown` OR `expectedAttendance` being edited and projects the
+  reconciled on-site total — so segment edits flow through the SAME
+  open-question path as every other field (the reported bug's fix falls out
+  of correct semantics, no special-casing).
+- Frontend: relabeled the single field "On-site attendees" (form schema
+  x-label + hero value `"N on-site"`). Online/reach display stays in the UOB
+  audience section (unchanged).
+- Verified: new `ApplyBriefUnderstandingEditServiceTest` cases prove a
+  breakdown edit projects the on-site TOTAL (320+100=420, not the primary
+  320) — matches → no conflict, differs → conflict with proposedValue 420;
+  existing edit-sync + AudienceDerivationCalculator tests still pass. Backend
+  compile + tests; frontend typecheck/ESLint/Prettier; full vitest at
+  baseline (63 + 8 pre-existing); production build; git diff --check.
+  (Live AI-ingestion check skipped — needs a real multi-segment extraction;
+  deterministic tests cover the logic.) Restart the backend to apply.
+- Not done (deliberately, per derived-only): no separate editable
+  onlineAttendeeCount event field — can be promoted later if manual events
+  need to capture online independently.
+
+## 2026-07-11 — SSE: client→planner review decisions
+
+**Status**: Complete. Closes the client→planner real-time gap identified
+after the SSE base landed (SSE previously covered planner↔planner fully and
+the inbound half of vendor→planner, but client-portal decisions emitted
+nothing).
+
+- New `RealtimeSignal.TOPIC_REVIEW` / `.review(eventId)` (event-wide).
+- The three client-decision services now inject `ApplicationEventPublisher`
+  and publish `RealtimeSignal.review(eventId)` after the decision persists
+  (AFTER_COMMIT listener → SseEmitterRegistry, same path as the base):
+  - `BriefUnderstandingReviewService.submitDecision` (client confirms /
+    requests changes on the UOB) — publishes after `saveAndFlush(token)`,
+    so it fires for both APPROVED and CHANGES_REQUESTED.
+  - `BigIdeaReviewService.submitDecision` (resolves eventId via
+    planRepository).
+  - `ApprovalService.recordDecisionForRecipient` (`saved.getEventId()`).
+  These run in token-based public/portal contexts with no tenant auth — the
+  listener still fires (it only pushes to emitters) and the connected
+  planners (authenticated) receive it.
+- Frontend `useEventStream`: new `review` branch invalidates the review/
+  understanding/big-idea/approvals surfaces. Those caches are planId-keyed
+  and the stream carries only eventId, so brief-understanding + big-idea (and
+  their review-status) are invalidated by PREFIX (`["corporate-planning",
+  "brief-understanding"]` etc.) — one plan is ever in view; approvals +
+  dashboard-snapshot + planning-issues use their eventId keys.
+- **Live-verified**: seeded a UOB review token, opened planner A's stream,
+  POSTed a CHANGES_REQUESTED decision to the PUBLIC
+  `/api/v1/public/brief-understanding-review/{token}/decision` → A's stream
+  received `topic:review` after commit.
+- `EventCollaborationWorkItemTest` already carried the publisher arg;
+  backend compile + test compile green; frontend typecheck/ESLint/Prettier;
+  full vitest at baseline (63 + 8 pre-existing); production build;
+  git diff --check. Restart the backend to serve it.
+
+Communication-axis coverage now: planner↔planner (full), vendor→planner
+(inbound activity → planners), **client→planner (UOB/Big Idea/Approval
+decisions — NEW)**. Still absent: push INTO the client/vendor portals
+themselves (they aren't SSE-connected); cross-device read-state sync.
+
+## 2026-07-11 — SSE Real-Time Push (collaboration)
+
+**Status**: Complete. Replaces polling-only with instant push (polling kept
+as graceful fallback). SSE chosen over WebSocket — one-directional
+server→client, plain HTTP (Railway/Vercel-friendly), native EventSource
+reconnect.
+
+**Architecture (decoupled, single-node with a clear scale seam):**
+- Application publishes a tech-agnostic `RealtimeSignal(eventId, topic,
+  recipientId)` via Spring `ApplicationEventPublisher` — from
+  `EventCollaborationService.recordActivity` (topic `activity`, event-wide)
+  and `createNotificationRaw` (topic `notification`, recipient-scoped). No
+  payload rides the signal; data still flows over the authenticated REST API.
+- `RealtimeSignalListener` (`@TransactionalEventListener(AFTER_COMMIT)`, no DB
+  work → no tx needed) forwards to `SseEmitterRegistry` — an in-memory
+  registry keyed by eventId of (userId, SseEmitter). `publish()` fans a
+  signal to matching subscribers (recipient-scoped or event-wide); 25s
+  `@Scheduled` heartbeat keeps proxy connections alive; 30-min emitter
+  timeout; cleanup on completion/timeout/error. Only this infra component
+  knows SseEmitter — a scaled deployment would add Redis pub/sub in front,
+  application unchanged.
+- Endpoint `GET /api/v1/events/{eventId}/collaboration/stream` (READ perm) on
+  CollaborationController returns the SseEmitter.
+- **Auth**: EventSource can't set headers, so SecurityConfiguration's bearer
+  resolver now also accepts `?access_token=` (`setAllowUriQueryParameter`).
+  Mild token-in-URL tradeoff, acceptable for v1 (short-lived tokens).
+
+**Frontend:** `useEventStream(eventId)` mounted once in `DesignShell`. Opens
+EventSource with the current token from tokenManager; on each nudge
+invalidates the matching React Query keys (notification → notifications;
+activity → activity/my-work/work-items/dashboard-snapshot/planning-issues).
+On error it closes and reconnects after 5s with a freshly-read token (covers
+expiry, since EventSource would otherwise retry the stale URL). Exported
+`BASE_URL` from httpConfig. Existing 30s/60s polling remains as fallback.
+
+**Live-verified (8081, two users):** B's stream authed via query token, got
+`connected` then — on A assigning B a work item — both an `activity` and a
+`notification` signal after commit, plus `:ping` heartbeat; no token → 401;
+recipient scoping holds (A the actor got `activity` but NOT B's
+`notification`). `EventCollaborationWorkItemTest` updated for the new
+constructor arg (5/5).
+
+**Verification:** backend compile + compileTestJava; focused test 5/5;
+frontend typecheck/ESLint/Prettier; full vitest at baseline (63 + 8
+pre-existing); production build; git diff --check. Restart the backend for
+the endpoint + query-token auth.
+
+**Follow-ups:** cross-device read-state sync (mark-read isn't pushed today);
+Redis pub/sub when the backend scales horizontally.
+
+## 2026-07-11 — UOB Refactor: Provenance Chips (the last deferred piece)
+
+**Status**: Complete. The UOB refactor's optional garnish is now done too.
+
+- **Frontend-only** — the backend was already there: `EventFieldMetadata`
+  (source ∈ BRIEF_EXPLICIT/AI_INFERENCE/PLANNER_INPUT/CLIENT_INPUT/
+  SYSTEM_DERIVED/IMPORTED; status ∈ CONFIRMED/PROVISIONAL/
+  REQUIRES_CONFIRMATION/DISPUTED) + endpoint
+  `GET /api/v1/planning/plans/events/{eventId}/field-metadata` +
+  `FieldMetadataDto` all pre-existing. This slice surfaces it.
+- New `brief-understanding-provenance.tsx`: `FieldProvenance` type,
+  `buildProvenanceBySection` (maps the canonical facts — both dotted AI
+  paths like `eventIdentity.eventName`/`audience.expectedAttendance` AND
+  bare fields like `startDate`/`attendeeCount` — to a section + label,
+  deduping to the most-urgent status), and the presentation-only
+  `ProvenanceChips` (Badge-based: label · source, tone by status —
+  green confirmed / amber provisional|needs-review / red disputed; title
+  tooltip carries status + evidence).
+- Type + `getFieldMetadata` service + `useFieldMetadata` hook +
+  `fieldMetadata` query key added.
+- **Portal-safety**: the shared `BriefUnderstandingDocument` gained an
+  OPTIONAL `provenance` prop; the planner-only `UnderstandingView` fetches
+  + builds it and passes it down. The client portal never passes it and
+  fetches no metadata — verified `@eventorch/public-portals` typecheck
+  stays green. Chips render as a row under each section header for the
+  recognised canonical facts; unmapped free-text sections carry none (as
+  scoped).
+- **Live-verified**: field-metadata for the disputed manual event returned
+  6 rows → chips resolve to Name·Brief(disputed), Client·Brief(confirmed),
+  Dates·Brief(confirmed), Primary objective·AI(needs review),
+  Attendance·Brief(disputed), Venue·Brief(confirmed).
+- Typechecks (app + portal), ESLint, Prettier, full vitest at baseline
+  (63 + 8 pre-existing), production build, git diff --check.
+- Note: the field-metadata endpoint has no @PreAuthorize, consistent with
+  its sibling endpoints in PlanIntelligenceController (org-scoped via tenant
+  filter) — left as-is to match the controller's convention.
+
+**The UOB refactor is now fully complete, including the optional chips.**
+
+## 2026-07-11 — UOB Refactor Phase 3 (Unified New-event flow + Brief versioning) — COMPLETE
+
+**Status**: Complete. This closes the UOB refactor (Phases 0–3 all done).
+
+**Slice A — Unified New-event flow + explicit origin flag (kills name-sniffing):**
+- Backend: V95 `events.created_from_brief` (applied). `Event.createdFromBrief`,
+  `CreateEventCommand`/`CreateEventRequest`/`EventController`/`EventService`
+  thread it. `BriefIngestionService` replaced the fragile placeholder-name
+  sniffing (`"Drafting event…"`/`"Planning brief intake"`) with
+  `event.isCreatedFromBrief() && nextVersion==1` (`isBriefDerived`) to decide
+  fill-vs-conflict. This is the root fix for the TSA false-contradiction class:
+  a manually-created event now correctly RECONCILES (conflicts on differing
+  fields, preserves planner values); a brief-first event FILLS silently.
+- Frontend: single `/events/new` = `CreateEventChooserView` (two cards →
+  "Start from a brief" reuses `EventPromptInput`, which now sends
+  `createdFromBrief:true` + a neutral name; "Start from details" =
+  `CreateEventForm`, extracted embeddable, navigates INTO the event on
+  create). Root `/` → redirect to `/events`. Event list: single "New event"
+  button; removed the loose inline `EventPromptInput` and dead
+  `HomePageView`.
+- Live-verified: brief-first (flag=true, empty fields) filled name/date/
+  attendees, 0 conflicts; manual (flag=false, attendee 200 vs brief 500,
+  real name) raised 2 CONFLICTING_INFORMATION (attendeeCount, name) and kept
+  the manual name — proving the flag, not the name string, drives it.
+
+**Slice B — Brief versioning first-class:**
+- Backend: `GET /events/{eventId}/briefs` now returns a `BriefDocumentResponse`
+  DTO (was leaking the entity — CLAUDE.md fix) + `@PreAuthorize READ`;
+  preview + textLength + version + source + createdAt, newest-first.
+  `createOrReplaceDraft` now also clears `confirmedChaptersJson` on re-upload
+  (fresh document ⇒ fresh planner review; was a Phase-2-SliceB gap).
+- Frontend: `BriefDocumentVersion` type, `listBriefVersions` service,
+  `useBriefVersions` hook (invalidated by submitBrief), version-history list
+  on the Brief page under the status card ("v2 · Pasted text · <n> chars · …").
+- Live-verified: confirming 2 chapters then re-uploading reset them to [] and
+  status to DRAFT; versions endpoint returned v2/v1 DTOs newest-first.
+
+**Verification (both slices):** backend compile + compileTestJava; V95 applied;
+frontend typecheck, ESLint, Prettier; full vitest at baseline (63 + 8
+documented pre-existing); production build; git diff --check. Restart the
+long-running backend for V95 + the new endpoints/behavior.
+
+**UOB refactor is complete.** Optional remaining garnish: provenance chips on
+document facts (Phase 2 deferred). Larger open items outside the UOB plan:
+SSE real-time push; stage-gate evaluators for Control/Culmination/Closeout.
+
+## 2026-07-10 — Brief Understanding PDF/DOCX Export
+
+**Status**: Complete. Parity with the Big Idea blueprint export.
+
+- Generalized the existing export engine (`.../application/extraction/export/`):
+  new renderer-agnostic `ExportSectionsModel` (cover + titled sections of
+  field/paragraph/bullet Items); `DocumentRenderer` gained a second
+  `render(ExportSectionsModel)`; PdfDocumentRenderer + DocxDocumentRenderer
+  each implement it by REUSING their existing Big-Idea primitives (Ctx /
+  wrap / sectionHeading / field on PDF; addSectionHeading / addFieldBlock /
+  addParagraph on DOCX) — one rendering engine, two document types.
+- New `BriefUnderstandingExportService`: builds the model from the current
+  draft, mirroring the document's 5-chapter/section taxonomy. Section bodies
+  are produced by a GENERIC JSON walk (scalars→field rows, scalar
+  arrays→bullets, object arrays→summarised bullets, nested objects flatten
+  with a label prefix), so it stays correct as the normalization schema
+  grows. Filename `brief-understanding-<event-slug>.<ext>`; CONFIRMED shows
+  a status chip.
+- Endpoint `GET /api/v1/planning/plans/{planId}/understanding/export?format=`
+  (READ perm), same shape as the Big Idea export.
+- Frontend: `exportBriefUnderstanding` service method +
+  `useExportBriefUnderstandingMutation` (mirror of the Big Idea pair);
+  Export PDF / Export DOCX buttons in the Understanding view header (shown
+  only when an understanding exists), blob download via anchor.
+- **Live-verified** (8081): PDF → `PDF document, version 1.6`, 1567 bytes,
+  pdftotext shows cover (title/event/dates/code) + walked chapter with field
+  rows; DOCX → valid OOXML (Content_Types + word/document.xml, 3757 bytes).
+  Malformed hand-seeded JSON initially 409'd on the strict deserialize in
+  the existing `get()` — real drafts (and API-patched ones) export fine.
+- Typecheck, ESLint, Prettier, full vitest at baseline (63 + 8 pre-existing),
+  production build, git diff --check. Restart the backend for the endpoint.
+
+## 2026-07-10 — UOB Refactor Phase 2, Slice B: Per-Chapter Confirmation
+
+**Status**: Complete. Phase 2 is now done except provenance chips (optional
+follow-up); next is Phase 3.
+
+- **Model (REVISED per user — client confirmation is REQUIRED)**: two-stage.
+  Chapter confirmation is the PLANNER'S internal review only — confirming
+  all 5 chapters never sets CONFIRMED; it unlocks sending the document to
+  the client, and CONFIRMED comes exclusively from the client review
+  decision (BriefUnderstandingReviewService, unchanged). The review send is
+  BLOCKED (409, "Confirm every chapter…") until all chapters are reviewed —
+  gate in `BriefUnderstandingReviewService.createAndSend` via new
+  `BriefUnderstandingService.allChaptersConfirmed(planId)`; the panel's
+  Send button mirrors it ("Confirm all chapters first"). Editing a section
+  REOPENS its chapter; reopening any chapter on a (client-)confirmed
+  document drops it to DRAFT (snapshot kept as history). Document header
+  reads "n of 5 chapters reviewed" → "All chapters reviewed — send to the
+  client for confirmation".
+- **Backend**: V94 `brief_understandings.confirmed_chapters_json` (applied,
+  DB-verified); `BriefUnderstandingService.UNDERSTANDING_CHAPTERS` (the 5
+  canonical chapter ids, mirrored by the frontend) + SECTION_TO_CHAPTER map;
+  `confirmChapter`/`unconfirmChapter`; `patchDraftSection` unconfirms the
+  edited section's chapter; `BriefUnderstandingResponse.confirmedChapters`.
+  Endpoints: `POST/DELETE /api/v1/planning/plans/{planId}/understanding/
+  chapters/{chapterId}/confirm` (EDIT_PLAN).
+  `BriefUnderstandingChapterConfirmationTest` (4 tests) passing.
+- **Frontend**: chapter headers get a right-aligned Confirm chapter /
+  ✓Confirmed toggle (planner only); document header shows "n of 5 chapters
+  confirmed" until confirmed; confirmed chapters read tone "ok" in the
+  sticky outline. One combined hook
+  `useConfirmUnderstandingChapterMutation(planId, eventId)` with a confirm
+  flag.
+- **Live-verified** (8081, seeded understanding): 4 confirms → DRAFT with
+  accumulating set; 5th → CONFIRMED + version 1; PATCH eventIdentity →
+  DRAFT + uob-identity reopened; unknown chapter → 400; DELETE → reopen.
+- Typechecks (app + portal), ESLint, Prettier, full vitest at baseline
+  (63 + 8 documented pre-existing), production build, git diff --check.
+  Restart the long-running backend for V94 + the endpoints.
+
+## 2026-07-10 — UOB Refactor Phase 2, Slice A: Decision-Card Conflicts
+
+**Status**: Complete. REVISED TWICE per user; final UX model:
+1. The Understanding's Contradictions section is READ-ONLY (static amber
+   list) and links to Open Questions.
+2. Open Questions keeps its original descriptive layout — every question is
+   a normal clarification card. The decision view is NOT pre-opened.
+3. For open brief-vs-form conflicts on canonical fields
+   (`isDecisionCardConflict`), the question card's action dropdown gains a
+   first item **"Resolve decision"** which opens `ConflictDecisionDialog` —
+   the side-by-side Brief-says/Form-says card (Use brief / Keep form /
+   Enter another) in an AppDialog; resolving closes it. The planner works
+   their way to the form via the action menu.
+REVISED THIRD TIME (final): the decision view is an **inline card
+extension**, not a modal — "Resolve decision" in the dropdown sets the
+card's existing mode machine to a new `"decision"` mode which renders the
+brief-vs-form tiles inside the card itself ("Enter another value…" falls
+through to the existing `"resolve"` schema-form mode). Resolution goes
+through the card's own `onResolveIssue` callback — no dialog, no extra
+hooks. Data flows via new `OpenItem.proposedValue`/`fieldCurrentValue`
+(panel maps them from the issue + snapshot overview via exported
+`conflictCurrentValue`). `ConflictDecisionDialog` deleted;
+`conflict-decision-cards.tsx` is now just shared helpers +
+ContradictionList.
+**Dropdown de-noised (contextual menus)**: open question → Resolve decision
+(conflicts only) · Assign internally · Set due date · Escalate to client ·
+Check blast radius (HIGH/CRITICAL only now); resolved question → the three
+Convert actions only (the disabled "Resolve first" placeholder items are
+gone). Open Questions page no longer renders the panel's duplicate
+"Clarification questions" heading (`showSectionIntro={false}`) —
+terminology clarified for the user: Open Questions is the page/queue,
+clarification questions and contradictions are projections of the same
+PlanningIssue records. The 8 pre-existing open-items test failures stayed
+at exactly 8.
+**Card click removed (user)**: the idle question card is no longer a click
+target (no onClick, no cursor-pointer) — all actions go through the
+dropdown. The menu's resolve entry now covers every open item: field
+conflicts get "Resolve decision" (inline decision mode), everything else
+gets "Resolve" (the inline schema form). The 9 stale open-items tests that
+targeted the old card-click/direct-Resolve-button behavior remain the
+documented pre-existing failures. (Slice B — per-chapter confirmation — still open; note:
+no planner whole-document confirm endpoint exists anymore, confirmation
+flows through client review, so Slice B must design around that).
+
+- **Backend**: V93 adds `proposed_value` to `eventorch.planning_issue`
+  (NOTE: table name is singular — first migration attempt used
+  `planning_issues` and failed; fixed + reapplied, DB-verified).
+  `EventProjectionService.createIssue` persists the brief's value;
+  `PlanningIssueResponse.proposedValue` with a regex fallback that recovers
+  the value from the question sentence for pre-V93 rows.
+  `AnswerSchemaValidator.validateDate` now accepts a date RANGE (any value
+  containing a parseable ISO date) — it used to reject range answers before
+  the range-aware handlers could apply them.
+- **Frontend**: new `conflict-decision-cards.tsx` —
+  `ConflictDecisionCards` replaces the planner-side contradictions body in
+  the Understanding document: each open CONFLICTING_INFORMATION issue with a
+  canonical fieldPath renders side-by-side "Brief says / Event form says"
+  with one-click [Use brief value] [Keep form value] + "Enter another
+  value…"; narrative contradictions without an open decision stay as the
+  static list (matched by summary == question); footer links to Open
+  Questions. `ContradictionList` moved to this file (document imports it);
+  client-portal variant unchanged (static list).
+- **Live-verified** (8081): seeded a startDate conflict with proposedValue
+  `["2027-09-15","2027-09-17"]` against form end 2026-07-31 → GET exposes
+  proposedValue → resolve with the range → 200, event dates set
+  2027-09-15/2027-09-17 (Phase 0 range logic), issue RESOLVED. First
+  attempt correctly failed validation before the validator fix (single-ISO
+  only), proving the fix necessary.
+- Typechecks (app + portals), ESLint, Prettier, full vitest at baseline
+  (63 + 8 documented pre-existing), production build, git diff --check.
+- Restart the long-running backend to apply V93 + serve proposedValue.
+
+**Next**: Phase 2 Slice B — per-chapter confirmation (design around the
+review-driven confirm flow); then provenance chips; then Phase 3 (unified
+New-event flow, brief versioning).
+
+## 2026-07-10 — UOB & Intake Refactor — Phases 0+1 (of 4)
+
+**Status**: Complete. Direction agreed with the user (see memory
+project-uob-refactor): 0 date hardening → 1 IA split → 2 decision-card
+conflict UX + provenance + per-chapter confirm → 3 unified New-event flow +
+brief versioning.
+
+**Phase 0 — date-write hardening** (kills the `chk_dates` 409 class; user's
+TSA product launch error was the exhibit — resolution wrote startDate
+2026-09-18 against a stale end 2026-07-31):
+- `Event.datesInverted()` domain helper.
+- `EventFieldResolutionHandler`: startDate/endDate resolutions are
+  range-aware (`resolveEventDates`) — a range answer applies both bounds; a
+  single date that inverts the range clears the stale opposite bound and
+  raises a follow-up question instead of persisting an impossible schedule.
+- `DateRangeHandler`: range answers apply ordered (swap if reversed);
+  single-date path clears an inverted end (follow-up already asks for it).
+- `EventProjectionService.applyField`: never fills a date that inverts the
+  range (disagreement surfaces via the other bound's conflict instead).
+- `EventService.updateEvent`: inverted form dates → InvalidScheduleException
+  (422 with a plain message) instead of the DB constraint 409.
+- New `EventFieldResolutionHandlerDateTest` (3 tests) incl. the exact
+  chk_dates reproduction; EventProjectionServiceTest suite still green.
+
+**Phase 1 — Concept IA split (SOC)**:
+- New `UnderstandingView` at `/concept/understanding`: the Brief
+  Understanding document + client review panel only (parallel to Big Idea).
+- `BriefView` (`/concept/brief`) is now source/intake: planning hero + event
+  form, brief upload dialog with analysed/not-uploaded status card, link to
+  the Understanding, and the workspace-generation control.
+- Concept nav: Brief · Understanding · Big Idea · Open Questions · Approval.
+- Retargeted to the document's new home: legacy `/plan/understanding`
+  redirect and PlanReadinessEvaluator `understandingRoute`.
+
+**Verification:** backend compile + focused tests pass; frontend typecheck,
+ESLint, Prettier, nav tests 10/10, full vitest 63 passed + only the 8
+documented pre-existing failures; production build compiles
+`/concept/understanding`; `git diff --check` clean. Restart the backend for
+Phase 0 behavior.
+
+**Addendum (same day, user-requested document cleanup)**:
+- Removed the embedded ClarificationQuestionsPanel from the planner
+  document (duplicate of Open Questions); the Contradictions section now
+  links to `/concept/open-questions` instead. The client-portal
+  (publicReview) question content is untouched — clients still answer
+  through the portal.
+- Fixed the sticky outline: `lg:items-start` collapsed the outline's grid
+  cell to its own height so `sticky` never engaged; the outline now sits in
+  a stretching wrapper with the sticky element inside.
+- Removed the `max-h-80` internal scroll from every section card (Audience
+  etc.) — sections render at natural height.
+- Dropped the two-column section grid entirely: chapters are single-column,
+  full-width, document-like (the `wide`/`singleColumn` flags no longer
+  affect layout; `clientContacts` prop no longer used by the document
+  component, still used by the review panel).
+- Verified: both typechecks (app + public-portals, which reuses the
+  document), ESLint, Prettier, contradiction tests 2/2, full suite at
+  baseline, production build, diff check.
+
+**Next**: Phase 2 — decision-card conflict resolution (side-by-side keep
+form / use brief), provenance chips on document facts, contradiction digest
+de-noising, per-chapter confirmation.
+
+## 2026-07-10 — 5C Lifecycle Restructure — Wave 5 (Culmination and Closeout v1)
+
+**Status**: Complete — all five stages now have at least a v1 surface; the
+5C restructure's planned waves (0–5) are done.
+
+- **Event-wide work list**: `GET /api/v1/events/{id}/collaboration/work-items
+  ?stage=` (new `EventCollaborationService.listWorkItems` + WorkItemPort
+  finders; invalid stage values fall back to unscoped). Work-item create/
+  update mutations invalidate the new query.
+- **Culmination — Live Tasks**: `LiveTasksPanel` on Run of Show — open
+  CULMINATION-stage work items with in-place Done (ad-hoc items only,
+  carries `expectedVersion`; synced items link to their source), blocked
+  badge, 30s polling. Real-time push (WebSocket/SSE) remains the Wave 5
+  follow-up toward the full live command centre.
+- **Closeout — Completion Checklist**: new canonical
+  `CloseoutChecklistEvaluator` (application/extraction, stateless; financial
+  totals delegated from FinancialControlService). Six derived checks:
+  Control+Culmination gates complete, service tasks complete, work items
+  closed, approvals decided, invoices settled (outstanding ≤ 0), spend
+  within allocation (variance ≤ 0) — each with detail + route.
+  `CloseoutService` + `GET /api/v1/events/{id}/closeout/checklist` +
+  `CompletionChecklistView` at `/closeout/checklist` (progress bar +
+  linked checks).
+- **Closeout — Reconciliation**: `ReconciliationView` at
+  `/closeout/reconciliation`, frontend-only over the existing
+  `useFinancialControl` snapshot: allocated/committed/invoiced/paid/
+  outstanding/variance tiles + commitment/invoice/payment ledger table.
+- **Navigation**: Closeout sections (Completion Checklist · Reconciliation)
+  — the Closeout sidebar row is navigable for the first time; `/closeout`
+  redirects to the checklist. `stageEntryHref` test updated (the "no built
+  sections" case no longer exists).
+
+**Verification:**
+- `CloseoutChecklistEvaluatorTest` (3 tests) passing; backend compiles.
+- Frontend typecheck, targeted ESLint, Prettier pass; nav tests 10/10;
+  full vitest 63 passed + only the 8 documented pre-existing failures;
+  production build compiles the closeout routes.
+- Live API verification on 8081: checklist correctly reported 4/6 against
+  real state (stages open + 2 open work items failing; tasks/approvals/
+  invoices/allocation passing); stage-filtered work-items list verified
+  through create → filter → complete → empty; garbage stage param falls
+  back to unscoped.
+- `git diff --check` passes. Restart any long-running backend for the new
+  endpoints.
+
+**Next**: 5C waves complete. Open follow-ups: real-time push for the live
+command centre + incident capture UX; Control/Culmination/Closeout gate
+evaluators in StageReadinessService (all three still manual); approval
+creation dialog; catalog-offset service overdue detection; the branch
+holds all waves uncommitted.
+
+## 2026-07-10 — False Date-Range Contradiction Fix
+
+**Status**: Complete
+
+- User-reported: a brief whose dates are a range
+  (`["2027-09-15", "2027-09-17"]`) raised a CONFLICTING_INFORMATION question
+  against an event form that said exactly those dates.
+- Root cause (two layers): the AI gateway emits the whole range as one raw
+  `eventIdentity.dates` extracted field; `BriefIngestionService.hasField`
+  then skipped the clean startDate/endDate split, and
+  `EventProjectionService.eventFieldMatches` treated the resulting
+  `LocalDate.parse` failure on the array string as "no match" → conflict.
+- Fix 1 (source): `enrichFromNormalization` now REPLACES any raw
+  `eventIdentity.dates`/`startDate`/`endDate` extracted field with the
+  parsed split when normalization dates parse (same replacement pattern as
+  the audience breakdown).
+- Fix 2 (defense): `EventProjectionService` date comparison and fill are
+  range-tolerant via `boundaryDate(value, earliest)` — startDate compares/
+  fills against the earliest ISO date found in the value, endDate against
+  the latest; a parse miss can no longer masquerade as a contradiction.
+  Covers brief upload, UOB edit-sync, and reverse event→UOB reconciliation
+  (all flow through the same comparison).
+- Genuine mismatches still conflict (regression-tested).
+
+**Verification:** `EventProjectionServiceTest` passes incl. 3 new
+regressions (range vs matching form dates → no conflict; range fills empty
+start date with earliest day; range vs differing form date → still
+conflicts); `ApplyBriefUnderstandingEditServiceTest` +
+`AudienceDerivationCalculatorTest` pass; `compileTestJava` passes;
+`git diff --check` clean. The already-created question in the affected
+event must be resolved once by picking the form value (or re-upload the
+brief after a backend restart — both sides now agree and it auto-settles).
+
 ## 2026-07-10 — 5C Lifecycle Restructure — Wave 4 (Control v1)
 
 **Status**: Complete

@@ -95,6 +95,11 @@ class FinancialControlServiceTest {
 
         assertThat(requirement.getBudgetLineId()).isEqualTo(lineId);
         verify(serviceRequirementPort).saveServiceRequirement(requirement);
+        ArgumentCaptor<BudgetLine> lineCaptor = ArgumentCaptor.forClass(BudgetLine.class);
+        verify(budgetPort).saveBudgetLine(lineCaptor.capture());
+        // Zero allocation on purpose: an unbudgeted commitment must surface as
+        // variance, not silently absorb the full quote into the allocated total.
+        assertThat(lineCaptor.getValue().getAllocatedAmount()).isEqualByComparingTo("0");
         ArgumentCaptor<FinancialRecord> captor =
             ArgumentCaptor.forClass(FinancialRecord.class);
         verify(financialRecordPort).saveFinancialRecord(captor.capture());
@@ -103,6 +108,172 @@ class FinancialControlServiceTest {
         assertThat(captor.getValue().getStatus())
             .isEqualTo(FinancialRecordStatus.APPROVED);
         assertThat(captor.getValue().getAmount()).isEqualByComparingTo("25000");
+    }
+
+    @Test
+    void snapshotRollsUpFinancialsPerLineAndPerCategory() {
+        UUID eventId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(organizationId);
+        EventBudget budget = new EventBudget();
+        budget.setId(budgetId);
+        budget.setEventId(eventId);
+
+        BudgetLine venue = line(budgetId, "Ballroom", "Venue & Production", "50000", 0);
+        BudgetLine mystery = line(budgetId, "Contingent extras", null, "0", 1);
+
+        List<FinancialRecord> records = List.of(
+            record(budgetId, venue.getId(), FinancialRecordType.COMMITMENT,
+                FinancialRecordStatus.APPROVED, "48000"),
+            record(budgetId, venue.getId(), FinancialRecordType.INVOICE,
+                FinancialRecordStatus.ISSUED, "20000"),
+            record(budgetId, venue.getId(), FinancialRecordType.PAYMENT,
+                FinancialRecordStatus.PAID, "10000"),
+            // DRAFT records must not count toward any rollup.
+            record(budgetId, venue.getId(), FinancialRecordType.COMMITMENT,
+                FinancialRecordStatus.DRAFT, "99999"),
+            record(budgetId, mystery.getId(), FinancialRecordType.COMMITMENT,
+                FinancialRecordStatus.APPROVED, "1500")
+        );
+
+        when(tenantContext.getOrganizationId()).thenReturn(organizationId);
+        when(eventPort.findEventByIdOrSlug(eventId.toString(), organizationId))
+            .thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(budget));
+        when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of(venue, mystery));
+        when(financialRecordPort.findFinancialRecords(budgetId)).thenReturn(records);
+
+        FinancialControlService.FinancialSnapshot snapshot =
+            service.getSnapshot(eventId.toString());
+
+        assertThat(snapshot.lineRollups()).hasSize(2);
+        FinancialControlService.LineRollup venueRollup = snapshot.lineRollups().get(0);
+        assertThat(venueRollup.budgetLineId()).isEqualTo(venue.getId());
+        assertThat(venueRollup.committed()).isEqualByComparingTo("48000");
+        assertThat(venueRollup.invoiced()).isEqualByComparingTo("20000");
+        assertThat(venueRollup.paid()).isEqualByComparingTo("10000");
+        assertThat(venueRollup.outstanding()).isEqualByComparingTo("10000");
+        assertThat(venueRollup.variance()).isEqualByComparingTo("-2000");
+        assertThat(venueRollup.utilisation()).isEqualByComparingTo("0.9600");
+
+        FinancialControlService.LineRollup mysteryRollup = snapshot.lineRollups().get(1);
+        assertThat(mysteryRollup.committed()).isEqualByComparingTo("1500");
+        assertThat(mysteryRollup.variance()).isEqualByComparingTo("1500");
+        // Nothing allocated → utilisation is undefined, not infinite.
+        assertThat(mysteryRollup.utilisation()).isNull();
+
+        assertThat(snapshot.categoryRollups()).hasSize(2);
+        FinancialControlService.CategoryRollup venueCategory = snapshot.categoryRollups().get(0);
+        assertThat(venueCategory.category()).isEqualTo("Venue & Production");
+        assertThat(venueCategory.lineCount()).isEqualTo(1);
+        assertThat(venueCategory.allocated()).isEqualByComparingTo("50000");
+        assertThat(venueCategory.variance()).isEqualByComparingTo("-2000");
+        FinancialControlService.CategoryRollup uncategorised = snapshot.categoryRollups().get(1);
+        assertThat(uncategorised.category()).isEqualTo("Uncategorised");
+        assertThat(uncategorised.committed()).isEqualByComparingTo("1500");
+    }
+
+    @Test
+    void contingencyDrawBeyondRemainingContingencyIsRejected() {
+        UUID eventId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(organizationId);
+        EventBudget budget = new EventBudget();
+        budget.setId(budgetId);
+        budget.setEventId(eventId);
+        budget.setContingencyAmount(new BigDecimal("5000"));
+        BudgetLine line = line(budgetId, "Generator", "Venue & Production", "0", 0);
+
+        // 3000 of the 5000 contingency is already drawn.
+        FinancialRecord priorDraw = record(budgetId, line.getId(),
+            FinancialRecordType.BUDGET_CHANGE, FinancialRecordStatus.APPROVED, "3000");
+        priorDraw.setFundingSource(
+            org.i19n.eventorch.modules.event.planning.domain.enums.FundingSource.CONTINGENCY);
+
+        when(tenantContext.getOrganizationId()).thenReturn(organizationId);
+        when(eventPort.findEventByIdOrSlug(eventId.toString(), organizationId))
+            .thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(budget));
+        when(budgetPort.findBudgetLineById(line.getId())).thenReturn(Optional.of(line));
+        when(financialRecordPort.findFinancialRecords(budgetId))
+            .thenReturn(List.of(priorDraw));
+
+        FinancialControlService.CreateRecordCommand command =
+            new FinancialControlService.CreateRecordCommand(
+                line.getId(), null, null, FinancialRecordType.BUDGET_CHANGE,
+                FinancialRecordStatus.APPROVED, new BigDecimal("2500"),
+                null, null, null, null,
+                org.i19n.eventorch.modules.event.planning.domain.enums.FundingSource.CONTINGENCY);
+
+        assertThatThrownBy(() -> service.createRecord(eventId.toString(), command))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("remaining contingency");
+    }
+
+    @Test
+    void onlyBudgetChangesMayDrawFromContingency() {
+        UUID eventId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID budgetId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(organizationId);
+        EventBudget budget = new EventBudget();
+        budget.setId(budgetId);
+        budget.setEventId(eventId);
+        BudgetLine line = line(budgetId, "Venue", null, "1000", 0);
+
+        when(tenantContext.getOrganizationId()).thenReturn(organizationId);
+        when(eventPort.findEventByIdOrSlug(eventId.toString(), organizationId))
+            .thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(budget));
+        when(budgetPort.findBudgetLineById(line.getId())).thenReturn(Optional.of(line));
+
+        FinancialControlService.CreateRecordCommand command =
+            new FinancialControlService.CreateRecordCommand(
+                line.getId(), null, null, FinancialRecordType.INVOICE,
+                null, new BigDecimal("100"), null, null, null, null,
+                org.i19n.eventorch.modules.event.planning.domain.enums.FundingSource.CONTINGENCY);
+
+        assertThatThrownBy(() -> service.createRecord(eventId.toString(), command))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Only budget changes");
+    }
+
+    private BudgetLine line(
+        UUID budgetId, String label, String category, String allocated, int sortOrder) {
+        BudgetLine line = new BudgetLine();
+        line.setId(UUID.randomUUID());
+        line.setEventBudgetId(budgetId);
+        line.setLabel(label);
+        line.setCategory(category);
+        line.setAllocatedAmount(new BigDecimal(allocated));
+        line.setSortOrder(sortOrder);
+        return line;
+    }
+
+    private FinancialRecord record(
+        UUID budgetId,
+        UUID lineId,
+        FinancialRecordType type,
+        FinancialRecordStatus status,
+        String amount
+    ) {
+        FinancialRecord record = new FinancialRecord();
+        record.setId(UUID.randomUUID());
+        record.setEventBudgetId(budgetId);
+        record.setBudgetLineId(lineId);
+        record.setRecordType(type);
+        record.setStatus(status);
+        record.setAmount(new BigDecimal(amount));
+        return record;
     }
 
     @Test

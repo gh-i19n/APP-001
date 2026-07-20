@@ -6,11 +6,13 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingVersionPort;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
+import org.i19n.eventorch.modules.event.intake.domain.event.UnderstandingConfirmedEvent;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -20,6 +22,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -36,18 +39,18 @@ public class BriefUnderstandingService {
     private final BriefUnderstandingVersionPort versionRepository;
     private final BriefUnderstandingAnswerMergeService answerMergeService;
     private final AudienceDerivationCalculator audienceDerivationCalculator;
+    private final ApplicationEventPublisher events;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
     public BriefUnderstandingResponse createOrReplaceDraft(
-        UUID planId,
-        UUID eventId,
-        UUID sourceDocumentId,
-        CorporateEventNormalization normalization,
-        UUID userId
-    ) {
+            UUID planId,
+            UUID eventId,
+            UUID sourceDocumentId,
+            CorporateEventNormalization normalization,
+            UUID userId) {
         BriefUnderstanding understanding = understandingRepository.findByPlanId(planId)
-            .orElseGet(BriefUnderstanding::new);
+                .orElseGet(BriefUnderstanding::new);
 
         if (understanding.getId() == null) {
             understanding.setPlanId(planId);
@@ -60,22 +63,34 @@ public class BriefUnderstandingService {
         understanding.setStatus(BriefUnderstandingStatus.DRAFT);
         understanding.setConfirmedBy(null);
         understanding.setConfirmedAt(null);
+        // A re-uploaded brief is a fresh document — planner chapter review
+        // must start over rather than carry stale confirmations forward.
+        understanding.setConfirmedChaptersJson(null);
 
         return response(understandingRepository.saveUnderstanding(understanding));
     }
 
+    /** Marks a contradiction as brief-version drift (new brief vs current UOB). */
+    private static final String BRIEF_DRIFT_PREFIX = "brief.";
+    /** Legacy marker for the retired form-vs-UOB reverse sync; filtered on read. */
+    private static final String LEGACY_FORM_PREFIX = "eventForm.";
+
+    /**
+     * Appends brief-version DRIFT contradictions to the UOB: facts a re-uploaded
+     * brief states that disagree with the current understanding. This is the only
+     * remaining producer of event-field contradictions now that the event form is
+     * a one-way projection of the UOB — a form edit can no longer raise one.
+     */
     @Transactional
     public BriefUnderstandingResponse appendConflictContradictions(
-        UUID planId,
-        List<PlanningIssue> issues
-    ) {
+            UUID planId,
+            List<PlanningIssue> issues) {
         List<PlanningIssue> conflicts = issues == null
-            ? List.of()
-            : issues.stream()
-                .filter(issue -> issue.getResolutionItemType()
-                    == ResolutionItemType.CONFLICTING_INFORMATION)
-                .filter(issue -> issue.getQuestion() != null && !issue.getQuestion().isBlank())
-                .toList();
+                ? List.of()
+                : issues.stream()
+                        .filter(issue -> issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION)
+                        .filter(issue -> issue.getQuestion() != null && !issue.getQuestion().isBlank())
+                        .toList();
         if (conflicts.isEmpty()) {
             return get(planId);
         }
@@ -104,7 +119,7 @@ public class BriefUnderstandingService {
             ObjectNode contradiction = objectMapper.createObjectNode();
             if (issue.getFieldPath() != null && !issue.getFieldPath().isBlank()) {
                 contradiction.put("field1", issue.getFieldPath());
-                contradiction.put("field2", "eventForm." + issue.getFieldPath());
+                contradiction.put("field2", BRIEF_DRIFT_PREFIX + issue.getFieldPath());
             }
             contradiction.put("resolution", issue.getQuestion());
             contradictions.add(contradiction);
@@ -122,14 +137,14 @@ public class BriefUnderstandingService {
     @Transactional(readOnly = true)
     public BriefUnderstandingResponse get(UUID planId) {
         return understandingRepository.findByPlanId(planId)
-            .map(this::response)
-            .orElse(null);
+                .map(this::response)
+                .orElse(null);
     }
 
     @Transactional
     public BriefUnderstandingResponse applyResolvedClarifications(UUID eventId) {
         BriefUnderstanding understanding = understandingRepository.findByEventId(eventId)
-            .orElse(null);
+                .orElse(null);
         if (understanding == null) {
             return null;
         }
@@ -152,9 +167,8 @@ public class BriefUnderstandingService {
 
         CorporateEventNormalization normalization = deserialize(understanding.getDraftJson());
         CorporateEventNormalization merged = answerMergeService.mergeResolvedAnswers(
-            understanding.getEventId(),
-            normalization
-        );
+                understanding.getEventId(),
+                normalization);
 
         Instant confirmedAt = Instant.now();
         int versionNumber = understanding.getLatestVersionNumber() + 1;
@@ -174,7 +188,9 @@ public class BriefUnderstandingService {
         understanding.setConfirmedBy(userId);
         understanding.setConfirmedAt(confirmedAt);
 
-        return response(understandingRepository.saveUnderstanding(understanding));
+        BriefUnderstandingResponse result = response(understandingRepository.saveUnderstanding(understanding));
+        events.publishEvent(new UnderstandingConfirmedEvent(planId));
+        return result;
     }
 
     @Transactional
@@ -193,25 +209,22 @@ public class BriefUnderstandingService {
 
     @Transactional
     public BriefUnderstandingResponse confirmReviewedSnapshot(
-        UUID planId,
-        String snapshotJson,
-        UUID userId
-    ) {
+            UUID planId,
+            String snapshotJson,
+            UUID userId) {
         BriefUnderstanding understanding = requireUnderstanding(planId);
         if (!understanding.getDraftJson().equals(snapshotJson)) {
             throw new IllegalStateException(
-                "The brief understanding changed after this review was sent. Send the latest version for review."
-            );
+                    "The brief understanding changed after this review was sent. Send the latest version for review.");
         }
         return confirm(planId, userId);
     }
 
     @Transactional
     public BriefUnderstandingResponse patchDraftSection(
-        UUID planId,
-        String sectionKey,
-        Map<String, JsonNode> fields
-    ) {
+            UUID planId,
+            String sectionKey,
+            Map<String, JsonNode> fields) {
         BriefUnderstanding understanding = requireUnderstanding(planId);
 
         ObjectNode root;
@@ -243,6 +256,16 @@ public class BriefUnderstandingService {
             understanding.setStatus(resolveStatusAfterEdit(understanding));
         }
 
+        // An edited section reopens its chapter — confirmation must reflect
+        // what the planner has actually reviewed.
+        String chapter = SECTION_TO_CHAPTER.get(sectionKey);
+        if (chapter != null) {
+            Set<String> confirmed = readConfirmedChapters(understanding);
+            if (confirmed.remove(chapter)) {
+                writeConfirmedChapters(understanding, confirmed);
+            }
+        }
+
         return response(understandingRepository.saveUnderstanding(understanding));
     }
 
@@ -255,9 +278,8 @@ public class BriefUnderstandingService {
      */
     @Transactional
     public BriefUnderstandingResponse reconcileAudienceDerivedFields(
-        UUID planId,
-        Set<String> editedFields
-    ) {
+            UUID planId,
+            Set<String> editedFields) {
         BriefUnderstanding understanding = requireUnderstanding(planId);
 
         ObjectNode root;
@@ -275,18 +297,16 @@ public class BriefUnderstandingService {
         CorporateEventNormalization.Audience audience;
         try {
             audience = objectMapper.treeToValue(
-                audienceNode,
-                CorporateEventNormalization.Audience.class
-            );
+                    audienceNode,
+                    CorporateEventNormalization.Audience.class);
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to read the audience section.", exception);
         }
 
-        CorporateEventNormalization.Audience reconciled =
-            audienceDerivationCalculator.reconcileAfterEdit(audience, editedFields);
+        CorporateEventNormalization.Audience reconciled = audienceDerivationCalculator.reconcileAfterEdit(audience,
+                editedFields);
         ((ObjectNode) audienceNode).setAll(
-            (ObjectNode) objectMapper.valueToTree(reconciled)
-        );
+                (ObjectNode) objectMapper.valueToTree(reconciled));
 
         try {
             understanding.setDraftJson(objectMapper.writeValueAsString(root));
@@ -298,16 +318,125 @@ public class BriefUnderstandingService {
     }
 
     private boolean hasContradictionResolution(
-        ArrayNode contradictions,
-        String resolution
-    ) {
+            ArrayNode contradictions,
+            String resolution) {
         for (JsonNode item : contradictions) {
             JsonNode existing = item.get("resolution");
-            if (existing != null && resolution.equals(existing.asText())) {
+            if (existing != null && resolution.equals(existing.asString())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Dismisses an intra-document contradiction — the AI's own draft
+     * disagreeing with itself (e.g. two sections implying different event
+     * durations), as opposed to a brief-drift contradiction (a re-uploaded
+     * brief disagreeing with the already-confirmed UOB, marked by a
+     * {@code field2} starting with {@link #BRIEF_DRIFT_PREFIX}). Brief-drift
+     * contradictions have a backing {@code PlanningIssue} and are resolved
+     * through Open Questions instead; this method rejects them so that path
+     * stays the single source of truth for that kind.
+     *
+     * <p>Matched by full field equality rather than an index, since the
+     * planner-facing list is a filtered display view
+     * ({@link #deserializeForDisplay}) whose positions can differ from the
+     * raw stored array. Removing at most one matching entry is idempotent —
+     * dismissing an already-removed contradiction is a harmless no-op.
+     */
+    @Transactional
+    public BriefUnderstandingResponse dismissContradiction(
+            UUID planId,
+            CorporateEventNormalization.ContradictionItem target) {
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+
+        if (target.field2() != null && target.field2().startsWith(BRIEF_DRIFT_PREFIX)) {
+            throw new IllegalArgumentException(
+                    "This contradiction reflects a brief change and is resolved from Open Questions.");
+        }
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        JsonNode contradictionsNode = root.get("contradictions");
+        if (contradictionsNode instanceof ArrayNode contradictions) {
+            ArrayNode retained = objectMapper.createArrayNode();
+            boolean removed = false;
+            for (JsonNode item : contradictions) {
+                if (!removed && matchesContradiction(item, target)) {
+                    removed = true;
+                    continue;
+                }
+                retained.add(item);
+            }
+            root.set("contradictions", retained);
+        }
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    private boolean matchesContradiction(
+            JsonNode item,
+            CorporateEventNormalization.ContradictionItem target) {
+        return Objects.equals(textOrNull(item.get("field1")), target.field1())
+                && Objects.equals(textOrNull(item.get("value1")), target.value1())
+                && Objects.equals(textOrNull(item.get("field2")), target.field2())
+                && Objects.equals(textOrNull(item.get("value2")), target.value2())
+                && Objects.equals(textOrNull(item.get("resolution")), target.resolution());
+    }
+
+    /**
+     * Marks an assumption as reviewed. Unlike contradictions and clarification
+     * questions, an assumption is advisory context the AI noted — there is
+     * nothing to "resolve," only to acknowledge — so this clears the
+     * {@code needsReview} flag in place rather than removing the entry: the
+     * assumption itself remains valid documented context.
+     */
+    @Transactional
+    public BriefUnderstandingResponse acknowledgeAssumption(
+            UUID planId,
+            CorporateEventNormalization.AssumptionItem target) {
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        JsonNode assumptionsNode = root.get("assumptions");
+        if (assumptionsNode instanceof ArrayNode assumptions) {
+            for (JsonNode item : assumptions) {
+                if (item instanceof ObjectNode assumptionNode
+                        && Objects.equals(textOrNull(assumptionNode.get("assumption")), target.assumption())
+                        && Objects.equals(textOrNull(assumptionNode.get("basis")), target.basis())) {
+                    assumptionNode.put("needsReview", false);
+                    break;
+                }
+            }
+        }
+
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    private String textOrNull(JsonNode node) {
+        return node == null || node.isNull() ? null : node.asString();
     }
 
     private BriefUnderstandingStatus resolveStatusAfterEdit(BriefUnderstanding understanding) {
@@ -315,26 +444,26 @@ public class BriefUnderstandingService {
             return BriefUnderstandingStatus.DRAFT;
         }
         BriefUnderstandingVersion confirmedVersion = versionRepository
-            .findVersionById(understanding.getLatestConfirmedVersionId())
-            .orElse(null);
+                .findVersionById(understanding.getLatestConfirmedVersionId())
+                .orElse(null);
         if (confirmedVersion == null) {
             return BriefUnderstandingStatus.DRAFT;
         }
         CorporateEventNormalization draft = deserialize(understanding.getDraftJson());
         CorporateEventNormalization confirmed = deserialize(confirmedVersion.getSnapshotJson());
         return editableSectionsEqual(draft, confirmed)
-            ? BriefUnderstandingStatus.CONFIRMED
-            : BriefUnderstandingStatus.DRAFT;
+                ? BriefUnderstandingStatus.CONFIRMED
+                : BriefUnderstandingStatus.DRAFT;
     }
 
     private boolean editableSectionsEqual(
-        CorporateEventNormalization draft,
-        CorporateEventNormalization confirmed
-    ) {
+            CorporateEventNormalization draft,
+            CorporateEventNormalization confirmed) {
         return Objects.equals(draft.eventIdentity(), confirmed.eventIdentity())
-            && Objects.equals(draft.objectives(), confirmed.objectives())
-            && Objects.equals(draft.audience(), confirmed.audience())
-            && Objects.equals(draft.budget(), confirmed.budget());
+                && Objects.equals(draft.objectives(), confirmed.objectives())
+                && Objects.equals(draft.audience(), confirmed.audience())
+                && Objects.equals(draft.scope(), confirmed.scope())
+                && Objects.equals(draft.budget(), confirmed.budget());
     }
 
     @Transactional(readOnly = true)
@@ -361,30 +490,42 @@ public class BriefUnderstandingService {
         BriefUnderstanding understanding = optional.get();
         if (understanding.getLatestConfirmedVersionId() == null) {
             throw new IllegalStateException(
-                "Confirm the Understanding of the Brief before generating the Big Idea."
-            );
+                    "Confirm the Understanding of the Brief before generating the Big Idea.");
         }
 
         BriefUnderstandingVersion version = versionRepository
-            .findVersionById(understanding.getLatestConfirmedVersionId())
-            .orElseThrow(() -> new IllegalStateException(
-                "The confirmed Understanding version could not be found."
-            ));
+                .findVersionById(understanding.getLatestConfirmedVersionId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "The confirmed Understanding version could not be found."));
         return Optional.of(deserialize(version.getSnapshotJson()));
     }
 
     @Transactional(readOnly = true)
     public Optional<CorporateEventNormalization> currentDraftNormalization(UUID planId) {
         return understandingRepository.findByPlanId(planId)
-            .map(BriefUnderstanding::getDraftJson)
-            .filter(json -> json != null && !json.isBlank())
-            .map(this::deserialize);
+                .map(BriefUnderstanding::getDraftJson)
+                .filter(json -> json != null && !json.isBlank())
+                .map(this::deserialize);
     }
 
     /**
-     * Returns the current draft normalization, but only after requiring that at least one confirmed
-     * version exists. This ensures the planner has reviewed the brief at least once while still
-     * allowing any subsequent UOB edits to be reflected immediately in big idea generation.
+     * When the Understanding of the Brief was last modified — used by downstream
+     * artifacts (e.g. the budget estimate) to detect that they were generated
+     * from an older version of the brief and are now out of date.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Instant> currentDraftUpdatedAt(UUID planId) {
+        return understandingRepository.findByPlanId(planId)
+                .map(BriefUnderstanding::getUpdatedAt);
+    }
+
+    /**
+     * Returns the current draft normalization, but only after requiring that at
+     * least one confirmed
+     * version exists. This ensures the planner has reviewed the brief at least once
+     * while still
+     * allowing any subsequent UOB edits to be reflected immediately in big idea
+     * generation.
      */
     @Transactional(readOnly = true)
     public Optional<CorporateEventNormalization> currentDraftNormalizationGated(UUID planId) {
@@ -396,37 +537,166 @@ public class BriefUnderstandingService {
         BriefUnderstanding understanding = optional.get();
         if (understanding.getLatestConfirmedVersionId() == null) {
             throw new IllegalStateException(
-                "Confirm the Understanding of the Brief before generating the Big Idea."
-            );
+                    "Confirm the Understanding of the Brief before generating the Big Idea.");
         }
 
         return Optional.of(deserialize(understanding.getDraftJson()));
     }
 
+    /** The document's canonical chapters (mirrored by the frontend). */
+    public static final List<String> UNDERSTANDING_CHAPTERS = List.of(
+            "uob-identity",
+            "uob-audience",
+            "uob-requirements",
+            "uob-constraints",
+            "uob-confirmation");
+
+    private static final Map<String, String> SECTION_TO_CHAPTER = Map.ofEntries(
+            Map.entry("eventIdentity", "uob-identity"),
+            Map.entry("objectives", "uob-identity"),
+            Map.entry("audience", "uob-audience"),
+            Map.entry("stakeholders", "uob-audience"),
+            Map.entry("brandingAndSignage", "uob-audience"),
+            Map.entry("programme", "uob-requirements"),
+            Map.entry("scope", "uob-requirements"),
+            Map.entry("venueAndSpaces", "uob-requirements"),
+            Map.entry("avProductionAndTechnology", "uob-requirements"),
+            Map.entry("communications", "uob-requirements"),
+            Map.entry("registration", "uob-requirements"),
+            Map.entry("budget", "uob-constraints"),
+            Map.entry("complianceAndGovernance", "uob-constraints"),
+            Map.entry("accessibilityAndInclusion", "uob-constraints"),
+            Map.entry("catering", "uob-constraints"),
+            Map.entry("accommodation", "uob-constraints"),
+            Map.entry("transportAndLogistics", "uob-constraints"),
+            Map.entry("sustainability", "uob-constraints"),
+            Map.entry("assumptions", "uob-confirmation"),
+            Map.entry("contradictions", "uob-confirmation"));
+
+    /**
+     * Per-chapter confirmation is the PLANNER'S internal review only: it
+     * gates sending the document to the client, and CONFIRMED status comes
+     * exclusively from the client's review decision — never from here.
+     */
+    @Transactional
+    public BriefUnderstandingResponse confirmChapter(UUID planId, String chapterId, UUID userId) {
+        if (!UNDERSTANDING_CHAPTERS.contains(chapterId)) {
+            throw new IllegalArgumentException("Unknown understanding chapter: " + chapterId);
+        }
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+        Set<String> confirmed = readConfirmedChapters(understanding);
+        confirmed.add(chapterId);
+        writeConfirmedChapters(understanding, confirmed);
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    /** All chapters planner-reviewed — the precondition for client review. */
+    @Transactional(readOnly = true)
+    public boolean allChaptersConfirmed(UUID planId) {
+        return understandingRepository.findByPlanId(planId)
+                .map(understanding -> readConfirmedChapters(understanding).containsAll(UNDERSTANDING_CHAPTERS))
+                .orElse(false);
+    }
+
+    /**
+     * Reopens a chapter. A fully confirmed document drops back to draft —
+     * the confirmed snapshot version is kept as history.
+     */
+    @Transactional
+    public BriefUnderstandingResponse unconfirmChapter(UUID planId, String chapterId) {
+        if (!UNDERSTANDING_CHAPTERS.contains(chapterId)) {
+            throw new IllegalArgumentException("Unknown understanding chapter: " + chapterId);
+        }
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+        Set<String> confirmed = readConfirmedChapters(understanding);
+        if (confirmed.remove(chapterId)) {
+            writeConfirmedChapters(understanding, confirmed);
+            if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
+                understanding.setStatus(BriefUnderstandingStatus.DRAFT);
+            }
+            understandingRepository.saveUnderstanding(understanding);
+        }
+        return response(understanding);
+    }
+
+    private Set<String> readConfirmedChapters(BriefUnderstanding understanding) {
+        Set<String> chapters = new LinkedHashSet<>();
+        String json = understanding.getConfirmedChaptersJson();
+        if (json == null || json.isBlank())
+            return chapters;
+        try {
+            JsonNode node = objectMapper.readTree(json);
+            if (node.isArray()) {
+                node.forEach(entry -> {
+                    if (entry.isString())
+                        chapters.add(entry.asString());
+                });
+            }
+        } catch (Exception exception) {
+            // A malformed set is treated as empty rather than blocking review.
+        }
+        return chapters;
+    }
+
+    private void writeConfirmedChapters(BriefUnderstanding understanding, Set<String> chapters) {
+        ArrayNode array = objectMapper.createArrayNode();
+        chapters.forEach(array::add);
+        understanding.setConfirmedChaptersJson(array.toString());
+    }
+
     private BriefUnderstanding requireUnderstanding(UUID planId) {
         return understandingRepository.findByPlanId(planId)
-            .orElseThrow(() -> new NoSuchElementException(
-                "Understanding of the Brief not found for plan: " + planId
-            ));
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Understanding of the Brief not found for plan: " + planId));
     }
 
     private BriefUnderstandingResponse response(BriefUnderstanding understanding) {
         return BriefUnderstandingResponse.from(
-            understanding,
-            deserialize(understanding.getDraftJson())
-        );
+                understanding,
+                List.copyOf(readConfirmedChapters(understanding)),
+                deserializeForDisplay(understanding.getDraftJson()));
+    }
+
+    /**
+     * Deserialize the draft for display, dropping legacy form-vs-UOB
+     * contradictions. The reverse form-to-UOB sync that produced
+     * {@code eventForm.*} contradictions has been retired — the event form is
+     * now a one-way projection of the UOB — so any such entry left in stored
+     * drafts is stale noise and is filtered out on read. Genuine within-brief
+     * and brief-drift ({@code brief.*}) contradictions are preserved.
+     */
+    private CorporateEventNormalization deserializeForDisplay(String json) {
+        try {
+            JsonNode rootNode = objectMapper.readTree(json);
+            JsonNode contradictionsNode = rootNode.get("contradictions");
+            if (rootNode instanceof ObjectNode root
+                    && contradictionsNode != null && contradictionsNode.isArray()) {
+                ArrayNode kept = objectMapper.createArrayNode();
+                for (JsonNode entry : contradictionsNode) {
+                    JsonNode field2 = entry.get("field2");
+                    if (field2 != null && field2.isString()
+                            && field2.asString().startsWith(LEGACY_FORM_PREFIX)) {
+                        continue;
+                    }
+                    kept.add(entry);
+                }
+                root.set("contradictions", kept);
+                return objectMapper.treeToValue(root, CorporateEventNormalization.class);
+            }
+        } catch (Exception exception) {
+            // Fall back to the plain read if the contradiction surgery fails.
+        }
+        return deserialize(json);
     }
 
     private String serialize(CorporateEventNormalization normalization) {
         try {
             return objectMapper.writeValueAsString(
-                normalization != null ? normalization : CorporateEventNormalization.empty()
-            );
+                    normalization != null ? normalization : CorporateEventNormalization.empty());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                "Failed to store the Understanding of the Brief.",
-                exception
-            );
+                    "Failed to store the Understanding of the Brief.",
+                    exception);
         }
     }
 
@@ -435,9 +705,8 @@ public class BriefUnderstandingService {
             return objectMapper.readValue(json, CorporateEventNormalization.class);
         } catch (Exception exception) {
             throw new IllegalStateException(
-                "Failed to read the Understanding of the Brief.",
-                exception
-            );
+                    "Failed to read the Understanding of the Brief.",
+                    exception);
         }
     }
 }

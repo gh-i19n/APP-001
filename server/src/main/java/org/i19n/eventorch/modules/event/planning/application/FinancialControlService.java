@@ -7,8 +7,10 @@ import org.i19n.eventorch.modules.event.planning.application.port.CorporateEvent
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.FinancialRecordPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.FinancialRecordStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.FinancialRecordType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.FundingSource;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
@@ -20,10 +22,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -49,7 +57,8 @@ public class FinancialControlService {
         String reference,
         String description,
         LocalDate effectiveDate,
-        LocalDate dueDate
+        LocalDate dueDate,
+        FundingSource fundingSource
     ) {}
 
     public record UpdateStatusCommand(FinancialRecordStatus status) {}
@@ -63,6 +72,7 @@ public class FinancialControlService {
         FinancialRecordType recordType,
         FinancialRecordStatus status,
         BigDecimal amount,
+        FundingSource fundingSource,
         String reference,
         String description,
         LocalDate effectiveDate,
@@ -72,6 +82,34 @@ public class FinancialControlService {
         Instant approvedAt,
         Instant createdAt,
         Instant updatedAt
+    ) {}
+
+    public record LineRollup(
+        UUID budgetLineId,
+        String label,
+        String category,
+        EventCapability capabilityType,
+        BigDecimal allocated,
+        BigDecimal estimated,
+        BigDecimal quoted,
+        BigDecimal committed,
+        BigDecimal invoiced,
+        BigDecimal paid,
+        BigDecimal outstanding,
+        BigDecimal variance,
+        BigDecimal utilisation
+    ) {}
+
+    public record CategoryRollup(
+        String category,
+        int lineCount,
+        BigDecimal allocated,
+        BigDecimal committed,
+        BigDecimal invoiced,
+        BigDecimal paid,
+        BigDecimal outstanding,
+        BigDecimal variance,
+        BigDecimal utilisation
     ) {}
 
     public record FinancialSnapshot(
@@ -85,7 +123,12 @@ public class FinancialControlService {
         BigDecimal paidTotal,
         BigDecimal outstandingTotal,
         BigDecimal variance,
-        List<FinancialRecordView> records
+        BigDecimal contingencyAmount,
+        BigDecimal contingencyUsed,
+        BigDecimal contingencyRemaining,
+        List<FinancialRecordView> records,
+        List<LineRollup> lineRollups,
+        List<CategoryRollup> categoryRollups
     ) {}
 
     @Transactional(readOnly = true)
@@ -117,12 +160,16 @@ public class FinancialControlService {
         record.setRecordType(command.recordType());
         record.setStatus(defaultStatus(command.recordType(), command.status()));
         record.setAmount(command.amount());
+        record.setFundingSource(command.fundingSource() != null
+            ? command.fundingSource()
+            : FundingSource.BUDGET);
         record.setReference(trimToNull(command.reference()));
         record.setDescription(trimToNull(command.description()));
         record.setEffectiveDate(command.effectiveDate());
         record.setDueDate(command.dueDate());
         record.setCreatedBy(tenantContext.getUserId());
         applyApprovalMetadata(record);
+        validateContingencyDraw(budget, record);
         FinancialRecord saved = financialRecordPort.saveFinancialRecord(record);
         synchronizeInvoiceStatus(budget, saved);
 
@@ -153,6 +200,9 @@ public class FinancialControlService {
         FinancialRecordStatus previousStatus = record.getStatus();
         record.setStatus(command.status());
         applyApprovalMetadata(record);
+        if (previousStatus != FinancialRecordStatus.APPROVED) {
+            validateContingencyDraw(budget, record);
+        }
         financialRecordPort.saveFinancialRecord(record);
         if (record.getRecordType() == FinancialRecordType.BUDGET_CHANGE
             && previousStatus != FinancialRecordStatus.APPROVED
@@ -233,11 +283,92 @@ public class FinancialControlService {
         BigDecimal committed = sum(records, FinancialRecordType.COMMITMENT);
         BigDecimal invoiced = sum(records, FinancialRecordType.INVOICE);
         BigDecimal paid = sum(records, FinancialRecordType.PAYMENT);
+        List<LineRollup> lineRollups = lineRollups(lines, records);
+        BigDecimal contingency = safeAmount(budget.getContingencyAmount());
+        BigDecimal contingencyUsed = contingencyUsed(records);
         return new FinancialSnapshot(
             budget.getId(), budget.getCurrency(), allocated, estimated, quoted,
             committed, invoiced, paid, invoiced.subtract(paid),
-            committed.subtract(allocated), records.stream().map(this::view).toList()
+            committed.subtract(allocated), contingency, contingencyUsed,
+            contingency.subtract(contingencyUsed),
+            records.stream().map(this::view).toList(),
+            lineRollups, categoryRollups(lineRollups)
         );
+    }
+
+    /** Approved BUDGET_CHANGE draws flagged as funded from contingency. */
+    private BigDecimal contingencyUsed(List<FinancialRecord> records) {
+        return records.stream()
+            .filter(record -> record.getRecordType() == FinancialRecordType.BUDGET_CHANGE)
+            .filter(record -> record.getFundingSource() == FundingSource.CONTINGENCY)
+            .filter(record -> record.getStatus() == FinancialRecordStatus.APPROVED)
+            .map(FinancialRecord::getAmount)
+            .reduce(ZERO, BigDecimal::add);
+    }
+
+    private List<LineRollup> lineRollups(List<BudgetLine> lines, List<FinancialRecord> records) {
+        return lines.stream()
+            .sorted(Comparator.comparingInt(BudgetLine::getSortOrder))
+            .map(line -> {
+                List<FinancialRecord> lineRecords = records.stream()
+                    .filter(record -> line.getId().equals(record.getBudgetLineId()))
+                    .toList();
+                BigDecimal lineAllocated = safeAmount(line.getAllocatedAmount());
+                BigDecimal committed = sum(lineRecords, FinancialRecordType.COMMITMENT);
+                BigDecimal invoiced = sum(lineRecords, FinancialRecordType.INVOICE);
+                BigDecimal paid = sum(lineRecords, FinancialRecordType.PAYMENT);
+                return new LineRollup(
+                    line.getId(), line.getLabel(), line.getCategory(),
+                    line.getCapabilityType(), lineAllocated,
+                    sum(lineRecords, FinancialRecordType.ESTIMATE),
+                    sum(lineRecords, FinancialRecordType.QUOTE),
+                    committed, invoiced, paid, invoiced.subtract(paid),
+                    committed.subtract(lineAllocated),
+                    utilisation(committed, lineAllocated)
+                );
+            })
+            .toList();
+    }
+
+    private List<CategoryRollup> categoryRollups(List<LineRollup> lineRollups) {
+        Map<String, List<LineRollup>> byCategory = lineRollups.stream()
+            .collect(Collectors.groupingBy(
+                rollup -> rollup.category() == null || rollup.category().isBlank()
+                    ? BudgetCategoryDefaults.UNCATEGORISED
+                    : rollup.category(),
+                LinkedHashMap::new,
+                Collectors.toList()
+            ));
+        return byCategory.entrySet().stream()
+            .map(entry -> {
+                List<LineRollup> group = entry.getValue();
+                BigDecimal allocated = sumOf(group, LineRollup::allocated);
+                BigDecimal committed = sumOf(group, LineRollup::committed);
+                BigDecimal invoiced = sumOf(group, LineRollup::invoiced);
+                BigDecimal paid = sumOf(group, LineRollup::paid);
+                return new CategoryRollup(
+                    entry.getKey(), group.size(), allocated, committed, invoiced,
+                    paid, invoiced.subtract(paid), committed.subtract(allocated),
+                    utilisation(committed, allocated)
+                );
+            })
+            .toList();
+    }
+
+    private BigDecimal sumOf(List<LineRollup> rollups, Function<LineRollup, BigDecimal> field) {
+        return rollups.stream().map(field).reduce(ZERO, BigDecimal::add);
+    }
+
+    /** Committed ÷ allocated at scale 4; null when nothing is allocated. */
+    private BigDecimal utilisation(BigDecimal committed, BigDecimal allocated) {
+        if (allocated == null || allocated.compareTo(ZERO) == 0) {
+            return null;
+        }
+        return committed.divide(allocated, 4, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal safeAmount(BigDecimal amount) {
+        return amount == null ? ZERO : amount;
     }
 
     private BigDecimal sumLines(List<BudgetLine> lines) {
@@ -258,10 +389,10 @@ public class FinancialControlService {
         return new FinancialRecordView(
             record.getId(), record.getBudgetLineId(), record.getServiceRequirementId(),
             record.getProposalId(), record.getParentRecordId(), record.getRecordType(),
-            record.getStatus(), record.getAmount(), record.getReference(),
-            record.getDescription(), record.getEffectiveDate(), record.getDueDate(),
-            record.getCreatedBy(), record.getApprovedBy(), record.getApprovedAt(),
-            record.getCreatedAt(), record.getUpdatedAt()
+            record.getStatus(), record.getAmount(), record.getFundingSource(),
+            record.getReference(), record.getDescription(), record.getEffectiveDate(),
+            record.getDueDate(), record.getCreatedBy(), record.getApprovedBy(),
+            record.getApprovedAt(), record.getCreatedAt(), record.getUpdatedAt()
         );
     }
 
@@ -276,6 +407,11 @@ public class FinancialControlService {
         if (command.recordType() != FinancialRecordType.BUDGET_CHANGE
             && command.amount().compareTo(ZERO) < 0) {
             throw new IllegalArgumentException("Financial amount cannot be negative.");
+        }
+        if (command.fundingSource() == FundingSource.CONTINGENCY
+            && command.recordType() != FinancialRecordType.BUDGET_CHANGE) {
+            throw new IllegalArgumentException(
+                "Only budget changes can draw from contingency.");
         }
         if (!line.getEventBudgetId().equals(budget.getId())) {
             throw new IllegalArgumentException("Budget line does not belong to this event.");
@@ -331,6 +467,32 @@ public class FinancialControlService {
         financialRecordPort.saveFinancialRecord(invoice);
     }
 
+    /**
+     * A contingency draw is validated at the moment it becomes APPROVED: it
+     * must be positive and fit inside the remaining contingency (computed
+     * excluding the record itself, which may already be persisted when
+     * approving an existing draft).
+     */
+    private void validateContingencyDraw(EventBudget budget, FinancialRecord record) {
+        if (record.getRecordType() != FinancialRecordType.BUDGET_CHANGE
+            || record.getFundingSource() != FundingSource.CONTINGENCY
+            || record.getStatus() != FinancialRecordStatus.APPROVED) {
+            return;
+        }
+        if (record.getAmount().compareTo(ZERO) <= 0) {
+            throw new IllegalArgumentException("Contingency draws must be positive.");
+        }
+        BigDecimal used = contingencyUsed(
+            financialRecordPort.findFinancialRecords(budget.getId()).stream()
+                .filter(existing -> !existing.getId().equals(record.getId()))
+                .toList());
+        BigDecimal remaining = safeAmount(budget.getContingencyAmount()).subtract(used);
+        if (record.getAmount().compareTo(remaining) > 0) {
+            throw new IllegalArgumentException(
+                "Contingency draw exceeds the remaining contingency.");
+        }
+    }
+
     private void applyBudgetChange(EventBudget budget, FinancialRecord record) {
         BudgetLine line = requireLine(budget, record.getBudgetLineId());
         line.setAllocatedAmount(line.getAllocatedAmount().add(record.getAmount()));
@@ -375,7 +537,10 @@ public class FinancialControlService {
         line.setEventBudgetId(budget.getId());
         line.setLabel(service.getServiceName());
         line.setCategory(service.getCategory());
-        line.setAllocatedAmount(proposal.getProposedAmount());
+        // Zero allocation on purpose: a commitment against an unbudgeted service
+        // must surface as variance and a readiness gap, not silently inflate the
+        // allocated total by the full quote (which hid overcommitment).
+        line.setAllocatedAmount(ZERO);
         line.setSortOrder(budgetPort.findBudgetLines(budget.getId()).size());
         BudgetLine saved = budgetPort.saveBudgetLine(line);
         service.setBudgetLineId(saved.getId());

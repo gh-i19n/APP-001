@@ -50,4 +50,13 @@ public class BudgetLine extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /**
+     * Provenance of a line seeded by the estimate→budget bridge (the estimate
+     * line's scopeReference, or its normalized label). Null for planner-created
+     * lines. Makes the bridge idempotent: a re-run only imports refs that are
+     * not present yet.
+     */
+    @Column(name = "source_estimate_ref", length = 255)
+    private String sourceEstimateRef;
 }

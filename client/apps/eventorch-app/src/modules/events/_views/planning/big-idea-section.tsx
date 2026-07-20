@@ -31,6 +31,7 @@ import {
   usePlanningDashboardSnapshotByEvent,
   useCreateBigIdeaReviewLinkMutation,
   useBigIdeaReviewStatus,
+  useObjectives,
 } from "../../hooks/use-corporate-plan";
 import type { ClientContact } from "../../types/corporate-planning";
 
@@ -142,7 +143,8 @@ function BigIdeaReviewPanel({
       <div className="space-y-2">
         <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
           <Icon name="Check" size={14} />
-          Big Idea approved — plan readiness check satisfied.
+          Big Idea approved — the &quot;Event vision approved&quot; readiness
+          check is satisfied.
         </div>
         <p className="text-xs text-ink-4 m-0">
           To revise, regenerate any section above. This will start a new
@@ -1023,6 +1025,7 @@ export function BigIdeaSection() {
 
   const bigIdeaQuery = useBigIdea(planId);
   const understandingQuery = useBriefUnderstanding(planId);
+  const objectivesQuery = useObjectives(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const exportMutation = useExportBigIdeaMutation(planId);
   const [error, setError] = useState<string | null>(null);
@@ -1032,12 +1035,18 @@ export function BigIdeaSection() {
   const isGenerating = generateMutation.isPending;
   const understandingConfirmed =
     understandingQuery.data?.status === "CONFIRMED";
+  const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0;
 
   function handleGenerate() {
     setError(null);
     generateMutation.mutate(undefined, {
-      onError: () =>
-        setError("Failed to generate the Big Idea. Check AI configuration."),
+      onError: (mutationError) =>
+        setError(
+          getApiErrorMessage(
+            mutationError,
+            "Failed to generate the Big Idea. Check AI configuration.",
+          ),
+        ),
     });
   }
 
@@ -1088,41 +1097,46 @@ export function BigIdeaSection() {
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent;
 
   if (!bigIdea || !hasBlueprintContent) {
+    const blocked = !understandingConfirmed || !hasObjectives;
+
     return (
       <div className="mt-4 flex flex-col gap-3">
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-6 sm:px-6 sm:py-7">
-          <div className="flex items-start gap-3 sm:gap-4">
-            <div
-              className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${hasStaleBlueprintAttempt ? "bg-warn-tint" : "bg-accent-tint"}`}
-            >
-              <Icon
-                name={hasStaleBlueprintAttempt ? "AlertTriangle" : "InfoCircle"}
-                size={16}
-                className={
-                  hasStaleBlueprintAttempt ? "text-warn" : "text-accent"
-                }
-              />
-            </div>
-            <div>
-              <div className="font-medium text-sm text-ink mb-1">
-                {hasStaleBlueprintAttempt
-                  ? "Generation incomplete — regenerate to try again"
-                  : "Generate the Big Idea"}
-              </div>
-              <p className="text-xs leading-normal text-ink-3 m-0 max-w-96">
-                {hasStaleBlueprintAttempt
-                  ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
-                  : "The Big Idea is the central strategic concept that connects your business objectives to every element of the event — from opening keynote to post-event activation."}
-              </p>
-            </div>
+        <div
+          className={`rounded-lg border px-7 py-8 text-center ${
+            blocked || hasStaleBlueprintAttempt
+              ? "border-warn bg-warn-tint"
+              : "border-rule bg-card"
+          }`}
+        >
+          <div
+            className={`mx-auto mb-3.5 grid size-11 shrink-0 place-items-center rounded-full ${
+              hasStaleBlueprintAttempt
+                ? "bg-card text-warn"
+                : "bg-accent-tint text-accent"
+            }`}
+          >
+            <Icon
+              name={hasStaleBlueprintAttempt ? "AlertTriangle" : "LucideSparkles"}
+              size={20}
+            />
           </div>
-          <div className="mt-5 flex items-center gap-3">
+          <h2 className="text-xl font-semibold text-ink">
+            {hasStaleBlueprintAttempt
+              ? "Generation incomplete — regenerate to try again"
+              : "Generate the Big Idea"}
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-4">
+            {hasStaleBlueprintAttempt
+              ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
+              : "The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation."}
+          </p>
+          <div className="mt-5 flex items-center justify-center gap-3">
             <Button
               className="w-full justify-center sm:w-auto"
               type="button"
               variant="primary"
               size="sm"
-              disabled={!planId || !understandingConfirmed}
+              disabled={!planId || blocked}
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={14} />
@@ -1132,8 +1146,26 @@ export function BigIdeaSection() {
             </Button>
           </div>
           {!understandingConfirmed ? (
-            <p className="text-xs text-ink-4 mt-3 m-0">
-              Confirm the Brief Understanding before generating the Big Idea.
+            <p className="mt-3.5 text-xs text-warn">
+              Needs the Brief Understanding confirmed first —{" "}
+              <Link
+                className="underline"
+                href={`/events/${eventId}/concept/understanding`}
+              >
+                review it here
+              </Link>
+              .
+            </p>
+          ) : !hasObjectives ? (
+            <p className="mt-3.5 text-xs text-warn">
+              Add at least one planning objective first —{" "}
+              <Link
+                className="underline"
+                href={`/events/${eventId}/concept/big-idea#objectives`}
+              >
+                add one now
+              </Link>
+              .
             </p>
           ) : null}
           {error ? (
@@ -1286,6 +1318,7 @@ export function BigIdeaSidebarCard() {
 
   const bigIdeaQuery = useBigIdea(planId);
   const understandingQuery = useBriefUnderstanding(planId);
+  const objectivesQuery = useObjectives(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const exportMutation = useExportBigIdeaMutation(planId);
   const [modalOpen, setModalOpen] = useState(false);
@@ -1296,6 +1329,7 @@ export function BigIdeaSidebarCard() {
   const isGenerating = generateMutation.isPending;
   const understandingConfirmed =
     understandingQuery.data?.status === "CONFIRMED";
+  const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0;
   const hasBlueprintContent = !!(
     bigIdea?.bigIdea ||
     bigIdea?.businessObjective ||
@@ -1305,7 +1339,13 @@ export function BigIdeaSidebarCard() {
   function handleGenerate() {
     setError(null);
     generateMutation.mutate(undefined, {
-      onError: () => setError("Failed to generate. Check AI configuration."),
+      onError: (mutationError) =>
+        setError(
+          getApiErrorMessage(
+            mutationError,
+            "Failed to generate. Check AI configuration.",
+          ),
+        ),
     });
   }
 
@@ -1373,7 +1413,7 @@ export function BigIdeaSidebarCard() {
               variant="primary"
               size="sm"
               className="w-full justify-center"
-              disabled={!planId || !understandingConfirmed}
+              disabled={!planId || !understandingConfirmed || !hasObjectives}
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={13} />
@@ -1382,6 +1422,10 @@ export function BigIdeaSidebarCard() {
             {!understandingConfirmed ? (
               <p className="text-xs text-inverse-muted mt-2 m-0">
                 Confirm the Brief Understanding first.
+              </p>
+            ) : !hasObjectives ? (
+              <p className="text-xs text-inverse-muted mt-2 m-0">
+                Add a planning objective first.
               </p>
             ) : null}
             {error ? (

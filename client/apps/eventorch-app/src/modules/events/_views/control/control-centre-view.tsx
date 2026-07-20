@@ -2,6 +2,7 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useControlCentre } from "../../hooks/use-planner-event";
@@ -18,7 +19,7 @@ function exceptionHref(
   if (exception.entityType === "APPROVAL")
     return `/events/${eventId}/control/approvals`;
   if (exception.entityType === "BUDGET")
-    return `/events/${eventId}/coordination/budget`;
+    return `/events/${eventId}/budget`;
   return `/events/${eventId}/control/centre`;
 }
 
@@ -134,8 +135,10 @@ export function ControlCentreView() {
                 <p
                   className={`m-0 mt-1 font-mono text-2xl ${Number(financials.variance) > 0 ? "text-risk" : "text-ink"}`}
                 >
-                  {financials.currency ?? ""}{" "}
-                  {Number(financials.variance).toLocaleString()}
+                  {formatCurrency(
+                    Number(financials.variance),
+                    financials.currency ?? "USD",
+                  )}
                 </p>
               </div>
             ) : null}

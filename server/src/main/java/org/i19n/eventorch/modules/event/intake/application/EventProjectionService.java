@@ -18,10 +18,13 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -54,8 +57,61 @@ public class EventProjectionService {
         "planningDeadline", "leadPlannerName", "venueAddress"
     );
 
+    /**
+     * How a brief-derived value is reconciled against a non-empty event field.
+     *
+     * <ul>
+     *   <li>{@code RECONCILE} — brief ingestion: a differing, manually-set
+     *       event value is preserved and a {@code CONFLICTING_INFORMATION}
+     *       question is raised instead of overwriting.</li>
+     *   <li>{@code AUTHORITATIVE} — the Brief Understanding is the source of
+     *       truth (planner UOB edit): the downstream event field is overwritten
+     *       to match and no contradiction is raised.</li>
+     * </ul>
+     */
+    public enum ProjectionMode {
+        RECONCILE,
+        AUTHORITATIVE
+    }
+
+    /**
+     * Context for how the projection was triggered, used to generate
+     * human-readable conflict messages.
+     *
+     * <ul>
+     *   <li>{@code FIRST_INGEST} — brief v1 seeding the event (no conflicts
+     *       expected, but if raised they compare brief vs event form).</li>
+     *   <li>{@code RE_INGEST_DRIFT} — brief v2+ uploaded, comparing against the
+     *       current Understanding (the event just mirrors the UOB, so conflicts
+     *       compare brief v2 vs UOB v1).</li>
+     * </ul>
+     */
+    public enum ProjectionContext {
+        FIRST_INGEST,
+        RE_INGEST_DRIFT
+    }
+
     @Transactional
     public ProjectionResult apply(Event event, List<BriefExtractionResult.ExtractedField> fields) {
+        return apply(event, fields, ProjectionMode.RECONCILE, ProjectionContext.FIRST_INGEST);
+    }
+
+    @Transactional
+    public ProjectionResult apply(
+        Event event,
+        List<BriefExtractionResult.ExtractedField> fields,
+        ProjectionMode mode
+    ) {
+        return apply(event, fields, mode, ProjectionContext.FIRST_INGEST);
+    }
+
+    @Transactional
+    public ProjectionResult apply(
+        Event event,
+        List<BriefExtractionResult.ExtractedField> fields,
+        ProjectionMode mode,
+        ProjectionContext context
+    ) {
         if (fields == null || fields.isEmpty()) return new ProjectionResult(List.of(), List.of(), List.of());
 
         List<EventFieldMetadata> metadataUpdates = new ArrayList<>();
@@ -82,11 +138,19 @@ public class EventProjectionService {
                             boolean changed = applyField(event, eventField, value);
                             if (changed) appliedFields.add(eventField);
                         } else if (!eventFieldMatches(event, eventField, value)) {
-                            newIssues.add(createIssue(
-                                event.getId(),
-                                conflictingEventField(event, eventField, field),
-                                ResolutionItemType.CONFLICTING_INFORMATION
-                            ));
+                            if (mode == ProjectionMode.AUTHORITATIVE) {
+                                // The Brief Understanding is the source of truth:
+                                // overwrite the downstream event field to match
+                                // rather than raising a contradiction.
+                                boolean changed = applyField(event, eventField, value);
+                                if (changed) appliedFields.add(eventField);
+                            } else {
+                                newIssues.add(createIssue(
+                                    event.getId(),
+                                    conflictingEventField(event, eventField, field, context),
+                                    ResolutionItemType.CONFLICTING_INFORMATION
+                                ));
+                            }
                         }
                     }
                     recordMetadata(event.getId(), field,
@@ -173,23 +237,27 @@ public class EventProjectionService {
                     } catch (NumberFormatException e) { yield false; }
                 }
                 case "planningBudget" -> {
-                    try {
-                        BigDecimal budget = new BigDecimal(value.trim());
-                        if (event.getPlanningBudget() != null
-                            && event.getPlanningBudget().compareTo(budget) == 0) yield false;
-                        event.setPlanningBudget(budget);
-                        yield true;
-                    } catch (NumberFormatException e) { yield false; }
+                    BigDecimal budget = parseCurrencyAmount(value);
+                    if (budget == null) yield false;
+                    if (event.getPlanningBudget() != null
+                        && event.getPlanningBudget().compareTo(budget) == 0) yield false;
+                    event.setPlanningBudget(budget);
+                    yield true;
                 }
                 case "startDate" -> {
-                    LocalDate date = LocalDate.parse(value.trim());
-                    if (Objects.equals(event.getStartDate(), date)) yield false;
+                    LocalDate date = boundaryDate(value, true);
+                    if (date == null || Objects.equals(event.getStartDate(), date)) yield false;
+                    // Never fill a start after the form's end date — the
+                    // disagreement surfaces on the endDate field instead of
+                    // persisting an inverted range.
+                    if (event.getEndDate() != null && date.isAfter(event.getEndDate())) yield false;
                     event.setStartDate(date);
                     yield true;
                 }
                 case "endDate" -> {
-                    LocalDate date = LocalDate.parse(value.trim());
-                    if (Objects.equals(event.getEndDate(), date)) yield false;
+                    LocalDate date = boundaryDate(value, false);
+                    if (date == null || Objects.equals(event.getEndDate(), date)) yield false;
+                    if (event.getStartDate() != null && date.isBefore(event.getStartDate())) yield false;
                     event.setEndDate(date);
                     yield true;
                 }
@@ -232,15 +300,21 @@ public class EventProjectionService {
             return switch (fieldPath) {
                 case "attendeeCount" ->
                     attendeeCountMatches(event.getAttendeeCount(), value);
-                case "planningBudget" ->
-                    event.getPlanningBudget() != null
-                        && event.getPlanningBudget().compareTo(new BigDecimal(value.trim())) == 0;
+                case "planningBudget" -> {
+                    BigDecimal parsed = parseCurrencyAmount(value);
+                    yield parsed != null
+                        && event.getPlanningBudget() != null
+                        && event.getPlanningBudget().compareTo(parsed) == 0;
+                }
                 case "startDate" ->
-                    Objects.equals(event.getStartDate(), LocalDate.parse(value.trim()));
+                    event.getStartDate() != null
+                        && event.getStartDate().equals(boundaryDate(value, true));
                 case "endDate" ->
-                    Objects.equals(event.getEndDate(), LocalDate.parse(value.trim()));
+                    event.getEndDate() != null
+                        && event.getEndDate().equals(boundaryDate(value, false));
                 case "planningDeadline" ->
-                    Objects.equals(event.getPlanningDeadline(), LocalDate.parse(value.trim()));
+                    event.getPlanningDeadline() != null
+                        && event.getPlanningDeadline().equals(boundaryDate(value, true));
                 case "venueAddress" -> venueAddressMatches(event.getVenueAddress(), value);
                 default -> {
                     String existing = eventValue(event, fieldPath);
@@ -252,15 +326,49 @@ public class EventProjectionService {
         }
     }
 
+    private static final java.util.regex.Pattern ISO_DATE =
+        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /**
+     * Brief date facts may arrive as a single ISO date or a whole range
+     * (e.g. {@code ["2027-09-15", "2027-09-17"]}). A range agrees with the
+     * event form when the form's start date is the range's earliest day and
+     * the end date its latest — a multi-day value must never read as a
+     * contradiction of its own boundary dates.
+     */
+    private LocalDate boundaryDate(String value, boolean earliest) {
+        if (value == null) return null;
+        java.util.regex.Matcher matcher = ISO_DATE.matcher(value);
+        LocalDate boundary = null;
+        while (matcher.find()) {
+            LocalDate candidate;
+            try {
+                candidate = LocalDate.parse(matcher.group());
+            } catch (Exception e) {
+                continue;
+            }
+            if (boundary == null
+                || (earliest ? candidate.isBefore(boundary) : candidate.isAfter(boundary))) {
+                boundary = candidate;
+            }
+        }
+        return boundary;
+    }
+
     private BriefExtractionResult.ExtractedField conflictingEventField(
         Event event,
         String eventField,
-        BriefExtractionResult.ExtractedField field
+        BriefExtractionResult.ExtractedField field,
+        ProjectionContext context
     ) {
         String existing = eventValue(event, eventField);
         String label = humanLabel(eventField);
+        String comparingAgainst = switch (context) {
+            case FIRST_INGEST -> "the event form";
+            case RE_INGEST_DRIFT -> "the current Understanding of the Brief";
+        };
         String question = "The uploaded brief says " + label + " is \""
-            + field.value() + "\", but the event form currently says \""
+            + field.value() + "\", but " + comparingAgainst + " currently says \""
             + existing + "\". Which value should the plan use?";
         return BriefExtractionResult.ExtractedField.conflictingField(
             eventField,
@@ -271,11 +379,49 @@ public class EventProjectionService {
         );
     }
 
+    /**
+     * Brief-extracted monetary values may include currency symbols and
+     * thousands separators (e.g. "¥26,000,000"). Strip everything but the
+     * digits, decimal point, and sign before comparing against or storing
+     * into the event's BigDecimal amount — otherwise a formatted brief
+     * value never matches an equal, unformatted event value.
+     */
+    private static BigDecimal parseCurrencyAmount(String raw) {
+        if (raw == null) return null;
+        String stripped = raw.trim().replaceAll("[^0-9.\\-]", "");
+        if (stripped.isEmpty() || stripped.equals("-") || stripped.equals(".")) return null;
+        try {
+            return new BigDecimal(stripped);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String formatMoney(BigDecimal amount, String currencyCode) {
+        NumberFormat formatter;
+        try {
+            Currency currency = currencyCode != null && !currencyCode.isBlank()
+                ? Currency.getInstance(currencyCode)
+                : null;
+            formatter = NumberFormat.getCurrencyInstance(Locale.US);
+            if (currency != null) {
+                formatter.setCurrency(currency);
+            }
+        } catch (IllegalArgumentException e) {
+            formatter = NumberFormat.getNumberInstance(Locale.US);
+        }
+        formatter.setMaximumFractionDigits(0);
+        formatter.setMinimumFractionDigits(0);
+        return formatter.format(amount);
+    }
+
     private String eventValue(Event event, String fieldPath) {
         return switch (fieldPath) {
             case "name" -> event.getName();
             case "attendeeCount" -> event.getAttendeeCount() != null ? event.getAttendeeCount().toString() : null;
-            case "planningBudget" -> event.getPlanningBudget() != null ? event.getPlanningBudget().toPlainString() : null;
+            case "planningBudget" -> event.getPlanningBudget() != null
+                ? formatMoney(event.getPlanningBudget(), event.getPlanningCurrency())
+                : null;
             case "startDate" -> event.getStartDate() != null ? event.getStartDate().toString() : null;
             case "endDate" -> event.getEndDate() != null ? event.getEndDate().toString() : null;
             case "venueName" -> event.getVenueName();
@@ -353,7 +499,7 @@ public class EventProjectionService {
         Map.entry("eventIdentity.dates", "startDate"),
         Map.entry("eventIdentity.timezone", "timezone"),
         Map.entry("eventIdentity.hostOrganisation", "corporateClient"),
-        Map.entry("audience.expectedAttendance", "attendeeCount"),
+        Map.entry("audience.onsitePlanningCount", "attendeeCount"),
         Map.entry("budget.total", "planningBudget"),
         Map.entry("budget.currency", "planningCurrency"),
         Map.entry("venueAndSpaces.venueName", "venueName"),
@@ -361,7 +507,8 @@ public class EventProjectionService {
         Map.entry("objectives.primaryObjective", "description")
     );
 
-    private String normalizeFieldPath(String aiPath) {
+    /** The canonical Event field a given AI-schema path maps onto, if any. */
+    public String normalizeFieldPath(String aiPath) {
         if (aiPath == null) return null;
         String mapped = AI_PATH_TO_EVENT_FIELD.get(aiPath);
         if (mapped != null) return mapped;
@@ -424,6 +571,8 @@ public class EventProjectionService {
         issue.setResolutionMode(resolutionModeFor(fieldPath));
         issue.setAffectedObjectsJson(affectedObjectsJsonFor(fieldPath));
         issue.setFieldPath(fieldPath);
+        issue.setProposedValue(
+            field.value() != null && !field.value().isBlank() ? field.value() : null);
         issue.setReadinessWeight(5);
         return issue;
     }

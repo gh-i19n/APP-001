@@ -11,7 +11,7 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useCompleteStageMutation,
@@ -33,13 +33,16 @@ interface StageGateViewProperties {
   readonly stage: EventStageSlug;
   readonly title: string;
   readonly description: string;
-  readonly gateOwner: string;
+  /** Who this stage is waiting on next — omit for self-directed stages with no external reviewer. */
+  readonly gateOwner?: string;
+  /** Optional gate-specific panel rendered above the readiness checklist. */
+  readonly gatePanel?: ReactNode;
 }
 
 const statusLabels: Record<StageStatus, string> = {
   NOT_STARTED: "Not started",
   IN_PROGRESS: "In progress",
-  READY_FOR_GATE: "Ready for gate",
+  READY_FOR_GATE: "Ready for review",
   COMPLETE: "Complete",
 };
 
@@ -60,6 +63,7 @@ export function StageGateView({
   title,
   description,
   gateOwner,
+  gatePanel,
 }: StageGateViewProperties) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -100,7 +104,7 @@ export function StageGateView({
 
   return (
     <DesignShell active={stage}>
-      <section className="mx-auto w-full max-w-4xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
+      <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           {stageNavigation.label}
         </p>
@@ -115,7 +119,9 @@ export function StageGateView({
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
           {description}
         </p>
-        <p className="mt-1 text-xs text-ink-5">Gate owner: {gateOwner}</p>
+        {gateOwner ? (
+          <p className="mt-1 text-xs text-ink-5">Waiting on: {gateOwner}</p>
+        ) : null}
 
         {gateError ? (
           <p className="mt-4 text-sm text-danger">{gateError}</p>
@@ -139,13 +145,13 @@ export function StageGateView({
               onClick={() =>
                 runTransition(
                   markReady,
-                  "Unable to mark the stage ready for its gate.",
+                  "Unable to mark this stage as ready.",
                 )
               }
               size="sm"
               variant="outline"
             >
-              Mark ready for gate
+              Mark as ready
             </Button>
           ) : null}
           {status === "IN_PROGRESS" || status === "READY_FOR_GATE" ? (
@@ -162,10 +168,12 @@ export function StageGateView({
           {status === "COMPLETE" ? (
             <span className="inline-flex items-center gap-1.5 text-sm text-ink-3">
               <Icon className="text-accent" name="CheckCircle2" size={15} />
-              This stage has passed its gate.
+              This stage is complete.
             </span>
           ) : null}
         </div>
+
+        {gatePanel ? <div className="mt-6">{gatePanel}</div> : null}
 
         <div className="mt-8">
           {readiness.isLoading ? (
@@ -199,7 +207,7 @@ export function StageGateView({
                               {check.severity === "BLOCKER" &&
                               !check.complete ? (
                                 <span className="ml-2 text-xs font-medium uppercase tracking-wider text-danger">
-                                  Blocker
+                                  Required
                                 </span>
                               ) : null}
                             </span>
@@ -221,9 +229,9 @@ export function StageGateView({
               <CardContent className="flex items-start gap-3 pt-6">
                 <Icon className="mt-0.5 text-ink-5" name="Info" size={16} />
                 <p className="m-0 text-sm leading-relaxed text-ink-4">
-                  This gate is reviewed manually — no readiness engine evaluates
-                  it yet. Confirm the stage outcomes with the gate owner, then
-                  complete the stage.
+                  This stage is reviewed manually — there&apos;s no automatic
+                  checklist for it yet. Confirm everything looks right, then
+                  mark it complete.
                 </p>
               </CardContent>
             </Card>

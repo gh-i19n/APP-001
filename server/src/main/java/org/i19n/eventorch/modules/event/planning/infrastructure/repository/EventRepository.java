@@ -31,7 +31,7 @@ public interface EventRepository
 
     @Query(value = """
         SELECT *
-        FROM eventorch.events
+        FROM {h-schema}events
         WHERE organization_id = :organizationId
           AND LEFT(REPLACE(id::text, '-', ''), 6) = :idPrefix
         LIMIT 1

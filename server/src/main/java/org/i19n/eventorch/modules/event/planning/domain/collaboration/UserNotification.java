@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "user_notifications", schema = "eventorch")
+@Table(name = "user_notifications")
 @Getter
 @Setter
 @NoArgsConstructor

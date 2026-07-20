@@ -31,7 +31,7 @@ export default function OnboardingLayout({
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-8 sm:p-6">
-      <div className="w-full max-w-lg">{children}</div>
+      <div className="w-full max-w-4xl">{children}</div>
     </main>
   );
 }

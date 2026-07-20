@@ -20,7 +20,9 @@ import type {
   EventTeamMemberResponse,
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
+import type { CloseoutChecklistDto } from "../types/closeout";
 import type { ControlCentreDto } from "../types/control";
+import type { ConceptReopenImpact } from "../types/approval";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
@@ -106,18 +108,33 @@ export class EventsService {
   }
 
   async getOrganizationMembers(): Promise<OrganizationMember[]> {
-    const response = await this.http.get<ApiResponse<OrganizationMember[]>>(
-      "/api/v1/organization/members",
-    );
-    return unwrapApiResponse(
+    // Backend returns memberships as { userId, orgRole, ... }; map to the
+    // frontend's stable { id, role } shape so consumers stay unchanged.
+    const response = await this.http.get<
+      ApiResponse<
+        {
+          userId: string;
+          firstName: string;
+          lastName: string;
+          email: string;
+          orgRole: string;
+        }[]
+      >
+    >("/api/v1/organization/members");
+    const members = unwrapApiResponse(
       response?.data,
       "Unable to load organization members.",
     );
+    return members.map((m) => ({
+      id: m.userId,
+      firstName: m.firstName,
+      lastName: m.lastName,
+      email: m.email,
+      role: m.orgRole,
+    }));
   }
 
   async addOrganizationMember(payload: {
-    firstName: string;
-    lastName: string;
     email: string;
     role: string;
   }): Promise<OrganizationMember> {
@@ -227,6 +244,29 @@ export class EventsService {
     return unwrapApiResponse(response?.data, "Unable to load stage readiness.");
   }
 
+  /**
+   * Reopens a client-approved concept for amendment — clears the baseline
+   * lock so the Understanding of the Brief can be edited again. Re-approval is
+   * required before the Concept stage can be completed.
+   */
+  async reopenConcept(eventId: string, reason: string): Promise<EventApiDetail> {
+    const response = await this.http.post<ApiResponse<EventApiDetail>>(
+      `/api/v1/events/${eventId}/concept/reopen`,
+      { reason },
+    );
+    return unwrapApiResponse(response?.data, "Unable to reopen the concept.");
+  }
+
+  async getConceptReopenImpact(eventId: string): Promise<ConceptReopenImpact> {
+    const response = await this.http.get<ApiResponse<ConceptReopenImpact>>(
+      `/api/v1/events/${eventId}/concept/reopen-impact`,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load the reopen impact summary.",
+    );
+  }
+
   async getControlCentre(eventId: string): Promise<ControlCentreDto> {
     const response = await this.http.get<ApiResponse<ControlCentreDto>>(
       `/api/v1/events/${eventId}/control/centre`,
@@ -234,6 +274,16 @@ export class EventsService {
     return unwrapApiResponse(
       response?.data,
       "Unable to load the control centre.",
+    );
+  }
+
+  async getCloseoutChecklist(eventId: string): Promise<CloseoutChecklistDto> {
+    const response = await this.http.get<ApiResponse<CloseoutChecklistDto>>(
+      `/api/v1/events/${eventId}/closeout/checklist`,
+    );
+    return unwrapApiResponse(
+      response?.data,
+      "Unable to load the completion checklist.",
     );
   }
 

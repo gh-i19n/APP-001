@@ -476,7 +476,6 @@ export interface AudienceBreakdownItem {
 }
 
 export interface AudienceUnderstanding {
-  readonly expectedAttendance: number | null;
   readonly attendanceRange: string | null;
   readonly audienceProfile: string | null;
   readonly audienceSegments: readonly string[];
@@ -495,8 +494,12 @@ export interface CorporateEventNormalization {
   readonly stakeholders: readonly Record<string, unknown>[];
   readonly venueAndSpaces: Record<string, unknown> | null;
   readonly programme: Record<string, unknown> | null;
+  readonly scope: {
+    readonly inclusions: readonly string[];
+    readonly exclusions: readonly string[];
+    readonly deliverables: readonly string[];
+  } | null;
   readonly budget: Record<string, unknown> | null;
-  readonly services: readonly string[];
   readonly communications: Record<string, unknown> | null;
   readonly registration: Record<string, unknown> | null;
   readonly accessibilityAndInclusion: Record<string, unknown> | null;
@@ -542,6 +545,40 @@ export interface BriefUnderstandingReviewStatus {
   readonly recipients: readonly BriefUnderstandingReviewRecipientStatus[];
 }
 
+export type FieldValueSource =
+  | "BRIEF_EXPLICIT"
+  | "AI_INFERENCE"
+  | "PLANNER_INPUT"
+  | "CLIENT_INPUT"
+  | "SYSTEM_DERIVED"
+  | "IMPORTED";
+
+export type FieldConfirmationStatus =
+  | "CONFIRMED"
+  | "PROVISIONAL"
+  | "REQUIRES_CONFIRMATION"
+  | "DISPUTED";
+
+export interface FieldProvenance {
+  readonly id: string;
+  readonly fieldPath: string;
+  readonly source: FieldValueSource;
+  readonly confirmationStatus: FieldConfirmationStatus;
+  readonly confidence: number | null;
+  readonly sourceEvidence: string | null;
+  readonly updatedAt: string;
+}
+
+export interface BriefDocumentVersion {
+  readonly id: string;
+  readonly versionNumber: number;
+  readonly source: "PASTED" | "UPLOADED";
+  readonly textLength: number;
+  readonly preview: string;
+  readonly createdAt: string;
+  readonly documentId: string | null;
+}
+
 export interface BriefUnderstanding {
   readonly id: string;
   readonly planId: string;
@@ -551,6 +588,7 @@ export interface BriefUnderstanding {
   readonly latestVersionNumber: number;
   readonly latestConfirmedVersionId: string | null;
   readonly confirmedAt: string | null;
+  readonly confirmedChapters: readonly string[];
   readonly content: CorporateEventNormalization;
 }
 
@@ -631,6 +669,7 @@ export interface PlanningIssue {
   readonly resolutionItemType: string | null;
   readonly gapType: string | null;
   readonly fieldPath: string | null;
+  readonly proposedValue: string | null;
   readonly answerJson: string | null;
   readonly appliedPatchesJson: string | null;
   readonly resolvedBy: string | null;
@@ -793,6 +832,8 @@ export interface PlanningSnapshotOverview {
   readonly updatedAt: string;
   readonly approvedAt: string | null;
   readonly planProgressPercent: number | null;
+  /** The client has approved the concept and it is a locked baseline. */
+  readonly conceptLocked: boolean;
 }
 
 export interface PlanningSnapshotReadiness {
@@ -841,12 +882,28 @@ export interface ObjectiveDto {
   readonly sortOrder: number;
   readonly text: string;
   readonly metric: string | null;
+  readonly target: string | null;
+  readonly measurementMethod: string | null;
   readonly priority: number;
 }
 
 export interface AudienceDto {
   readonly audienceProfile: string | null;
   readonly audienceSegments: readonly string[];
+}
+
+export interface ObjectivePriorityItem {
+  readonly text: string;
+  readonly metric: string | null;
+  readonly target: string | null;
+  readonly measurementMethod: string | null;
+  readonly priority: number;
+}
+
+export interface ObjectivesDraftDto {
+  readonly planId: string;
+  readonly items: readonly ObjectivePriorityItem[];
+  readonly generatedAt: string;
 }
 
 export interface PlanningWorkstreamNode {
@@ -1071,6 +1128,7 @@ export interface WorkstreamCatalogResult {
 export interface BriefIngestionResponse {
   readonly planId: string;
   readonly documentId: string;
+  readonly fileDocumentId: string | null;
   readonly versionNumber: number;
   readonly eventName: string;
   readonly eventSlug: string;

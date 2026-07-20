@@ -1,32 +1,44 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BudgetService {
 
     private final BudgetPort budgetPort;
     private final ServiceRequirementPort serviceRequirementPort;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
+    // Repository (not ApprovalService) on purpose: ApprovalService depends on
+    // BudgetEstimateService which depends on this class — injecting the service
+    // here would close a dependency cycle. ApprovalService itself already sets
+    // the repository-in-application-layer precedent.
+    private final ApprovalRepository approvalRepository;
     private final TenantContext tenantContext;
 
     public record BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {}
@@ -35,7 +47,8 @@ public class BudgetService {
         BigDecimal totalAmount,
         String currency,
         BudgetStatus status,
-        String notes
+        String notes,
+        BigDecimal contingencyAmount
     ) {}
 
     public record AddLineCommand(
@@ -44,7 +57,7 @@ public class BudgetService {
         EventCapability capabilityType,
         UUID workstreamId,
         BigDecimal allocatedAmount,
-        int sortOrder,
+        Integer sortOrder,
         String notes
     ) {}
 
@@ -54,7 +67,7 @@ public class BudgetService {
         EventCapability capabilityType,
         UUID workstreamId,
         BigDecimal allocatedAmount,
-        int sortOrder,
+        Integer sortOrder,
         String notes
     ) {}
 
@@ -65,9 +78,9 @@ public class BudgetService {
 
     @Transactional(readOnly = true)
     public BudgetWithLines getBudget(UUID eventId) {
-        requireEvent(eventId);
+        Event event = requireEvent(eventId);
         EventBudget budget = budgetPort.findBudgetByEventId(eventId)
-            .orElseGet(() -> newDraftBudget(eventId));
+            .orElseGet(() -> newDraftBudget(event));
         List<BudgetLine> lines = budget.getId() == null
             ? List.of()
             : budgetPort.findBudgetLines(budget.getId());
@@ -85,17 +98,102 @@ public class BudgetService {
     public EventBudget upsertBudget(UUID eventId, UpsertBudgetCommand cmd) {
         Event event = requireEvent(eventId);
         EventBudget budget = budgetPort.findBudgetByEventId(eventId)
-            .orElseGet(() -> newDraftBudget(eventId));
+            .orElseGet(() -> newDraftBudget(event));
+        assertMutable(budget);
         if (cmd.totalAmount() != null) budget.setTotalAmount(cmd.totalAmount());
         if (cmd.currency() != null && !cmd.currency().isBlank()) budget.setCurrency(cmd.currency());
         if (cmd.status() != null) budget.setStatus(cmd.status());
+        if (cmd.contingencyAmount() != null) {
+            if (cmd.contingencyAmount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Contingency cannot be negative.");
+            }
+            budget.setContingencyAmount(cmd.contingencyAmount());
+        }
         budget.setNotes(cmd.notes());
         EventBudget saved = budgetPort.saveBudget(budget);
+        // Keep the event's legacy planning fields in lock-step with the
+        // canonical EventBudget (event is downstream). The budget is a single
+        // source of truth once seeded from the UOB on confirm, so a Budget-page
+        // edit never reconciles back against the UOB — that reverse loop was the
+        // source of false form-vs-UOB contradictions.
+        mirrorToEvent(event, saved);
         collaborationService.trackActivity(
             event.getOrganizationId(), eventId, "BUDGET_UPDATED",
             EventCollaborationService.EVENT_BUDGET, saved.getId(),
             tenantContext.getUserId(), "Event budget updated", null);
         return saved;
+    }
+
+    /**
+     * Keep the canonical {@link EventBudget} headline in lock-step with the
+     * Event's legacy planning fields when the budget is edited through the
+     * Event details form. Only the total and currency are mirrored — lines,
+     * status, and notes are owned exclusively by the Budget page.
+     */
+    @Transactional
+    public void syncFromEventPlanningFields(UUID eventId) {
+        Event event = requireEvent(eventId);
+        boolean hasHeadline = event.getPlanningBudget() != null
+            || (event.getPlanningCurrency() != null && !event.getPlanningCurrency().isBlank());
+        if (!hasHeadline) {
+            return;
+        }
+        EventBudget budget = budgetPort.findBudgetByEventId(eventId)
+            .orElseGet(() -> newDraftBudget(event));
+        // Listener path (UOB confirm / event-form mirror): skip silently rather
+        // than fail the caller's transaction when the budget is not mutable.
+        if (!isMutable(budget)) {
+            log.info("Skipping budget sync for event {}: budget is locked or out for approval",
+                eventId);
+            return;
+        }
+        boolean changed = budget.getId() == null;
+        if (event.getPlanningBudget() != null
+            && (budget.getTotalAmount() == null
+                || budget.getTotalAmount().compareTo(event.getPlanningBudget()) != 0)) {
+            budget.setTotalAmount(event.getPlanningBudget());
+            changed = true;
+        }
+        if (event.getPlanningCurrency() != null && !event.getPlanningCurrency().isBlank()
+            && !event.getPlanningCurrency().equals(budget.getCurrency())) {
+            budget.setCurrency(event.getPlanningCurrency());
+            changed = true;
+        }
+        if (changed) {
+            EventBudget saved = budgetPort.saveBudget(budget);
+            // Emit the same activity signal the Budget page emits, so every
+            // open surface for this event refreshes the budget live over SSE.
+            collaborationService.trackActivity(
+                event.getOrganizationId(), eventId, "BUDGET_UPDATED",
+                EventCollaborationService.EVENT_BUDGET, saved.getId(),
+                tenantContext.getUserId(), "Event budget updated", null);
+        }
+    }
+
+    /**
+     * Mirror the canonical budget headline back onto the Event's legacy
+     * planning fields so every reader of those fields (Overview hero, Event
+     * details form, event DTOs, impact analysis) reflects the single source
+     * of truth without a separate edit. Returns the Event field names that
+     * actually changed.
+     */
+    private Set<String> mirrorToEvent(Event event, EventBudget budget) {
+        Set<String> changedFields = new HashSet<>();
+        if (budget.getTotalAmount() != null
+            && (event.getPlanningBudget() == null
+                || event.getPlanningBudget().compareTo(budget.getTotalAmount()) != 0)) {
+            event.setPlanningBudget(budget.getTotalAmount());
+            changedFields.add("planningBudget");
+        }
+        if (budget.getCurrency() != null && !budget.getCurrency().isBlank()
+            && !budget.getCurrency().equals(event.getPlanningCurrency())) {
+            event.setPlanningCurrency(budget.getCurrency());
+            changedFields.add("planningCurrency");
+        }
+        if (!changedFields.isEmpty()) {
+            eventPort.saveEvent(event);
+        }
+        return changedFields;
     }
 
     @Transactional
@@ -106,6 +204,7 @@ public class BudgetService {
     @Transactional
     public BudgetLine addLine(UUID eventId, AddLineCommand cmd) {
         EventBudget budget = getOrCreateBudget(eventId);
+        assertMutable(budget);
         BudgetLine line = new BudgetLine();
         line.setEventBudgetId(budget.getId());
         line.setLabel(cmd.label());
@@ -113,7 +212,9 @@ public class BudgetService {
         line.setCapabilityType(cmd.capabilityType());
         line.setWorkstreamId(cmd.workstreamId());
         line.setAllocatedAmount(cmd.allocatedAmount() != null ? cmd.allocatedAmount() : BigDecimal.ZERO);
-        line.setSortOrder(cmd.sortOrder());
+        line.setSortOrder(cmd.sortOrder() != null
+            ? cmd.sortOrder()
+            : budgetPort.findBudgetLines(budget.getId()).size());
         line.setNotes(cmd.notes());
         BudgetLine saved = budgetPort.saveBudgetLine(line);
         Event event = requireEvent(eventId);
@@ -134,6 +235,7 @@ public class BudgetService {
         Event event = requireEvent(eventId);
         EventBudget budget = budgetPort.findBudgetByEventId(eventId)
             .orElseThrow(() -> new IllegalArgumentException("No budget found for event " + eventId));
+        assertMutable(budget);
         BudgetLine line = budgetPort.findBudgetLineById(lineId)
             .filter(l -> l.getEventBudgetId().equals(budget.getId()))
             .orElseThrow(() -> new IllegalArgumentException("Budget line not found: " + lineId));
@@ -142,7 +244,7 @@ public class BudgetService {
         if (cmd.capabilityType() != null) line.setCapabilityType(cmd.capabilityType());
         if (cmd.workstreamId() != null) line.setWorkstreamId(cmd.workstreamId());
         if (cmd.allocatedAmount() != null) line.setAllocatedAmount(cmd.allocatedAmount());
-        line.setSortOrder(cmd.sortOrder());
+        if (cmd.sortOrder() != null) line.setSortOrder(cmd.sortOrder());
         if (cmd.notes() != null) line.setNotes(cmd.notes());
         BudgetLine saved = budgetPort.saveBudgetLine(line);
         collaborationService.trackActivity(
@@ -162,6 +264,7 @@ public class BudgetService {
         Event event = requireEvent(eventId);
         EventBudget budget = budgetPort.findBudgetByEventId(eventId)
             .orElseThrow(() -> new IllegalArgumentException("No budget found for event " + eventId));
+        assertMutable(budget);
         BudgetLine line = budgetPort.findBudgetLineById(lineId)
             .filter(l -> l.getEventBudgetId().equals(budget.getId()))
             .orElseThrow(() -> new IllegalArgumentException("Budget line not found: " + lineId));
@@ -208,15 +311,49 @@ public class BudgetService {
         serviceRequirementPort.saveServiceRequirement(service);
     }
 
-    private EventBudget getOrCreateBudget(UUID eventId) {
-        requireEvent(eventId);
-        return budgetPort.findBudgetByEventId(eventId)
-            .orElseGet(() -> budgetPort.saveBudget(newDraftBudget(eventId)));
+    /**
+     * Structural budget mutations are blocked while the budget is LOCKED
+     * (approved — reopen to amend) or out for a BUDGET approval (withdraw to
+     * edit, so what the client reviews always equals the live budget).
+     * Approved BUDGET_CHANGE financial records remain the sanctioned mutation
+     * path for a locked budget, and service↔line links stay editable.
+     */
+    private void assertMutable(EventBudget budget) {
+        if (budget.getStatus() == BudgetStatus.LOCKED) {
+            throw new IllegalArgumentException(
+                "Budget is locked; reopen it to make changes.");
+        }
+        if (hasPendingBudgetApproval(budget)) {
+            throw new IllegalArgumentException(
+                "Budget is out for approval; withdraw the request to edit it.");
+        }
     }
 
-    private EventBudget newDraftBudget(UUID eventId) {
+    private boolean isMutable(EventBudget budget) {
+        return budget.getStatus() != BudgetStatus.LOCKED && !hasPendingBudgetApproval(budget);
+    }
+
+    private boolean hasPendingBudgetApproval(EventBudget budget) {
+        return budget.getEventId() != null
+            && approvalRepository.existsByEventIdAndSubjectTypeAndStatus(
+                budget.getEventId(), ApprovalSubjectType.BUDGET, ApprovalStatus.SENT);
+    }
+
+    private EventBudget getOrCreateBudget(UUID eventId) {
+        Event event = requireEvent(eventId);
+        return budgetPort.findBudgetByEventId(eventId)
+            .orElseGet(() -> budgetPort.saveBudget(newDraftBudget(event)));
+    }
+
+    private EventBudget newDraftBudget(Event event) {
         EventBudget b = new EventBudget();
-        b.setEventId(eventId);
+        b.setEventId(event.getId());
+        if (event.getPlanningBudget() != null) {
+            b.setTotalAmount(event.getPlanningBudget());
+        }
+        if (event.getPlanningCurrency() != null && !event.getPlanningCurrency().isBlank()) {
+            b.setCurrency(event.getPlanningCurrency());
+        }
         return b;
     }
 

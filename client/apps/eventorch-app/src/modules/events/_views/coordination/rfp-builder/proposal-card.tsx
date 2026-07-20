@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { formatCurrency as formatCurrencyBase } from "@eventorch/ui/lib/utils";
 import type { ServiceCoordinationProposalDto } from "../../../types/collaboration";
 import type { ProposalStatus } from "../../../types/proposal";
 
@@ -32,12 +33,7 @@ const STATUS_VARIANT: Record<
 
 function formatCurrency(amount: number | null, currency: string): string {
   if (amount === null) return "Price on request";
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return formatCurrencyBase(amount, currency);
 }
 
 interface ProposalCardProperties {

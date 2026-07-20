@@ -35,12 +35,21 @@ function SheetPortal({
 function SheetOverlay({
   className,
   ...properties
-}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+}: React.ComponentProps<"div">) {
+  // Radix's own SheetPrimitive.Overlay (react-dialog's Overlay) renders null
+  // whenever the Sheet's `modal` prop is falsy, and Sheet defaults
+  // modal={false}. A plain div here still mounts/unmounts correctly because
+  // SheetPortal wraps every direct child in its own Presence keyed on the
+  // sheet's open state, independent of `modal`. pointer-events-none keeps it
+  // purely visual so background content stays interactive, matching the
+  // non-modal behavior.
   return (
-    <SheetPrimitive.Overlay
+    <div
       data-slot="sheet-overlay"
+      data-state="open"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "animate-in fade-in-0 pointer-events-none fixed inset-0 z-50" +
+          " bg-black/50",
         className,
       )}
       {...properties}

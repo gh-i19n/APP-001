@@ -54,8 +54,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     id: body.employee.id,
     fullName: body.employee.fullName,
     email: body.employee.email,
-    role: body.employee.role,
-    permissions: body.permissions,
+    organizationId: body.organizationId ?? null,
+    organizationName: body.organizationName ?? null,
+    orgRole: body.orgRole ?? null,
+    claims: body.claims ?? [],
+    memberships: body.memberships ?? [],
     onboardingCompleted: body.employee.onboardingCompleted ?? false,
     userType: body.employee.userType ?? null,
     exp: metaExp,
@@ -96,6 +99,8 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   const patch = (await request.json()) as Partial<{
     onboardingCompleted: boolean;
     userType: string | null;
+    fullName: string;
+    email: string;
   }>;
 
   const updated = { ...existing, ...patch };

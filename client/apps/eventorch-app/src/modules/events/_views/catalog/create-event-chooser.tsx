@@ -1,0 +1,152 @@
+"use client";
+
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import Link from "next/link";
+import { useState } from "react";
+import { PlanGenerationLoader } from "../../components/plan-generation-loader";
+import type { PlanGenerationPhase } from "../../types/plan-generation";
+import { CreateEventForm } from "./create-event-form";
+import { EventPromptInput } from "./event-prompt-input";
+
+type Mode = "choose" | "brief" | "details";
+
+interface CreateEventChooserViewProperties {
+  readonly showBreadcrumb?: boolean;
+  readonly heading?: string;
+  readonly description?: string;
+  readonly onCreated?: (eventSlug: string) => void;
+  readonly initialPrompt?: string;
+  readonly initialMode?: Mode;
+}
+
+/**
+ * The single New-event entry. One deliberate choice — start from a brief
+ * (paste/upload → the brief is analysed into a Brief Understanding) or start
+ * from details (the manual form) — both create one real event and land the
+ * planner inside it. Reused from both `/events/new` (default props) and the
+ * onboarding wizard (custom heading, no breadcrumb, onCreated callback).
+ */
+export function CreateEventChooserView({
+  showBreadcrumb = true,
+  heading = "New event",
+  description,
+  onCreated,
+  initialPrompt,
+  initialMode = "choose",
+}: CreateEventChooserViewProperties = {}) {
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [generationPhase, setGenerationPhase] =
+    useState<PlanGenerationPhase | null>(null);
+
+  if (generationPhase !== null) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-4">
+        <PlanGenerationLoader phase={generationPhase} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      {showBreadcrumb ? (
+        <nav className="flex items-center gap-2 text-sm text-ink-4">
+          <Link className="hover:text-ink" href="/events">
+            Events
+          </Link>
+          <Icon name="ChevronRight" size={14} />
+          <span className="text-ink">New event</span>
+        </nav>
+      ) : null}
+
+      <div>
+        <h1 className="font-serif text-2xl font-semibold text-ink">
+          {heading}
+        </h1>
+        <p className="mt-1 text-sm text-ink-4">
+          {description ??
+            (mode === "choose"
+              ? "Start from a client brief, or enter the event details yourself."
+              : mode === "brief"
+                ? "Paste or upload the brief — Eventorch reads it into a shared Brief Understanding."
+                : "Enter what you know now. You can upload a brief later to enrich it.")}
+        </p>
+      </div>
+
+      {mode === "choose" ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ChoiceCard
+            description="Paste or upload the client's brief. Eventorch extracts the facts and drafts the Brief Understanding."
+            icon="FileText"
+            onClick={() => setMode("brief")}
+            title="Start from a brief"
+          />
+          <ChoiceCard
+            description="Fill in the event details yourself. Add a brief afterwards whenever you have one."
+            icon="Edit"
+            onClick={() => setMode("details")}
+            title="Start from details"
+          />
+        </div>
+      ) : mode === "brief" ? (
+        <div className="space-y-4">
+          <EventPromptInput
+            initialValue={initialPrompt}
+            onCreated={onCreated}
+            onPhaseChange={setGenerationPhase}
+          />
+          <BackButton onClick={() => setMode("choose")} />
+        </div>
+      ) : (
+        <CreateEventForm onCancel={() => setMode("choose")} onCreated={onCreated} />
+      )}
+    </div>
+  );
+}
+
+function ChoiceCard({
+  title,
+  description,
+  icon,
+  onClick,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly icon: AnyIconName;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      className="group flex flex-col items-start gap-3 rounded-xl border border-rule bg-eo-card p-5 text-left transition-colors hover:border-accent hover:bg-paper-2"
+      onClick={onClick}
+      type="button"
+    >
+      <span className="grid size-10 place-items-center rounded-lg bg-accent-tint text-accent">
+        <Icon name={icon} size={18} />
+      </span>
+      <span className="text-sm font-semibold text-ink">{title}</span>
+      <span className="text-xs leading-relaxed text-ink-4">{description}</span>
+      <span className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-medium text-accent">
+        Continue
+        <Icon
+          className="transition-transform group-hover:translate-x-0.5"
+          name="ChevronRight"
+          size={12}
+        />
+      </span>
+    </button>
+  );
+}
+
+function BackButton({ onClick }: { readonly onClick: () => void }) {
+  return (
+    <button
+      className="inline-flex items-center gap-1 text-xs font-medium text-ink-4 hover:text-ink"
+      onClick={onClick}
+      type="button"
+    >
+      <Icon name="ChevronLeft" size={12} />
+      Back to choices
+    </button>
+  );
+}

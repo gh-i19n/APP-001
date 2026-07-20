@@ -14,11 +14,14 @@ export type { OpenItem } from "./resolution-engine-types";
 export function ResolutionEngine({
   items,
   saving,
+  currency,
   layout = "list",
   showHeader = true,
   showFilters = true,
   emptyMessage,
   clientContacts,
+  briefConfirmed = false,
+  briefEdited = false,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -81,7 +84,7 @@ export function ResolutionEngine({
     <section className="flex flex-col gap-3" aria-label="Resolution queue">
       {showHeader ? (
         <div className="flex gap-3 rounded-lg border border-rule bg-eo-card p-3">
-          <div className="grid size-10 flex-shrink-0 place-items-center self-start rounded-full bg-ok-tint">
+          <div className="grid size-10 shrink-0 place-items-center self-start rounded-full bg-ok-tint">
             <span className="text-sm font-medium text-ok">{readiness}</span>
           </div>
           <div className="min-w-0 flex-1">
@@ -136,7 +139,10 @@ export function ResolutionEngine({
               key={item.id}
               item={item}
               saving={saving}
+              currency={currency}
               clientContacts={clientContacts}
+              briefConfirmed={briefConfirmed}
+              briefEdited={briefEdited}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}

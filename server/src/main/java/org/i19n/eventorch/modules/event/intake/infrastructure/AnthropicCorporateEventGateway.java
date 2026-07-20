@@ -4,6 +4,8 @@ import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.ObjectivePriorityDraft;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -166,6 +168,40 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
         } catch (Exception e) {
             log.warn("Anthropic Big Idea section regeneration failed for section {}: {}",
                 prompt.sectionKey(), e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt) {
+        if (!available()) {
+            log.warn("Anthropic objective priorities generation requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, objectivePrioritiesSystemPrompt(), 0.4, 2048);
+            if (content == null || content.isBlank()) return null;
+            return parseObjectivePriorities(content);
+        } catch (Exception e) {
+            log.warn("Anthropic objective priorities generation failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public BudgetEstimateDraft estimateBudget(BudgetEstimatePrompt prompt) {
+        if (!available()) {
+            log.warn("Anthropic budget estimate requested but API key is not configured.");
+            return null;
+        }
+        try {
+            String inputJson = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096);
+            if (content == null || content.isBlank()) return null;
+            return BudgetEstimateAi.parse(content, objectMapper);
+        } catch (Exception e) {
+            log.warn("Anthropic budget estimate failed: {}", e.getMessage());
             return null;
         }
     }
@@ -379,9 +415,12 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
               - question: string or null
 
             Extract these categories when present: eventIdentity, objectives, audience,
-            venueAndSpaces, programme, budget, stakeholders, communications, registration,
+            venueAndSpaces, programme, scope, budget, stakeholders, communications, registration,
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance.
+
+            scope: what is explicitly in and out of scope for this event, plus any
+            named deliverables (inclusions, exclusions, deliverables).
 
             CRITICAL eventName rules:
             - eventName is the actual NAME of the event, NOT the document title.
@@ -426,19 +465,24 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             missing sections.
 
             Include these 22 sections: eventIdentity, objectives, audience, stakeholders,
-            venueAndSpaces, programme, budget, services, communications, registration,
+            venueAndSpaces, programme, scope, budget, communications, registration,
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance,
             assumptions, clarificationQuestions, contradictions, overallConfidence.
-            audience must include expectedAttendance, attendanceRange, audienceProfile,
-            audienceSegments[], breakdown[], onsitePlanningCount, onlinePlanningCount,
-            totalReach, language and demographics.
+            audience must include attendanceRange, audienceProfile, audienceSegments[],
+            breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language
+            and demographics. onsitePlanningCount is the TOTAL on-site headcount (the
+            single canonical attendee number the plan uses).
+            scope must include inclusions[], exclusions[], and deliverables[] — what is
+            explicitly in scope, explicitly out of scope, and named deliverables. inclusions
+            must name the specific services and categories being delivered (e.g. venue,
+            catering, production, transport, staffing), not just contractual boundaries.
 
             CLARIFICATION QUESTIONS — strict rules:
             Only generate clarification questions for fields that directly block the PLANNING phase.
             The only fields that warrant questions are:
               - eventIdentity.dates — event date(s) are entirely unknown or unconfirmed
-              - audience.expectedAttendance — attendee count is unknown (required for venue sizing)
+              - audience.onsitePlanningCount — on-site attendee count is unknown (required for venue sizing)
               - budget.total — total budget is unknown (required before any supplier can be engaged)
               - venueAndSpaces.venueName — no venue named and no venue search has begun
               - objectives.primaryObjective — the event's primary business objective is genuinely unclear
@@ -455,14 +499,19 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
 
             Other rules:
             - Do not hallucinate missing values. Set fields to null if unknown.
+            - duration fields (eventIdentity.duration, programme.duration) must be a
+              human-readable length with an explicit unit, e.g. "3 days", "4 hours",
+              "Half-day" — never a bare number.
             - Report contradictions only for directly conflicting facts in the brief.
-            - Minimum Planning Phase fields: eventName, dates, expectedAttendance, primaryObjective.
+            - Minimum Planning Phase fields: eventName, dates, onsitePlanningCount, primaryObjective.
             - If the brief lists multiple audience counts, do not collapse them into one
-              number. Set expectedAttendance to the primary in-person attendee count,
-              add each count to audience.breakdown as { label, count, mode, planningUses[] },
-              derive onsitePlanningCount from onsite/support/hybrid counts, derive
-              onlinePlanningCount from online/hybrid counts, and derive totalReach
-              from all audience counts. Use mode values ONSITE, ONLINE, HYBRID, or SUPPORT.
+              number. Add each count to audience.breakdown as
+              { label, count, mode, planningUses[] } using mode values ONSITE, ONLINE,
+              HYBRID, or SUPPORT; set onsitePlanningCount to the TOTAL on-site headcount
+              (sum of ONSITE + SUPPORT + HYBRID counts), onlinePlanningCount from
+              online/hybrid counts, and totalReach from all audience counts. When the
+              brief gives a single flat count with no segments, set onsitePlanningCount
+              to that number.
             """;
     }
 
@@ -521,7 +570,60 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             """;
     }
 
+    private String objectivePrioritiesSystemPrompt() {
+        return """
+            You are Eventorch's corporate event strategy engine. Given a confirmed brief's
+            primary objective, secondary objectives, KPIs, and success criteria, turn the KPIs
+            (and primary objective if no KPIs are distinct enough) into a ranked list of
+            planning objectives a corporate event planner will track.
+
+            Return ONLY a valid JSON object — no markdown, no code fences, no preamble.
+            Start with '{' and end with '}'.
+
+            JSON structure:
+            {
+              "items": [
+                {
+                  "text": "the objective, phrased as a concrete planning goal",
+                  "metric": "short metric label, e.g. 'Attendance', 'Satisfaction', 'Completion' — or null",
+                  "target": "the target value/threshold from the KPI, e.g. '95%', '320 delegates' — or null",
+                  "measurementMethod": "how it will be measured, if inferable — or null",
+                  "priority": 1
+                }
+              ]
+            }
+
+            Rules:
+            - priority is an integer 1 (highest) to 5 (lowest).
+            - Rank priority by how directly the item drives the primary objective and how
+              central it is to the stated success criteria — not by list order in the input.
+            - One item per KPI where KPIs are given; if none are given, derive 2-4 items from
+              the primary and secondary objectives.
+            - Return ONLY the JSON object. No explanation.
+            """;
+    }
+
     // ---- parsers (shared with other gateways) ----
+
+    private ObjectivePriorityDraft parseObjectivePriorities(String content) throws IOException {
+        JsonNode root = objectMapper.readTree(content);
+        JsonNode items = root.get("items");
+        if (items == null || !items.isArray()) return new ObjectivePriorityDraft(List.of());
+        List<ObjectivePriorityDraft.Item> parsed = new ArrayList<>();
+        for (JsonNode item : items) {
+            String text = stringValue(item.get("text"));
+            if (text == null) continue;
+            Integer priority = intValue(item.get("priority"));
+            parsed.add(new ObjectivePriorityDraft.Item(
+                text,
+                stringValue(item.get("metric")),
+                stringValue(item.get("target")),
+                stringValue(item.get("measurementMethod")),
+                priority != null && priority >= 1 && priority <= 5 ? priority : 3
+            ));
+        }
+        return new ObjectivePriorityDraft(List.copyOf(parsed));
+    }
 
     private BigIdea parseBigIdea(String content) throws IOException {
         JsonNode root = objectMapper.readTree(content);
@@ -724,8 +826,8 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             parseStakeholders(root.get("stakeholders")),
             parseVenue(root.get("venueAndSpaces")),
             parseProgramme(root.get("programme")),
+            parseScope(root.get("scope")),
             parseBudget(root.get("budget")),
-            stringList(root.get("services")),
             parseCommunications(root.get("communications")),
             parseRegistration(root.get("registration")),
             parseAccessibility(root.get("accessibilityAndInclusion")),
@@ -770,14 +872,21 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
 
     private CorporateEventNormalization.Audience parseAudience(JsonNode n) {
         if (n == null || n.isNull()) return null;
-        Integer attendance = intValue(n.get("expectedAttendance"));
+        List<CorporateEventNormalization.AudienceBreakdownItem> breakdown =
+            parseAudienceBreakdown(n.get("breakdown"));
+        Integer onsite = intValue(n.get("onsitePlanningCount"));
+        // Back-compat: a flat single-count brief with no breakdown may still
+        // arrive as the legacy "expectedAttendance" — treat it as the on-site
+        // headcount. With a breakdown, on-site is derived from the segments.
+        if (onsite == null && breakdown.isEmpty()) {
+            onsite = intValue(n.get("expectedAttendance"));
+        }
         return new CorporateEventNormalization.Audience(
-            attendance,
-            attendance == null ? stringValue(n.get("attendanceRange")) : null,
+            stringValue(n.get("attendanceRange")),
             stringValue(n.get("audienceProfile")),
             stringList(n.get("audienceSegments")),
-            parseAudienceBreakdown(n.get("breakdown")),
-            intValue(n.get("onsitePlanningCount")),
+            breakdown,
+            onsite,
             intValue(n.get("onlinePlanningCount")),
             intValue(n.get("totalReach")),
             stringValue(n.get("language")),
@@ -829,6 +938,15 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             stringValue(n.get("startTime")), stringValue(n.get("endTime")),
             stringList(n.get("sessions")), stringList(n.get("speakers")),
             stringValue(n.get("agendaSummary"))
+        );
+    }
+
+    private CorporateEventNormalization.Scope parseScope(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        return new CorporateEventNormalization.Scope(
+            stringList(n.get("inclusions")),
+            stringList(n.get("exclusions")),
+            stringList(n.get("deliverables"))
         );
     }
 

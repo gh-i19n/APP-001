@@ -1,10 +1,11 @@
 /* Catalog views */
 export { EventListView } from "./_views/catalog/event-list";
-export { HomePageView } from "./_views/catalog/home-page";
-export { CreateEventFormView } from "./_views/catalog/create-event-form";
+export { CreateEventChooserView } from "./_views/catalog/create-event-chooser";
+export { CreateEventForm } from "./_views/catalog/create-event-form";
 
 /* Concept stage views */
 export { BriefView } from "./_views/concept/brief-view";
+export { UnderstandingView } from "./_views/concept/understanding-view";
 export { BigIdeaView } from "./_views/concept/big-idea-view";
 export { OpenQuestionsView } from "./_views/concept/open-questions-view";
 export { ConceptApprovalView } from "./_views/concept/concept-approval-view";
@@ -20,6 +21,8 @@ export { CoordinationReadinessView } from "./_views/coordination/readiness-view"
 export { RisksView } from "./_views/control/risks-view";
 export { ControlCentreView } from "./_views/control/control-centre-view";
 export { ApprovalsView } from "./_views/control/approvals-view";
+export { CompletionChecklistView } from "./_views/closeout/completion-checklist-view";
+export { ReconciliationView } from "./_views/closeout/reconciliation-view";
 
 /* Culmination stage views */
 export { RunOfShowView } from "./_views/culmination/run-of-show-view";
@@ -28,6 +31,7 @@ export { RunOfShowView } from "./_views/culmination/run-of-show-view";
 export { GraphView } from "./_views/planning/graph-view";
 export { EventOverviewView } from "./_views/navigation/event-overview-view";
 export { DocumentsView } from "./_views/shared/documents-view";
+export { DocumentViewerView } from "./_views/shared/document-viewer-view";
 
 /* Team & clients view */
 export { EventTeamAndClientsView } from "./_views/dashboards/team-clients-view";
@@ -39,8 +43,6 @@ export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
 export { MyWorkView } from "./_views/collaboration/my-work-view";
 export { ActivityView } from "./_views/collaboration/activity-view";
 
-/* Public brief intake */
-export { ExternalBriefPage } from "./_views/brief/external-brief-page";
 
 /* Services */
 export { EventsService } from "./services/events.service";

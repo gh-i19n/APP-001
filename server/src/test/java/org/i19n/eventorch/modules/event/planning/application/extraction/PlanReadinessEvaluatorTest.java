@@ -1,5 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
@@ -22,7 +25,9 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboar
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,6 +51,7 @@ class PlanReadinessEvaluatorTest {
                 event(eventId),
                 false,
                 false,
+                null,
                 false,
                 false,
                 false,
@@ -61,7 +67,8 @@ class PlanReadinessEvaluatorTest {
                 List.of(),
                 true,
                 List.of(),
-                0
+                0,
+                false
             );
 
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
@@ -90,6 +97,7 @@ class PlanReadinessEvaluatorTest {
                 event,
                 true,
                 true,
+                null,
                 true,
                 true,
                 false,
@@ -105,7 +113,8 @@ class PlanReadinessEvaluatorTest {
                 List.of(),
                 true,
                 List.of(),
-                0
+                0,
+                false
             );
 
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
@@ -113,9 +122,123 @@ class PlanReadinessEvaluatorTest {
             check(readiness, "EVENT_BASELINE_DEFINED");
 
         assertThat(baseline.complete()).isTrue();
-        assertThat(baseline.label()).isEqualTo("Core event details confirmed");
+        assertThat(baseline.label()).isEqualTo("Event fundamentals confirmed");
         assertThat(baseline.detail())
-            .isEqualTo("Event name, summary, date, and location are confirmed.");
+            .isEqualTo("Event name, summary, date, location, attendee count, and event type are confirmed.");
+    }
+
+    @Test
+    void conceptGroupContainsOnlyPlanningKnowledgeChecks() {
+        PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            true,
+            List.of(),
+            100
+        );
+
+        PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
+
+        PlanningDashboardSnapshotResponse.ReadinessGroup planFoundation = readiness.groups().stream()
+            .filter(group -> group.code().equals("PLAN_FOUNDATION"))
+            .findFirst()
+            .orElseThrow();
+        assertThat(planFoundation.checks().stream().map(PlanningDashboardSnapshotResponse.ReadinessCheck::code))
+            .containsExactly(
+                "BRIEF_CONFIRMED",
+                "BIG_IDEA_APPROVED",
+                "EVENT_BASELINE_DEFINED",
+                "OBJECTIVES_DEFINED",
+                "SCOPE_DEFINED",
+                "BUDGET_ESTIMATE_APPROVED",
+                "EVENT_PLAN_APPROVED"
+            );
+
+        PlanningDashboardSnapshotResponse.ReadinessGroup serviceScope = readiness.groups().stream()
+            .filter(group -> group.code().equals("SERVICE_SCOPE"))
+            .findFirst()
+            .orElseThrow();
+        assertThat(serviceScope.checks().stream().map(PlanningDashboardSnapshotResponse.ReadinessCheck::code))
+            .contains("PLANNING_WORKSPACE_INITIALIZED");
+    }
+
+    @Test
+    void eventBaselineRequiresAttendeeCount() {
+        PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            true,
+            List.of(),
+            100
+        );
+        context.event().setAttendeeCount(null);
+
+        PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
+        PlanningDashboardSnapshotResponse.ReadinessCheck baseline =
+            check(readiness, "EVENT_BASELINE_DEFINED");
+
+        assertThat(baseline.complete()).isFalse();
+        assertThat(baseline.detail()).contains("attendee count");
+    }
+
+    /** A fully-ready context (via readyContext) with briefContent swapped out. */
+    private PlanReadinessEvaluator.PlanReadinessContext contextWithBriefContent(
+        CorporateEventNormalization briefContent
+    ) {
+        PlanReadinessEvaluator.PlanReadinessContext base = readyContext(
+            List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+            true, List.of(), 100
+        );
+        return new PlanReadinessEvaluator.PlanReadinessContext(
+            base.plan(), base.event(), base.briefGenerated(), base.briefConfirmed(),
+            briefContent,
+            base.bigIdeaGenerated(), base.bigIdeaApproved(), base.workspaceInitialized(),
+            base.objectives(), base.workstreams(), base.services(), base.issues(), base.tasks(),
+            base.deliverables(), base.approvals(), base.budgetLines(), base.dependencies(), base.risks(),
+            base.graphValid(), base.graphIssues(), base.planProgressPercent(), base.budgetEstimateApproved()
+        );
+    }
+
+    @Test
+    void scopeDefinedRequiresNonEmptyInclusionsOrExclusions() {
+        PlanReadinessEvaluator.PlanReadinessContext context = contextWithBriefContent(readyBriefContent());
+        // readyBriefContent() has a non-empty scope; null it out for this test.
+        CorporateEventNormalization noScope = new CorporateEventNormalization(
+            null, context.briefContent().objectives(), null, List.of(), null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            List.of(), List.of(), List.of(), null
+        );
+        context = contextWithBriefContent(noScope);
+
+        PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
+
+        assertThat(check(readiness, "SCOPE_DEFINED").complete()).isFalse();
+    }
+
+    @Test
+    void scopeDefinedIsSatisfiedByInclusionsAlone() {
+        CorporateEventNormalization.Scope scope =
+            new CorporateEventNormalization.Scope(List.of("Keynote"), List.of(), List.of());
+        CorporateEventNormalization briefContent = new CorporateEventNormalization(
+            null, readyBriefContent().objectives(), null, List.of(), null, null,
+            scope, null, null, null, null, null, null, null, null, null, null, null,
+            List.of(), List.of(), List.of(), null
+        );
+        PlanReadinessEvaluator.PlanReadinessContext context = contextWithBriefContent(briefContent);
+
+        assertThat(check(evaluator.evaluate(context), "SCOPE_DEFINED").complete()).isTrue();
     }
 
     @Test
@@ -357,7 +480,7 @@ class PlanReadinessEvaluatorTest {
         assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.READY_WITH_GAPS);
         assertThat(readiness.blockerCount()).isZero();
         assertThat(readiness.warningCount()).isEqualTo(1);
-        assertThat(readiness.coveragePercent()).isEqualTo(95);
+        assertThat(readiness.coveragePercent()).isEqualTo(96);
     }
 
     @Test
@@ -403,6 +526,9 @@ class PlanReadinessEvaluatorTest {
         UUID eventId = UUID.randomUUID();
         CorporateEventPlan plan = plan(planId, eventId);
         Event event = event(eventId);
+        // "Fully ready" includes the client gate: the concept is approved and
+        // locked (EVENT_PLAN_APPROVED reads the concept baseline lock).
+        event.setConceptLockedAt(java.time.Instant.now());
         PlanObjective objective = objective(planId);
         EventBudget budget = budget(eventId);
         BudgetLine budgetLine = budgetLine(budget.getId());
@@ -436,11 +562,15 @@ class PlanReadinessEvaluatorTest {
             workstreams = List.of(workstream);
         }
 
+        List<Approval> allApprovals = new ArrayList<>(approvals);
+        allApprovals.add(approvedEventPlanApproval());
+
         return new PlanReadinessEvaluator.PlanReadinessContext(
             plan,
             event,
             true,
             true,
+            readyBriefContent(),
             true,
             true,
             true,
@@ -450,14 +580,25 @@ class PlanReadinessEvaluatorTest {
             issues,
             tasks,
             deliverables,
-            approvals,
+            allApprovals,
             List.of(budgetLine),
             dependencies,
             risks,
             graphValid,
             graphIssues,
-            planProgressPercent
+            planProgressPercent,
+            true
         );
+    }
+
+    /** A client-approved EVENT_PLAN approval — readyContext() is "fully ready" including the client gate. */
+    private Approval approvedEventPlanApproval() {
+        Approval approval = new Approval();
+        approval.setId(UUID.randomUUID());
+        approval.setSubjectType(ApprovalSubjectType.EVENT_PLAN);
+        approval.setStatus(ApprovalStatus.APPROVED);
+        approval.setCreatedAt(Instant.now());
+        return approval;
     }
 
     private CorporateEventPlan plan(UUID planId, UUID eventId) {
@@ -472,6 +613,34 @@ class PlanReadinessEvaluatorTest {
         return plan;
     }
 
+    /** Brief content with scope populated — used by readyContext(). */
+    private CorporateEventNormalization readyBriefContent() {
+        return new CorporateEventNormalization(
+            null,
+            new CorporateEventNormalization.Objectives(null, List.of(), List.of(), null),
+            null,
+            List.of(),
+            null,
+            null,
+            new CorporateEventNormalization.Scope(List.of("Keynote stage"), List.of(), List.of()),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            null
+        );
+    }
+
     private Event event(UUID eventId) {
         Event event = new Event();
         event.setId(eventId);
@@ -482,6 +651,7 @@ class PlanReadinessEvaluatorTest {
         event.setVenueName("Grand Hall");
         event.setStartDate(LocalDate.of(2026, 6, 15));
         event.setEndDate(LocalDate.of(2026, 6, 16));
+        event.setAttendeeCount(150);
         return event;
     }
 

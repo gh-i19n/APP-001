@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "external_portal_accesses", schema = "eventorch")
+@Table(name = "external_portal_accesses")
 @Getter
 @Setter
 @NoArgsConstructor

@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "big_idea_review_tokens", schema = "eventorch")
+@Table(name = "big_idea_review_tokens")
 @Getter
 @Setter
 public class BigIdeaReviewToken {

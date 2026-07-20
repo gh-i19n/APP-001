@@ -35,8 +35,9 @@ public class DateRangeHandler implements ResolutionHandler {
                 LocalDate start = parseDate(dates.get(0));
                 LocalDate end = parseDate(dates.get(1));
                 if (start != null && end != null) {
-                    event.setStartDate(start);
-                    event.setEndDate(end);
+                    // Answers may arrive unordered; the range is one fact.
+                    event.setStartDate(start.isBefore(end) ? start : end);
+                    event.setEndDate(start.isBefore(end) ? end : start);
                     return new ResolutionExecutionResult(
                         List.of("startDate", "endDate"),
                         List.of("venue", "accommodation", "transport", "programme"),
@@ -49,6 +50,11 @@ public class DateRangeHandler implements ResolutionHandler {
                 LocalDate date = parseDate(dateStr);
                 if (date != null) {
                     event.setStartDate(date);
+                    if (event.datesInverted()) {
+                        // The old end date predates the confirmed start; the
+                        // follow-up below re-asks for it.
+                        event.setEndDate(null);
+                    }
                     return new ResolutionExecutionResult(
                         List.of("startDate"),
                         List.of("venue", "accommodation", "transport"),

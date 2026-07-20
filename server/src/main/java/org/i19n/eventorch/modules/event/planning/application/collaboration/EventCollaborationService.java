@@ -54,6 +54,7 @@ public class EventCollaborationService {
     private final WorkCommentPort commentPort;
     private final ActivityEntryPort activityPort;
     private final UserNotificationPort notificationPort;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
      * Work assigned to the user, plus ad-hoc items the user reported —
@@ -83,6 +84,22 @@ public class EventCollaborationService {
                     Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(WorkItem::getCreatedAt, Comparator.reverseOrder()))
             .toList();
+    }
+
+    /** Event-wide work list, optionally scoped to one lifecycle stage. */
+    @Transactional(readOnly = true)
+    public List<WorkItem> listWorkItems(UUID organizationId, UUID eventId, String stage) {
+        String normalizedStage = stage == null || stage.isBlank()
+            ? null
+            : normalizeChoice(stage, WORK_ITEM_STAGES, null);
+        if (normalizedStage == null) {
+            return workItemPort
+                .findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
+                    organizationId, eventId);
+        }
+        return workItemPort
+            .findByOrganizationIdAndEventIdAndStageOrderByDueDateAscCreatedAtDesc(
+                organizationId, eventId, normalizedStage);
     }
 
     @Transactional
@@ -409,6 +426,11 @@ public class EventCollaborationService {
         return allowed.contains(normalized) ? normalized : fallback;
     }
 
+    private static String truncate(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) return value;
+        return value.substring(0, maxLength - 1) + "…";
+    }
+
     @Transactional
     public WorkItem synchronizeWorkItem(WorkItemProjection projection) {
         Conversation conversation = ensureConversation(
@@ -573,7 +595,13 @@ public class EventCollaborationService {
         workItem.setParentContextId(null);
         workItem.setItemType("CLARIFICATION");
         workItem.setStage("CONCEPT");
-        workItem.setTitle(issue.getQuestion());
+        // WorkItem.title is a short display label (VARCHAR(500)), unlike
+        // PlanningIssue.question (TEXT, unlimited) — a conflict over a long
+        // free-text field (e.g. description) embeds the full value twice in
+        // the generated question and can exceed 500 characters. Truncate
+        // defensively so a long question can never fail this insert; the full
+        // text remains intact on the issue itself and in the UOB contradiction.
+        workItem.setTitle(truncate(issue.getQuestion(), 500));
         workItem.setDescription(issue.getReason());
         workItem.setStatus(issue.getStatus().name());
         workItem.setPriority(issue.getSeverity().name());
@@ -659,6 +687,8 @@ public class EventCollaborationService {
         entry.setSummary(summary);
         entry.setDetailsJson(detailsJson);
         activityPort.saveActivity(entry);
+        // Nudge every connected subscriber of this event (post-commit).
+        eventPublisher.publishEvent(RealtimeSignal.activity(eventId));
     }
 
     private void createNotification(
@@ -702,6 +732,7 @@ public class EventCollaborationService {
         notification.setEntityType(entityType);
         notification.setEntityId(entityId);
         notificationPort.saveNotification(notification);
+        eventPublisher.publishEvent(RealtimeSignal.notification(eventId, recipientId));
     }
 
     public record WorkItemProjection(

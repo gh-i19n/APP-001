@@ -1,6 +1,9 @@
 package org.i19n.eventorch.modules.event.planning.application.review;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.planning.application.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.export.BigIdeaExportService;
@@ -49,6 +52,8 @@ public class BigIdeaReviewService {
     private final EventClientContactRepository clientContactRepository;
     private final UserRepository userRepository;
     private final ExternalPortalAccessService externalPortalAccessService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final EventCollaborationService collaborationService;
 
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
     private String clientPortalUrl;
@@ -185,6 +190,29 @@ public class BigIdeaReviewService {
         reviewToken.setClientComment(comment == null ? null : comment.trim());
         reviewToken.setReviewedAt(Instant.now());
         tokenRepository.saveAndFlush(reviewToken);
+        planRepository.findById(reviewToken.getPlanId())
+            .ifPresent(plan -> {
+                eventPublisher.publishEvent(RealtimeSignal.review(plan.getEventId()));
+                eventRepository.findById(plan.getEventId()).ifPresent(event -> {
+                    UUID plannerId = event.getLeadPlannerId() != null
+                        ? event.getLeadPlannerId()
+                        : event.getCreatedBy();
+                    collaborationService.notifyUser(
+                        event,
+                        plannerId,
+                        null,
+                        "BIG_IDEA_REVIEWED",
+                        "APPROVED".equals(decision)
+                            ? "Big Idea approved"
+                            : "Changes requested on Big Idea",
+                        reviewToken.getClientComment() != null
+                            ? reviewToken.getClientComment()
+                            : "The client reviewed the Big Idea blueprint.",
+                        "BIG_IDEA_REVIEW",
+                        reviewToken.getId()
+                    );
+                });
+            });
 
         if ("APPROVED".equals(decision)) {
             List<BigIdeaReviewToken> batch = tokenRepository

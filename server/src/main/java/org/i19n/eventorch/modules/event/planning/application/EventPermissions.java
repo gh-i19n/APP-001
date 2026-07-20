@@ -6,10 +6,13 @@ import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequire
 import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
-import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
+import org.i19n.eventorch.modules.identity.application.MembershipService;
+import org.i19n.eventorch.modules.identity.domain.OrgClaims;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Component;
 
@@ -22,20 +25,29 @@ import java.util.UUID;
 public class EventPermissions {
 
     private final TenantContext tenantContext;
-    private final UserRepository userRepository;
+    private final MembershipService membershipService;
     private final EventTeamMemberRepository teamMemberRepository;
     private final CorporateEventPlanRepository planRepository;
     private final EventRepository eventRepository;
     private final PlanningIssuePort planningIssueRepository;
     private final ServiceRequirementPort serviceRequirementPort;
     private final WorkItemPort workItemPort;
+    private final ConceptInternalReviewRepository conceptInternalReviewRepository;
 
     /** Checks permission against a direct event ID. */
     public boolean can(UUID eventId, String permission) {
         UUID userId = tenantContext.getUserId();
         if (userId == null) return false;
 
-        if (isOrgAdmin(userId)) return true;
+        UUID organizationId = tenantContext.getOrganizationId();
+        // Tenancy isolation: without an ACTIVE membership in the token's org,
+        // nothing is granted — a leftover event team row must never outlive a
+        // revoked org membership.
+        if (!membershipService.isMember(userId, organizationId)) return false;
+
+        if (membershipService.hasClaim(userId, organizationId, OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) {
+            return true;
+        }
 
         return teamMemberRepository.findByUserIdAndEventId(userId, eventId)
             .map(m -> roleGrants(m.getEventRole(), EventPermission.valueOf(permission)))
@@ -110,10 +122,40 @@ public class EventPermissions {
             .orElse(false);
     }
 
-    private boolean isOrgAdmin(UUID userId) {
-        return userRepository.findByIdAndOrganizationId(userId, tenantContext.getOrganizationId())
-            .map(u -> "ORG_ADMIN".equals(u.getRole()))
+    /**
+     * A concept review may be decided by its assigned reviewer, or by anyone
+     * holding EDIT_PLAN (e.g. an org admin standing in).
+     */
+    public boolean canDecideConceptReview(UUID reviewId) {
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        return conceptInternalReviewRepository.findById(reviewId)
+            .map(review -> userId.equals(review.getReviewerId()) || can(review.getEventId(), EventPermission.EDIT_PLAN.name()))
             .orElse(false);
+    }
+
+    /** The caller's event role, or null when they hold no team row (e.g. an org admin). */
+    public EventRole roleOf(UUID eventId, UUID userId) {
+        if (userId == null) return null;
+        return teamMemberRepository.findByUserIdAndEventId(userId, eventId)
+            .map(EventTeamMember::getEventRole)
+            .orElse(null);
+    }
+
+    /**
+     * The caller's effective event permissions — for the frontend to gate UI.
+     * events.manage_all (org admins) yields every permission even without a
+     * team row; a non-member of the org yields none.
+     */
+    public Set<EventPermission> permissionsOf(UUID eventId, UUID userId) {
+        if (userId == null) return Set.of();
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (!membershipService.isMember(userId, organizationId)) return Set.of();
+        if (membershipService.hasClaim(userId, organizationId, OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) {
+            return EnumSet.allOf(EventPermission.class);
+        }
+        EventRole role = roleOf(eventId, userId);
+        return role == null ? Set.of() : permissionsFor(role);
     }
 
     private static boolean roleGrants(EventRole role, EventPermission permission) {

@@ -1,5 +1,6 @@
-package org.i19n.eventorch.modules.event.planning.application.extraction;
+package org.i19n.eventorch.modules.event.application.extraction;
 
+import org.i19n.eventorch.modules.event.planning.application.extraction.DependencyGraphValidator;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.junit.jupiter.api.Test;
 
@@ -21,10 +22,9 @@ class DependencyGraphValidationTest {
     @Test
     void acceptsSingleLinearChain() {
         var edges = List.of(
-            edge("A", "B"),
-            edge("B", "C"),
-            edge("C", "D")
-        );
+                edge("A", "B"),
+                edge("B", "C"),
+                edge("C", "D"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
@@ -32,11 +32,10 @@ class DependencyGraphValidationTest {
     @Test
     void acceptsDiamondGraph() {
         var edges = List.of(
-            edge("A", "B"),
-            edge("A", "C"),
-            edge("B", "D"),
-            edge("C", "D")
-        );
+                edge("A", "B"),
+                edge("A", "C"),
+                edge("B", "D"),
+                edge("C", "D"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
@@ -44,10 +43,9 @@ class DependencyGraphValidationTest {
     @Test
     void rejectsSimpleCycle() {
         var edges = List.of(
-            edge("A", "B"),
-            edge("B", "C"),
-            edge("C", "A")
-        );
+                edge("A", "B"),
+                edge("B", "C"),
+                edge("C", "A"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isFalse();
         assertThat(result.issues()).anyMatch(issue -> issue.contains("cycle"));
@@ -56,8 +54,7 @@ class DependencyGraphValidationTest {
     @Test
     void rejectsSelfLoop() {
         var edges = List.of(
-            edge("A", "A")
-        );
+                edge("A", "A"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isFalse();
     }
@@ -65,9 +62,8 @@ class DependencyGraphValidationTest {
     @Test
     void handlesDisconnectedSubgraphs() {
         var edges = List.of(
-            edge("A", "B"),
-            edge("C", "D")
-        );
+                edge("A", "B"),
+                edge("C", "D"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }
@@ -85,12 +81,11 @@ class DependencyGraphValidationTest {
     @Test
     void rejectsComplexCycle() {
         var edges = List.of(
-            edge("A", "B"),
-            edge("B", "C"),
-            edge("C", "D"),
-            edge("D", "E"),
-            edge("E", "B")
-        );
+                edge("A", "B"),
+                edge("B", "C"),
+                edge("C", "D"),
+                edge("D", "E"),
+                edge("E", "B"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isFalse();
         assertThat(result.issues()).anyMatch(issue -> issue.contains("cycle"));
@@ -99,10 +94,9 @@ class DependencyGraphValidationTest {
     @Test
     void acceptsGraphWithMultipleRoots() {
         var edges = List.of(
-            edge("A", "C"),
-            edge("B", "C"),
-            edge("C", "D")
-        );
+                edge("A", "C"),
+                edge("B", "C"),
+                edge("C", "D"));
         var result = validator.validate(edges);
         assertThat(result.valid()).isTrue();
     }

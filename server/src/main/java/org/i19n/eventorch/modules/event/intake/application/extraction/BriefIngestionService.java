@@ -15,6 +15,7 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefDocument;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefAnalysisRepository;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefDocumentRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -25,6 +26,7 @@ import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIs
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.EventProjectionService;
+import org.i19n.eventorch.modules.event.planning.application.EventDocumentService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,16 +62,21 @@ public class BriefIngestionService {
     private final EventProjectionService eventProjectionService;
     private final PlanningIssueRepository planningIssueRepository;
     private final PlanningIssueAnswerSchemaFactory planningIssueAnswerSchemaFactory;
+    private final EventDocumentService eventDocumentService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public record BriefIngestionResult(
         UUID planId,
         UUID documentId,
+        UUID fileDocumentId,
         UUID analysisId,
         int versionNumber,
         String eventName,
         String eventSlug
     ) {}
+
+    /** The uploaded file's bytes, present only when the brief was submitted with a file. */
+    public record UploadedFile(String filename, String contentType, byte[] content) {}
 
     @Transactional
     public BriefIngestionResult ingest(
@@ -77,7 +84,8 @@ public class BriefIngestionService {
         UUID organizationId,
         UUID userId,
         String rawText,
-        String source
+        String source,
+        UploadedFile uploadedFile
     ) {
         int nextVersion = (int) documentRepository.countByEventId(eventId) + 1;
 
@@ -88,6 +96,14 @@ public class BriefIngestionService {
         document.setRawText(rawText);
         document.setSource(source != null ? source : "PASTED");
         document.setCreatedBy(userId);
+        if (uploadedFile != null) {
+            var stored = eventDocumentService.storeDocument(
+                eventId, "BRIEF_SOURCE",
+                uploadedFile.filename(), uploadedFile.contentType(), uploadedFile.content(),
+                userId, rawText
+            );
+            document.setDocumentId(stored.getId());
+        }
         documentRepository.save(document);
 
         BriefAnalysis analysis = new BriefAnalysis();
@@ -166,49 +182,62 @@ public class BriefIngestionService {
             enrichFromNormalization(result.extractedFields(), normalization);
 
         Event event = eventRepository.findById(eventId).orElse(null);
-        boolean isPlanEngineEvent = event != null
-            && ("Drafting event\u2026".equals(event.getName())
-                || "Planning brief intake".equals(event.getName()));
+        // Data flows one way: brief -> UOB -> event. The Brief Understanding is
+        // the single source of truth for brief-derived fields; the event stores
+        // them as a downstream projection (they are read-only on the event form).
+        //
+        //  * First ingest (v1): the brief defines the event, so it seeds and
+        //    overwrites the event authoritatively and raises NO contradictions.
+        //  * Re-ingest (v2+): the event faithfully mirrors the current UOB, so a
+        //    RECONCILE pass surfaces genuine brief-version DRIFT — the new brief
+        //    disagreeing with the current understanding — for the planner to
+        //    resolve through the existing flow.
+        boolean firstIngest = nextVersion == 1;
 
         if (event != null && !event.isGraphLocked()) {
-            // For Plan Engine events, suppress AI-detected normalization
-            // contradictions. These are contradictions the AI found within the
-            // brief itself, not planner-form vs brief conflicts. They should not
-            // appear as UOB contradictions or CONFLICTING_INFORMATION issues
-            // because there was no manual event form to compare against.
-            if (isPlanEngineEvent && extractionFields != null) {
-                extractionFields = extractionFields.stream()
-                    .filter(f -> f.status() != ExtractionStatus.CONFLICTING)
-                    .toList();
-            }
+            if (firstIngest) {
+                // Drop AI within-brief CONFLICTING fields: there is no prior
+                // version to reconcile against on the very first ingest.
+                List<BriefExtractionResult.ExtractedField> seedFields = extractionFields == null
+                    ? null
+                    : extractionFields.stream()
+                        .filter(f -> f.status() != ExtractionStatus.CONFLICTING)
+                        .toList();
+                preApplyNormalizationToEvent(event, normalization, true);
+                eventProjectionService.apply(event, seedFields,
+                    EventProjectionService.ProjectionMode.AUTHORITATIVE);
+                eventRepository.save(event);
+            } else {
+                // On brief re-ingest, stale contradictions from the previous brief version
+                // become irrelevant. Clear any unresolved contradictions before processing
+                // the new brief so the planner sees only fresh drift conflicts against the
+                // current Understanding.
+                clearStaleBriefContradictions(eventId);
 
-            // Pre-apply normalization values to the Event so the projection engine
-            // sees matching data and does not create false CONFLICTING_INFORMATION
-            // issues against system defaults (e.g. timezone "UTC", placeholder name).
-            // This is essential for Plan Engine events that are created entirely
-            // from the brief without any manual planner input.
-            preApplyNormalizationToEvent(event, normalization, isPlanEngineEvent);
+                EventProjectionService.ProjectionResult projection =
+                    eventProjectionService.apply(event, extractionFields,
+                        EventProjectionService.ProjectionMode.RECONCILE,
+                        EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
+                eventRepository.save(event);
 
-            EventProjectionService.ProjectionResult projection =
-                eventProjectionService.apply(event, extractionFields);
-            eventRepository.save(event);
-
-            List<PlanningIssue> newIssues = newProjectionIssues(projection.newIssues(), eventId);
-            if (!newIssues.isEmpty()) {
-                for (PlanningIssue issue : newIssues) {
-                    planningIssueAnswerSchemaFactory.applyTo(issue);
-                    planningIssueRepository.save(issue);
+                List<PlanningIssue> newIssues = newProjectionIssues(projection.newIssues(), eventId);
+                if (!newIssues.isEmpty()) {
+                    for (PlanningIssue issue : newIssues) {
+                        planningIssueAnswerSchemaFactory.applyTo(issue);
+                        planningIssueRepository.save(issue);
+                    }
                 }
+                briefUnderstandingService.appendConflictContradictions(
+                    plan.getId(),
+                    projection.newIssues()
+                );
             }
-            briefUnderstandingService.appendConflictContradictions(
-                plan.getId(),
-                projection.newIssues()
-            );
         }
 
         return new BriefIngestionResult(
             plan.getId(),
             document.getId(),
+            document.getDocumentId(),
             analysis.getId(),
             nextVersion,
             event != null ? event.getName() : plan.getEventName(),
@@ -230,26 +259,26 @@ public class BriefIngestionService {
     private void preApplyNormalizationToEvent(
         Event event,
         CorporateEventNormalization normalization,
-        boolean isPlanEngineEvent
+        boolean isBriefDerived
     ) {
         if (normalization == null || normalization.eventIdentity() == null) {
             return;
         }
         CorporateEventNormalization.EventIdentity identity = normalization.eventIdentity();
 
-        if (isPlanEngineEvent
+        if (isBriefDerived
             && identity.eventName() != null && !identity.eventName().isBlank()
             && !identity.eventName().trim().equals(event.getName())) {
             event.rename(identity.eventName().trim());
         }
 
-        if (isPlanEngineEvent
+        if (isBriefDerived
             && identity.timezone() != null && !identity.timezone().isBlank()
             && !identity.timezone().trim().equals(event.getTimezone())) {
             event.setTimezone(identity.timezone().trim());
         }
 
-        if (isPlanEngineEvent
+        if (isBriefDerived
             && event.getStartDate() == null
             && identity.dates() != null && !identity.dates().isEmpty()) {
             String first = identity.dates().stream()
@@ -261,7 +290,7 @@ public class BriefIngestionService {
             }
         }
 
-        if (isPlanEngineEvent) {
+        if (isBriefDerived) {
             CorporateEventNormalization.VenueAndSpaces venue = normalization.venueAndSpaces();
             if (event.getVenueName() == null
                 && venue != null && venue.venueName() != null && !venue.venueName().isBlank()) {
@@ -270,8 +299,8 @@ public class BriefIngestionService {
 
             CorporateEventNormalization.Audience audience = normalization.audience();
             if (event.getAttendeeCount() == null
-                && audience != null && audience.expectedAttendance() != null) {
-                event.setAttendeeCount(audience.expectedAttendance());
+                && audience != null && audience.planningAttendance() != null) {
+                event.setAttendeeCount(audience.planningAttendance());
             }
 
             CorporateEventNormalization.Budget budget = normalization.budget();
@@ -338,16 +367,16 @@ public class BriefIngestionService {
         CorporateEventNormalization.Audience audience = normalization.audience();
         CorporateEventNormalization.Budget budget = normalization.budget();
 
-        if (audience != null && audience.hasBreakdown() && audience.expectedAttendance() != null) {
+        if (audience != null && audience.hasBreakdown() && audience.planningAttendance() != null) {
             enriched.removeIf(f ->
                 "attendeeCount".equals(f.fieldPath())
-                    || "audience.expectedAttendance".equals(f.fieldPath()));
+                    || "audience.onsitePlanningCount".equals(f.fieldPath()));
             enriched.add(BriefExtractionResult.ExtractedField.explicitField(
                 "attendeeCount",
-                audience.expectedAttendance().toString(),
+                audience.planningAttendance().toString(),
                 confidence,
                 "Audience",
-                "Primary in-person audience count derived from audience breakdown"
+                "Total on-site audience derived from the audience breakdown"
             ));
         }
 
@@ -371,11 +400,11 @@ public class BriefIngestionService {
                 "venueName", venue.venueName().trim(),
                 confidence, "Venue & Spaces", venue.venueName()));
         }
-        if (audience != null && audience.expectedAttendance() != null
+        if (audience != null && audience.planningAttendance() != null
             && !hasField(enriched, "attendeeCount")) {
             enriched.add(BriefExtractionResult.ExtractedField.explicitField(
-                "attendeeCount", audience.expectedAttendance().toString(),
-                confidence, "Audience", audience.expectedAttendance().toString()));
+                "attendeeCount", audience.planningAttendance().toString(),
+                confidence, "Audience", audience.planningAttendance().toString()));
         }
         if (budget != null && budget.total() != null
             && !hasField(enriched, "planningBudget")) {
@@ -402,6 +431,16 @@ public class BriefIngestionService {
                 .sorted()
                 .toList();
             if (!parsed.isEmpty()) {
+                // The gateway may emit the whole range as one raw
+                // "eventIdentity.dates" field whose value is a date list —
+                // downstream comparison would misread it as a contradiction
+                // of its own boundary dates. Replace any raw date field with
+                // the parsed split (same replacement pattern as the audience
+                // breakdown above).
+                enriched.removeIf(f ->
+                    "eventIdentity.dates".equals(f.fieldPath())
+                        || "startDate".equals(f.fieldPath())
+                        || "endDate".equals(f.fieldPath()));
                 enriched.add(BriefExtractionResult.ExtractedField.explicitField(
                     "startDate", parsed.getFirst().toString(),
                     confidence, "Event Identity", dates.toString()));
@@ -497,7 +536,7 @@ public class BriefIngestionService {
             || "corporateClient".equals(eventField) && "eventIdentity.hostOrganisation".equals(f.fieldPath())
             || "timezone".equals(eventField) && "eventIdentity.timezone".equals(f.fieldPath())
             || "venueName".equals(eventField) && "venueAndSpaces.venueName".equals(f.fieldPath())
-            || "attendeeCount".equals(eventField) && "audience.expectedAttendance".equals(f.fieldPath())
+            || "attendeeCount".equals(eventField) && "audience.onsitePlanningCount".equals(f.fieldPath())
             || "planningBudget".equals(eventField) && "budget.total".equals(f.fieldPath())
             || "planningCurrency".equals(eventField) && "budget.currency".equals(f.fieldPath())
             || "startDate".equals(eventField) && "eventIdentity.dates".equals(f.fieldPath())
@@ -546,6 +585,25 @@ public class BriefIngestionService {
 
     public List<org.i19n.eventorch.modules.event.intake.domain.planning.BriefDocument> listBriefDocuments(UUID eventId) {
         return documentRepository.findByEventIdOrderByVersionNumberDesc(eventId);
+    }
+
+    /**
+     * When a new brief version is uploaded (re-ingest), any unresolved
+     * contradictions from the previous brief version are stale and irrelevant.
+     * Clear them so the planner sees only fresh drift contradictions against
+     * the current Understanding, not old unresolved questions.
+     */
+    private void clearStaleBriefContradictions(UUID eventId) {
+        List<PlanningIssue> staleIssues = planningIssueRepository
+            .findByEventIdAndSourceAndStatusAndResolutionItemType(
+                eventId,
+                PlanningIssue.PlanningIssueSource.AI_INFERRED,
+                PlanningIssue.PlanningIssueStatus.OPEN,
+                ResolutionItemType.CONFLICTING_INFORMATION
+            );
+        for (PlanningIssue issue : staleIssues) {
+            planningIssueRepository.delete(issue);
+        }
     }
 
     private String serialize(Object obj) {

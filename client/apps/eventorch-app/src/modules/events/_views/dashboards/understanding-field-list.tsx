@@ -1,8 +1,18 @@
 import { Separator } from "@eventorch/ui/components/separator";
+import {
+  formatCurrency,
+  formatDateRange,
+  formatDateTime,
+  formatNumber,
+} from "@eventorch/ui/lib/utils";
 
 interface UnderstandingFieldListProperties {
   readonly value: Record<string, unknown>;
 }
+
+const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const NUMERIC_PATTERN = /^-?\d+(\.\d+)?$/;
 
 function fieldLabel(key: string) {
   return key
@@ -11,7 +21,7 @@ function fieldLabel(key: string) {
     .replace(/^./, (character) => character.toUpperCase());
 }
 
-function hasValue(value: unknown): boolean {
+export function hasValue(value: unknown): boolean {
   if (value === null || value === undefined || value === "") return false;
   if (Array.isArray(value)) return value.some(hasValue);
   if (typeof value === "object") {
@@ -20,11 +30,24 @@ function hasValue(value: unknown): boolean {
   return true;
 }
 
+function formatScalar(value: unknown): string {
+  if (typeof value === "number") return formatNumber(value);
+  if (typeof value === "string") {
+    if (ISO_DATETIME_PATTERN.test(value)) return formatDateTime(value);
+    if (ISO_DATE_PATTERN.test(value)) return formatDateRange(value, value);
+    if (NUMERIC_PATTERN.test(value)) {
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) return formatNumber(numeric);
+    }
+  }
+  return String(value);
+}
+
 function ScalarValue({ value }: { readonly value: unknown }) {
   if (typeof value === "boolean") {
     return <span>{value ? "Yes" : "No"}</span>;
   }
-  return <span>{String(value)}</span>;
+  return <span>{formatScalar(value)}</span>;
 }
 
 export function UnderstandingFieldList({
@@ -47,7 +70,11 @@ export function UnderstandingFieldList({
             {fieldLabel(key)}
           </dt>
           <dd className="m-0 text-sm leading-relaxed text-ink">
-            {Array.isArray(fieldValue) ? (
+            {key === "total" &&
+            typeof fieldValue === "number" &&
+            typeof value.currency === "string" ? (
+              <span>{formatCurrency(fieldValue, value.currency)}</span>
+            ) : Array.isArray(fieldValue) ? (
               <div className="space-y-2">
                 {fieldValue.filter(hasValue).map((item, itemIndex) =>
                   typeof item === "object" && item !== null ? (

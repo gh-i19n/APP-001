@@ -82,7 +82,7 @@ public class SystemRulePlanningIssueService {
     }
 
     private static final Set<String> PLANNING_BLOCKER_FIELDS = Set.of(
-        "eventIdentity.dates", "audience.expectedAttendance",
+        "eventIdentity.dates", "audience.onsitePlanningCount",
         "budget.total", "venueAndSpaces.venueName", "objectives.primaryObjective"
     );
 

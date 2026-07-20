@@ -17,7 +17,12 @@ public record FinancialControlResponse(
     BigDecimal paidTotal,
     BigDecimal outstandingTotal,
     BigDecimal variance,
-    List<FinancialControlService.FinancialRecordView> records
+    BigDecimal contingencyAmount,
+    BigDecimal contingencyUsed,
+    BigDecimal contingencyRemaining,
+    List<FinancialControlService.FinancialRecordView> records,
+    List<FinancialControlService.LineRollup> lineRollups,
+    List<FinancialControlService.CategoryRollup> categoryRollups
 ) {
     public static FinancialControlResponse from(
         FinancialControlService.FinancialSnapshot snapshot
@@ -26,7 +31,9 @@ public record FinancialControlResponse(
             snapshot.eventBudgetId(), snapshot.currency(), snapshot.allocatedTotal(),
             snapshot.estimatedTotal(), snapshot.quotedTotal(), snapshot.committedTotal(),
             snapshot.invoicedTotal(), snapshot.paidTotal(), snapshot.outstandingTotal(),
-            snapshot.variance(), snapshot.records()
+            snapshot.variance(), snapshot.contingencyAmount(), snapshot.contingencyUsed(),
+            snapshot.contingencyRemaining(), snapshot.records(), snapshot.lineRollups(),
+            snapshot.categoryRollups()
         );
     }
 }

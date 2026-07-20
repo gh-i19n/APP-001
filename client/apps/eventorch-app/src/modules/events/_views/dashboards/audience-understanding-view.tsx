@@ -33,11 +33,7 @@ function modeLabel(mode: string | null | undefined) {
 function summaryItems(audience: AudienceUnderstanding) {
   return [
     {
-      label: "In-person attendees",
-      value: formatCount(audience.expectedAttendance),
-    },
-    {
-      label: "Onsite planning count",
+      label: "On-site attendees",
       value: formatCount(audience.onsitePlanningCount),
     },
     {

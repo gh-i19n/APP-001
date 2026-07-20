@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanImpactAnalyzer;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
@@ -14,6 +15,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboar
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +30,47 @@ public class EventImpactService {
     private final PlanningIssueRepository planningIssueRepository;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final PlanImpactAnalyzer planImpactAnalyzer;
+    private final FinancialControlService financialControlService;
+
+    private static final java.util.Set<ServiceRequirementLifecycle> SOURCING_OR_LATER =
+        java.util.EnumSet.complementOf(java.util.EnumSet.of(
+            ServiceRequirementLifecycle.IDENTIFIED,
+            ServiceRequirementLifecycle.DRAFT,
+            ServiceRequirementLifecycle.DEFINED,
+            ServiceRequirementLifecycle.PENDING_INTERNAL_APPROVAL,
+            ServiceRequirementLifecycle.APPROVED_FOR_SOURCING));
+
+    private static final java.util.Set<ServiceRequirementLifecycle> COMMITTED_OR_BEYOND =
+        java.util.EnumSet.range(ServiceRequirementLifecycle.CONTRACTING, ServiceRequirementLifecycle.CLOSED);
+
+    /**
+     * A read of how far Coordination has already progressed on this event —
+     * shown to the planner before they reopen an approved concept, so they
+     * understand what a change might unsettle. This is current-state reporting,
+     * not a field-diff, so {@link PlanImpactAnalyzer} (which projects the
+     * effect of a specific changed field) isn't the right fit here.
+     */
+    public record ConceptReopenImpact(
+        int servicesInSourcingOrLater,
+        int servicesCommittedOrBeyond,
+        BigDecimal committedTotal,
+        int workstreamsInProgress
+    ) {}
+
+    @Transactional(readOnly = true)
+    public ConceptReopenImpact reopenImpactSummary(UUID eventId) {
+        ImpactContext ctx = loadContext(eventId);
+        int sourcingOrLater = (int) ctx.services().stream()
+            .filter(s -> SOURCING_OR_LATER.contains(s.getLifecycleStatus()))
+            .count();
+        int committedOrBeyond = (int) ctx.services().stream()
+            .filter(s -> COMMITTED_OR_BEYOND.contains(s.getLifecycleStatus()))
+            .count();
+        // loadContext already restricts to active (non-archived) workstreams.
+        int workstreamsInProgress = ctx.workstreams().size();
+        BigDecimal committedTotal = financialControlService.getSnapshot(eventId.toString()).committedTotal();
+        return new ConceptReopenImpact(sourcingOrLater, committedOrBeyond, committedTotal, workstreamsInProgress);
+    }
 
     @Transactional(readOnly = true)
     public PlanImpactAnalyzer.ImpactPreview previewImpact(UUID eventId, Map<String, Object> changedFields) {
