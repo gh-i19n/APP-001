@@ -75,14 +75,17 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
       }));
 
   function startEditing() {
+    const rows = (objectives ?? []).map((o: ObjectiveDto) => ({
+      text: o.text,
+      metric: o.metric ?? "",
+      target: o.target ?? "",
+      measurementMethod: o.measurementMethod ?? "",
+      priority: o.priority,
+    }));
     setDraft(
-      (objectives ?? []).map((o: ObjectiveDto) => ({
-        text: o.text,
-        metric: o.metric ?? "",
-        target: o.target ?? "",
-        measurementMethod: o.measurementMethod ?? "",
-        priority: o.priority,
-      })),
+      rows.length > 0
+        ? rows
+        : [{ text: "", metric: "", target: "", measurementMethod: "", priority: 3 }],
     );
     setEditing(true);
   }
@@ -188,9 +191,15 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
       </div>
 
       {!hasItems && !editing ? (
-        <p className="text-base leading-relaxed text-ink-3 mb-[22px] max-w-2xl">
-          No objectives are present in the current plan.
-        </p>
+        <div className="py-6 text-center text-sm text-ink-4">
+          No objectives yet — these come from the confirmed Brief
+          Understanding.
+          <div className="mt-3">
+            <Button onClick={startEditing} size="sm" type="button" variant="outline">
+              Add an objective manually
+            </Button>
+          </div>
+        </div>
       ) : (
         <ol className="grid border-t border-b border-rule m-0 p-0">
           {items.map((obj: DraftRow, index: number) => (

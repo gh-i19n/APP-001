@@ -5,21 +5,7 @@ import Link from "next/link";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/components/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/components/select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { Textarea } from "@eventorch/ui/components/textarea";
 import { useSession } from "@/lib/session";
 import {
   useAddRecipientMutation,
@@ -29,16 +15,11 @@ import {
   useSendApprovalMutation,
   useWithdrawApprovalMutation,
 } from "../../hooks/use-approvals";
-import {
-  useDecideConceptReviewMutation,
-  useConceptReview,
-  useRequestConceptReviewMutation,
-} from "../../hooks/use-concept-review";
 import { useEventClientContacts } from "../../services/event-client-contact.service";
 import { useBudgetEstimate } from "../../hooks/use-budget-estimate";
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
-import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import { ClientGovernanceDialog } from "../dashboards/client-governance-dialog";
+import { ApprovalPipelineStep, type ApprovalStepState } from "../concept/approval-pipeline-step";
 import { ConceptSummaryPreview } from "./concept-summary-preview";
 import { ContactMultiSelect } from "./contact-multi-select";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
@@ -47,6 +28,10 @@ interface ClientApprovalGateProperties {
   readonly eventId: string;
   readonly subjectType: ApprovalSubjectType;
   readonly requestTitle: string;
+  readonly stepNumber: number;
+  readonly state: ApprovalStepState;
+  /** Whether the internal-review step (its own pipeline step now) has been approved. */
+  readonly reviewApproved: boolean;
 }
 
 const statusBadge: Record<
@@ -72,6 +57,9 @@ export function ClientApprovalGate({
   eventId,
   subjectType,
   requestTitle,
+  stepNumber,
+  state,
+  reviewApproved,
 }: ClientApprovalGateProperties) {
   // useAuthStore only holds the just-logged-in-this-tab identity (never
   // rehydrated on page load/refresh) — useSession() is the source that's
@@ -100,26 +88,10 @@ export function ClientApprovalGate({
   const budgetGateSatisfied = !requiresBudgetEstimate || budgetEstimateApproved;
 
   // A second team member must review the concept before it's sent to the
-  // client — a standard planning-practice check that has no equivalent for
-  // the other approval subject types (e.g. BUDGET).
+  // client — its own pipeline step now; reviewApproved is passed down from
+  // the orchestrator so this gate can still block "Request client approval".
   const requiresInternalReview = subjectType === "EVENT_PLAN";
-  const reviewQuery = useConceptReview(
-    requiresInternalReview ? eventId : undefined,
-  );
-  const review = reviewQuery.data ?? null;
-  const reviewGateSatisfied = !requiresInternalReview || review?.status === "APPROVED";
-  const requestReview = useRequestConceptReviewMutation(eventId);
-  const decideReview = useDecideConceptReviewMutation(eventId);
-  const teamMembersQuery = useEventTeamMembers(eventId ?? "");
-  const teamMembers = (teamMembersQuery.data ?? []).filter(
-    (member) => member.userId && member.userId !== user?.id,
-  );
-  const [selectedReviewerId, setSelectedReviewerId] = useState<string | null>(
-    null,
-  );
-  const [reviewChangesComment, setReviewChangesComment] = useState("");
-  const isAssignedReviewer =
-    review?.status === "PENDING" && review.reviewerId === user?.id;
+  const reviewGateSatisfied = !requiresInternalReview || reviewApproved;
 
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -160,15 +132,21 @@ export function ClientApprovalGate({
     latest.status === "CHANGES_REQUESTED" ||
     reopenedAfterApproval;
 
-  return (
-    <Card className="border border-rule bg-eo-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Icon className="text-accent" name="Shield" size={15} />
-          Client approval
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+  const stepStatusLabel = reopenedAfterApproval
+    ? "Reopened for amendment"
+    : latest
+      ? statusBadge[latest.status].label
+      : "Not started";
+
+  const pipelineStep = (
+    <ApprovalPipelineStep
+      state={state}
+      statusLabel={stepStatusLabel}
+      stepNumber={stepNumber}
+      subtitle="The client reviews and approves the full concept package."
+      title="Client approval"
+    >
+      <div className="space-y-3">
         {latest ? (
           <div className="flex flex-wrap items-center gap-2">
             {reopenedAfterApproval ? (
@@ -236,114 +214,13 @@ export function ClientApprovalGate({
           </div>
         ) : null}
 
-        {requiresInternalReview && canRequest ? (
-          <div className="space-y-2 rounded-md border border-rule bg-paper px-3 py-2">
-            <div className="flex items-start gap-2">
-              <Icon
-                className={
-                  review?.status === "APPROVED"
-                    ? "text-success"
-                    : review?.status === "CHANGES_REQUESTED"
-                      ? "text-danger"
-                      : "text-warning"
-                }
-                name={
-                  review?.status === "APPROVED"
-                    ? "CheckCircle"
-                    : review?.status === "CHANGES_REQUESTED"
-                      ? "AlertTriangle"
-                      : "Clock"
-                }
-                size={15}
-              />
-              <p className="m-0 text-xs text-ink-4">
-                {review?.status === "APPROVED"
-                  ? "Internal review approved."
-                  : review?.status === "PENDING"
-                    ? "Pending internal review."
-                    : review?.status === "CHANGES_REQUESTED"
-                      ? `Internal reviewer requested changes${review.comment ? `: ${review.comment}` : "."}`
-                      : "An internal reviewer must approve the concept before it can be sent to the client."}
-              </p>
-            </div>
-
-            {isAssignedReviewer ? (
-              <div className="space-y-2 pl-6">
-                <Textarea
-                  className="min-h-16 resize-none border-rule bg-eo-card text-xs text-ink placeholder:text-ink-5"
-                  onChange={(event) => setReviewChangesComment(event.target.value)}
-                  placeholder="Required if requesting changes…"
-                  value={reviewChangesComment}
-                />
-                <div className="flex gap-2">
-                  <Button
-                    disabled={decideReview.isPending}
-                    onClick={() =>
-                      review &&
-                      decideReview.mutate({
-                        reviewId: review.id,
-                        payload: { decision: "APPROVED" },
-                      })
-                    }
-                    size="sm"
-                  >
-                    Approve concept
-                  </Button>
-                  <Button
-                    disabled={decideReview.isPending || !reviewChangesComment.trim()}
-                    onClick={() =>
-                      review &&
-                      decideReview.mutate({
-                        reviewId: review.id,
-                        payload: {
-                          decision: "CHANGES_REQUESTED",
-                          comment: reviewChangesComment.trim(),
-                        },
-                      })
-                    }
-                    size="sm"
-                    variant="outline"
-                  >
-                    Request changes
-                  </Button>
-                </div>
-              </div>
-            ) : review?.status !== "PENDING" && review?.status !== "APPROVED" ? (
-              <div className="flex flex-wrap items-center gap-2 pl-6">
-                {teamMembers.length > 0 ? (
-                  <Select
-                    onValueChange={setSelectedReviewerId}
-                    value={selectedReviewerId ?? undefined}
-                  >
-                    <SelectTrigger className="h-8 w-48 text-xs">
-                      <SelectValue placeholder="Select a reviewer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {teamMembers.map((member) => (
-                        <SelectItem key={member.userId} value={member.userId!}>
-                          {member.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <p className="m-0 text-xs text-ink-5">
-                    Add another team member to the event before requesting a review.
-                  </p>
-                )}
-                <Button
-                  disabled={!selectedReviewerId || requestReview.isPending}
-                  onClick={() =>
-                    selectedReviewerId &&
-                    requestReview.mutate({ reviewerId: selectedReviewerId })
-                  }
-                  size="sm"
-                  variant="outline"
-                >
-                  {requestReview.isPending ? "Requesting…" : "Send for internal review"}
-                </Button>
-              </div>
-            ) : null}
+        {requiresInternalReview && canRequest && !reviewApproved ? (
+          <div className="flex items-start gap-2 rounded-md border border-rule bg-paper px-3 py-2">
+            <Icon className="text-warning" name="AlertCircle" size={15} />
+            <p className="m-0 text-xs text-ink-4">
+              Complete the internal review above before requesting client
+              approval.
+            </p>
           </div>
         ) : null}
 
@@ -410,7 +287,13 @@ export function ClientApprovalGate({
             View approval history
           </Link>
         </div>
-      </CardContent>
+      </div>
+    </ApprovalPipelineStep>
+  );
+
+  return (
+    <>
+      {pipelineStep}
 
       {effectiveContactIds.length > 0 ? (
         <ClientGovernanceDialog
@@ -475,6 +358,6 @@ export function ClientApprovalGate({
           )}
         </AppDialog>
       ) : null}
-    </Card>
+    </>
   );
 }

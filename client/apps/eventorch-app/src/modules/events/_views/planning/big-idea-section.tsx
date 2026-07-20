@@ -1097,41 +1097,46 @@ export function BigIdeaSection() {
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent;
 
   if (!bigIdea || !hasBlueprintContent) {
+    const blocked = !understandingConfirmed || !hasObjectives;
+
     return (
       <div className="mt-4 flex flex-col gap-3">
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-6 sm:px-6 sm:py-7">
-          <div className="flex items-start gap-3 sm:gap-4">
-            <div
-              className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${hasStaleBlueprintAttempt ? "bg-warn-tint" : "bg-accent-tint"}`}
-            >
-              <Icon
-                name={hasStaleBlueprintAttempt ? "AlertTriangle" : "InfoCircle"}
-                size={16}
-                className={
-                  hasStaleBlueprintAttempt ? "text-warn" : "text-accent"
-                }
-              />
-            </div>
-            <div>
-              <div className="font-medium text-sm text-ink mb-1">
-                {hasStaleBlueprintAttempt
-                  ? "Generation incomplete — regenerate to try again"
-                  : "Generate the Big Idea"}
-              </div>
-              <p className="text-xs leading-normal text-ink-3 m-0 max-w-96">
-                {hasStaleBlueprintAttempt
-                  ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
-                  : "The Big Idea is the central strategic concept that connects your business objectives to every element of the event — from opening keynote to post-event activation."}
-              </p>
-            </div>
+        <div
+          className={`rounded-lg border px-7 py-8 text-center ${
+            blocked || hasStaleBlueprintAttempt
+              ? "border-warn bg-warn-tint"
+              : "border-rule bg-card"
+          }`}
+        >
+          <div
+            className={`mx-auto mb-3.5 grid size-11 shrink-0 place-items-center rounded-full ${
+              hasStaleBlueprintAttempt
+                ? "bg-card text-warn"
+                : "bg-accent-tint text-accent"
+            }`}
+          >
+            <Icon
+              name={hasStaleBlueprintAttempt ? "AlertTriangle" : "LucideSparkles"}
+              size={20}
+            />
           </div>
-          <div className="mt-5 flex items-center gap-3">
+          <h2 className="text-xl font-semibold text-ink">
+            {hasStaleBlueprintAttempt
+              ? "Generation incomplete — regenerate to try again"
+              : "Generate the Big Idea"}
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-4">
+            {hasStaleBlueprintAttempt
+              ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
+              : "The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation."}
+          </p>
+          <div className="mt-5 flex items-center justify-center gap-3">
             <Button
               className="w-full justify-center sm:w-auto"
               type="button"
               variant="primary"
               size="sm"
-              disabled={!planId || !understandingConfirmed || !hasObjectives}
+              disabled={!planId || blocked}
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={14} />
@@ -1141,18 +1146,24 @@ export function BigIdeaSection() {
             </Button>
           </div>
           {!understandingConfirmed ? (
-            <p className="text-xs text-ink-4 mt-3 m-0">
-              Confirm the Brief Understanding before generating the Big Idea.
+            <p className="mt-3.5 text-xs text-warn">
+              Needs the Brief Understanding confirmed first —{" "}
+              <Link
+                className="underline"
+                href={`/events/${eventId}/concept/understanding`}
+              >
+                review it here
+              </Link>
+              .
             </p>
           ) : !hasObjectives ? (
-            <p className="text-xs text-ink-4 mt-3 m-0">
-              Add at least one planning objective before generating the Big
-              Idea — it&apos;s what the Big Idea is built to connect to.{" "}
+            <p className="mt-3.5 text-xs text-warn">
+              Add at least one planning objective first —{" "}
               <Link
                 className="underline"
                 href={`/events/${eventId}/concept/big-idea#objectives`}
               >
-                Add one now
+                add one now
               </Link>
               .
             </p>

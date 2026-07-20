@@ -30,6 +30,8 @@ interface BudgetEstimatePanelProps {
   readonly onGenerate: () => void;
   readonly onSaveLines: (lines: readonly BudgetEstimateLine[]) => void;
   readonly onApprove: () => void;
+  /** Omit the built-in heading/description — the caller owns them (e.g. the Concept Approval pipeline step). */
+  readonly showHeader?: boolean;
 }
 
 const VARIANCE_META: Record<
@@ -57,6 +59,7 @@ export function BudgetEstimatePanel({
   onGenerate,
   onSaveLines,
   onApprove,
+  showHeader = true,
 }: BudgetEstimatePanelProps) {
   const [editedAmounts, setEditedAmounts] = useState<Record<number, string>>(
     {},
@@ -84,29 +87,31 @@ export function BudgetEstimatePanel({
   };
 
   return (
-    <section className="mt-8 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-lg font-semibold text-ink">
-            Budget estimate
-          </h2>
-          <p className="mt-1 text-sm text-ink-4">
-            An AI-derived estimate from the confirmed brief — scope, location,
-            and attendance — measured against your given budget. Advisory: it
-            never changes the total you set. Accept it to include it in the
-            Concept approval sent to the client.
-          </p>
+    <section className={showHeader ? "mt-8 space-y-4" : "space-y-4"}>
+      {showHeader ? (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-lg font-semibold text-ink">
+              Budget estimate
+            </h2>
+            <p className="mt-1 text-sm text-ink-4">
+              An AI-derived estimate from the confirmed brief — scope,
+              location, and attendance — measured against your given budget.
+              Advisory: it never changes the total you set. Accept it to
+              include it in the Concept approval sent to the client.
+            </p>
+          </div>
+          {estimate ? (
+            <Badge variant={isApproved ? "success" : "secondary"}>
+              {isApproved
+                ? `Accepted · v${estimate.latestVersionNumber}`
+                : estimate.status === "GENERATED"
+                  ? "Generated"
+                  : "Edited draft"}
+            </Badge>
+          ) : null}
         </div>
-        {estimate ? (
-          <Badge variant={isApproved ? "success" : "secondary"}>
-            {isApproved
-              ? `Accepted · v${estimate.latestVersionNumber}`
-              : estimate.status === "GENERATED"
-                ? "Generated"
-                : "Edited draft"}
-          </Badge>
-        ) : null}
-      </div>
+      ) : null}
 
       {estimate?.sourceChanged ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning bg-warning-50 px-4 py-3">

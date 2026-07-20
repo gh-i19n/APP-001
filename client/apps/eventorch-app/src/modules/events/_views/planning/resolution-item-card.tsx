@@ -43,6 +43,27 @@ const SEVERITY_DOT: Record<OpenItem["severity"], string> = {
   CRITICAL: "bg-risk",
 };
 
+function isPriorityItem(item: OpenItem): boolean {
+  return item.severity === "HIGH" || item.severity === "CRITICAL";
+}
+
+/** Plain-language stand-in for "REQUIRED" — planners, not engineers, read this. */
+function NeedsThisFirstTag() {
+  return (
+    <span className="text-xs font-semibold uppercase tracking-wider text-warn">
+      Needs this first
+    </span>
+  );
+}
+
+function StatusPill({ children }: { readonly children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-2 py-0.5 text-xs font-medium text-ink-4">
+      {children}
+    </span>
+  );
+}
+
 const SEVERITY_HOVER: Record<OpenItem["severity"], string> = {
   LOW: "hover:border-ink-5/30 hover:bg-paper-2",
   MEDIUM: "hover:border-warn/40 hover:bg-warn-tint/20",
@@ -198,13 +219,29 @@ function OpenItemActions({
           : null;
 
   return (
-    <div onClick={(event) => event.stopPropagation()}>
+    <div
+      className="flex shrink-0 items-center gap-1.5"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {canResolveDecision ? (
+        <Button
+          className="h-7 px-2.5 text-xs"
+          disabled={disabled}
+          onClick={onResolveDecision}
+          size="sm"
+          type="button"
+          variant="primary"
+        >
+          {fieldDecision ? "Resolve decision" : "Resolve"}
+        </Button>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label="Open item actions"
-            className="grid size-7 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
+            aria-label="More actions"
+            title="Assign internally, set a due date, or escalate to client"
+            className="grid size-7 shrink-0 place-items-center rounded-md border border-rule text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
           >
             <Icon name="MoreHorizontal" size={15} />
           </button>
@@ -213,16 +250,6 @@ function OpenItemActions({
           align="end"
           className="min-w-52 border-rule bg-paper"
         >
-          {canResolveDecision ? (
-            <DropdownMenuItem
-              disabled={disabled}
-              className="cursor-pointer text-xs"
-              onSelect={onResolveDecision}
-            >
-              <Icon name="Check" size={14} />
-              {fieldDecision ? "Resolve decision" : "Resolve"}
-            </DropdownMenuItem>
-          ) : null}
           {canAssign ? (
             <DropdownMenuItem
               disabled={disabled}
@@ -542,12 +569,13 @@ export function ResolutionItemCard({
         <div className="flex items-start gap-2.5">
           <span className="mt-1 size-1.5 shrink-0 rounded-full bg-warn" />
           <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
+              <StatusPill>Awaiting client response</StatusPill>
+            </div>
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
-            <span className="mt-0.5 block text-xs text-warn">
-              Awaiting client response
-            </span>
           </div>
           {actions}
         </div>
@@ -591,6 +619,11 @@ export function ResolutionItemCard({
             className={`shrink-0 w-1.5 h-1.5 mt-1.25 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
@@ -679,6 +712,11 @@ export function ResolutionItemCard({
             className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
@@ -766,6 +804,11 @@ export function ResolutionItemCard({
             className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium text-ink leading-snug">
               {item.label}
             </div>
@@ -823,6 +866,11 @@ export function ResolutionItemCard({
             className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium leading-snug text-ink">
               {item.label}
             </div>
@@ -849,6 +897,11 @@ export function ResolutionItemCard({
             className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
           />
           <div className="min-w-0 flex-1">
+            {isPriorityItem(item) ? (
+              <div className="mb-1">
+                <NeedsThisFirstTag />
+              </div>
+            ) : null}
             <div className="text-xs font-medium leading-snug text-ink">
               {item.label}
             </div>
@@ -905,6 +958,10 @@ export function ResolutionItemCard({
         className={`mt-1 size-1.5 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`}
       />
       <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
+          <StatusPill>{item.assignedTo ? "Assigned" : "Unassigned"}</StatusPill>
+        </div>
         <div className="text-xs font-medium text-ink leading-snug">
           {item.label}
         </div>

@@ -8,9 +8,12 @@ import {
 } from "../../hooks/use-budget-estimate";
 import { useBudget } from "../../hooks/use-budget";
 import { BudgetEstimatePanel } from "../coordination/budget-builder/budget-estimate-panel";
+import { ApprovalPipelineStep, type ApprovalStepState } from "./approval-pipeline-step";
 
 interface ConceptBudgetEstimateProps {
   readonly eventId: string;
+  readonly stepNumber: number;
+  readonly state: ApprovalStepState;
 }
 
 /**
@@ -20,7 +23,11 @@ interface ConceptBudgetEstimateProps {
  * lives beside the approval gate. The Coordination Budget page shows only a
  * collapsed reference to it (BudgetEstimateReference).
  */
-export function ConceptBudgetEstimate({ eventId }: ConceptBudgetEstimateProps) {
+export function ConceptBudgetEstimate({
+  eventId,
+  stepNumber,
+  state,
+}: ConceptBudgetEstimateProps) {
   const { data: budget } = useBudget(eventId);
   const { data: estimate, isLoading } = useBudgetEstimate(eventId);
   const generate = useGenerateBudgetEstimate(eventId);
@@ -28,26 +35,43 @@ export function ConceptBudgetEstimate({ eventId }: ConceptBudgetEstimateProps) {
   const approve = useApproveBudgetEstimate(eventId);
 
   const currency = budget?.currency ?? "GBP";
+  const isApproved = estimate?.status === "APPROVED";
+  const statusLabel = isApproved
+    ? "Accepted"
+    : estimate?.status === "GENERATED"
+      ? "Generated"
+      : estimate?.status === "DRAFT"
+        ? "Edited draft"
+        : "Not started";
 
   return (
-    <BudgetEstimatePanel
-      currency={currency}
-      estimate={estimate ?? null}
-      isApproving={approve.isPending}
-      isGenerating={generate.isPending}
-      isLoading={isLoading}
-      isSaving={update.isPending}
-      onApprove={() => approve.mutate(undefined)}
-      onGenerate={() => generate.mutate(undefined)}
-      onSaveLines={(lines) =>
-        update.mutate({
-          lines,
-          assumptions: estimate?.draft.assumptions ?? [],
-          factorsConsidered: estimate?.draft.factorsConsidered ?? [],
-          overallConfidence: estimate?.draft.overallConfidence ?? null,
-          currency: estimate?.draft.currency ?? currency,
-        })
-      }
-    />
+    <ApprovalPipelineStep
+      state={state}
+      statusLabel={statusLabel}
+      stepNumber={stepNumber}
+      subtitle="An AI-derived estimate from the confirmed brief — advisory, it never changes your set total."
+      title="Budget estimate"
+    >
+      <BudgetEstimatePanel
+        currency={currency}
+        estimate={estimate ?? null}
+        isApproving={approve.isPending}
+        isGenerating={generate.isPending}
+        isLoading={isLoading}
+        isSaving={update.isPending}
+        onApprove={() => approve.mutate(undefined)}
+        onGenerate={() => generate.mutate(undefined)}
+        onSaveLines={(lines) =>
+          update.mutate({
+            lines,
+            assumptions: estimate?.draft.assumptions ?? [],
+            factorsConsidered: estimate?.draft.factorsConsidered ?? [],
+            overallConfidence: estimate?.draft.overallConfidence ?? null,
+            currency: estimate?.draft.currency ?? currency,
+          })
+        }
+        showHeader={false}
+      />
+    </ApprovalPipelineStep>
   );
 }
