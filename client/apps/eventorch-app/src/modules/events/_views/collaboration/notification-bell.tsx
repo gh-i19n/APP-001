@@ -26,8 +26,7 @@ function relativeTime(iso: string): string {
 }
 
 /**
- * Event notification inbox: unread indicator, the latest notifications, and
- * per-item / bulk mark-as-read.
+ * Personal notification inbox, optionally scoped to one event.
  */
 export function NotificationBell({
   eventId,
@@ -41,8 +40,6 @@ export function NotificationBell({
   const unreadCount = notifications.filter(
     (notification) => notification.readAt === null,
   ).length;
-
-  if (!eventId) return null;
 
   return (
     <Popover>

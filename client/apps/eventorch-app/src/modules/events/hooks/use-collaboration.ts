@@ -93,10 +93,13 @@ export function useEventActivity(eventId?: string) {
 }
 
 export function useEventNotifications(eventId?: string) {
+  const queryKey = eventId
+    ? queryKeyRegistry.collaboration.notifications(eventId)
+    : queryKeyRegistry.notifications.list();
   return useServiceQuery(
-    queryKeyRegistry.collaboration.notifications(eventId ?? ""),
-    (service) => service.getNotifications(eventId!),
-    { enabled: Boolean(eventId), refetchInterval: 60_000 },
+    queryKey,
+    (service) => service.getNotifications(eventId),
+    { refetchInterval: 60_000 },
   );
 }
 
@@ -111,10 +114,12 @@ export function useEventWorkItems(eventId?: string, stage?: string) {
 export function useMarkNotificationRead(eventId?: string) {
   return useServiceMutation(
     (service, notificationId: string) =>
-      service.markNotificationRead(eventId!, notificationId),
+      service.markNotificationRead(eventId, notificationId),
     {
       invalidateQueries: () => [
-        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+        eventId
+          ? queryKeyRegistry.collaboration.notifications(eventId)
+          : queryKeyRegistry.notifications.list(),
       ],
     },
   );
@@ -122,10 +127,12 @@ export function useMarkNotificationRead(eventId?: string) {
 
 export function useMarkAllNotificationsRead(eventId?: string) {
   return useServiceMutation(
-    (service) => service.markAllNotificationsRead(eventId!),
+    (service) => service.markAllNotificationsRead(eventId),
     {
       invalidateQueries: () => [
-        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+        eventId
+          ? queryKeyRegistry.collaboration.notifications(eventId)
+          : queryKeyRegistry.notifications.list(),
       ],
     },
   );

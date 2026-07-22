@@ -114,7 +114,8 @@ export function InviteTeamModal({
             {directlyAdded ? (
               <>
                 <span className="text-ink">{email}</span> already has an account
-                and was added to this event&rsquo;s team — no email needed.
+                and was added to this event&rsquo;s team. An in-app notification and
+                email were sent.
               </>
             ) : (
               <>

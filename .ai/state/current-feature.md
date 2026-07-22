@@ -3752,3 +3752,39 @@ Reviewed the first 5C stage, Concept, against `CLAUDE.md` and the canonical life
 ### Outcome
 
 Concept is good enough to proceed into Coordination MVP work, provided the remaining Concept work is treated as hardening rather than a blocker: port cleanup for repository imports, navigation/terminology cleanup for stale planning labels, and a thin end-to-end frontend/browser verification pass before commercial release.
+## 2026-07-22 — Event Team Directory Assignment Fix
+
+### Summary
+
+Fixed the existing-organization-member add-to-event flow on the People page. The Organization directory action now sends the selected planner's `userId`, and the backend treats that path as account-linked event assignment rather than an email-only roster edit.
+
+### Changes
+
+- `team-roster-tab.tsx` now includes `userId: org.id` when adding an organization directory member to an event.
+- The Organization directory availability filter now hides only already-linked `userId`s, not email-only roster rows, so previously broken rows can be repaired from the UI.
+- `EventTeamMemberService.add(...)` now validates that a provided `userId` is an active member of the event's organization before saving.
+- The add flow reuses an existing `event_team_members` row by `userId`, and can repair a previously broken email-only row by linking it to the planner account instead of creating a duplicate.
+- Adding/linking a planner records event activity and creates an in-app notification for the added planner.
+- `EventTeamMemberRepository` now supports email-based lookup for the repair path.
+- Added `EventTeamMemberServiceTest` coverage for linked assignment, email-only row repair, and rejecting users outside the organization.
+
+### Verification
+
+- `server`: `./gradlew test --tests '*EventTeamMemberServiceTest'` — BUILD SUCCESSFUL.
+- `server`: `./gradlew test --tests '*EventTeamMemberServiceTest' --tests '*EventServiceMembershipTest' --tests '*EventPermissionsWorkItemTest'` — BUILD SUCCESSFUL.
+- `client`: `pnpm --filter eventorch typecheck` — passed.
+# 2026-07-22 — Event Team Assignment Lifecycle Communication Fix
+
+- Follow-up to the direct organization-directory assignment fix: team removal now validates and loads the assignment, deletes the access row, records `TEAM_MEMBER_REMOVED`, creates an in-app removal notification, and sends a removal email when delivery is configured.
+- Direct assignment and re-assignment now send the existing-account “added to event” email as well as the in-app notification. Workspace invitation direct-add uses the same notification type/entity shape.
+- The invite confirmation copy now reflects that existing-account direct adds are communicated by email and in-app notification.
+- Verification: focused backend team-members, event membership, and permissions tests pass; frontend `pnpm --filter eventorch typecheck` passes; `git diff --check` passes.
+- Follow-up root cause found from the live screenshot: `TeamRosterTab` consumed the raw organization API as `{id, role}`, but the endpoint serializes `{userId, orgRole}`. Every directory add therefore submitted `userId: undefined`; the server accepted it as an email-only roster row, so no account access was granted and the directory continued to show the same planner.
+- Replaced the raw onboarding organization-members hook with the canonical `useOrganizationMembers` wrapper, which already normalizes the backend contract. Self-exclusion now compares the session user ID rather than dropping the first sorted member with `slice(1)`.
+- Direct team assignment now requires a non-null existing organization-member `userId` at both DTO validation and application-service boundaries. Unknown accounts must use the workspace invitation flow.
+- Added V111 to repair valid historical email-only rows, preserve workstream/service references while removing duplicate event/user rows, and enforce a partial unique index on `(event_id, user_id)`.
+- Runtime verification against local PostgreSQL: Flyway validates all 111 migrations; the affected Access Bank event contains exactly one linked row for John Snow and one for Kingsley Ifijeh, with no duplicate assignment. Backend is running on port 8080. Frontend typecheck passes; starting port 3003 for browser verification was denied by the execution permission prompt.
+- Removal-notification delivery gap found and fixed: the old notification API required event `READ`, which the recipient loses on removal. Added a personal organization-scoped notification API (`/api/v1/notifications`) and made the Events-page bell use it; event pages retain their scoped inbox. Personal mark-read and mark-all-read operations are constrained by organization and recipient ID.
+- Final verification after the global inbox change: focused team assignment/event visibility/permission tests pass, frontend typecheck passes, backend compiles the new controller/repository contract, and `git diff --check` passes. A second backend process could not bind 8080 because the user's backend is already running there; Flyway validation and database inspection completed before that bind conflict.
+- Email deep-link routing follow-up: the prior “Open the event” URL was a bare `/events/{slug}` and therefore inherited whichever account/organization the browser already had active. Added `/open-event` as a recipient-bound entry route carrying the intended recipient ID, organization ID, and event identifier. It rejects a mismatched signed-in account, verifies organization membership, switches the intended user into the correct organization, and then opens the event. Signed-out users retain the event destination through login via a sanitized internal `returnTo` path.
+- Added `WorkspaceInvitationEmailServiceTest` to inspect generated HTML and prove direct-add email buttons use the recipient-bound route rather than a bare event URL. Focused email/team-member tests and frontend typecheck pass; `git diff --check` passes.

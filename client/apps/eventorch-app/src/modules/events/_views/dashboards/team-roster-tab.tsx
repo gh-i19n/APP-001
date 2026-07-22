@@ -19,6 +19,7 @@ import {
 } from "@eventorch/ui/components/dropdown-menu";
 import { Input } from "@eventorch/ui/components/input";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useSession } from "@/lib/session";
 import type {
   EventRole,
   EventTeamMemberResponse,
@@ -26,6 +27,7 @@ import type {
 import {
   useAddTeamMemberMutation,
   useEventTeamMembers,
+  useOrganizationMembers,
   useRemoveTeamMemberMutation,
   useUpdateTeamMemberMutation,
 } from "../../hooks/use-planner-event";
@@ -39,7 +41,6 @@ import {
   useRevokeWorkspaceInviteMutation,
 } from "@/modules/invitations/services/workspace-invitation.service";
 import type { WorkspaceInvitationDetails } from "@/modules/invitations/services/workspace-invitation.service";
-import { useOnboardingTeamMembers } from "@/modules/onboarding/services/onboarding.service";
 
 interface MemberFormValues {
   name: string;
@@ -317,18 +318,22 @@ function PendingInvitationRow({
 }
 
 export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
+  const { data: session } = useSession();
   const { data: members = [], isLoading } = useEventTeamMembers(eventId);
   const { data: pendingInvitations = [] } =
     useEventWorkspaceInvitations(eventId);
-  const { data: orgMembers = [] } = useOnboardingTeamMembers();
+  const { data: orgMembers = [] } = useOrganizationMembers();
   const [inviteOpen, setInviteOpen] = useState(false);
   const add = useAddTeamMemberMutation(eventId);
-  const orgMembersWithoutSelf = orgMembers.slice(1);
-  const memberEmails = new Set(
-    members.map((m) => m.email?.toLowerCase()).filter(Boolean),
+  const currentUserId = session?.user?.employee?.id as string | undefined;
+  const orgMembersWithoutSelf = orgMembers.filter(
+    (member) => member.id !== currentUserId,
+  );
+  const linkedUserIds = new Set(
+    members.map((m) => m.userId).filter((id): id is string => Boolean(id)),
   );
   const availableOrgMembers = orgMembersWithoutSelf.filter(
-    (org) => !memberEmails.has(org.email.toLowerCase()),
+    (org) => !linkedUserIds.has(org.id),
   );
 
   return (
@@ -383,6 +388,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                       variant="outline"
                       onClick={() =>
                         add.mutate({
+                          userId: org.id,
                           name: `${org.firstName} ${org.lastName}`,
                           email: org.email,
                           role: null,

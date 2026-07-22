@@ -89,11 +89,14 @@ export class CollaborationService {
   }
 
   async getNotifications(
-    eventId: string,
+    eventId?: string,
   ): Promise<readonly UserNotificationDto[]> {
+    const path = eventId
+      ? `/api/v1/events/${eventId}/collaboration/notifications`
+      : "/api/v1/notifications";
     const response = await this.http.get<
       ApiResponse<readonly UserNotificationDto[]>
-    >(`/api/v1/events/${eventId}/collaboration/notifications`);
+    >(path);
     return unwrap(response?.data, "Unable to load notifications.");
   }
 
@@ -106,19 +109,25 @@ export class CollaborationService {
   }
 
   async markNotificationRead(
-    eventId: string,
+    eventId: string | undefined,
     notificationId: string,
   ): Promise<UserNotificationDto> {
+    const path = eventId
+      ? `/api/v1/events/${eventId}/collaboration/notifications/${notificationId}/read`
+      : `/api/v1/notifications/${notificationId}/read`;
     const response = await this.http.patch<ApiResponse<UserNotificationDto>>(
-      `/api/v1/events/${eventId}/collaboration/notifications/${notificationId}/read`,
+      path,
       {},
     );
     return unwrap(response?.data, "Unable to mark the notification read.");
   }
 
-  async markAllNotificationsRead(eventId: string): Promise<number> {
+  async markAllNotificationsRead(eventId?: string): Promise<number> {
+    const path = eventId
+      ? `/api/v1/events/${eventId}/collaboration/notifications/read-all`
+      : "/api/v1/notifications/read-all";
     const response = await this.http.post<ApiResponse<number>>(
-      `/api/v1/events/${eventId}/collaboration/notifications/read-all`,
+      path,
       {},
     );
     return unwrap(response?.data, "Unable to mark notifications read.");

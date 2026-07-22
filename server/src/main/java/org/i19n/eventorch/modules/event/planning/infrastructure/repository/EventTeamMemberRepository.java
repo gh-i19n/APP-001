@@ -40,5 +40,10 @@ public interface EventTeamMemberRepository
 
     Optional<EventTeamMember> findByUserIdAndEventId(UUID userId, UUID eventId);
 
+    Optional<EventTeamMember> findFirstByEventIdAndEmailIgnoreCaseAndUserIdIsNull(
+        UUID eventId,
+        String email
+    );
+
     void deleteByIdAndEventId(UUID id, UUID eventId);
 }

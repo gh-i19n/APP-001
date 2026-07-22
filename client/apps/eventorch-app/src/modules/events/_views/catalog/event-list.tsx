@@ -18,6 +18,7 @@ import { OpenItemsWidget } from "./open-items-widget";
 import { PortfolioSnapshot } from "./portfolio-snapshot";
 import { UpcomingEvents } from "./upcoming-events";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
+import { NotificationBell } from "../collaboration/notification-bell";
 
 const PORTFOLIO_SIZE = 100;
 
@@ -80,6 +81,7 @@ export function EventListView() {
         </Link>
         <div className="flex items-center gap-3">
           <OrgSwitcher />
+          <NotificationBell eventId={undefined} />
           <UserMenu
             email={userEmail}
             name={userName}

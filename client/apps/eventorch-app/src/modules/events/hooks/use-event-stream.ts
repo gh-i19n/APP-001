@@ -39,6 +39,7 @@ export function useEventStream(eventId: string | undefined) {
       }
       if (topic === "notification") {
         invalidate(queryKeyRegistry.collaboration.notifications(eventId));
+        invalidate(queryKeyRegistry.notifications.list());
         return;
       }
       if (topic === "review") {

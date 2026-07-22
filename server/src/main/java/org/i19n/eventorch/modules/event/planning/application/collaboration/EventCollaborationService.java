@@ -554,6 +554,15 @@ public class EventCollaborationService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public List<UserNotification> listNotifications(UUID organizationId, UUID userId) {
+        return notificationPort
+            .findTop100ByOrganizationIdAndRecipientIdOrderByCreatedAtDesc(
+                organizationId,
+                userId
+            );
+    }
+
     @Transactional
     public int markAllNotificationsRead(UUID organizationId, UUID eventId, UUID userId) {
         List<UserNotification> unread = notificationPort
@@ -562,6 +571,18 @@ public class EventCollaborationService {
                 eventId,
                 userId
             );
+        Instant now = Instant.now();
+        for (UserNotification notification : unread) {
+            notification.setReadAt(now);
+            notificationPort.saveNotification(notification);
+        }
+        return unread.size();
+    }
+
+    @Transactional
+    public int markAllNotificationsRead(UUID organizationId, UUID userId) {
+        List<UserNotification> unread = notificationPort
+            .findByOrganizationIdAndRecipientIdAndReadAtIsNull(organizationId, userId);
         Instant now = Instant.now();
         for (UserNotification notification : unread) {
             notification.setReadAt(now);
@@ -583,6 +604,21 @@ public class EventCollaborationService {
         if (!notification.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Notification does not belong to this event.");
         }
+        if (notification.getReadAt() == null) {
+            notification.setReadAt(Instant.now());
+        }
+        return notificationPort.saveNotification(notification);
+    }
+
+    @Transactional
+    public UserNotification markNotificationRead(
+        UUID organizationId,
+        UUID userId,
+        UUID notificationId
+    ) {
+        UserNotification notification = notificationPort
+            .findByIdAndOrganizationIdAndRecipientId(notificationId, organizationId, userId)
+            .orElseThrow(() -> new NoSuchElementException("Notification not found."));
         if (notification.getReadAt() == null) {
             notification.setReadAt(Instant.now());
         }
