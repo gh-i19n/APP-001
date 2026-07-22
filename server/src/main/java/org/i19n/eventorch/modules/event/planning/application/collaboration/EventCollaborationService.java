@@ -62,22 +62,48 @@ public class EventCollaborationService {
      */
     @Transactional(readOnly = true)
     public List<WorkItem> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
-        var byId = new LinkedHashMap<UUID, WorkItem>();
-        workItemPort
-            .findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+        return mergeAssignedAndReported(
+            workItemPort.findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
                 eventId,
                 userId
-            )
-            .forEach(item -> byId.put(item.getId(), item));
-        workItemPort
-            .findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+            ),
+            workItemPort.findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
                 organizationId,
                 eventId,
                 AD_HOC,
                 userId
             )
-            .forEach(item -> byId.putIfAbsent(item.getId(), item));
+        );
+    }
+
+    /**
+     * Same assigned-to-me + reported-by-me-for-AD_HOC union as
+     * {@link #listMyWork}, unscoped to one event — backs the portfolio-level
+     * "your open items" view across every event in the organization.
+     */
+    @Transactional(readOnly = true)
+    public List<WorkItem> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
+        return mergeAssignedAndReported(
+            workItemPort.findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+                organizationId,
+                userId
+            ),
+            workItemPort.findByOrganizationIdAndContextTypeAndReportedBy(
+                organizationId,
+                AD_HOC,
+                userId
+            )
+        );
+    }
+
+    private List<WorkItem> mergeAssignedAndReported(
+        List<WorkItem> assigned,
+        List<WorkItem> reported
+    ) {
+        var byId = new LinkedHashMap<UUID, WorkItem>();
+        assigned.forEach(item -> byId.put(item.getId(), item));
+        reported.forEach(item -> byId.putIfAbsent(item.getId(), item));
         return byId.values().stream()
             .sorted(Comparator
                 .comparing(WorkItem::getDueDate,
@@ -528,6 +554,15 @@ public class EventCollaborationService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public List<UserNotification> listNotifications(UUID organizationId, UUID userId) {
+        return notificationPort
+            .findTop100ByOrganizationIdAndRecipientIdOrderByCreatedAtDesc(
+                organizationId,
+                userId
+            );
+    }
+
     @Transactional
     public int markAllNotificationsRead(UUID organizationId, UUID eventId, UUID userId) {
         List<UserNotification> unread = notificationPort
@@ -536,6 +571,18 @@ public class EventCollaborationService {
                 eventId,
                 userId
             );
+        Instant now = Instant.now();
+        for (UserNotification notification : unread) {
+            notification.setReadAt(now);
+            notificationPort.saveNotification(notification);
+        }
+        return unread.size();
+    }
+
+    @Transactional
+    public int markAllNotificationsRead(UUID organizationId, UUID userId) {
+        List<UserNotification> unread = notificationPort
+            .findByOrganizationIdAndRecipientIdAndReadAtIsNull(organizationId, userId);
         Instant now = Instant.now();
         for (UserNotification notification : unread) {
             notification.setReadAt(now);
@@ -557,6 +604,21 @@ public class EventCollaborationService {
         if (!notification.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Notification does not belong to this event.");
         }
+        if (notification.getReadAt() == null) {
+            notification.setReadAt(Instant.now());
+        }
+        return notificationPort.saveNotification(notification);
+    }
+
+    @Transactional
+    public UserNotification markNotificationRead(
+        UUID organizationId,
+        UUID userId,
+        UUID notificationId
+    ) {
+        UserNotification notification = notificationPort
+            .findByIdAndOrganizationIdAndRecipientId(notificationId, organizationId, userId)
+            .orElseThrow(() -> new NoSuchElementException("Notification not found."));
         if (notification.getReadAt() == null) {
             notification.setReadAt(Instant.now());
         }

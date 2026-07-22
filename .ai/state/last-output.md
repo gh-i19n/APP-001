@@ -1,3 +1,31 @@
+## 2026-07-22 — Concept closure sprint completed
+
+Concept is now safe to treat as a governed baseline for the implemented scope:
+canonical readiness blocks premature client submission; the complete package
+is frozen for internal/client review; every primary Concept authoring surface
+is locked after approval; reopen returns Concept to IN_PROGRESS; downstream
+generation requires the current lock; permission/path/audit boundaries are
+hardened; the legacy Big Idea review is snapshot-bound; Concept navigation has
+four canonical sections; and Budget is documented as a shared financial spine.
+All automated gates are green (backend 288, frontend 77, both typechecks, zero-
+warning app lint, optimized Next.js production build). Browser verification
+remains unavailable because no Chrome DevTools connector is installed.
+
+## 2026-07-22 — Concept lifecycle readiness decision
+
+Concept is strategically strong and feature-rich, but not yet ready to freeze
+as commercially dependable. Before shifting primary development to
+Coordination, close the approval-readiness boundary, make the signed package
+complete, enforce the baseline lock across every approved field, make reopen
+roll back lifecycle/downstream eligibility, fix permission and audit scoping,
+bind internal review to a version, reconcile Concept navigation, and add one
+role-aware end-to-end workflow test. Targeted backend tests passed; the current
+frontend suite has 3 failures (2 in Open Questions) and no Concept journey E2E.
+Budget was assessed as shared: Concept uses a preliminary projection and does
+not own a second operational budget. The canonical product document is stale
+relative to the active shared `/events/:id/budget` navigation and needs an ADR/
+source-of-truth update.
+
 ## 2026-07-15 — Fix: shared Dialog/Sheet backdrop never rendered
 
 Root cause: Radix's `DialogPrimitive.Overlay` renders `null` whenever
@@ -8,6 +36,41 @@ plain `div` (not the Radix `Overlay` primitive) for `DialogOverlay`/
 `SheetPortal`'s per-child `Presence(open)`, independent of `modal`.
 `pointer-events-none` preserves existing non-modal click-through behavior.
 Full detail in `current-feature.md`.
+
+# Brief Page Hierarchy Cleanup — 2026-07-22
+
+Reworked the merged Concept Brief page after user feedback that Brief and Brief
+Understanding felt duplicative. The route now has one page-level Brief header,
+shows the living Brief Understanding first as the primary planning baseline,
+then places Source material / Brief versions below it as supporting evidence.
+Removed the redundant "Open Brief Understanding" CTA from the source panel.
+Brief source versions with a stored `documentId` now link directly to their
+document detail route at `/events/:eventId/documents/:documentId`; versions
+without a document remain inert evidence rows.
+
+Follow-up: removed the repeated embedded "Brief Understanding" heading from the
+page-level status area. The top of the section now says `Interpreted baseline`
+with status/actions, while the formal document component keeps the only visible
+`Brief Understanding` title.
+
+Second follow-up: reduced badge noise. The repeated embedded `Draft` chip was
+removed, and the source archive's decorative `Analyzed` chip became quiet helper
+text. The remaining document-state badge is the one on the document header.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/concept/brief-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/concept/brief-page-body.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/concept/understanding-view.tsx`
+
+Verification:
+- `pnpm --filter eventorch typecheck` passed.
+- `pnpm --filter eventorch lint` passed.
+- `git diff --check` passed.
+- Browser verification not completed: Chrome DevTools connector is unavailable
+  in this session, and the sandbox blocked `next dev` from binding port 3003;
+  the escalation request to start it outside the sandbox was not approved.
 
 # Current Work: 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
 
@@ -1420,3 +1483,20 @@ Changed and created files are listed in `current-feature.md`.
   planning gaps rather than passive empty metadata.
 - Passed typecheck, targeted lint, production build, diff check, and desktop
   plus mobile authenticated responsive audits with no overflow.
+# Last Output — 2026-07-22 — Product-confidence guide formatted
+
+Reworked `docs/engineering/the-plan/honest-assesment` from an unformatted
+response into a durable Markdown reference for product confidence and product
+direction. It now leads with the honest verdict and directional confidence
+table, then separates target customer, lifecycle strengths, professional trust
+gaps, native/integration boundaries, sequencing, positioning, terminology,
+pilot proof, and a six-question decision filter. Relative links back to the
+canonical 5C product strategy were verified against its actual headings.
+
+Changed files:
+
+- `docs/engineering/the-plan/honest-assesment`
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+
+---

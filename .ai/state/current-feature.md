@@ -1,5 +1,245 @@
 # Current Feature Context
 
+## 2026-07-22 — Coordination/list status and Big Idea concept-lock workflow (complete)
+
+User reported two workflow inconsistencies after Concept approval: the `/events`
+catalog still showed the event as Planning even though the event shell had
+advanced to Coordination, and the Big Idea page still exposed edit/regenerate/
+review affordances instead of behaving like the locked UOB. Root cause for the
+catalog: the table rendered legacy `event.status` while the event shell renders
+canonical 5C `stageStates`; completing Concept can advance stage state without
+changing the older status field. Fixed desktop and mobile event-list cards to
+derive the visible lifecycle status from `resolveStageStates` +
+`deriveCurrentStage`. Root cause for Big Idea: backend mutations were already
+guarded by `ConceptBaselineService`, but the frontend did not pass the
+dashboard snapshot's `overview.conceptLocked` into objectives or Big Idea
+components. Added read-only propagation so locked concepts hide objectives
+editing, Big Idea section editors, regeneration controls, and client-review
+send controls while preserving readable approved content and exports. Also
+removed an inspected arbitrary Tailwind grid column from `ObjectivesEditor`.
+Verification passed: `pnpm --filter eventorch typecheck`, `pnpm --filter
+eventorch lint`, and `git diff --check`. Browser/Chrome visual verification
+could not be run in this session because no Chrome DevTools browser connector
+is available.
+
+Follow-up: user pointed out the portfolio donut still showed `Planning (1)`.
+That widget, the event-list filter row, and the mobile event-card pill were
+also still using legacy status language/counting. Updated them to use the same
+derived lifecycle status helper as the table: Concept, Coordination, Control,
+Culmination, Closeout. Verification re-ran cleanly: `pnpm --filter eventorch
+typecheck`, `pnpm --filter eventorch lint`, and `git diff --check`.
+
+Lock follow-up: user caught Objectives still showing `Add`/`Save`/`Cancel`
+under a locked Concept. Cause was a ternary branch that hid `Edit` for
+read-only mode but fell through to the editing controls. `ObjectivesEditor`
+now renders no edit controls while read-only, exits any open editing session
+when `readOnly` becomes true, and guards edit/add/save handlers. Verification
+re-ran cleanly: `pnpm --filter eventorch typecheck`, `pnpm --filter eventorch
+lint`, and `git diff --check`.
+
+## 2026-07-22 — Planner assignment realtime repair (complete)
+
+User reported that planner add/remove/re-add changes and notifications only
+appear after refresh. Root investigation found the current realtime channel is
+event-scoped (`/events/{eventId}/collaboration/stream`) and registered only
+inside the event shell. The `/events` workspace has no user-level stream, so a
+planner who is not already inside the event cannot be nudged when access is
+granted, revoked, or restored. Current chunk is adding a personal notification
+stream that invalidates the org event list, org open-work widgets, and global
+notification inbox immediately.
+
+Outcome: added `/api/v1/notifications/stream` backed by the SSE registry's new
+user-keyed subscriber set. Recipient-scoped notification signals now fan out to
+both event-room subscribers and personal workspace subscribers. The global
+notification bell opens the personal stream when it is not scoped to a single
+event, and invalidates global notifications, the event list, and org open-work
+queries on each user notification nudge. Event-scoped notification nudges now
+also invalidate event access/list/team/snapshot queries so removal or re-add
+does not sit stale until refresh. Verification passed: `pnpm --filter eventorch
+typecheck`, `pnpm --filter eventorch lint`, backend `compileJava
+compileTestJava`, focused `EventTeamMemberServiceTest` and
+`WorkspaceInvitationEmailServiceTest`, and `git diff --check`.
+
+## 2026-07-22 — Big Idea review stale-approval false positive (complete)
+
+User approved Big Idea review 2 from the client portal, but the backend
+returned `409 CONFLICT`: "The Big Idea changed after this review was sent."
+Root cause: `BigIdeaReviewService.createAndSend` froze the Big Idea snapshot
+before calling `BigIdeaGenerationService.updateStatus(planId, "UNDER_REVIEW")`.
+Decision submission later compared raw JSON strings, so the service's own
+workflow status change (`GENERATED` to `UNDER_REVIEW`) was misread as a stale
+client package. Fixed the stale guard to compare the reviewed Big Idea package
+while ignoring only the lifecycle status field; real content/version changes
+still reject stale links. Added regression coverage for approval after the
+status-only transition. Verification passed: focused
+`BigIdeaReviewServiceTest` and `git diff --check`.
+
+## 2026-07-22 — Brief page hierarchy cleanup (complete)
+
+User feedback: after merging Brief and Brief Understanding, the page feels
+duplicative. The source panel still advertises "Open Brief Understanding" even
+though the understanding already lives on the page, and brief versions render
+as inert cards rather than links to their stored document records. Current
+chunk is reorganizing the Concept Brief page so the living understanding is the
+primary artifact, source versions are secondary but actionable, and redundant
+CTA copy is removed.
+
+Outcome: the Brief route now has one page-level header, renders the living
+Brief Understanding first as the primary Concept baseline, then shows Source
+material / Brief versions as supporting evidence. The redundant "Open Brief
+Understanding" CTA was removed. Brief source versions with `documentId` now
+link to `/events/:eventId/documents/:documentId`; pasted/non-document versions
+remain non-clickable evidence rows. Verification passed:
+`pnpm --filter eventorch typecheck`, `pnpm --filter eventorch lint`, and
+`git diff --check`. Local browser verification could not run because the
+sandbox blocked binding the Next dev server to port 3003 and escalation was
+not approved; no Chrome DevTools connector is available in this session.
+
+Follow-up: the embedded understanding header was reduced to a compact
+`Interpreted baseline` status/action row so "Brief Understanding" appears once
+as the actual document title, not twice in stacked headings. Re-ran typecheck,
+lint, and `git diff --check`; all passed.
+
+Badge cleanup: the page now uses badges sparingly. The document status belongs
+on the document header only; the embedded page-level row no longer repeats the
+same `Draft` badge. The source archive no longer shows a decorative `Analyzed`
+pill, using quiet helper text instead. Re-ran typecheck, lint, and
+`git diff --check`; all passed.
+
+## 2026-07-22 — Concept closure sprint implementation (complete)
+
+Closed the ten-item reliability slice identified by the Concept commercial/MVP
+audit without disturbing the other user-owned portfolio/dashboard changes in
+the working tree.
+
+- Client submission now delegates to canonical Concept readiness (excluding
+  only the client decision that submission exists to obtain), including a new
+  blocker requiring every Concept Open Question to have a disposition. The
+  approval UI projects those same canonical blockers; no parallel formula.
+- The immutable Concept package now includes the full Big Idea record,
+  audience, success measures, scope, constraints/controls, assumptions, Open
+  Question decisions, objectives, event baseline, and accepted estimate. The
+  planner preview and client portal render the added decision sections.
+- `ConceptBaselineService` is the shared edit guard for Brief Understanding,
+  Big Idea, objectives, and estimate mutations; direct Event edits are also
+  rejected while the Concept is locked. Workstream generation now requires
+  the current `conceptLockedAt` baseline, never a historical approval row.
+- Reopen clears the baseline and returns a COMPLETE Concept stage to
+  `IN_PROGRESS` while retaining downstream records and the existing impact
+  summary/audit reason flow.
+- Approval child operations and internal-review decisions verify event-path
+  ownership. Approval `requestedBy` is derived from `TenantContext` and no
+  longer accepted from frontend payloads. Event read/write/status/phase/stage/
+  readiness endpoints now carry event permission annotations.
+- Internal reviews store their exact package + SHA-256 fingerprint. Changed
+  packages make the review stale, cannot be approved, and visibly require a
+  fresh request. The assigned reviewer must still be an active event member;
+  unrelated editors/admin fallbacks cannot decide another person's review.
+- The older standalone Big Idea client review now uses its existing
+  `snapshot_json` column: send freezes the Big Idea, portal and export read the
+  frozen version, and a decision is rejected if the live Big Idea changed.
+- Concept navigation is back to the canonical four sections. Brief
+  Understanding is composed inside Brief; the former `/concept/understanding`
+  route redirects to its Brief anchor.
+- ADR-014 and the canonical product document now define Budget as the one
+  shared financial spine at `/events/:eventId/budget`, with lifecycle-specific
+  projections rather than a Coordination-owned duplicate.
+- Fixed the three documented frontend suite failures (accessible “Add service”
+  action, percentage readiness label, and expanded add-service payload test)
+  and made the full lint gate ignore repository-local `.claude` runtime tools.
+
+Verification: full backend suite 288/288; dashboard Vitest 77/77; eventorch and
+public-portals TypeScript checks pass; eventorch ESLint passes with zero
+warnings; optimized Next.js production build and `git diff --check` pass.
+Chrome DevTools visual verification could
+not run because the connector is not installed in this environment.
+
+## 2026-07-22 — Concept lifecycle readiness audit
+
+Audited the first 5C stage against the active implementation and current
+commercial baseline. Verdict: the product idea and workflow breadth are strong
+enough to preserve, but Concept is not yet safe to freeze or call commercially
+reliable. It needs a short closure slice before Coordination becomes the sole
+focus.
+
+Critical findings:
+
+- `ApprovalService.send(EVENT_PLAN)` gates only on an accepted estimate and
+  approved internal review, not the canonical Concept readiness result. A
+  client can therefore approve a package before the Brief Understanding, Big
+  Idea, event baseline, objectives, and scope all pass their blockers.
+- The approval snapshot omits important Concept decisions (audience definition,
+  constraints, success measures, assumptions, and open-question disposition),
+  while its builder deliberately tolerates missing Big Idea and scope.
+- The Concept baseline lock is only enforced on Brief Understanding edits.
+  Big Idea generation/edit, objectives, event fundamentals for manual events,
+  and estimate mutation remain writable after client approval.
+- Reopen clears `conceptLockedAt` and supersedes internal review but does not
+  reopen a COMPLETE Concept stage. Downstream plan generation checks whether an
+  EVENT_PLAN approval ever existed rather than whether the current concept is
+  locked, so an old approval can still authorize generation after reopen.
+- Stage transition endpoints lack event permission annotations; approval child
+  mutations authorize against the path event but do not verify the loaded
+  approval belongs to that event, and approval creation accepts `requestedBy`
+  from the browser. These are permission/audit boundary gaps.
+- Internal review approval is not version/snapshot-bound and ordinary edits
+  before the client send do not invalidate it. The older Big Idea review path
+  also renders the live Big Idea rather than a frozen review snapshot.
+- Active navigation exposes Brief Understanding as a fifth Concept section,
+  conflicting with the canonical four-section IA where it belongs within
+  Brief. The newer shared-Budget decision is implemented in navigation
+  (`/events/:id/budget`) but the canonical strategy document still describes
+  Budget as Coordination-owned and must be superseded to prevent drift.
+
+Commercially, AI-assisted brief interpretation, open-question resolution,
+internal review, multi-recipient client approval, immutable approval snapshots,
+notifications, export, and reasoned reopen form a credible differentiator.
+However, mandatory second-person internal review excludes a solo-planner MVP
+unless governance is configurable, and the incomplete/partially mutable signed
+package is not yet a promise a professional team should pay to rely on.
+
+Verification: 12 targeted backend Concept test classes passed. Frontend Vitest
+ran 76 tests with 73 passing and 3 failing; two failures are in the Concept Open
+Questions/Resolution Engine and one is in the service-add form. There are no
+component or end-to-end tests for the Brief→approval→complete-stage journey or
+its permission boundary. No runtime code was changed.
+
+## 2026-07-22 — Durable product-confidence guide
+
+Reformatted the user's unstructured commercial and product-confidence
+assessment into `docs/engineering/the-plan/honest-assesment`. The document is
+now a reusable product north star containing the candid verdict and confidence
+scores, strongest initial customer, current start-to-completion trust gaps,
+native-versus-integrated product boundary, recommended delivery sequence,
+positioning, 5C interface terminology, progressive confidence model, paid-pilot
+validation metrics, and a decision filter for future prioritization. Preserved
+the canonical 5C strategy as the authority and added working relative links to
+its relevant sections. No product strategy or runtime behavior was changed.
+
+## 2026-07-22 — Product confidence and commercial-demand assessment
+Assessed the canonical 5C lifecycle workspace from the perspective of a
+professional planning team and a solo planner, and benchmarked it against
+current industry standards, surveys, and incumbent product scope. Conclusion:
+the strategy is credible and addresses a proven problem—fragmented planning,
+weak ownership and handoffs, approval ambiguity, cost visibility, and loss of
+history across the event lifecycle. The strongest commercial wedge is a
+planning-and-operations system of record for corporate event agencies and
+lean in-house teams with vendor/service complexity, integrating with rather
+than initially replacing registration, CRM, accounting, and attendee-tech
+systems. The connected record model, real readiness gates, exception-based
+control, client/vendor projections, and governed change history are strong.
+However, category demand is not product-specific demand, and the current
+document is not yet sufficient to claim high start-to-closeout professional
+confidence: live/offline incident operations, financial reconciliation,
+outcome/ROI reporting, repeat-event templates, integrations, enterprise trust
+controls, and industry requirements such as safety/accessibility/sustainability
+need delivery or explicit adapter coverage. Recommended validation is paid
+design-partner pilots on 3–5 real events, measuring external-tool duplication,
+approval time, missed handoffs, budget variance, event-day incidents, closeout
+time, and paid continuation. Directional assessment: product strategy 8/10;
+commercial confidence before pilots 6/10; present documented end-to-end trust
+roughly 5–6/10, with a credible path to 8/10 after closing operational gaps.
+
 ## 2026-07-19 — Closing the three Concept-journey gaps (internal review, reopen reason/impact, multi-party sign-off)
 Followed the published industry-standard-vs-Eventorch Concept journey
 comparison: three items rated below "meets" — no internal reviewer before a
@@ -3564,3 +3804,67 @@ Updated imports across 8 files.
 
 ### Compilation
 `./gradlew compileJava` — BUILD SUCCESSFUL
+## 2026-07-22 — Concept Lifecycle Readiness Review
+
+### Summary
+
+Reviewed the first 5C stage, Concept, against `CLAUDE.md` and the canonical lifecycle model in `docs/product/event-lifecycle-workspace.md`, with Budget treated as a shared financial spine rather than a Coordination-owned domain. Static review covered Concept routes, redirects, approval/review/gate services, budget estimate linkage, and existing targeted tests.
+
+### Findings
+
+- Concept has the canonical user-facing sections active: Brief, Big Idea, Open Questions, and Concept Approval.
+- Legacy `/concept/understanding` and `/coordination/budget` routes are compatibility redirects, not competing implementations.
+- Concept completion is backend-gated by canonical readiness plus current client-approved concept lock.
+- Concept approval send requires accepted budget estimate, internal review, and pre-submission readiness blockers to be clear.
+- Concept approval snapshot includes the accepted budget estimate summary, aligning with Budget as shared-domain projection.
+- Development concern: some non-trivial application services still import infrastructure repositories directly, notably approval/snapshot/review services, which should be refactored behind ports during hardening.
+
+### Verification
+
+- `server`: `./gradlew test --tests '*ApprovalServiceTest' --tests '*ConceptApprovalSnapshotServiceTest' --tests '*ConceptInternalReviewServiceTest' --tests '*ConceptAmendmentServiceTest' --tests '*EventStageLifecycleTest' --tests '*BudgetEstimateServiceTest' --tests '*BudgetVersionServiceTest' --tests '*BriefUnderstandingChapterConfirmationTest'` — BUILD SUCCESSFUL.
+
+### Outcome
+
+Concept is good enough to proceed into Coordination MVP work, provided the remaining Concept work is treated as hardening rather than a blocker: port cleanup for repository imports, navigation/terminology cleanup for stale planning labels, and a thin end-to-end frontend/browser verification pass before commercial release.
+## 2026-07-22 — Event Team Directory Assignment Fix
+
+### Summary
+
+Fixed the existing-organization-member add-to-event flow on the People page. The Organization directory action now sends the selected planner's `userId`, and the backend treats that path as account-linked event assignment rather than an email-only roster edit.
+
+### Changes
+
+- `team-roster-tab.tsx` now includes `userId: org.id` when adding an organization directory member to an event.
+- The Organization directory availability filter now hides only already-linked `userId`s, not email-only roster rows, so previously broken rows can be repaired from the UI.
+- `EventTeamMemberService.add(...)` now validates that a provided `userId` is an active member of the event's organization before saving.
+- The add flow reuses an existing `event_team_members` row by `userId`, and can repair a previously broken email-only row by linking it to the planner account instead of creating a duplicate.
+- Adding/linking a planner records event activity and creates an in-app notification for the added planner.
+- `EventTeamMemberRepository` now supports email-based lookup for the repair path.
+- Added `EventTeamMemberServiceTest` coverage for linked assignment, email-only row repair, and rejecting users outside the organization.
+
+### Verification
+
+- `server`: `./gradlew test --tests '*EventTeamMemberServiceTest'` — BUILD SUCCESSFUL.
+- `server`: `./gradlew test --tests '*EventTeamMemberServiceTest' --tests '*EventServiceMembershipTest' --tests '*EventPermissionsWorkItemTest'` — BUILD SUCCESSFUL.
+- `client`: `pnpm --filter eventorch typecheck` — passed.
+# 2026-07-22 — Event Team Assignment Lifecycle Communication Fix
+
+- Follow-up to the direct organization-directory assignment fix: team removal now validates and loads the assignment, deletes the access row, records `TEAM_MEMBER_REMOVED`, creates an in-app removal notification, and sends a removal email when delivery is configured.
+- Direct assignment and re-assignment now send the existing-account “added to event” email as well as the in-app notification. Workspace invitation direct-add uses the same notification type/entity shape.
+- The invite confirmation copy now reflects that existing-account direct adds are communicated by email and in-app notification.
+- Verification: focused backend team-members, event membership, and permissions tests pass; frontend `pnpm --filter eventorch typecheck` passes; `git diff --check` passes.
+- Follow-up root cause found from the live screenshot: `TeamRosterTab` consumed the raw organization API as `{id, role}`, but the endpoint serializes `{userId, orgRole}`. Every directory add therefore submitted `userId: undefined`; the server accepted it as an email-only roster row, so no account access was granted and the directory continued to show the same planner.
+- Replaced the raw onboarding organization-members hook with the canonical `useOrganizationMembers` wrapper, which already normalizes the backend contract. Self-exclusion now compares the session user ID rather than dropping the first sorted member with `slice(1)`.
+- Direct team assignment now requires a non-null existing organization-member `userId` at both DTO validation and application-service boundaries. Unknown accounts must use the workspace invitation flow.
+- Added V111 to repair valid historical email-only rows, preserve workstream/service references while removing duplicate event/user rows, and enforce a partial unique index on `(event_id, user_id)`.
+- Runtime verification against local PostgreSQL: Flyway validates all 111 migrations; the affected Access Bank event contains exactly one linked row for John Snow and one for Kingsley Ifijeh, with no duplicate assignment. Backend is running on port 8080. Frontend typecheck passes; starting port 3003 for browser verification was denied by the execution permission prompt.
+- Removal-notification delivery gap found and fixed: the old notification API required event `READ`, which the recipient loses on removal. Added a personal organization-scoped notification API (`/api/v1/notifications`) and made the Events-page bell use it; event pages retain their scoped inbox. Personal mark-read and mark-all-read operations are constrained by organization and recipient ID.
+- Final verification after the global inbox change: focused team assignment/event visibility/permission tests pass, frontend typecheck passes, backend compiles the new controller/repository contract, and `git diff --check` passes. A second backend process could not bind 8080 because the user's backend is already running there; Flyway validation and database inspection completed before that bind conflict.
+- Email deep-link routing follow-up: the prior “Open the event” URL was a bare `/events/{slug}` and therefore inherited whichever account/organization the browser already had active. Added `/open-event` as a recipient-bound entry route carrying the intended recipient ID, organization ID, and event identifier. It rejects a mismatched signed-in account, verifies organization membership, switches the intended user into the correct organization, and then opens the event. Signed-out users retain the event destination through login via a sanitized internal `returnTo` path.
+- Added `WorkspaceInvitationEmailServiceTest` to inspect generated HTML and prove direct-add email buttons use the recipient-bound route rather than a bare event URL. Focused email/team-member tests and frontend typecheck pass; `git diff --check` passes.
+## 2026-07-22 — Coordination stage plan defined
+
+- Added `docs/product/coordination-stage-plan.md` as the implementation contract for the second 5C stage.
+- Coordination is defined as approved Concept/UOB -> traceable proposal -> planner-reviewed workstreams/services -> owned, timed, dependency-aware, costed plan -> Coordination Readiness -> Control projection.
+- Budget remains the shared financial spine; Coordination develops allocations and commitments against the same records rather than creating a second budget.
+- The plan includes provenance, idempotent generation, team assignment/realtime expectations, readiness criteria, MVP boundary, domain invariants, and vertical delivery slices.

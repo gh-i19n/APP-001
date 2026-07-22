@@ -15,6 +15,7 @@ import java.util.UUID;
 public class PlanObjectiveService {
 
     private final PlanObjectiveRepository objectiveRepository;
+    private final ConceptBaselineService conceptBaselineService;
 
     public record ObjectiveDto(
         UUID id, int sortOrder, String text, String metric,
@@ -31,6 +32,7 @@ public class PlanObjectiveService {
 
     @Transactional
     public List<ObjectiveDto> saveObjectives(UUID planId, List<ObjectiveDto> items) {
+        conceptBaselineService.requireEditablePlan(planId);
         objectiveRepository.deleteByPlanId(planId);
         List<PlanObjective> saved = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {

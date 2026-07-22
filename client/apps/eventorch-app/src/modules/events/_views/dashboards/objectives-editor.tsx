@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "@eventorch/ui/components/input";
 import { Button } from "@eventorch/ui/components/button";
 import {
@@ -20,6 +20,7 @@ import type { ObjectiveDto } from "../../types/corporate-planning";
 interface ObjectivesEditorProps {
   readonly planId: string;
   readonly eventId?: string;
+  readonly readOnly?: boolean;
 }
 
 const METRIC_OPTIONS = [
@@ -58,11 +59,21 @@ interface DraftRow {
   priority: number;
 }
 
-export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
+export function ObjectivesEditor({
+  planId,
+  eventId,
+  readOnly = false,
+}: ObjectivesEditorProps) {
   const { data: objectives } = useObjectives(planId);
   const saveMutation = useSaveObjectivesMutation(planId, eventId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DraftRow[]>([]);
+
+  useEffect(() => {
+    if (!readOnly) return;
+    setEditing(false);
+    setDraft([]);
+  }, [readOnly]);
 
   const items = editing
     ? draft
@@ -75,6 +86,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
       }));
 
   function startEditing() {
+    if (readOnly) return;
     const rows = (objectives ?? []).map((o: ObjectiveDto) => ({
       text: o.text,
       metric: o.metric ?? "",
@@ -96,6 +108,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
   }
 
   function addRow() {
+    if (readOnly) return;
     setDraft([
       ...draft,
       { text: "", metric: "", target: "", measurementMethod: "", priority: 3 },
@@ -117,6 +130,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
   }
 
   function handleSave() {
+    if (readOnly) return;
     const valid = draft.filter((r) => r.text.trim());
     const payload = valid.map((r, i) => ({
       id: (objectives ?? [])[i]?.id ?? "",
@@ -144,7 +158,7 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
         <span className="text-xs font-mono tracking-widest uppercase text-ink-4">
           Objectives
         </span>
-        {!editing ? (
+        {readOnly ? null : !editing ? (
           <Button
             className="text-xs ml-auto"
             onClick={startEditing}
@@ -194,20 +208,27 @@ export function ObjectivesEditor({ planId, eventId }: ObjectivesEditorProps) {
         <div className="py-6 text-center text-sm text-ink-4">
           No objectives yet — these come from the confirmed Brief
           Understanding.
-          <div className="mt-3">
-            <Button onClick={startEditing} size="sm" type="button" variant="outline">
-              Add an objective manually
-            </Button>
-          </div>
+          {!readOnly ? (
+            <div className="mt-3">
+              <Button
+                onClick={startEditing}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Add an objective manually
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : (
         <ol className="grid border-t border-b border-rule m-0 p-0">
           {items.map((obj: DraftRow, index: number) => (
             <li
-              className="grid grid-cols-[54px_minmax(0,1fr)] gap-4 items-baseline py-4 border-t border-rule first:border-t-0"
+              className="flex items-baseline gap-4 border-t border-rule py-4 first:border-t-0"
               key={index}
             >
-              <span className="font-mono text-xs tracking-wider text-ink-5">
+              <span className="w-14 shrink-0 font-mono text-xs tracking-wider text-ink-5">
                 {(index + 1).toString().padStart(2, "0")}
               </span>
               {editing ? (

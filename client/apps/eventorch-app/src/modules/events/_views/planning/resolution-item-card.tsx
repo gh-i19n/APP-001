@@ -603,7 +603,7 @@ export function ResolutionItemCard({
           className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
         >
           <Icon name="Plus" size={10} />
-          Add
+          Add service
         </button>
       </li>
     );

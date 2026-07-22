@@ -40,6 +40,7 @@ public class ApprovalService {
     private final ApprovalRequestEmailService approvalRequestEmailService;
     private final BudgetEstimateService budgetEstimateService;
     private final ConceptInternalReviewService conceptInternalReviewService;
+    private final StageReadinessService stageReadinessService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -64,8 +65,10 @@ public class ApprovalService {
     }
 
     @Transactional(readOnly = true)
-    public Approval get(UUID approvalId) {
-        return load(approvalId);
+    public Approval get(UUID eventId, UUID approvalId) {
+        Approval approval = load(approvalId);
+        requireEvent(approval, eventId);
+        return approval;
     }
 
     @Transactional(readOnly = true)
@@ -93,8 +96,9 @@ public class ApprovalService {
     }
 
     @Transactional
-    public Approval update(UUID approvalId, UpdateApprovalCommand cmd) {
+    public Approval update(UUID eventId, UUID approvalId, UpdateApprovalCommand cmd) {
         Approval a = load(approvalId);
+        requireEvent(a, eventId);
         requireDraft(a);
         if (cmd.title() != null && !cmd.title().isBlank())
             a.setTitle(cmd.title());
@@ -109,8 +113,9 @@ public class ApprovalService {
     }
 
     @Transactional
-    public Approval send(UUID approvalId, String snapshotJson) {
+    public Approval send(UUID eventId, UUID approvalId, String snapshotJson) {
         Approval a = load(approvalId);
+        requireEvent(a, eventId);
         requireDraft(a);
         if (a.getRecipientContactId() == null) {
             throw new IllegalStateException("A saved client contact is required before sending");
@@ -120,17 +125,24 @@ public class ApprovalService {
         // planner has accepted the budget estimate. ("Approve" is reserved for
         // the client's decision on the concept; the planner "accepts" the estimate.)
         if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
-            && !budgetEstimateService.hasApprovedEstimate(a.getEventId())) {
+                && !budgetEstimateService.hasApprovedEstimate(a.getEventId())) {
             throw new IllegalStateException(
-                "Accept the budget estimate before submitting the concept for client approval.");
+                    "Accept the budget estimate before submitting the concept for client approval.");
         }
         // A second team member must review the concept before it reaches the
         // client — closes the "no internal reviewer" gap against standard
         // planning practice.
         if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
-            && !conceptInternalReviewService.isApproved(a.getEventId())) {
+                && !conceptInternalReviewService.isApproved(a.getEventId())) {
             throw new IllegalStateException(
-                "An internal reviewer must approve the concept before it can be sent to the client.");
+                    "An internal reviewer must approve the concept before it can be sent to the client.");
+        }
+        if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN) {
+            List<String> blockers = stageReadinessService.conceptSubmissionBlockers(a.getEventId());
+            if (!blockers.isEmpty()) {
+                throw new IllegalStateException(
+                    "Complete the Concept before requesting client approval: " + String.join(", ", blockers));
+            }
         }
         a.setToken(generateToken());
         a.setSnapshotJson(
@@ -158,8 +170,9 @@ public class ApprovalService {
      * changed once the client-facing send has gone out.
      */
     @Transactional
-    public ApprovalRecipient addRecipient(UUID approvalId, UUID contactId) {
+    public ApprovalRecipient addRecipient(UUID eventId, UUID approvalId, UUID contactId) {
         Approval a = load(approvalId);
+        requireEvent(a, eventId);
         requireDraft(a);
         if (recipientRepository.existsByApprovalIdAndContactId(approvalId, contactId)
                 || contactId.equals(a.getRecipientContactId())) {
@@ -177,11 +190,15 @@ public class ApprovalService {
     }
 
     @Transactional
-    public void removeRecipient(UUID approvalId, UUID recipientId) {
+    public void removeRecipient(UUID eventId, UUID approvalId, UUID recipientId) {
         Approval a = load(approvalId);
+        requireEvent(a, eventId);
         requireDraft(a);
         ApprovalRecipient recipient = recipientRepository.findById(recipientId)
                 .orElseThrow(() -> new IllegalArgumentException("Recipient not found: " + recipientId));
+        if (!approvalId.equals(recipient.getApprovalId())) {
+            throw new IllegalArgumentException("Recipient does not belong to this approval.");
+        }
         if (recipient.isPrimary()) {
             throw new IllegalArgumentException("The primary recipient can't be removed — update it instead.");
         }
@@ -207,8 +224,9 @@ public class ApprovalService {
     }
 
     @Transactional
-    public Approval withdraw(UUID approvalId) {
+    public Approval withdraw(UUID eventId, UUID approvalId) {
         Approval a = load(approvalId);
+        requireEvent(a, eventId);
         if (a.getStatus() == ApprovalStatus.APPROVED) {
             throw new IllegalStateException("Cannot withdraw an approved request");
         }
@@ -249,7 +267,7 @@ public class ApprovalService {
 
         boolean settles = !"APPROVED".equals(decision)
                 || recipientRepository.findByApprovalIdOrderByCreatedAtAsc(approvalId).stream()
-                    .allMatch(r -> "APPROVED".equals(r.getDecision()));
+                        .allMatch(r -> "APPROVED".equals(r.getDecision()));
 
         if (!settles) {
             eventPublisher.publishEvent(RealtimeSignal.review(approval.getEventId()));
@@ -280,7 +298,8 @@ public class ApprovalService {
             collaborationService.notifyUser(
                     event, plannerId, null, "APPROVAL_PARTIAL_DECISION",
                     "Partial approval recorded",
-                    recipient.getName() + " approved \"" + approval.getTitle() + "\" — waiting on the other recipients.",
+                    recipient.getName() + " approved \"" + approval.getTitle()
+                            + "\" — waiting on the other recipients.",
                     "APPROVAL", approval.getId());
         });
     }
@@ -343,6 +362,12 @@ public class ApprovalService {
     private void requireDraft(Approval a) {
         if (a.getStatus() != ApprovalStatus.DRAFT) {
             throw new IllegalStateException("Only DRAFT approvals can be modified; current: " + a.getStatus());
+        }
+    }
+
+    private void requireEvent(Approval approval, UUID eventId) {
+        if (!approval.getEventId().equals(eventId)) {
+            throw new IllegalArgumentException("Approval does not belong to this event.");
         }
     }
 

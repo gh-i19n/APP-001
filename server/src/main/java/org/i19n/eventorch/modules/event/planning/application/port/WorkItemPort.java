@@ -28,6 +28,19 @@ public interface WorkItemPort {
         UUID reportedBy
     );
 
+    /** Org-wide, unscoped to one event — backs the portfolio-level "my work" view. */
+    List<WorkItem> findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+        UUID organizationId,
+        UUID assignedTo
+    );
+
+    /** Org-wide counterpart to findByOrganizationIdAndEventIdAndContextTypeAndReportedBy. */
+    List<WorkItem> findByOrganizationIdAndContextTypeAndReportedBy(
+        UUID organizationId,
+        String contextType,
+        UUID reportedBy
+    );
+
     List<WorkItem> findByOrganizationIdAndEventIdAndContextType(
         UUID organizationId,
         UUID eventId,

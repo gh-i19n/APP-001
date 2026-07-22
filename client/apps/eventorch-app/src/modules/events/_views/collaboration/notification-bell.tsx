@@ -12,6 +12,7 @@ import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
 } from "../../hooks/use-collaboration";
+import { useUserNotificationStream } from "../../hooks/use-user-notification-stream";
 import type { UserNotificationDto } from "../../types/collaboration";
 
 function relativeTime(iso: string): string {
@@ -26,14 +27,14 @@ function relativeTime(iso: string): string {
 }
 
 /**
- * Event notification inbox: unread indicator, the latest notifications, and
- * per-item / bulk mark-as-read.
+ * Personal notification inbox, optionally scoped to one event.
  */
 export function NotificationBell({
   eventId,
 }: {
   readonly eventId: string | undefined;
 }) {
+  useUserNotificationStream(eventId === undefined);
   const notificationsQuery = useEventNotifications(eventId);
   const markRead = useMarkNotificationRead(eventId);
   const markAllRead = useMarkAllNotificationsRead(eventId);
@@ -41,8 +42,6 @@ export function NotificationBell({
   const unreadCount = notifications.filter(
     (notification) => notification.readAt === null,
   ).length;
-
-  if (!eventId) return null;
 
   return (
     <Popover>

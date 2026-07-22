@@ -24,6 +24,9 @@ class PlanObjectiveServiceTest {
     @Mock
     private PlanObjectiveRepository objectiveRepository;
 
+    @Mock
+    private ConceptBaselineService conceptBaselineService;
+
     @InjectMocks
     private PlanObjectiveService service;
 

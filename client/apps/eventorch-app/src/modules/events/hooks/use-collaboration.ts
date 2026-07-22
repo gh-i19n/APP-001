@@ -20,6 +20,33 @@ export function useMyWork(eventId?: string) {
   );
 }
 
+/** Org-wide counterpart to useMyWork — no eventId dependency, safe to fire whenever authenticated. */
+export function useMyWorkAcrossOrg() {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.myWorkOrg(),
+    (service) => service.getMyWorkAcrossOrg(),
+    { staleTime: 30_000 },
+  );
+}
+
+/** Clarification/conflict issues assigned to the current user, across every event in the org. */
+export function useMyIssuesAcrossOrg() {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.myIssuesOrg(),
+    (service) => service.getMyIssuesAcrossOrg(),
+    { staleTime: 30_000 },
+  );
+}
+
+/** Unassigned clarification/conflict issues across the org — event-level blockers nobody's claimed. */
+export function useUnassignedIssuesAcrossOrg() {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.unassignedIssuesOrg(),
+    (service) => service.getUnassignedIssuesAcrossOrg(),
+    { staleTime: 30_000 },
+  );
+}
+
 export function useWorkComments(
   eventId?: string,
   contextType?: string,
@@ -66,10 +93,13 @@ export function useEventActivity(eventId?: string) {
 }
 
 export function useEventNotifications(eventId?: string) {
+  const queryKey = eventId
+    ? queryKeyRegistry.collaboration.notifications(eventId)
+    : queryKeyRegistry.notifications.list();
   return useServiceQuery(
-    queryKeyRegistry.collaboration.notifications(eventId ?? ""),
-    (service) => service.getNotifications(eventId!),
-    { enabled: Boolean(eventId), refetchInterval: 60_000 },
+    queryKey,
+    (service) => service.getNotifications(eventId),
+    { refetchInterval: 60_000 },
   );
 }
 
@@ -84,10 +114,12 @@ export function useEventWorkItems(eventId?: string, stage?: string) {
 export function useMarkNotificationRead(eventId?: string) {
   return useServiceMutation(
     (service, notificationId: string) =>
-      service.markNotificationRead(eventId!, notificationId),
+      service.markNotificationRead(eventId, notificationId),
     {
       invalidateQueries: () => [
-        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+        eventId
+          ? queryKeyRegistry.collaboration.notifications(eventId)
+          : queryKeyRegistry.notifications.list(),
       ],
     },
   );
@@ -95,10 +127,12 @@ export function useMarkNotificationRead(eventId?: string) {
 
 export function useMarkAllNotificationsRead(eventId?: string) {
   return useServiceMutation(
-    (service) => service.markAllNotificationsRead(eventId!),
+    (service) => service.markAllNotificationsRead(eventId),
     {
       invalidateQueries: () => [
-        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+        eventId
+          ? queryKeyRegistry.collaboration.notifications(eventId)
+          : queryKeyRegistry.notifications.list(),
       ],
     },
   );

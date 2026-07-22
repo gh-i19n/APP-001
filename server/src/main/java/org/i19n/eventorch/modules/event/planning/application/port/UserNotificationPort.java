@@ -24,6 +24,11 @@ public interface UserNotificationPort {
         UUID recipientId
     );
 
+    List<UserNotification> findByOrganizationIdAndRecipientIdAndReadAtIsNull(
+        UUID organizationId,
+        UUID recipientId
+    );
+
     Optional<UserNotification> findByIdAndOrganizationIdAndRecipientId(
         UUID id,
         UUID organizationId,

@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.Deliverable;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
@@ -165,6 +166,10 @@ public class PlanReadinessEvaluator {
         // longer "granted" until it is re-approved (which re-locks it).
         boolean conceptLocked = context.event() != null && context.event().isConceptLocked();
         boolean conceptReopenedAfterApproval = eventPlanApproved && !conceptLocked;
+        List<PlanningIssue> unresolvedConceptQuestions = safeList(context.issues()).stream()
+            .filter(issue -> OPEN_ISSUE_STATUSES.contains(issue.getStatus()))
+            .filter(this::isConceptQuestion)
+            .toList();
         Map<UUID, List<ServiceTask>> tasksByService = safeList(context.tasks()).stream()
             .collect(Collectors.groupingBy(ServiceTask::getServiceRequirementId));
 
@@ -249,6 +254,18 @@ public class PlanReadinessEvaluator {
                         : "Generate and accept the budget estimate before requesting client approval.",
                     conceptApprovalRoute(eventId),
                     List.of()
+                ),
+                check(
+                    "OPEN_QUESTIONS_RESOLVED",
+                    "PLAN_FOUNDATION",
+                    "Open questions resolved",
+                    PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
+                    unresolvedConceptQuestions.isEmpty(),
+                    unresolvedConceptQuestions.isEmpty()
+                        ? "Every Concept question has a recorded decision."
+                        : describeOpenIssues(unresolvedConceptQuestions),
+                    openItemsRoute(eventId),
+                    issueReferences(unresolvedConceptQuestions)
                 ),
                 check(
                     "EVENT_PLAN_APPROVED",
@@ -1022,6 +1039,19 @@ public class PlanReadinessEvaluator {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private boolean isConceptQuestion(PlanningIssue issue) {
+        ResolutionItemType type = issue.getResolutionItemType();
+        return type == null
+            || type == ResolutionItemType.MISSING_INFORMATION
+            || type == ResolutionItemType.AMBIGUOUS_INFORMATION
+            || type == ResolutionItemType.CONFLICTING_INFORMATION
+            || type == ResolutionItemType.INVALID_INFORMATION
+            || type == ResolutionItemType.CLIENT_DECISION
+            || type == ResolutionItemType.PLANNER_DECISION
+            || type == ResolutionItemType.BUDGET_DECISION
+            || type == ResolutionItemType.FEASIBILITY_CHECK;
     }
 
     private <T> List<T> safeList(List<T> values) {

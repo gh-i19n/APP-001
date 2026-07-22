@@ -6,7 +6,6 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useSession } from "@/lib/session";
 import {
   useAddRecipientMutation,
   useApprovals,
@@ -18,6 +17,7 @@ import {
 import { useEventClientContacts } from "../../services/event-client-contact.service";
 import { useBudgetEstimate } from "../../hooks/use-budget-estimate";
 import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import { useStageReadiness } from "../../hooks/use-planner-event";
 import { ClientGovernanceDialog } from "../dashboards/client-governance-dialog";
 import { ApprovalPipelineStep, type ApprovalStepState } from "../concept/approval-pipeline-step";
 import { ConceptSummaryPreview } from "./concept-summary-preview";
@@ -61,12 +61,6 @@ export function ClientApprovalGate({
   state,
   reviewApproved,
 }: ClientApprovalGateProperties) {
-  // useAuthStore only holds the just-logged-in-this-tab identity (never
-  // rehydrated on page load/refresh) — useSession() is the source that's
-  // reliably populated for an already-authenticated visit, which is the
-  // normal case here.
-  const { data: session } = useSession();
-  const user = session?.user;
   const approvalsQuery = useApprovals(eventId);
   const contactsQuery = useEventClientContacts(eventId);
   const createApproval = useCreateApprovalMutation(eventId);
@@ -113,6 +107,20 @@ export function ClientApprovalGate({
   // clears the lock while the prior approval record remains APPROVED, so the
   // planner must be able to re-request approval on the amended concept.
   const conceptGate = subjectType === "EVENT_PLAN";
+  const readinessQuery = useStageReadiness(
+    conceptGate ? eventId : undefined,
+    conceptGate ? "CONCEPT" : undefined,
+  );
+  const submissionBlockers = (readinessQuery.data?.groups ?? [])
+    .flatMap((group) => group.checks)
+    .filter(
+      (check) =>
+        check.severity === "BLOCKER" &&
+        !check.complete &&
+        check.code !== "EVENT_PLAN_APPROVED",
+    );
+  const readinessGateSatisfied =
+    !conceptGate || (readinessQuery.data != null && submissionBlockers.length === 0);
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(
     conceptGate ? eventId : undefined,
   );
@@ -224,6 +232,19 @@ export function ClientApprovalGate({
           </div>
         ) : null}
 
+        {conceptGate && canRequest && submissionBlockers.length > 0 ? (
+          <div className="rounded-md border border-warning bg-warn-tint px-3 py-2">
+            <p className="m-0 text-xs font-medium text-warn">
+              Complete the Concept package before requesting client approval:
+            </p>
+            <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-warn">
+              {submissionBlockers.map((blocker) => (
+                <li key={blocker.code}>{blocker.label}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {canRequest ? (
             contacts.length > 0 ? (
@@ -239,7 +260,8 @@ export function ClientApprovalGate({
                   disabled={
                     effectiveContactIds.length === 0 ||
                     !budgetGateSatisfied ||
-                    !reviewGateSatisfied
+                    !reviewGateSatisfied ||
+                    !readinessGateSatisfied
                   }
                   onClick={() => setGovernanceOpen(true)}
                   size="sm"
@@ -311,7 +333,6 @@ export function ClientApprovalGate({
             sendApproval.isPending
           }
           onSubmit={async (values) => {
-            if (!user?.id) return;
             const [primaryContactId, ...extraContactIds] = effectiveContactIds;
             try {
               const approval = await createApproval.mutateAsync({
@@ -319,7 +340,6 @@ export function ClientApprovalGate({
                 subjectId: null,
                 title: values.title,
                 description: values.description || null,
-                requestedBy: user.id,
                 recipientContactId: primaryContactId,
                 dueDate: values.dueDate,
               });

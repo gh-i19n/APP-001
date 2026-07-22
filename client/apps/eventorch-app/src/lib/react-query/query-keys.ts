@@ -85,6 +85,10 @@ export const queryKeyRegistry = {
 
   collaboration: {
     myWork: (eventId: string) => ["collaboration", eventId, "my-work"] as const,
+    myWorkOrg: () => ["collaboration", "org", "my-work"] as const,
+    myIssuesOrg: () => ["collaboration", "org", "my-issues"] as const,
+    unassignedIssuesOrg: () =>
+      ["collaboration", "org", "unassigned-issues"] as const,
     workItems: (eventId: string, stage: string) =>
       ["collaboration", eventId, "work-items", stage] as const,
     comments: (eventId: string, contextType: string, contextId: string) =>

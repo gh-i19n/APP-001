@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.review;
 import org.i19n.eventorch.modules.event.planning.application.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.export.BigIdeaExportService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
@@ -20,12 +21,16 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class BigIdeaReviewServiceTest {
@@ -108,6 +113,100 @@ class BigIdeaReviewServiceTest {
             eq("Needs a bolder theme"),
             eq("BIG_IDEA_REVIEW"),
             eq(tokenId)
+        );
+    }
+
+    @Test
+    void reviewDataRendersTheFrozenBigIdeaInsteadOfTheLiveDraft() throws Exception {
+        BigIdeaReviewService service = newService();
+        UUID planId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        BigIdeaReviewToken token = reviewToken(planId, "tok-frozen");
+        token.setSnapshotJson(JsonMapper.builder().build()
+            .writeValueAsString(bigIdea("Frozen theme")));
+        CorporateEventPlan plan = plan(planId, eventId);
+
+        when(tokenRepository.findByToken("tok-frozen")).thenReturn(Optional.of(token));
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(eventRepository.findById(eventId)).thenReturn(Optional.of(namedEvent(eventId)));
+        BigIdeaReviewService.ReviewData data = service.getReviewData("tok-frozen");
+
+        assertThat(data.bigIdea().theme()).isEqualTo("Frozen theme");
+    }
+
+    @Test
+    void aDecisionIsRejectedWhenTheBigIdeaChangedAfterTheReviewWasSent() throws Exception {
+        BigIdeaReviewService service = newService();
+        UUID planId = UUID.randomUUID();
+        BigIdeaReviewToken token = reviewToken(planId, "tok-stale");
+        token.setSnapshotJson(JsonMapper.builder().build()
+            .writeValueAsString(bigIdea("Frozen theme")));
+        when(tokenRepository.findByToken("tok-stale")).thenReturn(Optional.of(token));
+        when(bigIdeaGenerationService.getBigIdea(planId)).thenReturn(bigIdea("Changed live theme"));
+
+        assertThatThrownBy(() -> service.submitDecision("tok-stale", "APPROVED", null))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("changed after this review was sent");
+    }
+
+    @Test
+    void aDecisionIsAcceptedWhenOnlyTheWorkflowStatusChangedAfterSend() throws Exception {
+        BigIdeaReviewService service = newService();
+        UUID planId = UUID.randomUUID();
+        BigIdeaReviewToken token = reviewToken(planId, "tok-under-review");
+        token.setSnapshotJson(JsonMapper.builder().build()
+            .writeValueAsString(bigIdea("GENERATED", "Frozen theme")));
+        when(tokenRepository.findByToken("tok-under-review")).thenReturn(Optional.of(token));
+        when(bigIdeaGenerationService.getBigIdea(planId))
+            .thenReturn(bigIdea("UNDER_REVIEW", "Frozen theme"));
+        when(planRepository.findById(planId)).thenReturn(Optional.empty());
+        when(tokenRepository.findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+            planId, token.getBatchId(), "BIG_IDEA"))
+            .thenReturn(List.of(token));
+
+        service.submitDecision("tok-under-review", "APPROVED", null);
+
+        assertThat(token.getStatus()).isEqualTo("APPROVED");
+    }
+
+    private BigIdeaReviewToken reviewToken(UUID planId, String tokenValue) {
+        BigIdeaReviewToken token = new BigIdeaReviewToken();
+        token.setId(UUID.randomUUID());
+        token.setPlanId(planId);
+        token.setToken(tokenValue);
+        token.setReviewType("BIG_IDEA");
+        token.setStatus("PENDING");
+        token.setExpiresAt(Instant.now().plusSeconds(3600));
+        return token;
+    }
+
+    private CorporateEventPlan plan(UUID planId, UUID eventId) {
+        CorporateEventPlan plan = new CorporateEventPlan();
+        plan.setId(planId);
+        plan.setEventId(eventId);
+        return plan;
+    }
+
+    private Event namedEvent(UUID eventId) {
+        Event event = new Event();
+        event.setId(eventId);
+        event.setName("Frozen Review Summit");
+        return event;
+    }
+
+    private BigIdea bigIdea(String theme) {
+        return bigIdea(null, theme);
+    }
+
+    private BigIdea bigIdea(String status, String theme) {
+        return new BigIdea(
+            status, null, null, List.of(),
+            null, null, null,
+            null, null, null,
+            null, null, null, null,
+            theme, null, null,
+            null, null, null,
+            null, List.of(), null, null, null
         );
     }
 }

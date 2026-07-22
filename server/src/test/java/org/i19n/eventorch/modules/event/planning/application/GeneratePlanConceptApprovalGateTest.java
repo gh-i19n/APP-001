@@ -4,13 +4,9 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.junit.jupiter.api.Test;
@@ -19,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,8 +38,6 @@ class GeneratePlanConceptApprovalGateTest {
     private EventRepository eventRepository;
     @Autowired
     private BriefUnderstandingRepository understandingRepository;
-    @Autowired
-    private ApprovalRepository approvalRepository;
 
     @Test
     void refusesToGenerateWithoutClientApprovalOfTheConcept() {
@@ -50,13 +45,13 @@ class GeneratePlanConceptApprovalGateTest {
 
         assertThatThrownBy(() -> service.generatePlan(plan.getId()))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("client must approve the event concept");
+                .hasMessageContaining("current event concept must be client-approved and locked");
     }
 
     @Test
     void generatesOnceTheClientHasApprovedTheConceptEvenWithoutABigIdea() {
         CorporateEventPlan plan = seedPlan();
-        approveConcept(plan.getEventId());
+        lockCurrentConcept(plan.getEventId());
 
         service.generatePlan(plan.getId());
 
@@ -64,14 +59,10 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(reloaded.getStatus()).isEqualTo(EventPlanStatus.PLANNING_READY);
     }
 
-    private void approveConcept(UUID eventId) {
-        Approval approval = new Approval();
-        approval.setEventId(eventId);
-        approval.setSubjectType(ApprovalSubjectType.EVENT_PLAN);
-        approval.setTitle("Approve the event concept");
-        approval.setStatus(ApprovalStatus.APPROVED);
-        approval.setRequestedBy(UUID.randomUUID());
-        approvalRepository.save(approval);
+    private void lockCurrentConcept(UUID eventId) {
+        Event event = eventRepository.findById(eventId).orElseThrow();
+        event.setConceptLockedAt(Instant.now());
+        eventRepository.save(event);
     }
 
     private CorporateEventPlan seedPlan() {

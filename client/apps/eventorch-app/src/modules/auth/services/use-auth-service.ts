@@ -21,6 +21,14 @@ const { useServiceMutation } = createServiceHooks<AuthService>(
   dependencies.AUTH_SERVICE,
 );
 
+function safeLoginReturnPath(): string | null {
+  if (typeof window === "undefined") return null;
+  const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+  return returnTo?.startsWith("/") && !returnTo.startsWith("//")
+    ? returnTo
+    : null;
+}
+
 export function useLoginMutation() {
   const router = useRouter();
   const setUser = useAuthStore((state) => state.setUser);
@@ -41,7 +49,7 @@ export function useLoginMutation() {
         } else if (userType === "VENDOR") {
           window.location.href = VENDOR_URL;
         } else {
-          router.push("/events");
+          router.push(safeLoginReturnPath() ?? "/events");
         }
       },
     },

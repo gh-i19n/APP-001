@@ -38,6 +38,8 @@ class ConceptInternalReviewServiceTest {
     private EventRepository eventRepository;
     @Mock
     private EventCollaborationService collaborationService;
+    @Mock
+    private ConceptApprovalSnapshotService snapshotService;
 
     @InjectMocks
     private ConceptInternalReviewService service;
@@ -53,6 +55,9 @@ class ConceptInternalReviewServiceTest {
         event.setId(eventId);
         event.setName("Q3 Partner Summit");
         lenient().when(reviewRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        lenient().when(snapshotService.buildSnapshotJson(eventId)).thenReturn("{\"version\":1}");
+        lenient().when(snapshotService.fingerprint("{\"version\":1}")).thenReturn("current-hash");
+        lenient().when(snapshotService.fingerprint(eventId)).thenReturn("current-hash");
     }
 
     @Test
@@ -89,6 +94,8 @@ class ConceptInternalReviewServiceTest {
         assertThat(priorPending.getStatus()).isEqualTo(ConceptReviewStatus.WITHDRAWN);
         assertThat(created.getStatus()).isEqualTo(ConceptReviewStatus.PENDING);
         assertThat(created.getReviewerId()).isEqualTo(reviewerId);
+        assertThat(created.getSnapshotJson()).isEqualTo("{\"version\":1}");
+        assertThat(created.getSnapshotHash()).isEqualTo("current-hash");
         verify(collaborationService).notifyUser(
             eq(event), eq(reviewerId), eq(requestedBy), eq("CONCEPT_REVIEW_REQUESTED"),
             any(), any(), any(), any());
@@ -99,7 +106,8 @@ class ConceptInternalReviewServiceTest {
         ConceptInternalReview review = pendingReview();
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
 
-        assertThatThrownBy(() -> service.decide(review.getId(), UUID.randomUUID(), "APPROVED", null))
+        assertThatThrownBy(() -> service.decide(
+            eventId, review.getId(), UUID.randomUUID(), "APPROVED", null))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Only the assigned reviewer");
     }
@@ -109,7 +117,8 @@ class ConceptInternalReviewServiceTest {
         ConceptInternalReview review = pendingReview();
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
 
-        assertThatThrownBy(() -> service.decide(review.getId(), reviewerId, "CHANGES_REQUESTED", " "))
+        assertThatThrownBy(() -> service.decide(
+            eventId, review.getId(), reviewerId, "CHANGES_REQUESTED", " "))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("comment is required");
     }
@@ -120,7 +129,8 @@ class ConceptInternalReviewServiceTest {
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
 
-        ConceptInternalReview decided = service.decide(review.getId(), reviewerId, "APPROVED", null);
+        ConceptInternalReview decided = service.decide(
+            eventId, review.getId(), reviewerId, "APPROVED", null);
 
         assertThat(decided.getStatus()).isEqualTo(ConceptReviewStatus.APPROVED);
         assertThat(decided.getDecidedAt()).isNotNull();
@@ -146,6 +156,29 @@ class ConceptInternalReviewServiceTest {
     }
 
     @Test
+    void anApprovedReviewBecomesStaleWhenTheConceptPackageChanges() {
+        ConceptInternalReview latest = pendingReview();
+        latest.setStatus(ConceptReviewStatus.APPROVED);
+        latest.setSnapshotHash("reviewed-hash");
+        when(reviewRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId))
+            .thenReturn(Optional.of(latest));
+        when(snapshotService.fingerprint(eventId)).thenReturn("changed-hash");
+
+        assertThat(service.isApproved(eventId)).isFalse();
+    }
+
+    @Test
+    void decidingAReviewThroughAnotherEventsRouteIsRejected() {
+        ConceptInternalReview review = pendingReview();
+        when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
+
+        assertThatThrownBy(() -> service.decide(
+            UUID.randomUUID(), review.getId(), reviewerId, "APPROVED", null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("does not belong");
+    }
+
+    @Test
     void supersedingOnReopenMarksApprovedAndPendingReviewsSuperseded() {
         ConceptInternalReview approved = pendingReview();
         approved.setStatus(ConceptReviewStatus.APPROVED);
@@ -168,6 +201,7 @@ class ConceptInternalReviewServiceTest {
         review.setRequestedBy(requestedBy);
         review.setReviewerId(reviewerId);
         review.setStatus(ConceptReviewStatus.PENDING);
+        review.setSnapshotHash("current-hash");
         return review;
     }
 }

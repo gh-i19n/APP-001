@@ -35,11 +35,13 @@ public class BigIdeaGenerationService {
     private final BigIdeaVersionPort bigIdeaVersionPort;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanObjectiveService planObjectiveService;
+    private final ConceptBaselineService conceptBaselineService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
     public BigIdea generateBigIdea(UUID planId) {
+        conceptBaselineService.requireEditablePlan(planId);
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
         BigIdea existing = getBigIdea(planId);
@@ -100,6 +102,7 @@ public class BigIdeaGenerationService {
 
     @Transactional
     public BigIdea regenerateSection(UUID planId, String sectionKey) {
+        conceptBaselineService.requireEditablePlan(planId);
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
 
@@ -266,6 +269,7 @@ public class BigIdeaGenerationService {
 
     @Transactional
     public BigIdea approveBigIdea(UUID planId, UUID approvedBy) {
+        conceptBaselineService.requireEditablePlan(planId);
         BigIdea existing = getBigIdea(planId);
         if (existing == null) {
             throw new NoSuchElementException("No Big Idea found for plan: " + planId);
@@ -308,6 +312,7 @@ public class BigIdeaGenerationService {
 
     @Transactional
     public BigIdea patchDraft(UUID planId, Map<String, JsonNode> fields) {
+        conceptBaselineService.requireEditablePlan(planId);
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
 
@@ -424,6 +429,7 @@ public class BigIdeaGenerationService {
 
     @Transactional
     public BigIdea updateStatus(UUID planId, String newStatus) {
+        conceptBaselineService.requireEditablePlan(planId);
         BigIdea existing = getBigIdea(planId);
         if (existing == null) {
             throw new NoSuchElementException("No Big Idea found for plan: " + planId);

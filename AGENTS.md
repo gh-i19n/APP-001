@@ -149,3 +149,65 @@ Any class whose role is to compute, analyse, validate, generate, evaluate, or no
 - Memory and state files must not reference `depricated/` as implementation
   guidance. Supersede stale decisions instead of carrying conflicting strategy
   forward.
+- Do not trust a claim in `.ai/memory/known-issues.md`, `recommendations.md`,
+  or `skill-gaps.md` at face value — verify against the current code/tests
+  before acting on it or repeating it. These logs go stale; the code and test
+  output are the source of truth.
+
+---
+
+## Development Workflow (NON-NEGOTIABLE)
+
+This is the required sequence for every piece of work, regardless of which
+LLM or agent is driving. Full detail and worked examples live in
+[`docs/engineering/git-workflow.md`](docs/engineering/git-workflow.md) and
+[`docs/engineering/development/contribution-guide.md`](docs/engineering/development/contribution-guide.md)
+— this section is the binding summary; those documents may not be skipped
+when more detail is needed.
+
+1. **Orient before touching code.** Read `.ai/memory/patterns.md`,
+   `.ai/memory/decisions.md`, `.ai/memory/known-issues.md` — verify anything
+   cited there against the actual code first, don't repeat stale claims.
+   Confirm which of the 5 Cs (Concept → Coordination → Control → Culmination
+   → Closeout) the work belongs to. Never treat `depricated/` as guidance.
+
+2. **Branch.** Name it `type/capability-description`
+   (`feature/`, `fix/`, `refactor/`, `docs/`, `chore/`) — describe the
+   capability delivered, not the file touched. A branch name must survive
+   being read six months later with no other context.
+
+3. **Implement inside the layer/component boundaries** defined elsewhere in
+   this file (backend layering, subsystem-component rules, `@eventorch/ui`
+   grounding, no raw `fetch`, no arbitrary Tailwind values). Flag any
+   pre-existing violation encountered before continuing unrelated work —
+   don't silently fix-and-move-on, and don't silently leave it either.
+
+4. **Verify locally before every commit — no exceptions:**
+   - Backend: `./gradlew check`
+   - Frontend: `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
+   - CI (`.github/workflows/ci.yml`) runs the same checks on push/PR to
+     `main`; local verification must catch failures first. A red CI run
+     should be the exception, not routine.
+
+5. **Commit in logical, reviewable units.** One logical change per commit.
+   Format: `type(scope): imperative summary`, blank line, body explaining
+   *why* (the diff already shows *what*). Split multi-part work into the
+   sequence of commits a reviewer could approve independently — see
+   `git-workflow.md`'s worked example. Never bundle unrelated changes into
+   one commit, and never commit files you didn't intentionally change as
+   part of the current task (check `git status`/`git diff` before staging).
+
+6. **Open the PR with this structure**: Problem → Context → Solution →
+   Technical approach → Testing → Screenshots → Future improvements.
+   Explicitly state what's out of scope.
+
+7. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
+   and `.ai/state/last-output.md` must reflect reality so the next session
+   (human or agent) doesn't have to re-derive context. If a decision
+   supersedes something in `.ai/memory/decisions.md`, record the
+   supersession — don't leave both as live, conflicting guidance.
+
+8. **Keep `docs/engineering/` honest.** It is committed, linkable
+   documentation, not a one-time audit snapshot. Treat a stale claim in it
+   (e.g. describing a since-fixed issue as still open) the same as a failing
+   test — correct it when encountered.

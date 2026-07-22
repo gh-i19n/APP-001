@@ -39,6 +39,12 @@ export function useEventStream(eventId: string | undefined) {
       }
       if (topic === "notification") {
         invalidate(queryKeyRegistry.collaboration.notifications(eventId));
+        invalidate(queryKeyRegistry.notifications.list());
+        invalidate(queryKeyRegistry.events.all);
+        invalidate(queryKeyRegistry.collaboration.myWork(eventId));
+        invalidate(queryKeyRegistry.collaboration.myWorkOrg());
+        invalidate(queryKeyRegistry.corporate.teamMembers(eventId));
+        invalidate(queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId));
         return;
       }
       if (topic === "review") {

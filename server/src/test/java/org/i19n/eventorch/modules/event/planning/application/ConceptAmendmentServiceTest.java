@@ -3,6 +3,8 @@ package org.i19n.eventorch.modules.event.planning.application;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
+import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,12 +84,16 @@ class ConceptAmendmentServiceTest {
     @Test
     void reopenClearsTheLockAndRecordsActivity() {
         event.setConceptLockedAt(Instant.now());
+        event.startStage(EventStage.CONCEPT);
+        event.completeStage(EventStage.CONCEPT);
         when(eventPort.findEventByIdOrSlug(eventId.toString(), organizationId))
             .thenReturn(Optional.of(event));
 
         Event result = service.reopenForAmendment(eventId.toString(), "Client requested a venue change");
 
         assertThat(result.isConceptLocked()).isFalse();
+        assertThat(result.getStageStatus(EventStage.CONCEPT))
+            .isEqualTo(StageStatus.IN_PROGRESS);
         verify(collaborationService).trackActivity(
             any(), any(), org.mockito.ArgumentMatchers.eq("CONCEPT_REOPENED"),
             any(), any(), any(), any(),

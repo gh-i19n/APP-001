@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingSt
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
+import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,10 +29,11 @@ class BriefUnderstandingChapterConfirmationTest {
     private final BriefUnderstandingAnswerMergeService answerMergeService = mock(
             BriefUnderstandingAnswerMergeService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final ConceptBaselineService conceptBaselineService = mock(ConceptBaselineService.class);
 
     private final BriefUnderstandingService service = new BriefUnderstandingService(
             understandingPort, versionPort, answerMergeService,
-            new AudienceDerivationCalculator(), eventPublisher);
+            new AudienceDerivationCalculator(), eventPublisher, conceptBaselineService);
 
     private final UUID planId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();

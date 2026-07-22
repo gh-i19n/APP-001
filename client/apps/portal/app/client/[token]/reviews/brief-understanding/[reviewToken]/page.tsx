@@ -123,6 +123,7 @@ export default function BriefUnderstandingReviewPage() {
         planId: "",
         eventId: "",
         sourceDocumentId: null,
+        confirmedChapters: [],
         status:
           data.tokenStatus === "APPROVED"
             ? "CONFIRMED"

@@ -21,6 +21,33 @@ export interface WorkItemDto {
   readonly version: number;
 }
 
+/** Same shape as WorkItemDto, plus the owning event's identity — backs the org-wide "your open items" view on the Events list. */
+export interface OrgWorkItemDto extends WorkItemDto {
+  readonly eventName: string | null;
+  readonly eventSlug: string | null;
+  readonly eventStatus: string | null;
+}
+
+/**
+ * A clarification/conflict PlanningIssue, read-only summary shape, enriched
+ * with its event's identity — backs the org-wide "needs attention"
+ * (unassigned) and "open items" (assigned to me) widgets on the Events list.
+ */
+export interface OrgPlanningIssueDto {
+  readonly id: string;
+  readonly eventId: string;
+  readonly eventName: string | null;
+  readonly eventSlug: string | null;
+  readonly eventStatus: string | null;
+  readonly question: string;
+  readonly reason: string | null;
+  readonly severity: string;
+  readonly status: string;
+  readonly assignedTo: string | null;
+  readonly dueDate: string | null;
+  readonly createdAt: string;
+}
+
 export interface CreateWorkItemPayload {
   readonly title: string;
   readonly description?: string | null;

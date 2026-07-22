@@ -521,7 +521,7 @@ export function BriefUnderstandingDocument({
               onOpenChange={(open) => setChapterOpen(chapter.id, open)}
               open={isOpen}
             >
-              <CollapsibleTrigger className='flex w-full items-center justify-between gap-3 px-4.5 py-3.5 text-left'>
+              <CollapsibleTrigger className='flex w-full bg-muted items-center justify-between gap-3 px-4.5 py-3.5 text-left'>
                 <span className='flex items-baseline gap-3'>
                   <span className='font-mono text-sm text-ink-5'>
                     {chapterIndex + 1}

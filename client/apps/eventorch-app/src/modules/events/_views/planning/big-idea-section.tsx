@@ -114,11 +114,13 @@ function BigIdeaReviewPanel({
   bigIdeaStatus,
   clientContacts,
   eventId,
+  readOnly = false,
 }: {
   readonly planId?: string;
   readonly bigIdeaStatus: BigIdeaStatus | null;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
   readonly eventId?: string;
+  readonly readOnly?: boolean;
 }) {
   const reviewQuery = useBigIdeaReviewStatus(planId);
   const createReviewMutation = useCreateBigIdeaReviewLinkMutation(planId);
@@ -138,18 +140,21 @@ function BigIdeaReviewPanel({
       (recipient) => recipient.status === "CHANGES_REQUESTED",
     ) ?? [];
 
-  if (bigIdeaStatus === "APPROVED") {
+  if (readOnly || bigIdeaStatus === "APPROVED") {
     return (
       <div className="space-y-2">
         <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
           <Icon name="Check" size={14} />
-          Big Idea approved — the &quot;Event vision approved&quot; readiness
-          check is satisfied.
+          {readOnly
+            ? "Concept approved and locked. This Big Idea is part of the signed baseline."
+            : "Big Idea approved — the \"Event vision approved\" readiness check is satisfied."}
         </div>
-        <p className="text-xs text-ink-4 m-0">
-          To revise, regenerate any section above. This will start a new
-          revision cycle for re-approval.
-        </p>
+        {!readOnly ? (
+          <p className="text-xs text-ink-4 m-0">
+            To revise, regenerate any section above. This will start a new
+            revision cycle for re-approval.
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -309,6 +314,7 @@ function CollapsibleSection({
   children,
   planId,
   regenerationDisabled = false,
+  readOnly = false,
   defaultOpen = false,
 }: {
   readonly title: string;
@@ -316,6 +322,7 @@ function CollapsibleSection({
   readonly children: React.ReactNode;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
+  readonly readOnly?: boolean;
   readonly defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -347,7 +354,7 @@ function CollapsibleSection({
           className={`px-4 pb-5 sm:px-6 ${isPending ? "opacity-50 pointer-events-none" : ""}`}
         >
           {children}
-          {sectionKey && planId && (
+          {sectionKey && planId && !readOnly && (
             <div className="mt-4 pt-3.5 border-t border-rule">
               <button
                 type="button"
@@ -389,9 +396,11 @@ function CollapsibleSection({
 function ExecutiveSummaryCard({
   bigIdea,
   planId,
+  readOnly,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
+  readonly readOnly?: boolean;
 }) {
   return (
     <>
@@ -456,7 +465,7 @@ function ExecutiveSummaryCard({
           </div>
         </div>
       </div>
-      {planId ? (
+      {planId && !readOnly ? (
         <div className="border-t border-rule px-4 py-4 sm:px-6">
           <BigIdeaSummaryEditor planId={planId} bigIdea={bigIdea} />
         </div>
@@ -471,10 +480,12 @@ function StrategicFoundationSection({
   bigIdea,
   planId,
   regenerationDisabled,
+  readOnly,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
+  readonly readOnly?: boolean;
 }) {
   const hasContent =
     bigIdea.businessContext ||
@@ -490,6 +501,7 @@ function StrategicFoundationSection({
       sectionKey="strategic-foundation"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
+      readOnly={readOnly}
     >
       <div className="mt-1">
         <FieldRow label="Business Context" text={bigIdea.businessContext} />
@@ -506,7 +518,7 @@ function StrategicFoundationSection({
           <FieldRow label="Distinctiveness" text={bigIdea.distinctiveness} />
         )}
       </div>
-      {planId ? (
+      {planId && !readOnly ? (
         <div className="mt-4 border-t border-rule pt-4">
           <BigIdeaStrategicFoundationEditor planId={planId} bigIdea={bigIdea} />
         </div>
@@ -521,10 +533,12 @@ function AudienceSection({
   bigIdea,
   planId,
   regenerationDisabled,
+  readOnly,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
+  readonly readOnly?: boolean;
 }) {
   const hasAudience =
     bigIdea.primaryAudience ||
@@ -542,6 +556,7 @@ function AudienceSection({
       sectionKey="audience"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
+      readOnly={readOnly}
     >
       <div className="mt-1">
         <FieldRow label="Primary Audience" text={bigIdea.primaryAudience} />
@@ -588,7 +603,7 @@ function AudienceSection({
           </div>
         </div>
       )}
-      {planId ? (
+      {planId && !readOnly ? (
         <div className="mt-4 border-t border-rule pt-4">
           <BigIdeaAudienceEditor planId={planId} bigIdea={bigIdea} />
         </div>
@@ -632,10 +647,12 @@ function ExperiencePrinciplesSection({
   bigIdea,
   planId,
   regenerationDisabled,
+  readOnly,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
+  readonly readOnly?: boolean;
 }) {
   if (!bigIdea.experiencePrinciples?.length) return null;
 
@@ -645,6 +662,7 @@ function ExperiencePrinciplesSection({
       sectionKey="experience-principles"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
+      readOnly={readOnly}
     >
       <div className="mt-2 grid gap-2.5">
         {bigIdea.experiencePrinciples.map((p) => (
@@ -681,10 +699,12 @@ function ApplicationGuideSection({
   bigIdea,
   planId,
   regenerationDisabled,
+  readOnly,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
+  readonly readOnly?: boolean;
 }) {
   const guide = bigIdea.applicationGuide;
   if (!guide) return null;
@@ -698,13 +718,14 @@ function ApplicationGuideSection({
       sectionKey="application-guide"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
+      readOnly={readOnly}
     >
       <div className="mt-1">
         {populated.map((c) => (
           <FieldRow key={c.key} label={c.label} text={guide[c.key] as string} />
         ))}
       </div>
-      {planId ? (
+      {planId && !readOnly ? (
         <div className="mt-4 border-t border-rule pt-4">
           <BigIdeaApplicationGuideEditor planId={planId} bigIdea={bigIdea} />
         </div>
@@ -750,10 +771,12 @@ function VisualDirectionSection({
   bigIdea,
   planId,
   regenerationDisabled,
+  readOnly,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
+  readonly readOnly?: boolean;
 }) {
   const vd = bigIdea.visualDirection;
   if (!vd) return null;
@@ -764,6 +787,7 @@ function VisualDirectionSection({
       sectionKey="visual-direction"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
+      readOnly={readOnly}
     >
       <div className="mt-1">
         <FieldRow label="Tone of Voice" text={vd.toneOfVoice} />
@@ -798,7 +822,7 @@ function VisualDirectionSection({
           </div>
         )}
       </div>
-      {planId ? (
+      {planId && !readOnly ? (
         <div className="mt-4 border-t border-rule pt-4">
           <BigIdeaVisualDirectionEditor planId={planId} bigIdea={bigIdea} />
         </div>
@@ -914,6 +938,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
 export function BigIdeaBlueprintCard({
   bigIdea,
   planId,
+  readOnly = false,
   onRegenerate,
   isRegenerating,
   onExport,
@@ -922,13 +947,14 @@ export function BigIdeaBlueprintCard({
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
+  readonly readOnly?: boolean;
   readonly onRegenerate?: () => void;
   readonly isRegenerating?: boolean;
   readonly onExport?: (format: "pdf" | "docx") => void;
   readonly isExporting?: boolean;
   readonly className?: string;
 }) {
-  const regenerationDisabled = false;
+  const regenerationDisabled = readOnly;
 
   return (
     <div
@@ -937,36 +963,45 @@ export function BigIdeaBlueprintCard({
         className,
       )}
     >
-      <ExecutiveSummaryCard bigIdea={bigIdea} planId={planId} />
+      <ExecutiveSummaryCard
+        bigIdea={bigIdea}
+        planId={planId}
+        readOnly={readOnly}
+      />
       <StrategicFoundationSection
         bigIdea={bigIdea}
         planId={planId}
         regenerationDisabled={regenerationDisabled}
+        readOnly={readOnly}
       />
       <AudienceSection
         bigIdea={bigIdea}
         planId={planId}
         regenerationDisabled={regenerationDisabled}
+        readOnly={readOnly}
       />
       <ExperiencePrinciplesSection
         bigIdea={bigIdea}
         planId={planId}
         regenerationDisabled={regenerationDisabled}
+        readOnly={readOnly}
       />
       <ApplicationGuideSection
         bigIdea={bigIdea}
         planId={planId}
         regenerationDisabled={regenerationDisabled}
+        readOnly={readOnly}
       />
       <VisualDirectionSection
         bigIdea={bigIdea}
         planId={planId}
         regenerationDisabled={regenerationDisabled}
+        readOnly={readOnly}
       />
       <AiMetadataSection bigIdea={bigIdea} />
       {onRegenerate || onExport ? (
         <div className="flex flex-col gap-2 border-t border-rule bg-paper-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-          {onRegenerate ? (
+          {onRegenerate && !readOnly ? (
             <button
               type="button"
               disabled={!planId || isRegenerating}
@@ -1022,6 +1057,7 @@ export function BigIdeaSection() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
 
   const bigIdeaQuery = useBigIdea(planId);
   const understandingQuery = useBriefUnderstanding(planId);
@@ -1097,7 +1133,7 @@ export function BigIdeaSection() {
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent;
 
   if (!bigIdea || !hasBlueprintContent) {
-    const blocked = !understandingConfirmed || !hasObjectives;
+    const blocked = conceptLocked || !understandingConfirmed || !hasObjectives;
 
     return (
       <div className="mt-4 flex flex-col gap-3">
@@ -1145,7 +1181,12 @@ export function BigIdeaSection() {
                 : "Generate the Big Idea"}
             </Button>
           </div>
-          {!understandingConfirmed ? (
+          {conceptLocked ? (
+            <p className="mt-3.5 text-xs text-warn">
+              Concept is approved and locked. Reopen Concept Approval before
+              changing the Big Idea.
+            </p>
+          ) : !understandingConfirmed ? (
             <p className="mt-3.5 text-xs text-warn">
               Needs the Brief Understanding confirmed first —{" "}
               <Link
@@ -1181,6 +1222,7 @@ export function BigIdeaSection() {
       <BigIdeaBlueprintCard
         bigIdea={bigIdea}
         planId={planId}
+        readOnly={conceptLocked}
         onRegenerate={handleGenerate}
         isRegenerating={isGenerating}
         onExport={handleExport}
@@ -1191,6 +1233,7 @@ export function BigIdeaSection() {
         bigIdeaStatus={bigIdea.status}
         clientContacts={snapshotQuery.data?.overview.clientContacts}
         eventId={eventId}
+        readOnly={conceptLocked}
       />
       {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
     </div>
@@ -1206,6 +1249,7 @@ function BigIdeaModal({
   planId,
   clientContacts,
   eventId,
+  readOnly,
   onGenerate,
   isGenerating,
   onExport,
@@ -1218,6 +1262,7 @@ function BigIdeaModal({
   readonly planId: string | undefined;
   readonly clientContacts?: ReadonlyArray<ClientContact>;
   readonly eventId?: string;
+  readonly readOnly: boolean;
   readonly onGenerate: () => void;
   readonly isGenerating: boolean;
   readonly onExport: (format: "pdf" | "docx") => void;
@@ -1283,6 +1328,7 @@ function BigIdeaModal({
             className="mt-0 rounded-none border-x-0 border-t-0 sm:mx-5 sm:mt-5 sm:rounded-xl sm:border"
             bigIdea={bigIdea}
             planId={planId}
+            readOnly={readOnly}
             onRegenerate={onGenerate}
             isRegenerating={isGenerating}
             onExport={onExport}
@@ -1294,6 +1340,7 @@ function BigIdeaModal({
               bigIdeaStatus={bigIdea.status}
               clientContacts={clientContacts}
               eventId={eventId}
+              readOnly={readOnly}
             />
           </div>
 
@@ -1315,6 +1362,7 @@ export function BigIdeaSidebarCard() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
 
   const bigIdeaQuery = useBigIdea(planId);
   const understandingQuery = useBriefUnderstanding(planId);
@@ -1413,13 +1461,19 @@ export function BigIdeaSidebarCard() {
               variant="primary"
               size="sm"
               className="w-full justify-center"
-              disabled={!planId || !understandingConfirmed || !hasObjectives}
+              disabled={
+                !planId || conceptLocked || !understandingConfirmed || !hasObjectives
+              }
               onClick={handleGenerate}
             >
               <Icon name="LucideSparkles" size={13} />
               Generate Big Idea
             </Button>
-            {!understandingConfirmed ? (
+            {conceptLocked ? (
+              <p className="text-xs text-inverse-muted mt-2 m-0">
+                Concept is approved and locked.
+              </p>
+            ) : !understandingConfirmed ? (
               <p className="text-xs text-inverse-muted mt-2 m-0">
                 Confirm the Brief Understanding first.
               </p>
@@ -1443,6 +1497,7 @@ export function BigIdeaSidebarCard() {
           planId={planId}
           clientContacts={snapshotQuery.data?.overview.clientContacts}
           eventId={eventId}
+          readOnly={conceptLocked}
           onGenerate={handleGenerate}
           isGenerating={isGenerating}
           onExport={handleExport}

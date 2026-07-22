@@ -1,5 +1,10 @@
-import { UnderstandingView } from "@/modules/events";
+import { redirect } from "next/navigation";
 
-export default function ConceptUnderstandingPage() {
-  return <UnderstandingView />;
+export default async function ConceptUnderstandingPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly eventId: string }>;
+}) {
+  const { eventId } = await params;
+  redirect(`/events/${eventId}/concept/brief#brief-understanding`);
 }

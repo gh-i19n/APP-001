@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
   SelectContent,
@@ -18,6 +19,7 @@ import {
 } from "../../hooks/use-concept-review";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import { ApprovalPipelineStep, type ApprovalStepState } from "./approval-pipeline-step";
+import { ConceptSummaryPreviewFromJson } from "../lifecycle/concept-summary-preview";
 import type { ConceptReviewStatus } from "../../types/approval";
 
 interface InternalReviewStepProps {
@@ -58,16 +60,22 @@ export function InternalReviewStep({
     null,
   );
   const [changesComment, setChangesComment] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const isAssignedReviewer =
-    review?.status === "PENDING" && review.reviewerId === user?.id;
+    review?.status === "PENDING" && review.current && review.reviewerId === user?.id;
   const canRequestReviewer =
     !review ||
+    !review.current ||
     review.status === "WITHDRAWN" ||
     review.status === "SUPERSEDED" ||
     review.status === "CHANGES_REQUESTED";
 
-  const statusLabel = review ? STATUS_LABEL[review.status] : "Not started";
+  const statusLabel = review
+    ? review.current
+      ? STATUS_LABEL[review.status]
+      : "Concept changed — review again"
+    : "Not started";
 
   return (
     <ApprovalPipelineStep
@@ -77,6 +85,35 @@ export function InternalReviewStep({
       subtitle="A teammate signs off before this goes to the client."
       title="Internal review"
     >
+      {review?.snapshotJson ? (
+        <>
+          <Button
+            className="mb-3"
+            onClick={() => setPreviewOpen(true)}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            View frozen review package
+          </Button>
+          <AppDialog
+            className="sm:max-w-4xl"
+            onOpenChange={setPreviewOpen}
+            open={previewOpen}
+            title="Internal review package"
+          >
+            <ConceptSummaryPreviewFromJson json={review.snapshotJson} />
+          </AppDialog>
+        </>
+      ) : null}
+
+      {review && !review.current ? (
+        <p className="m-0 mb-3 rounded-md border border-warning bg-warn-tint px-3 py-2 text-xs text-warn">
+          The Concept changed after this package was created. This review can no
+          longer approve the current version; request a fresh review.
+        </p>
+      ) : null}
+
       {review?.comment && review.status === "CHANGES_REQUESTED" ? (
         <p className="m-0 mb-3 rounded-md border border-rule bg-paper px-3 py-2 text-xs text-ink-4">
           {review.comment}

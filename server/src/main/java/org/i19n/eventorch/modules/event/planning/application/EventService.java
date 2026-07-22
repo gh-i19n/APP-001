@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -215,6 +216,11 @@ public class EventService {
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
+        if (event.isConceptLocked()) {
+            throw new InvalidTransitionException(
+                "The concept is client-approved and locked. Reopen it for amendment to make changes.");
+        }
+
         if (event.isGraphLocked()) {
             if (command.getName() != null
                 || command.getStartDate() != null
@@ -313,6 +319,19 @@ public class EventService {
         }
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
         return saved;
+    }
+
+    /**
+     * Batch lookup keyed by id — for callers (e.g. PortfolioWorkService) that
+     * need to enrich a list of records from another aggregate with event
+     * name/slug/status without an N+1 fetch per row. Intentionally not
+     * organization-scoped: callers already sourced the ids from an
+     * org-scoped query, so re-filtering here would be redundant.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Event> findEventsByIds(Collection<UUID> ids) {
+        return eventRepository.findAllById(ids).stream()
+            .collect(Collectors.toMap(Event::getId, event -> event));
     }
 
     @Transactional

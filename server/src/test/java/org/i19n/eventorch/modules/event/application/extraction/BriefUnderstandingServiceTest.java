@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandin
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingVersionRepository;
+import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -44,6 +45,9 @@ class BriefUnderstandingServiceTest {
 
     @Mock
     private ApplicationEventPublisher events;
+
+    @Mock
+    private ConceptBaselineService conceptBaselineService;
 
     @InjectMocks
     private BriefUnderstandingService service;

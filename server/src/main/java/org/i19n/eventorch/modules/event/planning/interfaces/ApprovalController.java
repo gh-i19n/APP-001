@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectTyp
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ApprovalResponse;
 import org.i19n.eventorch.shared.ApiResponse;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +32,7 @@ public class ApprovalController {
     private final ApprovalService approvalService;
     private final EventIdResolver eventIdResolver;
     private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
+    private final TenantContext tenantContext;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
@@ -64,7 +66,7 @@ public class ApprovalController {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         Approval a = approvalService.create(resolvedId, new ApprovalService.CreateApprovalCommand(
             request.subjectType(), request.subjectId(), request.title(), request.description(),
-            request.requestedBy(), request.recipientContactId(), request.dueDate()));
+            tenantContext.getUserId(), request.recipientContactId(), request.dueDate()));
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
     }
 
@@ -75,7 +77,8 @@ public class ApprovalController {
         @PathVariable UUID approvalId,
         @RequestBody UpdateApprovalRequest request
     ) {
-        Approval a = approvalService.update(approvalId, new ApprovalService.UpdateApprovalCommand(
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Approval a = approvalService.update(resolvedId, approvalId, new ApprovalService.UpdateApprovalCommand(
             request.title(), request.description(),
             request.recipientContactId(), request.dueDate()));
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
@@ -88,7 +91,8 @@ public class ApprovalController {
         @PathVariable UUID approvalId,
         @RequestBody SendApprovalRequest request
     ) {
-        Approval a = approvalService.send(approvalId, request.snapshotJson());
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Approval a = approvalService.send(resolvedId, approvalId, request.snapshotJson());
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
     }
 
@@ -98,7 +102,8 @@ public class ApprovalController {
         @PathVariable String eventId,
         @PathVariable UUID approvalId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.withdraw(approvalId))));
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.withdraw(resolvedId, approvalId))));
     }
 
     @PostMapping("/{approvalId}/recipients")
@@ -108,8 +113,10 @@ public class ApprovalController {
         @PathVariable UUID approvalId,
         @RequestBody AddRecipientRequest request
     ) {
-        approvalService.addRecipient(approvalId, request.contactId());
-        return ResponseEntity.ok(ApiResponse.success(toResponse(approvalService.get(approvalId))));
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        approvalService.addRecipient(resolvedId, approvalId, request.contactId());
+        return ResponseEntity.ok(ApiResponse.success(
+            toResponse(approvalService.get(resolvedId, approvalId))));
     }
 
     @DeleteMapping("/{approvalId}/recipients/{recipientId}")
@@ -119,7 +126,8 @@ public class ApprovalController {
         @PathVariable UUID approvalId,
         @PathVariable UUID recipientId
     ) {
-        approvalService.removeRecipient(approvalId, recipientId);
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        approvalService.removeRecipient(resolvedId, approvalId, recipientId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -130,7 +138,6 @@ public class ApprovalController {
         UUID subjectId,
         String title,
         String description,
-        UUID requestedBy,
         UUID recipientContactId,
         LocalDate dueDate
     ) {}

@@ -23,6 +23,8 @@ import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessSer
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -54,6 +56,7 @@ public class BigIdeaReviewService {
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
     private final EventCollaborationService collaborationService;
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
     private String clientPortalUrl;
@@ -104,6 +107,7 @@ public class BigIdeaReviewService {
             reviewToken.setPlanId(planId);
             reviewToken.setBatchId(batchId);
             reviewToken.setReviewType(REVIEW_TYPE);
+            reviewToken.setSnapshotJson(serializeBigIdea(bigIdea));
             reviewToken.setToken(token);
             reviewToken.setClientName(recipient.getName());
             reviewToken.setClientEmail(recipient.getEmail());
@@ -138,7 +142,9 @@ public class BigIdeaReviewService {
             .orElseThrow(() -> new NoSuchElementException("Plan not found."));
 
         String eventName = resolveEventName(plan);
-        BigIdea bigIdea  = bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
+        BigIdea bigIdea = reviewToken.getSnapshotJson() != null
+            ? deserializeBigIdea(reviewToken.getSnapshotJson())
+            : bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
 
         return new ReviewData(
             eventName, bigIdea,
@@ -161,7 +167,10 @@ public class BigIdeaReviewService {
         }
 
         return new ReviewExport(
-            bigIdeaExportService.export(reviewToken.getPlanId(), format),
+            reviewToken.getSnapshotJson() != null
+                ? bigIdeaExportService.exportSnapshot(
+                    reviewToken.getPlanId(), reviewToken.getSnapshotJson(), format)
+                : bigIdeaExportService.export(reviewToken.getPlanId(), format),
             bigIdeaExportService.getFilename(reviewToken.getPlanId(), format),
             "docx".equals(format)
                 ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -178,6 +187,14 @@ public class BigIdeaReviewService {
         }
         if (!reviewToken.isPending()) {
             throw new IllegalStateException("A decision has already been submitted for this review.");
+        }
+        if (reviewToken.getSnapshotJson() != null) {
+            BigIdea current = bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
+            BigIdea frozen = deserializeBigIdea(reviewToken.getSnapshotJson());
+            if (!sameReviewedBigIdea(frozen, current)) {
+                throw new IllegalStateException(
+                    "The Big Idea changed after this review was sent. Send a fresh review request.");
+            }
         }
         if (!"APPROVED".equals(decision) && !"CHANGES_REQUESTED".equals(decision)) {
             throw new IllegalArgumentException("Decision must be APPROVED or CHANGES_REQUESTED.");
@@ -303,6 +320,59 @@ public class BigIdeaReviewService {
 
     private static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String serializeBigIdea(BigIdea bigIdea) {
+        try {
+            return objectMapper.writeValueAsString(bigIdea);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to freeze the Big Idea review package.", exception);
+        }
+    }
+
+    private BigIdea deserializeBigIdea(String snapshotJson) {
+        try {
+            return objectMapper.readValue(snapshotJson, BigIdea.class);
+        } catch (Exception exception) {
+            throw new IllegalStateException("The frozen Big Idea review package is invalid.", exception);
+        }
+    }
+
+    private boolean sameReviewedBigIdea(BigIdea frozen, BigIdea current) {
+        if (frozen == null || current == null) {
+            return frozen == current;
+        }
+        return reviewedPackage(frozen).equals(reviewedPackage(current));
+    }
+
+    private BigIdea reviewedPackage(BigIdea bigIdea) {
+        return new BigIdea(
+            null,
+            bigIdea.version(),
+            bigIdea.generatedAt(),
+            bigIdea.lockedSections(),
+            bigIdea.businessObjective(),
+            bigIdea.businessContext(),
+            bigIdea.strategicPriority(),
+            bigIdea.primaryAudience(),
+            bigIdea.currentAudienceState(),
+            bigIdea.desiredAudienceState(),
+            bigIdea.strategicTension(),
+            bigIdea.audienceInsight(),
+            bigIdea.singleMindedProposition(),
+            bigIdea.bigIdea(),
+            bigIdea.theme(),
+            bigIdea.tagline(),
+            bigIdea.keyMessage(),
+            bigIdea.rationale(),
+            bigIdea.organizationalRelevance(),
+            bigIdea.distinctiveness(),
+            bigIdea.audienceTransformation(),
+            bigIdea.experiencePrinciples(),
+            bigIdea.applicationGuide(),
+            bigIdea.visualDirection(),
+            bigIdea.aiMetadata()
+        );
     }
 
     private void resolveEventNameForOrganization(CorporateEventPlan plan, UUID organizationId) {

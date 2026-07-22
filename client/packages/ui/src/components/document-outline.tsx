@@ -111,7 +111,6 @@ export function DocumentOutline({
       if (element) observer.observe(element);
     }
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, rootMargin]);
 
   const activePath = activeId ? (findPathToId(items, activeId) ?? []) : [];

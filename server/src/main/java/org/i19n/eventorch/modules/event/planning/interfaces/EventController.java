@@ -91,6 +91,7 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<EventResponse>> getById(@PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
         UUID userId = tenantContext.getUserId();
@@ -102,6 +103,7 @@ public class EventController {
     }
 
     @PutMapping("/{eventId}")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> update(
         @PathVariable String eventId,
         @Valid @RequestBody UpdateEventRequest request
@@ -128,6 +130,7 @@ public class EventController {
     }
 
     @DeleteMapping("/{eventId}")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String eventId) {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         eventService.deleteEvent(resolvedId);
@@ -135,6 +138,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/status")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> changeStatus(
         @PathVariable String eventId,
         @Valid @RequestBody ChangeEventStatusRequest request
@@ -145,6 +149,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/phases/{phase}/activate")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> activatePhase(
         @PathVariable String eventId,
         @PathVariable EventPhase phase
@@ -154,6 +159,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/phases/{phase}/complete")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> completePhase(
         @PathVariable String eventId,
         @PathVariable EventPhase phase
@@ -163,6 +169,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/stages/{stage}/start")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> startStage(
         @PathVariable String eventId,
         @PathVariable EventStage stage
@@ -172,6 +179,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/stages/{stage}/ready")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> markStageReady(
         @PathVariable String eventId,
         @PathVariable EventStage stage
@@ -181,6 +189,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/stages/{stage}/complete")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> completeStage(
         @PathVariable String eventId,
         @PathVariable EventStage stage
@@ -190,6 +199,7 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}/stages/{stage}/readiness")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<StageReadinessResponse>> stageReadiness(
         @PathVariable String eventId,
         @PathVariable EventStage stage

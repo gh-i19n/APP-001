@@ -11,38 +11,38 @@ import { useLogout } from "@/modules/auth";
 import { DeleteEventDialog } from "../../components/delete-event-dialog";
 import { useEventList } from "../../hooks/use-planner-event";
 import { getEventLifecyclePath } from "../../lib/event-routing";
-import { eventTypeOptions, type EventStatus } from "../../types/orchestration";
-import { AttentionPlaceholder } from "./attention-placeholder";
-import { eventListColumns } from "./event-list-columns";
+import { eventTypeOptions } from "../../types/orchestration";
+import { eventListColumns, statusPill } from "./event-list-columns";
+import { NeedsAttentionWidget } from "./needs-attention-widget";
+import { OpenItemsWidget } from "./open-items-widget";
 import { PortfolioSnapshot } from "./portfolio-snapshot";
 import { UpcomingEvents } from "./upcoming-events";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
+import { NotificationBell } from "../collaboration/notification-bell";
+import {
+  getEventLifecycleStatus,
+  getEventStatusLabel,
+  type LifecycleStatus,
+} from "./event-list-columns";
 
 const PORTFOLIO_SIZE = 100;
 
 const PAGE_SIZE = 20;
 
-const stageFilters: { label: string; value: EventStatus | null }[] = [
+const stageFilters: { label: string; value: LifecycleStatus | null }[] = [
   { label: "All", value: null },
-  { label: "Planning", value: "PLANNING" as EventStatus },
-  { label: "Coordination", value: "COORDINATION" as EventStatus },
-  { label: "Execution", value: "EXECUTION" as EventStatus },
-  { label: "Completed", value: "COMPLETED" as EventStatus },
+  { label: "Concept", value: "CONCEPT" },
+  { label: "Coordination", value: "COORDINATION" },
+  { label: "Control", value: "CONTROL" },
+  { label: "Culmination", value: "CULMINATION" },
+  { label: "Closeout", value: "CLOSEOUT" },
 ];
-
-const statusPill: Record<string, string> = {
-  PLANNING: "bg-info-tint border-transparent text-info",
-  COORDINATION: "bg-warn-tint border-transparent text-warn",
-  EXECUTION: "bg-risk-tint border-transparent text-risk",
-  COMPLETED: "bg-ok-tint border-transparent text-ok",
-  CANCELLED: "bg-paper-2 border-rule text-ink-4",
-};
 
 export function EventListView() {
   const { data: session } = useSession();
   const logout = useLogout();
   const [search, setSearch] = useState("");
-  const [stageFilter, setStageFilter] = useState<EventStatus | null>(null);
+  const [stageFilter, setStageFilter] = useState<LifecycleStatus | null>(null);
   const [page, setPage] = useState(0);
 
   const {
@@ -52,13 +52,15 @@ export function EventListView() {
     error,
   } = useEventList({
     search: search || undefined,
-    status: stageFilter ?? undefined,
     page,
     size: PAGE_SIZE,
   });
   const { data: portfolio } = useEventList({ size: PORTFOLIO_SIZE });
 
-  const items = paginated?.content ?? [];
+  const allItems = paginated?.content ?? [];
+  const items = stageFilter
+    ? allItems.filter((item) => getEventLifecycleStatus(item) === stageFilter)
+    : allItems;
   const totalPages = paginated?.totalPages ?? 0;
   const portfolioItems = portfolio?.content ?? [];
   const userName = session?.user?.employee?.fullName ?? "Planner";
@@ -79,6 +81,7 @@ export function EventListView() {
         </Link>
         <div className="flex items-center gap-3">
           <OrgSwitcher />
+          <NotificationBell eventId={undefined} />
           <UserMenu
             email={userEmail}
             name={userName}
@@ -135,21 +138,13 @@ export function EventListView() {
               <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
                 Needs your attention
               </h2>
-              <AttentionPlaceholder
-                description="This will surface overdue approvals, budget variances, and at-risk services across every event once it's wired up."
-                icon="AlertCircle"
-                title="Not available yet"
-              />
+              <NeedsAttentionWidget items={portfolioItems} />
             </section>
             <section>
               <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
                 Your open items
               </h2>
-              <AttentionPlaceholder
-                description="This will collect clarifications and tasks assigned to you across every event once it's wired up."
-                icon="ClipboardList"
-                title="Not available yet"
-              />
+              <OpenItemsWidget />
             </section>
           </div>
         </div>
@@ -245,18 +240,9 @@ export function EventListView() {
                         (option) => option.value === item.eventType,
                       )?.label ?? item.eventType)
                     : "Event";
-                  const statusLabel =
-                    item.status === "PLANNING"
-                      ? "Planning"
-                      : item.status === "COORDINATION"
-                        ? "Coordination"
-                        : item.status === "EXECUTION"
-                          ? "Execution"
-                          : item.status === "COMPLETED"
-                            ? "Completed"
-                            : item.status === "CANCELLED"
-                              ? "Cancelled"
-                              : "Unknown";
+                  const statusLabel = getEventStatusLabel(
+                    getEventLifecycleStatus(item),
+                  );
 
                   return (
                     <article
@@ -294,7 +280,7 @@ export function EventListView() {
 
                       <div className="mt-4 flex items-center justify-between gap-3">
                         <span
-                          className={`inline-flex h-6 items-center rounded-full px-2 text-xs font-medium ${statusPill[item.status ?? "CANCELLED"] ?? "bg-paper-2 text-ink-4"}`}
+                          className={`inline-flex h-6 items-center rounded-full px-2 text-xs font-medium ${statusPill[getEventLifecycleStatus(item)]}`}
                         >
                           {statusLabel}
                         </span>

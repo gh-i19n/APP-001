@@ -81,10 +81,10 @@ public class WorkspaceInvitationService {
             // registration step to prompt them otherwise).
             collaborationService.notifyUser(
                 event, user.getId(), invitedByUserId,
-                "ADDED_TO_EVENT",
+                "EVENT_TEAM_MEMBER_ADDED",
                 "You were added to an event",
                 event.getName(),
-                "EVENT", event.getId());
+                "EVENT_TEAM_MEMBER", user.getId());
             emailService.sendAddedToEventEmail(
                 user.getEmail(), event, role.name(), invitedByUserId);
             return new InvitationOutcome(InvitationOutcome.Outcome.DIRECTLY_ADDED, null);

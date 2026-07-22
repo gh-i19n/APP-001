@@ -63,7 +63,6 @@ public class CorporatePlanGenerationService {
     private final EventCollaborationService collaborationService;
     private final EventTeamMemberPort teamMemberPort;
     private final TenantContext tenantContext;
-    private final ApprovalService approvalService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -71,9 +70,11 @@ public class CorporatePlanGenerationService {
         CorporateEventPlan plan = planRepository.findById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
-        if (!approvalService.hasApprovedApproval(plan.getEventId(), ApprovalSubjectType.EVENT_PLAN)) {
+        Event event = eventRepository.findById(plan.getEventId())
+                .orElseThrow(() -> new IllegalArgumentException("Event not found: " + plan.getEventId()));
+        if (!event.isConceptLocked()) {
             throw new IllegalStateException(
-                    "The client must approve the event concept before the workstream and services plan can be generated.");
+                    "The current event concept must be client-approved and locked before the workstream and services plan can be generated.");
         }
 
         CorporateEventNormalization normalization = briefUnderstandingService

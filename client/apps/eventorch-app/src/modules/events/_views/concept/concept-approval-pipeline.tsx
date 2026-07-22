@@ -29,7 +29,7 @@ export function ConceptApprovalPipeline({ eventId }: ConceptApprovalPipelineProp
 
   const budgetApproved = estimateQuery.data?.status === "APPROVED";
   const review = reviewQuery.data ?? null;
-  const reviewApproved = review?.status === "APPROVED";
+  const reviewApproved = review?.status === "APPROVED" && review.current;
   const conceptApprovals = (approvalsQuery.data ?? []).filter(
     (approval) => approval.subjectType === "EVENT_PLAN",
   );
@@ -60,6 +60,8 @@ export function ConceptApprovalPipeline({ eventId }: ConceptApprovalPipelineProp
       ? { who: "you", action: "generate a budget estimate to start this approval." }
       : !review
         ? { who: "you", action: "assign a teammate to review the concept internally." }
+        : !review.current
+          ? { who: "you", action: "request a fresh review of the changed Concept package." }
         : review.status === "PENDING"
           ? { who: "the assigned reviewer", action: "to complete the internal review." }
           : review.status === "CHANGES_REQUESTED"

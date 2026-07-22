@@ -99,7 +99,7 @@ public class BudgetVersionService {
                 tenantContext.getUserId(),
                 cmd.recipientContactId(),
                 cmd.dueDate()));
-        Approval sent = approvalService.send(approval.getId(), snapshotJson);
+        Approval sent = approvalService.send(event.getId(), approval.getId(), snapshotJson);
         collaborationService.trackActivity(
             event.getOrganizationId(), event.getId(), "BUDGET_SENT_FOR_APPROVAL",
             EventCollaborationService.EVENT_BUDGET, budget.getId(),
