@@ -41,7 +41,8 @@
       "Bash(grep -c '\\\\.sql$')",
       "Bash(grep -vc \"^#\\\\|^$\" .github/workflows/ci.yml)",
       "Bash(git add *)",
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "Bash(grep -v '^$')"
     ],
     "additionalDirectories": [
       "/tmp"
