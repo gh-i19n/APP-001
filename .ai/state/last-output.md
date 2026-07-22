@@ -37,6 +37,41 @@ plain `div` (not the Radix `Overlay` primitive) for `DialogOverlay`/
 `pointer-events-none` preserves existing non-modal click-through behavior.
 Full detail in `current-feature.md`.
 
+# Brief Page Hierarchy Cleanup — 2026-07-22
+
+Reworked the merged Concept Brief page after user feedback that Brief and Brief
+Understanding felt duplicative. The route now has one page-level Brief header,
+shows the living Brief Understanding first as the primary planning baseline,
+then places Source material / Brief versions below it as supporting evidence.
+Removed the redundant "Open Brief Understanding" CTA from the source panel.
+Brief source versions with a stored `documentId` now link directly to their
+document detail route at `/events/:eventId/documents/:documentId`; versions
+without a document remain inert evidence rows.
+
+Follow-up: removed the repeated embedded "Brief Understanding" heading from the
+page-level status area. The top of the section now says `Interpreted baseline`
+with status/actions, while the formal document component keeps the only visible
+`Brief Understanding` title.
+
+Second follow-up: reduced badge noise. The repeated embedded `Draft` chip was
+removed, and the source archive's decorative `Analyzed` chip became quiet helper
+text. The remaining document-state badge is the one on the document header.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/concept/brief-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/concept/brief-page-body.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/concept/understanding-view.tsx`
+
+Verification:
+- `pnpm --filter eventorch typecheck` passed.
+- `pnpm --filter eventorch lint` passed.
+- `git diff --check` passed.
+- Browser verification not completed: Chrome DevTools connector is unavailable
+  in this session, and the sandbox blocked `next dev` from binding port 3003;
+  the escalation request to start it outside the sandbox was not approved.
+
 # Current Work: 5C Lifecycle Restructure — Wave 3.5 (Collaboration Foundation)
 
 **Author**: Claude

@@ -1,5 +1,37 @@
 # Current Feature Context
 
+## 2026-07-22 — Brief page hierarchy cleanup (complete)
+
+User feedback: after merging Brief and Brief Understanding, the page feels
+duplicative. The source panel still advertises "Open Brief Understanding" even
+though the understanding already lives on the page, and brief versions render
+as inert cards rather than links to their stored document records. Current
+chunk is reorganizing the Concept Brief page so the living understanding is the
+primary artifact, source versions are secondary but actionable, and redundant
+CTA copy is removed.
+
+Outcome: the Brief route now has one page-level header, renders the living
+Brief Understanding first as the primary Concept baseline, then shows Source
+material / Brief versions as supporting evidence. The redundant "Open Brief
+Understanding" CTA was removed. Brief source versions with `documentId` now
+link to `/events/:eventId/documents/:documentId`; pasted/non-document versions
+remain non-clickable evidence rows. Verification passed:
+`pnpm --filter eventorch typecheck`, `pnpm --filter eventorch lint`, and
+`git diff --check`. Local browser verification could not run because the
+sandbox blocked binding the Next dev server to port 3003 and escalation was
+not approved; no Chrome DevTools connector is available in this session.
+
+Follow-up: the embedded understanding header was reduced to a compact
+`Interpreted baseline` status/action row so "Brief Understanding" appears once
+as the actual document title, not twice in stacked headings. Re-ran typecheck,
+lint, and `git diff --check`; all passed.
+
+Badge cleanup: the page now uses badges sparingly. The document status belongs
+on the document header only; the embedded page-level row no longer repeats the
+same `Draft` badge. The source archive no longer shows a decorative `Analyzed`
+pill, using quiet helper text instead. Re-ran typecheck, lint, and
+`git diff --check`; all passed.
+
 ## 2026-07-22 — Concept closure sprint implementation (complete)
 
 Closed the ten-item reliability slice identified by the Concept commercial/MVP

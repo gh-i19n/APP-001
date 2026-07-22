@@ -86,13 +86,26 @@ export function BriefView() {
                 />
               </AppDialog>
             ) : null}
+            <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-10">
+              <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+                Concept
+              </p>
+              <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+                Brief
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
+                The source brief and the interpreted planning baseline live
+                together here. Confirm the understanding before moving Concept
+                toward client approval.
+              </p>
+            </div>
+            <UnderstandingContent embedded />
             <BriefPageBody
               eventId={eventId}
               hasUnderstanding={hasUnderstanding}
               onUploadNewVersion={() => setBriefDialogOpen(true)}
               versions={briefVersions}
             />
-            <UnderstandingContent />
           </>
         );
       }}

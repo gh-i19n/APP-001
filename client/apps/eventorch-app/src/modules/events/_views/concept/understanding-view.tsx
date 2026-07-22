@@ -39,12 +39,18 @@ const understandingStatusLabel: Record<string, string> = {
   CONFIRMED: "Confirmed",
 };
 
+interface UnderstandingContentProps {
+  readonly embedded?: boolean;
+}
+
 /**
  * The living Brief Understanding document. It is reusable inside the Brief
  * page, which is the canonical Concept destination for both source intake and
  * interpreted planning intelligence.
  */
-export function UnderstandingContent() {
+export function UnderstandingContent({
+  embedded = false,
+}: UnderstandingContentProps) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
@@ -79,180 +85,194 @@ export function UnderstandingContent() {
   }
 
   return (
-      <article
-        className="px-4 max-w-7xl mx-auto pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12"
-        id="brief-understanding"
+    <article
+      className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 ${
+        embedded ? "pb-8 pt-8" : "pb-16 pt-8 lg:pb-24 lg:pt-12"
+      }`}
+      id="brief-understanding"
+    >
+      <div
+        className={`flex flex-wrap items-start justify-between gap-4 ${
+          embedded ? "mb-6" : "mb-8"
+        }`}
       >
-        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-              Concept
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-2.5">
-              <h1 className="font-serif text-3xl font-semibold text-ink">
-                Brief Understanding
-              </h1>
-              {understandingQuery.data ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-ok-tint px-2.5 py-0.75 text-xs font-medium text-ok">
-                  ● {understandingStatusLabel[understandingQuery.data.status]}
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
-              Derive event decisions and confirm before the Big Idea is
-              generated. No event-identity block repeated here — name, dates,
-              and budget already live in the header above and on the Events
-              table.
-            </p>
+        <div className={embedded ? "flex flex-wrap items-center gap-3" : ""}>
+          {embedded ? (
+            <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-ink-4">
+              <Icon name="FileCheck" size={14} />
+              Interpreted baseline
+            </span>
+          ) : (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+                Concept
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                <h1 className="font-serif text-3xl font-semibold text-ink">
+                  Brief Understanding
+                </h1>
+                {understandingQuery.data ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-ok-tint px-2.5 py-1 text-xs font-medium text-ok">
+                    {understandingStatusLabel[understandingQuery.data.status]}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+                Derive event decisions from the source brief, resolve open
+                questions, and confirm this baseline before the Big Idea is
+                generated.
+              </p>
+            </>
+          )}
+        </div>
+        {hasUnderstanding ? (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              disabled={exportMutation.isPending}
+              onClick={() => handleExport("pdf")}
+              size="sm"
+              type="button"
+              variant="primary"
+            >
+              <Icon className="mr-1.5" name="Download" size={13} />
+              Export PDF
+            </Button>
+            <Button
+              disabled={exportMutation.isPending}
+              onClick={() => handleExport("docx")}
+              size="sm"
+              type="button"
+              variant="primary"
+            >
+              <Icon className="mr-1.5" name="FileText" size={13} />
+              Export DOCX
+            </Button>
           </div>
-          {hasUnderstanding ? (
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                disabled={exportMutation.isPending}
-                onClick={() => handleExport("pdf")}
-                size="sm"
-                type="button"
-                variant="primary"
-              >
-                <Icon className="mr-1.5" name="Download" size={13} />
-                Export PDF
-              </Button>
-              <Button
-                disabled={exportMutation.isPending}
-                onClick={() => handleExport("docx")}
-                size="sm"
-                type="button"
-                variant="primary"
-              >
-                <Icon className="mr-1.5" name="FileText" size={13} />
-                Export DOCX
-              </Button>
-            </div>
+        ) : null}
+      </div>
+      {exportError ? (
+        <p className="mb-4 text-sm text-danger">{exportError}</p>
+      ) : null}
+      {conceptLocked && hasUnderstanding ? (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-rule bg-paper-2 px-4 py-3">
+          <Icon className="shrink-0 text-ink-4" name="FileCheck" size={15} />
+          <p className="m-0 flex-1 text-sm text-ink-3">
+            <span className="font-medium text-ink">
+              Concept approved &amp; locked.
+            </span>{" "}
+            This is the baseline the client signed off on — it can&rsquo;t be
+            edited in place. Reopen it for amendment to make changes; the client
+            must re-approve before you can complete Concept.
+          </p>
+          {eventId ? (
+            <Button
+              onClick={() => setReopenDialogOpen(true)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Reopen for amendment
+            </Button>
           ) : null}
         </div>
-        {exportError ? (
-          <p className="mb-4 text-sm text-danger">{exportError}</p>
-        ) : null}
-        {conceptLocked && hasUnderstanding ? (
-          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-rule bg-paper-2 px-4 py-3">
-            <Icon className="shrink-0 text-ink-4" name="FileCheck" size={15} />
-            <p className="m-0 flex-1 text-sm text-ink-3">
-              <span className="font-medium text-ink">
-                Concept approved &amp; locked.
-              </span>{" "}
-              This is the baseline the client signed off on — it can&rsquo;t be
-              edited in place. Reopen it for amendment to make changes; the
-              client must re-approve before you can complete Concept.
-            </p>
-            {eventId ? (
-              <Button
-                onClick={() => setReopenDialogOpen(true)}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                Reopen for amendment
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {eventId ? (
-          <ReopenConceptDialog
-            eventId={eventId}
-            onConfirm={(reason) =>
-              reopenConcept.mutate(
-                { eventId, reason },
-                { onSuccess: () => setReopenDialogOpen(false) },
-              )
+      ) : null}
+      {eventId ? (
+        <ReopenConceptDialog
+          eventId={eventId}
+          onConfirm={(reason) =>
+            reopenConcept.mutate(
+              { eventId, reason },
+              { onSuccess: () => setReopenDialogOpen(false) },
+            )
+          }
+          onOpenChange={setReopenDialogOpen}
+          open={reopenDialogOpen}
+          reopening={reopenConcept.isPending}
+        />
+      ) : null}
+      {reopenConcept.isError ? (
+        <p className="mb-4 text-sm text-danger">
+          {getApiErrorMessage(
+            reopenConcept.error,
+            "Unable to reopen the concept.",
+          )}
+        </p>
+      ) : null}
+      {snapshotQuery.data?.overview ? (
+        <UnderstandingFactStrip overview={snapshotQuery.data.overview} />
+      ) : null}
+      {planId && understandingQuery.data ? (
+        <div className="mb-8">
+          <BriefUnderstandingReviewPanel
+            allChaptersConfirmed={
+              (understandingQuery.data.confirmedChapters ?? []).length >=
+              UNDERSTANDING_CHAPTER_COUNT
             }
-            onOpenChange={setReopenDialogOpen}
-            open={reopenDialogOpen}
-            reopening={reopenConcept.isPending}
-          />
-        ) : null}
-        {reopenConcept.isError ? (
-          <p className="mb-4 text-sm text-danger">
-            {getApiErrorMessage(
-              reopenConcept.error,
-              "Unable to reopen the concept.",
-            )}
-          </p>
-        ) : null}
-        {snapshotQuery.data?.overview ? (
-          <UnderstandingFactStrip overview={snapshotQuery.data.overview} />
-        ) : null}
-        {planId && understandingQuery.data ? (
-          <div className="mb-8">
-            <BriefUnderstandingReviewPanel
-              allChaptersConfirmed={
-                (understandingQuery.data.confirmedChapters ?? []).length >=
-                UNDERSTANDING_CHAPTER_COUNT
-              }
-              clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
-              confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}
-              eventId={eventId}
-              latestVersionNumber={understandingQuery.data.latestVersionNumber}
-              planId={planId}
-            />
-          </div>
-        ) : null}
-        {understandingQuery.isLoading || snapshotQuery.isLoading ? (
-          <Skeleton className="h-64 w-full rounded-lg" />
-        ) : understandingQuery.isError ? (
-          <Empty>
-            <EmptyMedia variant="icon">
-              <Icon name="FileText" />
-            </EmptyMedia>
-            <EmptyHeader>
-              <EmptyTitle>Unable to load the Brief Understanding</EmptyTitle>
-              <EmptyDescription>
-                {getApiErrorMessage(
-                  understandingQuery.error,
-                  "An unexpected error occurred while loading the Brief Understanding.",
-                )}
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => understandingQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : understandingQuery.data == null && eventId ? (
-          <Empty>
-            <EmptyMedia variant="icon">
-              <Icon name="ClipboardList" />
-            </EmptyMedia>
-            <EmptyHeader>
-              <EmptyTitle>No brief understanding yet</EmptyTitle>
-              <EmptyDescription>
-                Upload the event brief on the Brief page to generate the
-                understanding document.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/events/${eventId}/concept/brief`}>
-                  <Icon className="mr-2 size-4" name="Upload" />
-                  Go to the Brief
-                </Link>
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : understandingQuery.data ? (
-          <BriefUnderstandingDocument
-            clientContacts={snapshotQuery.data?.overview.clientContacts}
-            locked={conceptLocked}
+            clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
+            confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}
+            eventId={eventId}
+            latestVersionNumber={understandingQuery.data.latestVersionNumber}
             planId={planId}
-            provenance={provenance}
-            understanding={understandingQuery.data}
           />
-        ) : null}
-      </article>
+        </div>
+      ) : null}
+      {understandingQuery.isLoading || snapshotQuery.isLoading ? (
+        <Skeleton className="h-64 w-full rounded-lg" />
+      ) : understandingQuery.isError ? (
+        <Empty>
+          <EmptyMedia variant="icon">
+            <Icon name="FileText" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>Unable to load the Brief Understanding</EmptyTitle>
+            <EmptyDescription>
+              {getApiErrorMessage(
+                understandingQuery.error,
+                "An unexpected error occurred while loading the Brief Understanding.",
+              )}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => understandingQuery.refetch()}
+            >
+              Retry
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : understandingQuery.data == null && eventId ? (
+        <Empty>
+          <EmptyMedia variant="icon">
+            <Icon name="ClipboardList" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>No brief understanding yet</EmptyTitle>
+            <EmptyDescription>
+              Upload the event brief on the Brief page to generate the
+              understanding document.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/events/${eventId}/concept/brief`}>
+                <Icon className="mr-2 size-4" name="Upload" />
+                Go to the Brief
+              </Link>
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : understandingQuery.data ? (
+        <BriefUnderstandingDocument
+          clientContacts={snapshotQuery.data?.overview.clientContacts}
+          locked={conceptLocked}
+          planId={planId}
+          provenance={provenance}
+          understanding={understandingQuery.data}
+        />
+      ) : null}
+    </article>
   );
 }
 
