@@ -39,7 +39,9 @@
       "Bash(cat > *)",
       "Bash(JAVA_HOME=/opt/jdk-21.0.11+10 timeout 180 ./gradlew compileJava -q)",
       "Bash(grep -c '\\\\.sql$')",
-      "Bash(grep -vc \"^#\\\\|^$\" .github/workflows/ci.yml)"
+      "Bash(grep -vc \"^#\\\\|^$\" .github/workflows/ci.yml)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
     ],
     "additionalDirectories": [
       "/tmp"
