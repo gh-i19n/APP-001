@@ -1,1 +1,2 @@
-ALTER TABLE workstreams ADD COLUMN capability_type VARCHAR(60);
+ALTER TABLE workstreams
+    ADD COLUMN capability_type VARCHAR(60);

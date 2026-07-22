@@ -4,5 +4,5 @@
 -- ============================================================================
 
 ALTER TABLE eventorch.dependencies
-ADD COLUMN IF NOT EXISTS critical BOOLEAN NOT NULL DEFAULT TRUE,
-ADD COLUMN IF NOT EXISTS reason TEXT;
+    ADD COLUMN IF NOT EXISTS critical BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS reason TEXT;

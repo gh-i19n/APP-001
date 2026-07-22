@@ -3,4 +3,4 @@
 -- the document confirms itself when every chapter is confirmed. Editing a
 -- section unconfirms its chapter.
 ALTER TABLE eventorch.brief_understandings
-ADD COLUMN IF NOT EXISTS confirmed_chapters_json TEXT;
+    ADD COLUMN IF NOT EXISTS confirmed_chapters_json TEXT;

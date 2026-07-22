@@ -4,4 +4,4 @@
 -- an event's fields were brief-derived (fill, don't conflict). Existing rows
 -- default to false (manual/reconcile semantics).
 ALTER TABLE eventorch.events
-ADD COLUMN IF NOT EXISTS created_from_brief BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN IF NOT EXISTS created_from_brief BOOLEAN NOT NULL DEFAULT FALSE;
