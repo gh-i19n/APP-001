@@ -3730,3 +3730,25 @@ Updated imports across 8 files.
 
 ### Compilation
 `./gradlew compileJava` — BUILD SUCCESSFUL
+## 2026-07-22 — Concept Lifecycle Readiness Review
+
+### Summary
+
+Reviewed the first 5C stage, Concept, against `CLAUDE.md` and the canonical lifecycle model in `docs/product/event-lifecycle-workspace.md`, with Budget treated as a shared financial spine rather than a Coordination-owned domain. Static review covered Concept routes, redirects, approval/review/gate services, budget estimate linkage, and existing targeted tests.
+
+### Findings
+
+- Concept has the canonical user-facing sections active: Brief, Big Idea, Open Questions, and Concept Approval.
+- Legacy `/concept/understanding` and `/coordination/budget` routes are compatibility redirects, not competing implementations.
+- Concept completion is backend-gated by canonical readiness plus current client-approved concept lock.
+- Concept approval send requires accepted budget estimate, internal review, and pre-submission readiness blockers to be clear.
+- Concept approval snapshot includes the accepted budget estimate summary, aligning with Budget as shared-domain projection.
+- Development concern: some non-trivial application services still import infrastructure repositories directly, notably approval/snapshot/review services, which should be refactored behind ports during hardening.
+
+### Verification
+
+- `server`: `./gradlew test --tests '*ApprovalServiceTest' --tests '*ConceptApprovalSnapshotServiceTest' --tests '*ConceptInternalReviewServiceTest' --tests '*ConceptAmendmentServiceTest' --tests '*EventStageLifecycleTest' --tests '*BudgetEstimateServiceTest' --tests '*BudgetVersionServiceTest' --tests '*BriefUnderstandingChapterConfirmationTest'` — BUILD SUCCESSFUL.
+
+### Outcome
+
+Concept is good enough to proceed into Coordination MVP work, provided the remaining Concept work is treated as hardening rather than a blocker: port cleanup for repository imports, navigation/terminology cleanup for stale planning labels, and a thin end-to-end frontend/browser verification pass before commercial release.
