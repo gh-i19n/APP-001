@@ -56,6 +56,18 @@ describe("lifecycle navigation", () => {
     }
   });
 
+  it("keeps Brief Understanding inside the canonical four-section Concept IA", () => {
+    const concept = EVENT_LIFECYCLE_NAVIGATION.find(
+      (stage) => stage.id === "concept",
+    );
+    expect(concept?.sections.map((section) => section.id)).toEqual([
+      "brief",
+      "big-idea",
+      "open-questions",
+      "approval",
+    ]);
+  });
+
   it("routes a stage entry to its first built section", () => {
     expect(stageEntryHref("concept", "event-1")).toBe(
       "/events/event-1/concept/brief",

@@ -258,6 +258,13 @@ public class Event extends TenantAwareEntity {
         return conceptLockedAt != null;
     }
 
+    /** Reopens Concept without deleting or rewinding any downstream work. */
+    public void reopenConceptStage() {
+        setStageStatus(EventStage.CONCEPT, StageStatus.IN_PROGRESS);
+        syncLegacyPhaseOnStart(EventStage.CONCEPT);
+        syncDerivedStatus();
+    }
+
     /** Locked once coordination or event-day work has started — prevents structural blueprint changes. */
     public boolean isGraphLocked() {
         return coordinationPhaseStatus == PhaseStatus.ACTIVE

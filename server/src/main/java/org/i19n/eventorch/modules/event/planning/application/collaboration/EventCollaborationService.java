@@ -62,22 +62,48 @@ public class EventCollaborationService {
      */
     @Transactional(readOnly = true)
     public List<WorkItem> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
-        var byId = new LinkedHashMap<UUID, WorkItem>();
-        workItemPort
-            .findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+        return mergeAssignedAndReported(
+            workItemPort.findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
                 eventId,
                 userId
-            )
-            .forEach(item -> byId.put(item.getId(), item));
-        workItemPort
-            .findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+            ),
+            workItemPort.findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
                 organizationId,
                 eventId,
                 AD_HOC,
                 userId
             )
-            .forEach(item -> byId.putIfAbsent(item.getId(), item));
+        );
+    }
+
+    /**
+     * Same assigned-to-me + reported-by-me-for-AD_HOC union as
+     * {@link #listMyWork}, unscoped to one event — backs the portfolio-level
+     * "your open items" view across every event in the organization.
+     */
+    @Transactional(readOnly = true)
+    public List<WorkItem> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
+        return mergeAssignedAndReported(
+            workItemPort.findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+                organizationId,
+                userId
+            ),
+            workItemPort.findByOrganizationIdAndContextTypeAndReportedBy(
+                organizationId,
+                AD_HOC,
+                userId
+            )
+        );
+    }
+
+    private List<WorkItem> mergeAssignedAndReported(
+        List<WorkItem> assigned,
+        List<WorkItem> reported
+    ) {
+        var byId = new LinkedHashMap<UUID, WorkItem>();
+        assigned.forEach(item -> byId.put(item.getId(), item));
+        reported.forEach(item -> byId.putIfAbsent(item.getId(), item));
         return byId.values().stream()
             .sorted(Comparator
                 .comparing(WorkItem::getDueDate,

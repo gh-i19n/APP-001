@@ -12,8 +12,9 @@ import { DeleteEventDialog } from "../../components/delete-event-dialog";
 import { useEventList } from "../../hooks/use-planner-event";
 import { getEventLifecyclePath } from "../../lib/event-routing";
 import { eventTypeOptions, type EventStatus } from "../../types/orchestration";
-import { AttentionPlaceholder } from "./attention-placeholder";
 import { eventListColumns } from "./event-list-columns";
+import { NeedsAttentionWidget } from "./needs-attention-widget";
+import { OpenItemsWidget } from "./open-items-widget";
 import { PortfolioSnapshot } from "./portfolio-snapshot";
 import { UpcomingEvents } from "./upcoming-events";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
@@ -135,21 +136,13 @@ export function EventListView() {
               <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
                 Needs your attention
               </h2>
-              <AttentionPlaceholder
-                description="This will surface overdue approvals, budget variances, and at-risk services across every event once it's wired up."
-                icon="AlertCircle"
-                title="Not available yet"
-              />
+              <NeedsAttentionWidget items={portfolioItems} />
             </section>
             <section>
               <h2 className="font-serif text-2xl font-medium tracking-tight text-ink mb-3">
                 Your open items
               </h2>
-              <AttentionPlaceholder
-                description="This will collect clarifications and tasks assigned to you across every event once it's wired up."
-                icon="ClipboardList"
-                title="Not available yet"
-              />
+              <OpenItemsWidget />
             </section>
           </div>
         </div>

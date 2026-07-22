@@ -13,12 +13,15 @@ public record ConceptInternalReviewResponse(
     UUID reviewerId,
     ConceptReviewStatus status,
     String comment,
+    boolean current,
+    String snapshotJson,
     Instant decidedAt,
     Instant createdAt
 ) {
-    public static ConceptInternalReviewResponse from(ConceptInternalReview r) {
+    public static ConceptInternalReviewResponse from(ConceptInternalReview r, boolean current) {
         return new ConceptInternalReviewResponse(
             r.getId(), r.getEventId(), r.getRequestedBy(), r.getReviewerId(),
-            r.getStatus(), r.getComment(), r.getDecidedAt(), r.getCreatedAt());
+            r.getStatus(), r.getComment(), current, r.getSnapshotJson(),
+            r.getDecidedAt(), r.getCreatedAt());
     }
 }

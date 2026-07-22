@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Gate readiness per lifecycle stage (ADR-014). Every evaluated stage
@@ -36,6 +37,22 @@ public class StageReadinessService {
             case CONTROL, CULMINATION, CLOSEOUT ->
                 new StageReadinessResponse(stage, status, false, false, List.of());
         };
+    }
+
+    /**
+     * Canonical pre-submission gate. It is exactly Concept readiness with the
+     * client-decision check omitted because that decision cannot exist until
+     * after submission; no second readiness formula is maintained here.
+     */
+    @Transactional(readOnly = true)
+    public List<String> conceptSubmissionBlockers(UUID eventId) {
+        return evaluate(eventId.toString(), EventStage.CONCEPT).groups().stream()
+            .flatMap(group -> group.checks().stream())
+            .filter(check -> check.severity() == PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER)
+            .filter(check -> !check.complete())
+            .filter(check -> !"EVENT_PLAN_APPROVED".equals(check.code()))
+            .map(PlanningDashboardSnapshotResponse.ReadinessCheck::label)
+            .toList();
     }
 
     /** Concept readiness is the canonical PLAN_FOUNDATION group: brief confirmed, Big Idea approved, core details. */

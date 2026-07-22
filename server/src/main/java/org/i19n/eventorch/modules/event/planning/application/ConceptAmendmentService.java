@@ -80,6 +80,7 @@ public class ConceptAmendmentService {
         }
         EventImpactService.ConceptReopenImpact impact = eventImpactService.reopenImpactSummary(event.getId());
         event.setConceptLockedAt(null);
+        event.reopenConceptStage();
         Event saved = eventPort.saveEvent(event);
         conceptInternalReviewService.supersedeOnReopen(saved.getId());
 

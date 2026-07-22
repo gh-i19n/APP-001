@@ -9,6 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.util.UUID;
@@ -24,12 +26,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EventControllerIntegrationTest {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
+
+    @MockitoBean
+    private EventPermissions eventPermissions;
 
     private MockMvc mockMvc;
 
@@ -39,6 +46,7 @@ class EventControllerIntegrationTest {
 
     @BeforeEach
     void setup() {
+        when(eventPermissions.canByEventIdOrSlug(anyString(), anyString())).thenReturn(true);
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())

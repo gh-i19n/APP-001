@@ -1,5 +1,139 @@
 # Current Feature Context
 
+## 2026-07-22 — Concept closure sprint implementation (complete)
+
+Closed the ten-item reliability slice identified by the Concept commercial/MVP
+audit without disturbing the other user-owned portfolio/dashboard changes in
+the working tree.
+
+- Client submission now delegates to canonical Concept readiness (excluding
+  only the client decision that submission exists to obtain), including a new
+  blocker requiring every Concept Open Question to have a disposition. The
+  approval UI projects those same canonical blockers; no parallel formula.
+- The immutable Concept package now includes the full Big Idea record,
+  audience, success measures, scope, constraints/controls, assumptions, Open
+  Question decisions, objectives, event baseline, and accepted estimate. The
+  planner preview and client portal render the added decision sections.
+- `ConceptBaselineService` is the shared edit guard for Brief Understanding,
+  Big Idea, objectives, and estimate mutations; direct Event edits are also
+  rejected while the Concept is locked. Workstream generation now requires
+  the current `conceptLockedAt` baseline, never a historical approval row.
+- Reopen clears the baseline and returns a COMPLETE Concept stage to
+  `IN_PROGRESS` while retaining downstream records and the existing impact
+  summary/audit reason flow.
+- Approval child operations and internal-review decisions verify event-path
+  ownership. Approval `requestedBy` is derived from `TenantContext` and no
+  longer accepted from frontend payloads. Event read/write/status/phase/stage/
+  readiness endpoints now carry event permission annotations.
+- Internal reviews store their exact package + SHA-256 fingerprint. Changed
+  packages make the review stale, cannot be approved, and visibly require a
+  fresh request. The assigned reviewer must still be an active event member;
+  unrelated editors/admin fallbacks cannot decide another person's review.
+- The older standalone Big Idea client review now uses its existing
+  `snapshot_json` column: send freezes the Big Idea, portal and export read the
+  frozen version, and a decision is rejected if the live Big Idea changed.
+- Concept navigation is back to the canonical four sections. Brief
+  Understanding is composed inside Brief; the former `/concept/understanding`
+  route redirects to its Brief anchor.
+- ADR-014 and the canonical product document now define Budget as the one
+  shared financial spine at `/events/:eventId/budget`, with lifecycle-specific
+  projections rather than a Coordination-owned duplicate.
+- Fixed the three documented frontend suite failures (accessible “Add service”
+  action, percentage readiness label, and expanded add-service payload test)
+  and made the full lint gate ignore repository-local `.claude` runtime tools.
+
+Verification: full backend suite 288/288; dashboard Vitest 77/77; eventorch and
+public-portals TypeScript checks pass; eventorch ESLint passes with zero
+warnings; optimized Next.js production build and `git diff --check` pass.
+Chrome DevTools visual verification could
+not run because the connector is not installed in this environment.
+
+## 2026-07-22 — Concept lifecycle readiness audit
+
+Audited the first 5C stage against the active implementation and current
+commercial baseline. Verdict: the product idea and workflow breadth are strong
+enough to preserve, but Concept is not yet safe to freeze or call commercially
+reliable. It needs a short closure slice before Coordination becomes the sole
+focus.
+
+Critical findings:
+
+- `ApprovalService.send(EVENT_PLAN)` gates only on an accepted estimate and
+  approved internal review, not the canonical Concept readiness result. A
+  client can therefore approve a package before the Brief Understanding, Big
+  Idea, event baseline, objectives, and scope all pass their blockers.
+- The approval snapshot omits important Concept decisions (audience definition,
+  constraints, success measures, assumptions, and open-question disposition),
+  while its builder deliberately tolerates missing Big Idea and scope.
+- The Concept baseline lock is only enforced on Brief Understanding edits.
+  Big Idea generation/edit, objectives, event fundamentals for manual events,
+  and estimate mutation remain writable after client approval.
+- Reopen clears `conceptLockedAt` and supersedes internal review but does not
+  reopen a COMPLETE Concept stage. Downstream plan generation checks whether an
+  EVENT_PLAN approval ever existed rather than whether the current concept is
+  locked, so an old approval can still authorize generation after reopen.
+- Stage transition endpoints lack event permission annotations; approval child
+  mutations authorize against the path event but do not verify the loaded
+  approval belongs to that event, and approval creation accepts `requestedBy`
+  from the browser. These are permission/audit boundary gaps.
+- Internal review approval is not version/snapshot-bound and ordinary edits
+  before the client send do not invalidate it. The older Big Idea review path
+  also renders the live Big Idea rather than a frozen review snapshot.
+- Active navigation exposes Brief Understanding as a fifth Concept section,
+  conflicting with the canonical four-section IA where it belongs within
+  Brief. The newer shared-Budget decision is implemented in navigation
+  (`/events/:id/budget`) but the canonical strategy document still describes
+  Budget as Coordination-owned and must be superseded to prevent drift.
+
+Commercially, AI-assisted brief interpretation, open-question resolution,
+internal review, multi-recipient client approval, immutable approval snapshots,
+notifications, export, and reasoned reopen form a credible differentiator.
+However, mandatory second-person internal review excludes a solo-planner MVP
+unless governance is configurable, and the incomplete/partially mutable signed
+package is not yet a promise a professional team should pay to rely on.
+
+Verification: 12 targeted backend Concept test classes passed. Frontend Vitest
+ran 76 tests with 73 passing and 3 failing; two failures are in the Concept Open
+Questions/Resolution Engine and one is in the service-add form. There are no
+component or end-to-end tests for the Brief→approval→complete-stage journey or
+its permission boundary. No runtime code was changed.
+
+## 2026-07-22 — Durable product-confidence guide
+
+Reformatted the user's unstructured commercial and product-confidence
+assessment into `docs/engineering/the-plan/honest-assesment`. The document is
+now a reusable product north star containing the candid verdict and confidence
+scores, strongest initial customer, current start-to-completion trust gaps,
+native-versus-integrated product boundary, recommended delivery sequence,
+positioning, 5C interface terminology, progressive confidence model, paid-pilot
+validation metrics, and a decision filter for future prioritization. Preserved
+the canonical 5C strategy as the authority and added working relative links to
+its relevant sections. No product strategy or runtime behavior was changed.
+
+## 2026-07-22 — Product confidence and commercial-demand assessment
+Assessed the canonical 5C lifecycle workspace from the perspective of a
+professional planning team and a solo planner, and benchmarked it against
+current industry standards, surveys, and incumbent product scope. Conclusion:
+the strategy is credible and addresses a proven problem—fragmented planning,
+weak ownership and handoffs, approval ambiguity, cost visibility, and loss of
+history across the event lifecycle. The strongest commercial wedge is a
+planning-and-operations system of record for corporate event agencies and
+lean in-house teams with vendor/service complexity, integrating with rather
+than initially replacing registration, CRM, accounting, and attendee-tech
+systems. The connected record model, real readiness gates, exception-based
+control, client/vendor projections, and governed change history are strong.
+However, category demand is not product-specific demand, and the current
+document is not yet sufficient to claim high start-to-closeout professional
+confidence: live/offline incident operations, financial reconciliation,
+outcome/ROI reporting, repeat-event templates, integrations, enterprise trust
+controls, and industry requirements such as safety/accessibility/sustainability
+need delivery or explicit adapter coverage. Recommended validation is paid
+design-partner pilots on 3–5 real events, measuring external-tool duplication,
+approval time, missed handoffs, budget variance, event-day incidents, closeout
+time, and paid continuation. Directional assessment: product strategy 8/10;
+commercial confidence before pilots 6/10; present documented end-to-end trust
+roughly 5–6/10, with a credible path to 8/10 after closing operational gaps.
+
 ## 2026-07-19 — Closing the three Concept-journey gaps (internal review, reopen reason/impact, multi-party sign-off)
 Followed the published industry-standard-vs-Eventorch Concept journey
 comparison: three items rated below "meets" — no internal reviewer before a

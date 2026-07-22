@@ -43,6 +43,7 @@ class BudgetEstimateServiceTest {
     @Mock private BriefUnderstandingService briefUnderstandingService;
     @Mock private BudgetService budgetService;
     @Mock private CorporateEventPlanRepository planRepository;
+    @Mock private ConceptBaselineService conceptBaselineService;
 
     // The analyzer is a pure function — exercise the real one.
     private final BudgetEstimateAnalyzer analyzer = new BudgetEstimateAnalyzer();
@@ -50,7 +51,8 @@ class BudgetEstimateServiceTest {
     private BudgetEstimateService newService() {
         return new BudgetEstimateService(
             aiPort, analyzer, estimatePort, versionPort,
-            briefUnderstandingService, budgetService, planRepository);
+            briefUnderstandingService, budgetService, planRepository,
+            conceptBaselineService);
     }
 
     private CorporateEventPlan planFor(UUID eventId) {

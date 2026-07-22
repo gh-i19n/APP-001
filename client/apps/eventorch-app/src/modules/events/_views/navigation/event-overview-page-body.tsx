@@ -162,7 +162,7 @@ export function EventOverviewPageBody({
       {queueItems.length > 0 ? (
         <div className='mb-7 overflow-hidden rounded-lg border border-border'>
           <div className='border-b border-border bg-muted px-4.5 py-3.5 text-sm font-medium'>
-            What needs your attention, in order
+            Next reasonable step to consider
           </div>
           {queueItems.map((item, index) => (
             <div

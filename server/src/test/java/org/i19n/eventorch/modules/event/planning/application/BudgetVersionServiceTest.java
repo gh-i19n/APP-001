@@ -178,13 +178,13 @@ class BudgetVersionServiceTest {
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         Approval draft = budgetApproval(ApprovalStatus.DRAFT);
         when(approvalService.create(eq(eventId), any())).thenReturn(draft);
-        when(approvalService.send(eq(draft.getId()), any())).thenReturn(draft);
+        when(approvalService.send(eq(eventId), eq(draft.getId()), any())).thenReturn(draft);
 
         service.sendForApproval(eventId.toString(),
             new BudgetVersionService.SendForApprovalCommand(contactId, null, null, null));
 
         ArgumentCaptor<String> snapshotCaptor = ArgumentCaptor.forClass(String.class);
-        verify(approvalService).send(eq(draft.getId()), snapshotCaptor.capture());
+        verify(approvalService).send(eq(eventId), eq(draft.getId()), snapshotCaptor.capture());
         assertThat(snapshotCaptor.getValue()).contains("\"currency\":\"GBP\"");
         ArgumentCaptor<ApprovalService.CreateApprovalCommand> createCaptor =
             ArgumentCaptor.forClass(ApprovalService.CreateApprovalCommand.class);

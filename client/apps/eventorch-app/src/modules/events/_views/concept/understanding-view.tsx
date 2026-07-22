@@ -40,11 +40,11 @@ const understandingStatusLabel: Record<string, string> = {
 };
 
 /**
- * The Brief Understanding as its own Concept section: the living document
- * only — source material and intake live on the Brief page, parallel to how
- * the Big Idea owns its own page.
+ * The living Brief Understanding document. It is reusable inside the Brief
+ * page, which is the canonical Concept destination for both source intake and
+ * interpreted planning intelligence.
  */
-export function UnderstandingView() {
+export function UnderstandingContent() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
@@ -79,8 +79,10 @@ export function UnderstandingView() {
   }
 
   return (
-    <DesignShell active="concept">
-      <article className="px-4 max-w-7xl mx-auto pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12">
+      <article
+        className="px-4 max-w-7xl mx-auto pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12"
+        id="brief-understanding"
+      >
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-accent">
@@ -251,6 +253,14 @@ export function UnderstandingView() {
           />
         ) : null}
       </article>
+  );
+}
+
+/** Compatibility wrapper for callers outside the canonical Brief route. */
+export function UnderstandingView() {
+  return (
+    <DesignShell active="concept">
+      <UnderstandingContent />
     </DesignShell>
   );
 }

@@ -48,6 +48,11 @@ export function ConceptSummaryPreview({
     snapshot.scopeExclusions.length > 0 ||
     snapshot.scopeDeliverables.length > 0
   const budgetEstimate = snapshot.budgetEstimate
+  const audience = snapshot.audience
+  const successMeasures = snapshot.successMeasures
+  const constraints = snapshot.constraints ?? []
+  const assumptions = snapshot.assumptions ?? []
+  const questionDecisions = snapshot.openQuestionDecisions ?? []
 
   return (
     <div className='space-y-4'>
@@ -120,6 +125,50 @@ export function ConceptSummaryPreview({
           </div>
         ) : null}
 
+        {audience ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Audience
+            </p>
+            {audience.profile ? (
+              <p className='m-0 text-sm font-medium text-ink'>{audience.profile}</p>
+            ) : null}
+            {audience.segments.length > 0 ? (
+              <p className='m-0 mt-1 text-xs text-ink-4'>
+                {audience.segments.join(' · ')}
+              </p>
+            ) : null}
+            <p className='m-0 mt-2 text-xs text-ink-4'>
+              {[
+                audience.onsiteCount != null ? `${audience.onsiteCount} onsite` : null,
+                audience.onlineCount != null ? `${audience.onlineCount} online` : null,
+                audience.totalReach != null ? `${audience.totalReach} total reach` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
+        ) : null}
+
+        {successMeasures &&
+        (successMeasures.kpis.length > 0 || successMeasures.successCriteria) ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Success measures
+            </p>
+            {successMeasures.kpis.length > 0 ? (
+              <ul className='m-0 list-disc space-y-1 pl-4 text-xs text-ink-2'>
+                {successMeasures.kpis.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            ) : null}
+            {successMeasures.successCriteria ? (
+              <p className='m-0 mt-2 text-xs text-ink-4'>
+                {successMeasures.successCriteria}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         {hasScope ? (
           <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
             <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
@@ -159,6 +208,50 @@ export function ConceptSummaryPreview({
                 </ul>
               </div>
             ) : null}
+          </div>
+        ) : null}
+
+        {constraints.length > 0 ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Constraints and controls
+            </p>
+            <ul className='m-0 list-disc space-y-1 pl-4 text-xs text-ink-2'>
+              {constraints.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        ) : null}
+
+        {assumptions.length > 0 ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Assumptions
+            </p>
+            <ul className='m-0 list-disc space-y-1 pl-4 text-xs text-ink-2'>
+              {assumptions.map((item) => (
+                <li key={`${item.assumption}-${item.basis ?? ''}`}>
+                  {item.assumption}{item.basis ? ` — ${item.basis}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {questionDecisions.length > 0 ? (
+          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5 sm:col-span-2'>
+            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
+              Open-question decisions
+            </p>
+            <div className='space-y-2'>
+              {questionDecisions.map((item) => (
+                <div className='border-b border-rule pb-2 last:border-0 last:pb-0' key={item.id}>
+                  <p className='m-0 text-xs font-medium text-ink-2'>{item.question}</p>
+                  <p className='m-0 mt-1 text-xs text-ink-4'>
+                    {formatDecision(item.answerJson, item.status)}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         ) : null}
 
@@ -227,6 +320,24 @@ function formatMoney(amount: number, currency: string | null): string {
   } catch {
     return `${amount}`
   }
+}
+
+function formatDecision(answerJson: string | null, status: string): string {
+  if (!answerJson) return status.replaceAll('_', ' ').toLowerCase()
+  try {
+    const value: unknown = JSON.parse(answerJson)
+    if (typeof value === 'string') return value
+    if (value && typeof value === 'object') {
+      return Object.values(value)
+        .filter((item): item is string | number | boolean =>
+          ['string', 'number', 'boolean'].includes(typeof item),
+        )
+        .join(' · ')
+    }
+  } catch {
+    return answerJson
+  }
+  return status.replaceAll('_', ' ').toLowerCase()
 }
 
 /** Same rendering, fed a raw snapshotJson string (for approval-history rows). */

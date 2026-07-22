@@ -50,6 +50,7 @@ public class BudgetEstimateService {
     private final BriefUnderstandingService briefUnderstandingService;
     private final BudgetService budgetService;
     private final CorporateEventPlanRepository planRepository;
+    private final ConceptBaselineService conceptBaselineService;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -116,6 +117,7 @@ public class BudgetEstimateService {
 
     @Transactional
     public BudgetEstimateView generateEstimate(UUID eventId, UUID generatedBy) {
+        conceptBaselineService.requireEditableEvent(eventId);
         CorporateEventPlan plan = requirePlan(eventId);
         UUID planId = plan.getId();
 
@@ -160,6 +162,7 @@ public class BudgetEstimateService {
      */
     @Transactional
     public BudgetEstimateView updateDraft(UUID eventId, BudgetEstimateDraft editedDraft) {
+        conceptBaselineService.requireEditableEvent(eventId);
         UUID planId = resolvePlanId(eventId);
         BudgetEstimate estimate = estimatePort.findByPlanId(planId)
             .orElseThrow(() -> new NoSuchElementException("No budget estimate found for this event."));
@@ -178,6 +181,7 @@ public class BudgetEstimateService {
 
     @Transactional
     public BudgetEstimateView approveEstimate(UUID eventId, UUID approvedBy) {
+        conceptBaselineService.requireEditableEvent(eventId);
         UUID planId = resolvePlanId(eventId);
         BudgetEstimate estimate = estimatePort.findByPlanId(planId)
             .orElseThrow(() -> new NoSuchElementException("No budget estimate found for this event."));

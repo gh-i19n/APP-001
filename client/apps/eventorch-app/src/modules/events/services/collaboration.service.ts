@@ -3,6 +3,8 @@ import type { ApiResponse } from "../types/orchestration";
 import type {
   ActivityEntryDto,
   CreateWorkItemPayload,
+  OrgPlanningIssueDto,
+  OrgWorkItemDto,
   UpdateWorkItemPayload,
   UserNotificationDto,
   WorkCommentDto,
@@ -25,6 +27,32 @@ export class CollaborationService {
       `/api/v1/events/${eventId}/collaboration/my-work`,
     );
     return unwrap(response?.data, "Unable to load assigned work.");
+  }
+
+  /** Org-wide counterpart to getMyWork — every event in the current org, not just one. */
+  async getMyWorkAcrossOrg(): Promise<readonly OrgWorkItemDto[]> {
+    const response = await this.http.get<
+      ApiResponse<readonly OrgWorkItemDto[]>
+    >(`/api/v1/organization/collaboration/my-work`);
+    return unwrap(response?.data, "Unable to load your open items.");
+  }
+
+  /** Clarification/conflict issues assigned to the current user, across every event in the org. */
+  async getMyIssuesAcrossOrg(): Promise<readonly OrgPlanningIssueDto[]> {
+    const response = await this.http.get<
+      ApiResponse<readonly OrgPlanningIssueDto[]>
+    >(`/api/v1/organization/collaboration/my-issues`);
+    return unwrap(response?.data, "Unable to load your open items.");
+  }
+
+  /** Unassigned clarification/conflict issues across the org — event-level blockers nobody's claimed. */
+  async getUnassignedIssuesAcrossOrg(): Promise<
+    readonly OrgPlanningIssueDto[]
+  > {
+    const response = await this.http.get<
+      ApiResponse<readonly OrgPlanningIssueDto[]>
+    >(`/api/v1/organization/collaboration/unassigned-issues`);
+    return unwrap(response?.data, "Unable to load items needing attention.");
   }
 
   async getComments(

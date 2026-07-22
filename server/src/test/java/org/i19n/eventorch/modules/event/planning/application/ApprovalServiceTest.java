@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ApprovalRecipient;
@@ -18,10 +19,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -65,6 +68,9 @@ class ApprovalServiceTest {
     @Mock
     private ConceptInternalReviewService conceptInternalReviewService;
 
+    @Mock
+    private StageReadinessService stageReadinessService;
+
     private ApprovalService service;
 
     private ApprovalService newService() {
@@ -79,8 +85,73 @@ class ApprovalServiceTest {
             collaborationService,
             approvalRequestEmailService,
             budgetEstimateService,
-            conceptInternalReviewService
+            conceptInternalReviewService,
+            stageReadinessService
         );
+    }
+
+    private Approval conceptDraft(UUID eventId) {
+        Approval approval = new Approval();
+        approval.setId(UUID.randomUUID());
+        approval.setEventId(eventId);
+        approval.setSubjectType(ApprovalSubjectType.EVENT_PLAN);
+        approval.setTitle("Concept approval");
+        approval.setRequestedBy(UUID.randomUUID());
+        approval.setRecipientContactId(UUID.randomUUID());
+        approval.setRecipientName("Client reviewer");
+        approval.setRecipientEmail("client@example.com");
+        return approval;
+    }
+
+    @Test
+    void conceptSendIsBlockedByCanonicalPreSubmissionReadiness() {
+        service = newService();
+        UUID eventId = UUID.randomUUID();
+        Approval draft = conceptDraft(eventId);
+        when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+        when(budgetEstimateService.hasApprovedEstimate(eventId)).thenReturn(true);
+        when(conceptInternalReviewService.isApproved(eventId)).thenReturn(true);
+        when(stageReadinessService.conceptSubmissionBlockers(eventId))
+            .thenReturn(List.of("Brief Understanding confirmed", "Big Idea approved"));
+
+        assertThatThrownBy(() -> service.send(eventId, draft.getId(), "ignored"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Brief Understanding confirmed")
+            .hasMessageContaining("Big Idea approved");
+
+        verifyNoInteractions(conceptApprovalSnapshotService);
+    }
+
+    @Test
+    void conceptSendFreezesTheAuthoritativeCurrentPackageAfterAllGatesPass() {
+        service = newService();
+        UUID eventId = UUID.randomUUID();
+        Approval draft = conceptDraft(eventId);
+        when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+        when(budgetEstimateService.hasApprovedEstimate(eventId)).thenReturn(true);
+        when(conceptInternalReviewService.isApproved(eventId)).thenReturn(true);
+        when(stageReadinessService.conceptSubmissionBlockers(eventId)).thenReturn(List.of());
+        when(conceptApprovalSnapshotService.buildSnapshotJson(eventId))
+            .thenReturn("{\"authoritative\":true}");
+        when(approvalRepository.save(draft)).thenReturn(draft);
+        when(recipientRepository.findByApprovalIdOrderByCreatedAtAsc(draft.getId()))
+            .thenReturn(List.of());
+
+        Approval sent = service.send(eventId, draft.getId(), "{\"browser\":true}");
+
+        assertThat(sent.getStatus()).isEqualTo(ApprovalStatus.SENT);
+        assertThat(sent.getSnapshotJson()).isEqualTo("{\"authoritative\":true}");
+    }
+
+    @Test
+    void approvalMutationRejectsAnApprovalFromAnotherEvent() {
+        service = newService();
+        Approval draft = conceptDraft(UUID.randomUUID());
+        when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> service.withdraw(UUID.randomUUID(), draft.getId()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("does not belong");
     }
 
     /** Stubs the single-recipient row every decision test needs to reach the notify logic. */

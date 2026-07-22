@@ -20,7 +20,7 @@ describe('AddServiceForm', () => {
         onCancel={() => {}}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Service name'), {
+    fireEvent.change(screen.getByRole('textbox', { name: /service name/i }), {
       target: { value: 'Budget tracking' },
     });
     fireEvent.click(screen.getByRole('button', { name: /add service/i }));
@@ -29,6 +29,10 @@ describe('AddServiceForm', () => {
         serviceName: 'Budget tracking',
         workstreamId: 'budget-financial-control',
         priority: 'MEDIUM',
+        category: 'OTHER',
+        timing: 'PRE_EVENT',
+        description: null,
+        ownerRole: null,
       });
     });
   });

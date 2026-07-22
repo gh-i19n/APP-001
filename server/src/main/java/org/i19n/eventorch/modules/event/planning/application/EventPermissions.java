@@ -122,15 +122,13 @@ public class EventPermissions {
             .orElse(false);
     }
 
-    /**
-     * A concept review may be decided by its assigned reviewer, or by anyone
-     * holding EDIT_PLAN (e.g. an org admin standing in).
-     */
+    /** A concept review may only be decided by its assigned, active event member. */
     public boolean canDecideConceptReview(UUID reviewId) {
         UUID userId = tenantContext.getUserId();
         if (userId == null) return false;
         return conceptInternalReviewRepository.findById(reviewId)
-            .map(review -> userId.equals(review.getReviewerId()) || can(review.getEventId(), EventPermission.EDIT_PLAN.name()))
+            .map(review -> userId.equals(review.getReviewerId())
+                && can(review.getEventId(), EventPermission.READ.name()))
             .orElse(false);
     }
 

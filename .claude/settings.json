@@ -33,7 +33,16 @@
       "Bash(xargs -n1 basename)",
       "Bash(echo \"EXIT:$?\")",
       "Bash(echo \"APP EXIT:$?\")",
-      "Bash(echo \"UI EXIT:$?\")"
+      "Bash(echo \"UI EXIT:$?\")",
+      "Bash(mkdir -p /home/i19n/.claude/plans)",
+      "Read(//home/i19n/.claude/plans/**)",
+      "Bash(cat > *)",
+      "Bash(JAVA_HOME=/opt/jdk-21.0.11+10 timeout 180 ./gradlew compileJava -q)",
+      "Bash(grep -c '\\\\.sql$')",
+      "Bash(grep -vc \"^#\\\\|^$\" .github/workflows/ci.yml)"
+    ],
+    "additionalDirectories": [
+      "/tmp"
     ]
   }
 }

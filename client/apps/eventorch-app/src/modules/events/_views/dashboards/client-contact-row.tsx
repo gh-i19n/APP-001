@@ -18,7 +18,6 @@ import {
   type ClientPortalAccess,
   type EventClientContact,
 } from "../../services/event-client-contact.service";
-import { useSession } from "@/lib/session";
 import {
   useCreateApprovalMutation,
   useSendApprovalMutation,
@@ -37,12 +36,6 @@ export function ClientContactRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
-  // useAuthStore only holds the just-logged-in-this-tab identity (never
-  // rehydrated on page load/refresh) — useSession() is the source that's
-  // reliably populated for an already-authenticated visit, which is the
-  // normal case here.
-  const { data: session } = useSession();
-  const user = session?.user;
   const update = useUpdateClientContactMutation(eventId);
   const remove = useRemoveClientContactMutation(eventId);
   const grantPortalAccess = useGrantClientPortalAccessMutation(eventId);
@@ -174,16 +167,12 @@ export function ClientContactRow({
         sending={createApproval.isPending || sendApproval.isPending}
         onOpenChange={setGovernanceOpen}
         onSubmit={(values) => {
-          if (!user?.id) {
-            return;
-          }
           createApproval.mutate(
             {
               subjectType: "CUSTOM",
               subjectId: null,
               title: values.title,
               description: values.description || null,
-              requestedBy: user.id,
               recipientContactId: contact.id,
               dueDate: values.dueDate,
             },

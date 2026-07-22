@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ConceptInternalReview;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
@@ -49,6 +50,7 @@ class EventPermissionsWorkItemTest {
     private final UUID organizationId = UUID.randomUUID();
     private final UUID eventId = UUID.randomUUID();
     private final UUID workItemId = UUID.randomUUID();
+    private final UUID reviewId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
@@ -88,6 +90,33 @@ class EventPermissionsWorkItemTest {
             .isTrue();
     }
 
+    @Test
+    void assignedCollaboratorMayDecideTheConceptReview() {
+        onTeamAs(EventRole.COLLABORATOR);
+        when(conceptInternalReviewRepository.findById(reviewId))
+            .thenReturn(Optional.of(reviewAssignedTo(userId)));
+
+        assertThat(permissions.canDecideConceptReview(reviewId)).isTrue();
+    }
+
+    @Test
+    void planEditorMayNotDecideAReviewAssignedToSomeoneElse() {
+        onTeamAs(EventRole.LEAD_PLANNER);
+        when(conceptInternalReviewRepository.findById(reviewId))
+            .thenReturn(Optional.of(reviewAssignedTo(UUID.randomUUID())));
+
+        assertThat(permissions.canDecideConceptReview(reviewId)).isFalse();
+    }
+
+    @Test
+    void assignedReviewerWithRevokedOrganizationMembershipMayNotDecide() {
+        when(membershipService.isMember(userId, organizationId)).thenReturn(false);
+        when(conceptInternalReviewRepository.findById(reviewId))
+            .thenReturn(Optional.of(reviewAssignedTo(userId)));
+
+        assertThat(permissions.canDecideConceptReview(reviewId)).isFalse();
+    }
+
     private void onTeamAs(EventRole role) {
         EventTeamMember membership = new EventTeamMember();
         membership.setEventRole(role);
@@ -99,5 +128,12 @@ class EventPermissionsWorkItemTest {
         WorkItem item = new WorkItem();
         item.setAssignedTo(assignee);
         return item;
+    }
+
+    private ConceptInternalReview reviewAssignedTo(UUID reviewerId) {
+        ConceptInternalReview review = new ConceptInternalReview();
+        review.setEventId(eventId);
+        review.setReviewerId(reviewerId);
+        return review;
     }
 }

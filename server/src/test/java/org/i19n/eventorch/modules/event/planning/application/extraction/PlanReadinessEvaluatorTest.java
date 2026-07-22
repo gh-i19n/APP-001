@@ -157,6 +157,7 @@ class PlanReadinessEvaluatorTest {
                 "OBJECTIVES_DEFINED",
                 "SCOPE_DEFINED",
                 "BUDGET_ESTIMATE_APPROVED",
+                "OPEN_QUESTIONS_RESOLVED",
                 "EVENT_PLAN_APPROVED"
             );
 
@@ -260,7 +261,7 @@ class PlanReadinessEvaluatorTest {
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
 
         assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.NOT_READY);
-        assertThat(readiness.blockerCount()).isEqualTo(1);
+        assertThat(readiness.blockerCount()).isEqualTo(2);
         assertThat(readiness.warningCount()).isZero();
         assertThat(readiness.canApprove()).isFalse();
         assertThat(check(readiness, "OPEN_BLOCKING_ISSUES_RESOLVED").complete()).isFalse();
@@ -284,10 +285,10 @@ class PlanReadinessEvaluatorTest {
 
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
 
-        assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.READY_WITH_GAPS);
-        assertThat(readiness.blockerCount()).isZero();
+        assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.NOT_READY);
+        assertThat(readiness.blockerCount()).isEqualTo(1);
         assertThat(readiness.warningCount()).isEqualTo(1);
-        assertThat(readiness.canApprove()).isTrue();
+        assertThat(readiness.canApprove()).isFalse();
         assertThat(check(readiness, "OPEN_NON_BLOCKING_ISSUES_TRACKED").complete()).isFalse();
     }
 
@@ -477,10 +478,10 @@ class PlanReadinessEvaluatorTest {
 
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
 
-        assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.READY_WITH_GAPS);
-        assertThat(readiness.blockerCount()).isZero();
+        assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.NOT_READY);
+        assertThat(readiness.blockerCount()).isEqualTo(1);
         assertThat(readiness.warningCount()).isEqualTo(1);
-        assertThat(readiness.coveragePercent()).isEqualTo(96);
+        assertThat(readiness.canApprove()).isFalse();
     }
 
     @Test

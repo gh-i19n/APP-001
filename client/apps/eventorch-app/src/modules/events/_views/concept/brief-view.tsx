@@ -13,12 +13,13 @@ import { EditEventForm } from "../catalog/edit-event-form";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { BriefEngine } from "../brief/brief-engine";
 import { BriefPageBody } from "./brief-page-body";
+import { UnderstandingContent } from "./understanding-view";
 
 /**
  * The Brief page owns source material and intake: event facts, brief
- * upload, analysis status. The Brief Understanding document lives on its
- * own Concept section; generating the planning workspace (workstreams and
- * services) is a Coordination-stage action and lives on the Services page.
+ * upload, analysis status, and the Brief Understanding document as one
+ * composite canonical section. Generating workstreams and services remains a
+ * Coordination-stage action on the Services page.
  */
 export function BriefView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -91,6 +92,7 @@ export function BriefView() {
               onUploadNewVersion={() => setBriefDialogOpen(true)}
               versions={briefVersions}
             />
+            <UnderstandingContent />
           </>
         );
       }}

@@ -3,8 +3,11 @@ package org.i19n.eventorch.modules.event.planning.application;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.junit.jupiter.api.Test;
@@ -43,6 +46,9 @@ class ConceptApprovalSnapshotServiceTest {
     @Mock
     private BudgetEstimateService budgetEstimateService;
 
+    @Mock
+    private PlanningIssuePort planningIssuePort;
+
     @InjectMocks
     private ConceptApprovalSnapshotService service;
 
@@ -76,17 +82,44 @@ class ConceptApprovalSnapshotServiceTest {
         CorporateEventNormalization.Scope scope = new CorporateEventNormalization.Scope(
             List.of("Keynote stage"), List.of("Post-event editing"), List.of("Run-of-show document")
         );
+        CorporateEventNormalization.Objectives briefObjectives =
+            new CorporateEventNormalization.Objectives(
+                "Launch the product", List.of("Build trust"),
+                List.of("500 qualified leads"), "Pipeline target accepted");
+        CorporateEventNormalization.Audience audience = new CorporateEventNormalization.Audience(
+            "250–400", "Enterprise decision makers", List.of("CIOs", "Partners"), List.of(),
+            250, 1000, 1250, "English", "West African enterprise leaders");
+        CorporateEventNormalization.VenueAndSpaces venue =
+            new CorporateEventNormalization.VenueAndSpaces(
+                "Grand Convention Hall", null, "Lagos", "Nigeria",
+                List.of("Accessible main stage"), "400", true, "Step-free access required");
+        CorporateEventNormalization.ComplianceAndGovernance governance =
+            new CorporateEventNormalization.ComplianceAndGovernance(
+                true, true, true, true, false, true, "Client security review required");
         CorporateEventNormalization briefContent = new CorporateEventNormalization(
-            null, null, null, List.of(), null, null, scope, null,
-            null, null, null, null, null, null, null, null, null, null,
-            List.of(), List.of(), List.of(), null
+            null, briefObjectives, audience, List.of(), venue, null, scope, null,
+            null, null, null, null, null, null, null, null, null, governance,
+            List.of(new CorporateEventNormalization.AssumptionItem(
+                "Venue capacity remains available", "Client shortlist", true)),
+            List.of(), List.of(), null
         );
+
+        PlanningIssue resolvedQuestion = new PlanningIssue();
+        resolvedQuestion.setId(UUID.randomUUID());
+        resolvedQuestion.setEventId(eventId);
+        resolvedQuestion.setQuestion("Who approves the final keynote?");
+        resolvedQuestion.setResolutionItemType(ResolutionItemType.CLIENT_DECISION);
+        resolvedQuestion.setStatus(PlanningIssue.PlanningIssueStatus.RESOLVED);
+        resolvedQuestion.setAnswerJson("{\"name\":\"Ada\"}");
+        resolvedQuestion.setResolvedBy("planner@example.com");
 
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
         when(planRepository.findFirstByEventIdOrderByCreatedAtDesc(eventId)).thenReturn(Optional.of(plan));
         when(bigIdeaGenerationService.getBigIdea(planId)).thenReturn(bigIdea);
         when(planObjectiveService.getObjectives(planId)).thenReturn(List.of(objective));
         when(briefUnderstandingService.currentDraftNormalization(planId)).thenReturn(Optional.of(briefContent));
+        when(planningIssuePort.findByEventIdOrderByCreatedAtDesc(eventId))
+            .thenReturn(List.of(resolvedQuestion));
 
         ConceptApprovalSnapshotService.ConceptApprovalSnapshot snapshot = service.buildSnapshot(eventId);
 
@@ -100,6 +133,18 @@ class ConceptApprovalSnapshotServiceTest {
         assertThat(snapshot.objectives().get(0).target()).isEqualTo("500 leads");
         assertThat(snapshot.scopeInclusions()).containsExactly("Keynote stage");
         assertThat(snapshot.scopeExclusions()).containsExactly("Post-event editing");
+        assertThat(snapshot.audience().profile()).isEqualTo("Enterprise decision makers");
+        assertThat(snapshot.audience().totalReach()).isEqualTo(1250);
+        assertThat(snapshot.successMeasures().kpis()).containsExactly("500 qualified leads");
+        assertThat(snapshot.constraints())
+            .contains("Accessible main stage", "Step-free access required",
+                "Data-protection compliance required", "Client security review required");
+        assertThat(snapshot.assumptions()).singleElement()
+            .extracting(ConceptApprovalSnapshotService.ConceptApprovalSnapshot.AssumptionSummary::assumption)
+            .isEqualTo("Venue capacity remains available");
+        assertThat(snapshot.openQuestionDecisions()).singleElement()
+            .extracting(ConceptApprovalSnapshotService.ConceptApprovalSnapshot.QuestionDecisionSummary::answerJson)
+            .isEqualTo("{\"name\":\"Ada\"}");
     }
 
     @Test

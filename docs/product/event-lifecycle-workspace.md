@@ -124,7 +124,6 @@ EVENT LIFECYCLE
    ├── Master Plan                workstream, timeline, and dependency views
    ├── Services                   workstreams + the single service surface
    ├── Vendors                    sourcing, RFPs, quotes, selection
-   ├── Budget                     planned budget (home of budget records)
    └── Readiness                  the Coordination gate
 3. Control
    ├── Control Centre             exceptions only: overdue, blocked, variance
@@ -140,7 +139,7 @@ EVENT LIFECYCLE
        later: Financial Reconciliation · Feedback · Performance · Lessons
 
 SHARED
-Documents · People · Activity
+Budget · Documents · People · Activity
 
 Event Settings
 ```
@@ -152,10 +151,11 @@ Event Settings
 | Overview | `/events/:eventId/overview` | Current stage, attention items, gate readiness, budget exposure, recent activity |
 | My Work | `/events/:eventId/my-work` | Work assigned to the signed-in user, across all stages |
 | Concept | `/events/:eventId/concept/:section` | `brief`, `big-idea`, `open-questions`, `approval` |
-| Coordination | `/events/:eventId/coordination/:section` | `master-plan`, `services`, `vendors`, `budget`, `readiness` |
+| Coordination | `/events/:eventId/coordination/:section` | `master-plan`, `services`, `vendors`, `readiness` |
 | Control | `/events/:eventId/control/:section` | `centre`, `risks`, `approvals` |
 | Culmination | `/events/:eventId/culmination/:section` | `run-of-show` |
 | Closeout | `/events/:eventId/closeout/:section` | `checklist` |
+| Budget | `/events/:eventId/budget` | One financial record projected across all five stages |
 | Documents | `/events/:eventId/documents` | Event and context-linked files |
 | People | `/events/:eventId/people` | Planning team, client contacts, vendor contacts, roles, access |
 | Activity | `/events/:eventId/activity` | Chronological event history |
@@ -182,7 +182,7 @@ context, not additions to the event navigation.
 | Brief, Brief Understanding, Big Idea, Open Questions | Concept | Referenced read-only from any stage |
 | Workstreams, Services, Tasks, Dependencies | Coordination | Delivery status in Culmination |
 | Vendors | Coordination | Contract/SLA exceptions in Control · check-in in Culmination · sign-off and payment in Closeout |
-| Budget | Coordination | Preliminary figure in Concept · variance in Control · event-day spend in Culmination · reconciliation in Closeout |
+| Budget | Shared financial spine | Concept estimate · Coordination plan · Control variance · Culmination spend · Closeout reconciliation |
 | Risks, Approvals, Change Requests | Control | Risk and approval chips inside Concept and Coordination views |
 | Run of Show, Incidents, Live Tasks | Culmination | Drafted during Coordination; executed live |
 | Reconciliation, Feedback, Lessons | Closeout | — |
@@ -197,6 +197,9 @@ context, not additions to the event navigation.
    constraints, and success metrics as internal sections.
 3. Every domain has one home stage. Other stages surface projections inside
    existing views, never as new navigation items.
+   Budget is the deliberate shared-domain exception: money is one continuous
+   event record whose meaning changes by lifecycle stage, so it has one shared
+   route and stage-specific projections rather than a Coordination-owned copy.
 4. One service surface: the service workspace. Stage service lists are views
    over the same records with stage-appropriate columns.
 5. Specialist tools never receive navigation of their own. They render inside

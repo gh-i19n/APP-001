@@ -38,6 +38,14 @@ public class BigIdeaExportService {
         return renderer.render(model);
     }
 
+    /** Renders the immutable Big Idea captured when a review was sent. */
+    public byte[] exportSnapshot(UUID planId, String snapshotJson, String format) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        BigIdeaDocumentModel model = buildModel(plan, deserializeBigIdea(snapshotJson));
+        return resolveRenderer(format).render(model);
+    }
+
     public String getFilename(UUID planId, String format) {
         CorporateEventPlan plan = planRepository.findById(planId).orElse(null);
         String baseName = plan != null && plan.getEventName() != null

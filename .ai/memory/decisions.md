@@ -59,6 +59,12 @@ Format:
     `depricated/docs/product/event-operating-workspace.md`.
   - Promotion is not a stage: marketing/comms build-up is a Coordination
     workstream; event-day guest operations live in Culmination.
+  - Amendment (2026-07-22): Budget is a shared financial spine at
+    `/events/:eventId/budget`, not a Coordination navigation child. Concept
+    projects the accepted estimate, Coordination develops the plan, Control
+    governs variance, Culmination records live spend, and Closeout reconciles
+    the same records. This supersedes the original Coordination-owned Budget
+    row without changing the 5C lifecycle.
 - **Consequences**:
   - Pros: navigation mirrors the planner's mental model and doubles as the
     progress framework; every view gets one unambiguous home; Culmination and

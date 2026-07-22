@@ -64,4 +64,15 @@ public interface PlanningIssuePort {
         PlanningIssue.PlanningIssueStatus status,
         LocalDate date
     );
+
+    /**
+     * Every unresolved clarification/conflict issue across the organization
+     * — PlanningIssue has no organizationId column, only eventId, so this
+     * joins through Event to scope it. Backs the portfolio-level "needs
+     * attention" (unassigned) and "open items" (assigned to me) views.
+     */
+    List<PlanningIssue> findOpenIssuesForOrganization(
+        UUID organizationId,
+        Collection<PlanningIssue.PlanningIssueStatus> statuses
+    );
 }

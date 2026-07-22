@@ -30,6 +30,7 @@ public class ConceptInternalReviewService {
     private final EventTeamMemberRepository teamMemberRepository;
     private final EventRepository eventRepository;
     private final EventCollaborationService collaborationService;
+    private final ConceptApprovalSnapshotService snapshotService;
 
     @Transactional
     public ConceptInternalReview request(UUID eventId, UUID requestedBy, UUID reviewerId) {
@@ -51,6 +52,9 @@ public class ConceptInternalReviewService {
         review.setEventId(eventId);
         review.setRequestedBy(requestedBy);
         review.setReviewerId(reviewerId);
+        String snapshotJson = snapshotService.buildSnapshotJson(eventId);
+        review.setSnapshotJson(snapshotJson);
+        review.setSnapshotHash(snapshotService.fingerprint(snapshotJson));
         ConceptInternalReview saved = reviewRepository.save(review);
 
         collaborationService.notifyUser(
@@ -62,14 +66,29 @@ public class ConceptInternalReviewService {
     }
 
     @Transactional
-    public ConceptInternalReview decide(UUID reviewId, UUID deciderId, String decision, String comment) {
+    public ConceptInternalReview decide(
+        UUID eventId,
+        UUID reviewId,
+        UUID deciderId,
+        String decision,
+        String comment
+    ) {
         ConceptInternalReview review = reviewRepository.findById(reviewId)
             .orElseThrow(() -> new IllegalArgumentException("Review not found: " + reviewId));
+        if (!eventId.equals(review.getEventId())) {
+            throw new IllegalArgumentException("Concept review does not belong to this event.");
+        }
         if (!review.isPending()) {
             throw new IllegalStateException("This review has already been decided.");
         }
         if (!review.getReviewerId().equals(deciderId)) {
             throw new IllegalArgumentException("Only the assigned reviewer can decide this review.");
+        }
+        if (!isCurrent(review)) {
+            review.setStatus(ConceptReviewStatus.SUPERSEDED);
+            review.setComment("The Concept changed after this review was requested; request a fresh review.");
+            review.setDecidedAt(Instant.now());
+            return reviewRepository.save(review);
         }
         ConceptReviewStatus status = switch (decision) {
             case "APPROVED" -> ConceptReviewStatus.APPROVED;
@@ -101,7 +120,16 @@ public class ConceptInternalReviewService {
     @Transactional(readOnly = true)
     public boolean isApproved(UUID eventId) {
         ConceptInternalReview latest = latestForEvent(eventId);
-        return latest != null && latest.getStatus() == ConceptReviewStatus.APPROVED;
+        return latest != null
+            && latest.getStatus() == ConceptReviewStatus.APPROVED
+            && isCurrent(latest);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isCurrent(ConceptInternalReview review) {
+        return review != null
+            && review.getSnapshotHash() != null
+            && review.getSnapshotHash().equals(snapshotService.fingerprint(review.getEventId()));
     }
 
     /**

@@ -1,5 +1,30 @@
 # Current Loop Status
 
+**Current Loop**: Concept lifecycle commercial closure
+**Feature**: Submission readiness, immutable baseline, reopen semantics, security, versioned review, IA/docs
+**Status**: Complete
+**Started**: 2026-07-22
+
+- [x] Canonical pre-submission readiness at backend and client-approval UI
+- [x] Complete immutable Concept snapshot rendered in planner/client views
+- [x] Baseline edit guards + current-lock downstream generation gate
+- [x] Reopen COMPLETE Concept to IN_PROGRESS without deleting downstream work
+- [x] Approval/review path scoping, server-owned actor identity, stage permissions
+- [x] Snapshot-bound internal review and legacy Big Idea review
+- [x] Role-aware assigned-reviewer membership coverage
+- [x] Canonical four-section Concept IA; Understanding merged into Brief
+- [x] Shared Budget canonical documentation/ADR amendment
+- [x] Full verification: backend 288/288, frontend 77/77, both typechecks,
+      zero-warning app lint, optimized production build, git diff check
+
+**Verification Notes:**
+- Chrome DevTools visual verification remains unavailable because the
+  connector is not installed in this environment.
+- Existing unrelated working-tree changes (portfolio collaboration/catalog
+  work, documentation import, local Claude settings) were preserved.
+
+---
+
 **Current Loop**: 5C lifecycle restructure — Wave 4 (Control v1)
 **Feature**: Exceptions engine, Control Centre, generalized approvals surface, Overview attention block
 **Status**: Complete

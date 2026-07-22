@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.planning.EventFieldAutoResolveService;
+import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
@@ -23,9 +24,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -116,5 +120,28 @@ class EventServiceMembershipTest {
         assertThat(result.content()).isEmpty();
         // A member with no events must never trigger an unrestricted query.
         verify(eventRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void clientApprovedEventBaselineCannotBeEditedUntilConceptIsReopened() {
+        EventService service = newService();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(orgId);
+        event.setConceptLockedAt(Instant.now());
+        when(tenantContext.getOrganizationId()).thenReturn(orgId);
+        when(eventRepository.findByIdAndOrganizationId(eventId, orgId))
+            .thenReturn(Optional.of(event));
+
+        UpdateEventCommand command = new UpdateEventCommand(
+            "Changed after approval", null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.updateEvent(eventId, command))
+            .isInstanceOf(RuntimeException.class)
+            .hasMessageContaining("client-approved and locked");
+        verify(eventRepository, never()).save(any());
     }
 }

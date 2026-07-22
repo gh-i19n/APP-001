@@ -12,6 +12,7 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandin
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
+import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,7 @@ public class BriefUnderstandingService {
     private final BriefUnderstandingAnswerMergeService answerMergeService;
     private final AudienceDerivationCalculator audienceDerivationCalculator;
     private final ApplicationEventPublisher events;
+    private final ConceptBaselineService conceptBaselineService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -49,6 +51,7 @@ public class BriefUnderstandingService {
             UUID sourceDocumentId,
             CorporateEventNormalization normalization,
             UUID userId) {
+        conceptBaselineService.requireEditableEvent(eventId);
         BriefUnderstanding understanding = understandingRepository.findByPlanId(planId)
                 .orElseGet(BriefUnderstanding::new);
 
@@ -85,6 +88,7 @@ public class BriefUnderstandingService {
     public BriefUnderstandingResponse appendConflictContradictions(
             UUID planId,
             List<PlanningIssue> issues) {
+        conceptBaselineService.requireEditablePlan(planId);
         List<PlanningIssue> conflicts = issues == null
                 ? List.of()
                 : issues.stream()
@@ -143,6 +147,7 @@ public class BriefUnderstandingService {
 
     @Transactional
     public BriefUnderstandingResponse applyResolvedClarifications(UUID eventId) {
+        conceptBaselineService.requireEditableEvent(eventId);
         BriefUnderstanding understanding = understandingRepository.findByEventId(eventId)
                 .orElse(null);
         if (understanding == null) {
@@ -160,6 +165,7 @@ public class BriefUnderstandingService {
 
     @Transactional
     public BriefUnderstandingResponse confirm(UUID planId, UUID userId) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
         if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
             return response(understanding);
@@ -195,6 +201,7 @@ public class BriefUnderstandingService {
 
     @Transactional
     public BriefUnderstandingResponse markUnderReview(UUID planId) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
         understanding.setStatus(BriefUnderstandingStatus.UNDER_REVIEW);
         return response(understandingRepository.saveUnderstanding(understanding));
@@ -202,6 +209,7 @@ public class BriefUnderstandingService {
 
     @Transactional
     public BriefUnderstandingResponse markChangesRequested(UUID planId) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
         understanding.setStatus(BriefUnderstandingStatus.CHANGES_REQUESTED);
         return response(understandingRepository.saveUnderstanding(understanding));
@@ -212,6 +220,7 @@ public class BriefUnderstandingService {
             UUID planId,
             String snapshotJson,
             UUID userId) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
         if (!understanding.getDraftJson().equals(snapshotJson)) {
             throw new IllegalStateException(
@@ -225,6 +234,7 @@ public class BriefUnderstandingService {
             UUID planId,
             String sectionKey,
             Map<String, JsonNode> fields) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
 
         ObjectNode root;
@@ -280,6 +290,7 @@ public class BriefUnderstandingService {
     public BriefUnderstandingResponse reconcileAudienceDerivedFields(
             UUID planId,
             Set<String> editedFields) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
 
         ObjectNode root;
@@ -349,6 +360,7 @@ public class BriefUnderstandingService {
     public BriefUnderstandingResponse dismissContradiction(
             UUID planId,
             CorporateEventNormalization.ContradictionItem target) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
 
         if (target.field2() != null && target.field2().startsWith(BRIEF_DRIFT_PREFIX)) {
@@ -406,6 +418,7 @@ public class BriefUnderstandingService {
     public BriefUnderstandingResponse acknowledgeAssumption(
             UUID planId,
             CorporateEventNormalization.AssumptionItem target) {
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
 
         ObjectNode root;
@@ -583,6 +596,7 @@ public class BriefUnderstandingService {
         if (!UNDERSTANDING_CHAPTERS.contains(chapterId)) {
             throw new IllegalArgumentException("Unknown understanding chapter: " + chapterId);
         }
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
         Set<String> confirmed = readConfirmedChapters(understanding);
         confirmed.add(chapterId);
@@ -607,6 +621,7 @@ public class BriefUnderstandingService {
         if (!UNDERSTANDING_CHAPTERS.contains(chapterId)) {
             throw new IllegalArgumentException("Unknown understanding chapter: " + chapterId);
         }
+        conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
         Set<String> confirmed = readConfirmedChapters(understanding);
         if (confirmed.remove(chapterId)) {

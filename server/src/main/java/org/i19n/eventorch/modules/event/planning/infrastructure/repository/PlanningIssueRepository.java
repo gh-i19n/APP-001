@@ -4,6 +4,8 @@ import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssueP
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -50,4 +52,15 @@ public interface PlanningIssueRepository
 
     List<PlanningIssue> findByAssignedToIsNotNullAndStatusAndDueDateBefore(
         PlanningIssue.PlanningIssueStatus status, LocalDate date);
+
+    @Override
+    @Query("""
+        select i from PlanningIssue i
+        where i.eventId in (select e.id from Event e where e.organizationId = :organizationId)
+        and i.status in :statuses
+        order by i.dueDate asc nulls last, i.createdAt desc""")
+    List<PlanningIssue> findOpenIssuesForOrganization(
+        @Param("organizationId") UUID organizationId,
+        @Param("statuses") Collection<PlanningIssue.PlanningIssueStatus> statuses
+    );
 }

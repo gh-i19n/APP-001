@@ -55,7 +55,6 @@ export interface CreateApprovalPayload {
   readonly subjectId?: string | null;
   readonly title: string;
   readonly description?: string | null;
-  readonly requestedBy: string;
   readonly recipientContactId?: string | null;
   readonly dueDate?: string | null;
 }
@@ -89,6 +88,8 @@ export interface ConceptInternalReviewResponse {
   readonly reviewerId: string;
   readonly status: ConceptReviewStatus;
   readonly comment: string | null;
+  readonly current: boolean;
+  readonly snapshotJson: string | null;
   readonly decidedAt: string | null;
   readonly createdAt: string;
 }
@@ -143,9 +144,52 @@ export interface ConceptApprovalSnapshot {
   readonly bigIdeaTagline: string | null;
   readonly bigIdeaKeyMessage: string | null;
   readonly businessObjective: string | null;
+  readonly bigIdea?: {
+    readonly businessContext?: string | null;
+    readonly strategicPriority?: string | null;
+    readonly primaryAudience?: string | null;
+    readonly strategicTension?: string | null;
+    readonly audienceInsight?: string | null;
+    readonly singleMindedProposition?: string | null;
+    readonly rationale?: string | null;
+    readonly organizationalRelevance?: string | null;
+    readonly distinctiveness?: string | null;
+    readonly experiencePrinciples?: readonly {
+      readonly title: string;
+      readonly description: string | null;
+      readonly planningImplication: string | null;
+    }[];
+  } | null;
   readonly objectives: readonly ConceptApprovalObjective[];
+  readonly audience?: {
+    readonly profile: string | null;
+    readonly segments: readonly string[];
+    readonly demographics: string | null;
+    readonly language: string | null;
+    readonly onsiteCount: number | null;
+    readonly onlineCount: number | null;
+    readonly totalReach: number | null;
+  } | null;
+  readonly successMeasures?: {
+    readonly kpis: readonly string[];
+    readonly successCriteria: string | null;
+  } | null;
   readonly scopeInclusions: readonly string[];
   readonly scopeExclusions: readonly string[];
   readonly scopeDeliverables: readonly string[];
+  readonly constraints?: readonly string[];
+  readonly assumptions?: readonly {
+    readonly assumption: string;
+    readonly basis: string | null;
+    readonly needsReview: boolean;
+  }[];
+  readonly openQuestionDecisions?: readonly {
+    readonly id: string;
+    readonly question: string;
+    readonly status: string;
+    readonly answerJson: string | null;
+    readonly resolvedBy: string | null;
+    readonly resolvedAt: string | null;
+  }[];
   readonly budgetEstimate: ConceptApprovalBudgetEstimate | null;
 }

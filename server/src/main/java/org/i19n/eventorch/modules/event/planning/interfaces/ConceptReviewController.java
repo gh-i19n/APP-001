@@ -26,7 +26,8 @@ public class ConceptReviewController {
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
     public ResponseEntity<ApiResponse<ConceptInternalReviewResponse>> latest(@PathVariable String eventId) {
         ConceptInternalReview review = reviewService.latestForEvent(eventIdResolver.resolve(eventId));
-        return ResponseEntity.ok(ApiResponse.success(review == null ? null : ConceptInternalReviewResponse.from(review)));
+        return ResponseEntity.ok(ApiResponse.success(review == null ? null
+            : ConceptInternalReviewResponse.from(review, reviewService.isCurrent(review))));
     }
 
     @PostMapping
@@ -37,7 +38,8 @@ public class ConceptReviewController {
     ) {
         ConceptInternalReview review = reviewService.request(
             eventIdResolver.resolve(eventId), tenantContext.getUserId(), request.reviewerId());
-        return ResponseEntity.ok(ApiResponse.success(ConceptInternalReviewResponse.from(review)));
+        return ResponseEntity.ok(ApiResponse.success(
+            ConceptInternalReviewResponse.from(review, reviewService.isCurrent(review))));
     }
 
     @PostMapping("/{reviewId}/decide")
@@ -47,9 +49,11 @@ public class ConceptReviewController {
         @PathVariable UUID reviewId,
         @RequestBody DecideReviewRequest request
     ) {
+        UUID resolvedEventId = eventIdResolver.resolve(eventId);
         ConceptInternalReview review = reviewService.decide(
-            reviewId, tenantContext.getUserId(), request.decision(), request.comment());
-        return ResponseEntity.ok(ApiResponse.success(ConceptInternalReviewResponse.from(review)));
+            resolvedEventId, reviewId, tenantContext.getUserId(), request.decision(), request.comment());
+        return ResponseEntity.ok(ApiResponse.success(
+            ConceptInternalReviewResponse.from(review, reviewService.isCurrent(review))));
     }
 
     public record RequestReviewRequest(UUID reviewerId) {}

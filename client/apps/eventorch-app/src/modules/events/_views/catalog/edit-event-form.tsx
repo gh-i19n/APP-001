@@ -265,11 +265,11 @@ export function EditEventForm({
       });
 
       // Build the non-impact payload (saved separately on accept)
-      const {
-        attendeeCount: _ac,
-        planningBudget: _pb,
-        ...nonImpact
-      } = fullPayload;
+      const nonImpact = {
+        ...fullPayload,
+        attendeeCount: undefined,
+        planningBudget: undefined,
+      };
 
       const labels: string[] = [];
       if (changedImpactFields.attendeeCount !== undefined)

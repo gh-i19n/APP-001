@@ -40,6 +40,12 @@ public class ConceptInternalReview extends BaseEntity {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    @Column(name = "snapshot_json", columnDefinition = "TEXT")
+    private String snapshotJson;
+
+    @Column(name = "snapshot_hash", length = 64)
+    private String snapshotHash;
+
     public boolean isPending() {
         return status == ConceptReviewStatus.PENDING;
     }
