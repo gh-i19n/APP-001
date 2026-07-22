@@ -33,8 +33,8 @@ depricated/               Quarantined, superseded code — not a source of truth
 
 **Backend**
 ```bash
+docker compose up -d postgres # Postgres on localhost:5433 (see compose.yaml)
 cd server
-docker compose up -d          # Postgres on localhost:5433 (see compose.yaml)
 ./gradlew bootRun             # Spring Boot on its configured port
 ```
 
@@ -46,6 +46,16 @@ pnpm dev                      # Turbo dev across apps/eventorch-app and packages
 ```
 
 Requires Node ≥20 and pnpm 10.4.1 (pinned via `packageManager` in `client/package.json`).
+
+## Running the full stack in Docker
+
+`./gradlew bootRun` and `pnpm dev` above remain the fastest way to develop day-to-day (hot reload, debugger attachment). `compose.yaml` at the repo root also builds and runs the backend and frontend as containers, alongside Postgres, from `server/Dockerfile` and `client/apps/eventorch-app/Dockerfile` — useful for confirming the containerized, production-shaped build actually works before pushing:
+
+```bash
+docker compose up --build      # backend on :8080, frontend on :3003, Postgres on :5433
+```
+
+See the comments in `compose.yaml` and each `Dockerfile` for how the build is structured and why.
 
 ## Documentation
 
