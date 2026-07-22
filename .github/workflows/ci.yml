@@ -30,6 +30,17 @@ jobs:
     defaults:
       run:
         working-directory: client
+    env:
+      # Build-time NEXT_PUBLIC_* values Next.js inlines into the client
+      # bundle during `next build` — required by turbo.json's globalEnv,
+      # not present in CI otherwise since .env is gitignored. Placeholder
+      # localhost values only; nothing here is a secret.
+      BACKEND_API_URL: http://localhost:8080
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+      NEXT_PUBLIC_WS_URL: ws://localhost:8080/ws
+      NEXT_PUBLIC_PORTAL_URL: http://localhost:3004
+      NEXT_PUBLIC_VENDOR_URL: http://localhost:3005
+      SESSION_SECRET: ci-build-placeholder-secret
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
