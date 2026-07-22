@@ -2,4 +2,4 @@
 -- Nullable: not every plan will have one, and it can be regenerated.
 
 ALTER TABLE eventorch.corporate_event_plans
-ADD COLUMN big_idea_json TEXT;
+    ADD COLUMN big_idea_json TEXT;
