@@ -5,29 +5,62 @@ import Link from "next/link";
 import { DeleteEventDialog } from "../../components/delete-event-dialog";
 import { getEventLifecyclePath } from "../../lib/event-routing";
 import {
+  deriveCurrentStage,
+  resolveStageStates,
+  type EventStageSlug,
+} from "../../lib/event-navigation";
+import {
   eventTypeOptions,
   type EventApiListItem,
 } from "../../types/orchestration";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
 
-const statusPill: Record<string, string> = {
-  PLANNING: "bg-info-tint border-transparent text-info",
+export type LifecycleStatus =
+  | "CONCEPT"
+  | "COORDINATION"
+  | "CONTROL"
+  | "CULMINATION"
+  | "CLOSEOUT"
+  | "CANCELLED";
+
+export const statusPill: Record<LifecycleStatus, string> = {
+  CONCEPT: "bg-info-tint border-transparent text-info",
   COORDINATION: "bg-warn-tint border-transparent text-warn",
-  EXECUTION: "bg-risk-tint border-transparent text-risk",
-  COMPLETED: "bg-ok-tint border-transparent text-ok",
+  CONTROL: "bg-risk-tint border-transparent text-risk",
+  CULMINATION: "bg-accent-tint border-transparent text-accent",
+  CLOSEOUT: "bg-ok-tint border-transparent text-ok",
   CANCELLED: "bg-paper-2 border-rule text-ink-4",
 };
 
-function getEventStatusLabel(status?: string | null) {
+export function getEventLifecycleStatus(
+  item: EventApiListItem,
+): LifecycleStatus {
+  if (item.status === "CANCELLED") return "CANCELLED";
+  const stage = deriveCurrentStage(
+    resolveStageStates(item.stageStates, item.status),
+  );
+  const map: Record<EventStageSlug, LifecycleStatus> = {
+    concept: "CONCEPT",
+    coordination: "COORDINATION",
+    control: "CONTROL",
+    culmination: "CULMINATION",
+    closeout: "CLOSEOUT",
+  };
+  return map[stage];
+}
+
+export function getEventStatusLabel(status?: string | null) {
   switch (status) {
-    case "PLANNING":
-      return "Planning";
+    case "CONCEPT":
+      return "Concept";
     case "COORDINATION":
       return "Coordination";
-    case "EXECUTION":
-      return "Execution";
-    case "COMPLETED":
-      return "Completed";
+    case "CONTROL":
+      return "Control";
+    case "CULMINATION":
+      return "Culmination";
+    case "CLOSEOUT":
+      return "Closeout";
     case "CANCELLED":
       return "Cancelled";
     default:
@@ -75,16 +108,18 @@ export const eventListColumns: ColumnDef<EventApiListItem>[] = [
   {
     accessorKey: "status",
     header: "Status",
-    cell: ({ row }) => (
-      <span
-        className={`inline-flex h-6 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap ${
-          statusPill[row.original.status ?? "CANCELLED"] ??
-          "bg-paper-2 border-rule text-ink-4"
-        }`}
-      >
-        {getEventStatusLabel(row.original.status)}
-      </span>
-    ),
+    cell: ({ row }) => {
+      const status = getEventLifecycleStatus(row.original);
+      return (
+        <span
+          className={`inline-flex h-6 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap ${
+            statusPill[status]
+          }`}
+        >
+          {getEventStatusLabel(status)}
+        </span>
+      );
+    },
   },
   {
     id: "dates",

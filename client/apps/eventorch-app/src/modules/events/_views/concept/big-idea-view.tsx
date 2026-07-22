@@ -13,6 +13,7 @@ export function BigIdeaView() {
     typeof params.eventId === 'string' ? params.eventId : undefined
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
   const planId = snapshotQuery.data?.overview.planId
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
 
   return (
     <DesignShell active='concept'>
@@ -39,7 +40,11 @@ export function BigIdeaView() {
                 className='mt-7 rounded-lg border border-rule bg-card p-5'
                 id='objectives'
               >
-                <ObjectivesEditor planId={planId} eventId={eventId} />
+                <ObjectivesEditor
+                  planId={planId}
+                  eventId={eventId}
+                  readOnly={conceptLocked}
+                />
               </div>
             </>
           ) : null}

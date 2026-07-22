@@ -190,7 +190,8 @@ public class BigIdeaReviewService {
         }
         if (reviewToken.getSnapshotJson() != null) {
             BigIdea current = bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
-            if (!reviewToken.getSnapshotJson().equals(serializeBigIdea(current))) {
+            BigIdea frozen = deserializeBigIdea(reviewToken.getSnapshotJson());
+            if (!sameReviewedBigIdea(frozen, current)) {
                 throw new IllegalStateException(
                     "The Big Idea changed after this review was sent. Send a fresh review request.");
             }
@@ -335,6 +336,43 @@ public class BigIdeaReviewService {
         } catch (Exception exception) {
             throw new IllegalStateException("The frozen Big Idea review package is invalid.", exception);
         }
+    }
+
+    private boolean sameReviewedBigIdea(BigIdea frozen, BigIdea current) {
+        if (frozen == null || current == null) {
+            return frozen == current;
+        }
+        return reviewedPackage(frozen).equals(reviewedPackage(current));
+    }
+
+    private BigIdea reviewedPackage(BigIdea bigIdea) {
+        return new BigIdea(
+            null,
+            bigIdea.version(),
+            bigIdea.generatedAt(),
+            bigIdea.lockedSections(),
+            bigIdea.businessObjective(),
+            bigIdea.businessContext(),
+            bigIdea.strategicPriority(),
+            bigIdea.primaryAudience(),
+            bigIdea.currentAudienceState(),
+            bigIdea.desiredAudienceState(),
+            bigIdea.strategicTension(),
+            bigIdea.audienceInsight(),
+            bigIdea.singleMindedProposition(),
+            bigIdea.bigIdea(),
+            bigIdea.theme(),
+            bigIdea.tagline(),
+            bigIdea.keyMessage(),
+            bigIdea.rationale(),
+            bigIdea.organizationalRelevance(),
+            bigIdea.distinctiveness(),
+            bigIdea.audienceTransformation(),
+            bigIdea.experiencePrinciples(),
+            bigIdea.applicationGuide(),
+            bigIdea.visualDirection(),
+            bigIdea.aiMetadata()
+        );
     }
 
     private void resolveEventNameForOrganization(CorporateEventPlan plan, UUID organizationId) {

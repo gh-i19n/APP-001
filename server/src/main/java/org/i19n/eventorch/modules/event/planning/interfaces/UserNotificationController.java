@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.infrastructure.realtime.SseEmitterRegistry;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UserNotificationResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +27,12 @@ public class UserNotificationController {
 
     private final EventCollaborationService collaborationService;
     private final TenantContext tenantContext;
+    private final SseEmitterRegistry emitterRegistry;
+
+    @GetMapping("/stream")
+    public SseEmitter stream() {
+        return emitterRegistry.registerUser(tenantContext.getUserId());
+    }
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<UserNotificationResponse>>> list() {

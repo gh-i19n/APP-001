@@ -149,6 +149,26 @@ class BigIdeaReviewServiceTest {
             .hasMessageContaining("changed after this review was sent");
     }
 
+    @Test
+    void aDecisionIsAcceptedWhenOnlyTheWorkflowStatusChangedAfterSend() throws Exception {
+        BigIdeaReviewService service = newService();
+        UUID planId = UUID.randomUUID();
+        BigIdeaReviewToken token = reviewToken(planId, "tok-under-review");
+        token.setSnapshotJson(JsonMapper.builder().build()
+            .writeValueAsString(bigIdea("GENERATED", "Frozen theme")));
+        when(tokenRepository.findByToken("tok-under-review")).thenReturn(Optional.of(token));
+        when(bigIdeaGenerationService.getBigIdea(planId))
+            .thenReturn(bigIdea("UNDER_REVIEW", "Frozen theme"));
+        when(planRepository.findById(planId)).thenReturn(Optional.empty());
+        when(tokenRepository.findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+            planId, token.getBatchId(), "BIG_IDEA"))
+            .thenReturn(List.of(token));
+
+        service.submitDecision("tok-under-review", "APPROVED", null);
+
+        assertThat(token.getStatus()).isEqualTo("APPROVED");
+    }
+
     private BigIdeaReviewToken reviewToken(UUID planId, String tokenValue) {
         BigIdeaReviewToken token = new BigIdeaReviewToken();
         token.setId(UUID.randomUUID());
@@ -175,8 +195,12 @@ class BigIdeaReviewServiceTest {
     }
 
     private BigIdea bigIdea(String theme) {
+        return bigIdea(null, theme);
+    }
+
+    private BigIdea bigIdea(String status, String theme) {
         return new BigIdea(
-            null, null, null, List.of(),
+            status, null, null, List.of(),
             null, null, null,
             null, null, null,
             null, null, null, null,

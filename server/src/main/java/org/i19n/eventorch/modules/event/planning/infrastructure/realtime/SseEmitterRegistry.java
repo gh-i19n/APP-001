@@ -13,11 +13,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory registry of live SSE connections, keyed by event. Single-node
- * only: a horizontally-scaled deployment would put a pub/sub hop (e.g. Redis)
- * in front of this — hence the application publishes a tech-agnostic
- * {@link RealtimeSignal} and only this infrastructure component knows about
- * SseEmitter.
+ * In-memory registry of live SSE connections, keyed by event and by user.
+ * Single-node only: a horizontally-scaled deployment would put a pub/sub hop
+ * (e.g. Redis) in front of this — hence the application publishes a
+ * tech-agnostic {@link RealtimeSignal} and only this infrastructure component
+ * knows about SseEmitter.
  */
 @Component
 @Slf4j
@@ -28,6 +28,7 @@ public class SseEmitterRegistry {
     private record Subscriber(UUID userId, SseEmitter emitter) {}
 
     private final Map<UUID, Set<Subscriber>> byEvent = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<SseEmitter>> byUser = new ConcurrentHashMap<>();
 
     public SseEmitter register(UUID eventId, UUID userId) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
@@ -51,13 +52,40 @@ public class SseEmitterRegistry {
         return emitter;
     }
 
-    /** Fan a signal out to matching subscribers (recipient-scoped or event-wide). */
+    public SseEmitter registerUser(UUID userId) {
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        byUser.computeIfAbsent(userId, key -> ConcurrentHashMap.newKeySet()).add(emitter);
+
+        Runnable cleanup = () -> removeUser(userId, emitter);
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(() -> {
+            emitter.complete();
+            cleanup.run();
+        });
+        emitter.onError(error -> cleanup.run());
+
+        try {
+            emitter.send(SseEmitter.event().name("connected").data("{}"));
+        } catch (IOException e) {
+            cleanup.run();
+        }
+        return emitter;
+    }
+
+    /** Fan a signal out to matching event subscribers and recipient inbox subscribers. */
     public void publish(RealtimeSignal signal) {
+        String payload = "{\"eventId\":\"" + signal.eventId()
+            + "\",\"topic\":\"" + signal.topic() + "\"}";
+        publishToEvent(signal, payload);
+        if (signal.recipientId() != null) {
+            publishToUser(signal.recipientId(), payload);
+        }
+    }
+
+    private void publishToEvent(RealtimeSignal signal, String payload) {
         Set<Subscriber> subscribers = byEvent.get(signal.eventId());
         if (subscribers == null || subscribers.isEmpty()) return;
 
-        String payload = "{\"eventId\":\"" + signal.eventId()
-            + "\",\"topic\":\"" + signal.topic() + "\"}";
         for (Subscriber subscriber : subscribers) {
             if (signal.recipientId() != null
                 && !signal.recipientId().equals(subscriber.userId())) {
@@ -68,6 +96,20 @@ public class SseEmitterRegistry {
             } catch (Exception e) {
                 subscriber.emitter().complete();
                 remove(signal.eventId(), subscriber);
+            }
+        }
+    }
+
+    private void publishToUser(UUID userId, String payload) {
+        Set<SseEmitter> emitters = byUser.get(userId);
+        if (emitters == null || emitters.isEmpty()) return;
+
+        for (SseEmitter emitter : emitters) {
+            try {
+                emitter.send(SseEmitter.event().data(payload));
+            } catch (Exception e) {
+                emitter.complete();
+                removeUser(userId, emitter);
             }
         }
     }
@@ -85,6 +127,16 @@ public class SseEmitterRegistry {
                 }
             }
         });
+        byUser.forEach((userId, emitters) -> {
+            for (SseEmitter emitter : emitters) {
+                try {
+                    emitter.send(SseEmitter.event().comment("ping"));
+                } catch (Exception e) {
+                    emitter.complete();
+                    removeUser(userId, emitter);
+                }
+            }
+        });
     }
 
     private void remove(UUID eventId, Subscriber subscriber) {
@@ -92,5 +144,12 @@ public class SseEmitterRegistry {
         if (subscribers == null) return;
         subscribers.remove(subscriber);
         if (subscribers.isEmpty()) byEvent.remove(eventId);
+    }
+
+    private void removeUser(UUID userId, SseEmitter emitter) {
+        Set<SseEmitter> emitters = byUser.get(userId);
+        if (emitters == null) return;
+        emitters.remove(emitter);
+        if (emitters.isEmpty()) byUser.remove(userId);
     }
 }

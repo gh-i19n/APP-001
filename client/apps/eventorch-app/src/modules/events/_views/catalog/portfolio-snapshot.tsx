@@ -1,40 +1,48 @@
 "use client";
 
 import { DonutChart } from "@eventorch/ui/lib/donut-chart";
-import type { EventApiListItem, EventStatus } from "../../types/orchestration";
+import type { EventApiListItem } from "../../types/orchestration";
+import {
+  getEventLifecycleStatus,
+  type LifecycleStatus,
+} from "./event-list-columns";
 
 interface PortfolioSnapshotProps {
   readonly items: readonly EventApiListItem[];
 }
 
-const STAGE_ORDER: readonly EventStatus[] = [
-  "PLANNING",
+const STAGE_ORDER: readonly LifecycleStatus[] = [
+  "CONCEPT",
   "COORDINATION",
-  "EXECUTION",
-  "COMPLETED",
+  "CONTROL",
+  "CULMINATION",
+  "CLOSEOUT",
 ];
 
-const stageLabel: Record<EventStatus, string> = {
-  PLANNING: "Planning",
+const stageLabel: Record<LifecycleStatus, string> = {
+  CONCEPT: "Concept",
   COORDINATION: "Coordination",
-  EXECUTION: "Execution",
-  COMPLETED: "Completed",
+  CONTROL: "Control",
+  CULMINATION: "Culmination",
+  CLOSEOUT: "Closeout",
   CANCELLED: "Cancelled",
 };
 
-const stageColor: Record<EventStatus, string> = {
-  PLANNING: "var(--primary)",
+const stageColor: Record<LifecycleStatus, string> = {
+  CONCEPT: "var(--primary)",
   COORDINATION: "var(--info)",
-  EXECUTION: "var(--ok)",
-  COMPLETED: "var(--ink-5)",
+  CONTROL: "var(--risk)",
+  CULMINATION: "var(--accent)",
+  CLOSEOUT: "var(--ok)",
   CANCELLED: "var(--ink-6)",
 };
 
-const legendDotColor: Record<EventStatus, string> = {
-  PLANNING: "bg-primary",
+const legendDotColor: Record<LifecycleStatus, string> = {
+  CONCEPT: "bg-primary",
   COORDINATION: "bg-info",
-  EXECUTION: "bg-ok",
-  COMPLETED: "bg-ink-5",
+  CONTROL: "bg-danger",
+  CULMINATION: "bg-accent",
+  CLOSEOUT: "bg-ok",
   CANCELLED: "bg-ink-6",
 };
 
@@ -42,7 +50,8 @@ export function PortfolioSnapshot({ items }: PortfolioSnapshotProps) {
   const counts = STAGE_ORDER.map((status) => ({
     status,
     label: stageLabel[status],
-    value: items.filter((item) => item.status === status).length,
+    value: items.filter((item) => getEventLifecycleStatus(item) === status)
+      .length,
   }));
   const total = items.length;
 

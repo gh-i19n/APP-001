@@ -1,5 +1,79 @@
 # Current Feature Context
 
+## 2026-07-22 — Coordination/list status and Big Idea concept-lock workflow (complete)
+
+User reported two workflow inconsistencies after Concept approval: the `/events`
+catalog still showed the event as Planning even though the event shell had
+advanced to Coordination, and the Big Idea page still exposed edit/regenerate/
+review affordances instead of behaving like the locked UOB. Root cause for the
+catalog: the table rendered legacy `event.status` while the event shell renders
+canonical 5C `stageStates`; completing Concept can advance stage state without
+changing the older status field. Fixed desktop and mobile event-list cards to
+derive the visible lifecycle status from `resolveStageStates` +
+`deriveCurrentStage`. Root cause for Big Idea: backend mutations were already
+guarded by `ConceptBaselineService`, but the frontend did not pass the
+dashboard snapshot's `overview.conceptLocked` into objectives or Big Idea
+components. Added read-only propagation so locked concepts hide objectives
+editing, Big Idea section editors, regeneration controls, and client-review
+send controls while preserving readable approved content and exports. Also
+removed an inspected arbitrary Tailwind grid column from `ObjectivesEditor`.
+Verification passed: `pnpm --filter eventorch typecheck`, `pnpm --filter
+eventorch lint`, and `git diff --check`. Browser/Chrome visual verification
+could not be run in this session because no Chrome DevTools browser connector
+is available.
+
+Follow-up: user pointed out the portfolio donut still showed `Planning (1)`.
+That widget, the event-list filter row, and the mobile event-card pill were
+also still using legacy status language/counting. Updated them to use the same
+derived lifecycle status helper as the table: Concept, Coordination, Control,
+Culmination, Closeout. Verification re-ran cleanly: `pnpm --filter eventorch
+typecheck`, `pnpm --filter eventorch lint`, and `git diff --check`.
+
+Lock follow-up: user caught Objectives still showing `Add`/`Save`/`Cancel`
+under a locked Concept. Cause was a ternary branch that hid `Edit` for
+read-only mode but fell through to the editing controls. `ObjectivesEditor`
+now renders no edit controls while read-only, exits any open editing session
+when `readOnly` becomes true, and guards edit/add/save handlers. Verification
+re-ran cleanly: `pnpm --filter eventorch typecheck`, `pnpm --filter eventorch
+lint`, and `git diff --check`.
+
+## 2026-07-22 — Planner assignment realtime repair (complete)
+
+User reported that planner add/remove/re-add changes and notifications only
+appear after refresh. Root investigation found the current realtime channel is
+event-scoped (`/events/{eventId}/collaboration/stream`) and registered only
+inside the event shell. The `/events` workspace has no user-level stream, so a
+planner who is not already inside the event cannot be nudged when access is
+granted, revoked, or restored. Current chunk is adding a personal notification
+stream that invalidates the org event list, org open-work widgets, and global
+notification inbox immediately.
+
+Outcome: added `/api/v1/notifications/stream` backed by the SSE registry's new
+user-keyed subscriber set. Recipient-scoped notification signals now fan out to
+both event-room subscribers and personal workspace subscribers. The global
+notification bell opens the personal stream when it is not scoped to a single
+event, and invalidates global notifications, the event list, and org open-work
+queries on each user notification nudge. Event-scoped notification nudges now
+also invalidate event access/list/team/snapshot queries so removal or re-add
+does not sit stale until refresh. Verification passed: `pnpm --filter eventorch
+typecheck`, `pnpm --filter eventorch lint`, backend `compileJava
+compileTestJava`, focused `EventTeamMemberServiceTest` and
+`WorkspaceInvitationEmailServiceTest`, and `git diff --check`.
+
+## 2026-07-22 — Big Idea review stale-approval false positive (complete)
+
+User approved Big Idea review 2 from the client portal, but the backend
+returned `409 CONFLICT`: "The Big Idea changed after this review was sent."
+Root cause: `BigIdeaReviewService.createAndSend` froze the Big Idea snapshot
+before calling `BigIdeaGenerationService.updateStatus(planId, "UNDER_REVIEW")`.
+Decision submission later compared raw JSON strings, so the service's own
+workflow status change (`GENERATED` to `UNDER_REVIEW`) was misread as a stale
+client package. Fixed the stale guard to compare the reviewed Big Idea package
+while ignoring only the lifecycle status field; real content/version changes
+still reject stale links. Added regression coverage for approval after the
+status-only transition. Verification passed: focused
+`BigIdeaReviewServiceTest` and `git diff --check`.
+
 ## 2026-07-22 — Brief page hierarchy cleanup (complete)
 
 User feedback: after merging Brief and Brief Understanding, the page feels

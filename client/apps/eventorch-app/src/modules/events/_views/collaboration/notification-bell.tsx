@@ -12,6 +12,7 @@ import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
 } from "../../hooks/use-collaboration";
+import { useUserNotificationStream } from "../../hooks/use-user-notification-stream";
 import type { UserNotificationDto } from "../../types/collaboration";
 
 function relativeTime(iso: string): string {
@@ -33,6 +34,7 @@ export function NotificationBell({
 }: {
   readonly eventId: string | undefined;
 }) {
+  useUserNotificationStream(eventId === undefined);
   const notificationsQuery = useEventNotifications(eventId);
   const markRead = useMarkNotificationRead(eventId);
   const markAllRead = useMarkAllNotificationsRead(eventId);
