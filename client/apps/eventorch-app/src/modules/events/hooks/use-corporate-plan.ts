@@ -356,6 +356,33 @@ export function useRemoveWorkstreamMutation(eventId?: string, planId?: string) {
   );
 }
 
+export function useCreateWorkstreamMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly name: string;
+        readonly description?: string | null;
+        readonly ownerRole?: string | null;
+        readonly priority?: string | null;
+        readonly leadTeamMemberId?: string | null;
+      },
+    ) => service.createWorkstream(planId!, input),
+    {
+      invalidateQueries: () =>
+        [
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {
   return useServiceMutation(
     (

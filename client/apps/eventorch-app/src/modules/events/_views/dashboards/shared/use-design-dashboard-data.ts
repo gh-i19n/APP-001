@@ -11,6 +11,7 @@ import type { BudgetResponse } from "../../../types/budget";
 import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
+  PlanningWorkstreamNode,
 } from "../../../types/corporate-planning";
 import type {
   EventorchData,
@@ -153,10 +154,43 @@ function serviceReadiness(service: PlanningServiceNode) {
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
+/**
+ * Keeps the Services workspace focused on operational capabilities. Some older
+ * generated snapshots include finance/governance responsibilities as service
+ * rows; those belong in Budget, Control, Closeout, or internal work items.
+ */
+function isOperationalServiceNode(service: PlanningServiceNode): boolean {
+  if (service.category === "FINANCE_AND_PROCUREMENT") return false;
+  if (service.category !== "GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT") {
+    return true;
+  }
+  const code = service.serviceCode?.startsWith("service-")
+    ? service.serviceCode.slice("service-".length)
+    : service.serviceCode;
+  return [
+    "investor-briefings",
+    "analyst-briefings",
+    "vip-host-allocation",
+    "client-vip-handling",
+    "executive-briefings",
+    "shareholder-registration",
+  ].includes(code ?? "");
+}
+
+/**
+ * Keeps generated/internal responsibility lanes out of the Services page while
+ * preserving planner-created empty workstreams that still need services added.
+ */
+function isOperationalWorkstreamNode(workstream: PlanningWorkstreamNode): boolean {
+  const code = workstream.code ?? workstream.id;
+  return !["budget-financial-control", "stakeholder-governance"].includes(code);
+}
+
+/** Converts backend service nodes into the compact view model used by the 5C shell. */
 function buildServices(
   snapshot: PlanningDashboardSnapshot,
 ): readonly EventorchService[] {
-  return snapshot.serviceGraph.nodes.map((service) => {
+  return snapshot.serviceGraph.nodes.filter(isOperationalServiceNode).map((service) => {
     const owner =
       service.owner?.ownerName ??
       service.owner?.ownerRole ??
@@ -207,41 +241,44 @@ function buildServices(
   });
 }
 
+/** Converts backend workstream rows into lanes for the Services workspace. */
 function buildWorkstreams(
   snapshot: PlanningDashboardSnapshot,
   services: readonly EventorchService[],
 ): readonly EventorchWorkstream[] {
-  return snapshot.workstreams.map((workstream, index) => {
-    // Single source of truth: a service belongs to a workstream iff its
-    // workstreamId equals the workstream's code (slug). No fallback — the count,
-    // the rail, and the progress all derive from this same membership set, so
-    // they can never disagree.
-    const code = workstream.code;
-    const ownedServices = code
-      ? services.filter((service) => service.workstreamId === code)
-      : [];
-    const progress = ownedServices.length
-      ? Math.round(
-          ownedServices.reduce(
-            (total, service) => total + service.readiness,
-            0,
-          ) / ownedServices.length,
-        )
-      : 0;
-    const status: EventorchTone =
-      progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
+  return snapshot.workstreams
+    .filter(isOperationalWorkstreamNode)
+    .map((workstream, index) => {
+      // Single source of truth: a service belongs to a workstream iff its
+      // workstreamId equals the workstream's code (slug). No fallback — the count,
+      // the rail, and the progress all derive from this same membership set, so
+      // they can never disagree.
+      const code = workstream.code;
+      const ownedServices = code
+        ? services.filter((service) => service.workstreamId === code)
+        : [];
+      const progress = ownedServices.length
+        ? Math.round(
+            ownedServices.reduce(
+              (total, service) => total + service.readiness,
+              0,
+            ) / ownedServices.length,
+          )
+        : 0;
+      const status: EventorchTone =
+        progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
 
-    return {
-      id: code ?? workstream.id,
-      name: workstream.name,
-      tone: streamTones[index % streamTones.length],
-      serviceIds: ownedServices.map((service) => service.id),
-      services: ownedServices.length,
-      progress,
-      status,
-      lead: workstream.lead ?? null,
-    };
-  });
+      return {
+        id: code ?? workstream.id,
+        name: workstream.name,
+        tone: streamTones[index % streamTones.length],
+        serviceIds: ownedServices.map((service) => service.id),
+        services: ownedServices.length,
+        progress,
+        status,
+        lead: workstream.lead ?? null,
+      };
+    });
 }
 
 function buildRisks(

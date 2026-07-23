@@ -1,3 +1,120 @@
+## 2026-07-23 — Manual Coordination workstream creation restored
+
+Restored the planner ability to create new Coordination workstreams manually.
+The backend now has a create-workstream use case with unique generated
+workstream codes and an API endpoint at
+`POST /api/v1/planning/plans/{planId}/workstreams`. The new endpoint returns a
+DTO (`WorkstreamResponse`) rather than the JPA entity.
+
+The Services page now includes a `New workstream` action and dialog. Empty
+operational workstreams are visible on the `All` tab so the planner can add the
+first service immediately. Internal responsibility lanes remain filtered out of
+the Services workspace.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+- `pnpm exec turbo test --filter eventorch` passed from `client/`.
+- `pnpm exec turbo build --filter eventorch` passed from `client/` after
+  rerunning with network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome DevTools
+browser connector is available in this session.
+
+## 2026-07-23 — UOB evidence enrichment for Coordination generation
+
+Committed the handoff correction:
+`92aa312 fix(planning): restore one-click coordination handoff`.
+
+Then added the first UOB-evidence enrichment slice for generated Coordination
+services. Generated service descriptions and metadata now use approved Concept/
+UOB facts instead of generic catalog placeholder copy where possible.
+
+Extended the same slice so approved budget estimate lines become dynamic
+Coordination scope evidence. The generator reads whatever line labels the
+budget engine produced, matches them by capability/text to catalog services,
+stores matched estimate ids on services, and carries budget evidence into
+scope/source/requirements. Catalog slugs now own generated service identity so
+catalog merge does not discard UOB/budget-enriched services such as Event
+Technology. Added a final reconciliation pass before persistence to dedupe
+services, workstreams, risks, and dependency edges, including the duplicate
+`Registration -> Event Technology` edge seen in the browser log.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `git diff --check` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`
+
+## 2026-07-23 — Empty generated workstream and Services table layout
+
+Fixed the empty `Travel, Accommodation & Transport` group by dropping generated
+workstream shells that have no service rows during final backend reconciliation.
+The frontend also suppresses empty workstream groups from the current snapshot.
+
+Corrected that behavior for approved budget scope: if the budget estimate says
+travel/hospitality exists, the generator now re-adds the matching conditional
+catalog services instead of dropping the workstream. A dynamic
+`HOSPITALITY_AND_TRAVEL` estimate line now activates `Accommodation` and
+`Transport & Logistics` with budget-line evidence attached.
+
+Improved the desktop Services table so long generated scope/descriptions wrap
+inside the Service column rather than widening the whole table. The service
+text remains visible; it is not truncated.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/`.
+- `./node_modules/.bin/turbo test --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo build --filter eventorch` passed from `client/`
+  after rerunning with network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome
+DevTools browser connector is available in this session.
+
+## 2026-07-23 — Service vs responsibility taxonomy cleanup
+
+Cleaned the Coordination service catalog so internal finance/governance
+responsibilities no longer appear as Services-page workstreams or service rows.
+Removed shared baseline service entries for stakeholder register, budget
+tracking, procurement/PO management, invoice/payment management, and
+post-event financial reconciliation. Added backend generation filtering so
+finance entries never persist as service requirements, and governance entries
+only persist when explicitly operational/event-facing.
+
+Frontend projection now filters stale finance/governance responsibility rows
+from the shared Services dataset, including older generated `service-` prefixed
+codes. Existing snapshots therefore stop showing Budget/Stakeholder admin rows
+in Coordination Services before regeneration.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/`.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo test --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo build --filter eventorch` passed from `client/`
+  with network access for Google Fonts.
+- `git diff --check` passed.
+
 ## 2026-07-23 — Coordination handoff UX correction and amendment regeneration fix
 
 Corrected the proposal-status frontend wiring after user feedback. The Services

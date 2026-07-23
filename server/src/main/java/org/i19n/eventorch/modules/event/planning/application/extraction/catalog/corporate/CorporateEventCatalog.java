@@ -79,42 +79,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
             "Content Director", "No structured programme means the event has no backbone",
             List.of(),
-            10, 60),
-        new EventCatalogEntry("stakeholder-register", "stakeholder-governance",
-            "Stakeholder Register",
-            ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT, Priority.MEDIUM, ServiceTiming.PRE_EVENT,
-            ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
-            "Project Director", "Unmanaged stakeholders create last-minute demands and friction",
-            List.of(),
-            5, 60),
-        new EventCatalogEntry("budget-tracking", "budget-financial-control",
-            "Budget Tracking & Reporting",
-            ServiceCategory.FINANCE_AND_PROCUREMENT, Priority.CRITICAL, ServiceTiming.HYBRID,
-            ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
-            "Finance Manager", "No cost visibility leads to overspend with no early warning",
-            List.of(),
-            3, 90),
-        new EventCatalogEntry("procurement-po-management", "budget-financial-control",
-            "Procurement & Purchase Order Management",
-            ServiceCategory.FINANCE_AND_PROCUREMENT, Priority.HIGH, ServiceTiming.PRE_EVENT,
-            ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
-            "Finance Manager", "Vendor payments blocked without approved POs",
-            List.of("budget-tracking"),
-            5, 60),
-        new EventCatalogEntry("invoice-payment-management", "budget-financial-control",
-            "Invoice & Payment Management",
-            ServiceCategory.FINANCE_AND_PROCUREMENT, Priority.HIGH, ServiceTiming.HYBRID,
-            ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
-            "Finance Manager", "Invoice disputes and late payment penalties",
-            List.of("procurement-po-management"),
-            3, 30),
-        new EventCatalogEntry("post-event-financial-reconciliation", "budget-financial-control",
-            "Post-Event Financial Reconciliation",
-            ServiceCategory.FINANCE_AND_PROCUREMENT, Priority.MEDIUM, ServiceTiming.POST_EVENT,
-            ServiceRequirementStatus.REQUIRED, PhaseScope.PLANNING,
-            "Finance Manager", "Budget vs actuals never closed — repeat overspends go undetected",
-            List.of("budget-tracking"),
-            2, 14)
+            10, 60)
                                                                           );
 
     @Override
@@ -322,11 +287,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             ws("travel-accommodation-transport", "Travel, Accommodation & Transport",
                 "Delegate travel, accommodation, and transfers", "Logistics Coordinator", Priority.LOW),
             ws("risk-compliance-sustainability", "Risk, Compliance & Sustainability",
-                "Risk register, regulatory compliance, sustainability reporting", "Risk Manager", Priority.HIGH),
-            ws("stakeholder-governance", "Stakeholder Governance",
-                "Stakeholder management and governance approvals", "Project Director", Priority.MEDIUM),
-            ws("budget-financial-control", "Budget & Financial Control",
-                "Track and manage event budget", "Finance Manager", Priority.HIGH)
+                "Risk register, regulatory compliance, sustainability reporting", "Risk Manager", Priority.HIGH)
         );
     }
 

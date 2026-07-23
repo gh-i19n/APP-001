@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Pl
 import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;
@@ -23,6 +24,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceReq
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.shared.ApiResponse;
@@ -252,6 +254,26 @@ public class CorporateEventPlanController {
     @GetMapping("/{planId}/workstreams")
     public ResponseEntity<ApiResponse<List<Workstream>>> getWorkstreams(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.getWorkstreams(planId)));
+    }
+
+    /** Creates a planner-owned workstream for service lanes the generator missed. */
+    @Operation(summary = "Create a workstream")
+    @PostMapping("/{planId}/workstreams")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<WorkstreamResponse>> createWorkstream(
+            @PathVariable UUID planId, @RequestBody CreateWorkstreamRequest request) {
+        Workstream workstream = planGenerationService.createWorkstream(
+                planId, request.name(), request.description(), request.ownerRole(),
+                request.priority(), request.leadTeamMemberId());
+        return ResponseEntity.ok(ApiResponse.success(WorkstreamResponse.from(workstream)));
+    }
+
+    public record CreateWorkstreamRequest(
+            String name,
+            String description,
+            String ownerRole,
+            Priority priority,
+            UUID leadTeamMemberId) {
     }
 
     @Operation(summary = "Update a workstream's name, description, ownerRole, or lead")

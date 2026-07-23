@@ -11,6 +11,8 @@ import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotRe
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamDefinition;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -28,12 +30,15 @@ import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -66,6 +71,7 @@ public class CorporatePlanGenerationService {
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final EventCollaborationService collaborationService;
     private final EventTeamMemberPort teamMemberPort;
+    private final BudgetEstimateService budgetEstimateService;
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -289,7 +295,8 @@ public class CorporatePlanGenerationService {
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
-        return planningServiceNormalizer.normalize(generatedPlan);
+        generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
+        return reconcileCatalogAndConceptProposal(generatedPlan);
     }
 
     /**
@@ -342,7 +349,8 @@ public class CorporatePlanGenerationService {
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
                 catalog.resolvedWorkstreams(subtypeName, normalization));
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
-        return planningServiceNormalizer.normalize(generatedPlan);
+        generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
+        return reconcileCatalogAndConceptProposal(generatedPlan);
     }
 
     @Transactional
@@ -537,6 +545,72 @@ public class CorporatePlanGenerationService {
 
     public List<Workstream> getWorkstreams(UUID planId) {
         return generationStore.findActiveWorkstreams(planId);
+    }
+
+    /**
+     * Creates a planner-owned workstream outside the generated catalog. This is
+     * the manual escape hatch when approved scope needs a lane the generator did
+     * not create, such as Travel/Accommodation for a specific event.
+     */
+    @Transactional
+    public Workstream createWorkstream(
+            UUID planId,
+            String name,
+            String description,
+            String ownerRole,
+            Priority priority,
+            UUID leadTeamMemberId) {
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
+            throw new IllegalStateException("Approved plans cannot be edited.");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Workstream name is required.");
+        }
+
+        Workstream workstream = new Workstream();
+        workstream.setId(UUID.randomUUID());
+        workstream.setPlanId(planId);
+        workstream.setName(name.strip());
+        workstream.setWorkstreamCode(uniqueWorkstreamCode(planId, name));
+        workstream.setDescription(description == null || description.isBlank() ? null : description.strip());
+        workstream.setOwnerRole(ownerRole == null || ownerRole.isBlank() ? null : ownerRole.strip());
+        workstream.setPriority(priority != null ? priority : Priority.MEDIUM);
+        workstream.setLeadTeamMemberId(leadTeamMemberId);
+        workstream.setArchived(false);
+        workstream.setCreatedAt(Instant.now());
+        workstream.setUpdatedAt(Instant.now());
+        Workstream saved = generationStore.saveWorkstream(workstream);
+        if (leadTeamMemberId != null) {
+            notifyWorkstreamLeadAssigned(saved, leadTeamMemberId);
+        }
+        return saved;
+    }
+
+    /**
+     * Generates a unique human-readable workstream code for planner-created
+     * lanes. The DB uniqueness constraint includes archived rows, so all
+     * workstreams for the plan are checked.
+     */
+    private String uniqueWorkstreamCode(UUID planId, String name) {
+        String base = normalizeKey(name);
+        if (base == null || base.isBlank()) {
+            base = "workstream";
+        }
+        Set<String> existing = new HashSet<>();
+        for (Workstream workstream : generationStore.findWorkstreamsByPlanId(planId)) {
+            if (workstream.getWorkstreamCode() != null) {
+                existing.add(workstream.getWorkstreamCode());
+            }
+        }
+        String candidate = base;
+        int suffix = 2;
+        while (existing.contains(candidate)) {
+            candidate = base + "-" + suffix;
+            suffix++;
+        }
+        return candidate;
     }
 
     @Transactional
@@ -1099,7 +1173,11 @@ public class CorporatePlanGenerationService {
             CorporateEventNormalization normalization) {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-        List<WorkstreamDefinition> catalogWorkstreams = catalog.resolvedWorkstreams(subtypeName, normalization);
+        List<BudgetScopeSignal> budgetSignals = approvedBudgetScopeSignals(plan);
+        List<WorkstreamDefinition> catalogWorkstreams = budgetScopedWorkstreams(
+                catalog.resolvedWorkstreams(subtypeName, normalization),
+                catalog.workstreams(subtypeName),
+                budgetSignals);
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
@@ -1113,14 +1191,8 @@ public class CorporatePlanGenerationService {
                 .toList();
 
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
-                .map(e -> new PlanningPlanGeneration.ServiceDef(
-                        e.displayName(), e.category().name(),
-                        e.defaultStatus().name(),
-                        e.requiredPhase().name(),
-                        e.defaultTiming().name(),
-                        "Added from corporate event catalog baseline.",
-                        e.dependsOnSlugs(), e.riskIfMissing(),
-                        e.defaultOwnerRole()))
+                .filter(this::isOperationalService)
+                .map(e -> buildServiceFromConceptEvidence(e, normalization, plan, budgetSignals))
                 .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
@@ -1139,11 +1211,813 @@ public class CorporatePlanGenerationService {
                 objectives,
                 "Corporate audience — details to be confirmed",
                 List.of(), workstreams, services, services,
-                null, null, List.of(),
+                budgetStructureFromSignals(budgetSignals), null, List.of(),
                 List.of(), risks, null, null,
                 List.of("Detailed attendee profile", "Budget breakdown"),
                 List.of("Please confirm the expected attendance and budget"),
                 buildReadinessScores(normalization), List.of());
+    }
+
+    /**
+     * Reconciles the UOB-resolved catalog with approved estimate scope. The
+     * catalog's conditional services still respect the brief by default, but a
+     * planner-approved estimate line can activate otherwise-filtered services
+     * when its capability/text says that operational area exists for this event.
+     */
+    private List<WorkstreamDefinition> budgetScopedWorkstreams(
+            List<WorkstreamDefinition> resolvedWorkstreams,
+            List<WorkstreamDefinition> fullCatalogWorkstreams,
+            List<BudgetScopeSignal> budgetSignals) {
+        if (budgetSignals == null || budgetSignals.isEmpty()) {
+            return resolvedWorkstreams;
+        }
+        Map<String, WorkstreamDefinition> resolvedBySlug = new LinkedHashMap<>();
+        for (WorkstreamDefinition workstream : resolvedWorkstreams != null ? resolvedWorkstreams : List.<WorkstreamDefinition>of()) {
+            resolvedBySlug.put(workstream.slug(), workstream);
+        }
+
+        List<WorkstreamDefinition> reconciled = new ArrayList<>();
+        for (WorkstreamDefinition catalogWorkstream : fullCatalogWorkstreams != null ? fullCatalogWorkstreams : List.<WorkstreamDefinition>of()) {
+            WorkstreamDefinition resolved = resolvedBySlug.get(catalogWorkstream.slug());
+            Map<String, ServiceDefinition> servicesBySlug = new LinkedHashMap<>();
+            if (resolved != null) {
+                for (ServiceDefinition service : resolved.services()) {
+                    servicesBySlug.put(service.slug(), service);
+                }
+            }
+            for (ServiceDefinition candidate : catalogWorkstream.services()) {
+                EventCatalogEntry entry = catalogEntryFor(catalogWorkstream, candidate);
+                if (!servicesBySlug.containsKey(candidate.slug())
+                        && !budgetSignalsForService(entry, budgetSignals).isEmpty()) {
+                    servicesBySlug.put(candidate.slug(), candidate);
+                }
+            }
+            if (!servicesBySlug.isEmpty()) {
+                WorkstreamDefinition source = resolved != null ? resolved : catalogWorkstream;
+                reconciled.add(new WorkstreamDefinition(
+                        source.slug(),
+                        source.displayName(),
+                        source.description(),
+                        source.defaultOwnerRole(),
+                        source.defaultPriority(),
+                        List.copyOf(servicesBySlug.values())));
+            }
+        }
+        return List.copyOf(reconciled);
+    }
+
+    /** Converts a catalog service back into the flat entry shape used by generation. */
+    private EventCatalogEntry catalogEntryFor(
+            WorkstreamDefinition workstream,
+            ServiceDefinition service) {
+        return new EventCatalogEntry(
+                service.slug(),
+                workstream.slug(),
+                service.displayName(),
+                service.category(),
+                service.defaultPriority(),
+                service.defaultTiming(),
+                service.defaultStatus(),
+                service.requiredPhase(),
+                service.defaultOwnerRole(),
+                service.riskIfMissing(),
+                service.dependsOnSlugs(),
+                service.durationDays(),
+                service.finishByOffsetDays());
+    }
+
+    /**
+     * Services are externally or operationally delivered capabilities. Finance
+     * and stakeholder-governance entries are internal responsibilities/tasks and
+     * should not be persisted into the service workspace.
+     */
+    private boolean isOperationalService(EventCatalogEntry entry) {
+        if (entry == null || entry.category() == null) {
+            return false;
+        }
+        if (entry.category() == ServiceCategory.FINANCE_AND_PROCUREMENT) {
+            return false;
+        }
+        if (entry.category() != ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT) {
+            return true;
+        }
+        return switch (entry.slug()) {
+            case "investor-briefings",
+                 "analyst-briefings",
+                 "vip-host-allocation",
+                 "client-vip-handling",
+                 "executive-briefings",
+                 "shareholder-registration" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Builds one generated service from the catalog identity plus the approved
+     * UOB evidence that explains why this service belongs in Coordination.
+     *
+     * The catalog still owns the canonical service taxonomy, dependency seeds,
+     * owner role, and priority. The UOB supplies planner-readable context:
+     * scope, source text, requirements, and missing questions.
+     */
+    private PlanningPlanGeneration.ServiceDef buildServiceFromConceptEvidence(
+            EventCatalogEntry entry,
+            CorporateEventNormalization normalization,
+            CorporateEventPlan plan,
+            List<BudgetScopeSignal> budgetSignals) {
+        List<String> knownScope = new ArrayList<>(conceptEvidenceForService(entry, normalization, plan));
+        List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals);
+        matchingBudgetSignals.stream()
+                .map(BudgetScopeSignal::evidenceText)
+                .forEach(knownScope::add);
+        List<String> openQuestions = questionsForService(entry, normalization);
+        String sourceSection = sourceSectionForService(entry);
+        String sourceText = knownScope.isEmpty()
+                ? "Catalog baseline for " + entry.displayName()
+                : String.join("; ", knownScope);
+        String description = serviceDescription(entry, knownScope, normalization, plan);
+        List<PlanningPlanGeneration.ServiceRequirementDef> requirements = knownScope.stream()
+                .map(item -> new PlanningPlanGeneration.ServiceRequirementDef(
+                        null,
+                        "CONCEPT_EVIDENCE",
+                        item,
+                        sourceSection,
+                        entry.defaultPriority().name(),
+                        false))
+                .toList();
+
+        return new PlanningPlanGeneration.ServiceDef(
+                entry.slug(),
+                entry.displayName(),
+                entry.category().name(),
+                entry.defaultStatus().name(),
+                entry.defaultPriority().name(),
+                entry.requiredPhase().name(),
+                entry.defaultTiming().name(),
+                description,
+                new PlanningPlanGeneration.ServiceSourceDef(
+                        normalization != null,
+                        sourceSection,
+                        sourceText,
+                        null,
+                        knownScope.isEmpty(),
+                        knownScope.isEmpty()
+                                ? "Service is part of the corporate event baseline and needs planner scoping."
+                                : "Service was generated from approved Concept/UOB evidence.",
+                        !openQuestions.isEmpty()),
+                new PlanningPlanGeneration.ServiceOwnerDef(
+                        entry.defaultOwnerRole(),
+                        null,
+                        null,
+                        entry.defaultOwnerRole()),
+                new PlanningPlanGeneration.ServiceProviderDef(
+                        false, null, "UNKNOWN", "NEEDS_REVIEW", null, null, true),
+                new PlanningPlanGeneration.ServiceScopeDef(
+                        knownScope,
+                        List.of(),
+                        conceptExclusions(normalization),
+                        openQuestions),
+                requirements,
+                List.of(),
+                null,
+                null,
+                List.of(),
+                List.of(),
+                matchingBudgetSignals.stream()
+                        .map(BudgetScopeSignal::id)
+                        .toList(),
+                List.of(),
+                openQuestions.stream()
+                        .map(question -> question.length() > 80
+                                ? question.substring(0, 80)
+                                : question)
+                        .toList(),
+                List.of(),
+                new PlanningPlanGeneration.ServiceReadinessDef(
+                        "PARTIALLY_READY",
+                        "NOT_READY",
+                        "NOT_READY",
+                        openQuestions),
+                new PlanningPlanGeneration.ServiceLifecycleDef(
+                        "COORDINATION",
+                        "IDENTIFIED",
+                        List.of("Review UOB evidence", "Assign owner", "Confirm provider")),
+                entry.workstreamSlug(),
+                entry.dependsOnSlugs(),
+                entry.riskIfMissing(),
+                entry.defaultOwnerRole());
+    }
+
+    /**
+     * Converts the approved Concept/UOB into concise evidence bullets for the
+     * generated service. Each category reads from the section planners expect,
+     * with shared objective/audience context added where helpful.
+     */
+    private List<String> conceptEvidenceForService(
+            EventCatalogEntry entry,
+            CorporateEventNormalization normalization,
+            CorporateEventPlan plan) {
+        List<String> evidence = new ArrayList<>();
+        if (normalization == null) {
+            if (plan.getEventName() != null) {
+                evidence.add("Event: " + plan.getEventName());
+            }
+            return evidence;
+        }
+
+        String category = entry.category().name();
+        if (category.contains("VENUE") && normalization.venueAndSpaces() != null) {
+            var venue = normalization.venueAndSpaces();
+            addIfPresent(evidence, "Venue", venue.venueName());
+            addIfPresent(evidence, "City", venue.city());
+            addIfPresent(evidence, "Required spaces", joinValues(venue.requiredSpaces()));
+            addIfPresent(evidence, "Capacity", venue.capacity());
+            addIfPresent(evidence, "Accessibility", venue.accessibilityNotes());
+        } else if (category.contains("CATERING") && normalization.catering() != null) {
+            var catering = normalization.catering();
+            addIfPresent(evidence, "Catering style", catering.style());
+            addIfPresent(evidence, "Meals", joinValues(catering.meals()));
+            addIfPresent(evidence, "Beverage service", catering.beverageService());
+            addIfTrue(evidence, "Requires dietary options", catering.hasDietaryOptions());
+        } else if (category.contains("REGISTRATION") && normalization.registration() != null) {
+            var registration = normalization.registration();
+            addIfPresent(evidence, "Registration platform", registration.platform());
+            addIfPresent(evidence, "Expected registrations", registration.expectedRegistrations());
+            addIfPresent(evidence, "Registration opens", registration.openingDate());
+            addIfPresent(evidence, "Registration closes", registration.closingDate());
+        } else if ((category.contains("AV") || category.contains("TECHNOLOGY"))
+                && normalization.avProductionAndTechnology() != null) {
+            var av = normalization.avProductionAndTechnology();
+            addIfPresent(evidence, "Technical notes", av.technicalNotes());
+            addIfTrue(evidence, "Requires stage", av.requiresStage());
+            addIfTrue(evidence, "Requires streaming", av.requiresStreaming());
+            addIfTrue(evidence, "Requires recording", av.requiresRecording());
+            addIfTrue(evidence, "Requires interpretation", av.requiresInterpretation());
+        } else if (category.contains("BRANDING") && normalization.brandingAndSignage() != null) {
+            var branding = normalization.brandingAndSignage();
+            addIfPresent(evidence, "Branding assets", joinValues(branding.brandingAssets()));
+            addIfTrue(evidence, "Requires event branding", branding.requiresEventBranding());
+            addIfTrue(evidence, "Requires wayfinding", branding.requiresWayfinding());
+            addIfTrue(evidence, "Requires sponsor branding", branding.requiresSponsorBranding());
+        } else if (category.contains("COMMUNICATIONS") && normalization.communications() != null) {
+            var comms = normalization.communications();
+            addIfPresent(evidence, "Internal comms", comms.internalStrategy());
+            addIfPresent(evidence, "External comms", comms.externalStrategy());
+            addIfPresent(evidence, "Channels", joinValues(comms.channels()));
+            addIfPresent(evidence, "Frequency", comms.frequency());
+        } else if (category.contains("LEGAL") && normalization.complianceAndGovernance() != null) {
+            var compliance = normalization.complianceAndGovernance();
+            addIfPresent(evidence, "Governance notes", compliance.governanceNotes());
+            addIfTrue(evidence, "Requires insurance", compliance.requiresInsurance());
+            addIfTrue(evidence, "Requires risk assessment", compliance.requiresRiskAssessment());
+            addIfTrue(evidence, "Requires data protection", compliance.requiresDataProtection());
+        } else if (category.contains("PROGRAMME") && normalization.programme() != null) {
+            var programme = normalization.programme();
+            addIfPresent(evidence, "Format", programme.format());
+            addIfPresent(evidence, "Agenda", programme.agendaSummary());
+            addIfPresent(evidence, "Sessions", joinValues(programme.sessions()));
+            addIfPresent(evidence, "Speakers", joinValues(programme.speakers()));
+        } else if (category.contains("GOVERNANCE")) {
+            addStakeholderEvidence(evidence, normalization);
+        } else if (category.contains("FINANCE") && normalization.budget() != null) {
+            var budget = normalization.budget();
+            addIfPresent(evidence, "Budget", formatBudget(budget));
+            addIfPresent(evidence, "Budget categories", joinValues(budget.categories()));
+            addIfPresent(evidence, "Budget notes", budget.notes());
+        } else if (category.contains("ACCOMMODATION") && normalization.accommodation() != null) {
+            var accommodation = normalization.accommodation();
+            addIfPresent(evidence, "Preferred hotel", accommodation.preferredHotel());
+            addIfPresent(evidence, "Rooms required", accommodation.roomsRequired() > 0 ? accommodation.roomsRequired() : null);
+            addIfPresent(evidence, "Check-in", accommodation.checkInDate());
+            addIfPresent(evidence, "Check-out", accommodation.checkOutDate());
+        } else if (category.contains("TRANSPORT") && normalization.transportAndLogistics() != null) {
+            var transport = normalization.transportAndLogistics();
+            addIfPresent(evidence, "Logistics notes", transport.logisticsNotes());
+            addIfTrue(evidence, "Requires airport transfers", transport.requiresAirportTransfers());
+            addIfTrue(evidence, "Requires shuttle service", transport.requiresShuttleService());
+            addIfTrue(evidence, "Requires parking", transport.requiresParking());
+        }
+
+        if (normalization.scope() != null) {
+            addIfPresent(evidence, "Concept inclusions", joinValues(normalization.scope().inclusions()));
+            addIfPresent(evidence, "Deliverables", joinValues(normalization.scope().deliverables()));
+        }
+        addObjectiveEvidence(evidence, normalization);
+        addAudienceEvidence(evidence, normalization);
+        return evidence.stream().distinct().limit(8).toList();
+    }
+
+    /**
+     * Reads the approved Concept estimate as dynamic Coordination evidence.
+     * Estimate labels are not fixed taxonomy; every line is carried with a
+     * generated id, capability hint, amount, scope reference, and rationale so
+     * the catalog reconciler can match whatever the budget engine produced.
+     */
+    private List<BudgetScopeSignal> approvedBudgetScopeSignals(CorporateEventPlan plan) {
+        if (plan == null || plan.getEventId() == null) {
+            return List.of();
+        }
+        Optional<BudgetEstimateDocument> document = budgetEstimateService.approvedDocument(plan.getEventId());
+        if (document.isEmpty() || document.get().draft() == null) {
+            return List.of();
+        }
+        List<BudgetScopeSignal> signals = new ArrayList<>();
+        int index = 1;
+        for (BudgetEstimateDraft.EstimateLine line : document.get().draft().lines()) {
+            if (line == null || line.label() == null || line.label().isBlank()) {
+                continue;
+            }
+            signals.add(new BudgetScopeSignal(
+                    "estimate-line-" + index,
+                    line.label().trim(),
+                    line.scopeReference(),
+                    line.capabilityType(),
+                    line.estimatedAmount(),
+                    line.rationale(),
+                    line.confidence()));
+            index++;
+        }
+        return List.copyOf(signals);
+    }
+
+    /**
+     * Converts the approved estimate into the generation payload's budget
+     * structure so the Coordination proposal can keep a traceable budget scope
+     * spine without hardcoding any budget-line names.
+     */
+    private PlanningPlanGeneration.BudgetStructureDef budgetStructureFromSignals(
+            List<BudgetScopeSignal> budgetSignals) {
+        if (budgetSignals == null || budgetSignals.isEmpty()) {
+            return null;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        List<PlanningPlanGeneration.BudgetLineDef> lines = new ArrayList<>();
+        for (BudgetScopeSignal signal : budgetSignals) {
+            BigDecimal amount = signal.amount() != null ? signal.amount() : BigDecimal.ZERO;
+            total = total.add(amount);
+            lines.add(new PlanningPlanGeneration.BudgetLineDef(
+                    signal.id(),
+                    signal.label(),
+                    amount.doubleValue(),
+                    signal.notes(),
+                    List.of()));
+        }
+        return new PlanningPlanGeneration.BudgetStructureDef(
+                total.doubleValue(),
+                null,
+                List.copyOf(lines));
+    }
+
+    /**
+     * Finds approved estimate lines that belong with a catalog service. The
+     * primary match is capability-to-category alignment; text overlap catches
+     * event-specific labels that do not classify perfectly.
+     */
+    private List<BudgetScopeSignal> budgetSignalsForService(
+            EventCatalogEntry entry,
+            List<BudgetScopeSignal> budgetSignals) {
+        if (budgetSignals == null || budgetSignals.isEmpty()) {
+            return List.of();
+        }
+        return budgetSignals.stream()
+                .filter(signal -> capabilityMatchesCategory(signal.capability(), entry.category())
+                        || textSignalsMatchService(signal, entry))
+                .limit(3)
+                .toList();
+    }
+
+    /**
+     * Maps broad estimate capabilities to catalog service categories. This is a
+     * stable semantic bridge, unlike the budget line labels themselves, which
+     * are generated dynamically from the UOB.
+     */
+    private boolean capabilityMatchesCategory(
+            EventCapability capability,
+            ServiceCategory category) {
+        if (capability == null || category == null) {
+            return false;
+        }
+        return switch (capability) {
+            case EVENT_DEFINITION -> category == ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT;
+            case PROGRAMME_AND_EXPERIENCE -> category == ServiceCategory.PROGRAMME_AND_CONTENT
+                    || category == ServiceCategory.SPEAKER_MANAGEMENT
+                    || category == ServiceCategory.AWARDS_AND_ENTERTAINMENT
+                    || category == ServiceCategory.EVENT_TECHNOLOGY;
+            case VENUE_AND_PRODUCTION -> category == ServiceCategory.VENUE_AND_SPACE
+                    || category == ServiceCategory.AV_AND_PRODUCTION
+                    || category == ServiceCategory.EVENT_TECHNOLOGY
+                    || category == ServiceCategory.MEDIA_PHOTO_VIDEO;
+            case GUEST_MANAGEMENT -> category == ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT
+                    || category == ServiceCategory.ACCESSIBILITY_AND_INCLUSION
+                    || category == ServiceCategory.SECURITY_AND_ACCESS_CONTROL;
+            case HOSPITALITY_AND_TRAVEL -> category == ServiceCategory.CATERING_AND_HOSPITALITY
+                    || category == ServiceCategory.ACCOMMODATION
+                    || category == ServiceCategory.TRANSPORT_AND_LOGISTICS;
+            case MARKETING_AND_COMMS -> category == ServiceCategory.COMMUNICATIONS_AND_MARKETING
+                    || category == ServiceCategory.BRANDING_AND_SIGNAGE
+                    || category == ServiceCategory.MEDIA_PHOTO_VIDEO;
+            case COMMERCIAL_AND_PROCUREMENT -> category == ServiceCategory.FINANCE_AND_PROCUREMENT;
+            case RISK_AND_COMPLIANCE -> category == ServiceCategory.LEGAL_COMPLIANCE_AND_INSURANCE
+                    || category == ServiceCategory.SECURITY_AND_ACCESS_CONTROL
+                    || category == ServiceCategory.SUSTAINABILITY_AND_ESG;
+            case TEAM_AND_DELIVERY -> category == ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT
+                    || category == ServiceCategory.OTHER;
+        };
+    }
+
+    /**
+     * Provides a soft fallback match for unusual estimate lines by comparing
+     * meaningful tokens from the estimate against the catalog service identity.
+     */
+    private boolean textSignalsMatchService(BudgetScopeSignal signal, EventCatalogEntry entry) {
+        Set<String> signalTokens = tokens(signal.searchText());
+        if (signalTokens.isEmpty()) {
+            return false;
+        }
+        Set<String> serviceTokens = tokens(entry.displayName() + " " + entry.category().name()
+                + " " + entry.workstreamSlug());
+        signalTokens.retainAll(serviceTokens);
+        return !signalTokens.isEmpty();
+    }
+
+    /**
+     * Final write-path reconciliation. Catalog services and UOB/estimate scope
+     * are allowed to describe the same operational need, but persistence has one
+     * row per service identity and one row per dependency edge.
+     */
+    private PlanningPlanGeneration reconcileCatalogAndConceptProposal(PlanningPlanGeneration plan) {
+        List<PlanningPlanGeneration.ServiceDef> services = uniqueServices(plan.effectiveServices());
+        List<PlanningPlanGeneration.WorkstreamDef> workstreams = uniqueWorkstreams(plan.workstreams(), services);
+        List<PlanningPlanGeneration.DependencyDef> dependencies = uniqueDependencies(plan.dependencies());
+        List<PlanningPlanGeneration.RiskDef> risks = uniqueRisks(plan.risks());
+        return new PlanningPlanGeneration(
+                plan.eventSummary(),
+                plan.objectives(),
+                plan.audienceProfile(),
+                plan.planningAssumptions(),
+                workstreams,
+                services,
+                services,
+                plan.budgetStructure(),
+                plan.programmeStructure(),
+                plan.stakeholders(),
+                dependencies,
+                risks,
+                plan.communications(),
+                plan.sustainability(),
+                plan.missingInformationReport(),
+                plan.plannerQuestions(),
+                plan.readinessScores(),
+                plan.validationWarnings());
+    }
+
+    /**
+     * Keeps the first service for each stable identity. The normalizer may add
+     * suffixes when two upstream sources produce equivalent labels; persistence
+     * should still treat the catalog identity as canonical.
+     */
+    private List<PlanningPlanGeneration.ServiceDef> uniqueServices(
+            List<PlanningPlanGeneration.ServiceDef> services) {
+        Map<String, PlanningPlanGeneration.ServiceDef> byIdentity = new LinkedHashMap<>();
+        for (PlanningPlanGeneration.ServiceDef service : services != null ? services : List.<PlanningPlanGeneration.ServiceDef>of()) {
+            if (service == null) {
+                continue;
+            }
+            String key = stableServiceKey(service);
+            byIdentity.putIfAbsent(key, service);
+        }
+        return List.copyOf(byIdentity.values());
+    }
+
+    /**
+     * Rebuilds workstream service references against the reconciled service
+     * list, preventing stale duplicate ids from surviving into the UI.
+     */
+    private List<PlanningPlanGeneration.WorkstreamDef> uniqueWorkstreams(
+            List<PlanningPlanGeneration.WorkstreamDef> workstreams,
+            List<PlanningPlanGeneration.ServiceDef> services) {
+        Map<String, PlanningPlanGeneration.WorkstreamDef> byIdentity = new LinkedHashMap<>();
+        for (PlanningPlanGeneration.WorkstreamDef workstream : workstreams != null ? workstreams : List.<PlanningPlanGeneration.WorkstreamDef>of()) {
+            if (workstream == null) {
+                continue;
+            }
+            byIdentity.putIfAbsent(nonBlank(workstream.id(), normalizeKey(workstream.name())),
+                    new PlanningPlanGeneration.WorkstreamDef(
+                            workstream.id(),
+                            workstream.name(),
+                            workstream.description(),
+                            workstream.ownerRole(),
+                            workstream.priority(),
+                            List.of(),
+                            workstream.tasks()));
+        }
+        Map<String, List<String>> serviceIdsByWorkstream = new LinkedHashMap<>();
+        for (PlanningPlanGeneration.ServiceDef service : services) {
+            if (service.workstreamId() == null || service.workstreamId().isBlank()) {
+                continue;
+            }
+            serviceIdsByWorkstream.computeIfAbsent(service.workstreamId(), ignored -> new ArrayList<>())
+                    .add(service.id());
+        }
+        List<PlanningPlanGeneration.WorkstreamDef> reconciled = new ArrayList<>();
+        for (PlanningPlanGeneration.WorkstreamDef workstream : byIdentity.values()) {
+            if (serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()).isEmpty()) {
+                continue;
+            }
+            reconciled.add(new PlanningPlanGeneration.WorkstreamDef(
+                    workstream.id(),
+                    workstream.name(),
+                    workstream.description(),
+                    workstream.ownerRole(),
+                    workstream.priority(),
+                    serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()),
+                    workstream.tasks()));
+        }
+        return List.copyOf(reconciled);
+    }
+
+    /**
+     * Deduplicates dependency rows by the same semantic key the database cares
+     * about: one directed edge between the same two displayed nodes per plan.
+     */
+    private List<PlanningPlanGeneration.DependencyDef> uniqueDependencies(
+            List<PlanningPlanGeneration.DependencyDef> dependencies) {
+        Map<String, PlanningPlanGeneration.DependencyDef> byEdge = new LinkedHashMap<>();
+        for (PlanningPlanGeneration.DependencyDef dependency : dependencies != null ? dependencies : List.<PlanningPlanGeneration.DependencyDef>of()) {
+            if (dependency == null) {
+                continue;
+            }
+            String from = nonBlank(dependency.fromNode(), dependency.fromId());
+            String to = nonBlank(dependency.toNode(), dependency.toId());
+            if (from == null || to == null) {
+                continue;
+            }
+            byEdge.putIfAbsent(normalizeKey(from) + "->" + normalizeKey(to), dependency);
+        }
+        return List.copyOf(byEdge.values());
+    }
+
+    /** Keeps generated risk rows unique by stable id or normalized risk text. */
+    private List<PlanningPlanGeneration.RiskDef> uniqueRisks(List<PlanningPlanGeneration.RiskDef> risks) {
+        Map<String, PlanningPlanGeneration.RiskDef> byRisk = new LinkedHashMap<>();
+        for (PlanningPlanGeneration.RiskDef risk : risks != null ? risks : List.<PlanningPlanGeneration.RiskDef>of()) {
+            if (risk == null) {
+                continue;
+            }
+            byRisk.putIfAbsent(nonBlank(risk.id(), normalizeKey(risk.risk())), risk);
+        }
+        return List.copyOf(byRisk.values());
+    }
+
+    /** Chooses the most stable service identity available for reconciliation. */
+    private String stableServiceKey(PlanningPlanGeneration.ServiceDef service) {
+        return nonBlank(service.id(), normalizeKey(service.serviceName() + ":" + service.category()));
+    }
+
+    /** Lowercase tokenization used only for loose text matching. */
+    private Set<String> tokens(String value) {
+        if (value == null || value.isBlank()) {
+            return Set.of();
+        }
+        Set<String> result = new HashSet<>();
+        for (String token : value.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+            if (token.length() > 2) {
+                result.add(token);
+            }
+        }
+        return result;
+    }
+
+    /** Normalizes arbitrary generated labels into comparison keys. */
+    private String normalizeKey(String value) {
+        return value == null ? null : value.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
+    }
+
+    /** Returns the first non-blank candidate, or null when none are usable. */
+    private String nonBlank(String first, String second) {
+        if (first != null && !first.isBlank()) {
+            return first;
+        }
+        return second != null && !second.isBlank() ? second : null;
+    }
+
+    /** Small value object for approved estimate lines used as scope evidence. */
+    private record BudgetScopeSignal(
+            String id,
+            String label,
+            String scopeReference,
+            EventCapability capability,
+            BigDecimal amount,
+            String rationale,
+            String confidence) {
+
+        /** Planner-readable evidence attached to matched services. */
+        String evidenceText() {
+            StringBuilder builder = new StringBuilder("Budget estimate: ").append(label);
+            if (amount != null) {
+                builder.append(" (").append(amount).append(")");
+            }
+            if (scopeReference != null && !scopeReference.isBlank()) {
+                builder.append("; Scope: ").append(scopeReference);
+            }
+            if (rationale != null && !rationale.isBlank()) {
+                builder.append("; Rationale: ").append(rationale);
+            }
+            return builder.toString();
+        }
+
+        /** Notes carried into the generated proposal budget structure. */
+        String notes() {
+            List<String> parts = new ArrayList<>();
+            if (scopeReference != null && !scopeReference.isBlank()) {
+                parts.add("Scope: " + scopeReference);
+            }
+            if (rationale != null && !rationale.isBlank()) {
+                parts.add("Rationale: " + rationale);
+            }
+            if (confidence != null && !confidence.isBlank()) {
+                parts.add("Confidence: " + confidence);
+            }
+            return String.join("; ", parts);
+        }
+
+        /** Searchable text for fuzzy matching against catalog service labels. */
+        String searchText() {
+            return String.join(" ",
+                    label != null ? label : "",
+                    scopeReference != null ? scopeReference : "",
+                    rationale != null ? rationale : "",
+                    capability != null ? BudgetCategoryDefaults.categoryFor(capability) : "");
+        }
+    }
+
+    /** Adds primary event goals so every generated service remains tied to why the event exists. */
+    private void addObjectiveEvidence(List<String> evidence, CorporateEventNormalization normalization) {
+        if (normalization.objectives() == null)
+            return;
+        addIfPresent(evidence, "Primary objective", normalization.objectives().primaryObjective());
+        addIfPresent(evidence, "Success criteria", normalization.objectives().successCriteria());
+        addIfPresent(evidence, "KPIs", joinValues(normalization.objectives().kpis()));
+    }
+
+    /** Adds audience scale/profile because many Coordination decisions depend on who is attending. */
+    private void addAudienceEvidence(List<String> evidence, CorporateEventNormalization normalization) {
+        if (normalization.audience() == null)
+            return;
+        var audience = normalization.audience();
+        addIfPresent(evidence, "Audience", audience.audienceProfile());
+        addIfPresent(evidence, "Attendance", audience.planningAttendance());
+        addIfPresent(evidence, "Audience segments", joinValues(audience.audienceSegments()));
+    }
+
+    /** Adds stakeholder context for governance/service-owner work. */
+    private void addStakeholderEvidence(List<String> evidence, CorporateEventNormalization normalization) {
+        if (normalization.stakeholders() == null)
+            return;
+        normalization.stakeholders().stream()
+                .filter(stakeholder -> stakeholder != null)
+                .limit(4)
+                .forEach(stakeholder -> addIfPresent(evidence,
+                        "Stakeholder",
+                        joinValues(nullableValues(
+                                stakeholder.role(),
+                                stakeholder.name(),
+                                stakeholder.organisation()))));
+    }
+
+    /** Keeps open UOB questions attached to relevant generated services for planner review. */
+    private List<String> questionsForService(
+            EventCatalogEntry entry,
+            CorporateEventNormalization normalization) {
+        if (normalization == null || normalization.clarificationQuestions() == null)
+            return List.of();
+        String section = sourceSectionForService(entry);
+        return normalization.clarificationQuestions().stream()
+                .filter(question -> question != null && question.question() != null)
+                .filter(question -> question.fieldPath() == null
+                        || question.fieldPath().toLowerCase().contains(section.toLowerCase())
+                        || section.equals("scope")
+                        || section.equals("objectives"))
+                .map(CorporateEventNormalization.ClarificationQuestionItem::question)
+                .distinct()
+                .limit(4)
+                .toList();
+    }
+
+    /** Maps catalog categories back to UOB section names the planner recognizes. */
+    private String sourceSectionForService(EventCatalogEntry entry) {
+        String category = entry.category().name();
+        if (category.contains("VENUE"))
+            return "venueAndSpaces";
+        if (category.contains("CATERING"))
+            return "catering";
+        if (category.contains("REGISTRATION"))
+            return "registration";
+        if (category.contains("AV") || category.contains("TECHNOLOGY"))
+            return "avProductionAndTechnology";
+        if (category.contains("BRANDING"))
+            return "brandingAndSignage";
+        if (category.contains("COMMUNICATIONS"))
+            return "communications";
+        if (category.contains("LEGAL"))
+            return "complianceAndGovernance";
+        if (category.contains("PROGRAMME"))
+            return "programme";
+        if (category.contains("GOVERNANCE"))
+            return "stakeholders";
+        if (category.contains("FINANCE"))
+            return "budget";
+        if (category.contains("ACCOMMODATION"))
+            return "accommodation";
+        if (category.contains("TRANSPORT"))
+            return "transportAndLogistics";
+        return "scope";
+    }
+
+    /** Produces readable service-summary copy from the strongest Concept evidence. */
+    private String serviceDescription(
+            EventCatalogEntry entry,
+            List<String> evidence,
+            CorporateEventNormalization normalization,
+            CorporateEventPlan plan) {
+        String eventName = eventNameFrom(normalization, plan);
+        if (evidence.isEmpty()) {
+            return entry.displayName() + " is required for " + eventName
+                    + "; planner scoping is still needed.";
+        }
+        String objective = normalization != null && normalization.objectives() != null
+                ? normalization.objectives().primaryObjective()
+                : null;
+        String summary = entry.displayName() + " for " + eventName + ": "
+                + String.join("; ", evidence.stream().limit(3).toList());
+        if (objective != null && !objective.isBlank() && !summary.contains(objective)) {
+            summary += "; Primary objective: " + objective;
+        }
+        return summary + ".";
+    }
+
+    /** Carries approved Concept exclusions into service scope so planners see boundaries. */
+    private List<String> conceptExclusions(CorporateEventNormalization normalization) {
+        if (normalization == null || normalization.scope() == null || normalization.scope().exclusions() == null)
+            return List.of();
+        return normalization.scope().exclusions().stream()
+                .filter(value -> value != null && !value.isBlank())
+                .toList();
+    }
+
+    /** Chooses the best event name available from the UOB or plan aggregate. */
+    private String eventNameFrom(CorporateEventNormalization normalization, CorporateEventPlan plan) {
+        if (normalization != null
+                && normalization.eventIdentity() != null
+                && normalization.eventIdentity().eventName() != null
+                && !normalization.eventIdentity().eventName().isBlank()) {
+            return normalization.eventIdentity().eventName();
+        }
+        return plan.getEventName() != null ? plan.getEventName() : "this event";
+    }
+
+    /** Adds a label/value evidence item when the value is known. */
+    private void addIfPresent(List<String> evidence, String label, Object value) {
+        if (value == null)
+            return;
+        String text = value.toString();
+        if (!text.isBlank()) {
+            evidence.add(label + ": " + text);
+        }
+    }
+
+    /** Adds a label-only evidence item for true boolean requirements. */
+    private void addIfTrue(List<String> evidence, String label, boolean value) {
+        if (value) {
+            evidence.add(label);
+        }
+    }
+
+    /** Joins non-empty UOB values for compact service evidence. */
+    private String joinValues(List<String> values) {
+        if (values == null)
+            return null;
+        String joined = values.stream()
+                .filter(value -> value != null && !value.isBlank())
+                .reduce((left, right) -> left + ", " + right)
+                .orElse(null);
+        return joined != null && !joined.isBlank() ? joined : null;
+    }
+
+    /** Builds a list that may receive nullable source values before filtering. */
+    private List<String> nullableValues(String... values) {
+        List<String> result = new ArrayList<>();
+        for (String value : values) {
+            result.add(value);
+        }
+        return result;
+    }
+
+    /** Formats the UOB budget into a short evidence string. */
+    private String formatBudget(CorporateEventNormalization.Budget budget) {
+        if (budget == null || budget.total() == null)
+            return null;
+        return (budget.currency() != null ? budget.currency() + " " : "") + budget.total();
     }
 
     // Deleted: defaultWorkstreams, defaultServices, defaultDependencies,

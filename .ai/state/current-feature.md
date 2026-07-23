@@ -1,5 +1,169 @@
 # Current Feature Context
 
+## 2026-07-23 — Manual Coordination workstream creation restored
+
+User reported that planners must be able to create workstreams at will, because
+the generator can still miss a real event scope lane such as Travel,
+Accommodation & Transport. Restored the create-workstream flow end to end:
+`CorporatePlanGenerationService.createWorkstream(...)` now creates a
+planner-owned lane with a unique slug/code, optional description, owner role,
+priority, and lead team member. Added the store/repository read needed to
+generate unique codes across active and archived rows.
+
+The controller exposes `POST /api/v1/planning/plans/{planId}/workstreams` and
+returns a `WorkstreamResponse` DTO instead of leaking the JPA entity for the new
+write path. The frontend service wrapper, React Query mutation, and Services
+page are wired to a new `CreateWorkstreamDialog`. The Services view now keeps
+empty operational workstreams visible on the `All` tab so planners can add the
+first service to a lane the generator missed, while stale internal
+responsibility lanes such as Budget & Financial Control and Stakeholder
+Governance remain filtered out of the Services projection.
+
+Verification passed:
+- Backend focused test:
+  `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- Backend full check: `./gradlew check`
+- Frontend typecheck:
+  `pnpm exec turbo typecheck --filter eventorch`
+- Frontend lint: `pnpm exec turbo lint --filter eventorch`
+- Frontend test: `pnpm exec turbo test --filter eventorch`
+- Frontend build:
+  `pnpm exec turbo build --filter eventorch` passed after rerunning with
+  network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification remains unavailable because this session has
+no Chrome DevTools browser connector.
+
+## 2026-07-23 — UOB evidence enrichment for Coordination generation
+
+After committing the one-click handoff correction as
+`92aa312 fix(planning): restore one-click coordination handoff`, started the
+next quality slice: making generated Coordination services reflect approved UOB
+scope instead of generic catalog copy. `CorporatePlanGenerationService` now
+builds generated `ServiceDef` records from catalog identity plus UOB evidence:
+service descriptions include relevant section details and the primary
+objective; `source`, `scope`, `requirements`, readiness missing fields, owner,
+provider, and lifecycle metadata now carry Concept/UOB context where available.
+Category mapping reads venue/spaces, catering, registration, AV/technology,
+branding, communications, compliance, programme, stakeholders, budget,
+accommodation, transport, scope inclusions/exclusions, objectives, audience,
+and clarification questions.
+
+Added a regression using an NVIDIA launch UOB fixture proving generated Venue
+service copy contains the event name, primary objective, venue evidence, source
+section, and scope details instead of "Added from corporate event catalog
+baseline."
+
+Verification passed: backend
+`./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`.
+
+Follow-up from user feedback: the approved Concept budget estimate is now a
+dynamic scope source for Coordination generation. `CorporatePlanGenerationService`
+reads the approved estimate document, treats each generated line as a
+`BudgetScopeSignal` (label, scope reference, capability, amount, rationale,
+confidence), and matches those signals to catalog services through
+capability/category alignment plus text overlap. The labels themselves are not
+hardcoded. Matching services carry the estimate line id in
+`budgetLineIdsJson`, budget evidence in scope/source/requirements, and the
+proposal carries the estimate lines as `budgetStructure`.
+
+The catalog now owns service identity during generation (`entry.slug()` is set
+before catalog merge), while UOB and estimate lines enrich that identity. A
+final reconciliation pass deduplicates services, workstreams, risks, and
+dependency edges before write. This addresses the observed
+`Registration -> Event Technology` duplicate dependency conflict from the
+browser log, where catalog/UOB-generated paths could describe the same edge
+twice.
+
+Added a regression with arbitrary estimate labels (`Executive demo theatre
+infrastructure`, `Hybrid broadcast master control`) proving the labels enrich
+matching generated services and the final dependency graph keeps exactly one
+`Registration -> Event Technology` edge.
+
+Verification passed again: backend
+`./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` and
+`./gradlew check`.
+
+## 2026-07-23 — Coordination services empty group and wide-row layout fix
+
+User noticed `Travel, Accommodation & Transport` showing as an empty workstream
+and the generated service descriptions forcing tedious horizontal scrolling.
+Root cause: the corporate catalog emits all workstream templates, while
+conditional services such as accommodation/transport can be filtered out by the
+UOB. Generation now drops empty workstream shells during final reconciliation,
+so future regenerated Coordination plans only persist workstreams with service
+rows. Added a regression asserting a basic generated plan does not persist the
+empty Travel/Accommodation/Transport workstream.
+
+Correction after user challenge: dropping the workstream is wrong when the
+approved budget estimate itself states travel/hospitality scope. The generator
+now starts with UOB-resolved catalog services, then re-adds conditional catalog
+services when approved budget estimate lines match their capability/text. A
+dynamic `HOSPITALITY_AND_TRAVEL` estimate line such as "Executive travel and
+hospitality package" now activates `Accommodation` and `Transport & Logistics`
+under `Travel, Accommodation & Transport`, with the estimate line id and scope
+evidence attached to the service rows.
+
+Frontend Services view now also hides empty workstream groups from the current
+snapshot, so previously generated empty groups stop taking up space even before
+regeneration. The desktop table now uses a fixed table layout with constrained
+code/owner/provider/readiness/status columns and a wrapping service column.
+Long UOB-derived scope text remains visible and wraps vertically instead of
+pushing the table into horizontal scroll.
+
+Verification passed:
+- Backend focused test:
+  `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- Backend full check: `./gradlew check`
+- Frontend typecheck:
+  `./node_modules/.bin/turbo typecheck --filter eventorch`
+- Frontend test: `./node_modules/.bin/turbo test --filter eventorch`
+- Frontend lint: `./node_modules/.bin/turbo lint --filter eventorch`
+- Frontend build:
+  `./node_modules/.bin/turbo build --filter eventorch` passed after rerunning
+  with network access for Google Fonts.
+
+Browser/Chrome visual verification remains unavailable because this session has
+no Chrome DevTools browser connector.
+
+## 2026-07-23 — Service vs responsibility taxonomy cleanup
+
+User identified the deeper issue behind Budget/Stakeholder rows appearing in
+Coordination Services: the catalog mixed operational services with internal
+responsibilities/tasks. Cleaned the shared corporate service catalog so
+`Stakeholder Register`, `Budget Tracking & Reporting`, `Procurement & Purchase
+Order Management`, `Invoice & Payment Management`, and
+`Post-Event Financial Reconciliation` are no longer baseline services, and the
+shared `Stakeholder Governance` / `Budget & Financial Control` workstream
+templates no longer appear as service lanes.
+
+Added a backend generation guard: `FINANCE_AND_PROCUREMENT` entries are treated
+as internal financial-spine responsibilities, not service workspace rows.
+`GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT` is also excluded by default, with a
+small explicit allow-list for event-facing operational cases such as investor
+briefings, VIP handling, executive briefings, and shareholder registration.
+This keeps real attendee/stakeholder-facing operations available while moving
+admin artifacts out of the Services page.
+
+Frontend cleanup: the shared 5C dashboard data builder now filters stale
+finance/governance responsibility service rows out of the projected Services
+dataset, including older generated rows with `service-` code prefixes. This
+means existing snapshots stop showing those responsibilities on the Services
+page even before regeneration.
+
+Verification passed:
+- Backend focused test:
+  `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- Backend full check: `./gradlew check`
+- Frontend typecheck:
+  `./node_modules/.bin/turbo typecheck --filter eventorch`
+- Frontend lint: `./node_modules/.bin/turbo lint --filter eventorch`
+- Frontend test: `./node_modules/.bin/turbo test --filter eventorch`
+- Frontend build:
+  `./node_modules/.bin/turbo build --filter eventorch` with network access for
+  Google Fonts.
+
 ## 2026-07-23 — Coordination handoff UX correction and amendment regeneration fix
 
 User reported that the frontend proposal-status integration exposed the

@@ -439,10 +439,20 @@ export interface WorkstreamItem {
   readonly id: string;
   readonly planId: string;
   readonly name: string;
+  readonly workstreamCode: string | null;
   readonly description: string | null;
   readonly ownerRole: string | null;
   readonly capabilityType: EventCapability | null;
   readonly priority: string;
+  readonly leadTeamMemberId?: string | null;
+}
+
+export interface CreateWorkstreamInput {
+  readonly name: string;
+  readonly description?: string | null;
+  readonly ownerRole?: string | null;
+  readonly priority?: string | null;
+  readonly leadTeamMemberId?: string | null;
 }
 
 export interface ServiceRequirementItem {

@@ -36,6 +36,9 @@ public interface CorporatePlanGenerationStore {
     /** Lists active workstreams in planner display order. */
     List<Workstream> findActiveWorkstreams(UUID planId);
 
+    /** Lists all workstreams, including archived rows, for uniqueness checks. */
+    List<Workstream> findWorkstreamsByPlanId(UUID planId);
+
     /** Loads a single workstream for editing or archive validation. */
     Optional<Workstream> findWorkstreamById(UUID workstreamId);
 

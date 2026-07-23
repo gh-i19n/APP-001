@@ -7,6 +7,7 @@ import type {
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
+  CreateWorkstreamInput,
   ConvertOpenItemToConstraintInput,
   ConvertOpenItemToRiskInput,
   ConvertOpenItemToServiceInput,
@@ -299,6 +300,17 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/${planId}/workstreams`,
     );
     return unwrap(response?.data, "Unable to get workstreams.");
+  }
+
+  async createWorkstream(
+    planId: string,
+    input: CreateWorkstreamInput,
+  ): Promise<WorkstreamItem> {
+    const response = await this.http.post<ApiResponse<WorkstreamItem>>(
+      `/api/v1/planning/plans/${planId}/workstreams`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create workstream.");
   }
 
   async updateWorkstream(

@@ -64,6 +64,12 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
         return workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
     }
 
+    /** Delegates full workstream listing to the Spring Data repository. */
+    @Override
+    public List<Workstream> findWorkstreamsByPlanId(UUID planId) {
+        return workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
+    }
+
     /** Delegates workstream lookup to the Spring Data repository. */
     @Override
     public Optional<Workstream> findWorkstreamById(UUID workstreamId) {

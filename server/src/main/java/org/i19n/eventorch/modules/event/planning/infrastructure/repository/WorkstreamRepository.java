@@ -10,5 +10,7 @@ public interface WorkstreamRepository extends JpaRepository<Workstream, UUID> {
 
     List<Workstream> findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(UUID planId);
 
+    List<Workstream> findByPlanIdOrderByPriorityAscNameAsc(UUID planId);
+
     void deleteByPlanId(UUID planId);
 }

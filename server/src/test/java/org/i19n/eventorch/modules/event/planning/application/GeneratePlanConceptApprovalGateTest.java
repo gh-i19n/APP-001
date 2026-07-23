@@ -4,9 +4,21 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimateVersion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateVersionRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.junit.jupiter.api.Test;
@@ -14,8 +26,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -39,6 +53,10 @@ class GeneratePlanConceptApprovalGateTest {
     private EventRepository eventRepository;
     @Autowired
     private BriefUnderstandingRepository understandingRepository;
+    @Autowired
+    private BudgetEstimateRepository budgetEstimateRepository;
+    @Autowired
+    private BudgetEstimateVersionRepository budgetEstimateVersionRepository;
 
     @Test
     void refusesToGenerateWithoutClientApprovalOfTheConcept() {
@@ -61,6 +79,14 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(reloaded.getCoordinationGeneratedFromConceptLockedAt()).isNotNull();
         assertThat(reloaded.getCoordinationGeneratedAt()).isNotNull();
         assertThat(reloaded.getCoordinationCatalogVersion()).isEqualTo("corporate-event-catalog-v1");
+        assertThat(service.getWorkstreams(plan.getId()))
+                .noneMatch(workstream -> "Travel, Accommodation & Transport".equals(workstream.getName()));
+        assertThat(service.getWorkstreams(plan.getId()))
+                .noneMatch(workstream -> "Budget & Financial Control".equals(workstream.getName()))
+                .noneMatch(workstream -> "Stakeholder Governance".equals(workstream.getName()));
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .noneMatch(requirement -> "FINANCE_AND_PROCUREMENT".equals(requirement.getCategory()))
+                .noneMatch(requirement -> "Stakeholder Register".equals(requirement.getServiceName()));
     }
 
     /** Proves the new Coordination proposal step is non-destructive until commit. */
@@ -188,6 +214,238 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(service.getServiceRequirements(plan.getId())).isNotEmpty();
     }
 
+    /**
+     * Proves generated services carry approved UOB evidence instead of generic
+     * catalog placeholder copy.
+     */
+    @Test
+    void generatedServicesIncludeUobScopeEvidence() {
+        CorporateEventPlan plan = seedPlan(new CorporateEventNormalization(
+                new CorporateEventNormalization.EventIdentity(
+                        "NVIDIA Enterprise AI Innovation Launch 2027",
+                        "NVIDIA",
+                        List.of("2027-05-11"),
+                        "1 day",
+                        "Corporate launch",
+                        "Africa/Lagos"),
+                new CorporateEventNormalization.Objectives(
+                        "Launch the enterprise AI platform for regional clients.",
+                        List.of("Create executive buyer confidence"),
+                        List.of("Qualified pipeline"),
+                        "Sales leadership signs off the launch outcomes."),
+                new CorporateEventNormalization.Audience(
+                        "250-300",
+                        "Enterprise CIOs, CTOs, and strategic partners",
+                        List.of("Enterprise clients", "Technology partners"),
+                        List.of(),
+                        280,
+                        null,
+                        280,
+                        "English",
+                        null),
+                List.of(),
+                new CorporateEventNormalization.VenueAndSpaces(
+                        "Eko Convention Centre",
+                        "Victoria Island",
+                        "Lagos",
+                        "Nigeria",
+                        List.of("Main plenary", "Demo zone"),
+                        "300",
+                        true,
+                        "Step-free access required"),
+                null,
+                new CorporateEventNormalization.Scope(
+                        List.of("AI demo showcase", "Executive keynote"),
+                        List.of("Public ticket sales"),
+                        List.of("Launch experience plan")),
+                null, null, null, null, null, null, null, null, null, null, null,
+                List.of(), List.of(), List.of(), null));
+        lockCurrentConcept(plan.getEventId());
+
+        service.generatePlan(plan.getId());
+
+        ServiceRequirement venue = service.getServiceRequirements(plan.getId()).stream()
+                .filter(requirement -> "Venue".equals(requirement.getServiceName()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(venue.getDescription())
+                .contains("NVIDIA Enterprise AI Innovation Launch 2027")
+                .contains("Launch the enterprise AI platform")
+                .contains("Eko Convention Centre")
+                .doesNotContain("Added from corporate event catalog baseline");
+        assertThat(venue.getSourceJson()).contains("venueAndSpaces");
+        assertThat(venue.getScopeJson()).contains("Main plenary");
+    }
+
+    /**
+     * Proves approved estimate lines are dynamic scope evidence, not hardcoded
+     * workstream names. The line label can be event-specific, while its
+     * capability/text still enriches matching catalog services and the final
+     * dependency graph remains deduplicated for the DB write path.
+     */
+    @Test
+    void approvedEstimateLinesEnrichGeneratedServicesWithoutDuplicateDependencies() {
+        CorporateEventPlan plan = seedPlan(new CorporateEventNormalization(
+                new CorporateEventNormalization.EventIdentity(
+                        "NVIDIA Enterprise AI Innovation Launch 2027",
+                        "NVIDIA",
+                        List.of("2027-05-11"),
+                        "1 day",
+                        "Corporate launch",
+                        "Africa/Lagos"),
+                new CorporateEventNormalization.Objectives(
+                        "Launch an enterprise AI platform for strategic clients.",
+                        List.of(),
+                        List.of("Demo engagement"),
+                        "Client approval secured."),
+                new CorporateEventNormalization.Audience(
+                        "250",
+                        "Enterprise technology buyers",
+                        List.of("CIOs", "CTOs"),
+                        List.of(),
+                        250,
+                        null,
+                        250,
+                        "English",
+                        null),
+                List.of(),
+                new CorporateEventNormalization.VenueAndSpaces(
+                        "Eko Convention Centre",
+                        "Victoria Island",
+                        "Lagos",
+                        "Nigeria",
+                        List.of("Main plenary", "AI demo theatre"),
+                        "300",
+                        true,
+                        null),
+                null,
+                new CorporateEventNormalization.Scope(
+                        List.of("Executive keynote", "Hands-on AI demo lab"),
+                        List.of(),
+                        List.of("Launch experience plan")),
+                null, null, null, null, null, null, null, null, null, null, null,
+                List.of(), List.of(), List.of(), null));
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine(
+                        "Executive demo theatre infrastructure",
+                        "AI demo theatre and device/network readiness",
+                        EventCapability.PROGRAMME_AND_EXPERIENCE,
+                        "800000"),
+                estimateLine(
+                        "Hybrid broadcast master control",
+                        "Broadcast production for keynote and demo capture",
+                        EventCapability.VENUE_AND_PRODUCTION,
+                        "1200000")));
+        lockCurrentConcept(plan.getEventId());
+
+        service.generatePlan(plan.getId());
+
+        ServiceRequirement eventTechnology = service.getServiceRequirements(plan.getId()).stream()
+                .filter(requirement -> "Event Technology".equals(requirement.getServiceName()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(eventTechnology.getBudgetLineIdsJson()).contains("estimate-line-1");
+        assertThat(eventTechnology.getScopeJson()).contains("Executive demo theatre infrastructure");
+        assertThat(eventTechnology.getRequirementsJson()).contains("AI demo theatre and device/network readiness");
+
+        long registrationToEventTechEdges = service.getDependencyEdges(plan.getId()).stream()
+                .filter(edge -> "Registration".equals(edge.getFromNode())
+                        && "Event Technology".equals(edge.getToNode()))
+                .count();
+        assertThat(registrationToEventTechEdges).isEqualTo(1);
+    }
+
+    /**
+     * Proves dynamic approved estimate scope can activate conditional catalog
+     * services. A Hospitality/Travel budget line should create real travel
+     * service rows, not an empty workstream shell and not a dropped workstream.
+     */
+    @Test
+    void approvedHospitalityTravelEstimateActivatesTravelServices() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine(
+                        "Executive travel and hospitality package",
+                        "VIP airport transfers, speaker hotel rooms, and hospitality handling",
+                        EventCapability.HOSPITALITY_AND_TRAVEL,
+                        "600000")));
+        lockCurrentConcept(plan.getEventId());
+
+        service.generatePlan(plan.getId());
+
+        assertThat(service.getWorkstreams(plan.getId()))
+                .anySatisfy(workstream ->
+                        assertThat(workstream.getName()).isEqualTo("Travel, Accommodation & Transport"));
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .anySatisfy(requirement -> {
+                    assertThat(requirement.getServiceName()).isEqualTo("Accommodation");
+                    assertThat(requirement.getBudgetLineIdsJson()).contains("estimate-line-1");
+                    assertThat(requirement.getScopeJson()).contains("Executive travel and hospitality package");
+                })
+                .anySatisfy(requirement -> {
+                    assertThat(requirement.getServiceName()).isEqualTo("Transport & Logistics");
+                    assertThat(requirement.getBudgetLineIdsJson()).contains("estimate-line-1");
+                });
+    }
+
+    /**
+     * Proves budget estimate scope enriches operational services without turning
+     * Budget itself into a Services-page workstream.
+     */
+    @Test
+    void approvedCommercialEstimateDoesNotGenerateBudgetWorkstreamServices() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine(
+                        "Procurement and payment administration",
+                        "Commercial controls and vendor payment tracking",
+                        EventCapability.COMMERCIAL_AND_PROCUREMENT,
+                        "250000")));
+        lockCurrentConcept(plan.getEventId());
+
+        service.generatePlan(plan.getId());
+
+        assertThat(service.getWorkstreams(plan.getId()))
+                .noneMatch(workstream -> "Budget & Financial Control".equals(workstream.getName()));
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .noneMatch(requirement -> "FINANCE_AND_PROCUREMENT".equals(requirement.getCategory()))
+                .noneMatch(requirement -> requirement.getServiceName().contains("Budget"))
+                .noneMatch(requirement -> requirement.getServiceName().contains("Invoice"))
+                .noneMatch(requirement -> requirement.getServiceName().contains("Procurement"));
+    }
+
+    /**
+     * Proves planners can add an operational workstream manually when the
+     * generator misses a scope lane, and duplicate names still get stable codes.
+     */
+    @Test
+    void plannerCanCreateWorkstreamManually() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+
+        Workstream travel = service.createWorkstream(
+                plan.getId(),
+                "Travel, Accommodation & Transport",
+                "Flights, hotels, ground transfers, and hospitality movements.",
+                "Logistics Coordinator",
+                Priority.HIGH,
+                null);
+        Workstream duplicate = service.createWorkstream(
+                plan.getId(),
+                "Travel, Accommodation & Transport",
+                null,
+                null,
+                null,
+                null);
+
+        assertThat(travel.getWorkstreamCode()).isEqualTo("travel-accommodation-transport");
+        assertThat(travel.getOwnerRole()).isEqualTo("Logistics Coordinator");
+        assertThat(travel.getPriority()).isEqualTo(Priority.HIGH);
+        assertThat(duplicate.getWorkstreamCode()).isEqualTo("travel-accommodation-transport-2");
+        assertThat(service.getWorkstreams(plan.getId()))
+                .extracting(Workstream::getName)
+                .contains("Travel, Accommodation & Transport");
+    }
+
     /** Marks the event's Concept as client-approved so Coordination generation is allowed. */
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();
@@ -204,6 +462,11 @@ class GeneratePlanConceptApprovalGateTest {
 
     /** Creates the minimum durable Concept/plan fixture needed by generation tests. */
     private CorporateEventPlan seedPlan() {
+        return seedPlan(CorporateEventNormalization.empty());
+    }
+
+    /** Creates a durable Concept/plan fixture with caller-supplied UOB evidence. */
+    private CorporateEventPlan seedPlan(CorporateEventNormalization normalization) {
         UUID planId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
 
@@ -237,7 +500,7 @@ class GeneratePlanConceptApprovalGateTest {
         understanding.setLatestVersionNumber(1);
         try {
             understanding.setDraftJson(
-                    JsonMapper.builder().build().writeValueAsString(CorporateEventNormalization.empty()));
+                    JsonMapper.builder().build().writeValueAsString(normalization));
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to seed the brief understanding fixture.", exception);
         }
@@ -245,5 +508,59 @@ class GeneratePlanConceptApprovalGateTest {
         understandingRepository.saveUnderstanding(understanding);
 
         return plan;
+    }
+
+    /** Creates an approved budget estimate snapshot for the plan under test. */
+    private void seedApprovedBudgetEstimate(
+            CorporateEventPlan plan,
+            List<BudgetEstimateDraft.EstimateLine> lines) {
+        UUID estimateId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        BudgetEstimateDocument document = new BudgetEstimateDocument(
+                new BudgetEstimateDraft(lines, List.of(), List.of(), "HIGH", "USD"),
+                (BudgetEstimateAnalysis) null);
+        String snapshotJson;
+        try {
+            snapshotJson = JsonMapper.builder().build().writeValueAsString(document);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to seed approved estimate fixture.", exception);
+        }
+
+        BudgetEstimateVersion version = new BudgetEstimateVersion();
+        version.setId(versionId);
+        version.setEstimateId(estimateId);
+        version.setVersionNumber(1);
+        version.setSnapshotJson(snapshotJson);
+        version.setApprovedBy(actorId);
+        version.setApprovedAt(Instant.now());
+        budgetEstimateVersionRepository.save(version);
+
+        BudgetEstimate estimate = new BudgetEstimate();
+        estimate.setId(estimateId);
+        estimate.setPlanId(plan.getId());
+        estimate.setEventId(plan.getEventId());
+        estimate.setStatus(BudgetEstimateStatus.APPROVED);
+        estimate.setDraftJson(snapshotJson);
+        estimate.setLatestVersionNumber(1);
+        estimate.setLatestApprovedVersionId(versionId);
+        estimate.setGeneratedBy(actorId);
+        estimate.setApprovedBy(actorId);
+        budgetEstimateRepository.save(estimate);
+    }
+
+    /** Builds a dynamic estimate line; labels are deliberately caller-supplied. */
+    private BudgetEstimateDraft.EstimateLine estimateLine(
+            String label,
+            String scopeReference,
+            EventCapability capability,
+            String amount) {
+        return new BudgetEstimateDraft.EstimateLine(
+                label,
+                scopeReference,
+                capability,
+                new BigDecimal(amount),
+                "Generated from approved UOB scope.",
+                "HIGH");
     }
 }
