@@ -165,6 +165,29 @@ class GeneratePlanConceptApprovalGateTest {
                 });
     }
 
+    /**
+     * Proves a newly approved Concept baseline can replace the previous generated
+     * Coordination rows instead of getting stuck on duplicate workstream/service
+     * records.
+     */
+    @Test
+    void newlyApprovedConceptBaselineCanRegenerateOperationalRows() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        service.generatePlan(plan.getId());
+        Instant firstBaseline = planRepository.findById(plan.getId()).orElseThrow()
+                .getCoordinationGeneratedFromConceptLockedAt();
+
+        advanceConceptLock(plan.getEventId());
+
+        service.generatePlan(plan.getId());
+
+        CorporateEventPlan regenerated = planRepository.findById(plan.getId()).orElseThrow();
+        assertThat(regenerated.getCoordinationGeneratedFromConceptLockedAt())
+                .isAfter(firstBaseline);
+        assertThat(service.getServiceRequirements(plan.getId())).isNotEmpty();
+    }
+
     /** Marks the event's Concept as client-approved so Coordination generation is allowed. */
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();

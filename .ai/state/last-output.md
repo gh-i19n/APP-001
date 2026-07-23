@@ -1,3 +1,72 @@
+## 2026-07-23 — Coordination handoff UX correction and amendment regeneration fix
+
+Corrected the proposal-status frontend wiring after user feedback. The Services
+screen no longer exposes proposal and commit as required separate clicks. Its
+primary action calls the one-click generate/update flow again; proposal status
+only controls the label/disabled state.
+
+Also fixed the amended-Concept duplicate conflict by flushing generated-row
+deletes before reinserting regenerated Coordination rows. Added a focused
+backend regression for the exact newly approved Concept baseline replacement
+case.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/` with Node path exported.
+- `./node_modules/.bin/turbo test --filter eventorch -- planning-initialization-control`
+  passed.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/planning-initialization-control.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/__tests__/planning-initialization-control.test.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/infrastructure/repository/CorporatePlanGenerationStoreAdapter.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Known next gap:
+- Generated workstream/service content still reads too generic. The generator
+  uses UOB normalization mainly for catalog inclusion/filtering; it needs a
+  dedicated UOB-evidence enrichment slice so service descriptions, scope,
+  assumptions, and review questions reflect the approved Concept.
+
+## 2026-07-23 — Coordination proposal status UI wiring
+
+Committed the backend proposal status contract:
+`c6757c2 feature(planning): expose coordination proposal status`.
+
+Then wired the Coordination Services header to the proposal state:
+
+- `NONE` / `STALE` -> generate or regenerate proposal.
+- `READY` -> commit proposal to Coordination records.
+- `COMMITTED` -> disable the action.
+- `NOT_READY` -> keep the Concept approval dependency visible.
+
+Verification:
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/` with Node path exported.
+- `./node_modules/.bin/turbo test --filter eventorch -- planning-initialization-control`
+  passed.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed.
+- Browser/Chrome verification not completed: no Chrome DevTools browser
+  connector is available in this session.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/lib/react-query/query-keys.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/planning-initialization-control.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/__tests__/planning-initialization-control.test.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/services/corporate-event-plan.service.ts`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+
 ## 2026-07-23 — Coordination proposal status contract
 
 Added the backend status contract for Coordination proposal review. The UI can

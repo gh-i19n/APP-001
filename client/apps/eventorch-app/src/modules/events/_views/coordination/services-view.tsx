@@ -16,6 +16,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   useAddCatalogServiceMutation,
+  useCoordinationProposalStatus,
   useDeleteServiceMutation,
   useDuplicateServiceMutation,
   useGeneratePlanMutation,
@@ -722,9 +723,28 @@ export function ServicesView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
+  const proposalStatus = useCoordinationProposalStatus(planId);
   const generatePlanning = useGeneratePlanMutation(eventId);
   const conceptApproval = useConceptApprovalStatus(eventId);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const proposalState = proposalStatus.data?.state;
+
+  // The Services page is the first Coordination surface, so its primary action
+  // stays one-click: the backend still keeps proposal metadata internally, but
+  // planners should not have to run proposal and commit as separate chores here.
+  function runCoordinationHandoff() {
+    if (!planId) return;
+    setGenerationError(null);
+    generatePlanning.mutate(planId, {
+      onError: (error) =>
+        setGenerationError(
+          getApiErrorMessage(
+            error,
+            "Unable to update workstreams and services from the approved Concept.",
+          ),
+        ),
+    });
+  }
 
   return (
     <DesignShell active="coordination">
@@ -750,24 +770,17 @@ export function ServicesView() {
                   conceptApproved={conceptApproval.approved}
                   hasWorkspace={data.workstreams.length > 0}
                   initializing={generatePlanning.isPending}
-                  label="Generate workstream and services"
-                  onInitialize={() => {
-                    setGenerationError(null);
-                    generatePlanning.mutate(planId, {
-                      onError: (error) =>
-                        setGenerationError(
-                          getApiErrorMessage(
-                            error,
-                            "Unable to generate workstreams and services.",
-                          ),
-                        ),
-                    });
-                  }}
+                  proposalState={proposalState}
+                  onInitialize={runCoordinationHandoff}
                 />
               ) : null}
             </div>
             {generationError ? (
               <p className="mt-3 text-sm text-danger">{generationError}</p>
+            ) : proposalStatus.data?.message && planId ? (
+              <p className="mt-3 text-sm text-ink-4">
+                {proposalStatus.data.message}
+              </p>
             ) : !conceptApproval.approved && planId ? (
               <p className="mt-3 text-sm text-ink-4">
                 The client needs to approve the event concept before the

@@ -80,6 +80,7 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
     @Override
     public void deleteWorkstreamsByPlanId(UUID planId) {
         workstreamRepository.deleteByPlanId(planId);
+        workstreamRepository.flush();
     }
 
     /** Delegates full service listing to the Spring Data repository. */
@@ -124,6 +125,7 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
     @Override
     public void deleteServicesByPlanId(UUID planId) {
         serviceRequirementRepository.deleteByPlanId(planId);
+        serviceRequirementRepository.flush();
     }
 
     /** Delegates dependency listing to the Spring Data repository. */
@@ -154,6 +156,7 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
     @Override
     public void deleteDependencyEdgesByPlanId(UUID planId) {
         dependencyEdgeRepository.deleteByPlanId(planId);
+        dependencyEdgeRepository.flush();
     }
 
     /** Delegates risk listing to the Spring Data repository. */
@@ -172,12 +175,14 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
     @Override
     public void deleteRiskItemsByPlanId(UUID planId) {
         riskItemRepository.deleteByPlanId(planId);
+        riskItemRepository.flush();
     }
 
     /** Delegates objective cleanup to the Spring Data repository. */
     @Override
     public void deleteObjectivesByPlanId(UUID planId) {
         objectiveRepository.deleteByPlanId(planId);
+        objectiveRepository.flush();
     }
 
     /** Delegates objective persistence to the Spring Data repository. */

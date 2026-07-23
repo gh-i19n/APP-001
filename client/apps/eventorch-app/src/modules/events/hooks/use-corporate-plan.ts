@@ -83,6 +83,55 @@ export function useGeneratePlanMutation(eventId?: string) {
       invalidateQueries: (_, planId) =>
         [
           queryKeyRegistry.corporate.generatedPlan(planId),
+          queryKeyRegistry.corporate.coordinationProposalStatus(planId),
+          queryKeyRegistry.corporate.coordinationProposal(planId),
+          queryKeyRegistry.corporate.workstreams(planId),
+          queryKeyRegistry.corporate.services(planId),
+          queryKeyRegistry.corporate.dependencies(planId),
+          queryKeyRegistry.corporate.risks(planId),
+          queryKeyRegistry.corporate.readiness(planId),
+          queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useCoordinationProposalStatus(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.coordinationProposalStatus(planId ?? "none"),
+    (service) => service.getCoordinationProposalStatus(planId!),
+    { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function useProposeCoordinationPlanMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, planId: string) => service.proposeCoordinationPlan(planId),
+    {
+      invalidateQueries: (_, planId) =>
+        [
+          queryKeyRegistry.corporate.coordinationProposalStatus(planId),
+          queryKeyRegistry.corporate.coordinationProposal(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useCommitCoordinationPlanMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, planId: string) => service.commitCoordinationPlan(planId),
+    {
+      invalidateQueries: (_, planId) =>
+        [
+          queryKeyRegistry.corporate.coordinationProposalStatus(planId),
+          queryKeyRegistry.corporate.coordinationProposal(planId),
+          queryKeyRegistry.corporate.generatedPlan(planId),
           queryKeyRegistry.corporate.workstreams(planId),
           queryKeyRegistry.corporate.services(planId),
           queryKeyRegistry.corporate.dependencies(planId),

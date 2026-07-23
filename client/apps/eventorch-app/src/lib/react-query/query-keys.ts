@@ -106,6 +106,10 @@ export const queryKeyRegistry = {
     detail: (planId: string) => ["corporate-planning", "plan", planId] as const,
     generatedPlan: (planId: string) =>
       ["corporate-planning", "generated-plan", planId] as const,
+    coordinationProposalStatus: (planId: string) =>
+      ["corporate-planning", "coordination-proposal-status", planId] as const,
+    coordinationProposal: (planId: string) =>
+      ["corporate-planning", "coordination-proposal", planId] as const,
     dashboardSnapshotByPlan: (planId: string) =>
       ["corporate-planning", "dashboard-snapshot", "plan", planId] as const,
     dashboardSnapshotByEvent: (eventId: string) =>

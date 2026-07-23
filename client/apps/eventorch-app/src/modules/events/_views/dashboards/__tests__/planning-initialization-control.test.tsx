@@ -72,4 +72,65 @@ describe("PlanningInitializationControl", () => {
       }),
     ).toBeDisabled();
   });
+
+  it("uses proposal status without exposing proposal and commit as separate chores", () => {
+    const onInitialize = vi.fn();
+    const { rerender } = render(
+      <PlanningInitializationControl
+        conceptApproved
+        hasWorkspace={false}
+        initializing={false}
+        onInitialize={onInitialize}
+        proposalState="NONE"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Generate workstream and services" }),
+    ).toBeEnabled();
+
+    rerender(
+      <PlanningInitializationControl
+        conceptApproved
+        hasWorkspace={false}
+        initializing={false}
+        onInitialize={onInitialize}
+        proposalState="READY"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Update workstreams from proposal" }),
+    ).toBeEnabled();
+
+    rerender(
+      <PlanningInitializationControl
+        conceptApproved
+        hasWorkspace
+        initializing={false}
+        onInitialize={onInitialize}
+        proposalState="STALE"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Update from approved Concept" }),
+    ).toBeEnabled();
+  });
+
+  it("disables the handoff action after the current proposal is committed", () => {
+    render(
+      <PlanningInitializationControl
+        conceptApproved
+        hasWorkspace
+        initializing={false}
+        onInitialize={vi.fn()}
+        proposalState="COMMITTED"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Coordination plan committed" }),
+    ).toBeDisabled();
+  });
 });

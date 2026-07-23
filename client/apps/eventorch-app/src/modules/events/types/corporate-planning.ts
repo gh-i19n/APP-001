@@ -396,6 +396,26 @@ export interface CorporateEventPlanResponse {
   readonly approvedAt: string | null;
 }
 
+export type CoordinationProposalState =
+  | "NOT_READY"
+  | "NONE"
+  | "READY"
+  | "COMMITTED"
+  | "STALE";
+
+export interface CoordinationProposalStatusResponse {
+  readonly state: CoordinationProposalState;
+  readonly conceptLocked: boolean;
+  readonly hasProposal: boolean;
+  readonly proposalCurrent: boolean;
+  readonly committedCurrent: boolean;
+  readonly conceptLockedAt: string | null;
+  readonly proposedAt: string | null;
+  readonly committedAt: string | null;
+  readonly catalogVersion: string | null;
+  readonly message: string;
+}
+
 export interface PlannerAssumptionItem {
   readonly id: string;
   readonly planId: string;

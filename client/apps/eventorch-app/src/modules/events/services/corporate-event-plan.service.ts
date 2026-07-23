@@ -6,6 +6,7 @@ import type {
   BriefIngestionResponse,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
+  CoordinationProposalStatusResponse,
   ConvertOpenItemToConstraintInput,
   ConvertOpenItemToRiskInput,
   ConvertOpenItemToServiceInput,
@@ -104,6 +105,31 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to generate plan.");
+  }
+
+  async getCoordinationProposalStatus(
+    planId: string,
+  ): Promise<CoordinationProposalStatusResponse> {
+    const response = await this.http.get<
+      ApiResponse<CoordinationProposalStatusResponse>
+    >(`/api/v1/planning/plans/${planId}/coordination/proposal/status`);
+    return unwrap(response?.data, "Unable to load Coordination proposal status.");
+  }
+
+  async proposeCoordinationPlan(planId: string): Promise<PlanningPlanGeneration> {
+    const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
+      `/api/v1/planning/plans/${planId}/coordination/proposal`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to generate Coordination proposal.");
+  }
+
+  async commitCoordinationPlan(planId: string): Promise<PlanningPlanGeneration> {
+    const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
+      `/api/v1/planning/plans/${planId}/coordination/commit`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to commit Coordination proposal.");
   }
 
   async confirmUnderstandingChapter(

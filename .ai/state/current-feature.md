@@ -1,5 +1,58 @@
 # Current Feature Context
 
+## 2026-07-23 — Coordination handoff UX correction and amendment regeneration fix
+
+User reported that the frontend proposal-status integration exposed the
+internal proposal/commit split as a confusing multi-click sequence, and that
+after amending Concept and receiving client approval again the previous
+workstreams remained while regeneration failed with a duplicate/conflict error.
+Correction: the Services page now uses the one-click `generatePlan` flow again;
+the backend still records proposal metadata internally, but planners do not
+have to manually run proposal then commit from the Services screen. The CTA now
+uses proposal status only for copy/state: missing proposal generates the
+workstream/services, stale approved Concept says "Update from approved Concept",
+ready proposal says "Update workstreams from proposal", and current committed
+baseline disables the action.
+
+Backend fix: `CorporatePlanGenerationStoreAdapter` now flushes generation
+cleanup deletes before reinserting generated objectives, workstreams, services,
+dependencies, and risks. This prevents same-transaction duplicate conflicts
+when a newly approved Concept baseline replaces the previous generated
+Coordination rows. Added a regression proving a newly approved Concept baseline
+can regenerate operational rows.
+
+Product gap acknowledged: the current deterministic generator does use the UOB
+to resolve conditional catalog inclusions, but persisted service descriptions
+and much of the generated workstream feel are still generic catalog copy. The
+next quality slice should inject UOB scope/evidence into generated services:
+objectives, audience, constraints, assumptions, source text, and open questions
+that explain why each service exists.
+
+Verification passed: backend
+`./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`; frontend
+`./node_modules/.bin/turbo typecheck --filter eventorch`,
+`./node_modules/.bin/turbo test --filter eventorch -- planning-initialization-control`,
+and `./node_modules/.bin/turbo lint --filter eventorch` with Node path exported.
+
+## 2026-07-23 — Coordination proposal status UI wiring
+
+User asked to proceed after listing sprint slices. First committed the verified
+backend proposal status contract as `c6757c2 feature(planning): expose
+coordination proposal status`. Then wired the frontend Services Coordination
+entry point to use the new status contract through existing `HttpAdapter`
+service wrappers and React Query hooks. The Services header now follows backend
+state: `NONE`/`STALE` generates or regenerates a proposal, `READY` commits the
+reviewed proposal, `COMMITTED` disables the handoff action, and `NOT_READY`
+continues to explain the Concept approval dependency. Added query keys, service
+methods, hooks, frontend response types, and focused button tests.
+
+Verification passed with Node from `/home/i19n/.nvm/versions/node/v24.18.0/bin`:
+`./node_modules/.bin/turbo typecheck --filter eventorch`,
+`./node_modules/.bin/turbo test --filter eventorch -- planning-initialization-control`,
+and `./node_modules/.bin/turbo lint --filter eventorch`. Browser/Chrome
+verification could not run because no Chrome DevTools browser connector is
+available in this session.
+
 ## 2026-07-23 — Coordination proposal status contract
 
 User asked to proceed with the next implementation after the read/review path.
