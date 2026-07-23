@@ -153,7 +153,24 @@ public record PlanningDashboardSnapshotResponse(
         Integer progressPercent,
         List<String> linkedRiskIds,
         Priority maxRiskImpact,
-        TeamMemberRef lead
+        TeamMemberRef lead,
+        List<ResponsibilityItem> responsibilities
+    ) {}
+
+    /**
+     * Represents internal event-team accountability before or after assignment.
+     * It intentionally contains no provider, contract, or service status.
+     */
+    public record ResponsibilityItem(
+        UUID id,
+        String title,
+        String description,
+        String status,
+        String priority,
+        String sourceType,
+        String suggestedOwnerRole,
+        TeamMemberRef assignedMember,
+        long version
     ) {}
 
     public record PlanningServiceGraph(

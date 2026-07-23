@@ -1,3 +1,60 @@
+## 2026-07-23 — Coordination ownership workflow completed
+
+Completed the frontend and backend refactor around the accepted hierarchy:
+Master Plan owns workstreams and internal responsibilities; Services is a
+strict external-provider projection; My Work contains only assigned work.
+
+Master Plan now supports manual and corporate-catalog workstreams plus internal
+responsibility creation, editing, assignment, progress, and removal. Catalog
+workstreams seed their responsibility template idempotently but do not activate
+external services. Regeneration preserves stable responsibility assignment and
+progress as well as planner-added responsibilities.
+
+Services no longer creates or edits workstreams. Adding an external service
+selects an existing Master Plan lane before opening the catalog/custom-service
+flow. It is now a flat service register with read-only workstream context,
+rather than a second expandable workstream board. The duplicate per-workstream
+add actions are gone, and the Concept-to-Coordination generation control has
+moved to Master Plan. Long scope text wraps without horizontal scrolling or
+mobile truncation.
+
+Updated ADR-016 and the Coordination product plan with the screen ownership
+contract. Per user instruction, no tests, typechecks, builds, or browser
+verification ran in this pass. Source boundary scans and `git diff --check`
+passed.
+
+## 2026-07-23 — Coordination workstream architecture realigned
+
+Implemented the corrected Coordination hierarchy across backend and frontend:
+
+```text
+Workstream
+  ├── internal responsibilities (unassigned until deliberately assigned)
+  ├── external service requirements
+  └── milestones and dependencies
+```
+
+The corporate catalog now defines neutral accountable delivery lanes and a
+separate responsibility catalog. Generation persists those responsibilities as
+`RESPONSIBILITY` work items linked to their workstream, with source
+classification and suggested roles, while external services continue through
+`ServiceRequirement`. Workstream descriptions include concise approved
+UOB/Concept evidence, and the catalog version is bumped so existing plans can
+regenerate into the corrected model.
+
+Master Plan now defaults to a Workstreams tab that shows internal
+responsibilities, assignment state, suggested owner role, source, and a
+separate external-service count. It also supports neutral manual workstream
+creation. Services remains the external-provider projection and locally hides
+internal-only lanes.
+
+Updated ADR-016, the Coordination stage plan, and the canonical lifecycle
+document to state that Master Plan owns the event-level model while My Work is
+only the assigned-person projection.
+
+Per explicit user instruction, no tests, typechecks, builds, or browser checks
+were run. Source review and `git diff --check` completed.
+
 ## 2026-07-23 — External service boundary completed
 
 Service Coordination is now external-provider-only. The corporate catalog

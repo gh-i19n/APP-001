@@ -949,6 +949,41 @@ export interface PlanningWorkstreamNode {
   readonly linkedRiskIds: readonly string[];
   readonly maxRiskImpact: string | null;
   readonly lead: TeamMemberRef | null;
+  readonly responsibilities?: readonly PlanningResponsibilityItem[];
+}
+
+/** Internal accountability beneath a workstream, distinct from a vendor service. */
+export interface PlanningResponsibilityItem {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly status: string;
+  readonly priority: string;
+  readonly sourceType: string | null;
+  readonly suggestedOwnerRole: string | null;
+  readonly assignedMember: TeamMemberRef | null;
+  readonly version: number;
+}
+
+/** Planner input for adding internal accountability beneath a workstream. */
+export interface CreateWorkstreamResponsibilityInput {
+  readonly title: string;
+  readonly description?: string | null;
+  readonly suggestedOwnerRole?: string | null;
+  readonly priority?: string | null;
+  readonly assignedTeamMemberId?: string | null;
+}
+
+/** Planner input for editing, assigning, or completing a responsibility. */
+export interface UpdateWorkstreamResponsibilityInput {
+  readonly expectedVersion: number;
+  readonly title?: string;
+  readonly description?: string | null;
+  readonly suggestedOwnerRole?: string | null;
+  readonly priority?: string | null;
+  readonly status?: string | null;
+  readonly assignedTeamMemberId?: string | null;
+  readonly clearAssignedTeamMember?: boolean;
 }
 
 export interface PlanningServiceGraph {
@@ -1161,6 +1196,7 @@ export interface CatalogWorkstreamEntry {
   readonly description: string | null;
   readonly ownerRole: string | null;
   readonly priority: string;
+  readonly responsibilities: number;
   readonly services: number;
   readonly activeServices: number;
   readonly active: boolean;

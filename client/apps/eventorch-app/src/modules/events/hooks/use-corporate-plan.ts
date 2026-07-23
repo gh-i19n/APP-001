@@ -5,8 +5,10 @@ import { dependencies } from "@/lib/tools/dependencies";
 import type { CorporateEventPlanService } from "../services/corporate-event-plan.service";
 import type {
   AudienceDto,
+  CreateWorkstreamResponsibilityInput,
   ServiceTiming,
   ObjectiveDto,
+  UpdateWorkstreamResponsibilityInput,
 } from "../types/corporate-planning";
 
 const { useServiceQuery, useServiceMutation } =
@@ -381,6 +383,84 @@ export function useCreateWorkstreamMutation(eventId?: string, planId?: string) {
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
+}
+
+/** Creates an internal responsibility and refreshes Master Plan and My Work. */
+export function useCreateWorkstreamResponsibilityMutation(
+  eventId?: string,
+  planId?: string,
+  workstreamId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: CreateWorkstreamResponsibilityInput,
+    ) =>
+      service.createWorkstreamResponsibility(planId!, workstreamId!, input),
+    {
+      invalidateQueries: () => responsibilityInvalidationKeys(eventId, planId),
+    },
+  );
+}
+
+/** Updates assignment or responsibility content from Master Plan. */
+export function useUpdateWorkstreamResponsibilityMutation(
+  eventId?: string,
+  planId?: string,
+  workstreamId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly responsibilityId: string;
+        readonly fields: UpdateWorkstreamResponsibilityInput;
+      },
+    ) =>
+      service.updateWorkstreamResponsibility(
+        planId!,
+        workstreamId!,
+        input.responsibilityId,
+        input.fields,
+      ),
+    {
+      invalidateQueries: () => responsibilityInvalidationKeys(eventId, planId),
+    },
+  );
+}
+
+/** Removes an internal responsibility while retaining the workstream lane. */
+export function useRemoveWorkstreamResponsibilityMutation(
+  eventId?: string,
+  planId?: string,
+  workstreamId?: string,
+) {
+  return useServiceMutation(
+    (service, responsibilityId: string) =>
+      service.removeWorkstreamResponsibility(
+        planId!,
+        workstreamId!,
+        responsibilityId,
+      ),
+    {
+      invalidateQueries: () => responsibilityInvalidationKeys(eventId, planId),
+    },
+  );
+}
+
+/** Lists every projection affected by a responsibility command. */
+function responsibilityInvalidationKeys(eventId?: string, planId?: string) {
+  return [
+    eventId
+      ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+      : null,
+    planId
+      ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+      : null,
+    eventId ? queryKeyRegistry.collaboration.myWork(eventId) : null,
+    eventId ? queryKeyRegistry.collaboration.activity(eventId) : null,
+    eventId ? queryKeyRegistry.collaboration.notifications(eventId) : null,
+  ].filter((key): key is NonNullable<typeof key> => key !== null);
 }
 
 export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {

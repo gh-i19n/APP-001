@@ -7,6 +7,7 @@ import type {
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
+  CreateWorkstreamResponsibilityInput,
   CreateWorkstreamInput,
   ConvertOpenItemToConstraintInput,
   ConvertOpenItemToRiskInput,
@@ -30,6 +31,7 @@ import type {
   WorkstreamItem,
   DeliverableItem,
   TaskItem,
+  UpdateWorkstreamResponsibilityInput,
   BriefDocumentVersion,
   FieldProvenance,
 } from "../types/corporate-planning";
@@ -312,6 +314,42 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create workstream.");
+  }
+
+  /** Adds internal accountability beneath an existing shared workstream. */
+  async createWorkstreamResponsibility(
+    planId: string,
+    workstreamId: string,
+    input: CreateWorkstreamResponsibilityInput,
+  ): Promise<void> {
+    await this.http.post(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities`,
+      input,
+    );
+  }
+
+  /** Edits or assigns an internal workstream responsibility. */
+  async updateWorkstreamResponsibility(
+    planId: string,
+    workstreamId: string,
+    responsibilityId: string,
+    input: UpdateWorkstreamResponsibilityInput,
+  ): Promise<void> {
+    await this.http.patch(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities/${responsibilityId}`,
+      input,
+    );
+  }
+
+  /** Removes responsibility scope without removing its workstream. */
+  async removeWorkstreamResponsibility(
+    planId: string,
+    workstreamId: string,
+    responsibilityId: string,
+  ): Promise<void> {
+    await this.http.delete(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities/${responsibilityId}`,
+    );
   }
 
   async updateWorkstream(

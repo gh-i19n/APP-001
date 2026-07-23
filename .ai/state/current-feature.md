@@ -1,5 +1,57 @@
 # Current Feature Context
 
+## 2026-07-23 — Coordination ownership workflow completed
+
+The active implementation now enforces one shared Coordination hierarchy with
+separate editing surfaces:
+
+```text
+Master Plan workstream
+  ├── internal responsibilities → event-team accountability
+  ├── external services         → venue/vendor/provider delivery
+  └── timing and dependencies
+```
+
+Backend:
+
+- Catalog and generated responsibilities persist as stage-aware `WorkItem`
+  records beneath a durable workstream, without provider fields.
+- A dedicated responsibility application service and controller now own
+  create, edit, assignment, status, and removal.
+- Workstream archive/merge transfers responsibilities with the lane or removes
+  them explicitly when no destination is selected.
+- Regeneration reuses workstreams and stable generated responsibilities,
+  preserving planner-added responsibilities, assignments, and progress.
+- Adding or reactivating a corporate catalog workstream idempotently seeds its
+  internal responsibility template. External services remain opt-in.
+- The Master Plan catalog includes responsibility-only, service-only, and
+  mixed workstream templates.
+
+Frontend:
+
+- Master Plan owns new workstream, add from corporate catalog, workstream edit,
+  and responsibility create/edit/assign/status/remove controls.
+- The catalog picker excludes active workstreams and reports separate internal
+  responsibility and external-service counts.
+- Services has no workstream-authoring controls. `Add external service` first
+  selects an existing Master Plan lane, then opens the service catalog/custom
+  service flow.
+- The Concept-to-Coordination generation control now lives in Master Plan.
+- Services is a flat external-service register, not a second workstream board:
+  workstream is a read-only column/label, and the duplicate per-workstream add
+  actions and expandable lane headers are removed.
+- Long service scope wraps on desktop and mobile without horizontal scrolling
+  or text truncation.
+- My Work remains an assignee projection; unassigned responsibilities stay in
+  Master Plan.
+
+ADR-016 and both canonical product documents describe the same ownership.
+Per the user's explicit instruction, tests, typechecks, builds, and browser
+verification were not run during this implementation pass. Source inspection
+confirmed the new application use case has no infrastructure dependency, the
+touched frontend has no raw fetch or arbitrary Tailwind values, and
+`git diff --check` passed.
+
 ## 2026-07-23 — External service boundary
 
 The user rejected the previous service/responsibility cleanup because it still

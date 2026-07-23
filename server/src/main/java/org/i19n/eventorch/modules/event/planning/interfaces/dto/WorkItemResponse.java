@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Maps the shared WorkItem aggregate into its transport-safe HTTP shape. */
 public record WorkItemResponse(
     UUID id,
     UUID eventId,
@@ -15,6 +16,8 @@ public record WorkItemResponse(
     String parentContextType,
     UUID parentContextId,
     String itemType,
+    String sourceType,
+    String suggestedOwnerRole,
     String stage,
     String title,
     String description,
@@ -28,6 +31,7 @@ public record WorkItemResponse(
     Instant updatedAt,
     long version
 ) {
+    /** Copies persisted work-item state without exposing the JPA entity itself. */
     public static WorkItemResponse from(WorkItem item) {
         return new WorkItemResponse(
             item.getId(),
@@ -38,6 +42,8 @@ public record WorkItemResponse(
             item.getParentContextType(),
             item.getParentContextId(),
             item.getItemType(),
+            item.getSourceType(),
+            item.getSuggestedOwnerRole(),
             item.getStage(),
             item.getTitle(),
             item.getDescription(),

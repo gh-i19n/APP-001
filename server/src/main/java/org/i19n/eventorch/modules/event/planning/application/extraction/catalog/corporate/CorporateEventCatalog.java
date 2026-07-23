@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.extraction.catalog
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ResponsibilityDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceCondition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamDefinition;
@@ -21,6 +22,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Supplies the deterministic corporate-event planning taxonomy. Workstreams
+ * are neutral lanes; responsibilities and external services remain separate.
+ */
 @Component
 public class CorporateEventCatalog implements EventPlanningCatalog {
 
@@ -92,6 +97,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         return riskExtras(subtypeName);
     }
 
+    /** Returns the full catalog before event-specific conditions are evaluated. */
     @Override
     public List<WorkstreamDefinition> workstreams(String subtypeName) {
         List<EventCatalogEntry> entries = new ArrayList<>(SHARED_BASELINE);
@@ -100,6 +106,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         return toWorkstreamDefinitions(subtypeName, entries);
     }
 
+    /** Applies UOB conditions to services while retaining internal responsibilities. */
     @Override
     public List<WorkstreamDefinition> resolvedWorkstreams(String subtypeName, CorporateEventNormalization normalization) {
         return workstreams(subtypeName).stream()
@@ -109,6 +116,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                 workstream.description(),
                 workstream.defaultOwnerRole(),
                 workstream.defaultPriority(),
+                workstream.responsibilities(),
                 workstream.services().stream()
                     .filter(service -> matches(service.condition(), normalization))
                     .toList()
@@ -116,6 +124,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             .toList();
     }
 
+    /** Groups flat provider services beneath neutral workstream templates. */
     private List<WorkstreamDefinition> toWorkstreamDefinitions(String subtypeName, List<EventCatalogEntry> entries) {
         Map<String, List<EventCatalogEntry>> byWorkstream = entries.stream()
             .collect(Collectors.groupingBy(EventCatalogEntry::workstreamSlug));
@@ -125,12 +134,20 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             .map(ws -> new WorkstreamDefinition(
                 ws.slug(), ws.displayName(), ws.description(),
                 ws.defaultOwnerRole(), ws.defaultPriority(),
+                responsibilitiesFor(ws.slug()),
                 byWorkstream.getOrDefault(ws.slug(), List.of()).stream()
                     .map(CorporateEventCatalog::toServiceDefinition)
                     .toList()
             ))
-            .filter(workstream -> !workstream.services().isEmpty())
             .toList();
+    }
+
+    /**
+     * Returns internal accountabilities for a workstream without turning them
+     * into supplier-facing service requirements.
+     */
+    private static List<ResponsibilityDefinition> responsibilitiesFor(String workstreamSlug) {
+        return RESPONSIBILITIES_BY_WORKSTREAM.getOrDefault(workstreamSlug, List.of());
     }
 
     private static ServiceDefinition toServiceDefinition(EventCatalogEntry e) {
@@ -273,25 +290,124 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
 
     static {
         SHARED_WORKSTREAMS = List.of(
-            ws("venue-and-space", "Venue & Space Services",
-                "Venue hire and externally delivered space services", "Venue Manager", Priority.HIGH),
-            ws("programme-and-content", "Programme Production & Facilitation",
-                "External content production, speakers, and facilitation", "Content Director", Priority.HIGH),
-            ws("registration-and-delegates", "Registration & Guest Services",
-                "Managed registration and externally staffed guest services", "Registration Lead", Priority.MEDIUM),
+            ws("venue-and-space", "Venue & Site Operations",
+                "Plan the venue, spaces, access, setup, and site operations", "Venue Manager", Priority.HIGH),
+            ws("programme-and-content", "Programme & Content",
+                "Shape the programme, speakers, content, and rehearsal plan", "Content Director", Priority.HIGH),
+            ws("registration-and-delegates", "Guest & Registration Operations",
+                "Plan registration, guest data, arrivals, and the delegate journey", "Registration Lead", Priority.MEDIUM),
             ws("catering-and-hospitality", "Catering & Hospitality",
-                "Food, beverage, and hospitality services", "Catering Manager", Priority.MEDIUM),
-            ws("av-production-and-tech", "AV, Production & Event Technology",
-                "Audio-visual, lighting, and technical production", "AV Manager", Priority.HIGH),
+                "Plan food, beverage, hospitality, and guest requirements", "Catering Manager", Priority.MEDIUM),
+            ws("av-production-and-tech", "Production & Event Technology",
+                "Plan audio-visual, staging, broadcast, and event technology", "AV Manager", Priority.HIGH),
             ws("branding-print-signage", "Branding, Print & Signage",
-                "Event branding, wayfinding, and print", "Brand Manager", Priority.MEDIUM),
-            ws("communications-and-marketing", "Communications, PR & Media Suppliers",
-                "Agency communications, PR, photography, and media production", "Communications Manager", Priority.MEDIUM),
-            ws("travel-accommodation-transport", "Travel, Accommodation & Transport",
-                "Delegate travel, accommodation, and transfers", "Logistics Coordinator", Priority.LOW),
-            ws("risk-compliance-sustainability", "Insurance, Security & Sustainability Services",
-                "External insurance, advisory, security, and sustainability services", "Risk Manager", Priority.HIGH)
+                "Plan event identity, wayfinding, print, and signage", "Brand Manager", Priority.MEDIUM),
+            ws("communications-and-marketing", "Communications, Marketing & Media",
+                "Plan audience communications, campaigns, PR, and content capture", "Communications Manager", Priority.MEDIUM),
+            ws("travel-accommodation-transport", "Transport, Travel & Accommodation",
+                "Plan delegate movement, travel, room blocks, and transfers", "Logistics Coordinator", Priority.MEDIUM),
+            ws("risk-compliance-sustainability", "Safety, Accessibility & Compliance",
+                "Manage event risk, safety, accessibility, insurance, and sustainability", "Risk Manager", Priority.HIGH),
+            ws("commercial-supplier-management", "Commercial & Supplier Management",
+                "Own procurement, quotation, contracting, and supplier decisions", "Commercial Lead", Priority.HIGH),
+            ws("stakeholder-governance", "Stakeholder Governance",
+                "Own decision rights, stakeholder alignment, approvals, and escalation", "Event Lead", Priority.HIGH)
         );
+    }
+
+    private static final Map<String, List<ResponsibilityDefinition>> RESPONSIBILITIES_BY_WORKSTREAM = Map.ofEntries(
+        Map.entry("venue-and-space", List.of(
+            responsibility("define-venue-brief", "Define the venue brief",
+                "Confirm capacity, location, access, space, and operational requirements.", "Venue Manager", Priority.HIGH),
+            responsibility("approve-space-plan", "Approve the space and guest-flow plan",
+                "Confirm how guests, teams, equipment, and programme activity move through the site.", "Venue Manager", Priority.HIGH),
+            responsibility("coordinate-site-access", "Coordinate site access and setup",
+                "Align access windows, loading, setup, handover, and venue operating rules.", "Venue Manager", Priority.MEDIUM)
+        )),
+        Map.entry("programme-and-content", List.of(
+            responsibility("build-event-programme", "Build and maintain the event programme",
+                "Turn the approved concept into a timed programme with clear content ownership.", "Content Director", Priority.HIGH),
+            responsibility("coordinate-speakers-content", "Coordinate speakers and content owners",
+                "Track briefs, submissions, reviews, permissions, and readiness for every contributor.", "Content Director", Priority.HIGH),
+            responsibility("approve-rehearsal-plan", "Approve the rehearsal plan",
+                "Define who rehearses what, where, and when before the live event.", "Content Director", Priority.MEDIUM)
+        )),
+        Map.entry("registration-and-delegates", List.of(
+            responsibility("define-guest-journey", "Define the guest journey",
+                "Plan invitations, registration, arrival, check-in, support, and departure.", "Registration Lead", Priority.HIGH),
+            responsibility("govern-registration-data", "Govern registration and guest data",
+                "Confirm required data, consent, access, retention, and reporting rules.", "Registration Lead", Priority.HIGH),
+            responsibility("approve-onsite-flow", "Approve the onsite registration flow",
+                "Confirm desks, staffing, queues, credentials, exceptions, and escalation.", "Registration Lead", Priority.MEDIUM)
+        )),
+        Map.entry("catering-and-hospitality", List.of(
+            responsibility("approve-hospitality-plan", "Approve the hospitality plan",
+                "Confirm service moments, menus, service levels, and guest experience expectations.", "Catering Manager", Priority.HIGH),
+            responsibility("confirm-dietary-needs", "Confirm dietary and accessibility needs",
+                "Collect and communicate allergies, dietary choices, and accessible service requirements.", "Catering Manager", Priority.HIGH)
+        )),
+        Map.entry("av-production-and-tech", List.of(
+            responsibility("define-production-requirements", "Define production and technology requirements",
+                "Translate the programme and experience into staging, AV, broadcast, network, and platform needs.", "AV Manager", Priority.HIGH),
+            responsibility("approve-technical-plan", "Approve the technical production plan",
+                "Confirm system design, responsibilities, tests, backups, and show-day support.", "AV Manager", Priority.HIGH)
+        )),
+        Map.entry("branding-print-signage", List.of(
+            responsibility("approve-event-identity", "Approve the event identity application",
+                "Confirm how the approved brand is applied across physical and digital touchpoints.", "Brand Manager", Priority.MEDIUM),
+            responsibility("approve-signage-plan", "Approve the signage and wayfinding plan",
+                "Confirm messages, locations, accessibility, production quantities, and installation ownership.", "Brand Manager", Priority.MEDIUM)
+        )),
+        Map.entry("communications-and-marketing", List.of(
+            responsibility("define-communications-plan", "Define the communications plan",
+                "Set audiences, messages, channels, owners, approvals, and publication timing.", "Communications Manager", Priority.HIGH),
+            responsibility("approve-content-calendar", "Approve the content and media calendar",
+                "Coordinate campaign, PR, speaker, event-day, and post-event communications.", "Communications Manager", Priority.MEDIUM)
+        )),
+        Map.entry("travel-accommodation-transport", List.of(
+            responsibility("define-movement-plan", "Define the delegate movement plan",
+                "Map arrivals, departures, transfers, routes, accessibility, and exception handling.", "Logistics Coordinator", Priority.HIGH),
+            responsibility("confirm-travel-scope", "Confirm travel and accommodation scope",
+                "Identify who is covered, room-block rules, booking ownership, and support boundaries.", "Logistics Coordinator", Priority.HIGH)
+        )),
+        Map.entry("risk-compliance-sustainability", List.of(
+            responsibility("maintain-event-risk-assessment", "Maintain the event risk assessment",
+                "Identify, assign, review, and escalate delivery and live-event risks.", "Risk Manager", Priority.HIGH),
+            responsibility("confirm-accessibility-compliance", "Confirm accessibility and compliance requirements",
+                "Translate legal, client, venue, and audience obligations into delivery controls.", "Risk Manager", Priority.HIGH),
+            responsibility("approve-emergency-plan", "Approve emergency and incident plans",
+                "Confirm command, communication, medical, evacuation, and incident-reporting arrangements.", "Risk Manager", Priority.CRITICAL)
+        )),
+        Map.entry("commercial-supplier-management", List.of(
+            responsibility("define-procurement-plan", "Define the procurement plan",
+                "Identify what must be sourced, decision criteria, approval limits, and required dates.", "Commercial Lead", Priority.HIGH),
+            responsibility("manage-quote-evaluation", "Manage quotation and supplier evaluation",
+                "Coordinate comparable proposals, due diligence, recommendations, and decisions.", "Commercial Lead", Priority.HIGH),
+            responsibility("govern-contract-decisions", "Govern contract and commercial decisions",
+                "Track approvals, commitments, changes, and commercial exposure without treating finance work as a service.", "Commercial Lead", Priority.HIGH)
+        )),
+        Map.entry("stakeholder-governance", List.of(
+            responsibility("maintain-stakeholder-map", "Maintain the stakeholder map",
+                "Identify decision makers, contributors, consultees, and communication needs.", "Event Lead", Priority.HIGH),
+            responsibility("define-decision-rights", "Define decision rights and escalation",
+                "Make ownership, approval authority, consultation, and escalation paths explicit.", "Event Lead", Priority.HIGH),
+            responsibility("manage-approval-cadence", "Manage the approval and governance cadence",
+                "Schedule decisions, circulate evidence, record outcomes, and follow through on actions.", "Event Lead", Priority.HIGH)
+        ))
+    );
+
+    /**
+     * Creates a catalog responsibility with explicit provenance. Catalog
+     * responsibilities are inferred proposals until a planner reviews them.
+     */
+    private static ResponsibilityDefinition responsibility(
+        String slug,
+        String title,
+        String description,
+        String ownerRole,
+        Priority priority
+    ) {
+        return new ResponsibilityDefinition(slug, title, description, ownerRole, priority, "INFERRED");
     }
 
     private static WorkstreamTemplate ws(String slug, String displayName,

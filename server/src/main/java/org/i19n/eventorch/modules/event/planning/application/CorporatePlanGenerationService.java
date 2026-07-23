@@ -18,6 +18,7 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.domain.enums.*;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
@@ -25,12 +26,14 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Event
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.planning.application.port.CorporatePlanGenerationStore;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
+import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.shared.TenantContext;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -60,7 +63,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Slf4j
 public class CorporatePlanGenerationService {
 
-    private static final String COORDINATION_CATALOG_VERSION = "corporate-event-catalog-v1";
+    private static final String COORDINATION_CATALOG_VERSION = "corporate-event-catalog-v2";
 
     private final CorporatePlanGenerationStore generationStore;
     private final BriefUnderstandingService briefUnderstandingService;
@@ -71,6 +74,7 @@ public class CorporatePlanGenerationService {
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final EventCollaborationService collaborationService;
     private final EventTeamMemberPort teamMemberPort;
+    private final WorkItemPort workItemPort;
     private final BudgetEstimateService budgetEstimateService;
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -230,7 +234,8 @@ public class CorporatePlanGenerationService {
                 ? deriveServiceDependencyEdges(generatedPlan.effectiveServices())
                 : generatedPlan.dependencies();
 
-        persistWorkstreams(planId, generatedPlan.workstreams());
+        Map<String, Workstream> persistedWorkstreams = persistWorkstreams(planId, generatedPlan.workstreams());
+        persistResponsibilities(plan, generatedPlan.workstreams(), persistedWorkstreams);
         persistServiceRequirements(planId, generatedPlan.effectiveServices());
         persistDependencyEdges(planId, dependencyDefs);
         persistRiskItems(planId, generatedPlan.risks());
@@ -381,9 +386,11 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Lists corporate catalog workstream templates for this plan. This is the
-     * first-level catalog picker: planners choose a lane, then use the existing
-     * service catalog modal to decide which services belong inside it.
+     * Lists corporate catalog workstream templates for Master Plan.
+     *
+     * A catalog lane may contain internal responsibilities, external services,
+     * or both. Keeping all three shapes visible here lets Master Plan own the
+     * complete delivery structure without forcing internal work into Services.
      */
     public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse
             getAvailableWorkstreams(UUID planId) {
@@ -402,6 +409,7 @@ public class CorporatePlanGenerationService {
         List<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse> entries =
                 catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName).stream()
                         .map(workstream -> {
+                            int responsibilityCount = workstream.responsibilities().size();
                             int externalServiceCount = workstream.services().size();
                             int activeServiceCount = (int) services.stream()
                                     .filter(service -> service.getWorkstreamId() != null)
@@ -414,6 +422,7 @@ public class CorporatePlanGenerationService {
                                     workstream.description(),
                                     workstream.defaultOwnerRole(),
                                     workstream.defaultPriority().name(),
+                                    responsibilityCount,
                                     externalServiceCount,
                                     activeServiceCount,
                                     existingByCode.containsKey(workstream.slug()));
@@ -423,9 +432,11 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Adds a catalog workstream template to the plan without bulk-adding all of
-     * its services. The planner can then choose specific catalog services for
-     * that lane, which keeps Services from becoming noisy.
+     * Adds a catalog delivery lane and its internal responsibilities to Master
+     * Plan without bulk-adding external services.
+     *
+     * Responsibilities are part of the event team's accountability template,
+     * while provider services remain an explicit choice made from Services.
      */
     @Transactional
     public Workstream addCatalogWorkstream(UUID planId, String workstreamSlug) {
@@ -447,32 +458,80 @@ public class CorporatePlanGenerationService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Catalog workstream not found: " + catalogSlug));
 
+        Workstream savedWorkstream;
         Optional<Workstream> existing = generationStore.findWorkstreamsByPlanId(planId).stream()
                 .filter(workstream -> workstream.getWorkstreamCode() != null)
                 .filter(workstream -> catalogSlug.equals(catalogWorkstreamSlug(workstream.getWorkstreamCode())))
                 .findFirst();
         if (existing.isPresent()) {
-            Workstream workstream = existing.get();
-            if (workstream.isArchived()) {
-                workstream.setArchived(false);
-                workstream.setUpdatedAt(Instant.now());
-                return generationStore.saveWorkstream(workstream);
+            savedWorkstream = existing.get();
+            if (savedWorkstream.isArchived()) {
+                savedWorkstream.setArchived(false);
+                savedWorkstream.setUpdatedAt(Instant.now());
+                savedWorkstream = generationStore.saveWorkstream(savedWorkstream);
             }
-            return workstream;
+        } else {
+            Workstream workstream = new Workstream();
+            workstream.setId(UUID.randomUUID());
+            workstream.setPlanId(planId);
+            workstream.setName(catalogWorkstream.displayName());
+            workstream.setWorkstreamCode(catalogWorkstream.slug());
+            workstream.setDescription(catalogWorkstream.description());
+            workstream.setOwnerRole(catalogWorkstream.defaultOwnerRole());
+            workstream.setPriority(catalogWorkstream.defaultPriority());
+            workstream.setArchived(false);
+            workstream.setCreatedAt(Instant.now());
+            workstream.setUpdatedAt(Instant.now());
+            savedWorkstream = generationStore.saveWorkstream(workstream);
         }
 
-        Workstream workstream = new Workstream();
-        workstream.setId(UUID.randomUUID());
-        workstream.setPlanId(planId);
-        workstream.setName(catalogWorkstream.displayName());
-        workstream.setWorkstreamCode(catalogWorkstream.slug());
-        workstream.setDescription(catalogWorkstream.description());
-        workstream.setOwnerRole(catalogWorkstream.defaultOwnerRole());
-        workstream.setPriority(catalogWorkstream.defaultPriority());
-        workstream.setArchived(false);
-        workstream.setCreatedAt(Instant.now());
-        workstream.setUpdatedAt(Instant.now());
-        return generationStore.saveWorkstream(workstream);
+        synchronizeCatalogResponsibilities(plan, savedWorkstream, catalogWorkstream);
+        return savedWorkstream;
+    }
+
+    /**
+     * Seeds the internal accountability template for one catalog workstream.
+     *
+     * Stable context IDs make the operation idempotent, so reactivating or
+     * repairing a lane refreshes its generated responsibilities without
+     * duplicating them or overwriting planner assignment and progress.
+     */
+    private void synchronizeCatalogResponsibilities(
+            CorporateEventPlan plan,
+            Workstream workstream,
+            WorkstreamDefinition definition) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        for (var responsibility : definition.responsibilities()) {
+            UUID contextId = UUID.nameUUIDFromBytes(
+                    (plan.getId() + ":" + definition.slug() + ":" + responsibility.slug())
+                            .getBytes(StandardCharsets.UTF_8));
+            WorkItem existing = workItemPort
+                    .findByOrganizationIdAndContextTypeAndContextId(
+                            organizationId,
+                            "WORKSTREAM_RESPONSIBILITY",
+                            contextId)
+                    .orElse(null);
+            collaborationService.synchronizeWorkItem(
+                    new EventCollaborationService.WorkItemProjection(
+                            organizationId,
+                            plan.getEventId(),
+                            "WORKSTREAM_RESPONSIBILITY",
+                            contextId,
+                            "WORKSTREAM",
+                            workstream.getId(),
+                            "RESPONSIBILITY",
+                            "COORDINATION",
+                            responsibility.title(),
+                            responsibility.description(),
+                            existing != null ? existing.getStatus() : "OPEN",
+                            responsibility.priority().name(),
+                            existing != null ? existing.getAssignedTo() : null,
+                            existing != null ? existing.getReportedBy() : tenantContext.getUserId(),
+                            existing != null ? existing.getDueDate() : null,
+                            existing != null ? existing.getCompletedAt() : null,
+                            nonBlank(responsibility.sourceType(), "INFERRED"),
+                            nonBlank(responsibility.suggestedOwnerRole(), definition.defaultOwnerRole())));
+        }
     }
 
     public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse getAvailableWorkstreamServices(
@@ -649,9 +708,9 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Creates a planner-owned external-service workstream outside the catalog.
-     * Internal duties belong in My Work or their owning capability, while this
-     * escape hatch covers a provider category missing from generated scope.
+     * Creates a planner-owned accountable delivery lane outside the catalog.
+     * Services and internal responsibilities can later be attached through
+     * their own workflows without changing what the workstream itself means.
      */
     @Transactional
     public Workstream createWorkstream(
@@ -724,6 +783,7 @@ public class CorporatePlanGenerationService {
         }
 
         String targetCode = null;
+        Workstream targetWorkstream = null;
         if (moveToWorkstreamId != null) {
             Workstream target = generationStore.findWorkstreamById(moveToWorkstreamId)
                     .orElseThrow(() -> new IllegalArgumentException("Target " +
@@ -732,6 +792,7 @@ public class CorporatePlanGenerationService {
                 throw new IllegalArgumentException("Target workstream does not belong to plan: " + planId);
             }
             targetCode = target.getWorkstreamCode();
+            targetWorkstream = target;
         }
 
         List<ServiceRequirement> services = generationStore.findActiveServices(planId).stream()
@@ -742,6 +803,24 @@ public class CorporatePlanGenerationService {
             service.setWorkstreamId(targetCode);
         }
         generationStore.saveServices(services);
+
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        List<WorkItem> responsibilities = workItemPort.findByOrganizationIdAndEventIdAndContextType(
+                        tenantContext.getOrganizationId(),
+                        plan.getEventId(),
+                        "WORKSTREAM_RESPONSIBILITY")
+                        .stream()
+                        .filter(item -> workstreamId.equals(item.getParentContextId()))
+                        .toList();
+        for (var responsibility : responsibilities) {
+            if (targetWorkstream != null) {
+                responsibility.setParentContextId(targetWorkstream.getId());
+                workItemPort.saveWorkItem(responsibility);
+            } else {
+                workItemPort.deleteWorkItem(responsibility);
+            }
+        }
 
         workstream.setArchived(true);
         generationStore.saveWorkstream(workstream);
@@ -1104,21 +1183,103 @@ public class CorporatePlanGenerationService {
         }
     }
 
-    private void persistWorkstreams(UUID planId,
+    private Map<String, Workstream> persistWorkstreams(UUID planId,
             List<PlanningPlanGeneration.WorkstreamDef> defs) {
-        generationStore.deleteWorkstreamsByPlanId(planId);
+        Map<String, Workstream> existingByCode = new LinkedHashMap<>();
+        for (Workstream existing : generationStore.findWorkstreamsByPlanId(planId)) {
+            if (existing.getWorkstreamCode() != null) {
+                existingByCode.putIfAbsent(
+                        catalogWorkstreamSlug(existing.getWorkstreamCode()),
+                        existing);
+            }
+        }
+        Map<String, Workstream> persistedByCode = new LinkedHashMap<>();
         for (PlanningPlanGeneration.WorkstreamDef def : defs) {
-            Workstream w = new Workstream();
-            w.setId(UUID.randomUUID());
+            Workstream w = existingByCode.getOrDefault(
+                    catalogWorkstreamSlug(def.id()),
+                    new Workstream());
+            if (w.getId() == null) {
+                w.setId(UUID.randomUUID());
+                w.setCreatedAt(Instant.now());
+            }
             w.setPlanId(planId);
             w.setWorkstreamCode(def.id());
             w.setName(def.name());
             w.setDescription(def.description());
             w.setOwnerRole(def.ownerRole());
             w.setPriority(parsePriority(def.priority()));
-            w.setCreatedAt(Instant.now());
+            w.setArchived(false);
             w.setUpdatedAt(Instant.now());
-            generationStore.saveWorkstream(w);
+            Workstream saved = generationStore.saveWorkstream(w);
+            persistedByCode.put(def.id(), saved);
+        }
+        return Map.copyOf(persistedByCode);
+    }
+
+    /**
+     * Materializes generated internal accountabilities as unassigned WorkItems.
+     *
+     * These records deliberately have no provider or service lifecycle. Their
+     * parent is the durable workstream row, and they only appear in My Work
+     * after a planner assigns them to a person.
+     */
+    private void persistResponsibilities(
+            CorporateEventPlan plan,
+            List<PlanningPlanGeneration.WorkstreamDef> definitions,
+            Map<String, Workstream> persistedWorkstreams) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        List<WorkItem> existingResponsibilities =
+                workItemPort.findByOrganizationIdAndEventIdAndContextType(
+                        organizationId,
+                        plan.getEventId(),
+                        "WORKSTREAM_RESPONSIBILITY");
+        Map<UUID, WorkItem> existingByContextId = new LinkedHashMap<>();
+        for (WorkItem existing : existingResponsibilities) {
+            existingByContextId.put(existing.getContextId(), existing);
+        }
+        Set<UUID> generatedContextIds = new HashSet<>();
+
+        for (PlanningPlanGeneration.WorkstreamDef workstream : definitions) {
+            Workstream persistedWorkstream = persistedWorkstreams.get(workstream.id());
+            if (persistedWorkstream == null) {
+                continue;
+            }
+            for (PlanningPlanGeneration.ResponsibilityDef responsibility : workstream.responsibilities()) {
+                UUID contextId = UUID.nameUUIDFromBytes(
+                        (plan.getId() + ":"
+                                + catalogWorkstreamSlug(workstream.id()) + ":"
+                                + responsibility.id())
+                                .getBytes(StandardCharsets.UTF_8));
+                generatedContextIds.add(contextId);
+                WorkItem existing = existingByContextId.get(contextId);
+                collaborationService.synchronizeWorkItem(
+                        new EventCollaborationService.WorkItemProjection(
+                                organizationId,
+                                plan.getEventId(),
+                                "WORKSTREAM_RESPONSIBILITY",
+                                contextId,
+                                "WORKSTREAM",
+                                persistedWorkstream.getId(),
+                                "RESPONSIBILITY",
+                                "COORDINATION",
+                                responsibility.title(),
+                                responsibility.description(),
+                                existing != null ? existing.getStatus() : "OPEN",
+                                nonBlank(responsibility.priority(), "MEDIUM"),
+                                existing != null ? existing.getAssignedTo() : null,
+                                existing != null ? existing.getReportedBy() : tenantContext.getUserId(),
+                                existing != null ? existing.getDueDate() : null,
+                                existing != null ? existing.getCompletedAt() : null,
+                                nonBlank(responsibility.sourceType(), "INFERRED"),
+                                nonBlank(responsibility.suggestedOwnerRole(), workstream.ownerRole())));
+            }
+        }
+
+        for (WorkItem existing : existingResponsibilities) {
+            if (!"PLANNER_ADDED".equals(existing.getSourceType())
+                    && !generatedContextIds.contains(existing.getContextId())) {
+                workItemPort.deleteWorkItem(existing);
+            }
         }
     }
 
@@ -1283,12 +1444,7 @@ public class CorporatePlanGenerationService {
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
         List<PlanningPlanGeneration.WorkstreamDef> workstreams = catalogWorkstreams.stream()
-                .map(w -> new PlanningPlanGeneration.WorkstreamDef(
-                        w.slug(), w.displayName(),
-                        w.description(),
-                        w.defaultOwnerRole(),
-                        w.defaultPriority().name(),
-                        List.of(), List.of()))
+                .map(workstream -> buildGeneratedWorkstream(workstream, normalization, plan))
                 .toList();
 
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
@@ -1352,14 +1508,15 @@ public class CorporatePlanGenerationService {
                     servicesBySlug.put(candidate.slug(), candidate);
                 }
             }
-            if (!servicesBySlug.isEmpty()) {
-                WorkstreamDefinition source = resolved != null ? resolved : catalogWorkstream;
+            WorkstreamDefinition source = resolved != null ? resolved : catalogWorkstream;
+            if (!servicesBySlug.isEmpty() || !source.responsibilities().isEmpty()) {
                 reconciled.add(new WorkstreamDefinition(
                         source.slug(),
                         source.displayName(),
                         source.description(),
                         source.defaultOwnerRole(),
                         source.defaultPriority(),
+                        source.responsibilities(),
                         List.copyOf(servicesBySlug.values())));
             }
         }
@@ -1384,6 +1541,74 @@ public class CorporatePlanGenerationService {
                 service.dependsOnSlugs(),
                 service.durationDays(),
                 service.finishByOffsetDays());
+    }
+
+    /**
+     * Builds a workstream and its internal responsibilities from catalog
+     * identity, then attaches concise approved UOB evidence to the lane.
+     */
+    private PlanningPlanGeneration.WorkstreamDef buildGeneratedWorkstream(
+            WorkstreamDefinition workstream,
+            CorporateEventNormalization normalization,
+            CorporateEventPlan plan) {
+        List<String> evidence = conceptEvidenceForWorkstream(workstream, normalization, plan);
+        String description = workstream.description();
+        if (!evidence.isEmpty()) {
+            description = description + " Concept scope: "
+                    + String.join(" ", evidence.stream().limit(3).toList());
+        }
+        return new PlanningPlanGeneration.WorkstreamDef(
+                workstream.slug(),
+                workstream.displayName(),
+                description,
+                workstream.defaultOwnerRole(),
+                workstream.defaultPriority().name(),
+                List.of(),
+                workstream.responsibilities().stream()
+                        .map(responsibility -> new PlanningPlanGeneration.ResponsibilityDef(
+                                responsibility.slug(),
+                                responsibility.title(),
+                                responsibility.description(),
+                                responsibility.suggestedOwnerRole(),
+                                responsibility.priority().name(),
+                                responsibility.sourceType()))
+                        .toList(),
+                List.of());
+    }
+
+    /**
+     * Reuses service evidence for operational lanes and reads governance or
+     * commercial sections directly for internal-only workstreams.
+     */
+    private List<String> conceptEvidenceForWorkstream(
+            WorkstreamDefinition workstream,
+            CorporateEventNormalization normalization,
+            CorporateEventPlan plan) {
+        if (!workstream.services().isEmpty()) {
+            return conceptEvidenceForService(
+                    catalogEntryFor(workstream, workstream.services().get(0)),
+                    normalization,
+                    plan);
+        }
+
+        List<String> evidence = new ArrayList<>();
+        if (normalization == null) {
+            return evidence;
+        }
+        if ("stakeholder-governance".equals(workstream.slug())) {
+            addStakeholderEvidence(evidence, normalization);
+        } else if ("commercial-supplier-management".equals(workstream.slug())
+                && normalization.budget() != null) {
+            addIfPresent(evidence, "Budget", formatBudget(normalization.budget()));
+            addIfPresent(evidence, "Budget categories", joinValues(normalization.budget().categories()));
+            addIfPresent(evidence, "Budget notes", normalization.budget().notes());
+        }
+        if (normalization.scope() != null) {
+            addIfPresent(evidence, "Concept inclusions", joinValues(normalization.scope().inclusions()));
+            addIfPresent(evidence, "Deliverables", joinValues(normalization.scope().deliverables()));
+        }
+        addObjectiveEvidence(evidence, normalization);
+        return evidence.stream().distinct().limit(8).toList();
     }
 
     /**
@@ -1783,6 +2008,7 @@ public class CorporatePlanGenerationService {
                             workstream.ownerRole(),
                             workstream.priority(),
                             List.of(),
+                            workstream.responsibilities(),
                             workstream.tasks()));
         }
         Map<String, List<String>> serviceIdsByWorkstream = new LinkedHashMap<>();
@@ -1795,7 +2021,8 @@ public class CorporatePlanGenerationService {
         }
         List<PlanningPlanGeneration.WorkstreamDef> reconciled = new ArrayList<>();
         for (PlanningPlanGeneration.WorkstreamDef workstream : byIdentity.values()) {
-            if (serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()).isEmpty()) {
+            if (serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()).isEmpty()
+                    && workstream.responsibilities().isEmpty()) {
                 continue;
             }
             reconciled.add(new PlanningPlanGeneration.WorkstreamDef(
@@ -1805,6 +2032,7 @@ public class CorporatePlanGenerationService {
                     workstream.ownerRole(),
                     workstream.priority(),
                     serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()),
+                    workstream.responsibilities(),
                     workstream.tasks()));
         }
         return List.copyOf(reconciled);

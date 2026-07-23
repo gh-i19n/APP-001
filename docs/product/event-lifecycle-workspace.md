@@ -121,8 +121,8 @@ EVENT LIFECYCLE
    ├── Open Questions             clarifications + resolution engine
    └── Concept Approval           the stage gate
 2. Coordination
-   ├── Master Plan                workstream, timeline, and dependency views
-   ├── Services                   workstreams + the single service surface
+   ├── Master Plan                workstreams, responsibilities, timeline, dependencies
+   ├── Services                   external-service register + service workspace
    ├── Vendors                    sourcing, RFPs, quotes, selection
    └── Readiness                  the Coordination gate
 3. Control
@@ -247,9 +247,9 @@ context, not additions to the event navigation.
 Compatibility redirects may remain while links, breadcrumbs, tests, and saved
 bookmarks migrate. New code must link only to canonical destinations. The two
 persistent shell rails (orchestration rail, plan open-items rail) are
-dissolved: workstream cards become the Coordination Services page, readiness
-becomes the Readiness section and an Overview card, and open items live in
-Concept / Open Questions.
+dissolved: workstream cards become the Master Plan workstreams view, external
+services become the Services register, readiness becomes the Readiness section
+and an Overview card, and open items live in Concept / Open Questions.
 
 ## Shared Collaboration Model
 
@@ -302,6 +302,14 @@ agency, specialist, or managed-service provider. Internal planner
 responsibilities, approvals, finance duties, and team tasks are work items or
 records in their owning capability; using an integrated software tool does not
 turn that internal work into a service.
+
+A workstream is the neutral accountable delivery lane above those records. It
+may contain internal responsibilities, external services, milestones, and
+dependencies. Master Plan shows that complete event-level structure; My Work
+shows only assigned work items, and Services shows only the external-service
+projection. Services presents those services as a flat register with a
+read-only workstream reference; workstream generation and editing remain in
+Master Plan.
 
 Every external service uses one consistent workspace:
 

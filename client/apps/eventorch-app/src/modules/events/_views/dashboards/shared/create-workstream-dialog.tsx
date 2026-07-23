@@ -27,6 +27,7 @@ interface CreateWorkstreamDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly saving?: boolean;
+  readonly mode?: "delivery" | "service";
   readonly onCreate: (values: CreateWorkstreamValues) => void;
 }
 
@@ -38,12 +39,13 @@ const emptyValues: CreateWorkstreamValues = {
   leadTeamMemberId: null,
 };
 
-/** Creates a provider-service lane that is missing from the corporate service catalog. */
+/** Creates either a neutral delivery lane or a Services-specific provider lane. */
 export function CreateWorkstreamDialog({
   open,
   onOpenChange,
   teamMembers,
   saving = false,
+  mode = "delivery",
   onCreate,
 }: CreateWorkstreamDialogProps) {
   const [values, setValues] = useState<CreateWorkstreamValues>(emptyValues);
@@ -66,7 +68,7 @@ export function CreateWorkstreamDialog({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="New service workstream"
+      title={mode === "service" ? "New service workstream" : "New workstream"}
       className="max-w-lg!"
       footer={
         <div className="flex justify-end gap-2">
@@ -83,7 +85,11 @@ export function CreateWorkstreamDialog({
             onClick={() => onCreate(values)}
             disabled={!canCreate || saving}
           >
-            {saving ? "Creating..." : "Create service workstream"}
+            {saving
+              ? "Creating..."
+              : mode === "service"
+                ? "Create service workstream"
+                : "Create workstream"}
           </Button>
         </div>
       }
@@ -178,7 +184,11 @@ export function CreateWorkstreamDialog({
             id="new-ws-description"
             value={values.description}
             onChange={(event) => set({ description: event.target.value })}
-            placeholder="Which external provider services belong here..."
+            placeholder={
+              mode === "service"
+                ? "Which external provider services belong here..."
+                : "What delivery outcome does this workstream own..."
+            }
             rows={3}
             className="resize-none border-rule bg-eo-card text-ink placeholder:text-ink-5"
           />

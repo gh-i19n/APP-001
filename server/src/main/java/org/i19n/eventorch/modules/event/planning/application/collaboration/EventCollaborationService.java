@@ -457,6 +457,10 @@ public class EventCollaborationService {
         return value.substring(0, maxLength - 1) + "…";
     }
 
+    /**
+     * Creates or refreshes a collaboration projection by stable context
+     * identity, preserving one WorkItem model across lifecycle stages.
+     */
     @Transactional
     public WorkItem synchronizeWorkItem(WorkItemProjection projection) {
         Conversation conversation = ensureConversation(
@@ -480,6 +484,8 @@ public class EventCollaborationService {
         workItem.setParentContextType(projection.parentContextType());
         workItem.setParentContextId(projection.parentContextId());
         workItem.setItemType(projection.itemType());
+        workItem.setSourceType(projection.sourceType());
+        workItem.setSuggestedOwnerRole(projection.suggestedOwnerRole());
         workItem.setTitle(projection.title());
         workItem.setDescription(projection.description());
         workItem.setStage(projection.stage());
@@ -813,6 +819,38 @@ public class EventCollaborationService {
         UUID assignedTo,
         UUID reportedBy,
         java.time.LocalDate dueDate,
-        Instant completedAt
-    ) {}
+        Instant completedAt,
+        String sourceType,
+        String suggestedOwnerRole
+    ) {
+        /**
+         * Keeps existing collaboration projections source-compatible; only
+         * generated responsibilities need provenance and a suggested role.
+         */
+        public WorkItemProjection(
+            UUID organizationId,
+            UUID eventId,
+            String contextType,
+            UUID contextId,
+            String parentContextType,
+            UUID parentContextId,
+            String itemType,
+            String stage,
+            String title,
+            String description,
+            String status,
+            String priority,
+            UUID assignedTo,
+            UUID reportedBy,
+            java.time.LocalDate dueDate,
+            Instant completedAt
+        ) {
+            this(
+                organizationId, eventId, contextType, contextId,
+                parentContextType, parentContextId, itemType, stage,
+                title, description, status, priority, assignedTo, reportedBy,
+                dueDate, completedAt, null, null
+            );
+        }
+    }
 }

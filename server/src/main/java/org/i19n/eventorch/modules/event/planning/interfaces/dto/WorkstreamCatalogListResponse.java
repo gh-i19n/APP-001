@@ -2,10 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
 import java.util.List;
 
-/**
- * Catalog-level workstream response used before a planner chooses a specific
- * workstream and opens its service catalog.
- */
+/** Lists reusable delivery-lane templates for the Master Plan catalog picker. */
 public record WorkstreamCatalogListResponse(
         List<WorkstreamCatalogEntryResponse> workstreams) {
 }

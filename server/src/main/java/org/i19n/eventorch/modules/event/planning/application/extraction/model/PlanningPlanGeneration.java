@@ -44,8 +44,28 @@ public record PlanningPlanGeneration(
         String ownerRole,
         String priority,
         List<String> serviceIds,
+        List<ResponsibilityDef> responsibilities,
         List<String> tasks
     ) {
+        public WorkstreamDef {
+            serviceIds = serviceIds == null ? List.of() : List.copyOf(serviceIds);
+            responsibilities = responsibilities == null ? List.of() : List.copyOf(responsibilities);
+            tasks = tasks == null ? List.of() : List.copyOf(tasks);
+        }
+
+        /** Keeps older generated payload constructors source-compatible. */
+        public WorkstreamDef(
+            String id,
+            String name,
+            String description,
+            String ownerRole,
+            String priority,
+            List<String> serviceIds,
+            List<String> tasks
+        ) {
+            this(id, name, description, ownerRole, priority, serviceIds, List.of(), tasks);
+        }
+
         public WorkstreamDef(
             String name,
             String description,
@@ -53,9 +73,23 @@ public record PlanningPlanGeneration(
             String priority,
             List<String> tasks
         ) {
-            this(null, name, description, ownerRole, priority, List.of(), tasks);
+            this(null, name, description, ownerRole, priority, List.of(), List.of(), tasks);
         }
     }
+
+    /**
+     * Carries a proposed internal duty separately from external services.
+     * Source type records whether it came from explicit Concept scope, a
+     * catalog inference, or a planner addition.
+     */
+    public record ResponsibilityDef(
+        String id,
+        String title,
+        String description,
+        String suggestedOwnerRole,
+        String priority,
+        String sourceType
+    ) {}
 
     public record ServiceDef(
         String id,

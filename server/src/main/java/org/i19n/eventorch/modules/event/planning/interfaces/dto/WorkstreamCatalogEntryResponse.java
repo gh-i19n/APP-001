@@ -10,6 +10,7 @@ public record WorkstreamCatalogEntryResponse(
         String description,
         String ownerRole,
         String priority,
+        int responsibilities,
         int services,
         int activeServices,
         boolean active) {

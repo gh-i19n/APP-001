@@ -22,7 +22,7 @@ function priorityClass(priority: string): string {
   return "bg-ink-4";
 }
 
-/** Lets planners add an external-service workstream from the corporate catalog. */
+/** Lets planners add a reusable delivery lane from the corporate catalog. */
 export function AddWorkstreamFromCatalogDialog({
   open,
   onOpenChange,
@@ -39,7 +39,7 @@ export function AddWorkstreamFromCatalogDialog({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Add service workstream from catalog"
+      title="Add workstream from corporate catalog"
       className="max-w-4xl!"
       footer={
         <div className="flex items-center justify-between gap-3">
@@ -78,7 +78,7 @@ export function AddWorkstreamFromCatalogDialog({
             <Icon name="Check" size={18} />
           </span>
           <p className="m-0 text-sm font-medium text-ink">
-            All service workstreams have been added
+            All catalog workstreams have been added
           </p>
         </div>
       ) : (
@@ -107,7 +107,7 @@ export function AddWorkstreamFromCatalogDialog({
                       {workstream.name}
                     </h3>
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-4">
-                      {workstream.description || "External service category"}
+                      {workstream.description || "Event delivery workstream"}
                     </p>
                   </div>
                   <span
@@ -124,7 +124,11 @@ export function AddWorkstreamFromCatalogDialog({
                   <span>{workstream.ownerRole || "Owner TBD"}</span>
                   <span>/</span>
                   <span>
-                    {workstream.activeServices} of {workstream.services} services active
+                    {workstream.responsibilities} responsibilities
+                  </span>
+                  <span>/</span>
+                  <span>
+                    {workstream.services} external services
                   </span>
                 </div>
               </button>

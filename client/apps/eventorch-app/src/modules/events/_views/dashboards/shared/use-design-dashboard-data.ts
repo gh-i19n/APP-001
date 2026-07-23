@@ -11,7 +11,6 @@ import type { BudgetResponse } from "../../../types/budget";
 import type {
   PlanningDashboardSnapshot,
   PlanningServiceNode,
-  PlanningWorkstreamNode,
 } from "../../../types/corporate-planning";
 import type {
   EventorchData,
@@ -225,28 +224,6 @@ function isExternalServiceNode(service: PlanningServiceNode): boolean {
   return !legacyInternalServiceCodes.has(code ?? "");
 }
 
-/**
- * Keeps legacy internal-responsibility lanes out of Services while preserving
- * empty planner-created service workstreams that still need a provider service.
- */
-function isExternalServiceWorkstreamNode(
-  workstream: PlanningWorkstreamNode,
-): boolean {
-  const code = workstream.code ?? workstream.id;
-  return ![
-    "budget-financial-control",
-    "candidate-pipeline",
-    "employer-branding",
-    "executive-alignment",
-    "investor-relations",
-    "media-relations",
-    "regulatory-disclosure",
-    "shareholder-comms",
-    "stakeholder-governance",
-    "strategy-content",
-  ].includes(code);
-}
-
 /** Converts backend service nodes into the compact view model used by the 5C shell. */
 function buildServices(
   snapshot: PlanningDashboardSnapshot,
@@ -302,14 +279,12 @@ function buildServices(
   });
 }
 
-/** Converts backend workstream rows into lanes for the Services workspace. */
+/** Converts backend workstream rows into the shared Coordination delivery model. */
 function buildWorkstreams(
   snapshot: PlanningDashboardSnapshot,
   services: readonly EventorchService[],
 ): readonly EventorchWorkstream[] {
-  return snapshot.workstreams
-    .filter(isExternalServiceWorkstreamNode)
-    .map((workstream, index) => {
+  return snapshot.workstreams.map((workstream, index) => {
       // Single source of truth: a service belongs to a workstream iff its
       // workstreamId equals the workstream's code (slug). No fallback — the count,
       // the rail, and the progress all derive from this same membership set, so
@@ -330,11 +305,16 @@ function buildWorkstreams(
         progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
 
       return {
+        recordId: workstream.id,
         id: code ?? workstream.id,
         name: workstream.name,
+        description: workstream.description,
+        ownerRole: workstream.ownerRole,
+        priority: workstream.priority,
         tone: streamTones[index % streamTones.length],
         serviceIds: ownedServices.map((service) => service.id),
         services: ownedServices.length,
+        responsibilities: workstream.responsibilities ?? [],
         progress,
         status,
         lead: workstream.lead ?? null,
