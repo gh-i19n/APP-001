@@ -85,6 +85,62 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(service.getServiceRequirements(plan.getId())).isNotEmpty();
     }
 
+    /** Proves proposal review is a read-only operation after a proposal is saved. */
+    @Test
+    void currentProposalCanBeReadWithoutCommittingOperationalRows() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+
+        assertThat(service.currentCoordinationProposal(plan.getId())).isEmpty();
+
+        var proposed = service.proposeCoordinationPlan(plan.getId());
+        var current = service.currentCoordinationProposal(plan.getId());
+
+        assertThat(current).isPresent();
+        assertThat(current.orElseThrow().effectiveServices()).hasSize(proposed.effectiveServices().size());
+        assertThat(service.getServiceRequirements(plan.getId())).isEmpty();
+    }
+
+    /** Proves the status contract gives the UI clear proposal-review states. */
+    @Test
+    void proposalStatusMovesFromNoneToReadyToCommitted() {
+        CorporateEventPlan plan = seedPlan();
+
+        assertThat(service.coordinationProposalStatus(plan.getId()).state())
+                .isEqualTo(CoordinationProposalStatus.State.NOT_READY);
+
+        lockCurrentConcept(plan.getEventId());
+        assertThat(service.coordinationProposalStatus(plan.getId()).state())
+                .isEqualTo(CoordinationProposalStatus.State.NONE);
+
+        service.proposeCoordinationPlan(plan.getId());
+        var ready = service.coordinationProposalStatus(plan.getId());
+        assertThat(ready.state()).isEqualTo(CoordinationProposalStatus.State.READY);
+        assertThat(ready.hasProposal()).isTrue();
+        assertThat(ready.proposalCurrent()).isTrue();
+        assertThat(ready.committedCurrent()).isFalse();
+
+        service.commitCoordinationPlan(plan.getId());
+        var committed = service.coordinationProposalStatus(plan.getId());
+        assertThat(committed.state()).isEqualTo(CoordinationProposalStatus.State.COMMITTED);
+        assertThat(committed.committedCurrent()).isTrue();
+    }
+
+    /** Proves a saved proposal is marked stale when the locked Concept changes. */
+    @Test
+    void proposalStatusIsStaleWhenConceptLockChangesAfterProposal() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        service.proposeCoordinationPlan(plan.getId());
+
+        advanceConceptLock(plan.getEventId());
+
+        var status = service.coordinationProposalStatus(plan.getId());
+        assertThat(status.state()).isEqualTo(CoordinationProposalStatus.State.STALE);
+        assertThat(status.hasProposal()).isTrue();
+        assertThat(status.proposalCurrent()).isFalse();
+    }
+
     @Test
     void repeatedGenerationForTheSameConceptBaselineDoesNotDeletePlannerEdits() {
         CorporateEventPlan plan = seedPlan();
@@ -113,6 +169,13 @@ class GeneratePlanConceptApprovalGateTest {
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();
         event.setConceptLockedAt(Instant.now());
+        eventRepository.save(event);
+    }
+
+    /** Advances the lock timestamp to model a new approved Concept baseline. */
+    private void advanceConceptLock(UUID eventId) {
+        Event event = eventRepository.findById(eventId).orElseThrow();
+        event.setConceptLockedAt(event.getConceptLockedAt().plusSeconds(1));
         eventRepository.save(event);
     }
 

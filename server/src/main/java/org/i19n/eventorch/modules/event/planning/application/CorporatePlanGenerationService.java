@@ -120,6 +120,75 @@ public class CorporatePlanGenerationService {
     }
 
     /**
+     * Loads the saved Coordination proposal for planner review without
+     * regenerating it or touching operational rows.
+     *
+     * Returning empty means the proposal is missing or stale for the current
+     * locked Concept baseline, so the caller should ask for a fresh proposal
+     * before showing review/commit actions.
+     */
+    public Optional<PlanningPlanGeneration> currentCoordinationProposal(UUID planId) {
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        Event event = generationStore.findEventById(plan.getEventId())
+                .orElseThrow(() -> new IllegalArgumentException("Event not found: " + plan.getEventId()));
+        if (!event.isConceptLocked()) {
+            return Optional.empty();
+        }
+        return currentProposalForBaseline(plan, event);
+    }
+
+    /**
+     * Summarizes whether the planner can generate, review, or commit a
+     * Coordination proposal for the current locked Concept baseline.
+     */
+    public CoordinationProposalStatus coordinationProposalStatus(UUID planId) {
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        Event event = generationStore.findEventById(plan.getEventId())
+                .orElseThrow(() -> new IllegalArgumentException("Event not found: " + plan.getEventId()));
+        boolean conceptLocked = event.isConceptLocked();
+        boolean hasProposal = plan.getCoordinationProposalJson() != null && !plan.getCoordinationProposalJson().isBlank();
+        boolean proposalCurrent = conceptLocked
+                && hasProposal
+                && plan.getCoordinationProposalFromConceptLockedAt() != null
+                && plan.getCoordinationProposalFromConceptLockedAt().equals(event.getConceptLockedAt())
+                && COORDINATION_CATALOG_VERSION.equals(plan.getCoordinationProposalCatalogVersion());
+        boolean committedCurrent = conceptLocked && isAlreadyGeneratedForCurrentBaseline(plan, event);
+
+        CoordinationProposalStatus.State state;
+        String message;
+        if (!conceptLocked) {
+            state = CoordinationProposalStatus.State.NOT_READY;
+            message = "Concept must be approved and locked before Coordination can be proposed.";
+        } else if (committedCurrent) {
+            state = CoordinationProposalStatus.State.COMMITTED;
+            message = "The current Concept baseline has already been committed to Coordination.";
+        } else if (proposalCurrent) {
+            state = CoordinationProposalStatus.State.READY;
+            message = "A Coordination proposal is ready for planner review.";
+        } else if (hasProposal) {
+            state = CoordinationProposalStatus.State.STALE;
+            message = "The saved Coordination proposal no longer matches the current Concept baseline.";
+        } else {
+            state = CoordinationProposalStatus.State.NONE;
+            message = "No Coordination proposal has been generated for the current Concept baseline.";
+        }
+
+        return new CoordinationProposalStatus(
+                state,
+                conceptLocked,
+                hasProposal,
+                proposalCurrent,
+                committedCurrent,
+                event.getConceptLockedAt(),
+                plan.getCoordinationProposedAt(),
+                plan.getCoordinationGeneratedAt(),
+                hasProposal ? plan.getCoordinationProposalCatalogVersion() : plan.getCoordinationCatalogVersion(),
+                message);
+    }
+
+    /**
      * Materializes the reviewed Coordination proposal into durable workstreams,
      * services, dependency edges, objectives, and risks.
      *

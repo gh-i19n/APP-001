@@ -1,5 +1,33 @@
 # Current Feature Context
 
+## 2026-07-23 — Coordination proposal status contract
+
+User asked to proceed with the next implementation after the read/review path.
+Added an application-level `CoordinationProposalStatus` and API
+`CoordinationProposalStatusResponse` so the frontend can ask for the proposal
+state directly instead of inferring from nullable timestamps. New endpoint:
+`GET /api/v1/planning/plans/{planId}/coordination/proposal/status`. States are
+`NOT_READY`, `NONE`, `READY`, `COMMITTED`, and `STALE`; the payload also reports
+whether the Concept is locked, whether a proposal exists/current, whether the
+current baseline is already committed, relevant timestamps, catalog version,
+and a planner-facing message.
+
+Verification passed: focused
+`./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` from `server/`.
+
+## 2026-07-23 — Coordination proposal review read endpoint
+
+After committing the proposal/commit split, the next implementation step added
+a read-only review path for the saved Coordination proposal. The service now
+exposes `currentCoordinationProposal(planId)`, which returns the saved proposal
+only when it still matches the current locked Concept baseline and catalog
+version. The controller exposes
+`GET /api/v1/planning/plans/{planId}/coordination/proposal` for the frontend to
+load the review package without regenerating or committing operational rows.
+
+Verification passed: focused
+`./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` from `server/`.
+
 ## 2026-07-23 — Coordination proposal/review/commit split
 
 User asked to skip the verification/commit cleanup path and move directly to

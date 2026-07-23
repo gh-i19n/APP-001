@@ -1,3 +1,41 @@
+## 2026-07-23 — Coordination proposal status contract
+
+Added the backend status contract for Coordination proposal review. The UI can
+now call
+`GET /api/v1/planning/plans/{planId}/coordination/proposal/status` and receive
+an explicit state (`NOT_READY`, `NONE`, `READY`, `COMMITTED`, or `STALE`) plus
+proposal/current-baseline flags and timestamps.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CoordinationProposalStatus.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/dto/CoordinationProposalStatusResponse.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+## 2026-07-23 — Coordination proposal review read endpoint
+
+Added the next backend review affordance: a read-only current proposal endpoint.
+The frontend can now load a saved Coordination generation proposal without
+regenerating it or committing workstream/service records.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
 ## 2026-07-23 — Coordination proposal/review/commit split
 
 Implemented the next Coordination backend slice. Generation is now split into a

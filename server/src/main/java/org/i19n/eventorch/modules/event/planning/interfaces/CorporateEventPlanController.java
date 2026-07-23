@@ -15,6 +15,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationProposalStatusResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.DismissContradictionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
@@ -160,6 +161,26 @@ public class CorporateEventPlanController {
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<PlanningPlanGeneration>> generatePlan(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.generatePlan(planId)));
+    }
+
+    /** Returns the planner-facing state of the Coordination generation proposal. */
+    @Operation(summary = "Get the current Coordination proposal status")
+    @GetMapping("/{planId}/coordination/proposal/status")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
+    public ResponseEntity<ApiResponse<CoordinationProposalStatusResponse>> getCoordinationProposalStatus(
+            @PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationProposalStatusResponse.from(
+                planGenerationService.coordinationProposalStatus(planId))));
+    }
+
+    /** Loads the saved Coordination proposal for review without regenerating it. */
+    @Operation(summary = "Get the current saved Coordination generation proposal")
+    @GetMapping("/{planId}/coordination/proposal")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> getCoordinationProposal(@PathVariable UUID planId) {
+        return planGenerationService.currentCoordinationProposal(planId)
+                .map(proposal -> ResponseEntity.ok(ApiResponse.success(proposal)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /** Saves a generated Coordination proposal so planners can review it before commit. */
