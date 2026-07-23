@@ -1,5 +1,47 @@
 # Current Feature Context
 
+## 2026-07-23 — Coordination generation repository-boundary repair
+
+User asked to fix the pre-existing architecture debt previously flagged in
+`CorporatePlanGenerationService`: the application service directly imported
+infrastructure repositories. Outcome: added `CorporatePlanGenerationStore` as a
+use-case-shaped application port and `CorporatePlanGenerationStoreAdapter` as
+the infrastructure adapter that delegates to the existing Spring Data
+repositories. `CorporatePlanGenerationService` now depends on the port and has
+no `infrastructure` import, keeping Coordination generation orchestration in
+the application layer while preserving the current persistence behavior.
+
+Verification passed: backend `./gradlew compileJava` from `server/`.
+
+## 2026-07-22 — Coordination phase implementation kickoff
+
+User confirmed the new engineering workflow is set up and asked to begin
+Coordination implementation. First implementation slice will focus on the
+approved Concept/Brief Understanding handover baseline as the stable source of
+truth for Coordination workstream/service generation. The goal is to prevent
+the Coordination phase from repeating Concept's earlier drift: generation must
+be traceable to the locked Concept baseline, idempotent for the same baseline,
+and ready to support planner review before records become the operational plan.
+
+Outcome: added the first Coordination backend slice on branch
+`feature/coordination-workstream-generation`. `corporate_event_plans` now stores
+which locked Concept timestamp and catalog version produced the Coordination
+plan (`coordination_generated_from_concept_locked_at`,
+`coordination_generated_at`, `coordination_catalog_version`) via new migration
+V112. `CorporatePlanGenerationService.generatePlan` records that baseline on
+first generation and skips destructive regeneration when the same Concept lock
+and catalog version are already present, preserving planner-reviewed service
+edits on repeated clicks/refreshes. Added regression coverage proving repeated
+generation for the same baseline keeps the original service row and planner
+description. Verification passed: focused
+`GeneratePlanConceptApprovalGateTest`, `compileTestJava`, and
+`git diff --check`.
+
+Flagged debt: `CorporatePlanGenerationService` is an existing application
+service with direct infrastructure repository imports. This was not widened in
+the slice, but should be paid down when the Coordination generator is split
+into proposal/baseline/commit use cases.
+
 ## 2026-07-22 — Coordination/list status and Big Idea concept-lock workflow (complete)
 
 User reported two workflow inconsistencies after Concept approval: the `/events`

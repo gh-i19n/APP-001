@@ -16,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,14 +58,43 @@ class GeneratePlanConceptApprovalGateTest {
 
         CorporateEventPlan reloaded = planRepository.findById(plan.getId()).orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(EventPlanStatus.PLANNING_READY);
+        assertThat(reloaded.getCoordinationGeneratedFromConceptLockedAt()).isNotNull();
+        assertThat(reloaded.getCoordinationGeneratedAt()).isNotNull();
+        assertThat(reloaded.getCoordinationCatalogVersion()).isEqualTo("corporate-event-catalog-v1");
     }
 
+    @Test
+    void repeatedGenerationForTheSameConceptBaselineDoesNotDeletePlannerEdits() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        service.generatePlan(plan.getId());
+
+        var generatedService = service.getServiceRequirements(plan.getId()).getFirst();
+        service.updateServiceRequirementFields(
+                generatedService.getId(),
+                new java.util.HashMap<>(Map.of(
+                        "expectedVersion", generatedService.getVersion(),
+                        "description", "Planner reviewed and scoped this service.")));
+
+        service.generatePlan(plan.getId());
+
+        var reloadedServices = service.getServiceRequirements(plan.getId());
+        assertThat(reloadedServices)
+                .anySatisfy(serviceRequirement -> {
+                    assertThat(serviceRequirement.getId()).isEqualTo(generatedService.getId());
+                    assertThat(serviceRequirement.getDescription())
+                            .isEqualTo("Planner reviewed and scoped this service.");
+                });
+    }
+
+    /** Marks the event's Concept as client-approved so Coordination generation is allowed. */
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();
         event.setConceptLockedAt(Instant.now());
         eventRepository.save(event);
     }
 
+    /** Creates the minimum durable Concept/plan fixture needed by generation tests. */
     private CorporateEventPlan seedPlan() {
         UUID planId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();

@@ -1,3 +1,52 @@
+## 2026-07-23 — Coordination generation repository-boundary repair
+
+Fixed the flagged architecture debt in `CorporatePlanGenerationService`. The
+service no longer imports `planning.infrastructure.repository`; it depends on a
+new application port, `CorporatePlanGenerationStore`, and the new
+`CorporatePlanGenerationStoreAdapter` performs the actual Spring Data repository
+delegation from infrastructure.
+
+Verification:
+- `./gradlew compileJava` passed from `server/`.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+
+Created files:
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/port/CorporatePlanGenerationStore.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/infrastructure/repository/CorporatePlanGenerationStoreAdapter.java`
+
+## Coordination Slice 1 — Baseline-Bound Generation
+
+Implemented the first backend slice for Coordination: generated workstreams and
+services now remember the locked Concept baseline that produced them. Repeated
+generation against the same Concept lock/catalog version returns a deterministic
+preview without deleting persisted workstreams/services, so planner edits are
+not lost after refresh or repeated action.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed.
+- `./gradlew compileTestJava` passed.
+- `git diff --check` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/domain/planning/CorporateEventPlan.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Created files:
+- `server/src/main/resources/db/migration/V112__coordination_generation_baseline.sql`
+
+Noted debt:
+- `CorporatePlanGenerationService` still directly imports infrastructure
+  repositories inside an application service. That is pre-existing, but it
+  should be addressed when the Coordination generator is split into the fuller
+  handover/proposal/commit workflow.
+
 ## 2026-07-22 — Concept closure sprint completed
 
 Concept is now safe to treat as a governed baseline for the implemented scope:
