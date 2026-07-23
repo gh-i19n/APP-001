@@ -1,5 +1,25 @@
 # Current Feature Context
 
+## 2026-07-23 — Catalog workstream picker UX cleanup
+
+User flagged two UX issues in the catalog workstream picker: already-added
+workstreams were still displayed in the modal, and the toolbar had two adjacent
+primary-looking actions (`Add from catalog` and `New workstream`) where a
+single actions affordance would be cleaner. Updated the picker to render only
+catalog workstream templates that are not already active in the plan. If all
+templates are already present, the dialog shows a concise empty state. Replaced
+the two toolbar buttons with one ellipsis dropdown containing `Add from
+catalog` and `New workstream`.
+
+Verification passed:
+- Frontend typecheck:
+  `pnpm exec turbo typecheck --filter eventorch`
+- Frontend lint: `pnpm exec turbo lint --filter eventorch`
+- `git diff --check` passed.
+
+Browser/Chrome visual verification remains unavailable because this session has
+no Chrome DevTools browser connector.
+
 ## 2026-07-23 — Catalog workstream addition restored
 
 User clarified that manual workstream creation and adding a corporate catalog

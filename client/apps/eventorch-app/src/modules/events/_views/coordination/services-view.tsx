@@ -524,26 +524,32 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             workstreams
           </span>
           {!approved && planId ? (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setCatalogWorkstreamsOpen(true)}
-              >
-                <Icon name="ClipboardList" className="size-3" />
-                Add from catalog
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setCreateWorkstreamOpen(true)}
-              >
-                <Icon name="Plus" className="size-3" />
-                New workstream
-              </Button>
-            </>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label="Workstream actions"
+                >
+                  <Icon name="MoreHorizontal" className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() => setCatalogWorkstreamsOpen(true)}
+                >
+                  <Icon name="ClipboardList" className="size-3" />
+                  Add from catalog
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setCreateWorkstreamOpen(true)}
+                >
+                  <Icon name="Plus" className="size-3" />
+                  New workstream
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
 

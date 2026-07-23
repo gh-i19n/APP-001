@@ -1,3 +1,18 @@
+## 2026-07-23 — Catalog workstream picker UX cleanup
+
+Cleaned up the catalog workstream picker after user feedback. Already-added
+catalog workstreams are no longer shown as addable choices in the modal. The
+Services toolbar now uses one ellipsis actions dropdown with `Add from catalog`
+and `New workstream`, instead of two adjacent CTA buttons.
+
+Verification:
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome DevTools
+browser connector is available in this session.
+
 ## 2026-07-23 — Catalog workstream addition restored
 
 Added the second missing workstream flow: planners can now add workstreams from
