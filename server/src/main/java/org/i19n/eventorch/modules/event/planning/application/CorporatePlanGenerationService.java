@@ -394,7 +394,7 @@ public class CorporatePlanGenerationService {
         Map<String, Workstream> existingByCode = generationStore.findActiveWorkstreams(planId).stream()
                 .filter(workstream -> workstream.getWorkstreamCode() != null)
                 .collect(java.util.stream.Collectors.toMap(
-                        Workstream::getWorkstreamCode,
+                        workstream -> catalogWorkstreamSlug(workstream.getWorkstreamCode()),
                         workstream -> workstream,
                         (first, ignored) -> first));
         List<ServiceRequirement> services = generationStore.findActiveServices(planId);
@@ -410,7 +410,9 @@ public class CorporatePlanGenerationService {
                                     .filter(this::isOperationalService)
                                     .count();
                             int activeServiceCount = (int) services.stream()
-                                    .filter(service -> workstream.slug().equals(service.getWorkstreamId()))
+                                    .filter(service -> service.getWorkstreamId() != null)
+                                    .filter(service -> workstream.slug()
+                                            .equals(catalogWorkstreamSlug(service.getWorkstreamId())))
                                     .count();
                             return new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse(
                                     workstream.slug(),
@@ -452,7 +454,8 @@ public class CorporatePlanGenerationService {
                         "Catalog workstream not found: " + catalogSlug));
 
         Optional<Workstream> existing = generationStore.findWorkstreamsByPlanId(planId).stream()
-                .filter(workstream -> catalogSlug.equals(workstream.getWorkstreamCode()))
+                .filter(workstream -> workstream.getWorkstreamCode() != null)
+                .filter(workstream -> catalogSlug.equals(catalogWorkstreamSlug(workstream.getWorkstreamCode())))
                 .findFirst();
         if (existing.isPresent()) {
             Workstream workstream = existing.get();

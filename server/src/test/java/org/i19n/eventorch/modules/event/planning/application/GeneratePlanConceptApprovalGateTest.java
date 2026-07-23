@@ -479,6 +479,30 @@ class GeneratePlanConceptApprovalGateTest {
                 });
     }
 
+    /**
+     * Proves generated workstream ids such as "workstream-venue-and-space" are
+     * still recognized as active catalog workstreams in the picker.
+     */
+    @Test
+    void catalogPickerTreatsGeneratedWorkstreamCodesAsActive() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        lockCurrentConcept(plan.getEventId());
+        service.generatePlan(plan.getId());
+
+        var catalog = service.getAvailableWorkstreams(plan.getId());
+
+        assertThat(catalog.workstreams())
+                .filteredOn(workstream -> workstream.activeServices() > 0)
+                .allSatisfy(workstream -> assertThat(workstream.active()).isTrue());
+        assertThat(catalog.workstreams())
+                .filteredOn(workstream -> "venue-and-space".equals(workstream.slug()))
+                .singleElement()
+                .satisfies(workstream -> {
+                    assertThat(workstream.active()).isTrue();
+                    assertThat(workstream.activeServices()).isGreaterThan(0);
+                });
+    }
+
     /** Marks the event's Concept as client-approved so Coordination generation is allowed. */
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();

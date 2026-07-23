@@ -1,3 +1,17 @@
+## 2026-07-23 — Catalog picker active-state normalization
+
+Fixed why already-added catalog workstreams were still shown in the picker.
+Generated workstreams use `workstream-...` codes, while the catalog uses raw
+slugs. The backend now normalizes both forms before computing catalog active
+state and active service counts.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+
 ## 2026-07-23 — Catalog workstream picker UX cleanup
 
 Cleaned up the catalog workstream picker after user feedback. Already-added

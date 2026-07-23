@@ -1,5 +1,24 @@
 # Current Feature Context
 
+## 2026-07-23 — Catalog picker active-state normalization
+
+User showed the catalog picker still listing workstreams already visible on the
+Services page. Root cause: generated Coordination rows store workstream codes
+with the `workstream-` prefix, while the corporate catalog picker compared
+against raw catalog slugs. The backend catalog list now normalizes both stored
+workstream codes and service `workstreamId` values before computing active
+state and active service counts. Added a regression proving generated
+`workstream-venue-and-space` style rows are treated as active catalog entries,
+so the frontend-only "hide active workstreams" filter has the correct data.
+
+Verification passed:
+- Backend focused test:
+  `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- Backend full check: `./gradlew check`
+- Frontend typecheck:
+  `pnpm exec turbo typecheck --filter eventorch`
+- Frontend lint: `pnpm exec turbo lint --filter eventorch`
+
 ## 2026-07-23 — Catalog workstream picker UX cleanup
 
 User flagged two UX issues in the catalog workstream picker: already-added
