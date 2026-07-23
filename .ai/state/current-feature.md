@@ -1,5 +1,42 @@
 # Current Feature Context
 
+## 2026-07-23 — External service boundary
+
+The user rejected the previous service/responsibility cleanup because it still
+treated internal responsibilities as possible children of the Services model.
+The active slice now establishes a strict separation of concern:
+
+- Coordination Services contains only capabilities delivered by an external
+  provider/vendor.
+- Planner and internal-team responsibilities belong to My Work or their owning
+  capability (for example Budget), not to Service Coordination.
+- Tool integrations support an internal capability and do not create a service
+  or vendor requirement by themselves.
+
+Implementation is complete:
+
+- The corporate service catalog now contains only explicit external-provider
+  capabilities and exposes no empty internal-only workstream templates.
+- Internal finance, governance, approval, content-follow-up, and planner-task
+  entries were removed from service generation and catalog browsing.
+- The late `isOperationalService()` allow/deny heuristic was deleted.
+- Service and workstream labels now describe provider capabilities rather than
+  internal responsibilities.
+- The frontend filters legacy mixed snapshots and labels manual/catalog actions
+  as service-workstream actions.
+- ADR-016 and the canonical lifecycle document now define Services as
+  external-provider-only.
+
+Verification passed:
+- Backend focused generation test.
+- Backend `./gradlew check`.
+- Frontend typecheck, lint, and 79 tests.
+- Frontend production build.
+- `git diff --check`.
+
+Chrome DevTools visual verification was unavailable because this session has no
+browser connector.
+
 ## 2026-07-23 — Catalog picker active-state normalization
 
 User showed the catalog picker still listing workstreams already visible on the

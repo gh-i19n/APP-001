@@ -1,3 +1,25 @@
+## 2026-07-23 — External service boundary completed
+
+Service Coordination is now external-provider-only. The corporate catalog
+contains provider capabilities rather than internal duties, empty internal-only
+workstream templates are not exposed, and generation no longer depends on a
+late finance/governance filter. Internal responsibilities remain in My Work or
+their owning capability.
+
+The Services frontend now uses provider-focused copy and service-workstream
+actions. A compatibility filter hides finance, governance, approvals, and other
+internal duties from previously generated snapshots until those plans are
+regenerated.
+
+Verification passed:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- `./gradlew check`
+- `pnpm exec turbo typecheck --filter eventorch`
+- `pnpm exec turbo lint --filter eventorch`
+- `pnpm exec turbo test --filter eventorch` (79 tests)
+- `pnpm exec turbo build --filter eventorch`
+- `git diff --check`
+
 ## 2026-07-23 — Catalog picker active-state normalization
 
 Fixed why already-added catalog workstreams were still shown in the picker.

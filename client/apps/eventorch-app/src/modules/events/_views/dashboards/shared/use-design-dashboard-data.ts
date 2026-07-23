@@ -155,42 +155,103 @@ function serviceReadiness(service: PlanningServiceNode) {
 }
 
 /**
- * Keeps the Services workspace focused on operational capabilities. Some older
- * generated snapshots include finance/governance responsibilities as service
- * rows; those belong in Budget, Control, Closeout, or internal work items.
+ * Lists internal duties that older generators incorrectly persisted as
+ * services. This compatibility boundary can be removed after legacy plans have
+ * been regenerated from the external-service-only backend catalog.
  */
-function isOperationalServiceNode(service: PlanningServiceNode): boolean {
+const legacyInternalServiceCodes = new Set([
+  "action-tracking",
+  "analyst-briefings",
+  "audience-q-and-a",
+  "awards-protocol",
+  "board-pack-distribution",
+  "breakout-mgmt",
+  "candidate-mgmt",
+  "ceo-stage-mgmt",
+  "client-feedback",
+  "client-vip-handling",
+  "confidentiality-controls",
+  "conversation-prompts",
+  "cpd-tracking",
+  "early-adopter-programme",
+  "embargo-mgmt",
+  "employer-branding",
+  "evening-programme",
+  "executive-briefings",
+  "exhibitor-management",
+  "facilitator-management",
+  "financial-disclosure",
+  "gala-protocol",
+  "governance-documentation",
+  "investor-briefings",
+  "ir-collateral",
+  "lead-capture-pipeline",
+  "learning-design",
+  "media-list-mgmt",
+  "media-press-pack",
+  "minute-taking",
+  "offsite-venue-vetting",
+  "one-on-one-scheduling",
+  "post-briefing-distribution",
+  "post-event-pipeline",
+  "post-event-survey",
+  "press-kit",
+  "recording-distribution",
+  "recruiter-mgmt",
+  "regulatory-disclosure",
+  "regulatory-filings",
+  "retreat-programme",
+  "session-programme-design",
+  "shareholder-registration",
+  "speaker-content-prep",
+  "sponsor-activations",
+  "strategy-content-curation",
+  "summit-output-publication",
+  "table-plan-mgmt",
+  "vip-host-allocation",
+]);
+
+/**
+ * Keeps the Services workspace external-provider-only. Finance, governance,
+ * approvals, and internal delivery actions are projected through their owning
+ * capabilities instead of acquiring service/provider state.
+ */
+function isExternalServiceNode(service: PlanningServiceNode): boolean {
   if (service.category === "FINANCE_AND_PROCUREMENT") return false;
-  if (service.category !== "GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT") {
-    return true;
-  }
+  if (service.category === "GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT") return false;
   const code = service.serviceCode?.startsWith("service-")
     ? service.serviceCode.slice("service-".length)
     : service.serviceCode;
-  return [
-    "investor-briefings",
-    "analyst-briefings",
-    "vip-host-allocation",
-    "client-vip-handling",
-    "executive-briefings",
-    "shareholder-registration",
-  ].includes(code ?? "");
+  return !legacyInternalServiceCodes.has(code ?? "");
 }
 
 /**
- * Keeps generated/internal responsibility lanes out of the Services page while
- * preserving planner-created empty workstreams that still need services added.
+ * Keeps legacy internal-responsibility lanes out of Services while preserving
+ * empty planner-created service workstreams that still need a provider service.
  */
-function isOperationalWorkstreamNode(workstream: PlanningWorkstreamNode): boolean {
+function isExternalServiceWorkstreamNode(
+  workstream: PlanningWorkstreamNode,
+): boolean {
   const code = workstream.code ?? workstream.id;
-  return !["budget-financial-control", "stakeholder-governance"].includes(code);
+  return ![
+    "budget-financial-control",
+    "candidate-pipeline",
+    "employer-branding",
+    "executive-alignment",
+    "investor-relations",
+    "media-relations",
+    "regulatory-disclosure",
+    "shareholder-comms",
+    "stakeholder-governance",
+    "strategy-content",
+  ].includes(code);
 }
 
 /** Converts backend service nodes into the compact view model used by the 5C shell. */
 function buildServices(
   snapshot: PlanningDashboardSnapshot,
 ): readonly EventorchService[] {
-  return snapshot.serviceGraph.nodes.filter(isOperationalServiceNode).map((service) => {
+  return snapshot.serviceGraph.nodes.filter(isExternalServiceNode).map((service) => {
     const owner =
       service.owner?.ownerName ??
       service.owner?.ownerRole ??
@@ -247,7 +308,7 @@ function buildWorkstreams(
   services: readonly EventorchService[],
 ): readonly EventorchWorkstream[] {
   return snapshot.workstreams
-    .filter(isOperationalWorkstreamNode)
+    .filter(isExternalServiceWorkstreamNode)
     .map((workstream, index) => {
       // Single source of truth: a service belongs to a workstream iff its
       // workstreamId equals the workstream's code (slug). No fallback — the count,

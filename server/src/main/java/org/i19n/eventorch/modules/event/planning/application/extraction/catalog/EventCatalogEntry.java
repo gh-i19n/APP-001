@@ -8,6 +8,11 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 
 import java.util.List;
 
+/**
+ * Defines one externally delivered capability that can be sourced from a
+ * provider for an event. Internal responsibilities and team tasks must use the
+ * collaboration/work-item model instead of this service-catalog record.
+ */
 public record EventCatalogEntry(
     String slug,
     String workstreamSlug,
@@ -27,7 +32,7 @@ public record EventCatalogEntry(
         dependsOnSlugs = dependsOnSlugs == null ? List.of() : List.copyOf(dependsOnSlugs);
     }
 
-    /** Back-compat constructor for entries without timing annotations. */
+    /** Creates an external service definition without optional timing offsets. */
     public EventCatalogEntry(
         String slug,
         String workstreamSlug,

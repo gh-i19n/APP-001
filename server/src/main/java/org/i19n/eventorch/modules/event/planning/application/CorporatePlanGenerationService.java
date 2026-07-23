@@ -401,14 +401,8 @@ public class CorporatePlanGenerationService {
 
         List<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse> entries =
                 catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName).stream()
-                        .filter(workstream -> workstream.services().stream()
-                                .map(service -> catalogEntryFor(workstream, service))
-                                .anyMatch(this::isOperationalService))
                         .map(workstream -> {
-                            int operationalServiceCount = (int) workstream.services().stream()
-                                    .map(service -> catalogEntryFor(workstream, service))
-                                    .filter(this::isOperationalService)
-                                    .count();
+                            int externalServiceCount = workstream.services().size();
                             int activeServiceCount = (int) services.stream()
                                     .filter(service -> service.getWorkstreamId() != null)
                                     .filter(service -> workstream.slug()
@@ -420,7 +414,7 @@ public class CorporatePlanGenerationService {
                                     workstream.description(),
                                     workstream.defaultOwnerRole(),
                                     workstream.defaultPriority().name(),
-                                    operationalServiceCount,
+                                    externalServiceCount,
                                     activeServiceCount,
                                     existingByCode.containsKey(workstream.slug()));
                         })
@@ -655,9 +649,9 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Creates a planner-owned workstream outside the generated catalog. This is
-     * the manual escape hatch when approved scope needs a lane the generator did
-     * not create, such as Travel/Accommodation for a specific event.
+     * Creates a planner-owned external-service workstream outside the catalog.
+     * Internal duties belong in My Work or their owning capability, while this
+     * escape hatch covers a provider category missing from generated scope.
      */
     @Transactional
     public Workstream createWorkstream(
@@ -1298,7 +1292,6 @@ public class CorporatePlanGenerationService {
                 .toList();
 
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
-                .filter(this::isOperationalService)
                 .map(e -> buildServiceFromConceptEvidence(e, normalization, plan, budgetSignals))
                 .toList();
 
@@ -1391,32 +1384,6 @@ public class CorporatePlanGenerationService {
                 service.dependsOnSlugs(),
                 service.durationDays(),
                 service.finishByOffsetDays());
-    }
-
-    /**
-     * Services are externally or operationally delivered capabilities. Finance
-     * and stakeholder-governance entries are internal responsibilities/tasks and
-     * should not be persisted into the service workspace.
-     */
-    private boolean isOperationalService(EventCatalogEntry entry) {
-        if (entry == null || entry.category() == null) {
-            return false;
-        }
-        if (entry.category() == ServiceCategory.FINANCE_AND_PROCUREMENT) {
-            return false;
-        }
-        if (entry.category() != ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT) {
-            return true;
-        }
-        return switch (entry.slug()) {
-            case "investor-briefings",
-                 "analyst-briefings",
-                 "vip-host-allocation",
-                 "client-vip-handling",
-                 "executive-briefings",
-                 "shareholder-registration" -> true;
-            default -> false;
-        };
     }
 
     /**

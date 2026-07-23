@@ -9,8 +9,9 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 import java.util.List;
 
 /**
- * A service scoped to its parent {@link WorkstreamDefinition}.
- * No workstreamSlug field — the workstream is the structural parent, not a string reference.
+ * An externally delivered service scoped to its parent service workstream.
+ * Internal duties are deliberately excluded: they become collaboration work
+ * items and never acquire provider, sourcing, or service-readiness state.
  */
 public record ServiceDefinition(
     String slug,
@@ -32,6 +33,7 @@ public record ServiceDefinition(
         dependsOnSlugs = dependsOnSlugs == null ? List.of() : List.copyOf(dependsOnSlugs);
     }
 
+    /** Reports whether approved brief evidence is required before this service is generated. */
     public boolean isConditional() {
         return condition != null;
     }

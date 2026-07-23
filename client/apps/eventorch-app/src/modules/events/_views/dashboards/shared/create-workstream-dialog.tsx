@@ -38,7 +38,7 @@ const emptyValues: CreateWorkstreamValues = {
   leadTeamMemberId: null,
 };
 
-/** Dialog for planner-created workstream lanes that were not generated from the catalog. */
+/** Creates a provider-service lane that is missing from the corporate service catalog. */
 export function CreateWorkstreamDialog({
   open,
   onOpenChange,
@@ -66,7 +66,7 @@ export function CreateWorkstreamDialog({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="New workstream"
+      title="New service workstream"
       className="max-w-lg!"
       footer={
         <div className="flex justify-end gap-2">
@@ -83,7 +83,7 @@ export function CreateWorkstreamDialog({
             onClick={() => onCreate(values)}
             disabled={!canCreate || saving}
           >
-            {saving ? "Creating..." : "Create workstream"}
+            {saving ? "Creating..." : "Create service workstream"}
           </Button>
         </div>
       }
@@ -178,7 +178,7 @@ export function CreateWorkstreamDialog({
             id="new-ws-description"
             value={values.description}
             onChange={(event) => set({ description: event.target.value })}
-            placeholder="What this workstream covers..."
+            placeholder="Which external provider services belong here..."
             rows={3}
             className="resize-none border-rule bg-eo-card text-ink placeholder:text-ink-5"
           />

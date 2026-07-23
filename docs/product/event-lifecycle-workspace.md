@@ -297,7 +297,13 @@ four mechanisms, in priority order:
 
 ## Service Workspace
 
-Every service uses one consistent workspace:
+A service is an event capability delivered by an external venue, vendor,
+agency, specialist, or managed-service provider. Internal planner
+responsibilities, approvals, finance duties, and team tasks are work items or
+records in their owning capability; using an integrated software tool does not
+turn that internal work into a service.
+
+Every external service uses one consistent workspace:
 
 ```text
 Service Workspace

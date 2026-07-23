@@ -5,8 +5,9 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import java.util.List;
 
 /**
- * A workstream that owns its service list.
- * Services are not referenced by slug string — they are structurally nested here.
+ * Groups related external provider services for Coordination. This is not an
+ * internal team-responsibility container; those responsibilities live in My
+ * Work or their owning capability such as Budget.
  */
 public record WorkstreamDefinition(
     String slug,

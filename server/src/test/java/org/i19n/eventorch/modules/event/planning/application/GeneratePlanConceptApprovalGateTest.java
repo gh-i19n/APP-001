@@ -7,7 +7,10 @@ import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUn
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.corporate.CorporateEventCatalog;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CorporateEventSubtype;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
@@ -31,7 +34,9 @@ import java.time.LocalDate;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,6 +62,70 @@ class GeneratePlanConceptApprovalGateTest {
     private BudgetEstimateRepository budgetEstimateRepository;
     @Autowired
     private BudgetEstimateVersionRepository budgetEstimateVersionRepository;
+    @Autowired
+    private CorporateEventCatalog corporateEventCatalog;
+
+    /**
+     * Proves the source catalog itself contains external provider capabilities
+     * only. Adding an internal duty now requires an explicit test change rather
+     * than relying on a late generation filter to hide the mistake.
+     */
+    @Test
+    void corporateServiceCatalogContainsOnlyExternalProviderCapabilities() {
+        Set<String> serviceSlugs = Stream.of(CorporateEventSubtype.values())
+                .flatMap(subtype -> EventPlanningCatalog.toEntries(
+                        corporateEventCatalog.workstreams(subtype.name())).stream())
+                .map(entry -> entry.slug())
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertThat(serviceSlugs).containsOnly(
+                "venue",
+                "catering",
+                "registration",
+                "av-production",
+                "branding-signage",
+                "event-tech",
+                "communications",
+                "insurance-compliance",
+                "event-programme-management",
+                "accommodation",
+                "transport-logistics",
+                "security",
+                "photography-videography",
+                "speaker-management",
+                "sustainability-reporting",
+                "breakout-rooms",
+                "delegate-packs",
+                "product-demo-station",
+                "reveal-film",
+                "trophy-fabrication",
+                "mc-host",
+                "entertainment-production",
+                "voting-mechanism",
+                "wellness-activities",
+                "private-dining",
+                "training-facilitator",
+                "training-materials",
+                "assessment-certification",
+                "networking-facilitation",
+                "name-badges",
+                "spokesperson-prep",
+                "internal-streaming",
+                "team-building-activities",
+                "group-facilitation",
+                "evening-entertainment",
+                "assessment-stations",
+                "floor-plan-design",
+                "stand-build",
+                "lead-scanners",
+                "visitor-mgmt",
+                "gift-curation",
+                "strategy-facilitation");
+
+        assertThat(Stream.of(CorporateEventSubtype.values())
+                .flatMap(subtype -> corporateEventCatalog.workstreams(subtype.name()).stream()))
+                .allMatch(workstream -> !workstream.services().isEmpty());
+    }
 
     @Test
     void refusesToGenerateWithoutClientApprovalOfTheConcept() {
@@ -86,6 +155,8 @@ class GeneratePlanConceptApprovalGateTest {
                 .noneMatch(workstream -> "Stakeholder Governance".equals(workstream.getName()));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .noneMatch(requirement -> "FINANCE_AND_PROCUREMENT".equals(requirement.getCategory()))
+                .noneMatch(requirement ->
+                        "GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT".equals(requirement.getCategory()))
                 .noneMatch(requirement -> "Stakeholder Register".equals(requirement.getServiceName()));
     }
 
@@ -265,7 +336,7 @@ class GeneratePlanConceptApprovalGateTest {
         service.generatePlan(plan.getId());
 
         ServiceRequirement venue = service.getServiceRequirements(plan.getId()).stream()
-                .filter(requirement -> "Venue".equals(requirement.getServiceName()))
+                .filter(requirement -> "Venue Hire".equals(requirement.getServiceName()))
                 .findFirst()
                 .orElseThrow();
         assertThat(venue.getDescription())
@@ -341,7 +412,7 @@ class GeneratePlanConceptApprovalGateTest {
         service.generatePlan(plan.getId());
 
         ServiceRequirement eventTechnology = service.getServiceRequirements(plan.getId()).stream()
-                .filter(requirement -> "Event Technology".equals(requirement.getServiceName()))
+                .filter(requirement -> "Event Technology Platform".equals(requirement.getServiceName()))
                 .findFirst()
                 .orElseThrow();
         assertThat(eventTechnology.getBudgetLineIdsJson()).contains("estimate-line-1");
@@ -349,8 +420,8 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(eventTechnology.getRequirementsJson()).contains("AI demo theatre and device/network readiness");
 
         long registrationToEventTechEdges = service.getDependencyEdges(plan.getId()).stream()
-                .filter(edge -> "Registration".equals(edge.getFromNode())
-                        && "Event Technology".equals(edge.getToNode()))
+                .filter(edge -> "Managed Registration".equals(edge.getFromNode())
+                        && "Event Technology Platform".equals(edge.getToNode()))
                 .count();
         assertThat(registrationToEventTechEdges).isEqualTo(1);
     }
@@ -378,12 +449,12 @@ class GeneratePlanConceptApprovalGateTest {
                         assertThat(workstream.getName()).isEqualTo("Travel, Accommodation & Transport"));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .anySatisfy(requirement -> {
-                    assertThat(requirement.getServiceName()).isEqualTo("Accommodation");
+                    assertThat(requirement.getServiceName()).isEqualTo("Hotel Accommodation");
                     assertThat(requirement.getBudgetLineIdsJson()).contains("estimate-line-1");
                     assertThat(requirement.getScopeJson()).contains("Executive travel and hospitality package");
                 })
                 .anySatisfy(requirement -> {
-                    assertThat(requirement.getServiceName()).isEqualTo("Transport & Logistics");
+                    assertThat(requirement.getServiceName()).isEqualTo("Ground Transport Provider");
                     assertThat(requirement.getBudgetLineIdsJson()).contains("estimate-line-1");
                 });
     }

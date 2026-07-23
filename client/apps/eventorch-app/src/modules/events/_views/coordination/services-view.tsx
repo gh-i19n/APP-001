@@ -540,13 +540,13 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                   onClick={() => setCatalogWorkstreamsOpen(true)}
                 >
                   <Icon name="ClipboardList" className="size-3" />
-                  Add from catalog
+                  Add service workstream from catalog
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setCreateWorkstreamOpen(true)}
                 >
                   <Icon name="Plus" className="size-3" />
-                  New workstream
+                  New service workstream
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -848,14 +848,14 @@ export function ServicesView() {
               <div>
                 <AiGeneratedMarker
                   className="mb-2"
-                  label="Operational capabilities"
+                  label="External provider services"
                 />
                 <h1 className="font-serif text-3xl font-normal tracking-tight text-ink mb-1.5 m-0">
                   Services
                 </h1>
                 <p className="text-ink-4 text-sm max-w-2xl">
-                  Each row is rendered from the service graph nodes returned by
-                  the server planning snapshot.
+                  Coordinate event capabilities delivered by venues, vendors,
+                  agencies, and specialist providers.
                 </p>
               </div>
               {planId ? (
@@ -877,7 +877,7 @@ export function ServicesView() {
             ) : !conceptApproval.approved && planId ? (
               <p className="mt-3 text-sm text-ink-4">
                 The client needs to approve the event concept before the
-                workstream and services plan can be generated.
+                external services plan can be generated.
               </p>
             ) : null}
           </div>
