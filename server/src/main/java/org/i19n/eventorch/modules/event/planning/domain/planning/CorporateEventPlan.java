@@ -98,6 +98,18 @@ public class CorporateEventPlan extends BaseEntity {
     @Column(name = "coordination_catalog_version", length = 80)
     private String coordinationCatalogVersion;
 
+    @Column(name = "coordination_proposal_from_concept_locked_at")
+    private Instant coordinationProposalFromConceptLockedAt;
+
+    @Column(name = "coordination_proposed_at")
+    private Instant coordinationProposedAt;
+
+    @Column(name = "coordination_proposal_catalog_version", length = 80)
+    private String coordinationProposalCatalogVersion;
+
+    @Column(name = "coordination_proposal_json", columnDefinition = "TEXT")
+    private String coordinationProposalJson;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 }

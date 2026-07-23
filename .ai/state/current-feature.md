@@ -1,5 +1,25 @@
 # Current Feature Context
 
+## 2026-07-23 — Coordination proposal/review/commit split
+
+User asked to skip the verification/commit cleanup path and move directly to
+the next Coordination feature step: separating Concept-baseline generation into
+proposal and commit. Outcome: `CorporatePlanGenerationService` now has an
+explicit `proposeCoordinationPlan(planId)` step that builds, normalizes, and
+stores the deterministic Coordination proposal without touching operational
+workstream/service/dependency/risk rows. `commitCoordinationPlan(planId)` then
+materializes the current saved proposal into durable Coordination records, and
+the legacy `generatePlan(planId)` endpoint remains a compatibility wrapper that
+proposes then commits in one call. `CorporateEventPlan` now stores proposal
+timestamp, source Concept lock timestamp, catalog version, and proposal JSON via
+new migration V113. The controller exposes
+`POST /api/v1/planning/plans/{planId}/coordination/proposal` and
+`POST /api/v1/planning/plans/{planId}/coordination/commit`.
+
+Verification passed: focused
+`./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` from `server/`
+and `git diff --check`.
+
 ## 2026-07-23 — Coordination generation repository-boundary repair
 
 User asked to fix the pre-existing architecture debt previously flagged in

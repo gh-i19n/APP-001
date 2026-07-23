@@ -80,6 +80,20 @@ public class CorporatePlanGenerationService {
      */
     @Transactional
     public PlanningPlanGeneration generatePlan(UUID planId) {
+        proposeCoordinationPlan(planId);
+        return commitCoordinationPlan(planId);
+    }
+
+    /**
+     * Builds and stores a Coordination generation proposal without changing the
+     * operational workstream, service, dependency, or risk rows.
+     *
+     * This is the preview/review step in the Concept → Coordination handoff: the
+     * proposal is traceable to the locked Concept timestamp and can be committed
+     * later by the same use case once the planner accepts it.
+     */
+    @Transactional
+    public PlanningPlanGeneration proposeCoordinationPlan(UUID planId) {
         CorporateEventPlan plan = generationStore.findPlanById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
 
@@ -95,45 +109,48 @@ public class CorporatePlanGenerationService {
             return deterministicPreview(plan);
         }
 
+        PlanningPlanGeneration proposal = buildCoordinationProposal(plan);
+        plan.setCoordinationProposalFromConceptLockedAt(event.getConceptLockedAt());
+        plan.setCoordinationProposedAt(Instant.now());
+        plan.setCoordinationProposalCatalogVersion(COORDINATION_CATALOG_VERSION);
+        plan.setCoordinationProposalJson(serialize(proposal));
+        plan.setUpdatedAt(Instant.now());
+        generationStore.savePlan(plan);
+        return proposal;
+    }
+
+    /**
+     * Materializes the reviewed Coordination proposal into durable workstreams,
+     * services, dependency edges, objectives, and risks.
+     *
+     * If no proposal has been saved yet, the service creates one first so the
+     * legacy generate endpoint still behaves as a one-click commit while newer UI
+     * flows can call proposal and commit separately.
+     */
+    @Transactional
+    public PlanningPlanGeneration commitCoordinationPlan(UUID planId) {
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+
+        Event event = generationStore.findEventById(plan.getEventId())
+                .orElseThrow(() -> new IllegalArgumentException("Event not found: " + plan.getEventId()));
+        if (!event.isConceptLocked()) {
+            throw new IllegalStateException(
+                    "The current event concept must be client-approved and locked before the workstream and services plan can be generated.");
+        }
+        if (isAlreadyGeneratedForCurrentBaseline(plan, event)) {
+            log.info("Skipping Coordination commit for plan {} because Concept baseline {} was already committed.",
+                    planId, event.getConceptLockedAt());
+            return deterministicPreview(plan);
+        }
+
+        PlanningPlanGeneration generatedPlan = currentProposalForBaseline(plan, event)
+                .orElseGet(() -> proposeCoordinationPlan(planId));
         CorporateEventNormalization normalization = briefUnderstandingService
                 .currentDraftNormalization(planId)
                 .orElse(null);
-        CorporateEventClassification classification = new CorporateEventClassification(
-                plan.getCategory(),
-                plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,
-                deserializeList(plan.getSecondarySubtypes(), String.class),
-                plan.getClassificationConfidence(),
-                plan.getClassificationReason(),
-                true, null);
 
-        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
-        String subtypeName = plan.getPrimarySubtype() != null
-                ? plan.getPrimarySubtype().name()
-                : null;
-        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
-                catalog.resolvedWorkstreams(subtypeName, normalization));
-
-        // Deterministic generation: plan structure (workstreams, services,
-        // dependencies,
-        // risks) comes entirely from the corporate catalog. AI is used only upstream
-        // for
-        // brief extraction/normalization — never to author plan structure.
-        PlanningPlanGeneration generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
-
-        generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
-        generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
         persistObjectives(planId, generatedPlan.objectives());
-        // Merge the catalog first — while workstream and service slugs are still raw —
-        // then run a
-        // single normalize pass. Canonicalizing services and workstreams together lets
-        // each
-        // service's workstreamId resolve against the workstream identities, so the
-        // persisted
-        // service.workstreamId is exactly equal to a real workstream code (no prefix
-        // fallback).
-        generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
-        generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
-
         List<PlanningPlanGeneration.DependencyDef> dependencyDefs = generatedPlan.dependencies().isEmpty()
                 ? deriveServiceDependencyEdges(generatedPlan.effectiveServices())
                 : generatedPlan.dependencies();
@@ -171,6 +188,54 @@ public class CorporatePlanGenerationService {
         generationStore.savePlan(plan);
 
         return generatedPlan;
+    }
+
+    /**
+     * Recreates the deterministic proposal from the approved Concept baseline.
+     * Keeping this in one helper prevents preview and commit from drifting.
+     */
+    private PlanningPlanGeneration buildCoordinationProposal(CorporateEventPlan plan) {
+        CorporateEventNormalization normalization = briefUnderstandingService
+                .currentDraftNormalization(plan.getId())
+                .orElse(null);
+        CorporateEventClassification classification = new CorporateEventClassification(
+                plan.getCategory(),
+                plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null,
+                deserializeList(plan.getSecondarySubtypes(), String.class),
+                plan.getClassificationConfidence(),
+                plan.getClassificationReason(),
+                true, null);
+
+        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
+        String subtypeName = plan.getPrimarySubtype() != null
+                ? plan.getPrimarySubtype().name()
+                : null;
+        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
+                catalog.resolvedWorkstreams(subtypeName, normalization));
+
+        // Deterministic generation: plan structure comes from the corporate catalog.
+        // AI is used upstream for brief extraction/normalization, never to author the
+        // executable Coordination structure directly.
+        PlanningPlanGeneration generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
+        generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
+        generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
+        generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
+        return planningServiceNormalizer.normalize(generatedPlan);
+    }
+
+    /**
+     * Reads the saved proposal only when it still matches the current locked
+     * Concept baseline and catalog version. Stale proposals must be regenerated
+     * instead of committed against a changed Concept.
+     */
+    private Optional<PlanningPlanGeneration> currentProposalForBaseline(CorporateEventPlan plan, Event event) {
+        if (plan.getCoordinationProposalJson() == null
+                || plan.getCoordinationProposalFromConceptLockedAt() == null
+                || !plan.getCoordinationProposalFromConceptLockedAt().equals(event.getConceptLockedAt())
+                || !COORDINATION_CATALOG_VERSION.equals(plan.getCoordinationProposalCatalogVersion())) {
+            return Optional.empty();
+        }
+        return deserializeProposal(plan.getCoordinationProposalJson());
     }
 
     /**
@@ -1243,6 +1308,20 @@ public class CorporatePlanGenerationService {
             return objectMapper.writeValueAsString(obj);
         } catch (Exception e) {
             return "[]";
+        }
+    }
+
+    /**
+     * Rehydrates a saved Coordination proposal from JSON. A malformed proposal is
+     * treated as absent so the caller can regenerate from the current locked
+     * Concept baseline instead of committing corrupt data.
+     */
+    private Optional<PlanningPlanGeneration> deserializeProposal(String json) {
+        try {
+            return Optional.of(objectMapper.readValue(json, PlanningPlanGeneration.class));
+        } catch (Exception e) {
+            log.warn("Stored Coordination proposal could not be read; it will be regenerated.", e);
+            return Optional.empty();
         }
     }
 

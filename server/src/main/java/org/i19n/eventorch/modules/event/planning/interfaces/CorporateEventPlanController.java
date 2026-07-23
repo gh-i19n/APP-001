@@ -162,6 +162,22 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.generatePlan(planId)));
     }
 
+    /** Saves a generated Coordination proposal so planners can review it before commit. */
+    @Operation(summary = "Preview and save the Coordination generation proposal")
+    @PostMapping("/{planId}/coordination/proposal")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> proposeCoordinationPlan(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.proposeCoordinationPlan(planId)));
+    }
+
+    /** Commits the reviewed Coordination proposal into real workstream and service rows. */
+    @Operation(summary = "Commit the reviewed Coordination generation proposal")
+    @PostMapping("/{planId}/coordination/commit")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> commitCoordinationPlan(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.commitCoordinationPlan(planId)));
+    }
+
     @Operation(summary = "Get Planning Phase dashboard snapshot")
     @GetMapping("/{planId}/dashboard-snapshot")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(

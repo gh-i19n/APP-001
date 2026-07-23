@@ -1,3 +1,31 @@
+## 2026-07-23 — Coordination proposal/review/commit split
+
+Implemented the next Coordination backend slice. Generation is now split into a
+non-destructive proposal step and a commit step:
+
+- `proposeCoordinationPlan(planId)` builds and stores a normalized proposal
+  tied to the current locked Concept baseline.
+- `commitCoordinationPlan(planId)` materializes the saved proposal into
+  workstreams, services, objectives, dependencies, and risks.
+- The old `generatePlan(planId)` flow still works by proposing and committing
+  in one call.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `git diff --check` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/domain/planning/CorporateEventPlan.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Created files:
+- `server/src/main/resources/db/migration/V113__coordination_generation_proposal.sql`
+
 ## 2026-07-23 — Coordination generation repository-boundary repair
 
 Fixed the flagged architecture debt in `CorporatePlanGenerationService`. The

@@ -63,6 +63,28 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(reloaded.getCoordinationCatalogVersion()).isEqualTo("corporate-event-catalog-v1");
     }
 
+    /** Proves the new Coordination proposal step is non-destructive until commit. */
+    @Test
+    void proposalCanBeReviewedBeforeCommitCreatesOperationalRows() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+
+        var proposal = service.proposeCoordinationPlan(plan.getId());
+
+        CorporateEventPlan proposedPlan = planRepository.findById(plan.getId()).orElseThrow();
+        assertThat(proposal.effectiveServices()).isNotEmpty();
+        assertThat(proposedPlan.getCoordinationProposalJson()).isNotBlank();
+        assertThat(proposedPlan.getCoordinationProposalFromConceptLockedAt()).isNotNull();
+        assertThat(proposedPlan.getCoordinationProposalCatalogVersion()).isEqualTo("corporate-event-catalog-v1");
+        assertThat(service.getServiceRequirements(plan.getId())).isEmpty();
+
+        service.commitCoordinationPlan(plan.getId());
+
+        CorporateEventPlan committedPlan = planRepository.findById(plan.getId()).orElseThrow();
+        assertThat(committedPlan.getCoordinationGeneratedFromConceptLockedAt()).isNotNull();
+        assertThat(service.getServiceRequirements(plan.getId())).isNotEmpty();
+    }
+
     @Test
     void repeatedGenerationForTheSameConceptBaselineDoesNotDeletePlannerEdits() {
         CorporateEventPlan plan = seedPlan();
