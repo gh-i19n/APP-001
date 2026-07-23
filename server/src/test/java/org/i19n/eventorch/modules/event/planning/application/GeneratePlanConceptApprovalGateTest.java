@@ -446,6 +446,39 @@ class GeneratePlanConceptApprovalGateTest {
                 .contains("Travel, Accommodation & Transport");
     }
 
+    /**
+     * Proves catalog workstreams can be added independently from freeform
+     * planner-created lanes.
+     */
+    @Test
+    void plannerCanAddCorporateCatalogWorkstream() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+
+        var catalog = service.getAvailableWorkstreams(plan.getId());
+        assertThat(catalog.workstreams())
+                .anySatisfy(workstream -> {
+                    assertThat(workstream.slug()).isEqualTo("travel-accommodation-transport");
+                    assertThat(workstream.active()).isFalse();
+                    assertThat(workstream.services()).isGreaterThan(0);
+                });
+
+        Workstream travel = service.addCatalogWorkstream(
+                plan.getId(),
+                "travel-accommodation-transport");
+        Workstream repeated = service.addCatalogWorkstream(
+                plan.getId(),
+                "travel-accommodation-transport");
+
+        assertThat(travel.getWorkstreamCode()).isEqualTo("travel-accommodation-transport");
+        assertThat(travel.getName()).isEqualTo("Travel, Accommodation & Transport");
+        assertThat(repeated.getId()).isEqualTo(travel.getId());
+        assertThat(service.getAvailableWorkstreams(plan.getId()).workstreams())
+                .anySatisfy(workstream -> {
+                    assertThat(workstream.slug()).isEqualTo("travel-accommodation-transport");
+                    assertThat(workstream.active()).isTrue();
+                });
+    }
+
     /** Marks the event's Concept as client-approved so Coordination generation is allowed. */
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();

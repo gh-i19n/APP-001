@@ -1,3 +1,33 @@
+## 2026-07-23 — Catalog workstream addition restored
+
+Added the second missing workstream flow: planners can now add workstreams from
+the corporate event catalog, separately from creating a freeform workstream.
+
+Backend:
+- `GET /api/v1/planning/plans/{planId}/catalog/workstreams`
+- `POST /api/v1/planning/plans/{planId}/catalog/workstreams/{workstreamSlug}/add`
+
+Frontend:
+- Services toolbar now has `Add from catalog` and `New workstream`.
+- The catalog picker shows corporate catalog templates, active status, owner,
+  priority, and service counts.
+- Selecting a catalog template adds/reactivates the workstream lane, then the
+  existing service catalog modal can be used to add specific services.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+- `pnpm exec turbo test --filter eventorch` passed from `client/`.
+- `pnpm exec turbo build --filter eventorch` passed from `client/` after
+  rerunning with network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome DevTools
+browser connector is available in this session.
+
 ## 2026-07-23 — Manual Coordination workstream creation restored
 
 Restored the planner ability to create new Coordination workstreams manually.

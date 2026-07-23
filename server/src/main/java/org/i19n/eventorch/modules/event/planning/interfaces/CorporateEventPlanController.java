@@ -24,6 +24,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceReq
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
@@ -230,6 +231,23 @@ public class CorporateEventPlanController {
             @PathVariable UUID planId, @PathVariable String workstreamSlug) {
         return ResponseEntity
                 .ok(ApiResponse.success(planGenerationService.getAvailableWorkstreamServices(planId, workstreamSlug)));
+    }
+
+    /** Lists corporate catalog workstreams that can be added to this plan. */
+    @Operation(summary = "Get available catalog workstreams")
+    @GetMapping("/{planId}/catalog/workstreams")
+    public ResponseEntity<ApiResponse<WorkstreamCatalogListResponse>> getAvailableWorkstreams(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.getAvailableWorkstreams(planId)));
+    }
+
+    /** Adds a catalog workstream template as an editable Coordination lane. */
+    @Operation(summary = "Add a catalog workstream")
+    @PostMapping("/{planId}/catalog/workstreams/{workstreamSlug}/add")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<WorkstreamResponse>> addCatalogWorkstream(
+            @PathVariable UUID planId, @PathVariable String workstreamSlug) {
+        return ResponseEntity.ok(ApiResponse.success(
+                WorkstreamResponse.from(planGenerationService.addCatalogWorkstream(planId, workstreamSlug))));
     }
 
     @Operation(summary = "Add a catalog service to a workstream")

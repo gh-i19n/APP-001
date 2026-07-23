@@ -152,6 +152,8 @@ export const queryKeyRegistry = {
         planId,
         workstreamSlug,
       ] as const,
+    workstreamCatalogList: (planId: string) =>
+      ["corporate-planning", "workstream-catalog-list", planId] as const,
     audience: (planId: string) =>
       ["corporate-planning", "audience", planId] as const,
     issueEscalation: (issueId: string) =>

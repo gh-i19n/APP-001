@@ -380,6 +380,104 @@ public class CorporatePlanGenerationService {
         return generationStore.findPlanById(planId).orElse(null);
     }
 
+    /**
+     * Lists corporate catalog workstream templates for this plan. This is the
+     * first-level catalog picker: planners choose a lane, then use the existing
+     * service catalog modal to decide which services belong inside it.
+     */
+    public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse
+            getAvailableWorkstreams(UUID planId) {
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+
+        Map<String, Workstream> existingByCode = generationStore.findActiveWorkstreams(planId).stream()
+                .filter(workstream -> workstream.getWorkstreamCode() != null)
+                .collect(java.util.stream.Collectors.toMap(
+                        Workstream::getWorkstreamCode,
+                        workstream -> workstream,
+                        (first, ignored) -> first));
+        List<ServiceRequirement> services = generationStore.findActiveServices(planId);
+
+        List<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse> entries =
+                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName).stream()
+                        .filter(workstream -> workstream.services().stream()
+                                .map(service -> catalogEntryFor(workstream, service))
+                                .anyMatch(this::isOperationalService))
+                        .map(workstream -> {
+                            int operationalServiceCount = (int) workstream.services().stream()
+                                    .map(service -> catalogEntryFor(workstream, service))
+                                    .filter(this::isOperationalService)
+                                    .count();
+                            int activeServiceCount = (int) services.stream()
+                                    .filter(service -> workstream.slug().equals(service.getWorkstreamId()))
+                                    .count();
+                            return new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse(
+                                    workstream.slug(),
+                                    workstream.displayName(),
+                                    workstream.description(),
+                                    workstream.defaultOwnerRole(),
+                                    workstream.defaultPriority().name(),
+                                    operationalServiceCount,
+                                    activeServiceCount,
+                                    existingByCode.containsKey(workstream.slug()));
+                        })
+                        .toList();
+        return new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse(entries);
+    }
+
+    /**
+     * Adds a catalog workstream template to the plan without bulk-adding all of
+     * its services. The planner can then choose specific catalog services for
+     * that lane, which keeps Services from becoming noisy.
+     */
+    @Transactional
+    public Workstream addCatalogWorkstream(UUID planId, String workstreamSlug) {
+        CorporateEventPlan plan = generationStore.findPlanById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
+        if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
+            throw new IllegalStateException("Approved plans cannot be edited.");
+        }
+        if (workstreamSlug == null || workstreamSlug.isBlank()) {
+            throw new IllegalArgumentException("Workstream slug is required.");
+        }
+
+        String catalogSlug = catalogWorkstreamSlug(workstreamSlug);
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+        WorkstreamDefinition catalogWorkstream = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
+                .workstreams(subtypeName).stream()
+                .filter(workstream -> catalogSlug.equals(workstream.slug()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Catalog workstream not found: " + catalogSlug));
+
+        Optional<Workstream> existing = generationStore.findWorkstreamsByPlanId(planId).stream()
+                .filter(workstream -> catalogSlug.equals(workstream.getWorkstreamCode()))
+                .findFirst();
+        if (existing.isPresent()) {
+            Workstream workstream = existing.get();
+            if (workstream.isArchived()) {
+                workstream.setArchived(false);
+                workstream.setUpdatedAt(Instant.now());
+                return generationStore.saveWorkstream(workstream);
+            }
+            return workstream;
+        }
+
+        Workstream workstream = new Workstream();
+        workstream.setId(UUID.randomUUID());
+        workstream.setPlanId(planId);
+        workstream.setName(catalogWorkstream.displayName());
+        workstream.setWorkstreamCode(catalogWorkstream.slug());
+        workstream.setDescription(catalogWorkstream.description());
+        workstream.setOwnerRole(catalogWorkstream.defaultOwnerRole());
+        workstream.setPriority(catalogWorkstream.defaultPriority());
+        workstream.setArchived(false);
+        workstream.setCreatedAt(Instant.now());
+        workstream.setUpdatedAt(Instant.now());
+        return generationStore.saveWorkstream(workstream);
+    }
+
     public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse getAvailableWorkstreamServices(
             UUID planId, String workstreamSlug) {
         CorporateEventPlan plan = generationStore.findPlanById(planId)
@@ -389,9 +487,7 @@ public class CorporatePlanGenerationService {
         // workstreamSlug is the normalizer code, e.g.
         // "workstream-budget-financial-control".
         // Catalog entries use the raw slug, e.g. "budget-financial-control".
-        String catalogSlug = workstreamSlug.startsWith("workstream-")
-                ? workstreamSlug.substring("workstream-".length())
-                : workstreamSlug;
+        String catalogSlug = catalogWorkstreamSlug(workstreamSlug);
 
         // ── Catalog entries for this workstream
         // ─────────────────────────────────────────
@@ -476,9 +572,7 @@ public class CorporatePlanGenerationService {
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
 
-        String catalogSlug = workstreamSlug.startsWith("workstream-")
-                ? workstreamSlug.substring("workstream-".length())
-                : workstreamSlug;
+        String catalogSlug = catalogWorkstreamSlug(workstreamSlug);
 
         // If a row already exists (e.g. previously deactivated), just flip it back on.
         Optional<ServiceRequirement> existing = findBySlugBothForms(planId, workstreamSlug, serviceSlug);
@@ -541,6 +635,16 @@ public class CorporatePlanGenerationService {
                     .findServiceByPlanWorkstreamAndCode(planId, workstreamSlug, "service-" + serviceSlug);
         }
         return sr;
+    }
+
+    /**
+     * Normalizes old generated IDs such as "workstream-venue-and-space" back to
+     * the catalog slug used by the corporate catalog.
+     */
+    private String catalogWorkstreamSlug(String workstreamSlug) {
+        return workstreamSlug.startsWith("workstream-")
+                ? workstreamSlug.substring("workstream-".length())
+                : workstreamSlug;
     }
 
     public List<Workstream> getWorkstreams(UUID planId) {

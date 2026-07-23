@@ -16,6 +16,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   useAddCatalogServiceMutation,
+  useAddCatalogWorkstreamMutation,
   useCoordinationProposalStatus,
   useCreateWorkstreamMutation,
   useDeleteServiceMutation,
@@ -26,6 +27,7 @@ import {
   useRemoveWorkstreamMutation,
   useUpdateWorkstreamMutation,
   useWorkstreamCatalog,
+  useWorkstreamCatalogList,
 } from "../../hooks/use-corporate-plan";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import { useConceptApprovalStatus } from "../../hooks/use-approvals";
@@ -44,6 +46,7 @@ import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import { WorkstreamServicesModal } from "../dashboards/shared/workstream-services-modal";
 import { CreateServiceModal } from "../dashboards/shared/create-service-modal";
 import { CreateWorkstreamDialog } from "../dashboards/shared/create-workstream-dialog";
+import { AddWorkstreamFromCatalogDialog } from "../dashboards/shared/add-workstream-from-catalog-dialog";
 import type {
   EventorchData,
   EventorchService,
@@ -351,6 +354,9 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   const [editingWorkstream, setEditingWorkstream] =
     useState<PlanningWorkstreamNode | null>(null);
   const [createWorkstreamOpen, setCreateWorkstreamOpen] = useState(false);
+  const [catalogWorkstreamsOpen, setCatalogWorkstreamsOpen] = useState(false);
+  const [addingCatalogWorkstreamSlug, setAddingCatalogWorkstreamSlug] =
+    useState<string | null>(null);
   const [serviceCatalogWorkstream, setServiceCatalogWorkstream] =
     useState<EventorchWorkstream | null>(null);
   const [createServiceWorkstream, setCreateServiceWorkstream] =
@@ -362,7 +368,11 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
 
   const updateWorkstream = useUpdateWorkstreamMutation(eventId, planId);
   const createWorkstream = useCreateWorkstreamMutation(eventId, planId);
+  const addCatalogWorkstream = useAddCatalogWorkstreamMutation(eventId, planId);
   const removeWorkstream = useRemoveWorkstreamMutation(eventId, planId);
+  const catalogWorkstreamsQuery = useWorkstreamCatalogList(
+    catalogWorkstreamsOpen ? planId : undefined,
+  );
   const catalogQuery = useWorkstreamCatalog(
     serviceCatalogWorkstream ? planId : undefined,
     serviceCatalogWorkstream?.id,
@@ -447,6 +457,14 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     });
   }
 
+  /** Adds a catalog workstream and keeps the picker open for additional lanes. */
+  function addWorkstreamFromCatalog(workstreamSlug: string) {
+    setAddingCatalogWorkstreamSlug(workstreamSlug);
+    addCatalogWorkstream.mutate(workstreamSlug, {
+      onSettled: () => setAddingCatalogWorkstreamSlug(null),
+    });
+  }
+
   function toggleCollapse(id: string) {
     setCollapsedIds((prev) => {
       const next = new Set(prev);
@@ -506,15 +524,26 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             workstreams
           </span>
           {!approved && planId ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setCreateWorkstreamOpen(true)}
-            >
-              <Icon name="Plus" className="size-3" />
-              New workstream
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCatalogWorkstreamsOpen(true)}
+              >
+                <Icon name="ClipboardList" className="size-3" />
+                Add from catalog
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCreateWorkstreamOpen(true)}
+              >
+                <Icon name="Plus" className="size-3" />
+                New workstream
+              </Button>
+            </>
           ) : null}
         </div>
 
@@ -731,6 +760,14 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             { onSuccess: () => setCreateWorkstreamOpen(false) },
           );
         }}
+      />
+      <AddWorkstreamFromCatalogDialog
+        open={catalogWorkstreamsOpen}
+        onOpenChange={setCatalogWorkstreamsOpen}
+        workstreams={catalogWorkstreamsQuery.data?.workstreams ?? []}
+        isLoading={catalogWorkstreamsQuery.isLoading}
+        addingSlug={addingCatalogWorkstreamSlug}
+        onAdd={addWorkstreamFromCatalog}
       />
       <WorkstreamServicesModal
         open={serviceCatalogWorkstream !== null}

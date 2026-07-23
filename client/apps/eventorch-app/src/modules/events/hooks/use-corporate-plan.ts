@@ -921,6 +921,39 @@ export function useWorkstreamCatalog(planId?: string, workstreamSlug?: string) {
   );
 }
 
+export function useWorkstreamCatalogList(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.workstreamCatalogList(planId ?? "none"),
+    (service) => service.getWorkstreamCatalogList(planId!),
+    { staleTime: 60_000, enabled: !!planId },
+  );
+}
+
+export function useAddCatalogWorkstreamMutation(
+  eventId?: string,
+  planId?: string,
+) {
+  return useServiceMutation(
+    (service, workstreamSlug: string) =>
+      service.addCatalogWorkstream(planId!, workstreamSlug),
+    {
+      invalidateQueries: () =>
+        [
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.workstreamCatalogList(planId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useAddCatalogServiceMutation(
   planId?: string,
   workstreamSlug?: string,
@@ -943,6 +976,9 @@ export function useAddCatalogServiceMutation(
                 planId,
                 workstreamSlug,
               )
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.workstreamCatalogList(planId)
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -971,6 +1007,9 @@ export function useRemoveCatalogServiceMutation(
                 planId,
                 workstreamSlug,
               )
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.workstreamCatalogList(planId)
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },

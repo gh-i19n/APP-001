@@ -1155,6 +1155,21 @@ export interface WorkstreamCatalogResult {
   readonly services: readonly WorkstreamCatalogEntry[];
 }
 
+export interface CatalogWorkstreamEntry {
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly ownerRole: string | null;
+  readonly priority: string;
+  readonly services: number;
+  readonly activeServices: number;
+  readonly active: boolean;
+}
+
+export interface WorkstreamCatalogListResult {
+  readonly workstreams: readonly CatalogWorkstreamEntry[];
+}
+
 export interface BriefIngestionResponse {
   readonly planId: string;
   readonly documentId: string;

@@ -1,5 +1,41 @@
 # Current Feature Context
 
+## 2026-07-23 — Catalog workstream addition restored
+
+User clarified that manual workstream creation and adding a corporate catalog
+workstream are different actions. Added the missing catalog-level workstream
+flow. Backend now exposes:
+- `GET /api/v1/planning/plans/{planId}/catalog/workstreams`
+- `POST /api/v1/planning/plans/{planId}/catalog/workstreams/{workstreamSlug}/add`
+
+The catalog list reports each operational corporate catalog workstream template
+with slug, name, description, owner role, priority, total operational services,
+active service count, and whether that lane is already active in the plan.
+Adding a catalog workstream creates/reactivates the lane using the catalog slug
+as identity, without bulk-adding every service. Planners can then open that
+workstream's existing service catalog and choose the services that belong in
+scope.
+
+Frontend Services now has two distinct toolbar actions:
+- `Add from catalog` opens a catalog picker for corporate workstream templates.
+- `New workstream` remains the freeform/manual lane creation path.
+
+Verification passed:
+- Backend focused test:
+  `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- Backend full check: `./gradlew check`
+- Frontend typecheck:
+  `pnpm exec turbo typecheck --filter eventorch`
+- Frontend lint: `pnpm exec turbo lint --filter eventorch`
+- Frontend test: `pnpm exec turbo test --filter eventorch`
+- Frontend build:
+  `pnpm exec turbo build --filter eventorch` passed after rerunning with
+  network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification remains unavailable because this session has
+no Chrome DevTools browser connector.
+
 ## 2026-07-23 — Manual Coordination workstream creation restored
 
 User reported that planners must be able to create workstreams at will, because

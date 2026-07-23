@@ -26,6 +26,7 @@ import type {
   ServiceRequirementItem,
   ServiceTiming,
   WorkstreamCatalogResult,
+  WorkstreamCatalogListResult,
   WorkstreamItem,
   DeliverableItem,
   TaskItem,
@@ -713,6 +714,26 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}`,
     );
     return unwrap(response?.data, "Unable to load workstream catalog.");
+  }
+
+  async getWorkstreamCatalogList(
+    planId: string,
+  ): Promise<WorkstreamCatalogListResult> {
+    const response = await this.http.get<
+      ApiResponse<WorkstreamCatalogListResult>
+    >(`/api/v1/planning/plans/${planId}/catalog/workstreams`);
+    return unwrap(response?.data, "Unable to load catalog workstreams.");
+  }
+
+  async addCatalogWorkstream(
+    planId: string,
+    workstreamSlug: string,
+  ): Promise<WorkstreamItem> {
+    const response = await this.http.post<ApiResponse<WorkstreamItem>>(
+      `/api/v1/planning/plans/${planId}/catalog/workstreams/${workstreamSlug}/add`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to add catalog workstream.");
   }
 
   async addCatalogService(
