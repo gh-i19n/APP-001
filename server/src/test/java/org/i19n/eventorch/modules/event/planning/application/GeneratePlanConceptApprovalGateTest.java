@@ -24,9 +24,15 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Budge
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateVersionRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.shared.TenantContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -64,11 +70,32 @@ class GeneratePlanConceptApprovalGateTest {
     private BudgetEstimateVersionRepository budgetEstimateVersionRepository;
     @Autowired
     private CorporateEventCatalog corporateEventCatalog;
+    @Autowired
+    private TenantContext tenantContext;
+
+    // TenantContext is @RequestScope, normally populated by TenantFilter from
+    // the request JWT. These tests call the application service directly with
+    // no HTTP request in flight, so a request scope must be opened by hand and
+    // the context populated the same way the filter would, or any code path
+    // that reads the current organization/user throws.
+    @BeforeEach
+    void seedTenantContext() {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+        tenantContext.populate(UUID.randomUUID(), UUID.randomUUID(), "planner@example.com", "ORG_ADMIN", Set.of());
+    }
+
+    @AfterEach
+    void clearTenantContext() {
+        RequestContextHolder.resetRequestAttributes();
+    }
 
     /**
-     * Proves the source catalog itself contains external provider capabilities
-     * only. Adding an internal duty now requires an explicit test change rather
-     * than relying on a late generation filter to hide the mistake.
+     * Proves the source catalog's external-provider service slugs are exactly
+     * this known set, and that every workstream carries real delivery content
+     * (internal responsibilities, external services, or both — some lanes such
+     * as Stakeholder Governance are internal-only by design). Adding a service
+     * or an empty lane now requires an explicit test change rather than relying
+     * on a late generation filter to hide the mistake.
      */
     @Test
     void corporateServiceCatalogContainsOnlyExternalProviderCapabilities() {
@@ -124,7 +151,7 @@ class GeneratePlanConceptApprovalGateTest {
 
         assertThat(Stream.of(CorporateEventSubtype.values())
                 .flatMap(subtype -> corporateEventCatalog.workstreams(subtype.name()).stream()))
-                .allMatch(workstream -> !workstream.services().isEmpty());
+                .allMatch(workstream -> !workstream.services().isEmpty() || !workstream.responsibilities().isEmpty());
     }
 
     @Test
@@ -147,12 +174,16 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(reloaded.getStatus()).isEqualTo(EventPlanStatus.PLANNING_READY);
         assertThat(reloaded.getCoordinationGeneratedFromConceptLockedAt()).isNotNull();
         assertThat(reloaded.getCoordinationGeneratedAt()).isNotNull();
-        assertThat(reloaded.getCoordinationCatalogVersion()).isEqualTo("corporate-event-catalog-v1");
+        assertThat(reloaded.getCoordinationCatalogVersion()).isEqualTo("corporate-event-catalog-v2");
+        // Transport, Travel & Accommodation carries internal responsibilities, so the
+        // lane itself is always generated — but with no travel evidence in the brief,
+        // its external provider services (accommodation, transport-logistics) must
+        // stay filtered out.
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .noneMatch(requirement -> "Hotel Accommodation".equals(requirement.getServiceName())
+                        || "Ground Transport Provider".equals(requirement.getServiceName()));
         assertThat(service.getWorkstreams(plan.getId()))
-                .noneMatch(workstream -> "Travel, Accommodation & Transport".equals(workstream.getName()));
-        assertThat(service.getWorkstreams(plan.getId()))
-                .noneMatch(workstream -> "Budget & Financial Control".equals(workstream.getName()))
-                .noneMatch(workstream -> "Stakeholder Governance".equals(workstream.getName()));
+                .noneMatch(workstream -> "Budget & Financial Control".equals(workstream.getName()));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .noneMatch(requirement -> "FINANCE_AND_PROCUREMENT".equals(requirement.getCategory()))
                 .noneMatch(requirement ->
@@ -172,7 +203,7 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(proposal.effectiveServices()).isNotEmpty();
         assertThat(proposedPlan.getCoordinationProposalJson()).isNotBlank();
         assertThat(proposedPlan.getCoordinationProposalFromConceptLockedAt()).isNotNull();
-        assertThat(proposedPlan.getCoordinationProposalCatalogVersion()).isEqualTo("corporate-event-catalog-v1");
+        assertThat(proposedPlan.getCoordinationProposalCatalogVersion()).isEqualTo("corporate-event-catalog-v2");
         assertThat(service.getServiceRequirements(plan.getId())).isEmpty();
 
         service.commitCoordinationPlan(plan.getId());
@@ -446,7 +477,7 @@ class GeneratePlanConceptApprovalGateTest {
 
         assertThat(service.getWorkstreams(plan.getId()))
                 .anySatisfy(workstream ->
-                        assertThat(workstream.getName()).isEqualTo("Travel, Accommodation & Transport"));
+                        assertThat(workstream.getName()).isEqualTo("Transport, Travel & Accommodation"));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .anySatisfy(requirement -> {
                     assertThat(requirement.getServiceName()).isEqualTo("Hotel Accommodation");
@@ -541,7 +572,7 @@ class GeneratePlanConceptApprovalGateTest {
                 "travel-accommodation-transport");
 
         assertThat(travel.getWorkstreamCode()).isEqualTo("travel-accommodation-transport");
-        assertThat(travel.getName()).isEqualTo("Travel, Accommodation & Transport");
+        assertThat(travel.getName()).isEqualTo("Transport, Travel & Accommodation");
         assertThat(repeated.getId()).isEqualTo(travel.getId());
         assertThat(service.getAvailableWorkstreams(plan.getId()).workstreams())
                 .anySatisfy(workstream -> {

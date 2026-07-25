@@ -167,6 +167,8 @@ The editing workflow follows that ownership:
   rows.
 - Services has one `Add external service` action. It does not repeat that
   action on each workstream label.
+- Service writes must resolve the exact active Master Plan workstream in the
+  same plan; neither the frontend nor API may invent a workstream identifier.
 - An internal-only lane remains visible in Master Plan but produces no row in
   Services.
 - My Work receives a responsibility only after it is assigned to the signed-in

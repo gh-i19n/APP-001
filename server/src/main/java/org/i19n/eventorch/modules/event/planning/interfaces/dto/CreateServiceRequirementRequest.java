@@ -6,7 +6,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 
 public record CreateServiceRequirementRequest(
     @NotBlank String serviceName,
-    String workstreamId,
+    @NotBlank String workstreamId,
     Priority priority,
     String category,
     ServiceTiming timing,

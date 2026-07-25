@@ -43,6 +43,9 @@ Format:
   - The Concept-to-Coordination generation action lives in Master Plan.
     Services is a flat external-service register whose workstream reference is
     read-only context, with one global add-service flow.
+  - Every user-facing service create, catalog-toggle, duplicate, or reassignment
+    command must resolve an exact active workstream from the same plan. Service
+    APIs cannot create lanes implicitly or persist arbitrary workstream codes.
   - Adding a corporate catalog workstream seeds its internal responsibilities
     but leaves all external services opt-in.
   - Specialist capabilities such as Budget retain their own domain records;
