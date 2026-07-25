@@ -1799,14 +1799,7 @@ public class CorporatePlanGenerationService {
                 }
             }
             if (!servicesBySlug.isEmpty()) {
-                reconciled.add(new WorkstreamDefinition(
-                        source.slug(),
-                        source.displayName(),
-                        source.description(),
-                        source.defaultOwnerRole(),
-                        source.defaultPriority(),
-                        source.responsibilities(),
-                        List.copyOf(servicesBySlug.values())));
+                reconciled.add(source.withServices(List.copyOf(servicesBySlug.values())));
             }
         }
         return List.copyOf(reconciled);

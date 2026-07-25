@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction.catalog.corporate;
 
+import org.i19n.eventorch.modules.event.planning.application.CostCategoryDefaults;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
@@ -110,13 +111,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
     @Override
     public List<WorkstreamDefinition> resolvedWorkstreams(String subtypeName, CorporateEventNormalization normalization) {
         return workstreams(subtypeName).stream()
-            .map(workstream -> new WorkstreamDefinition(
-                workstream.slug(),
-                workstream.displayName(),
-                workstream.description(),
-                workstream.defaultOwnerRole(),
-                workstream.defaultPriority(),
-                workstream.responsibilities(),
+            .map(workstream -> workstream.withServices(
                 workstream.services().stream()
                     .filter(service -> matches(service.condition(), normalization))
                     .toList()
@@ -133,7 +128,7 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         return templates.stream()
             .map(ws -> new WorkstreamDefinition(
                 ws.slug(), ws.displayName(), ws.description(),
-                ws.defaultOwnerRole(), ws.defaultPriority(),
+                ws.defaultOwnerRole(), ws.defaultPriority(), ws.costCategoryCode(),
                 responsibilitiesFor(ws.slug()),
                 byWorkstream.getOrDefault(ws.slug(), List.of()).stream()
                     .map(CorporateEventCatalog::toServiceDefinition)
@@ -291,27 +286,47 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
     static {
         SHARED_WORKSTREAMS = List.of(
             ws("venue-and-space", "Venue & Site Operations",
-                "Plan the venue, spaces, access, setup, and site operations", "Venue Manager", Priority.HIGH),
+                "Plan the venue, spaces, access, setup, and site operations", "Venue Manager", Priority.HIGH,
+                CostCategoryDefaults.VENUE_AND_PRODUCTION),
             ws("programme-and-content", "Programme & Content",
-                "Shape the programme, speakers, content, and rehearsal plan", "Content Director", Priority.HIGH),
+                "Shape the programme, speakers, content, and rehearsal plan", "Content Director", Priority.HIGH,
+                CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE),
             ws("registration-and-delegates", "Guest & Registration Operations",
-                "Plan registration, guest data, arrivals, and the delegate journey", "Registration Lead", Priority.MEDIUM),
+                "Plan registration, guest data, arrivals, and the delegate journey", "Registration Lead", Priority.MEDIUM,
+                CostCategoryDefaults.GUEST_MANAGEMENT),
             ws("catering-and-hospitality", "Catering & Hospitality",
-                "Plan food, beverage, hospitality, and guest requirements", "Catering Manager", Priority.MEDIUM),
+                "Plan food, beverage, hospitality, and guest requirements", "Catering Manager", Priority.MEDIUM,
+                CostCategoryDefaults.HOSPITALITY_AND_TRAVEL),
             ws("av-production-and-tech", "Production & Event Technology",
-                "Plan audio-visual, staging, broadcast, and event technology", "AV Manager", Priority.HIGH),
+                "Plan audio-visual, staging, broadcast, and event technology", "AV Manager", Priority.HIGH,
+                CostCategoryDefaults.VENUE_AND_PRODUCTION),
             ws("branding-print-signage", "Branding, Print & Signage",
-                "Plan event identity, wayfinding, print, and signage", "Brand Manager", Priority.MEDIUM),
+                "Plan event identity, wayfinding, print, and signage", "Brand Manager", Priority.MEDIUM,
+                CostCategoryDefaults.MARKETING_AND_COMMS),
             ws("communications-and-marketing", "Communications, Marketing & Media",
-                "Plan audience communications, campaigns, PR, and content capture", "Communications Manager", Priority.MEDIUM),
+                "Plan audience communications, campaigns, PR, and content capture", "Communications Manager", Priority.MEDIUM,
+                CostCategoryDefaults.MARKETING_AND_COMMS),
             ws("travel-accommodation-transport", "Transport, Travel & Accommodation",
-                "Plan delegate movement, travel, room blocks, and transfers", "Logistics Coordinator", Priority.MEDIUM),
+                "Plan delegate movement, travel, room blocks, and transfers", "Logistics Coordinator", Priority.MEDIUM,
+                CostCategoryDefaults.HOSPITALITY_AND_TRAVEL),
             ws("risk-compliance-sustainability", "Safety, Accessibility & Compliance",
-                "Manage event risk, safety, accessibility, insurance, and sustainability", "Risk Manager", Priority.HIGH),
+                "Manage event risk, safety, accessibility, insurance, and sustainability", "Risk Manager", Priority.HIGH,
+                CostCategoryDefaults.RISK_AND_COMPLIANCE),
             ws("commercial-supplier-management", "Commercial & Supplier Management",
-                "Own procurement, quotation, contracting, and supplier decisions", "Commercial Lead", Priority.HIGH),
+                "Own procurement, quotation, contracting, and supplier decisions", "Commercial Lead", Priority.HIGH,
+                CostCategoryDefaults.COMMERCIAL_AND_PROCUREMENT),
             ws("stakeholder-governance", "Stakeholder Governance",
-                "Own decision rights, stakeholder alignment, approvals, and escalation", "Event Lead", Priority.HIGH)
+                "Own decision rights, stakeholder alignment, approvals, and escalation", "Event Lead", Priority.HIGH,
+                CostCategoryDefaults.EVENT_DEFINITION),
+            // Crew & Staffing closes the one gap the chart of accounts exposed:
+            // Team & Delivery held real budget with no lane able to spend it. It is
+            // an internal lane by design — the catalog defines no external service
+            // for it, because crew cost is usually the event team's own people
+            // rather than a purchased capability. Its budget therefore sits as an
+            // undecomposed planning package until a planner breaks it down.
+            ws("crew-and-staffing", "Crew & Staffing",
+                "Plan the on-site team, crew roles, shift cover, and briefing", "Operations Manager", Priority.HIGH,
+                CostCategoryDefaults.TEAM_AND_DELIVERY)
         );
     }
 
@@ -393,6 +408,14 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                 "Make ownership, approval authority, consultation, and escalation paths explicit.", "Event Lead", Priority.HIGH),
             responsibility("manage-approval-cadence", "Manage the approval and governance cadence",
                 "Schedule decisions, circulate evidence, record outcomes, and follow through on actions.", "Event Lead", Priority.HIGH)
+        )),
+        Map.entry("crew-and-staffing", List.of(
+            responsibility("define-crew-plan", "Define the on-site crew plan",
+                "Set the roles, headcount, and shift pattern the event needs to run.", "Operations Manager", Priority.HIGH),
+            responsibility("confirm-shift-cover", "Confirm shift cover and call times",
+                "Assign named people to shifts, confirm call times, and cover breaks and contingency.", "Operations Manager", Priority.HIGH),
+            responsibility("brief-the-team", "Brief the on-site team",
+                "Run the briefing so every crew member knows their role, escalation path, and safety duties.", "Operations Manager", Priority.MEDIUM)
         ))
     );
 
@@ -410,9 +433,17 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         return new ResponsibilityDefinition(slug, title, description, ownerRole, priority, "INFERRED");
     }
 
+    /**
+     * Declares one delivery lane and the chart-of-accounts heading it reports
+     * under. The cost category is required rather than optional: a lane with no
+     * heading is a control account whose money cannot be rolled up, which is the
+     * disconnect between the Budget page and the Master Plan that this model
+     * exists to remove.
+     */
     private static WorkstreamTemplate ws(String slug, String displayName,
-                                          String description, String ownerRole, Priority priority) {
-        return new WorkstreamTemplate(slug, displayName, description, ownerRole, priority);
+                                          String description, String ownerRole, Priority priority,
+                                          String costCategoryCode) {
+        return new WorkstreamTemplate(slug, displayName, description, ownerRole, priority, costCategoryCode);
     }
 
     private static RiskTemplate risk(String slug, String text, Priority likelihood,
@@ -439,36 +470,46 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         return switch (subtypeName) {
             case "PRODUCT_LAUNCH" -> List.of(
                 ws("product-demo-messaging", "Product Demo Production",
-                    "External product demonstration production", "Product Manager", Priority.HIGH),
+                    "External product demonstration production", "Product Manager", Priority.HIGH,
+                    CostCategoryDefaults.VENUE_AND_PRODUCTION),
                 ws("media-pr", "Media & PR",
-                    "Press, media, and analyst relations", "PR Manager", Priority.HIGH)
+                    "Press, media, and analyst relations", "PR Manager", Priority.HIGH,
+                    CostCategoryDefaults.MARKETING_AND_COMMS)
             );
             case "AWARDS_GALA" -> List.of(
                 ws("awards-protocol", "Awards Suppliers",
-                    "Trophy fabrication and awards suppliers", "Ceremony Director", Priority.HIGH),
+                    "Trophy fabrication and awards suppliers", "Ceremony Director", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE),
                 ws("entertainment-stage", "Entertainment & Stage Suppliers",
-                    "External hosts and entertainment production", "Stage Manager", Priority.HIGH)
+                    "External hosts and entertainment production", "Stage Manager", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE)
             );
             case "LEADERSHIP_SUMMIT", "INVESTOR_EVENT", "RECRUITMENT_EVENT" -> List.of();
             case "ANNUAL_GENERAL_MEETING" -> List.of(
                 ws("governance-voting", "AGM Voting Technology",
-                    "Externally provided AGM voting technology", "Company Secretary", Priority.CRITICAL)
+                    "Externally provided AGM voting technology", "Company Secretary", Priority.CRITICAL,
+                    CostCategoryDefaults.EVENT_DEFINITION)
             );
             case "TRAINING_WORKSHOP" -> List.of(
                 ws("learning-design", "Training Materials & Certification",
-                    "External material production and certification", "Learning Designer", Priority.HIGH),
+                    "External material production and certification", "Learning Designer", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE),
                 ws("facilitator-mgmt", "Training Facilitation",
-                    "Externally provided trainers and facilitators", "Training Lead", Priority.HIGH)
+                    "Externally provided trainers and facilitators", "Training Lead", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE)
             );
             case "TRADE_SHOW_EXPO" -> List.of(
                 ws("exhibitor-management", "Exhibitor Technology & Staffing",
-                    "External exhibitor technology and visitor staffing", "Exhibitor Coordinator", Priority.HIGH),
+                    "External exhibitor technology and visitor staffing", "Exhibitor Coordinator", Priority.HIGH,
+                    CostCategoryDefaults.GUEST_MANAGEMENT),
                 ws("booth-floor-plan", "Exhibition Design & Stand Build",
-                    "External floor-plan design and stand construction", "Floor Plan Designer", Priority.HIGH)
+                    "External floor-plan design and stand construction", "Floor Plan Designer", Priority.HIGH,
+                    CostCategoryDefaults.VENUE_AND_PRODUCTION)
             );
             case "PRESS_BRIEFING" -> List.of(
                 ws("spokesperson-prep", "Media Training",
-                    "External media training and rehearsal", "Communications Manager", Priority.HIGH)
+                    "External media training and rehearsal", "Communications Manager", Priority.HIGH,
+                    CostCategoryDefaults.MARKETING_AND_COMMS)
             );
             default -> List.of();
         };

@@ -16,6 +16,7 @@ public record WorkstreamDefinition(
     String description,
     String defaultOwnerRole,
     Priority defaultPriority,
+    String costCategoryCode,
     List<ResponsibilityDefinition> responsibilities,
     List<ServiceDefinition> services
 ) {
@@ -24,18 +25,10 @@ public record WorkstreamDefinition(
         services = services == null ? List.of() : List.copyOf(services);
     }
 
-    /**
-     * Preserves callers that only define external services while the catalog is
-     * progressively enriched with internal delivery responsibilities.
-     */
-    public WorkstreamDefinition(
-        String slug,
-        String displayName,
-        String description,
-        String defaultOwnerRole,
-        Priority defaultPriority,
-        List<ServiceDefinition> services
-    ) {
-        this(slug, displayName, description, defaultOwnerRole, defaultPriority, List.of(), services);
+    /** Rebuilds this lane with a narrowed service list, keeping everything else. */
+    public WorkstreamDefinition withServices(List<ServiceDefinition> narrowedServices) {
+        return new WorkstreamDefinition(
+            slug, displayName, description, defaultOwnerRole, defaultPriority,
+            costCategoryCode, responsibilities, narrowedServices);
     }
 }
