@@ -1,3 +1,25 @@
+## 2026-07-25 — Coordination completion readiness gate enforced server-side
+
+Closed a real gap from the coordination-stage-plan slice-6 audit:
+`CompleteStageService` now backend-enforces `PlanReadinessEvaluator` blockers
+for `EventStage.COORDINATION`, not just `CONCEPT`. Previously Coordination
+could be completed via direct API call while readiness blockers were open;
+the `/coordination/readiness` UI gate was advisory only. Extracted a shared
+`unmetBlockers()` helper instead of duplicating the check inline.
+
+Verification:
+- `./gradlew compileJava compileTestJava --rerun-tasks`
+- `./gradlew test --tests '*CompleteStageServiceTest'`
+- `./gradlew check`
+- `pnpm exec turbo typecheck --filter eventorch`
+- `git diff --check`
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CompleteStageService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/CompleteStageServiceTest.java`
+
 ## 2026-07-25 — Service-write integrity hardening verified
 
 Verified an existing uncommitted diff hardening `CorporatePlanGenerationService`

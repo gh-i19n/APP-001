@@ -1,5 +1,51 @@
 # Current Feature Context
 
+## 2026-07-25 — Coordination completion readiness gate enforced server-side
+
+After PR #13 (Coordination workstream/service generation) merged to `main`,
+picked up the next item from `docs/product/coordination-stage-plan.md`
+delivery slice 6 (readiness gate): `CompleteStageService.completeStage()`
+only backend-enforced blockers for `EventStage.CONCEPT`. `EventStage.
+COORDINATION` fell through to `eventService.completeStage()` with no check,
+even though `StageReadinessService.coordinationReadiness()` already computes
+a real `ready` flag and blocker list from the canonical `PlanReadinessEvaluator`
+via the dashboard snapshot's `coordinationHandover()`. This meant the
+`/coordination/readiness` UI gate was advisory only — a direct API call could
+complete Coordination while blockers were open.
+
+Extracted the blocker-collection loop in `CompleteStageService` into a shared
+`unmetBlockers(idOrSlug, stage)` helper and now gate `COORDINATION` the same
+way as `CONCEPT` (blockers only — no client-approval-style extra check, since
+Coordination has no equivalent gate). `CONTROL`/`CULMINATION`/`CLOSEOUT`
+remain unguarded pass-through until each has its own canonical readiness
+engine, matching `StageReadinessService`'s `evaluated=false` for those stages.
+
+No DTO/API contract change — `StageGateBlockedException` was already generic
+in `GlobalExceptionHandler` and the shared `StageGateView` frontend component
+already renders mutation errors from `useCompleteStageMutation`, so this is a
+backend-only fix.
+
+Updated `CompleteStageServiceTest`: removed the test that asserted Coordination
+passes through ungated (contradicted the fix), added ready/not-ready coverage
+for Coordination completion, and added a `CONTROL` pass-through test to keep
+proving stages without a canonical engine are intentionally unguarded.
+
+Also branch-hygiene note: local `main` was 69 commits behind `origin/main`
+and carried one orphaned local-only commit (`7c20c9c "fix: started a new
+env"`, dated 2026-07-12, never pushed). Did not touch or drop it — an
+unrelated uncommitted change on that stale `main` (removing a stray
+`@SuppressWarnings` in `CorporatePlanGenerationService`) was stashed rather
+than discarded (`git stash list` to recover). Re-branched
+`fix/coordination-completion-readiness-gate` off `origin/main` directly.
+
+Verification passed:
+- `./gradlew compileJava compileTestJava --rerun-tasks`
+- `./gradlew test --tests '*CompleteStageServiceTest'`
+- `./gradlew check` (full backend suite)
+- `pnpm exec turbo typecheck --filter eventorch` (cached, no frontend files
+  touched)
+- `git diff --check`
+
 ## 2026-07-25 — Service-write integrity hardening verified
 
 Resumed on `feature/coordination-workstream-generation` with a substantial

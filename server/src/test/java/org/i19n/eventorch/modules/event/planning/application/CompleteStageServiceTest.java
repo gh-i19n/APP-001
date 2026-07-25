@@ -57,6 +57,28 @@ class CompleteStageServiceTest {
         return new StageReadinessResponse(EventStage.CONCEPT, StageStatus.IN_PROGRESS, true, false, List.of(group));
     }
 
+    private StageReadinessResponse coordinationReadyResponse() {
+        PlanningDashboardSnapshotResponse.ReadinessCheck completeCheck =
+            new PlanningDashboardSnapshotResponse.ReadinessCheck(
+                "CRITICAL_SERVICES_BUDGETED", "COMMERCIAL_BASELINE", "Critical services budgeted", "detail",
+                PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER, true, List.of(), null
+            );
+        PlanningDashboardSnapshotResponse.ReadinessGroup group =
+            new PlanningDashboardSnapshotResponse.ReadinessGroup("COMMERCIAL_BASELINE", "Commercial baseline", List.of(completeCheck));
+        return new StageReadinessResponse(EventStage.COORDINATION, StageStatus.IN_PROGRESS, true, true, List.of(group));
+    }
+
+    private StageReadinessResponse coordinationNotReadyResponse() {
+        PlanningDashboardSnapshotResponse.ReadinessCheck incompleteCheck =
+            new PlanningDashboardSnapshotResponse.ReadinessCheck(
+                "CRITICAL_SERVICES_BUDGETED", "COMMERCIAL_BASELINE", "Critical services budgeted", "detail",
+                PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER, false, List.of(), null
+            );
+        PlanningDashboardSnapshotResponse.ReadinessGroup group =
+            new PlanningDashboardSnapshotResponse.ReadinessGroup("COMMERCIAL_BASELINE", "Commercial baseline", List.of(incompleteCheck));
+        return new StageReadinessResponse(EventStage.COORDINATION, StageStatus.IN_PROGRESS, true, false, List.of(group));
+    }
+
     @Test
     void completingConceptWhoseConceptIsNotLockedThrows() {
         Event event = mock(Event.class);
@@ -106,14 +128,40 @@ class CompleteStageServiceTest {
     }
 
     @Test
-    void completingNonConceptStagePassesThroughWithoutReadinessOrApprovalChecks() {
+    void completingCoordinationWithUnmetReadinessThrowsWithLabels() {
+        when(stageReadinessService.evaluate("event-1", EventStage.COORDINATION))
+            .thenReturn(coordinationNotReadyResponse());
+
+        assertThatThrownBy(() -> completeStageService.completeStage("event-1", EventStage.COORDINATION))
+            .isInstanceOf(StageGateBlockedException.class)
+            .satisfies(ex -> assertThat(((StageGateBlockedException) ex).getUnmetRequirements())
+                .contains("Critical services budgeted"));
+
+        verify(eventService, never()).completeStage(anyString(), any(EventStage.class));
+    }
+
+    @Test
+    void completingCoordinationWithReadinessDelegates() {
         Event completedEvent = mock(Event.class);
+        when(stageReadinessService.evaluate("event-1", EventStage.COORDINATION))
+            .thenReturn(coordinationReadyResponse());
         when(eventService.completeStage("event-1", EventStage.COORDINATION)).thenReturn(completedEvent);
 
         Event result = completeStageService.completeStage("event-1", EventStage.COORDINATION);
 
         assertThat(result).isEqualTo(completedEvent);
-        verify(stageReadinessService, never()).evaluate(anyString(), any(EventStage.class));
         verify(eventService).completeStage("event-1", EventStage.COORDINATION);
+    }
+
+    @Test
+    void completingControlPassesThroughWithoutReadinessChecks() {
+        Event completedEvent = mock(Event.class);
+        when(eventService.completeStage("event-1", EventStage.CONTROL)).thenReturn(completedEvent);
+
+        Event result = completeStageService.completeStage("event-1", EventStage.CONTROL);
+
+        assertThat(result).isEqualTo(completedEvent);
+        verify(stageReadinessService, never()).evaluate(anyString(), any(EventStage.class));
+        verify(eventService).completeStage("event-1", EventStage.CONTROL);
     }
 }
