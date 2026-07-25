@@ -393,7 +393,7 @@ export class CorporateEventPlanService {
     planId: string,
     input: {
       readonly serviceName: string;
-      readonly workstreamId: string | null;
+      readonly workstreamId: string;
       readonly priority: string;
       readonly category?: string | null;
       readonly timing?: string | null;
