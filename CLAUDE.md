@@ -250,17 +250,29 @@ when more detail is needed.
    one commit, and never commit files you didn't intentionally change as
    part of the current task (check `git status`/`git diff` before staging).
 
-6. **Open the PR with this structure**: Problem → Context → Solution →
+6. **Never push or open a PR without asking first, every time.** `git push`
+   and `gh pr create` (or any equivalent) require an explicit go-ahead from
+   the repository owner in that specific turn — a prior approval, an
+   unrelated "continue," or having done it earlier in the session does not
+   carry forward. Ask, wait, then act.
+
+7. **The repository owner is the sole author.** They are not a collaborator
+   being credited alongside an assistant — commits and PRs must show only
+   them. Never add `Co-Authored-By` trailers, "Generated with Claude Code"
+   footers, or any other assistant byline to commit messages or PR
+   descriptions in this repository.
+
+8. **Open the PR with this structure**: Problem → Context → Solution →
    Technical approach → Testing → Screenshots → Future improvements.
    Explicitly state what's out of scope.
 
-7. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
+9. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
    and `.ai/state/last-output.md` must reflect reality so the next session
    (human or agent) doesn't have to re-derive context. If a decision
    supersedes something in `.ai/memory/decisions.md`, record the
    supersession — don't leave both as live, conflicting guidance.
 
-8. **Keep `docs/engineering/` honest.** It is committed, linkable
+10. **Keep `docs/engineering/` honest.** It is committed, linkable
    documentation, not a one-time audit snapshot. Treat a stale claim in it
    (e.g. describing a since-fixed issue as still open) the same as a failing
    test — correct it when encountered.
