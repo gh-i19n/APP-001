@@ -75,6 +75,13 @@ public class CorporatePlanGenerationService {
      */
     private static final String GENERATED_SERVICE_CODE_PREFIX = "service-";
 
+    /**
+     * Code prefix {@link #createDependencyEdge} gives a dependency a planner drew
+     * by hand. Generation codes its own derived edges "upstream->downstream", so
+     * this prefix is what keeps regeneration from pruning a planner's own graph.
+     */
+    private static final String PLANNER_DEPENDENCY_CODE_PREFIX = "DEP-";
+
     private final CorporatePlanGenerationStore generationStore;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
@@ -1557,14 +1564,40 @@ public class CorporatePlanGenerationService {
         return List.copyOf(edges);
     }
 
+    /**
+     * Reconciles the derived dependency graph without discarding planner edges.
+     *
+     * Planners draw their own dependencies through {@link #createDependencyEdge},
+     * which codes them "DEP-001". Generation derives its own from the catalog and
+     * codes them "upstream->downstream". The old rebuild deleted both and recreated
+     * only the derived half, so every dependency a planner had drawn disappeared
+     * whenever the Concept baseline moved.
+     *
+     * Generated edges are matched on their code and refreshed in place. Ones the
+     * catalog no longer derives are removed, because a stale edge actively asserts
+     * a dependency that no longer exists — unlike a service, nothing references an
+     * edge by id, so removing it loses no history. Planner edges are never touched.
+     */
     private void persistDependencyEdges(UUID planId,
             List<PlanningPlanGeneration.DependencyDef> defs) {
-        generationStore.deleteDependencyEdgesByPlanId(planId);
+        Map<String, DependencyEdge> existingByCode = new LinkedHashMap<>();
+        for (DependencyEdge existing : generationStore.findDependencyEdges(planId)) {
+            if (existing.getDependencyCode() != null) {
+                existingByCode.putIfAbsent(existing.getDependencyCode(), existing);
+            }
+        }
+        Set<String> derivedCodes = new HashSet<>();
+
         for (PlanningPlanGeneration.DependencyDef def : defs) {
-            DependencyEdge edge = new DependencyEdge();
-            edge.setId(UUID.randomUUID());
-            edge.setPlanId(planId);
-            edge.setDependencyCode(def.id());
+            derivedCodes.add(def.id());
+            DependencyEdge edge = existingByCode.get(def.id());
+            if (edge == null) {
+                edge = new DependencyEdge();
+                edge.setId(UUID.randomUUID());
+                edge.setPlanId(planId);
+                edge.setDependencyCode(def.id());
+                edge.setCreatedAt(Instant.now());
+            }
             edge.setFromNode(def.fromNode());
             edge.setFromType(parseDependencyNodeType(def.fromType()));
             edge.setFromId(def.fromId());
@@ -1575,29 +1608,80 @@ public class CorporatePlanGenerationService {
             edge.setCriticality(parsePriority(def.criticality()));
             edge.setReason(def.reason());
             edge.setPhase(def.phase() != null ? def.phase() : "PLANNING");
-            edge.setCreatedAt(Instant.now());
             edge.setUpdatedAt(Instant.now());
             generationStore.saveDependencyEdge(edge);
         }
+
+        for (DependencyEdge existing : existingByCode.values()) {
+            if (!derivedCodes.contains(existing.getDependencyCode())
+                    && !isPlannerAuthoredDependency(existing)) {
+                generationStore.deleteDependencyEdge(existing);
+            }
+        }
     }
 
+    /**
+     * True when a planner drew this dependency by hand rather than generation
+     * deriving it. Planner edges are coded "DEP-001"; derived edges carry the
+     * "upstream->downstream" service-code pair.
+     */
+    private boolean isPlannerAuthoredDependency(DependencyEdge edge) {
+        return edge.getDependencyCode() != null
+                && edge.getDependencyCode().startsWith(PLANNER_DEPENDENCY_CODE_PREFIX);
+    }
+
+    /**
+     * Reconciles catalog-derived risks without discarding planner-raised ones.
+     *
+     * A planner turns an unanswered brief question into a risk through
+     * OpenItemRiskConversionService, which leaves {@code riskCode} null and records
+     * an OpenItemServiceConversion row pointing at the new risk's id. The old
+     * rebuild deleted every risk for the plan, so those planner-raised risks
+     * vanished and their conversion records were left pointing at nothing.
+     *
+     * Derived risks are matched on their code and refreshed in place; ones the
+     * catalog no longer produces are removed. A risk with no code was never
+     * generation's to manage and is left alone.
+     */
     private void persistRiskItems(UUID planId, List<PlanningPlanGeneration.RiskDef> defs) {
-        generationStore.deleteRiskItemsByPlanId(planId);
+        Map<String, RiskItem> existingByCode = new LinkedHashMap<>();
+        List<RiskItem> plannerRaised = new ArrayList<>();
+        for (RiskItem existing : generationStore.findRiskItems(planId)) {
+            if (existing.getRiskCode() == null || existing.getRiskCode().isBlank()) {
+                plannerRaised.add(existing);
+            } else {
+                existingByCode.putIfAbsent(existing.getRiskCode(), existing);
+            }
+        }
+        Set<String> derivedCodes = new HashSet<>();
+
         for (PlanningPlanGeneration.RiskDef def : defs) {
-            RiskItem risk = new RiskItem();
-            risk.setId(UUID.randomUUID());
-            risk.setPlanId(planId);
-            risk.setRiskCode(def.id());
+            derivedCodes.add(def.id());
+            RiskItem risk = existingByCode.get(def.id());
+            if (risk == null) {
+                risk = new RiskItem();
+                risk.setId(UUID.randomUUID());
+                risk.setPlanId(planId);
+                risk.setRiskCode(def.id());
+                risk.setCreatedAt(Instant.now());
+            }
             risk.setRisk(def.risk());
             risk.setLikelihood(parsePriority(def.likelihood()));
             risk.setImpact(parsePriority(def.impact()));
             risk.setMitigation(def.mitigation());
             risk.setLinkedServiceIdsJson(serialize(def.linkedServiceIds()));
             risk.setPhase("PLANNING");
-            risk.setCreatedAt(Instant.now());
             risk.setUpdatedAt(Instant.now());
             generationStore.saveRiskItem(risk);
         }
+
+        for (RiskItem existing : existingByCode.values()) {
+            if (!derivedCodes.contains(existing.getRiskCode())) {
+                generationStore.deleteRiskItem(existing);
+            }
+        }
+        log.debug("Preserved {} planner-raised risk(s) across regeneration of plan {}",
+                plannerRaised.size(), planId);
     }
 
     private PlanningPlanGeneration deterministicPlanGeneration(

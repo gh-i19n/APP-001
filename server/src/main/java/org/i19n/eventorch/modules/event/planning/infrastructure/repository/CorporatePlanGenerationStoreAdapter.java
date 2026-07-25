@@ -184,6 +184,12 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
         riskItemRepository.flush();
     }
 
+    /** Deletes a single derived risk, leaving planner-raised risks in place. */
+    @Override
+    public void deleteRiskItem(RiskItem riskItem) {
+        riskItemRepository.delete(riskItem);
+    }
+
     /** Delegates objective cleanup to the Spring Data repository. */
     @Override
     public void deleteObjectivesByPlanId(UUID planId) {

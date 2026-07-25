@@ -91,6 +91,15 @@ public interface CorporatePlanGenerationStore {
     /** Saves a generated risk item. */
     RiskItem saveRiskItem(RiskItem riskItem);
 
+    /**
+     * Deletes one catalog-derived risk the refreshed baseline no longer produces.
+     *
+     * Regeneration prunes derived risks individually rather than clearing the plan,
+     * because risks a planner raised from an open brief question carry no risk code
+     * and are referenced by their OpenItemServiceConversion record.
+     */
+    void deleteRiskItem(RiskItem riskItem);
+
     /** Deletes generated risk items before rebuilding from catalog templates. */
     void deleteRiskItemsByPlanId(UUID planId);
 

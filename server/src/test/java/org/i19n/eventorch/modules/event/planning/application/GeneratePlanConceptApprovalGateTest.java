@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.corporate.CorporateEventCatalog;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CorporateEventSubtype;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
@@ -20,6 +21,8 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimateVersion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
+import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateRepository;
@@ -74,6 +77,8 @@ class GeneratePlanConceptApprovalGateTest {
     private BudgetEstimateBridgeService budgetEstimateBridgeService;
     @Autowired
     private CorporateEventCatalog corporateEventCatalog;
+    @Autowired
+    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository riskItemRepository;
     @Autowired
     private TenantContext tenantContext;
 
@@ -372,6 +377,69 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(after.getStatus()).isEqualTo(ServiceRequirementStatus.SCOPED);
         assertThat(after.getSuggestedOwnerRole()).isEqualTo("Head of Venue");
         assertThat(after.getBudgetLineId()).isEqualTo(originalBudgetLineId);
+    }
+
+    /**
+     * Dependencies a planner draws by hand are coded "DEP-001"; generation derives
+     * its own from the catalog. The old rebuild deleted both and recreated only the
+     * derived half, so the planner's graph disappeared on every Concept amendment.
+     */
+    @Test
+    void newConceptBaselinePreservesPlannerDrawnDependencies() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
+        service.generatePlan(plan.getId());
+
+        List<ServiceRequirement> services = service.getServiceRequirements(plan.getId());
+        DependencyEdge plannerEdge = service.createDependencyEdge(
+                plan.getId(), services.get(0).getId(), services.get(1).getId(),
+                DependencyType.FS, true, false, "Client insisted on this sequencing.");
+
+        advanceConceptLock(plan.getEventId());
+        service.generatePlan(plan.getId());
+
+        assertThat(service.getDependencyEdges(plan.getId()))
+                .as("a dependency the planner drew must survive a Concept amendment")
+                .anySatisfy(edge -> {
+                    assertThat(edge.getId()).isEqualTo(plannerEdge.getId());
+                    assertThat(edge.getReason()).isEqualTo("Client insisted on this sequencing.");
+                });
+    }
+
+    /**
+     * A risk converted from an unanswered brief question carries no risk code and is
+     * referenced by its OpenItemServiceConversion record. Clearing every risk for the
+     * plan destroyed those and left the conversion pointing at nothing.
+     */
+    @Test
+    void newConceptBaselinePreservesPlannerRaisedRisks() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
+        service.generatePlan(plan.getId());
+
+        RiskItem plannerRisk = new RiskItem();
+        plannerRisk.setId(UUID.randomUUID());
+        plannerRisk.setPlanId(plan.getId());
+        plannerRisk.setRisk("Client has not confirmed the accessibility budget.");
+        plannerRisk.setLikelihood(Priority.HIGH);
+        plannerRisk.setImpact(Priority.HIGH);
+        plannerRisk.setPhase("PLANNING");
+        plannerRisk.setCreatedAt(Instant.now());
+        plannerRisk.setUpdatedAt(Instant.now());
+        riskItemRepository.save(plannerRisk);
+
+        advanceConceptLock(plan.getEventId());
+        service.generatePlan(plan.getId());
+
+        assertThat(service.getRiskItems(plan.getId()))
+                .as("a risk the planner raised from an open question must survive")
+                .anySatisfy(risk -> {
+                    assertThat(risk.getId()).isEqualTo(plannerRisk.getId());
+                    assertThat(risk.getRisk())
+                            .isEqualTo("Client has not confirmed the accessibility budget.");
+                });
     }
 
     /**
