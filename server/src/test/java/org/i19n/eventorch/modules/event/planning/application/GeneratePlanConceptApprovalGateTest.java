@@ -17,6 +17,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimateVersion;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
@@ -69,9 +70,16 @@ class GeneratePlanConceptApprovalGateTest {
     @Autowired
     private BudgetEstimateVersionRepository budgetEstimateVersionRepository;
     @Autowired
+    private BudgetEstimateBridgeService budgetEstimateBridgeService;
+    @Autowired
     private CorporateEventCatalog corporateEventCatalog;
     @Autowired
     private TenantContext tenantContext;
+
+    // Seeded events must belong to the tenant the test acts as, because
+    // tenant-scoped services (BudgetService in particular) refuse to load an
+    // event from a different organization.
+    private final UUID organizationId = UUID.randomUUID();
 
     // TenantContext is @RequestScope, normally populated by TenantFilter from
     // the request JWT. These tests call the application service directly with
@@ -81,7 +89,7 @@ class GeneratePlanConceptApprovalGateTest {
     @BeforeEach
     void seedTenantContext() {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
-        tenantContext.populate(UUID.randomUUID(), UUID.randomUUID(), "planner@example.com", "ORG_ADMIN", Set.of());
+        tenantContext.populate(organizationId, UUID.randomUUID(), "planner@example.com", "ORG_ADMIN", Set.of());
     }
 
     @AfterEach
@@ -167,6 +175,7 @@ class GeneratePlanConceptApprovalGateTest {
     void generatesOnceTheClientHasApprovedTheConceptEvenWithoutABigIdea() {
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
 
         service.generatePlan(plan.getId());
 
@@ -196,6 +205,7 @@ class GeneratePlanConceptApprovalGateTest {
     void proposalCanBeReviewedBeforeCommitCreatesOperationalRows() {
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
 
         var proposal = service.proposeCoordinationPlan(plan.getId());
 
@@ -218,6 +228,7 @@ class GeneratePlanConceptApprovalGateTest {
     void currentProposalCanBeReadWithoutCommittingOperationalRows() {
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
 
         assertThat(service.currentCoordinationProposal(plan.getId())).isEmpty();
 
@@ -238,6 +249,7 @@ class GeneratePlanConceptApprovalGateTest {
                 .isEqualTo(CoordinationProposalStatus.State.NOT_READY);
 
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
         assertThat(service.coordinationProposalStatus(plan.getId()).state())
                 .isEqualTo(CoordinationProposalStatus.State.NONE);
 
@@ -259,6 +271,7 @@ class GeneratePlanConceptApprovalGateTest {
     void proposalStatusIsStaleWhenConceptLockChangesAfterProposal() {
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
         service.proposeCoordinationPlan(plan.getId());
 
         advanceConceptLock(plan.getEventId());
@@ -273,6 +286,7 @@ class GeneratePlanConceptApprovalGateTest {
     void repeatedGenerationForTheSameConceptBaselineDoesNotDeletePlannerEdits() {
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
         service.generatePlan(plan.getId());
 
         var generatedService = service.getServiceRequirements(plan.getId()).getFirst();
@@ -302,6 +316,7 @@ class GeneratePlanConceptApprovalGateTest {
     void newlyApprovedConceptBaselineCanRegenerateOperationalRows() {
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
         service.generatePlan(plan.getId());
         Instant firstBaseline = planRepository.findById(plan.getId()).orElseThrow()
                 .getCoordinationGeneratedFromConceptLockedAt();
@@ -363,6 +378,7 @@ class GeneratePlanConceptApprovalGateTest {
                 null, null, null, null, null, null, null, null, null, null, null,
                 List.of(), List.of(), List.of(), null));
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
 
         service.generatePlan(plan.getId());
 
@@ -437,8 +453,16 @@ class GeneratePlanConceptApprovalGateTest {
                         "Hybrid broadcast master control",
                         "Broadcast production for keynote and demo capture",
                         EventCapability.VENUE_AND_PRODUCTION,
-                        "1200000")));
+                        "1200000"),
+                // Registration is funded so the Registration -> Event Technology
+                // dependency edge asserted below has both endpoints generated.
+                estimateLine(
+                        "Delegate registration and check-in",
+                        "Guest registration and onsite check-in",
+                        EventCapability.GUEST_MANAGEMENT,
+                        "150000")));
         lockCurrentConcept(plan.getEventId());
+        importApprovedEstimateIntoBudget(plan);
 
         service.generatePlan(plan.getId());
 
@@ -446,7 +470,7 @@ class GeneratePlanConceptApprovalGateTest {
                 .filter(requirement -> "Event Technology Platform".equals(requirement.getServiceName()))
                 .findFirst()
                 .orElseThrow();
-        assertThat(eventTechnology.getBudgetLineIdsJson()).contains("estimate-line-1");
+        assertThat(eventTechnology.getBudgetLineId()).isNotNull();
         assertThat(eventTechnology.getScopeJson()).contains("Executive demo theatre infrastructure");
         assertThat(eventTechnology.getRequirementsJson()).contains("AI demo theatre and device/network readiness");
 
@@ -472,6 +496,7 @@ class GeneratePlanConceptApprovalGateTest {
                         EventCapability.HOSPITALITY_AND_TRAVEL,
                         "600000")));
         lockCurrentConcept(plan.getEventId());
+        importApprovedEstimateIntoBudget(plan);
 
         service.generatePlan(plan.getId());
 
@@ -481,12 +506,12 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(service.getServiceRequirements(plan.getId()))
                 .anySatisfy(requirement -> {
                     assertThat(requirement.getServiceName()).isEqualTo("Hotel Accommodation");
-                    assertThat(requirement.getBudgetLineIdsJson()).contains("estimate-line-1");
+                    assertThat(requirement.getBudgetLineId()).isNotNull();
                     assertThat(requirement.getScopeJson()).contains("Executive travel and hospitality package");
                 })
                 .anySatisfy(requirement -> {
                     assertThat(requirement.getServiceName()).isEqualTo("Ground Transport Provider");
-                    assertThat(requirement.getBudgetLineIdsJson()).contains("estimate-line-1");
+                    assertThat(requirement.getBudgetLineId()).isNotNull();
                 });
     }
 
@@ -504,6 +529,7 @@ class GeneratePlanConceptApprovalGateTest {
                         EventCapability.COMMERCIAL_AND_PROCUREMENT,
                         "250000")));
         lockCurrentConcept(plan.getEventId());
+        importApprovedEstimateIntoBudget(plan);
 
         service.generatePlan(plan.getId());
 
@@ -589,6 +615,7 @@ class GeneratePlanConceptApprovalGateTest {
     void catalogPickerTreatsGeneratedWorkstreamCodesAsActive() {
         CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
         lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
         service.generatePlan(plan.getId());
 
         var catalog = service.getAvailableWorkstreams(plan.getId());
@@ -605,7 +632,132 @@ class GeneratePlanConceptApprovalGateTest {
                 });
     }
 
-    /** Marks the event's Concept as client-approved so Coordination generation is allowed. */
+    /**
+     * The planner journey is UOB -> approved estimate -> imported shared
+     * budget -> Coordination. Approving the estimate is not the same as
+     * importing it, so generation must refuse to run until real budget lines
+     * exist rather than silently producing a Master Plan with no funded work.
+     */
+    @Test
+    void generationBlocksWhenConceptIsLockedButNoBudgetHasBeenImportedYet() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine(
+                        "Venue and facilities",
+                        "Main venue hire",
+                        EventCapability.VENUE_AND_PRODUCTION,
+                        "450000")));
+        lockCurrentConcept(plan.getEventId());
+        // Deliberately not importing: the estimate is approved, but the planner
+        // has not turned it into shared budget lines yet.
+
+        assertThatThrownBy(() -> service.proposeCoordinationPlan(plan.getId()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("budget");
+    }
+
+    /**
+     * Proves a service is generated because the shared budget funds it, not
+     * because the catalog or the UOB mentions it.
+     */
+    @Test
+    void serviceGenerationRequiresARealImportedBudgetLineNotJustAnApprovedEstimate() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine(
+                        "Venue and facilities",
+                        "Main venue hire",
+                        EventCapability.VENUE_AND_PRODUCTION,
+                        "450000")));
+        lockCurrentConcept(plan.getEventId());
+        importApprovedEstimateIntoBudget(plan);
+
+        service.commitCoordinationPlan(plan.getId());
+
+        // Generation normalizes catalog slugs into "workstream-" prefixed codes.
+        assertThat(service.getWorkstreams(plan.getId()))
+                .anySatisfy(workstream ->
+                        assertThat(workstream.getWorkstreamCode()).isEqualTo("workstream-venue-and-space"));
+        // Catering has no budget line, so its lane must not be generated even
+        // though the catalog always offers it.
+        assertThat(service.getWorkstreams(plan.getId()))
+                .noneMatch(workstream -> "workstream-catering-and-hospitality".equals(workstream.getWorkstreamCode()));
+    }
+
+    /**
+     * Generation is budget-driven, but the catalog stays a library the planner
+     * can pull from directly. Adding a lane by hand is a deliberate override —
+     * it must keep working before any budget exists, which is exactly when a
+     * planner reaches for it.
+     */
+    @Test
+    void manuallyAddingACatalogWorkstreamDoesNotRequireABudgetLine() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        // No estimate, no concept lock, no imported budget.
+
+        Workstream added = service.addCatalogWorkstream(plan.getId(), "catering-and-hospitality");
+
+        assertThat(added).isNotNull();
+        assertThat(service.getWorkstreams(plan.getId()))
+                .anySatisfy(workstream -> assertThat(workstream.getId()).isEqualTo(added.getId()));
+    }
+
+    /**
+     * The link between a service and the money that pays for it has to be a
+     * real foreign key, so the planner can move between the Master Plan and the
+     * Budget page without re-linking anything by hand.
+     */
+    @Test
+    void generatedServiceCarriesTheRealBudgetLineIdAsAQueryableForeignKey() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine(
+                        "Venue and facilities",
+                        "Main venue hire",
+                        EventCapability.VENUE_AND_PRODUCTION,
+                        "450000")));
+        lockCurrentConcept(plan.getEventId());
+        UUID venueLineId = importApprovedEstimateIntoBudget(plan).stream()
+                .filter(line -> "Venue and facilities".equals(line.getLabel()))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+
+        service.commitCoordinationPlan(plan.getId());
+
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .filteredOn(requirement -> "Venue Hire".equals(requirement.getServiceName()))
+                .singleElement()
+                .satisfies(requirement ->
+                        assertThat(requirement.getBudgetLineId()).isEqualTo(venueLineId));
+    }
+
+    /**
+     * Internal responsibility lanes are process work, not a cost line, so they
+     * stay catalog-seeded regardless of what the budget funds.
+     */
+    @Test
+    void internalOnlyWorkstreamsSurviveGenerationWithoutAMatchingBudgetLine() {
+        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
+        seedApprovedBudgetEstimate(plan, List.of(
+                // Venue-only budget: nothing here funds Commercial & Supplier
+                // Management, so its survival proves the internal exemption.
+                estimateLine(
+                        "Venue and facilities",
+                        "Main venue hire",
+                        EventCapability.VENUE_AND_PRODUCTION,
+                        "450000")));
+        lockCurrentConcept(plan.getEventId());
+        importApprovedEstimateIntoBudget(plan);
+
+        service.commitCoordinationPlan(plan.getId());
+
+        assertThat(service.getWorkstreams(plan.getId()))
+                .anySatisfy(workstream ->
+                        assertThat(workstream.getWorkstreamCode())
+                                .isEqualTo("workstream-commercial-supplier-management"));
+    }
+
     private void lockCurrentConcept(UUID eventId) {
         Event event = eventRepository.findById(eventId).orElseThrow();
         event.setConceptLockedAt(Instant.now());
@@ -631,7 +783,7 @@ class GeneratePlanConceptApprovalGateTest {
 
         Event event = new Event();
         event.setId(eventId);
-        event.setOrganizationId(UUID.randomUUID());
+        event.setOrganizationId(organizationId);
         event.setName("Concept Gate Summit");
         event.setSlug("concept-gate-summit-" + planId);
         event.setEventCode("EVT-" + planId.toString().substring(0, 8));
@@ -706,6 +858,45 @@ class GeneratePlanConceptApprovalGateTest {
         estimate.setGeneratedBy(actorId);
         estimate.setApprovedBy(actorId);
         budgetEstimateRepository.save(estimate);
+    }
+
+    /**
+     * Gives a plan the minimum shared budget that generation now requires.
+     *
+     * Generation is gated on imported budget lines, so any test that expects
+     * services to exist has to fund them. This seeds a broad estimate covering
+     * the common capabilities and imports it, which keeps the individual tests
+     * focused on the behaviour they are actually asserting.
+     */
+    private void seedAndImportBaselineBudget(CorporateEventPlan plan) {
+        // Deliberately excludes HOSPITALITY_AND_TRAVEL: that capability funds
+        // accommodation and transport, and several tests assert those services
+        // stay filtered out when the brief carries no travel evidence.
+        seedApprovedBudgetEstimate(plan, List.of(
+                estimateLine("Venue and facilities", "Main venue hire",
+                        EventCapability.VENUE_AND_PRODUCTION, "450000"),
+                estimateLine("Programme and content production", "Programme delivery",
+                        EventCapability.PROGRAMME_AND_EXPERIENCE, "300000"),
+                estimateLine("Delegate registration and management", "Guest journey",
+                        EventCapability.GUEST_MANAGEMENT, "150000"),
+                estimateLine("Marketing and communications", "Campaign and content",
+                        EventCapability.MARKETING_AND_COMMS, "200000")));
+        importApprovedEstimateIntoBudget(plan);
+    }
+
+    /**
+     * Runs the real "Import as budget lines" action so the shared budget holds
+     * genuine BudgetLine rows.
+     *
+     * Generation gates on the imported shared budget, not on the approved
+     * estimate, so any test that expects services to be generated has to go
+     * through this bridge rather than seeding an estimate alone.
+     */
+    private List<BudgetLine> importApprovedEstimateIntoBudget(CorporateEventPlan plan) {
+        return budgetEstimateBridgeService
+                .seedLinesFromApprovedEstimate(plan.getEventId().toString())
+                .budget()
+                .lines();
     }
 
     /** Builds a dynamic estimate line; labels are deliberately caller-supplied. */

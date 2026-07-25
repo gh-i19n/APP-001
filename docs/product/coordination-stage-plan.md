@@ -108,9 +108,28 @@ to Concept; it must not silently become an invented service.
 
 ### Step 2 — Generate a traceable proposal
 
-Eventorch generates a proposal from deterministic rules and the event catalog.
-Generation is idempotent for the same Concept baseline: refreshing or opening
-the page must not duplicate workstreams, services, tasks, or budget lines.
+Generation requires the approved Concept estimate to have been imported into
+the shared budget first. The chain is:
+
+```text
+UOB scope -> generated estimate (approved in Concept)
+          -> imported shared budget lines (Budget page)
+          -> generated workstreams and services
+```
+
+A service is proposed only when a real budget line funds it, matched by
+capability or by label. Workstreams that carry only internal responsibilities
+(Commercial & Supplier Management, Stakeholder Governance) are exempt, because
+they are the team's own accountability rather than a purchased capability. If
+no budget has been imported yet, generation is refused with an explicit
+message instead of producing a Master Plan of internal lanes only. The event
+catalog remains a library the planner can add from by hand, and that manual
+path does not require a budget line. See ADR-017.
+
+Eventorch generates a proposal from deterministic rules and that
+budget-scoped catalog. Generation is idempotent for the same Concept
+baseline: refreshing or opening the page must not duplicate workstreams,
+services, tasks, or budget lines.
 
 The proposal contains:
 
@@ -123,7 +142,7 @@ The proposal contains:
 - proposed timing and finish-by dates;
 - dependencies and critical-path candidates;
 - initial requirements, deliverables, acceptance criteria, and risks;
-- expected budget category or budget-line mapping;
+- the funding budget line, recorded as a real reference on each service;
 - validation warnings and assumptions.
 
 Generation must be deterministic for the same baseline and catalog version.

@@ -11,6 +11,79 @@ Format:
 
 ---
 
+- **Title**: [ADR-017] The imported shared budget drives Coordination generation
+- **Date**: 2026-07-25
+- **Status**: Accepted — refines ADR-016 (the workstream/responsibility/service
+  separation is unchanged; this decides what causes a workstream to exist)
+- **Context**: Coordination generation and the shared budget were two
+  independent pipelines. Both read the same approved estimate document and then
+  diverged: the budget bridge grouped estimate lines into hardcoded categories
+  and wrote `BudgetLine` rows, while generation started from the static
+  `CorporateEventCatalog` and used estimate-derived signals only to reactivate
+  services already present in that catalog. Generation never read the persisted
+  `budget_lines` table. The observable result was a Master Plan with 13
+  workstreams against a Budget page with 7 lines, no queryable relationship
+  between them, and no way for a planner to answer "why does this workstream
+  exist?" or "what is paying for this service?". `BudgetLine.workstreamId` was
+  declared but never written by any code path, and `ServiceRequirement.
+  budgetLineId` — the real FK — was only ever set by a manual planner action,
+  while generation wrote synthetic `estimate-line-N` strings that could never
+  resolve to a row.
+- **Options Considered**:
+  1. Leave generation catalog-driven and add a reconciliation report showing
+     budget/workstream mismatches — rejected: it surfaces the inconsistency
+     without removing it, and still lets a planner hold workstreams the event
+     has no money for.
+  2. Make each budget line map 1:1 to a workstream — rejected: real lines span
+     workstreams ("Broadcast and production" funds both AV and Media/PR), so
+     the mapping would force artificial line splitting upstream.
+  3. Gate generation on the imported budget, matching lines to services
+     (many-to-many), with the catalog demoted to a manual library — accepted.
+- **Decision**:
+  - The planner journey is `UOB scope -> generated estimate (approved in
+    Concept) -> imported shared budget lines -> generated workstreams and
+    services`. Each step is a precondition for the next.
+  - A catalog service is generated only when a real, persisted `BudgetLine`
+    matches it by `capabilityType` (via the exhaustive
+    `capabilityMatchesCategory` map) or by label text overlap. Brief/UOB
+    evidence alone is no longer sufficient to create a service.
+  - The relationship is budget-line-to-service, not budget-line-to-workstream.
+    One line may fund services across several workstreams; each service records
+    the first matching line as its `ServiceRequirement.budgetLineId` FK at
+    generation time. `BudgetLine.workstreamId` stays unused.
+  - A workstream survives generation if it owns at least one budget-backed
+    service, OR if the catalog defines no external services for it at all and
+    it carries internal responsibilities. Process and governance lanes
+    (Commercial & Supplier Management, Stakeholder Governance) are exempt by
+    design: they are the event team's own accountability, not purchased
+    capability, so they have no budget line to point at.
+  - `proposeCoordinationPlan`/`commitCoordinationPlan` refuse to run when no
+    budget has been imported, mirroring the existing concept-lock gate, rather
+    than generating a Master Plan containing only internal lanes.
+  - The corporate catalog remains a supplementary library. Manually adding a
+    workstream or service from it is an explicit planner override and is
+    exempt from the budget requirement — that flow exists precisely for lanes
+    the budget-driven pass did not produce.
+  - Any code that narrows the catalog must do so once, through the shared
+    `budgetScopedCatalog` helper. Merging generated output against the
+    unfiltered catalog reinstates excluded services and is a defect.
+- **Consequences**:
+  - Master Plan and Budget describe the same event: every generated service
+    can name the line funding it, and a planner can no longer accumulate
+    workstreams with no financial basis.
+  - Planners must import the estimate before Coordination generation. This is
+    a deliberate ordering constraint, surfaced as an actionable 409, not a
+    silent empty state.
+  - Text matching between budget labels and catalog services became
+    load-bearing, so it needs a stopword list; connective words in catalog
+    slugs ("catering-and-hospitality") would otherwise match nearly anything.
+  - Budget lines the planner adds by hand participate in generation exactly
+    like imported ones — the gate is "a funding line exists", not "it came
+    from the estimate".
+  - Not addressed: no UI yet shows which budget line funds a given service.
+
+---
+
 - **Title**: [ADR-016] Separate workstreams, internal responsibilities, and external services
 - **Date**: 2026-07-23
 - **Status**: Accepted

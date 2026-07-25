@@ -76,6 +76,7 @@ public class CorporatePlanGenerationService {
     private final EventTeamMemberPort teamMemberPort;
     private final WorkItemPort workItemPort;
     private final BudgetEstimateService budgetEstimateService;
+    private final BudgetService budgetService;
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -113,6 +114,7 @@ public class CorporatePlanGenerationService {
             throw new IllegalStateException(
                     "The current event concept must be client-approved and locked before the workstream and services plan can be generated.");
         }
+        requireImportedBudget(plan);
         if (isAlreadyGeneratedForCurrentBaseline(plan, event)) {
             log.info("Skipping Coordination generation for plan {} because Concept baseline {} was already used.",
                     planId, event.getConceptLockedAt());
@@ -218,6 +220,7 @@ public class CorporatePlanGenerationService {
             throw new IllegalStateException(
                     "The current event concept must be client-approved and locked before the workstream and services plan can be generated.");
         }
+        requireImportedBudget(plan);
         if (isAlreadyGeneratedForCurrentBaseline(plan, event)) {
             log.info("Skipping Coordination commit for plan {} because Concept baseline {} was already committed.",
                     planId, event.getConceptLockedAt());
@@ -287,12 +290,7 @@ public class CorporatePlanGenerationService {
                 plan.getClassificationReason(),
                 true, null);
 
-        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
-        String subtypeName = plan.getPrimarySubtype() != null
-                ? plan.getPrimarySubtype().name()
-                : null;
-        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
-                catalog.resolvedWorkstreams(subtypeName, normalization));
+        List<EventCatalogEntry> baseline = budgetScopedBaseline(plan, normalization);
 
         // Deterministic generation: plan structure comes from the corporate catalog.
         // AI is used upstream for brief extraction/normalization, never to author the
@@ -350,10 +348,7 @@ public class CorporatePlanGenerationService {
         PlanningPlanGeneration generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
-        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
-        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(
-                catalog.resolvedWorkstreams(subtypeName, normalization));
+        List<EventCatalogEntry> baseline = budgetScopedBaseline(plan, normalization);
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
         return reconcileCatalogAndConceptProposal(generatedPlan);
@@ -1372,6 +1367,10 @@ public class CorporatePlanGenerationService {
             sr.setConstraintsJson(serialize(def.constraints()));
             sr.setRiskIdsJson(serialize(def.riskIds()));
             sr.setBudgetLineIdsJson(serialize(def.budgetLineIds()));
+            // Promote the primary funding line to the real foreign key so the
+            // service and its budget are linked without the planner having to
+            // wire them together by hand afterwards.
+            sr.setBudgetLineId(firstBudgetLineId(def.budgetLineIds()));
             sr.setProgrammeItemIdsJson(serialize(def.programmeItemIds()));
             sr.setMissingFieldIdsJson(serialize(def.missingFieldIds()));
             sr.setCoordinationRulesJson(serialize(def.coordinationRules()));
@@ -1478,10 +1477,7 @@ public class CorporatePlanGenerationService {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
         List<BudgetScopeSignal> budgetSignals = approvedBudgetScopeSignals(plan);
-        List<WorkstreamDefinition> catalogWorkstreams = budgetScopedWorkstreams(
-                catalog.resolvedWorkstreams(subtypeName, normalization),
-                catalog.workstreams(subtypeName),
-                budgetSignals);
+        List<WorkstreamDefinition> catalogWorkstreams = budgetScopedCatalog(plan, normalization);
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
@@ -1489,8 +1485,9 @@ public class CorporatePlanGenerationService {
                 .map(workstream -> buildGeneratedWorkstream(workstream, normalization, plan))
                 .toList();
 
+        List<BudgetLine> budgetLines = approvedBudgetLines(plan);
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
-                .map(e -> buildServiceFromConceptEvidence(e, normalization, plan, budgetSignals))
+                .map(e -> buildServiceFromConceptEvidence(e, normalization, plan, budgetSignals, budgetLines))
                 .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
@@ -1517,18 +1514,48 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Reconciles the UOB-resolved catalog with approved estimate scope. The
-     * catalog's conditional services still respect the brief by default, but a
-     * planner-approved estimate line can activate otherwise-filtered services
-     * when its capability/text says that operational area exists for this event.
+     * Resolves the catalog for this plan and narrows it to what the shared
+     * budget funds.
+     *
+     * Both the generation step and the later catalog-merge step must see the
+     * same narrowed catalog. Merging against the unfiltered catalog would
+     * quietly reinstate services the budget gate had already excluded.
+     */
+    private List<WorkstreamDefinition> budgetScopedCatalog(
+            CorporateEventPlan plan,
+            CorporateEventNormalization normalization) {
+        EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+        return budgetScopedWorkstreams(
+                catalog.resolvedWorkstreams(subtypeName, normalization),
+                catalog.workstreams(subtypeName),
+                approvedBudgetLines(plan));
+    }
+
+    /** Flattens the budget-scoped catalog into the entry shape merging expects. */
+    private List<EventCatalogEntry> budgetScopedBaseline(
+            CorporateEventPlan plan,
+            CorporateEventNormalization normalization) {
+        return EventPlanningCatalog.toEntries(budgetScopedCatalog(plan, normalization));
+    }
+
+    /**
+     * Decides which catalog workstreams and services actually get generated,
+     * using the imported shared budget as the authority.
+     *
+     * A service is only generated when a real budget line funds it. The brief
+     * alone is not enough: a planner cannot deliver a service the event has no
+     * money for, and generating one produces a Master Plan that contradicts the
+     * Budget page. Workstreams that carry no external services at all — the
+     * internal process and governance lanes such as Commercial & Supplier
+     * Management — are exempt, because they are the event team's own
+     * responsibilities rather than a purchased capability, so they have no
+     * budget line to point at.
      */
     private List<WorkstreamDefinition> budgetScopedWorkstreams(
             List<WorkstreamDefinition> resolvedWorkstreams,
             List<WorkstreamDefinition> fullCatalogWorkstreams,
-            List<BudgetScopeSignal> budgetSignals) {
-        if (budgetSignals == null || budgetSignals.isEmpty()) {
-            return resolvedWorkstreams;
-        }
+            List<BudgetLine> budgetLines) {
         Map<String, WorkstreamDefinition> resolvedBySlug = new LinkedHashMap<>();
         for (WorkstreamDefinition workstream : resolvedWorkstreams != null ? resolvedWorkstreams
                 : List.<WorkstreamDefinition>of()) {
@@ -1539,21 +1566,25 @@ public class CorporatePlanGenerationService {
         for (WorkstreamDefinition catalogWorkstream : fullCatalogWorkstreams != null ? fullCatalogWorkstreams
                 : List.<WorkstreamDefinition>of()) {
             WorkstreamDefinition resolved = resolvedBySlug.get(catalogWorkstream.slug());
-            Map<String, ServiceDefinition> servicesBySlug = new LinkedHashMap<>();
-            if (resolved != null) {
-                for (ServiceDefinition service : resolved.services()) {
-                    servicesBySlug.put(service.slug(), service);
+            WorkstreamDefinition source = resolved != null ? resolved : catalogWorkstream;
+
+            // Internal-only lane: the catalog defines responsibilities but no
+            // external services, so there is nothing for the budget to fund.
+            if (catalogWorkstream.services().isEmpty()) {
+                if (!source.responsibilities().isEmpty()) {
+                    reconciled.add(source);
                 }
+                continue;
             }
+
+            Map<String, ServiceDefinition> servicesBySlug = new LinkedHashMap<>();
             for (ServiceDefinition candidate : catalogWorkstream.services()) {
                 EventCatalogEntry entry = catalogEntryFor(catalogWorkstream, candidate);
-                if (!servicesBySlug.containsKey(candidate.slug())
-                        && !budgetSignalsForService(entry, budgetSignals).isEmpty()) {
+                if (!budgetLinesForService(entry, budgetLines).isEmpty()) {
                     servicesBySlug.put(candidate.slug(), candidate);
                 }
             }
-            WorkstreamDefinition source = resolved != null ? resolved : catalogWorkstream;
-            if (!servicesBySlug.isEmpty() || !source.responsibilities().isEmpty()) {
+            if (!servicesBySlug.isEmpty()) {
                 reconciled.add(new WorkstreamDefinition(
                         source.slug(),
                         source.displayName(),
@@ -1669,12 +1700,18 @@ public class CorporatePlanGenerationService {
             EventCatalogEntry entry,
             CorporateEventNormalization normalization,
             CorporateEventPlan plan,
-            List<BudgetScopeSignal> budgetSignals) {
+            List<BudgetScopeSignal> budgetSignals,
+            List<BudgetLine> budgetLines) {
         List<String> knownScope = new ArrayList<>(conceptEvidenceForService(entry, normalization, plan));
         List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals);
         matchingBudgetSignals.stream()
                 .map(BudgetScopeSignal::evidenceText)
                 .forEach(knownScope::add);
+        // The real funding rows, so the persisted service points at budget the
+        // planner can actually open on the Budget page.
+        List<String> fundingBudgetLineIds = budgetLinesForService(entry, budgetLines).stream()
+                .map(line -> line.getId().toString())
+                .toList();
         List<String> openQuestions = questionsForService(entry, normalization);
         String sourceSection = sourceSectionForService(entry);
         String sourceText = knownScope.isEmpty()
@@ -1728,9 +1765,7 @@ public class CorporatePlanGenerationService {
                 null,
                 List.of(),
                 List.of(),
-                matchingBudgetSignals.stream()
-                        .map(BudgetScopeSignal::id)
-                        .toList(),
+                fundingBudgetLineIds,
                 List.of(),
                 openQuestions.stream()
                         .map(question -> question.length() > 80
@@ -1859,6 +1894,66 @@ public class CorporatePlanGenerationService {
      * generated id, capability hint, amount, scope reference, and rationale so
      * the catalog reconciler can match whatever the budget engine produced.
      */
+    /**
+     * Picks the budget line that funds a generated service.
+     *
+     * Services can reference several funding lines, but the entity carries a
+     * single foreign key, so the first match is treated as the primary source
+     * of funds. Older saved proposals stored placeholder ids rather than real
+     * rows, so anything that is not a UUID is ignored instead of failing the
+     * whole generation run.
+     */
+    private UUID firstBudgetLineId(List<String> budgetLineIds) {
+        if (budgetLineIds == null) {
+            return null;
+        }
+        for (String candidate : budgetLineIds) {
+            if (candidate == null || candidate.isBlank()) {
+                continue;
+            }
+            try {
+                return UUID.fromString(candidate.trim());
+            } catch (IllegalArgumentException ignored) {
+                // Not a persisted budget line reference; keep looking.
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Refuses to generate Coordination until the shared budget exists.
+     *
+     * Workstreams and services are now derived from the imported budget, so
+     * running generation beforehand would quietly produce a Master Plan
+     * containing only internal responsibility lanes. Failing loudly points the
+     * planner at the step they actually missed — importing the approved
+     * estimate on the Budget page.
+     */
+    private void requireImportedBudget(CorporateEventPlan plan) {
+        if (approvedBudgetLines(plan).isEmpty()) {
+            throw new IllegalStateException(
+                    "Import the approved estimate as budget lines before generating the workstream and services plan.");
+        }
+    }
+
+    /**
+     * Reads the planner's actual imported budget lines for this event.
+     *
+     * These are the real, persisted BudgetLine rows created by "Import as
+     * budget lines" on the Budget page — the shared operational budget. This
+     * is deliberately NOT the approved estimate document: the estimate is the
+     * Concept-stage cost projection, and it only becomes spendable budget once
+     * a planner imports it. The two diverge as soon as a planner edits, adds,
+     * or removes a line after import, and Coordination must reflect what the
+     * event actually has budget for.
+     */
+    private List<BudgetLine> approvedBudgetLines(CorporateEventPlan plan) {
+        if (plan == null || plan.getEventId() == null) {
+            return List.of();
+        }
+        return budgetService.getBudget(plan.getEventId()).lines();
+    }
+
     private List<BudgetScopeSignal> approvedBudgetScopeSignals(CorporateEventPlan plan) {
         if (plan == null || plan.getEventId() == null) {
             return List.of();
@@ -1976,14 +2071,50 @@ public class CorporatePlanGenerationService {
      * meaningful tokens from the estimate against the catalog service identity.
      */
     private boolean textSignalsMatchService(BudgetScopeSignal signal, EventCatalogEntry entry) {
-        Set<String> signalTokens = tokens(signal.searchText());
-        if (signalTokens.isEmpty()) {
+        return textMatchesService(signal.searchText(), entry);
+    }
+
+    /**
+     * Shared token-overlap test between arbitrary budget wording and a catalog
+     * service.
+     *
+     * Budget labels are written by the planner or generated from the brief, so
+     * they never match catalog identifiers exactly. Keeping this in one place
+     * means an imported budget line and an estimate signal are matched by the
+     * same rule rather than two heuristics that can drift apart.
+     */
+    private boolean textMatchesService(String text, EventCatalogEntry entry) {
+        Set<String> textTokens = tokens(text);
+        if (textTokens.isEmpty()) {
             return false;
         }
         Set<String> serviceTokens = tokens(entry.displayName() + " " + entry.category().name()
                 + " " + entry.workstreamSlug());
-        signalTokens.retainAll(serviceTokens);
-        return !signalTokens.isEmpty();
+        textTokens.retainAll(serviceTokens);
+        return !textTokens.isEmpty();
+    }
+
+    /**
+     * Finds the imported budget lines that fund a catalog service.
+     *
+     * This is the gate that decides whether a service is generated at all.
+     * Capability-to-category alignment is the primary match because the
+     * capability is structured data; label text overlap is the fallback for
+     * lines whose wording does not classify cleanly. Because these are real
+     * persisted rows, the match can be written onto the service as a genuine
+     * foreign key instead of an unresolvable placeholder.
+     */
+    private List<BudgetLine> budgetLinesForService(
+            EventCatalogEntry entry,
+            List<BudgetLine> budgetLines) {
+        if (budgetLines == null || budgetLines.isEmpty()) {
+            return List.of();
+        }
+        return budgetLines.stream()
+                .filter(line -> capabilityMatchesCategory(line.getCapabilityType(), entry.category())
+                        || textMatchesService(line.getLabel(), entry))
+                .limit(3)
+                .toList();
     }
 
     /**
@@ -2127,13 +2258,28 @@ public class CorporatePlanGenerationService {
     }
 
     /** Lowercase tokenization used only for loose text matching. */
+    /**
+     * Words that carry no domain meaning and must never be the reason a budget
+     * line is considered to fund a service.
+     *
+     * Catalog identifiers are full of connective words ("catering-and-
+     * hospitality", "venue-and-space"), so without this list a line labelled
+     * "Venue and facilities" would match catering purely on the word "and".
+     */
+    private static final Set<String> MATCH_STOPWORDS = Set.of(
+            "and", "the", "for", "with", "from", "into", "onto", "per", "via",
+            "any", "all", "our", "its", "not", "event", "events",
+            "management", "services", "service", "support", "general", "other",
+            "misc", "cost", "costs", "budget", "line", "lines", "total", "fees",
+            "fee", "package", "packages", "provider", "providers");
+
     private Set<String> tokens(String value) {
         if (value == null || value.isBlank()) {
             return Set.of();
         }
         Set<String> result = new HashSet<>();
         for (String token : value.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
-            if (token.length() > 2) {
+            if (token.length() > 2 && !MATCH_STOPWORDS.contains(token)) {
                 result.add(token);
             }
         }
