@@ -270,9 +270,11 @@ export function WorkstreamResponsibilityBoard({
 
                 {servicesHref && workstream.services > 0 ? (
                   <div className='mt-3 flex justify-end'>
+                    {/* Carries the lane so Services opens scoped to it, matching
+                        the count promised in this link. */}
                     <Link
                       className='inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline'
-                      href={servicesHref}
+                      href={`${servicesHref}?workstream=${encodeURIComponent(workstream.id)}`}
                     >
                       View {workstream.services} external service
                       {workstream.services === 1 ? '' : 's'}

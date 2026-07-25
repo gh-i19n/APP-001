@@ -44,6 +44,13 @@ import {
 } from "../dashboards/shared/design-utils";
 type ServiceFilter = "all" | "risk" | "warn";
 
+/** Status-tab labels, reused in empty-state copy so both stay in step. */
+const filterLabels: Record<ServiceFilter, string> = {
+  all: "All",
+  risk: "Needs attention",
+  warn: "In progress",
+};
+
 /** Selects the progress-bar color that matches a service readiness state. */
 function readinessProgressClass(tone: EventorchTone): string {
   if (tone === "risk") return "accent-risk";
@@ -296,11 +303,6 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     router.replace(`/events/${eventId}/services/${deepLinkedServiceId}`);
   }, [deepLinkedServiceId, eventId, router]);
 
-  const filteredServices = useMemo<readonly EventorchService[]>(() => {
-    if (filter === "all") return data.services;
-    return data.services.filter((s) => s.tone === filter);
-  }, [data.services, filter]);
-
   // Workstream names are labels in Services, never editable lane controls.
   const workstreamNames = useMemo(
     () =>
@@ -312,6 +314,42 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
       ),
     [data.workstreams],
   );
+
+  // Master Plan links here with ?workstream=<id> so the planner lands on the
+  // lane they clicked instead of the whole register. Ignored when the lane is
+  // unknown, so a stale link degrades to the full list rather than an empty one.
+  const requestedWorkstreamId = searchParams.get("workstream");
+  const workstreamFilterId =
+    requestedWorkstreamId && workstreamNames.has(requestedWorkstreamId)
+      ? requestedWorkstreamId
+      : null;
+  const workstreamFilterName = workstreamFilterId
+    ? (workstreamNames.get(workstreamFilterId) ?? null)
+    : null;
+
+  /** Drops the lane scope without losing the planner's place on the page. */
+  const clearWorkstreamFilter = () => {
+    if (!eventId) return;
+    router.replace(`/events/${eventId}/coordination/services`);
+  };
+
+  // Naming the active filters matters: without it, an empty lane and a lane
+  // whose services simply fall outside the status tab look identical.
+  const emptyStateMessage = workstreamFilterName
+    ? filter === "all"
+      ? `No external services in ${workstreamFilterName} yet.`
+      : `No ${filterLabels[filter].toLowerCase()} services in ${workstreamFilterName}.`
+    : "No services match this filter.";
+
+  const filteredServices = useMemo<readonly EventorchService[]>(() => {
+    const byWorkstream = workstreamFilterId
+      ? data.services.filter(
+          (service) => service.workstreamId === workstreamFilterId,
+        )
+      : data.services;
+    if (filter === "all") return byWorkstream;
+    return byWorkstream.filter((s) => s.tone === filter);
+  }, [data.services, filter, workstreamFilterId]);
 
   const visibleWorkstreamCount = useMemo(
     () =>
@@ -341,12 +379,6 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     [data.services],
   );
 
-  const filterLabels: Record<ServiceFilter, string> = {
-    all: "All",
-    risk: "Needs attention",
-    warn: "In progress",
-  };
-
   return (
     <>
       {/* Filter strip */}
@@ -369,16 +401,34 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
       {/* Table */}
       <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
         <div className="mb-4 flex flex-wrap items-center gap-2">
+          {/* Scoped to one lane the workstream tally is noise, and the chip
+              beside this already names the lane. */}
           <span className="text-sm text-ink-4">
             <strong className="font-semibold text-ink">
               {filteredServices.length}
             </strong>{" "}
-            external services across{" "}
-            <strong className="font-semibold text-ink">
-              {visibleWorkstreamCount}
-            </strong>{" "}
-            workstreams
+            external service{filteredServices.length === 1 ? "" : "s"}
+            {workstreamFilterName ? null : (
+              <>
+                {" across "}
+                <strong className="font-semibold text-ink">
+                  {visibleWorkstreamCount}
+                </strong>{" "}
+                workstream{visibleWorkstreamCount === 1 ? "" : "s"}
+              </>
+            )}
           </span>
+          {workstreamFilterName ? (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-full border border-rule-2 bg-paper-2 py-0.5 pl-2.5 pr-1.5 text-xs font-medium text-ink transition-colors hover:border-ink-5"
+              onClick={clearWorkstreamFilter}
+              aria-label={`Clear the ${workstreamFilterName} workstream filter`}
+            >
+              {workstreamFilterName}
+              <Icon name="X" className="size-3 text-ink-4" />
+            </button>
+          ) : null}
           <div className="hidden flex-1 sm:block" />
           {!approved && planId ? (
             <Button
@@ -407,7 +457,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
             ))
           ) : (
             <div className="rounded-lg border border-rule bg-eo-card p-4 text-sm text-ink-4">
-              No services match this filter.
+              {emptyStateMessage}
             </div>
           )}
         </div>
@@ -459,7 +509,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                 <TableRow>
                   <TableCell className="text-ink-4 text-sm" colSpan={7}>
                     <div className="py-4 pl-10">
-                      No services match this filter.
+                      {emptyStateMessage}
                     </div>
                   </TableCell>
                 </TableRow>
