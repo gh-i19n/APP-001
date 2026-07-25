@@ -61,13 +61,57 @@ being accepted. 25 tests in `GeneratePlanConceptApprovalGateTest`, 0 failures;
 `CorporatePlanGenerationStore` are now unreachable, left in place for the
 Phase 0 quarantine pass rather than dropped silently.
 
+### Phase 1 — DONE (commit `ec3807e`)
+
+`V115__cost_categories.sql` plus `CostCategory`, `CostCategoryPort`,
+`CostCategoryRepository`, `CostCategoryDefaults`. Seeded with the existing nine
+codes **deliberately**: cost categories sit above control accounts, so they must
+stay coarser than lanes. Seeding finer categories than there are lanes to spend
+them would recreate the very gap this refactor closes. Because the seeded codes
+match the `EventCapability` constants exactly, historical `capability_type`
+values backfill 1:1 with nothing to guess.
+
+### Phase 2 — DONE except the generation gate (commits `223ed35`, `4dbc428`)
+
+- Every catalog lane declares its chart-of-accounts heading. Added a **Crew &
+  Staffing** lane: mapping the eleven existing lanes showed Team & Delivery had
+  none, which is why the reported budget held staffing money no workstream could
+  spend. It is internal-only by design, like Commercial & Supplier Management.
+- `V116` adds `workstreams.cost_category_id` and turns
+  `budget_lines.workstream_id` (present since V79, never populated) into the real
+  control-account FK. Generation places each lane as it persists it, and only
+  when the lane has none — a planner's placement outranks the catalog default.
+- The backfill refuses to guess: a line whose capability maps to two lanes in the
+  same event is left unplaced for the planner.
+
+**Deliberately NOT done — needs a product decision.** `capabilityMatchesCategory`
+(`CorporatePlanGenerationService`, the ambiguous M:N switch) is still the gate
+deciding whether a service is generated. Replacing it with a lane-level lookup
+changes *which services get generated*: a lane's funding line would fund every
+service in that lane, and because two lanes share the Venue & Production
+heading, one "Venue Rental" line would generate services across both. That is
+broader than today and risks generating services the planner never budgeted for
+— exactly what ADR-017 prevents. Decide the scope semantics before changing it.
+
+### Verification gap worth knowing
+
+The test suite runs on **H2 with `flyway.enabled: false`** and Hibernate
+`create-drop`. It never executes a migration, and the seeded chart of accounts
+does not exist at runtime there. A green `./gradlew check` therefore proves
+nothing about migration SQL. Both migrations were validated by applying V1→V116
+to a throwaway database on the dev Postgres, each file in one transaction the
+way Flyway runs them (V111 uses `CREATE TEMP TABLE ... ON COMMIT DROP`, which
+breaks silently under psql autocommit). That run caught a real defect the suite
+could not: the V116 backfill used `min(uuid)`, which Postgres has no function
+for.
+
 ### Remaining phases (not started)
 
-Phase 0 (ADR-018 + quarantine), Phase 1 (`cost_categories` table + seed),
-Phase 2 (wire control account, delete the ambiguous `capabilityMatchesCategory`
-gate), Phase 3 (`ControlAccountCalculator`, planning packages), Phase 5
-(estimate schema + contingency double-count fix), Phase 6 (frontend), Phase 7
-(money-correctness cleanup).
+Phase 0 (ADR-018 + quarantine the four now-unreachable `delete*ByPlanId` store
+methods), Phase 2d (the gate decision above), Phase 3
+(`ControlAccountCalculator`, planning packages), Phase 5 (estimate schema +
+contingency double-count fix), Phase 6 (frontend), Phase 7 (money-correctness
+cleanup).
 
 ---
 
