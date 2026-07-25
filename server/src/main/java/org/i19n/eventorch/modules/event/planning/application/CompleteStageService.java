@@ -13,10 +13,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Orchestrates stage-completion gating (ADR-014). Concept completion is
- * backend-enforced: the stage's readiness checks must pass AND the client
- * must have approved the event plan. Other stages currently pass through
- * unchanged — extending backend enforcement to them is a later slice.
+ * Orchestrates stage-completion gating (ADR-014). Concept and Coordination
+ * completion are backend-enforced against their canonical readiness engine
+ * (StageReadinessService, itself a thin wrapper over PlanReadinessEvaluator)
+ * so the same blockers shown in the UI gate the actual completion call —
+ * without this, the readiness page is only advisory and a direct API call
+ * could complete a stage with open blockers. Concept additionally requires
+ * client approval, since that decision cannot appear as a readiness check
+ * until after submission. Control/Culmination/Closeout have no canonical
+ * engine yet (StageReadinessService reports evaluated=false for them) and
+ * still pass through unchanged — extending enforcement to them is a later
+ * slice, once each has a real readiness evaluator to delegate to.
  */
 @Service
 @RequiredArgsConstructor
@@ -28,15 +35,7 @@ public class CompleteStageService {
     @Transactional
     public Event completeStage(String idOrSlug, EventStage stage) {
         if (stage == EventStage.CONCEPT) {
-            List<String> unmet = new ArrayList<>();
-
-            StageReadinessResponse readiness = stageReadinessService.evaluate(idOrSlug, stage);
-            readiness.groups().stream()
-                .flatMap(group -> group.checks().stream())
-                .filter(check -> check.severity() == PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER)
-                .filter(check -> !check.complete())
-                .map(PlanningDashboardSnapshotResponse.ReadinessCheck::label)
-                .forEach(unmet::add);
+            List<String> unmet = unmetBlockers(idOrSlug, stage);
 
             Event event = eventService.findEventByIdOrSlug(idOrSlug);
             // isConceptLocked() = the CURRENT concept is client-approved and not
@@ -50,8 +49,26 @@ public class CompleteStageService {
             if (!unmet.isEmpty()) {
                 throw new StageGateBlockedException(unmet);
             }
+        } else if (stage == EventStage.COORDINATION) {
+            List<String> unmet = unmetBlockers(idOrSlug, stage);
+            if (!unmet.isEmpty()) {
+                throw new StageGateBlockedException(unmet);
+            }
         }
 
         return eventService.completeStage(idOrSlug, stage);
+    }
+
+    /** Collects the labels of every unmet BLOCKER-severity readiness check for the stage. */
+    private List<String> unmetBlockers(String idOrSlug, EventStage stage) {
+        List<String> unmet = new ArrayList<>();
+        StageReadinessResponse readiness = stageReadinessService.evaluate(idOrSlug, stage);
+        readiness.groups().stream()
+            .flatMap(group -> group.checks().stream())
+            .filter(check -> check.severity() == PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER)
+            .filter(check -> !check.complete())
+            .map(PlanningDashboardSnapshotResponse.ReadinessCheck::label)
+            .forEach(unmet::add);
+        return unmet;
     }
 }
