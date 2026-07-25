@@ -78,6 +78,8 @@ class GeneratePlanConceptApprovalGateTest {
     @Autowired
     private CorporateEventCatalog corporateEventCatalog;
     @Autowired
+    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.CostCategoryRepository costCategoryRepository;
+    @Autowired
     private org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository riskItemRepository;
     @Autowired
     private TenantContext tenantContext;
@@ -335,6 +337,59 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(regenerated.getCoordinationGeneratedFromConceptLockedAt())
                 .isAfter(firstBaseline);
         assertThat(service.getServiceRequirements(plan.getId())).isNotEmpty();
+    }
+
+    /**
+     * Generation must place every lane under a control account.
+     *
+     * The suite runs on H2 with Flyway disabled, so the chart of accounts that
+     * V115 seeds does not exist here — it has to be seeded by hand, or this would
+     * pass vacuously against an empty table while proving nothing.
+     */
+    @Test
+    void generatedLanesArePlacedUnderTheirControlAccount() {
+        seedSystemCostCategories();
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
+        service.generatePlan(plan.getId());
+
+        Map<UUID, String> codeById = costCategoryRepository.findAll().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory::getId,
+                        org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory::getCode));
+
+        assertThat(service.getWorkstreams(plan.getId()))
+                .isNotEmpty()
+                .allSatisfy(workstream -> assertThat(workstream.getCostCategoryId())
+                        .as("lane '%s' was generated with no control account, so its budget "
+                                + "cannot roll up anywhere", workstream.getName())
+                        .isNotNull());
+
+        assertThat(service.getWorkstreams(plan.getId()))
+                .filteredOn(workstream -> "Venue & Site Operations".equals(workstream.getName()))
+                .singleElement()
+                .satisfies(workstream -> assertThat(codeById.get(workstream.getCostCategoryId()))
+                        .isEqualTo(CostCategoryDefaults.VENUE_AND_PRODUCTION));
+    }
+
+    /** Mirrors the nine system rows V115 seeds, which H2 never receives. */
+    private void seedSystemCostCategories() {
+        for (EventCapability capability : EventCapability.values()) {
+            if (costCategoryRepository.findCostCategoryByCode(null, capability.name()).isPresent()) {
+                continue;
+            }
+            var category = new org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory();
+            category.setId(UUID.randomUUID());
+            category.setOrganizationId(null);
+            category.setCode(capability.name());
+            category.setDisplayName(capability.name());
+            category.setSortOrder(0);
+            category.setActive(true);
+            category.setCreatedAt(Instant.now());
+            category.setUpdatedAt(Instant.now());
+            costCategoryRepository.saveCostCategory(category);
+        }
     }
 
     /**

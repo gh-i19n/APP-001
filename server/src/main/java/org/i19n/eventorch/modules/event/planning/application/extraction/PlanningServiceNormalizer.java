@@ -538,6 +538,7 @@ public class PlanningServiceNormalizer {
                 identity.source().description(),
                 identity.source().ownerRole(),
                 enumName(Priority.class, identity.source().priority(), Priority.MEDIUM),
+                identity.source().costCategoryCode(),
                 List.copyOf(serviceIds),
                 safe(identity.source().responsibilities()),
                 safe(identity.source().tasks())

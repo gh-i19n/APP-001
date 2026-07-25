@@ -52,6 +52,21 @@ public class Workstream extends BaseEntity {
     @Column(name = "capability_type", length = 60)
     private EventCapability capabilityType;
 
+    /**
+     * The chart-of-accounts heading this lane reports under.
+     *
+     * A workstream is the control account in the budget model — the place money is
+     * baselined and where variance becomes somebody's responsibility. Several lanes
+     * may share one heading, but a lane belongs to exactly one, so a cost can never
+     * be attributed two ways.
+     *
+     * Nullable because a planner-created lane may not have been placed yet. That is
+     * a state to surface, not to guess at: filing money under the wrong heading is
+     * worse than showing it as unplaced.
+     */
+    @Column(name = "cost_category_id")
+    private UUID costCategoryId;
+
     /** The planning team member who leads this workstream. */
     @Column(name = "lead_team_member_id")
     private UUID leadTeamMemberId;

@@ -25,6 +25,8 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.planning.application.port.CorporatePlanGenerationStore;
+import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.shared.TenantContext;
@@ -83,6 +85,7 @@ public class CorporatePlanGenerationService {
     private static final String PLANNER_DEPENDENCY_CODE_PREFIX = "DEP-";
 
     private final CorporatePlanGenerationStore generationStore;
+    private final CostCategoryPort costCategoryPort;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
@@ -1257,8 +1260,31 @@ public class CorporatePlanGenerationService {
         }
     }
 
+    /**
+     * Resolves the chart-of-accounts heading a generated lane reports under.
+     *
+     * Looked up once per commit and cached in a map, because every lane in the plan
+     * asks for one and the chart is a small, slow-changing reference set. A code the
+     * chart does not contain resolves to null rather than throwing: an unplaced lane
+     * is a state the planner can see and fix, whereas a failed generation is not.
+     */
+    private UUID resolveCostCategoryId(String costCategoryCode, Map<String, UUID> cache) {
+        if (costCategoryCode == null || costCategoryCode.isBlank()) {
+            return null;
+        }
+        return cache.computeIfAbsent(costCategoryCode, code -> costCategoryPort
+                .findCostCategoryByCode(tenantContext.getOrganizationId(), code)
+                .map(CostCategory::getId)
+                .orElseGet(() -> {
+                    log.warn("Catalog lane references cost category '{}', which the chart of accounts "
+                            + "does not contain; the lane will be generated without a control account.", code);
+                    return null;
+                }));
+    }
+
     private Map<String, Workstream> persistWorkstreams(UUID planId,
             List<PlanningPlanGeneration.WorkstreamDef> defs) {
+        Map<String, UUID> costCategoryIds = new HashMap<>();
         Map<String, Workstream> existingByCode = new LinkedHashMap<>();
         for (Workstream existing : generationStore.findWorkstreamsByPlanId(planId)) {
             if (existing.getWorkstreamCode() != null) {
@@ -1283,6 +1309,12 @@ public class CorporatePlanGenerationService {
             w.setOwnerRole(def.ownerRole());
             w.setPriority(parsePriority(def.priority()));
             w.setArchived(false);
+            // Only fill the control account when the lane has none. A planner who has
+            // deliberately moved a lane to a different heading outranks the catalog
+            // default, exactly as their other edits do on regeneration.
+            if (w.getCostCategoryId() == null) {
+                w.setCostCategoryId(resolveCostCategoryId(def.costCategoryCode(), costCategoryIds));
+            }
             w.setUpdatedAt(Instant.now());
             Workstream saved = generationStore.saveWorkstream(w);
             persistedByCode.put(def.id(), saved);
@@ -1847,6 +1879,7 @@ public class CorporatePlanGenerationService {
                 description,
                 workstream.defaultOwnerRole(),
                 workstream.defaultPriority().name(),
+                workstream.costCategoryCode(),
                 List.of(),
                 workstream.responsibilities().stream()
                         .map(responsibility -> new PlanningPlanGeneration.ResponsibilityDef(
@@ -2394,6 +2427,7 @@ public class CorporatePlanGenerationService {
                             workstream.description(),
                             workstream.ownerRole(),
                             workstream.priority(),
+                            workstream.costCategoryCode(),
                             List.of(),
                             workstream.responsibilities(),
                             workstream.tasks()));
@@ -2418,6 +2452,7 @@ public class CorporatePlanGenerationService {
                     workstream.description(),
                     workstream.ownerRole(),
                     workstream.priority(),
+                    workstream.costCategoryCode(),
                     serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()),
                     workstream.responsibilities(),
                     workstream.tasks()));

@@ -37,12 +37,18 @@ public record PlanningPlanGeneration(
 
     public record Assumption(String assumption, String basis) {}
 
+    /**
+     * A generated delivery lane, carrying the chart-of-accounts heading it reports
+     * under so persistence can resolve its control account without re-deriving the
+     * mapping from the catalog.
+     */
     public record WorkstreamDef(
         String id,
         String name,
         String description,
         String ownerRole,
         String priority,
+        String costCategoryCode,
         List<String> serviceIds,
         List<ResponsibilityDef> responsibilities,
         List<String> tasks
@@ -53,7 +59,11 @@ public record PlanningPlanGeneration(
             tasks = tasks == null ? List.of() : List.copyOf(tasks);
         }
 
-        /** Keeps older generated payload constructors source-compatible. */
+        /**
+         * Keeps older generated payload constructors source-compatible. A lane built
+         * this way has no heading, which persistence treats as "not yet placed"
+         * rather than guessing one.
+         */
         public WorkstreamDef(
             String id,
             String name,
@@ -63,7 +73,7 @@ public record PlanningPlanGeneration(
             List<String> serviceIds,
             List<String> tasks
         ) {
-            this(id, name, description, ownerRole, priority, serviceIds, List.of(), tasks);
+            this(id, name, description, ownerRole, priority, null, serviceIds, List.of(), tasks);
         }
 
         public WorkstreamDef(
@@ -73,7 +83,7 @@ public record PlanningPlanGeneration(
             String priority,
             List<String> tasks
         ) {
-            this(null, name, description, ownerRole, priority, List.of(), List.of(), tasks);
+            this(null, name, description, ownerRole, priority, null, List.of(), List.of(), tasks);
         }
     }
 
