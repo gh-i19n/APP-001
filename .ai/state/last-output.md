@@ -1,3 +1,36 @@
+## 2026-07-25 — Non-destructive plan regeneration (control-account refactor, Phase 4)
+
+Branch `fix/non-destructive-plan-regeneration`, commits `c5cf84c` and `3f6caf0`.
+
+Coordination regeneration destroyed planner work on every new Concept baseline.
+`persistServiceRequirements` hard-deleted all service rows for the plan and
+recreated them with fresh random ids, orphaning proposals, financial records,
+deliverables, approvals and tasks. `persistDependencyEdges` and
+`persistRiskItems` did the same to planner-drawn dependencies and planner-raised
+risks. Services, dependencies and risks now reconcile on their natural keys and
+keep existing primary keys; planner-authored rows are never touched; derived
+rows the refreshed baseline no longer covers are flagged (services) or pruned
+(edges, risks).
+
+This is Phase 4 of the control-account refactor, shipped first because it is
+independent of the model change and fixed active data loss. Full plan:
+`~/.claude/plans/then-we-have-a-sprightly-minsky.md`.
+
+Verification:
+- Green baseline captured before any edit (`./gradlew check` BUILD SUCCESSFUL)
+- Each of the 4 new tests confirmed **failing against the previous
+  implementation** before being accepted, then passing against the fix
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` — 25 tests,
+  0 failures, 0 errors (was 21)
+- `./gradlew check` — BUILD SUCCESSFUL
+
+Not done: frontend untouched this pass, so no `pnpm` verification was required.
+Local-only config edits in the working tree (`.claude/settings.json`,
+`application.yaml` provider switch, `run-eventorch-app/driver.mjs`) and the
+in-flight `linkedServices` work were deliberately left uncommitted.
+
+---
+
 ## 2026-07-25 — Budget-driven workstream generation
 
 Coordination generation now derives from the planner's imported shared

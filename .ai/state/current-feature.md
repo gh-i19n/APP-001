@@ -1,6 +1,77 @@
 # Current Feature Context
 
-## 2026-07-25 — Budget-driven workstream generation
+## 2026-07-25 — Control-account refactor of Budget · Workstream · Service
+
+Branch: `fix/non-destructive-plan-regeneration` (Phase 4 shipped first — see
+below). Full plan: `~/.claude/plans/then-we-have-a-sprightly-minsky.md`.
+
+The planner reported that the Budget page and the Master Plan disagreed: Budget
+grouped by `EventCapability` ("Venue & Production"), Master Plan by catalog
+workstream name ("Venue & Site Operations"), with different service counts under
+each. Investigation found three independent vocabularies over one set of facts
+(`EventCapability` on budget lines, catalog workstream slugs on workstreams,
+free-text `ServiceCategory` on services) and no join between capability and
+workstream at all.
+
+**Decisions taken with the repository owner (supersede ADR-017 in part):**
+
+1. **Control-account model** (ANSI/EIA-748, PMBOK). A budget line belongs to
+   exactly one workstream = control account. Services are work packages drawing
+   allocations from their lane. The undecomposed remainder of a line is a named
+   *planning package*, not an error. This supersedes ADR-017's "one line may
+   fund services across several workstreams" — a cost spanning two control
+   accounts destroys variance attribution.
+2. **Capability becomes a seeded, org-extensible chart-of-accounts table**, not
+   a 9-value Java enum. Nine hardcoded values is not an industry standard, and
+   the current set is provably too coarse: `TEAM_AND_DELIVERY` holds real budget
+   with no workstream lane able to spend it.
+3. **Regeneration merges and preserves all** — see Phase 4 below.
+4. **AI keeps the estimate, gains a strict output schema plus a deterministic
+   classifier backstop.** Plan generation is already fully deterministic
+   (catalog-driven); the estimate is the only AI in the chain.
+
+### Phase 4 — DONE (commits `c5cf84c`, `3f6caf0`)
+
+Shipped first because it fixed active data loss and is independent of the model
+change. `persistServiceRequirements` hard-`DELETE`d every service row for the
+plan and recreated it with a fresh `UUID.randomUUID()` on any new Concept
+baseline. Proposals, financial records, deliverables, approvals and tasks all
+reference a service by id, so one Concept amendment silently destroyed the
+planner's commercial history. Workstreams and responsibilities in the same
+commit already merged; only services rebuilt.
+
+- Services now reconcile on the natural key `(planId, serviceCode)`, keeping the
+  existing primary key so every FK survives. Both stored code forms
+  (`service-venue` from generation, `venue` from the catalog modal) normalise to
+  one slug.
+- On an existing row, generation refreshes only provenance it alone owns — the
+  fields `updateServiceRequirementFields` cannot patch. Planner edits win,
+  because they are more current than a catalog default.
+- Services the new baseline no longer covers are flagged `NEEDS_REVIEW`, never
+  deleted, and only when they carry no accepted proposal or approval.
+- Dependency edges and risks got the same treatment: planner-drawn edges
+  (`DEP-` prefix) and planner-raised risks (null `riskCode`, referenced by an
+  `OpenItemServiceConversion` row) are preserved; derived rows reconcile on code.
+
+Each new test was verified to **fail against the previous implementation** before
+being accepted. 25 tests in `GeneratePlanConceptApprovalGateTest`, 0 failures;
+`./gradlew check` green.
+
+**Known follow-up:** all four `delete*ByPlanId` methods on
+`CorporatePlanGenerationStore` are now unreachable, left in place for the
+Phase 0 quarantine pass rather than dropped silently.
+
+### Remaining phases (not started)
+
+Phase 0 (ADR-018 + quarantine), Phase 1 (`cost_categories` table + seed),
+Phase 2 (wire control account, delete the ambiguous `capabilityMatchesCategory`
+gate), Phase 3 (`ControlAccountCalculator`, planning packages), Phase 5
+(estimate schema + contingency double-count fix), Phase 6 (frontend), Phase 7
+(money-correctness cleanup).
+
+---
+
+## 2026-07-25 — Budget-driven workstream generation (superseded in part by the above)
 
 The user identified a structural disconnect: the Master Plan showed 13
 generated workstreams while the Budget page held 7 imported lines, with no
