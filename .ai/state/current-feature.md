@@ -1,5 +1,84 @@
 # Current Feature Context
 
+## 2026-07-25 — Budget-driven workstream generation
+
+The user identified a structural disconnect: the Master Plan showed 13
+generated workstreams while the Budget page held 7 imported lines, with no
+relationship between them, and no way for a planner to see why any given
+workstream existed.
+
+Investigation confirmed two pipelines that shared only a read of the same
+approved estimate document and then diverged completely:
+
+- `BudgetEstimateBridgeService.seedLinesFromApprovedEstimate` grouped
+  estimate lines into hardcoded `BudgetCategoryDefaults` categories and wrote
+  `BudgetLine` rows. `BudgetLine.workstreamId` was never populated by any
+  code path.
+- `CorporatePlanGenerationService` started from the static
+  `CorporateEventCatalog` and only let estimate-derived signals *reactivate*
+  services already in that catalog. It never read the persisted
+  `budget_lines` table, and `ServiceRequirement.budgetLineId` (the real FK)
+  was only ever written by the manual `BudgetService.linkService` action.
+  Generation wrote `budgetLineIdsJson` with synthetic `estimate-line-N`
+  strings that could never resolve to a real row.
+
+Corrected model, confirmed with the user before implementing:
+
+```text
+UOB scope -> generated estimate (approved in Concept)
+          -> imported shared budget lines (Budget page)
+          -> generated workstreams/services
+```
+
+- A catalog service is generated only when a real, persisted `BudgetLine`
+  matches it by `capabilityType` (via the existing exhaustive
+  `capabilityMatchesCategory`) or by label text overlap.
+- Workstreams with no external services in the catalog (Commercial &
+  Supplier Management, Stakeholder Governance) are exempt — they are
+  internal responsibilities, not purchased capability, so they have no
+  budget line to point at.
+- One budget line may fund services across several workstreams; each
+  service records the first matching line as its `budgetLineId` FK.
+- `proposeCoordinationPlan`/`commitCoordinationPlan` now block outright with
+  a 409 when the Concept is locked but no budget has been imported, instead
+  of silently producing a near-empty Master Plan. This mirrors the existing
+  concept-lock gate.
+- The catalog remains a manual supplementary library: `addCatalogWorkstream`
+  is deliberately exempt from the budget requirement, with a regression test.
+
+Two real defects found while implementing, neither in the original plan:
+
+- `buildCoordinationProposal`/`deterministicPreview` merged against the
+  *unfiltered* catalog (`catalog.resolvedWorkstreams(...)`) after generation,
+  silently reinstating services the budget gate had excluded. Both call
+  sites now use a single `budgetScopedCatalog(plan, normalization)` helper.
+- The shared `tokens(...)` matcher had no stopword filter, so a budget line
+  labelled "Venue and facilities" matched *every* catalog entry whose slug
+  contained "and" (`catering-and-hospitality`, etc.) on the word "and"
+  alone. Harmless while the matcher only added evidence text; it would have
+  defeated the entire gate once matching became load-bearing. Added
+  `MATCH_STOPWORDS`.
+
+Test fixtures were corrected to use the real production chain
+(`seedPlan` -> `lockCurrentConcept` -> `seedApprovedBudgetEstimate` ->
+`budgetEstimateBridgeService.seedLinesFromApprovedEstimate`) rather than
+constructing `BudgetLine` rows by hand, which would not have proven the fix
+respects the real import step. Seeded events now share the tenant's
+organization id, because `BudgetService` is tenant-scoped and refuses to
+load an event from another org.
+
+Verification passed:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` (21 tests)
+- `./gradlew check` (full backend suite)
+- `pnpm exec turbo typecheck lint --filter eventorch` (cached; no frontend
+  files changed — the new 409 already surfaces through the shared
+  `getApiErrorMessage` path in Master Plan)
+- `git diff --check`
+
+Deliberately not done: no UI indicator yet showing which budget line funds a
+service. That was Task 5 of the plan and is left open because the visual
+treatment is a design decision for the repository owner.
+
 ## 2026-07-25 — Coordination completion readiness gate enforced server-side
 
 After PR #13 (Coordination workstream/service generation) merged to `main`,

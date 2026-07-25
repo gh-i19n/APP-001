@@ -1,3 +1,33 @@
+## 2026-07-25 — Budget-driven workstream generation
+
+Coordination generation now derives from the planner's imported shared
+budget rather than from the static catalog filtered by brief evidence. A
+catalog service is generated only when a real `BudgetLine` funds it;
+internal responsibility lanes stay exempt; generation blocks with a 409
+until the approved estimate has been imported; and each generated service
+records its funding line as a real `ServiceRequirement.budgetLineId` FK
+instead of an unresolvable `estimate-line-N` placeholder.
+
+Fixed two defects found during implementation: the post-generation catalog
+merge reinstated budget-excluded services (both call sites now share
+`budgetScopedCatalog`), and the token matcher matched unrelated services on
+stopwords such as "and" (added `MATCH_STOPWORDS`).
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` (21 tests)
+- `./gradlew check`
+- `pnpm exec turbo typecheck lint --filter eventorch`
+- `git diff --check`
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Not done: no UI indicator showing which budget line funds a service (design
+decision left to the repository owner).
+
 ## 2026-07-25 — Coordination completion readiness gate enforced server-side
 
 Closed a real gap from the coordination-stage-plan slice-6 audit:
