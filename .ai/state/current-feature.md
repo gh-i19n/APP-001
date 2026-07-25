@@ -1,5 +1,57 @@
 # Current Feature Context
 
+## 2026-07-25 — Service-write integrity hardening verified
+
+Resumed on `feature/coordination-workstream-generation` with a substantial
+uncommitted working-tree diff already present from the prior session: every
+service-mutation path in `CorporatePlanGenerationService` (`addCatalogService`,
+`createServiceRequirement`, `duplicateServiceRequirement`,
+`deleteServiceRequirement`, `updateServiceRequirement`, timing update) now
+resolves the workstream through a new `requireActiveWorkstream(planId, code)`
+helper instead of trusting a raw request string, and rejects mutation on
+`PLANNING_APPROVED` plans via a new `requireEditablePlan(planId)` helper.
+`CorporateEventPlanController` gained the missing `@PreAuthorize` on the two
+service PATCH endpoints. `CreateServiceRequirementRequest.workstreamId` and the
+frontend `AddServiceForm`/service wrapper are now required instead of
+nullable, matching the backend. Test fixtures were updated to seed
+`TenantContext` by hand (request-scoped, previously relied on a real HTTP
+request) and to match a corporate catalog version bump (`v1` -> `v2`) plus a
+workstream rename ("Travel, Accommodation & Transport" ->
+"Transport, Travel & Accommodation").
+
+Found and fixed two defects blocking verification of that diff:
+- `server/build.gradle.kts` had a stray
+  `implementation(platform("org.springframework.modulith:spring-modulith-bom:1.4.1"))`
+  appended directly onto the end of a comment line, outside the
+  `dependencies {}` block — invalid placement, and redundant/conflicting with
+  the existing `dependencyManagement.imports.mavenBom(...:${springModulithVersion})`
+  (2.0.6) already declared lower in the file. Removed the stray line; the
+  managed BOM import is unaffected.
+- Confirmed `application.yaml`'s `hibernate.properties."[default_schema]"`
+  bracket-quoting (changed from a bare `default_schema` key) is a legitimate
+  fix for Spring relaxed-binding key parsing, not corruption.
+
+Verification passed after the gradle fix:
+- Backend focused: `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest' --tests '*ApprovePlanGateTest'`
+- Backend full: `./gradlew check`
+- Frontend: `pnpm exec turbo typecheck --filter eventorch`,
+  `pnpm exec turbo lint --filter eventorch`,
+  `pnpm exec turbo test --filter eventorch` (79/79),
+  `pnpm exec turbo build --filter eventorch`
+- `git diff --check` passed.
+
+Still open before this diff is commit-ready:
+- `docs/product/the-plan/honest-assesment` (no extension) is deleted and
+  `docs/product/the-plan/honest-assesment.md` is untracked — should be staged
+  as a rename (`git add` both paths), not left as an orphaned delete+add.
+- The diff mixes the security/integrity fix with a large amount of
+  reformatting/reflow noise (line-wrap changes with no semantic difference)
+  in `CorporatePlanGenerationService.java`. Worth deciding whether to keep the
+  reflow or ask for a clean formatting-only pass before splitting into
+  reviewable commits per the CLAUDE.md workflow rule (one logical change per
+  commit).
+- Nothing in this diff has been committed yet.
+
 ## 2026-07-23 — Coordination ownership workflow completed
 
 The active implementation now enforces one shared Coordination hierarchy with
@@ -40,6 +92,12 @@ Frontend:
 - Services is a flat external-service register, not a second workstream board:
   workstream is a read-only column/label, and the duplicate per-workstream add
   actions and expandable lane headers are removed.
+- Catalog activation, custom creation, duplication, and reassignment now
+  validate an exact active Master Plan workstream on the backend. Service
+  mutation endpoints also enforce plan edit permission and reject approved
+  plans.
+- The custom-service form requires a workstream and no longer sends nullable
+  lane identifiers.
 - Long service scope wraps on desktop and mobile without horizontal scrolling
   or text truncation.
 - My Work remains an assignee projection; unassigned responsibilities stay in

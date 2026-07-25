@@ -1,3 +1,32 @@
+## 2026-07-25 — Service-write integrity hardening verified
+
+Verified an existing uncommitted diff hardening `CorporatePlanGenerationService`
+service-mutation paths to resolve workstreams via `requireActiveWorkstream`
+and block edits on approved plans via `requireEditablePlan`. Fixed a stray
+duplicate/misplaced `spring-modulith-bom` platform() call corrupting
+`server/build.gradle.kts` (appended onto a comment line, outside
+`dependencies{}`, redundant with the existing `dependencyManagement.imports`
+BOM). Confirmed the `application.yaml` `hibernate.properties` bracket-quoting
+change is a legitimate relaxed-binding fix, not corruption.
+
+Verification passed:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest' --tests '*ApprovePlanGateTest'`
+- `./gradlew check`
+- `pnpm exec turbo typecheck --filter eventorch`
+- `pnpm exec turbo lint --filter eventorch`
+- `pnpm exec turbo test --filter eventorch` (79/79)
+- `pnpm exec turbo build --filter eventorch`
+- `git diff --check`
+
+Not done: nothing committed; `docs/product/the-plan/honest-assesment` rename
+not staged; reformatting noise in the diff not separated from the
+security/integrity fix.
+
+Changed files this session:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/build.gradle.kts` (fix)
+
 ## 2026-07-23 — Coordination ownership workflow completed
 
 Completed the frontend and backend refactor around the accepted hierarchy:
@@ -17,6 +46,11 @@ rather than a second expandable workstream board. The duplicate per-workstream
 add actions are gone, and the Concept-to-Coordination generation control has
 moved to Master Plan. Long scope text wraps without horizontal scrolling or
 mobile truncation.
+
+Closed the corresponding backend bypass: catalog and custom service writes,
+duplication, and reassignment now resolve an exact active workstream from the
+same editable plan. Service timing and field mutation endpoints enforce
+service-level edit permission, and custom-service input requires a workstream.
 
 Updated ADR-016 and the Coordination product plan with the screen ownership
 contract. Per user instruction, no tests, typechecks, builds, or browser

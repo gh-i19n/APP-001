@@ -50,10 +50,23 @@
       "Bash(docker network *)",
       "Bash(docker volume *)",
       "Bash(docker run *)",
-      "Bash(docker rm *)"
+      "Bash(docker rm *)",
+      "Bash(xargs -I{} basename {} .java)",
+      "Bash(xargs -I{} sh -c 'echo \"--- {} ---\"; cat {}')",
+      "Bash(awk -F: '$2>0')",
+      "Bash(xargs -I{} sh -c 'echo \"--- {} ---\"; grep -iE \"swr|react-query|tanstack|axios|fetch\" {}')",
+      "Bash(xargs -I{} sh -c 'echo \"--- {} ---\"; grep -n \"SecurityContextHolder\\\\|HttpSession\\\\|session\" {}')",
+      "Bash(fc-list)",
+      "Read(//usr/share/fonts/truetype/ibm-plex/**)",
+      "Bash(grep -E \"^IBMPlexSerif-\\(Regular|SemiBold\\)\\\\.ttf$|^IBMPlexSans-\\(Regular|Medium|SemiBold\\)\\\\.ttf$|^IBMPlexMono-\\(Regular|Medium\\)\\\\.ttf$\")",
+      "Bash(python3)",
+      "Bash(./gradlew compileTestJava --console=plain)"
     ],
     "additionalDirectories": [
       "/tmp"
     ]
+  },
+  "enabledPlugins": {
+    "railway@claude-plugins-official": true
   }
 }
