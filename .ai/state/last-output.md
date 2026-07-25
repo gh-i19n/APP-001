@@ -1,3 +1,476 @@
+## 2026-07-25 — Service-write integrity hardening verified
+
+Verified an existing uncommitted diff hardening `CorporatePlanGenerationService`
+service-mutation paths to resolve workstreams via `requireActiveWorkstream`
+and block edits on approved plans via `requireEditablePlan`. Fixed a stray
+duplicate/misplaced `spring-modulith-bom` platform() call corrupting
+`server/build.gradle.kts` (appended onto a comment line, outside
+`dependencies{}`, redundant with the existing `dependencyManagement.imports`
+BOM). Confirmed the `application.yaml` `hibernate.properties` bracket-quoting
+change is a legitimate relaxed-binding fix, not corruption.
+
+Verification passed:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest' --tests '*ApprovePlanGateTest'`
+- `./gradlew check`
+- `pnpm exec turbo typecheck --filter eventorch`
+- `pnpm exec turbo lint --filter eventorch`
+- `pnpm exec turbo test --filter eventorch` (79/79)
+- `pnpm exec turbo build --filter eventorch`
+- `git diff --check`
+
+Not done: nothing committed; `docs/product/the-plan/honest-assesment` rename
+not staged; reformatting noise in the diff not separated from the
+security/integrity fix.
+
+Changed files this session:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/build.gradle.kts` (fix)
+
+## 2026-07-23 — Coordination ownership workflow completed
+
+Completed the frontend and backend refactor around the accepted hierarchy:
+Master Plan owns workstreams and internal responsibilities; Services is a
+strict external-provider projection; My Work contains only assigned work.
+
+Master Plan now supports manual and corporate-catalog workstreams plus internal
+responsibility creation, editing, assignment, progress, and removal. Catalog
+workstreams seed their responsibility template idempotently but do not activate
+external services. Regeneration preserves stable responsibility assignment and
+progress as well as planner-added responsibilities.
+
+Services no longer creates or edits workstreams. Adding an external service
+selects an existing Master Plan lane before opening the catalog/custom-service
+flow. It is now a flat service register with read-only workstream context,
+rather than a second expandable workstream board. The duplicate per-workstream
+add actions are gone, and the Concept-to-Coordination generation control has
+moved to Master Plan. Long scope text wraps without horizontal scrolling or
+mobile truncation.
+
+Closed the corresponding backend bypass: catalog and custom service writes,
+duplication, and reassignment now resolve an exact active workstream from the
+same editable plan. Service timing and field mutation endpoints enforce
+service-level edit permission, and custom-service input requires a workstream.
+
+Updated ADR-016 and the Coordination product plan with the screen ownership
+contract. Per user instruction, no tests, typechecks, builds, or browser
+verification ran in this pass. Source boundary scans and `git diff --check`
+passed.
+
+## 2026-07-23 — Coordination workstream architecture realigned
+
+Implemented the corrected Coordination hierarchy across backend and frontend:
+
+```text
+Workstream
+  ├── internal responsibilities (unassigned until deliberately assigned)
+  ├── external service requirements
+  └── milestones and dependencies
+```
+
+The corporate catalog now defines neutral accountable delivery lanes and a
+separate responsibility catalog. Generation persists those responsibilities as
+`RESPONSIBILITY` work items linked to their workstream, with source
+classification and suggested roles, while external services continue through
+`ServiceRequirement`. Workstream descriptions include concise approved
+UOB/Concept evidence, and the catalog version is bumped so existing plans can
+regenerate into the corrected model.
+
+Master Plan now defaults to a Workstreams tab that shows internal
+responsibilities, assignment state, suggested owner role, source, and a
+separate external-service count. It also supports neutral manual workstream
+creation. Services remains the external-provider projection and locally hides
+internal-only lanes.
+
+Updated ADR-016, the Coordination stage plan, and the canonical lifecycle
+document to state that Master Plan owns the event-level model while My Work is
+only the assigned-person projection.
+
+Per explicit user instruction, no tests, typechecks, builds, or browser checks
+were run. Source review and `git diff --check` completed.
+
+## 2026-07-23 — External service boundary completed
+
+Service Coordination is now external-provider-only. The corporate catalog
+contains provider capabilities rather than internal duties, empty internal-only
+workstream templates are not exposed, and generation no longer depends on a
+late finance/governance filter. Internal responsibilities remain in My Work or
+their owning capability.
+
+The Services frontend now uses provider-focused copy and service-workstream
+actions. A compatibility filter hides finance, governance, approvals, and other
+internal duties from previously generated snapshots until those plans are
+regenerated.
+
+Verification passed:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'`
+- `./gradlew check`
+- `pnpm exec turbo typecheck --filter eventorch`
+- `pnpm exec turbo lint --filter eventorch`
+- `pnpm exec turbo test --filter eventorch` (79 tests)
+- `pnpm exec turbo build --filter eventorch`
+- `git diff --check`
+
+## 2026-07-23 — Catalog picker active-state normalization
+
+Fixed why already-added catalog workstreams were still shown in the picker.
+Generated workstreams use `workstream-...` codes, while the catalog uses raw
+slugs. The backend now normalizes both forms before computing catalog active
+state and active service counts.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+
+## 2026-07-23 — Catalog workstream picker UX cleanup
+
+Cleaned up the catalog workstream picker after user feedback. Already-added
+catalog workstreams are no longer shown as addable choices in the modal. The
+Services toolbar now uses one ellipsis actions dropdown with `Add from catalog`
+and `New workstream`, instead of two adjacent CTA buttons.
+
+Verification:
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome DevTools
+browser connector is available in this session.
+
+## 2026-07-23 — Catalog workstream addition restored
+
+Added the second missing workstream flow: planners can now add workstreams from
+the corporate event catalog, separately from creating a freeform workstream.
+
+Backend:
+- `GET /api/v1/planning/plans/{planId}/catalog/workstreams`
+- `POST /api/v1/planning/plans/{planId}/catalog/workstreams/{workstreamSlug}/add`
+
+Frontend:
+- Services toolbar now has `Add from catalog` and `New workstream`.
+- The catalog picker shows corporate catalog templates, active status, owner,
+  priority, and service counts.
+- Selecting a catalog template adds/reactivates the workstream lane, then the
+  existing service catalog modal can be used to add specific services.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+- `pnpm exec turbo test --filter eventorch` passed from `client/`.
+- `pnpm exec turbo build --filter eventorch` passed from `client/` after
+  rerunning with network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome DevTools
+browser connector is available in this session.
+
+## 2026-07-23 — Manual Coordination workstream creation restored
+
+Restored the planner ability to create new Coordination workstreams manually.
+The backend now has a create-workstream use case with unique generated
+workstream codes and an API endpoint at
+`POST /api/v1/planning/plans/{planId}/workstreams`. The new endpoint returns a
+DTO (`WorkstreamResponse`) rather than the JPA entity.
+
+The Services page now includes a `New workstream` action and dialog. Empty
+operational workstreams are visible on the `All` tab so the planner can add the
+first service immediately. Internal responsibility lanes remain filtered out of
+the Services workspace.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `pnpm exec turbo typecheck --filter eventorch` passed from `client/`.
+- `pnpm exec turbo lint --filter eventorch` passed from `client/`.
+- `pnpm exec turbo test --filter eventorch` passed from `client/`.
+- `pnpm exec turbo build --filter eventorch` passed from `client/` after
+  rerunning with network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome DevTools
+browser connector is available in this session.
+
+## 2026-07-23 — UOB evidence enrichment for Coordination generation
+
+Committed the handoff correction:
+`92aa312 fix(planning): restore one-click coordination handoff`.
+
+Then added the first UOB-evidence enrichment slice for generated Coordination
+services. Generated service descriptions and metadata now use approved Concept/
+UOB facts instead of generic catalog placeholder copy where possible.
+
+Extended the same slice so approved budget estimate lines become dynamic
+Coordination scope evidence. The generator reads whatever line labels the
+budget engine produced, matches them by capability/text to catalog services,
+stores matched estimate ids on services, and carries budget evidence into
+scope/source/requirements. Catalog slugs now own generated service identity so
+catalog merge does not discard UOB/budget-enriched services such as Event
+Technology. Added a final reconciliation pass before persistence to dedupe
+services, workstreams, risks, and dependency edges, including the duplicate
+`Registration -> Event Technology` edge seen in the browser log.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `git diff --check` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`
+
+## 2026-07-23 — Empty generated workstream and Services table layout
+
+Fixed the empty `Travel, Accommodation & Transport` group by dropping generated
+workstream shells that have no service rows during final backend reconciliation.
+The frontend also suppresses empty workstream groups from the current snapshot.
+
+Corrected that behavior for approved budget scope: if the budget estimate says
+travel/hospitality exists, the generator now re-adds the matching conditional
+catalog services instead of dropping the workstream. A dynamic
+`HOSPITALITY_AND_TRAVEL` estimate line now activates `Accommodation` and
+`Transport & Logistics` with budget-line evidence attached.
+
+Improved the desktop Services table so long generated scope/descriptions wrap
+inside the Service column rather than widening the whole table. The service
+text remains visible; it is not truncated.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/`.
+- `./node_modules/.bin/turbo test --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo build --filter eventorch` passed from `client/`
+  after rerunning with network access for Google Fonts.
+- `git diff --check` passed.
+
+Browser/Chrome visual verification was not completed because no Chrome
+DevTools browser connector is available in this session.
+
+## 2026-07-23 — Service vs responsibility taxonomy cleanup
+
+Cleaned the Coordination service catalog so internal finance/governance
+responsibilities no longer appear as Services-page workstreams or service rows.
+Removed shared baseline service entries for stakeholder register, budget
+tracking, procurement/PO management, invoice/payment management, and
+post-event financial reconciliation. Added backend generation filtering so
+finance entries never persist as service requirements, and governance entries
+only persist when explicitly operational/event-facing.
+
+Frontend projection now filters stale finance/governance responsibility rows
+from the shared Services dataset, including older generated `service-` prefixed
+codes. Existing snapshots therefore stop showing Budget/Stakeholder admin rows
+in Coordination Services before regeneration.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./gradlew check` passed from `server/`.
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/`.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo test --filter eventorch` passed from `client/`.
+- `./node_modules/.bin/turbo build --filter eventorch` passed from `client/`
+  with network access for Google Fonts.
+- `git diff --check` passed.
+
+## 2026-07-23 — Coordination handoff UX correction and amendment regeneration fix
+
+Corrected the proposal-status frontend wiring after user feedback. The Services
+screen no longer exposes proposal and commit as required separate clicks. Its
+primary action calls the one-click generate/update flow again; proposal status
+only controls the label/disabled state.
+
+Also fixed the amended-Concept duplicate conflict by flushing generated-row
+deletes before reinserting regenerated Coordination rows. Added a focused
+backend regression for the exact newly approved Concept baseline replacement
+case.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/` with Node path exported.
+- `./node_modules/.bin/turbo test --filter eventorch -- planning-initialization-control`
+  passed.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/planning-initialization-control.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/__tests__/planning-initialization-control.test.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/infrastructure/repository/CorporatePlanGenerationStoreAdapter.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Known next gap:
+- Generated workstream/service content still reads too generic. The generator
+  uses UOB normalization mainly for catalog inclusion/filtering; it needs a
+  dedicated UOB-evidence enrichment slice so service descriptions, scope,
+  assumptions, and review questions reflect the approved Concept.
+
+## 2026-07-23 — Coordination proposal status UI wiring
+
+Committed the backend proposal status contract:
+`c6757c2 feature(planning): expose coordination proposal status`.
+
+Then wired the Coordination Services header to the proposal state:
+
+- `NONE` / `STALE` -> generate or regenerate proposal.
+- `READY` -> commit proposal to Coordination records.
+- `COMMITTED` -> disable the action.
+- `NOT_READY` -> keep the Concept approval dependency visible.
+
+Verification:
+- `./node_modules/.bin/turbo typecheck --filter eventorch` passed from
+  `client/` with Node path exported.
+- `./node_modules/.bin/turbo test --filter eventorch -- planning-initialization-control`
+  passed.
+- `./node_modules/.bin/turbo lint --filter eventorch` passed.
+- Browser/Chrome verification not completed: no Chrome DevTools browser
+  connector is available in this session.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `client/apps/eventorch-app/src/lib/react-query/query-keys.ts`
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/planning-initialization-control.tsx`
+- `client/apps/eventorch-app/src/modules/events/_views/dashboards/__tests__/planning-initialization-control.test.tsx`
+- `client/apps/eventorch-app/src/modules/events/hooks/use-corporate-plan.ts`
+- `client/apps/eventorch-app/src/modules/events/services/corporate-event-plan.service.ts`
+- `client/apps/eventorch-app/src/modules/events/types/corporate-planning.ts`
+
+## 2026-07-23 — Coordination proposal status contract
+
+Added the backend status contract for Coordination proposal review. The UI can
+now call
+`GET /api/v1/planning/plans/{planId}/coordination/proposal/status` and receive
+an explicit state (`NOT_READY`, `NONE`, `READY`, `COMMITTED`, or `STALE`) plus
+proposal/current-baseline flags and timestamps.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CoordinationProposalStatus.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/dto/CoordinationProposalStatusResponse.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+## 2026-07-23 — Coordination proposal review read endpoint
+
+Added the next backend review affordance: a read-only current proposal endpoint.
+The frontend can now load a saved Coordination generation proposal without
+regenerating it or committing workstream/service records.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+## 2026-07-23 — Coordination proposal/review/commit split
+
+Implemented the next Coordination backend slice. Generation is now split into a
+non-destructive proposal step and a commit step:
+
+- `proposeCoordinationPlan(planId)` builds and stores a normalized proposal
+  tied to the current locked Concept baseline.
+- `commitCoordinationPlan(planId)` materializes the saved proposal into
+  workstreams, services, objectives, dependencies, and risks.
+- The old `generatePlan(planId)` flow still works by proposing and committing
+  in one call.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed from
+  `server/`.
+- `git diff --check` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/domain/planning/CorporateEventPlan.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/interfaces/CorporateEventPlanController.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Created files:
+- `server/src/main/resources/db/migration/V113__coordination_generation_proposal.sql`
+
+## 2026-07-23 — Coordination generation repository-boundary repair
+
+Fixed the flagged architecture debt in `CorporatePlanGenerationService`. The
+service no longer imports `planning.infrastructure.repository`; it depends on a
+new application port, `CorporatePlanGenerationStore`, and the new
+`CorporatePlanGenerationStoreAdapter` performs the actual Spring Data repository
+delegation from infrastructure.
+
+Verification:
+- `./gradlew compileJava` passed from `server/`.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+
+Created files:
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/port/CorporatePlanGenerationStore.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/infrastructure/repository/CorporatePlanGenerationStoreAdapter.java`
+
+## Coordination Slice 1 — Baseline-Bound Generation
+
+Implemented the first backend slice for Coordination: generated workstreams and
+services now remember the locked Concept baseline that produced them. Repeated
+generation against the same Concept lock/catalog version returns a deterministic
+preview without deleting persisted workstreams/services, so planner edits are
+not lost after refresh or repeated action.
+
+Verification:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` passed.
+- `./gradlew compileTestJava` passed.
+- `git diff --check` passed.
+
+Changed files:
+- `.ai/state/current-feature.md`
+- `.ai/state/last-output.md`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/CorporatePlanGenerationService.java`
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/domain/planning/CorporateEventPlan.java`
+- `server/src/test/java/org/i19n/eventorch/modules/event/planning/application/GeneratePlanConceptApprovalGateTest.java`
+
+Created files:
+- `server/src/main/resources/db/migration/V112__coordination_generation_baseline.sql`
+
+Noted debt:
+- `CorporatePlanGenerationService` still directly imports infrastructure
+  repositories inside an application service. That is pre-existing, but it
+  should be addressed when the Coordination generator is split into the fuller
+  handover/proposal/commit workflow.
+
 ## 2026-07-22 — Concept closure sprint completed
 
 Concept is now safe to treat as a governed baseline for the implemented scope:

@@ -10,11 +10,13 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Pl
 import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationProposalStatusResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.DismissContradictionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
@@ -22,6 +24,8 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceReq
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.shared.ApiResponse;
@@ -162,6 +166,42 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.generatePlan(planId)));
     }
 
+    /** Returns the planner-facing state of the Coordination generation proposal. */
+    @Operation(summary = "Get the current Coordination proposal status")
+    @GetMapping("/{planId}/coordination/proposal/status")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
+    public ResponseEntity<ApiResponse<CoordinationProposalStatusResponse>> getCoordinationProposalStatus(
+            @PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationProposalStatusResponse.from(
+                planGenerationService.coordinationProposalStatus(planId))));
+    }
+
+    /** Loads the saved Coordination proposal for review without regenerating it. */
+    @Operation(summary = "Get the current saved Coordination generation proposal")
+    @GetMapping("/{planId}/coordination/proposal")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> getCoordinationProposal(@PathVariable UUID planId) {
+        return planGenerationService.currentCoordinationProposal(planId)
+                .map(proposal -> ResponseEntity.ok(ApiResponse.success(proposal)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /** Saves a generated Coordination proposal so planners can review it before commit. */
+    @Operation(summary = "Preview and save the Coordination generation proposal")
+    @PostMapping("/{planId}/coordination/proposal")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> proposeCoordinationPlan(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.proposeCoordinationPlan(planId)));
+    }
+
+    /** Commits the reviewed Coordination proposal into real workstream and service rows. */
+    @Operation(summary = "Commit the reviewed Coordination generation proposal")
+    @PostMapping("/{planId}/coordination/commit")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<PlanningPlanGeneration>> commitCoordinationPlan(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.commitCoordinationPlan(planId)));
+    }
+
     @Operation(summary = "Get Planning Phase dashboard snapshot")
     @GetMapping("/{planId}/dashboard-snapshot")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(
@@ -193,6 +233,23 @@ public class CorporateEventPlanController {
                 .ok(ApiResponse.success(planGenerationService.getAvailableWorkstreamServices(planId, workstreamSlug)));
     }
 
+    /** Lists corporate catalog workstreams that can be added to this plan. */
+    @Operation(summary = "Get available catalog workstreams")
+    @GetMapping("/{planId}/catalog/workstreams")
+    public ResponseEntity<ApiResponse<WorkstreamCatalogListResponse>> getAvailableWorkstreams(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.getAvailableWorkstreams(planId)));
+    }
+
+    /** Adds a catalog workstream template as an editable Coordination lane. */
+    @Operation(summary = "Add a catalog workstream")
+    @PostMapping("/{planId}/catalog/workstreams/{workstreamSlug}/add")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<WorkstreamResponse>> addCatalogWorkstream(
+            @PathVariable UUID planId, @PathVariable String workstreamSlug) {
+        return ResponseEntity.ok(ApiResponse.success(
+                WorkstreamResponse.from(planGenerationService.addCatalogWorkstream(planId, workstreamSlug))));
+    }
+
     @Operation(summary = "Add a catalog service to a workstream")
     @PostMapping("/{planId}/catalog/workstream/{workstreamSlug}/add/{serviceSlug}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
@@ -215,6 +272,26 @@ public class CorporateEventPlanController {
     @GetMapping("/{planId}/workstreams")
     public ResponseEntity<ApiResponse<List<Workstream>>> getWorkstreams(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.getWorkstreams(planId)));
+    }
+
+    /** Creates a planner-owned workstream for service lanes the generator missed. */
+    @Operation(summary = "Create a workstream")
+    @PostMapping("/{planId}/workstreams")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<WorkstreamResponse>> createWorkstream(
+            @PathVariable UUID planId, @RequestBody CreateWorkstreamRequest request) {
+        Workstream workstream = planGenerationService.createWorkstream(
+                planId, request.name(), request.description(), request.ownerRole(),
+                request.priority(), request.leadTeamMemberId());
+        return ResponseEntity.ok(ApiResponse.success(WorkstreamResponse.from(workstream)));
+    }
+
+    public record CreateWorkstreamRequest(
+            String name,
+            String description,
+            String ownerRole,
+            Priority priority,
+            UUID leadTeamMemberId) {
     }
 
     @Operation(summary = "Update a workstream's name, description, ownerRole, or lead")
@@ -248,6 +325,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Update timing for a service requirement")
     @PatchMapping("/services/{serviceRequirementId}/timing")
+    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceRequirementId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirementTiming(
             @PathVariable UUID serviceRequirementId,
             @Valid @RequestBody UpdateServiceRequirementTimingRequest request) {
@@ -257,6 +335,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Update service requirement fields")
     @PatchMapping("/services/{serviceRequirementId}")
+    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceRequirementId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirement(
             @PathVariable UUID serviceRequirementId, @RequestBody Map<String, Object> fields) {
         return ResponseEntity.ok(ApiResponse

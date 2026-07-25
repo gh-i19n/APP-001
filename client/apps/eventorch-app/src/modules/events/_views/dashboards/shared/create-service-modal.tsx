@@ -14,6 +14,7 @@ interface CreateServiceModalProperties {
   readonly workstreams: readonly WorkstreamOption[];
 }
 
+/** Creates a custom external service beneath an existing Master Plan lane. */
 export function CreateServiceModal({
   open,
   onOpenChange,

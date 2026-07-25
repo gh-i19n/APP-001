@@ -1,0 +1,100 @@
+# Runs the FULL stack — Postgres, backend, frontend — each in its own
+# container, wired together on one Docker network. This exists to verify
+# the images built from server/Dockerfile and
+# client/apps/eventorch-app/Dockerfile actually work together end-to-end,
+# the same shape a real deployment would run.
+#
+# This is NOT meant to replace day-to-day development. `./gradlew bootRun`
+# and `pnpm dev` are still faster for iterating (hot reload, debugger
+# attachment) — see docs/engineering/development/contribution-guide.md.
+# Reach for `docker compose up` when you want to confirm the containerized,
+# production-shaped build still boots correctly, e.g. before pushing, or
+# when working on the Dockerfiles themselves.
+#
+# Usage:
+#   docker compose up --build     # build images fresh and start everything
+#   docker compose up -d postgres # just the database, like before this file
+#                                  # grew backend/frontend services — this
+#                                  # still works exactly as it always did
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: eventorch
+      POSTGRES_USER: eventorch
+      POSTGRES_PASSWORD: eventorch_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventorch"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      # Inside the Docker network, containers reach each other by SERVICE
+      # NAME, not localhost — "postgres" here resolves to the postgres
+      # container via Docker's built-in DNS. This is different from how
+      # the backend connects to Postgres when run locally via `bootRun`
+      # (application.yaml defaults to localhost:5433, the port compose
+      # publishes to the host) — inside the network it's the container's
+      # own port 5432, not the host-published 5433.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eventorch
+      SPRING_DATASOURCE_USERNAME: eventorch
+      SPRING_DATASOURCE_PASSWORD: eventorch_dev
+      JWT_SECRET: local-dev-secret-key-must-be-32-chars-long
+      CORS_ALLOWED_ORIGINS: http://localhost:3003
+    depends_on:
+      postgres:
+        # Wait for Postgres to report healthy (see its healthcheck above),
+        # not just "container started" — Postgres accepting TCP connections
+        # lags a moment behind the process starting, and Spring Boot would
+        # otherwise sometimes race it and fail to connect on first boot.
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: apps/eventorch-app/Dockerfile
+      # Build args are only usable at IMAGE BUILD time (see the ARG/ENV
+      # pairing in the frontend Dockerfile) because Next.js inlines
+      # NEXT_PUBLIC_* values into the compiled bundle then — they can't be
+      # swapped later by an `environment:` block the way the backend's
+      # Spring config can, since by container-start time the JS is already
+      # compiled. These point at localhost because the BROWSER is what
+      # actually calls this URL, and the browser runs on the host machine,
+      # outside this Docker network entirely — "http://backend:8080" would
+      # only resolve for other containers, never for your browser tab.
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8080
+        NEXT_PUBLIC_WS_URL: ws://localhost:8080/ws
+        NEXT_PUBLIC_PORTAL_URL: http://localhost:3004
+        NEXT_PUBLIC_VENDOR_URL: http://localhost:3005
+        # Only needed so `next build`'s page-data collection step doesn't
+        # throw while evaluating the BFF route handlers (see the comment
+        # in the frontend Dockerfile) — the value that actually matters at
+        # runtime is set below, in this service's `environment:` block.
+        BACKEND_API_URL: http://backend:8080
+    ports:
+      - "3003:3000"
+    environment:
+      # Server-side code (Next.js Route Handlers, the BFF layer) runs
+      # INSIDE this container, so — unlike the NEXT_PUBLIC_* build args
+      # above — it correctly uses the Docker service name to reach the
+      # backend container directly, never leaving the Docker network.
+      BACKEND_API_URL: http://backend:8080
+      SESSION_SECRET: local-dev-secret-key-must-be-32-chars-long
+    depends_on:
+      - backend
+
+volumes:
+  postgres-data:

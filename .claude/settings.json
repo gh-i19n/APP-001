@@ -42,10 +42,31 @@
       "Bash(grep -vc \"^#\\\\|^$\" .github/workflows/ci.yml)",
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
-      "Bash(grep -v '^$')"
+      "Bash(grep -v '^$')",
+      "Bash(npx turbo *)",
+      "Bash(NEXT_PUBLIC_API_URL=http://localhost:8080 NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws NEXT_PUBLIC_PORTAL_URL=http://localhost:3004 NEXT_PUBLIC_VENDOR_URL=http://localhost:3005 BACKEND_API_URL=http://localhost:8080 SESSION_SECRET=test pnpm run build)",
+      "Bash(docker compose *)",
+      "Bash(docker port *)",
+      "Bash(docker network *)",
+      "Bash(docker volume *)",
+      "Bash(docker run *)",
+      "Bash(docker rm *)",
+      "Bash(xargs -I{} basename {} .java)",
+      "Bash(xargs -I{} sh -c 'echo \"--- {} ---\"; cat {}')",
+      "Bash(awk -F: '$2>0')",
+      "Bash(xargs -I{} sh -c 'echo \"--- {} ---\"; grep -iE \"swr|react-query|tanstack|axios|fetch\" {}')",
+      "Bash(xargs -I{} sh -c 'echo \"--- {} ---\"; grep -n \"SecurityContextHolder\\\\|HttpSession\\\\|session\" {}')",
+      "Bash(fc-list)",
+      "Read(//usr/share/fonts/truetype/ibm-plex/**)",
+      "Bash(grep -E \"^IBMPlexSerif-\\(Regular|SemiBold\\)\\\\.ttf$|^IBMPlexSans-\\(Regular|Medium|SemiBold\\)\\\\.ttf$|^IBMPlexMono-\\(Regular|Medium\\)\\\\.ttf$\")",
+      "Bash(python3)",
+      "Bash(./gradlew compileTestJava --console=plain)"
     ],
     "additionalDirectories": [
       "/tmp"
     ]
+  },
+  "enabledPlugins": {
+    "railway@claude-plugins-official": true
   }
 }

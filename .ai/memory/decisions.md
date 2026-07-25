@@ -11,6 +11,59 @@ Format:
 
 ---
 
+- **Title**: [ADR-016] Separate workstreams, internal responsibilities, and external services
+- **Date**: 2026-07-23
+- **Status**: Accepted
+- **Context**: The corporate planning catalog represented internal finance,
+  stakeholder governance, approvals, follow-up duties, and planner actions with
+  the same records used for provider services. This gave internal team members
+  vendor/provider/readiness state and made the Services page look like a
+  generic task list.
+- **Options Considered**:
+  1. Keep mixed catalog entries and filter selected categories in the
+     application service or frontend — rejected because invalid service data
+     still exists and every consumer must repeat the heuristic.
+  2. Make workstreams external-service containers and send every internal
+     responsibility directly to My Work — rejected because it removes the
+     event-level accountability model and incorrectly implies work is assigned.
+  3. Use neutral accountable workstreams with separate internal-responsibility
+     and external-service children — accepted.
+- **Decision**:
+  - A service is an event capability contracted from an external venue,
+    vendor, agency, specialist, or managed-service provider.
+  - A workstream is an accountable delivery lane, not a service category.
+  - Internal responsibilities are unassigned work items under their workstream
+    until assignment; Master Plan owns the event-level view and My Work is only
+    the assignee projection.
+  - External services sit under the same workstream but remain a separate
+    provider-facing model and are the only records shown in Services.
+  - Master Plan owns workstream and internal-responsibility creation, editing,
+    assignment, and removal. Services may attach an external service only to
+    an existing Master Plan workstream.
+  - The Concept-to-Coordination generation action lives in Master Plan.
+    Services is a flat external-service register whose workstream reference is
+    read-only context, with one global add-service flow.
+  - Every user-facing service create, catalog-toggle, duplicate, or reassignment
+    command must resolve an exact active workstream from the same plan. Service
+    APIs cannot create lanes implicitly or persist arbitrary workstream codes.
+  - Adding a corporate catalog workstream seeds its internal responsibilities
+    but leaves all external services opt-in.
+  - Specialist capabilities such as Budget retain their own domain records;
+    responsibility records may point to that work but must not duplicate it.
+  - A software integration supporting internal work does not create a service
+    requirement by itself.
+  - The source catalog enforces this boundary; downstream allow/deny heuristics
+    are not the architecture.
+- **Consequences**:
+  - Services consistently support provider sourcing, proposals, contracts,
+    delivery readiness, and vendor coordination.
+  - Finance and stakeholder-governance duties cannot reappear through subtype
+    generation or the catalog picker.
+  - Internal-only workstreams remain useful in Master Plan without producing
+    an empty group on Services.
+  - Existing mixed snapshots require a temporary frontend compatibility filter
+    until they are regenerated.
+
 - **Title**: [ADR-014] The 5C event lifecycle is the application model
 - **Date**: 2026-07-09
 - **Status**: Accepted — supersedes ADR-013 (2026-06-14, "Event operating

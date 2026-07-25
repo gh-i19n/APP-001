@@ -55,6 +55,59 @@
 
 ---
 
+## Code Comments & Documentation (NON-NEGOTIABLE — LEARNING MODE)
+
+The repository owner is actively learning full-stack engineering from this
+codebase. This overrides the general default of writing minimal or no
+comments — in this repo, comment for a reader who is learning, not for a
+peer who already knows the stack.
+
+1. **Document every function, method, component, and non-trivial block.**
+   Every function/method (backend and frontend), every React component, and
+   every class/subsystem component must carry a short comment explaining
+   what it does. A one-line summary is enough for something simple; a few
+   lines are warranted for anything with real logic, a non-obvious
+   invariant, or a role in a larger flow (e.g. a layer boundary, a port/
+   adapter, a subsystem component per the Backend Architecture rules below).
+
+2. **Explain WHAT and WHY, in plain language first.** Lead with what the
+   code does and why it exists in terms a learner can follow, then add
+   technical detail (types, edge cases, the specific library/pattern in
+   play) as needed. Prefer "this converts the raw brief text into
+   structured clarification questions the planner can answer" over jumping
+   straight into implementation jargon with no framing.
+
+3. **Connect code to the bigger picture where it matters.** When a piece of
+   code plays a specific role in the architecture (e.g. "this is the
+   application-service layer that owns the transaction boundary," "this
+   component is a subsystem component — stateless, takes pre-loaded
+   aggregates, no repository access," "this is the port a new AI provider
+   would implement"), say so. The goal is for the comments to teach the
+   codebase's own architecture as the owner reads through it, not just
+   describe each file in isolation.
+
+4. **This applies to new code and to code you're already touching.** When
+   writing new functions/methods/components, comment them as described
+   above. When editing an existing function/method/component that has no
+   such comment, add one as part of the change rather than leaving it
+   silently undocumented — the same standing-permission spirit as the
+   Tailwind-violation rule below.
+
+5. **Comment density scales with complexity, not line count.** A trivial
+   one-line getter or a simple prop-passthrough component doesn't need
+   paragraphs — a single clear line is correct there. Save the longer,
+   multi-line explanations for code that actually has something to teach:
+   real business logic, a non-obvious tradeoff, a workaround, or a pattern
+   worth recognizing elsewhere in the codebase (see the commented
+   Dockerfiles and compose.yaml under `server/` and `client/apps/
+   eventorch-app/` as a worked example of this density calibration).
+
+6. **Don't let comments go stale.** If you change what a function/
+   component does, update its comment in the same change — a wrong comment
+   actively misleads a learner more than no comment at all.
+
+---
+
 ## Component Architecture (NON-NEGOTIABLE)
 
 1. **All components must be reusable.** Never create a component that is hardcoded or tightly coupled to a single view. Every component must accept props and be generalisable.

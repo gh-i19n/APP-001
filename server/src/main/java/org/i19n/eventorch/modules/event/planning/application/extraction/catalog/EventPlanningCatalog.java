@@ -7,26 +7,25 @@ import java.util.List;
 
 public interface EventPlanningCatalog {
 
+    /** Identifies the event family supported by this external service catalog. */
     EventType eventType();
 
     /**
-     * Full workstream tree for this subtype — all services included, conditions unevaluated.
-     * Use this for catalog browsing (e.g. the services modal) and for lookup maps.
+     * Full external-service workstream tree for this subtype. Internal
+     * responsibilities and tasks are not valid catalog members.
      */
     List<WorkstreamDefinition> workstreams(String subtypeName);
 
     /**
-     * Workstream tree with conditional services filtered against the brief normalization.
-     * Use this for plan generation — only services whose conditions are satisfied are included.
+     * External-service workstreams filtered against approved brief evidence.
      */
     List<WorkstreamDefinition> resolvedWorkstreams(String subtypeName, CorporateEventNormalization normalization);
 
+    /** Returns risks associated with missing externally delivered event services. */
     List<RiskTemplate> defaultRisks(String subtypeName);
 
     /**
-     * Flattens a workstream tree into a list of {@link EventCatalogEntry} objects, injecting
-     * the parent workstream slug onto each entry. This adapts the hierarchy for persistence
-     * and normalization code that still consumes a flat service list.
+     * Flattens external-service workstreams for persistence and generation.
      */
     static List<EventCatalogEntry> toEntries(List<WorkstreamDefinition> workstreams) {
         return workstreams.stream()

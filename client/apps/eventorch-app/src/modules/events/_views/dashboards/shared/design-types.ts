@@ -68,14 +68,32 @@ export interface EventorchStakeholder {
 }
 
 export interface EventorchWorkstream {
+  readonly recordId: string;
   readonly id: string;
   readonly name: string;
+  readonly description: string | null;
+  readonly ownerRole: string | null;
+  readonly priority: string;
   readonly tone: EventorchStreamTone;
   readonly serviceIds: readonly string[];
   readonly services: number;
+  readonly responsibilities: readonly EventorchResponsibility[];
   readonly progress: number;
   readonly status: EventorchTone;
   readonly lead: TeamMemberRef | null;
+}
+
+/** Internal work owned by the event team, not an external service requirement. */
+export interface EventorchResponsibility {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly status: string;
+  readonly priority: string;
+  readonly sourceType: string | null;
+  readonly suggestedOwnerRole: string | null;
+  readonly assignedMember: TeamMemberRef | null;
+  readonly version: number;
 }
 
 export interface EventorchService {

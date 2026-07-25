@@ -13,6 +13,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Represents accountable work that can begin unassigned and later project
+ * into My Work once a named user owns it.
+ */
 @Entity
 @Table(name = "work_items")
 @Getter
@@ -44,6 +48,17 @@ public class WorkItem extends TenantAwareEntity {
 
     @Column(name = "item_type", nullable = false, length = 40)
     private String itemType;
+
+    /**
+     * Records why a generated responsibility exists, for example an explicit
+     * Concept requirement or an inferred catalog recommendation.
+     */
+    @Column(name = "source_type", length = 30)
+    private String sourceType;
+
+    /** Suggested role before the responsibility has a named assignee. */
+    @Column(name = "suggested_owner_role", length = 100)
+    private String suggestedOwnerRole;
 
     @Column(length = 20)
     private String stage;

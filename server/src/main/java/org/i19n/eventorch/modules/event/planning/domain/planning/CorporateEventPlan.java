@@ -16,6 +16,13 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Stores the durable planning record for a corporate event.
+ *
+ * Concept fields capture the approved brief/Big Idea baseline, while
+ * Coordination fields remember which locked Concept version generated the
+ * workstreams and services that planners refine into the delivery plan.
+ */
 @Entity
 @Table(name = "corporate_event_plans")
 @Getter
@@ -81,6 +88,27 @@ public class CorporateEventPlan extends BaseEntity {
 
     @Column(name = "audience_segments_json", columnDefinition = "TEXT")
     private String audienceSegmentsJson;
+
+    @Column(name = "coordination_generated_from_concept_locked_at")
+    private Instant coordinationGeneratedFromConceptLockedAt;
+
+    @Column(name = "coordination_generated_at")
+    private Instant coordinationGeneratedAt;
+
+    @Column(name = "coordination_catalog_version", length = 80)
+    private String coordinationCatalogVersion;
+
+    @Column(name = "coordination_proposal_from_concept_locked_at")
+    private Instant coordinationProposalFromConceptLockedAt;
+
+    @Column(name = "coordination_proposed_at")
+    private Instant coordinationProposedAt;
+
+    @Column(name = "coordination_proposal_catalog_version", length = 80)
+    private String coordinationProposalCatalogVersion;
+
+    @Column(name = "coordination_proposal_json", columnDefinition = "TEXT")
+    private String coordinationProposalJson;
 
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;

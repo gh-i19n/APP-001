@@ -30,14 +30,21 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkstreamRepository;
+import org.i19n.eventorch.shared.TenantContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,6 +75,23 @@ class ApprovePlanGateTest {
     private ApprovalRepository approvalRepository;
     @Autowired
     private org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateRepository budgetEstimateRepository;
+    @Autowired
+    private TenantContext tenantContext;
+
+    // TenantContext is @RequestScope, normally populated by TenantFilter from
+    // the request JWT. approvePlan() reads the dashboard snapshot, which reads
+    // the current organization, so a request scope must be opened by hand here
+    // the same way the filter would for a real HTTP request.
+    @BeforeEach
+    void seedTenantContext() {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+        tenantContext.populate(UUID.randomUUID(), UUID.randomUUID(), "planner@example.com", "ORG_ADMIN", Set.of());
+    }
+
+    @AfterEach
+    void clearTenantContext() {
+        RequestContextHolder.resetRequestAttributes();
+    }
 
     @Test
     void rejectsApprovalWhenChecklistIncomplete() {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Application boundary for reading and persisting lifecycle-wide work items. */
 public interface WorkItemPort {
     Optional<WorkItem> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
@@ -57,6 +58,16 @@ public interface WorkItemPort {
         UUID eventId,
         String stage
     );
+
+    /** Removes regenerated projections for one context without touching ad-hoc work. */
+    void deleteByOrganizationIdAndEventIdAndContextType(
+        UUID organizationId,
+        UUID eventId,
+        String contextType
+    );
+
+    /** Deletes one responsibility or ad-hoc work item through the port boundary. */
+    void deleteWorkItem(WorkItem workItem);
 
     WorkItem saveWorkItem(WorkItem workItem);
 }

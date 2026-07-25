@@ -153,10 +153,82 @@ function serviceReadiness(service: PlanningServiceNode) {
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
+/**
+ * Lists internal duties that older generators incorrectly persisted as
+ * services. This compatibility boundary can be removed after legacy plans have
+ * been regenerated from the external-service-only backend catalog.
+ */
+const legacyInternalServiceCodes = new Set([
+  "action-tracking",
+  "analyst-briefings",
+  "audience-q-and-a",
+  "awards-protocol",
+  "board-pack-distribution",
+  "breakout-mgmt",
+  "candidate-mgmt",
+  "ceo-stage-mgmt",
+  "client-feedback",
+  "client-vip-handling",
+  "confidentiality-controls",
+  "conversation-prompts",
+  "cpd-tracking",
+  "early-adopter-programme",
+  "embargo-mgmt",
+  "employer-branding",
+  "evening-programme",
+  "executive-briefings",
+  "exhibitor-management",
+  "facilitator-management",
+  "financial-disclosure",
+  "gala-protocol",
+  "governance-documentation",
+  "investor-briefings",
+  "ir-collateral",
+  "lead-capture-pipeline",
+  "learning-design",
+  "media-list-mgmt",
+  "media-press-pack",
+  "minute-taking",
+  "offsite-venue-vetting",
+  "one-on-one-scheduling",
+  "post-briefing-distribution",
+  "post-event-pipeline",
+  "post-event-survey",
+  "press-kit",
+  "recording-distribution",
+  "recruiter-mgmt",
+  "regulatory-disclosure",
+  "regulatory-filings",
+  "retreat-programme",
+  "session-programme-design",
+  "shareholder-registration",
+  "speaker-content-prep",
+  "sponsor-activations",
+  "strategy-content-curation",
+  "summit-output-publication",
+  "table-plan-mgmt",
+  "vip-host-allocation",
+]);
+
+/**
+ * Keeps the Services workspace external-provider-only. Finance, governance,
+ * approvals, and internal delivery actions are projected through their owning
+ * capabilities instead of acquiring service/provider state.
+ */
+function isExternalServiceNode(service: PlanningServiceNode): boolean {
+  if (service.category === "FINANCE_AND_PROCUREMENT") return false;
+  if (service.category === "GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT") return false;
+  const code = service.serviceCode?.startsWith("service-")
+    ? service.serviceCode.slice("service-".length)
+    : service.serviceCode;
+  return !legacyInternalServiceCodes.has(code ?? "");
+}
+
+/** Converts backend service nodes into the compact view model used by the 5C shell. */
 function buildServices(
   snapshot: PlanningDashboardSnapshot,
 ): readonly EventorchService[] {
-  return snapshot.serviceGraph.nodes.map((service) => {
+  return snapshot.serviceGraph.nodes.filter(isExternalServiceNode).map((service) => {
     const owner =
       service.owner?.ownerName ??
       service.owner?.ownerRole ??
@@ -207,41 +279,47 @@ function buildServices(
   });
 }
 
+/** Converts backend workstream rows into the shared Coordination delivery model. */
 function buildWorkstreams(
   snapshot: PlanningDashboardSnapshot,
   services: readonly EventorchService[],
 ): readonly EventorchWorkstream[] {
   return snapshot.workstreams.map((workstream, index) => {
-    // Single source of truth: a service belongs to a workstream iff its
-    // workstreamId equals the workstream's code (slug). No fallback — the count,
-    // the rail, and the progress all derive from this same membership set, so
-    // they can never disagree.
-    const code = workstream.code;
-    const ownedServices = code
-      ? services.filter((service) => service.workstreamId === code)
-      : [];
-    const progress = ownedServices.length
-      ? Math.round(
-          ownedServices.reduce(
-            (total, service) => total + service.readiness,
-            0,
-          ) / ownedServices.length,
-        )
-      : 0;
-    const status: EventorchTone =
-      progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
+      // Single source of truth: a service belongs to a workstream iff its
+      // workstreamId equals the workstream's code (slug). No fallback — the count,
+      // the rail, and the progress all derive from this same membership set, so
+      // they can never disagree.
+      const code = workstream.code;
+      const ownedServices = code
+        ? services.filter((service) => service.workstreamId === code)
+        : [];
+      const progress = ownedServices.length
+        ? Math.round(
+            ownedServices.reduce(
+              (total, service) => total + service.readiness,
+              0,
+            ) / ownedServices.length,
+          )
+        : 0;
+      const status: EventorchTone =
+        progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
 
-    return {
-      id: code ?? workstream.id,
-      name: workstream.name,
-      tone: streamTones[index % streamTones.length],
-      serviceIds: ownedServices.map((service) => service.id),
-      services: ownedServices.length,
-      progress,
-      status,
-      lead: workstream.lead ?? null,
-    };
-  });
+      return {
+        recordId: workstream.id,
+        id: code ?? workstream.id,
+        name: workstream.name,
+        description: workstream.description,
+        ownerRole: workstream.ownerRole,
+        priority: workstream.priority,
+        tone: streamTones[index % streamTones.length],
+        serviceIds: ownedServices.map((service) => service.id),
+        services: ownedServices.length,
+        responsibilities: workstream.responsibilities ?? [],
+        progress,
+        status,
+        lead: workstream.lead ?? null,
+      };
+    });
 }
 
 function buildRisks(

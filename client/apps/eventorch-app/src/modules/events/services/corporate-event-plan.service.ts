@@ -6,6 +6,9 @@ import type {
   BriefIngestionResponse,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
+  CoordinationProposalStatusResponse,
+  CreateWorkstreamResponsibilityInput,
+  CreateWorkstreamInput,
   ConvertOpenItemToConstraintInput,
   ConvertOpenItemToRiskInput,
   ConvertOpenItemToServiceInput,
@@ -24,9 +27,11 @@ import type {
   ServiceRequirementItem,
   ServiceTiming,
   WorkstreamCatalogResult,
+  WorkstreamCatalogListResult,
   WorkstreamItem,
   DeliverableItem,
   TaskItem,
+  UpdateWorkstreamResponsibilityInput,
   BriefDocumentVersion,
   FieldProvenance,
 } from "../types/corporate-planning";
@@ -104,6 +109,31 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to generate plan.");
+  }
+
+  async getCoordinationProposalStatus(
+    planId: string,
+  ): Promise<CoordinationProposalStatusResponse> {
+    const response = await this.http.get<
+      ApiResponse<CoordinationProposalStatusResponse>
+    >(`/api/v1/planning/plans/${planId}/coordination/proposal/status`);
+    return unwrap(response?.data, "Unable to load Coordination proposal status.");
+  }
+
+  async proposeCoordinationPlan(planId: string): Promise<PlanningPlanGeneration> {
+    const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
+      `/api/v1/planning/plans/${planId}/coordination/proposal`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to generate Coordination proposal.");
+  }
+
+  async commitCoordinationPlan(planId: string): Promise<PlanningPlanGeneration> {
+    const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
+      `/api/v1/planning/plans/${planId}/coordination/commit`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to commit Coordination proposal.");
   }
 
   async confirmUnderstandingChapter(
@@ -275,6 +305,53 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to get workstreams.");
   }
 
+  async createWorkstream(
+    planId: string,
+    input: CreateWorkstreamInput,
+  ): Promise<WorkstreamItem> {
+    const response = await this.http.post<ApiResponse<WorkstreamItem>>(
+      `/api/v1/planning/plans/${planId}/workstreams`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create workstream.");
+  }
+
+  /** Adds internal accountability beneath an existing shared workstream. */
+  async createWorkstreamResponsibility(
+    planId: string,
+    workstreamId: string,
+    input: CreateWorkstreamResponsibilityInput,
+  ): Promise<void> {
+    await this.http.post(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities`,
+      input,
+    );
+  }
+
+  /** Edits or assigns an internal workstream responsibility. */
+  async updateWorkstreamResponsibility(
+    planId: string,
+    workstreamId: string,
+    responsibilityId: string,
+    input: UpdateWorkstreamResponsibilityInput,
+  ): Promise<void> {
+    await this.http.patch(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities/${responsibilityId}`,
+      input,
+    );
+  }
+
+  /** Removes responsibility scope without removing its workstream. */
+  async removeWorkstreamResponsibility(
+    planId: string,
+    workstreamId: string,
+    responsibilityId: string,
+  ): Promise<void> {
+    await this.http.delete(
+      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities/${responsibilityId}`,
+    );
+  }
+
   async updateWorkstream(
     planId: string,
     workstreamId: string,
@@ -316,7 +393,7 @@ export class CorporateEventPlanService {
     planId: string,
     input: {
       readonly serviceName: string;
-      readonly workstreamId: string | null;
+      readonly workstreamId: string;
       readonly priority: string;
       readonly category?: string | null;
       readonly timing?: string | null;
@@ -675,6 +752,26 @@ export class CorporateEventPlanService {
       `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}`,
     );
     return unwrap(response?.data, "Unable to load workstream catalog.");
+  }
+
+  async getWorkstreamCatalogList(
+    planId: string,
+  ): Promise<WorkstreamCatalogListResult> {
+    const response = await this.http.get<
+      ApiResponse<WorkstreamCatalogListResult>
+    >(`/api/v1/planning/plans/${planId}/catalog/workstreams`);
+    return unwrap(response?.data, "Unable to load catalog workstreams.");
+  }
+
+  async addCatalogWorkstream(
+    planId: string,
+    workstreamSlug: string,
+  ): Promise<WorkstreamItem> {
+    const response = await this.http.post<ApiResponse<WorkstreamItem>>(
+      `/api/v1/planning/plans/${planId}/catalog/workstreams/${workstreamSlug}/add`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to add catalog workstream.");
   }
 
   async addCatalogService(

@@ -41,6 +41,7 @@ interface EditWorkstreamDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly initialValues: WorkstreamEditValues;
   readonly serviceCount: number;
+  readonly responsibilityCount?: number;
   readonly otherWorkstreams: readonly WorkstreamOption[];
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly onSave: (values: WorkstreamEditValues) => void;
@@ -54,6 +55,7 @@ export function EditWorkstreamDialog({
   onOpenChange,
   initialValues,
   serviceCount,
+  responsibilityCount = 0,
   otherWorkstreams,
   teamMembers,
   onSave,
@@ -84,6 +86,8 @@ export function EditWorkstreamDialog({
 
   const canSave = values.name.trim().length > 0;
   const hasServices = serviceCount > 0;
+  const hasResponsibilities = responsibilityCount > 0;
+  const hasChildren = hasServices || hasResponsibilities;
 
   const planningMembers = teamMembers.filter((m) => m.layer === "PLANNING");
 
@@ -222,24 +226,32 @@ export function EditWorkstreamDialog({
               Remove &ldquo;{initialValues.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-ink-3 text-sm leading-relaxed">
-              {hasServices ? (
+              {hasChildren ? (
                 <>
                   This workstream has{" "}
                   <span className="font-medium text-ink">
                     {serviceCount} {serviceCount === 1 ? "service" : "services"}
                   </span>
-                  . Move them to another workstream, or leave them unassigned.
+                  {" and "}
+                  <span className="font-medium text-ink">
+                    {responsibilityCount}{" "}
+                    {responsibilityCount === 1
+                      ? "responsibility"
+                      : "responsibilities"}
+                  </span>
+                  . Moving transfers both. Removing without a destination leaves
+                  services unassigned and removes the responsibilities.
                 </>
               ) : (
-                "This workstream has no services. It will be removed from the plan."
+                "This workstream has no services or responsibilities. It will be removed from the plan."
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          {hasServices && otherWorkstreams.length > 0 && (
+          {hasChildren && otherWorkstreams.length > 0 && (
             <div className="grid gap-1.5 py-1">
               <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
-                Move services to
+                Move work to
               </label>
               <Select value={moveToId} onValueChange={setMoveToId}>
                 <SelectTrigger className="w-full bg-eo-card border-rule text-ink">

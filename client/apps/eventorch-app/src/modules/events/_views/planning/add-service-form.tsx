@@ -35,7 +35,7 @@ const CATEGORY_OPTIONS = [
 
 const addServiceSchema = z.object({
   serviceName: z.string().min(1, 'Service name is required.'),
-  workstreamId: z.string(),
+  workstreamId: z.string().min(1, 'Workstream is required.'),
   priority: z.enum(PRIORITY_OPTIONS),
   category: z.string(),
   timing: z.enum(TIMING_OPTIONS),
@@ -47,7 +47,7 @@ export type AddServiceFormValues = z.infer<typeof addServiceSchema>;
 
 export interface AddServiceSubmit {
   readonly serviceName: string;
-  readonly workstreamId: string | null;
+  readonly workstreamId: string;
   readonly priority: Priority;
   readonly category: string;
   readonly timing: string;
@@ -63,12 +63,14 @@ interface AddServiceFormProps {
   readonly onCancel: () => void;
 }
 
+/** Converts enum-style option values into readable form labels. */
 const humanize = (value: string): string =>
   value
     .replaceAll('_', ' ')
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
+/** Collects the minimum provider-service details beneath an existing lane. */
 export function AddServiceForm({
   workstreams,
   defaultWorkstreamId,
@@ -92,7 +94,7 @@ export function AddServiceForm({
   const handleSubmit = methods.handleSubmit((values) =>
     onSubmit({
       serviceName: values.serviceName.trim(),
-      workstreamId: values.workstreamId || null,
+      workstreamId: values.workstreamId,
       priority: values.priority,
       category: values.category,
       timing: values.timing,
@@ -119,6 +121,7 @@ export function AddServiceForm({
             type="select"
             options={workstreams.map((ws) => ({ value: ws.id, label: ws.label }))}
             disabled={saving}
+            required
           />
           <FormField
             name="category"

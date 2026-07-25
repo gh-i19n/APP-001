@@ -1,0 +1,30 @@
+# Tells `docker build` which files to NEVER send to the Docker daemon in the
+# first place, before the Dockerfile even runs. Without this, the entire
+# server/ directory — including build/ (previous compile output, can be
+# hundreds of MB) and .gradle/ (the local dependency/build cache) — gets
+# copied into the build context on every single build, which slows every
+# build down and can leak stale/local-only artifacts into the image.
+
+# Previous local build output — the Dockerfile's own build stage recompiles
+# from source, so shipping old output over just wastes time and risks a
+# stale jar accidentally being picked up.
+build/
+out/
+
+# Local Gradle cache — large, machine-specific, and irrelevant inside the
+# container (the build stage downloads its own dependencies fresh, which
+# also keeps the image reproducible instead of depending on whatever
+# happens to be cached on the machine running `docker build`).
+.gradle/
+
+# IDE project metadata — never relevant to the built artifact.
+.idea/
+*.iml
+.vscode/
+
+# Local-only config overrides (see application.yaml's
+# `optional:file:./config/application-local.yaml` import) — these exist
+# specifically for a developer's own machine and must never end up baked
+# into a shipped image, since the whole point of the container is to be
+# configured via environment variables instead.
+config/application-local.yaml

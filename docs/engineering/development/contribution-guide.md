@@ -10,7 +10,7 @@ This is the human-facing companion to `CLAUDE.md`/`AGENTS.md` at the repo root, 
 
 ## Local setup
 
-See the root [`README.md`](../../../README.md) for environment setup (Postgres via `server/compose.yaml`, backend via Gradle, frontend via pnpm/Turbo).
+See the root [`README.md`](../../../README.md) for environment setup (Postgres via `compose.yaml`, backend via Gradle, frontend via pnpm/Turbo, or the whole stack via `docker compose up --build`).
 
 ## Backend contribution rules
 

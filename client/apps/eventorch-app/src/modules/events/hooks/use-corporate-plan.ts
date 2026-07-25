@@ -5,8 +5,10 @@ import { dependencies } from "@/lib/tools/dependencies";
 import type { CorporateEventPlanService } from "../services/corporate-event-plan.service";
 import type {
   AudienceDto,
+  CreateWorkstreamResponsibilityInput,
   ServiceTiming,
   ObjectiveDto,
+  UpdateWorkstreamResponsibilityInput,
 } from "../types/corporate-planning";
 
 const { useServiceQuery, useServiceMutation } =
@@ -82,6 +84,55 @@ export function useGeneratePlanMutation(eventId?: string) {
     {
       invalidateQueries: (_, planId) =>
         [
+          queryKeyRegistry.corporate.generatedPlan(planId),
+          queryKeyRegistry.corporate.coordinationProposalStatus(planId),
+          queryKeyRegistry.corporate.coordinationProposal(planId),
+          queryKeyRegistry.corporate.workstreams(planId),
+          queryKeyRegistry.corporate.services(planId),
+          queryKeyRegistry.corporate.dependencies(planId),
+          queryKeyRegistry.corporate.risks(planId),
+          queryKeyRegistry.corporate.readiness(planId),
+          queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useCoordinationProposalStatus(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.coordinationProposalStatus(planId ?? "none"),
+    (service) => service.getCoordinationProposalStatus(planId!),
+    { staleTime: 15_000, enabled: !!planId },
+  );
+}
+
+export function useProposeCoordinationPlanMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, planId: string) => service.proposeCoordinationPlan(planId),
+    {
+      invalidateQueries: (_, planId) =>
+        [
+          queryKeyRegistry.corporate.coordinationProposalStatus(planId),
+          queryKeyRegistry.corporate.coordinationProposal(planId),
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useCommitCoordinationPlanMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, planId: string) => service.commitCoordinationPlan(planId),
+    {
+      invalidateQueries: (_, planId) =>
+        [
+          queryKeyRegistry.corporate.coordinationProposalStatus(planId),
+          queryKeyRegistry.corporate.coordinationProposal(planId),
           queryKeyRegistry.corporate.generatedPlan(planId),
           queryKeyRegistry.corporate.workstreams(planId),
           queryKeyRegistry.corporate.services(planId),
@@ -305,6 +356,111 @@ export function useRemoveWorkstreamMutation(eventId?: string, planId?: string) {
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
+}
+
+export function useCreateWorkstreamMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly name: string;
+        readonly description?: string | null;
+        readonly ownerRole?: string | null;
+        readonly priority?: string | null;
+        readonly leadTeamMemberId?: string | null;
+      },
+    ) => service.createWorkstream(planId!, input),
+    {
+      invalidateQueries: () =>
+        [
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+/** Creates an internal responsibility and refreshes Master Plan and My Work. */
+export function useCreateWorkstreamResponsibilityMutation(
+  eventId?: string,
+  planId?: string,
+  workstreamId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: CreateWorkstreamResponsibilityInput,
+    ) =>
+      service.createWorkstreamResponsibility(planId!, workstreamId!, input),
+    {
+      invalidateQueries: () => responsibilityInvalidationKeys(eventId, planId),
+    },
+  );
+}
+
+/** Updates assignment or responsibility content from Master Plan. */
+export function useUpdateWorkstreamResponsibilityMutation(
+  eventId?: string,
+  planId?: string,
+  workstreamId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly responsibilityId: string;
+        readonly fields: UpdateWorkstreamResponsibilityInput;
+      },
+    ) =>
+      service.updateWorkstreamResponsibility(
+        planId!,
+        workstreamId!,
+        input.responsibilityId,
+        input.fields,
+      ),
+    {
+      invalidateQueries: () => responsibilityInvalidationKeys(eventId, planId),
+    },
+  );
+}
+
+/** Removes an internal responsibility while retaining the workstream lane. */
+export function useRemoveWorkstreamResponsibilityMutation(
+  eventId?: string,
+  planId?: string,
+  workstreamId?: string,
+) {
+  return useServiceMutation(
+    (service, responsibilityId: string) =>
+      service.removeWorkstreamResponsibility(
+        planId!,
+        workstreamId!,
+        responsibilityId,
+      ),
+    {
+      invalidateQueries: () => responsibilityInvalidationKeys(eventId, planId),
+    },
+  );
+}
+
+/** Lists every projection affected by a responsibility command. */
+function responsibilityInvalidationKeys(eventId?: string, planId?: string) {
+  return [
+    eventId
+      ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+      : null,
+    planId
+      ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+      : null,
+    eventId ? queryKeyRegistry.collaboration.myWork(eventId) : null,
+    eventId ? queryKeyRegistry.collaboration.activity(eventId) : null,
+    eventId ? queryKeyRegistry.collaboration.notifications(eventId) : null,
+  ].filter((key): key is NonNullable<typeof key> => key !== null);
 }
 
 export function useUpdateWorkstreamMutation(eventId?: string, planId?: string) {
@@ -845,6 +1001,39 @@ export function useWorkstreamCatalog(planId?: string, workstreamSlug?: string) {
   );
 }
 
+export function useWorkstreamCatalogList(planId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.corporate.workstreamCatalogList(planId ?? "none"),
+    (service) => service.getWorkstreamCatalogList(planId!),
+    { staleTime: 60_000, enabled: !!planId },
+  );
+}
+
+export function useAddCatalogWorkstreamMutation(
+  eventId?: string,
+  planId?: string,
+) {
+  return useServiceMutation(
+    (service, workstreamSlug: string) =>
+      service.addCatalogWorkstream(planId!, workstreamSlug),
+    {
+      invalidateQueries: () =>
+        [
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
+            : null,
+          planId ? queryKeyRegistry.corporate.workstreams(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.workstreamCatalogList(planId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
 export function useAddCatalogServiceMutation(
   planId?: string,
   workstreamSlug?: string,
@@ -867,6 +1056,9 @@ export function useAddCatalogServiceMutation(
                 planId,
                 workstreamSlug,
               )
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.workstreamCatalogList(planId)
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
@@ -895,6 +1087,9 @@ export function useRemoveCatalogServiceMutation(
                 planId,
                 workstreamSlug,
               )
+            : null,
+          planId
+            ? queryKeyRegistry.corporate.workstreamCatalogList(planId)
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },

@@ -46,7 +46,7 @@ export const PLANNING_TOUR_STEPS: TourStep[] = [
     popover: {
       title: "Workstreams",
       description:
-        "Your plan is organised into workstreams — each one is a slice of the event.",
+        "Master Plan organises the event into accountable delivery lanes and internal responsibilities.",
       side: "right",
     },
   },

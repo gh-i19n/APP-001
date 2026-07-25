@@ -10,6 +10,8 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.PlanRead
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
+import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
@@ -24,6 +26,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
+import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -36,6 +39,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Assembles the read model consumed by Coordination dashboards from canonical
+ * planning aggregates and collaboration work items.
+ */
 @Service
 @RequiredArgsConstructor
 public class PlanningDashboardSnapshotService {
@@ -47,8 +54,11 @@ public class PlanningDashboardSnapshotService {
     private final DependencyGraphValidator dependencyGraphValidator;
     private final PlanReadinessEvaluator planReadinessEvaluator;
     private final BudgetEstimateService budgetEstimateService;
+    private final WorkItemPort workItemPort;
+    private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
+    /** Loads the current dashboard snapshot by its planning record. */
     @Transactional(readOnly = true)
     public PlanningDashboardSnapshotResponse getByPlanId(UUID planId) {
         PlanningDashboardSnapshotPort.SnapshotData data = snapshotPort.findByPlanId(planId)
@@ -56,6 +66,7 @@ public class PlanningDashboardSnapshotService {
         return buildSnapshot(data);
     }
 
+    /** Loads the same dashboard snapshot from the owning event route. */
     @Transactional(readOnly = true)
     public PlanningDashboardSnapshotResponse getByEventId(UUID eventId) {
         PlanningDashboardSnapshotPort.SnapshotData data = snapshotPort.findByEventId(eventId)
@@ -63,6 +74,10 @@ public class PlanningDashboardSnapshotService {
         return buildSnapshot(data);
     }
 
+    /**
+     * Joins workstreams, responsibilities, services, risks, and readiness into
+     * one response without moving ownership of those records into the UI.
+     */
     private PlanningDashboardSnapshotResponse buildSnapshot(
             PlanningDashboardSnapshotPort.SnapshotData data) {
         CorporateEventPlan plan = data.plan();
@@ -80,6 +95,17 @@ public class PlanningDashboardSnapshotService {
         Map<String, EventCatalogEntry> catalogBySlug = resolveCatalogBySlug(plan);
         Map<UUID, EventTeamMember> teamMembersById = data.teamMembers().stream()
                 .collect(Collectors.toMap(EventTeamMember::getId, member -> member, (a, b) -> a));
+        Map<UUID, EventTeamMember> teamMembersByUserId = data.teamMembers().stream()
+                .filter(member -> member.getUserId() != null)
+                .collect(Collectors.toMap(EventTeamMember::getUserId, member -> member, (a, b) -> a));
+        Map<UUID, List<WorkItem>> responsibilitiesByWorkstream = workItemPort
+                .findByOrganizationIdAndEventIdAndContextType(
+                        tenantContext.getOrganizationId(),
+                        eventId,
+                        "WORKSTREAM_RESPONSIBILITY")
+                .stream()
+                .filter(item -> item.getParentContextId() != null)
+                .collect(Collectors.groupingBy(WorkItem::getParentContextId));
 
         DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
@@ -165,7 +191,15 @@ public class PlanningDashboardSnapshotService {
                 buildReadiness(planProgressPercent, canApprove),
                 coordinationHandover,
                 new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
-                workstreams.stream().map(w -> toWorkstreamNode(w, services, risks, teamMembersById)).toList(),
+                workstreams.stream()
+                        .map(w -> toWorkstreamNode(
+                                w,
+                                services,
+                                risks,
+                                teamMembersById,
+                                teamMembersByUserId,
+                                responsibilitiesByWorkstream.getOrDefault(w.getId(), List.of())))
+                        .toList(),
                 new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
                         services.stream().map(service -> toServiceNode(service, catalogBySlug, teamMembersById))
                                 .toList()),
@@ -196,11 +230,14 @@ public class PlanningDashboardSnapshotService {
                         0, ReadinessStatus.NOT_READY, List.of()));
     }
 
+    /** Builds one lane with separate service and internal-responsibility children. */
     private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(
             Workstream workstream,
             List<ServiceRequirement> planServices,
             List<RiskItem> planRisks,
-            Map<UUID, EventTeamMember> teamMembersById) {
+            Map<UUID, EventTeamMember> teamMembersById,
+            Map<UUID, EventTeamMember> teamMembersByUserId,
+            List<WorkItem> responsibilities) {
         String wsCode = workstream.getWorkstreamCode();
         List<ServiceRequirement> wsServices = planServices.stream()
                 .filter(s -> wsCode != null && wsCode.equals(s.getWorkstreamId()))
@@ -236,7 +273,29 @@ public class PlanningDashboardSnapshotService {
                 progressCalculator.workstreamProgress(wsServices),
                 linkedRiskIds,
                 maxRiskImpact,
-                lead);
+                lead,
+                responsibilities.stream()
+                        .map(item -> toResponsibilityItem(item, teamMembersByUserId))
+                        .toList());
+    }
+
+    /**
+     * Maps the lifecycle-wide WorkItem into the responsibility shape consumed
+     * by Master Plan, keeping assignee identity separate from the suggested role.
+     */
+    private PlanningDashboardSnapshotResponse.ResponsibilityItem toResponsibilityItem(
+            WorkItem item,
+            Map<UUID, EventTeamMember> teamMembersByUserId) {
+        return new PlanningDashboardSnapshotResponse.ResponsibilityItem(
+                item.getId(),
+                item.getTitle(),
+                item.getDescription(),
+                item.getStatus(),
+                item.getPriority(),
+                item.getSourceType(),
+                item.getSuggestedOwnerRole(),
+                toTeamMemberRef(teamMembersByUserId.get(item.getAssignedTo())),
+                item.getVersion());
     }
 
     private UUID safeUuid(String value) {

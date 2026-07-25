@@ -16,7 +16,7 @@ operating plan derived from the approved Concept baseline:
 ```text
 Approved Concept baseline
   → Coordination proposal
-  → Planner-reviewed workstreams and services
+  → Planner-reviewed workstreams, responsibilities, and services
   → Owned, timed, costed, dependency-aware plan
   → Coordination Readiness gate
   → Control projection
@@ -60,7 +60,8 @@ every future event-day action is finished.
 It owns:
 
 - workstreams and their accountable leads;
-- services and service briefs;
+- internal responsibilities beneath each workstream, whether assigned or not;
+- external-provider services and service briefs;
 - requirements, deliverables, acceptance criteria, and service owners;
 - dependencies, milestones, critical path, and timing;
 - vendor sourcing and provider decisions;
@@ -114,6 +115,7 @@ the page must not duplicate workstreams, services, tasks, or budget lines.
 The proposal contains:
 
 - recommended workstreams;
+- recommended internal responsibilities under each workstream;
 - recommended services under each workstream;
 - source classification and source references;
 - conditional activation reasons;
@@ -131,8 +133,46 @@ the final Coordination structure.
 ### Step 3 — Review the workstream model
 
 The planner reviews the proposal at lane level before editing individual
-services. A workstream is an accountable delivery lane, not a sentence from
-the brief and not a budget category.
+responsibilities or services. A workstream is an accountable delivery lane,
+not a sentence from the brief, a budget category, or an external-service
+category.
+
+Each workstream has separate child models:
+
+```text
+Workstream
+  ├── Internal responsibilities → event-team accountability; may be unassigned
+  ├── External services         → provider/vendor coordination
+  └── Milestones/dependencies   → timing and handoffs
+```
+
+Master Plan shows the complete event-level model. My Work shows only
+responsibilities or tasks assigned to the signed-in user. Services shows only
+external-provider requirements; internal work never acquires provider,
+contract, or supplier-readiness fields.
+
+The editing workflow follows that ownership:
+
+- Master Plan creates, imports, renames, merges, or removes workstreams.
+- Master Plan owns the approved-Concept handoff that generates or refreshes the
+  shared Coordination structure.
+- Adding a corporate catalog workstream also adds its internal responsibility
+  template, but does not silently activate external services.
+- Master Plan creates, edits, assigns, progresses, or removes internal
+  responsibilities beneath a workstream.
+- Services adds an external service by first selecting an existing Master Plan
+  workstream, then choosing a catalog capability or creating a custom service.
+- Services is a flat external-service register. It shows the owning workstream
+  as read-only context and never renders editable or expandable workstream
+  rows.
+- Services has one `Add external service` action. It does not repeat that
+  action on each workstream label.
+- Service writes must resolve the exact active Master Plan workstream in the
+  same plan; neither the frontend nor API may invent a workstream identifier.
+- An internal-only lane remains visible in Master Plan but produces no row in
+  Services.
+- My Work receives a responsibility only after it is assigned to the signed-in
+  planner. Unassigned event accountability remains visible in Master Plan.
 
 For a typical corporate event, the catalog may propose lanes such as:
 
@@ -155,14 +195,16 @@ reassigned rather than recreated.
 
 ### Step 4 — Review and shape services
 
-Each service becomes a small service brief with:
+An external service is a capability the event obtains from a venue, vendor,
+agency, specialist, or managed-service provider. Each service becomes a small
+service brief with:
 
 - purpose and source scope;
 - included work and exclusions;
 - deliverables;
 - requirements and acceptance criteria;
 - owner and accountable workstream lead;
-- internal and external participants;
+- internal accountable owner and external provider participants;
 - timing, milestones, and dependencies;
 - vendor/provider need and sourcing state;
 - risks and mitigations;
@@ -179,8 +221,11 @@ amendment, because it changes the approved promise.
 
 ### Step 5 — Assign the planning team
 
-The lead planner assigns each critical workstream and service to a real team
-member. Assignment is a domain change, not a roster-only change.
+The lead planner assigns each critical workstream, internal responsibility,
+and service to a real team member. Assignment is a domain change, not a
+roster-only change. Responsibilities may remain unassigned while the event
+team agrees ownership; they do not appear in any planner's My Work until that
+assignment is made.
 
 The assignee receives:
 

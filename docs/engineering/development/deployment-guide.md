@@ -1,29 +1,28 @@
 # Deployment Guide
 
-## Current status: local development only
+## Current status: containerized, deployed to Railway; CI does not yet build/push images
 
-Being direct about this rather than inventing infrastructure that doesn't exist: **Eventorch currently has no defined deployment path.** There is no `Dockerfile` for the backend or frontend, no cloud/infra configuration (Terraform, Helm, Kubernetes manifests, or a PaaS config), and no environment-specific configuration beyond local development. The only container definition in the repo is `server/compose.yaml`, which runs a local PostgreSQL instance for development — it is not a production deployment artifact.
+Both apps are now containerized: `server/Dockerfile` (multi-stage Gradle build → JRE runtime) and `client/apps/eventorch-app/Dockerfile` (multi-stage `turbo prune` → `next build` with standalone output → slim Node runtime). `compose.yaml` at the repo root runs Postgres, backend, and frontend together on one Docker network for local verification of the containerized build — see the comments in each file for how and why they're structured the way they are.
 
-CI is also currently disabled (`.github/workflows/ci.yml` exists but every line is commented out), so there is no automated build/test/deploy pipeline of any kind at present. See [`../recommendations.md`](../recommendations.md).
+The backend is deployed to Railway today, currently via Railway's own Nixpacks auto-build rather than `server/Dockerfile` — see "Next step" below.
+
+CI (`.github/workflows/ci.yml`) runs lint/typecheck/test/build on every push and PR to `main`, but does not build or push either Docker image — it verifies the source is correct, not that the containers built from it work. See [`../recommendations.md`](../recommendations.md).
 
 ## What exists today
 
-**Backend** — a standard Spring Boot 4 application (`server/`, Gradle Kotlin DSL, Java 21 toolchain), runnable via `./gradlew bootRun`. Configuration is externalized through Spring's standard `application.yaml` + environment-variable override pattern (e.g. `SPRING_DATASOURCE_URL`), which means it's already shaped correctly for containerization — it just hasn't been containerized yet.
+**Backend** — Spring Boot 4 (`server/`, Gradle Kotlin DSL, Java 21 toolchain). Runnable locally via `./gradlew bootRun`, or containerized via `server/Dockerfile`. Configuration is externalized through Spring's standard `application.yaml` + environment-variable override pattern (e.g. `SPRING_DATASOURCE_URL`), which is what makes it possible to run the same image against any environment without rebuilding it.
 
-**Frontend** — a Next.js application (`client/apps/eventorch-app/`) in a pnpm/Turborepo monorepo, runnable via `pnpm dev` (or `pnpm build && pnpm start` for a production build). Next.js apps are commonly deployed to Vercel or as a standalone Node server; neither path is currently configured in this repo.
+**Frontend** — Next.js (`client/apps/eventorch-app/`) in a pnpm/Turborepo monorepo. Runnable locally via `pnpm dev`, or containerized via its own `Dockerfile`, which uses `turbo prune` to extract just this app and its internal workspace dependencies (`@eventorch/ui`, etc.) before installing and building — necessary because the app lives in a monorepo, not a standalone repo. `next.config.ts` sets `output: 'standalone'` so the built image ships only the traced runtime dependency graph, not the whole workspace's `node_modules`.
 
-**Database** — PostgreSQL 16, with a fully migration-driven schema (109 Flyway migrations). This is genuinely deployment-ready in spirit — Flyway migrations run automatically against any target database on boot, so promoting the schema to a new environment is a solved problem even though the surrounding deployment tooling isn't built yet.
+**Database** — PostgreSQL 16, fully migration-driven (111 Flyway migrations as of this writing). Flyway migrations run automatically against any target database on boot, so promoting the schema to a new environment is a solved problem.
 
-## What a first production deployment would need
+## What a first production deployment still needs
 
-This is a recommendation, not a description of anything implemented:
-
-1. **Containerize both apps.** A multi-stage `Dockerfile` for the Spring Boot backend (Gradle build stage → JRE runtime stage) and one for the Next.js frontend (standard `next build` → `next start`, or a static/edge deployment if the app's SSR needs allow it).
-2. **Re-enable CI first**, before building deployment automation on top of a pipeline that doesn't run — see [`../recommendations.md`](../recommendations.md) for the highest-priority item on this list.
-3. **Externalize secrets properly.** JWT signing secret, AI provider API keys (`eventorch.plan-agent.*`), and the database connection string are already read from environment/config properties in the backend — this just needs a real secrets-management story (e.g. a cloud provider's secret manager) once there's a real target environment.
-4. **Decide a hosting target** (e.g. a managed container platform for the backend + Postgres, Vercel or a Node host for the frontend) — deliberately left as an open decision here rather than presumed, since it depends on constraints (cost, team familiarity, existing cloud relationships) not visible from the codebase alone.
-5. **Add the missing production-hardening items** flagged in [`../recommendations.md`](../recommendations.md) before going live with real user data — notably server-side auth middleware on the Next.js dashboard and a hardened CORS policy, both currently dev-appropriate but not production-appropriate.
+1. **Point Railway (or CI) at the Dockerfiles instead of Nixpacks auto-build**, so what's deployed is exactly the image tested via `docker compose up --build` locally — currently Railway builds the backend its own way, which means the Dockerfile isn't yet the actual deployment artifact, just a locally-verified one.
+2. **Build and push images from CI**, rather than only lint/typecheck/test/build — a `docker build` + registry push step (or Railway's own git-triggered build) closes the gap between "CI passed" and "the deployable artifact was actually produced."
+3. **Externalize secrets properly.** JWT signing secret, AI provider API keys (`eventorch.plan-agent.*`), and the database connection string are already read from environment/config properties in the backend — this just needs a real secrets-management story (e.g. a cloud provider's secret manager) as the deployment target matures past a single Railway project.
+4. **Add the missing production-hardening items** flagged in [`../recommendations.md`](../recommendations.md) before going live with real user data — notably server-side auth middleware on the Next.js dashboard and a hardened CORS policy, both currently dev-appropriate but not production-appropriate.
 
 ## Why this section is written this way
 
-A deployment guide that describes infrastructure the project doesn't have would be misleading in a portfolio context. The honest state — a well-structured, config-externalized, migration-driven application that hasn't yet been wired to any deployment target — is itself a reasonable thing to say plainly in an interview: the application layer is production-shaped, the deployment layer is the next investment.
+A deployment guide that describes infrastructure the project doesn't have would be misleading in a portfolio context. This section is updated as containerization and deployment actually progress, rather than describing either an aspirational end state or a stale earlier one.

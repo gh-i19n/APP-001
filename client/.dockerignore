@@ -1,0 +1,33 @@
+# Applies to the whole client/ workspace since that's the build context
+# used for eventorch-app/Dockerfile (see the context: line in compose.yaml)
+# — the frontend Dockerfile's "prune" stage needs to see every workspace
+# package to compute the dependency graph, so this can't be scoped to just
+# one app the way server/.dockerignore is scoped to server/.
+
+# Previous local build output for every app/package. The build stage
+# recompiles from source, and .next/ in particular can be very large
+# (dev caches, source maps) — shipping it into the build context would
+# slow every build down for no benefit.
+**/.next/
+**/dist/
+**/build/
+**/out/
+
+# node_modules is reinstalled fresh inside the "build" stage from the
+# pruned pnpm-lock.yaml, specifically so the image's dependency tree is
+# reproducible from the lockfile rather than whatever happens to be
+# installed on the machine running `docker build` (which might have
+# stale/local-only packages, or a different OS/arch's native binaries).
+**/node_modules/
+
+# IDE project metadata — never relevant to the built artifact.
+.idea/
+.vscode/
+
+# Local env files. These carry SESSION_SECRET and point at localhost
+# service URLs meant only for a developer's own machine — the whole point
+# of the container is to be configured via env vars / build args passed to
+# `docker run`/compose instead, never baked in from a committed-adjacent
+# local file. See the ci.yml commit for the same reasoning applied to CI.
+**/.env
+**/.env.local

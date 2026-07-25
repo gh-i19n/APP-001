@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@eventorch/ui/components/button";
-import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
 import {
   Table,
   TableBody,
@@ -13,20 +12,15 @@ import {
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useAddCatalogServiceMutation,
   useDeleteServiceMutation,
   useDuplicateServiceMutation,
-  useGeneratePlanMutation,
   usePlanningDashboardSnapshotByEvent,
   useRemoveCatalogServiceMutation,
-  useRemoveWorkstreamMutation,
-  useUpdateWorkstreamMutation,
   useWorkstreamCatalog,
 } from "../../hooks/use-corporate-plan";
-import { useEventTeamMembers } from "../../hooks/use-planner-event";
-import { useConceptApprovalStatus } from "../../hooks/use-approvals";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,13 +28,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
-import type { PlanningWorkstreamNode } from "../../types/corporate-planning";
-import { EditWorkstreamDialog } from "../dashboards/shared/edit-workstream-dialog";
 import { DesignShell } from "../dashboards/shared/design-shell";
-import { PlanningInitializationControl } from "../dashboards/planning-initialization-control";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import { WorkstreamServicesModal } from "../dashboards/shared/workstream-services-modal";
 import { CreateServiceModal } from "../dashboards/shared/create-service-modal";
+import { SelectServiceWorkstreamDialog } from "./select-service-workstream-dialog";
 import type {
   EventorchData,
   EventorchService,
@@ -50,115 +41,30 @@ import type {
 import {
   pillClass,
   readableStatus,
-  streamClass,
 } from "../dashboards/shared/design-utils";
 type ServiceFilter = "all" | "risk" | "warn";
 
+/** Selects the progress-bar color that matches a service readiness state. */
 function readinessProgressClass(tone: EventorchTone): string {
   if (tone === "risk") return "accent-risk";
   if (tone === "warn") return "accent-warn";
   return "accent-ok";
 }
 
-// ─── Grouped table components ────────────────────────────────────────────────
-
-function WorkstreamGroupHeader({
-  workstream,
-  visibleCount,
-  collapsed,
-  canEdit,
-  canAddServices,
-  onToggle,
-  onEdit,
-  onAddServices,
-}: {
-  readonly workstream: EventorchWorkstream;
-  readonly visibleCount: number;
-  readonly collapsed: boolean;
-  readonly canEdit: boolean;
-  readonly canAddServices: boolean;
-  readonly onToggle: () => void;
-  readonly onEdit: () => void;
-  readonly onAddServices: () => void;
-}) {
-  return (
-    <TableRow
-      className="bg-paper-2 hover:bg-paper-2 border-y border-rule cursor-pointer select-none"
-      onClick={onToggle}
-    >
-      <TableCell colSpan={7} className="py-2.5 px-4">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: identity */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Icon
-              name="ChevronRight"
-              size={13}
-              className={`text-ink-4 transition-transform duration-150 shrink-0 ${collapsed ? "" : "rotate-90"}`}
-            />
-            <span
-              className={`inline-block w-2 h-2 rounded-full shrink-0 ${streamClass(workstream.tone)}`}
-            />
-            <span className="text-sm font-semibold text-ink truncate">
-              {workstream.name}
-            </span>
-            <span className="text-xs text-ink-5 font-mono shrink-0">
-              {visibleCount} service{visibleCount !== 1 ? "s" : ""}
-            </span>
-          </div>
-
-          {/* Right: lead + workstream actions */}
-          <div className="flex items-center gap-3 shrink-0">
-            {workstream.lead && (
-              <span className="flex items-center gap-1.5 text-xs text-ink-4">
-                <span className="grid place-items-center w-5 h-5 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
-                  {workstream.lead.initials}
-                </span>
-                <span className="text-ink-3">{workstream.lead.name}</span>
-              </span>
-            )}
-            {canAddServices ? (
-              <Button
-                aria-label={`Add services to ${workstream.name}`}
-                size="sm"
-                type="button"
-                variant="outline"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onAddServices();
-                }}
-              >
-                <Icon name="Plus" size={12} />
-                Add service
-              </Button>
-            ) : null}
-            {canEdit && (
-              <button
-                type="button"
-                aria-label="Edit workstream"
-                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors duration-150"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit();
-                }}
-              >
-                <Icon name="Pencil" size={13} />
-              </button>
-            )}
-          </div>
-        </div>
-      </TableCell>
-    </TableRow>
-  );
-}
-
+/**
+ * Renders a desktop service row. Descriptions wrap inside the service column so
+ * long UOB-derived scope remains visible, while workstream is read-only context.
+ */
 function ServiceTableRow({
   service,
+  workstreamName,
   approved,
   planId,
   eventId,
   onOpen,
 }: {
   readonly service: EventorchService;
+  readonly workstreamName: string;
   readonly approved: boolean;
   readonly planId: string | undefined;
   readonly eventId: string | undefined;
@@ -173,16 +79,23 @@ function ServiceTableRow({
       className="cursor-pointer transition-colors duration-150 hover:bg-paper"
       onClick={onOpen}
     >
-      <TableCell className="text-ink-5 font-mono text-xs tracking-widest pl-10">
-        {service.code}
-      </TableCell>
-      <TableCell>
-        <div className="text-sm font-semibold text-ink">{service.name}</div>
-        <span className="block text-xs font-normal text-ink-4 leading-snug mt-0.5">
+      <TableCell className="align-top">
+        <div className="font-mono text-xs uppercase tracking-widest text-ink-5">
+          {service.code}
+        </div>
+        <div className="mt-1 text-sm font-semibold text-ink">
+          {service.name}
+        </div>
+        <span className="mt-1 block whitespace-normal break-words text-xs font-normal leading-relaxed text-ink-4">
           {service.scope}
         </span>
       </TableCell>
-      <TableCell className="text-sm">
+      <TableCell className="align-top text-sm text-ink-3">
+        <span className="block whitespace-normal break-words">
+          {workstreamName}
+        </span>
+      </TableCell>
+      <TableCell className="align-top text-sm">
         <div className="flex items-center gap-2 min-w-0">
           <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
             {service.assignedMember?.initials ?? service.ownerInitials}
@@ -192,8 +105,10 @@ function ServiceTableRow({
           </span>
         </div>
       </TableCell>
-      <TableCell className="text-sm text-ink-3">{service.provider}</TableCell>
-      <TableCell>
+      <TableCell className="align-top text-sm text-ink-3">
+        <span className="block truncate">{service.provider}</span>
+      </TableCell>
+      <TableCell className="align-top">
         <div className="grid grid-cols-6 items-center gap-2">
           <progress
             aria-label={`${service.name} readiness`}
@@ -206,7 +121,7 @@ function ServiceTableRow({
           </span>
         </div>
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="align-top text-right">
         <span
           className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
         >
@@ -214,7 +129,7 @@ function ServiceTableRow({
         </span>
       </TableCell>
       <TableCell
-        className="text-right pr-4"
+        className="align-top text-right pr-4"
         onClick={(e) => e.stopPropagation()}
       >
         <DropdownMenu>
@@ -254,11 +169,14 @@ function ServiceTableRow({
   );
 }
 
+/** Presents the complete external-service summary without clipping its scope. */
 function MobileServiceCard({
   service,
+  workstreamName,
   onOpen,
 }: {
   readonly service: EventorchService;
+  readonly workstreamName: string;
   readonly onOpen: () => void;
 }) {
   return (
@@ -283,9 +201,16 @@ function MobileServiceCard({
         </span>
       </div>
 
-      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-4">
+      <p className="mt-2 whitespace-normal break-words text-xs leading-relaxed text-ink-4">
         {service.scope}
       </p>
+
+      <div className="mt-3 border-t border-rule pt-3 text-xs">
+        <div className="uppercase tracking-wider text-ink-5">Workstream</div>
+        <div className="mt-1 whitespace-normal text-ink-3">
+          {workstreamName}
+        </div>
+      </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-rule pt-3 text-xs">
         <div className="min-w-0">
@@ -321,8 +246,7 @@ function MobileServiceCard({
   );
 }
 
-// ─── Service rows (grouped) ───────────────────────────────────────────────────
-
+/** Owns the flat service register and its service-specific editing flows. */
 function ServiceRows({ data }: { readonly data: EventorchData }) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -334,11 +258,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [filter, setFilter] = useState<ServiceFilter>("all");
-  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const [editingWorkstream, setEditingWorkstream] =
-    useState<PlanningWorkstreamNode | null>(null);
+  const [selectWorkstreamOpen, setSelectWorkstreamOpen] = useState(false);
   const [serviceCatalogWorkstream, setServiceCatalogWorkstream] =
     useState<EventorchWorkstream | null>(null);
   const [createServiceWorkstream, setCreateServiceWorkstream] =
@@ -348,8 +268,6 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     null,
   );
 
-  const updateWorkstream = useUpdateWorkstreamMutation(eventId, planId);
-  const removeWorkstream = useRemoveWorkstreamMutation(eventId, planId);
   const catalogQuery = useWorkstreamCatalog(
     serviceCatalogWorkstream ? planId : undefined,
     serviceCatalogWorkstream?.id,
@@ -364,8 +282,8 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     serviceCatalogWorkstream?.id,
     eventId,
   );
-  const { data: teamMembers = [] } = useEventTeamMembers(eventId ?? "");
 
+  /** Opens the canonical workspace for one external service record. */
   const openService = (serviceId: string) => {
     if (!eventId) return;
     router.push(`/events/${eventId}/services/${serviceId}`);
@@ -383,55 +301,34 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
     return data.services.filter((s) => s.tone === filter);
   }, [data.services, filter]);
 
-  // Group filtered services under their workstream, preserving workstream order.
-  const groups = useMemo(() => {
-    const byWorkstream = new Map<string, EventorchService[]>();
-    for (const service of filteredServices) {
-      const key = service.workstreamId || "__unassigned__";
-      const bucket = byWorkstream.get(key) ?? [];
-      bucket.push(service);
-      byWorkstream.set(key, bucket);
-    }
+  // Workstream names are labels in Services, never editable lane controls.
+  const workstreamNames = useMemo(
+    () =>
+      new Map<string, string>(
+        data.workstreams.map((workstream) => [
+          workstream.id,
+          workstream.name,
+        ] as const),
+      ),
+    [data.workstreams],
+  );
 
-    const result: Array<{
-      workstream: EventorchWorkstream | null;
-      workstreamId: string;
-      services: EventorchService[];
-    }> = [];
+  const visibleWorkstreamCount = useMemo(
+    () =>
+      new Set(
+        filteredServices
+          .map((service) => service.workstreamId)
+          .filter((workstreamId) => workstreamNames.has(workstreamId)),
+      ).size,
+    [filteredServices, workstreamNames],
+  );
 
-    for (const ws of data.workstreams) {
-      const services = byWorkstream.get(ws.id) ?? [];
-      if (filter === "all" || services.length > 0) {
-        result.push({ workstream: ws, workstreamId: ws.id, services });
-      }
-    }
-
-    const unassigned = byWorkstream.get("__unassigned__");
-    if (unassigned && unassigned.length > 0) {
-      result.push({
-        workstream: null,
-        workstreamId: "__unassigned__",
-        services: unassigned,
-      });
-    }
-
-    return result;
-  }, [filteredServices, data.workstreams, filter]);
-
+  /** Activates or removes one catalog service beneath the selected lane. */
   function toggleCatalogService(serviceSlug: string, currentlyActive: boolean) {
     setTogglingServiceSlug(serviceSlug);
     const mutation = currentlyActive ? removeCatalogService : addCatalogService;
     mutation.mutate(serviceSlug, {
       onSettled: () => setTogglingServiceSlug(null),
-    });
-  }
-
-  function toggleCollapse(id: string) {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
     });
   }
 
@@ -472,59 +369,41 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
       {/* Table */}
       <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 h-7 px-2.5 rounded-full bg-eo-card border border-rule text-ink-3 text-sm">
-            <Icon name="Filter" size={12} />
-            Server snapshot
-            <span className="text-accent font-semibold">
+          <span className="text-sm text-ink-4">
+            <strong className="font-semibold text-ink">
               {filteredServices.length}
-            </span>
-          </span>
-          <div className="hidden flex-1 sm:block" />
-          <span className="w-full text-xs text-ink-4 sm:w-auto">
-            {filteredServices.length} services · {data.workstreams.length}{" "}
+            </strong>{" "}
+            external services across{" "}
+            <strong className="font-semibold text-ink">
+              {visibleWorkstreamCount}
+            </strong>{" "}
             workstreams
           </span>
+          <div className="hidden flex-1 sm:block" />
+          {!approved && planId ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setSelectWorkstreamOpen(true)}
+            >
+              <Icon name="Plus" className="size-3" />
+              Add external service
+            </Button>
+          ) : null}
         </div>
 
-        <div className="space-y-5 md:hidden">
-          {groups.length ? (
-            groups.map(({ workstream, workstreamId, services }) => (
-              <section key={workstreamId}>
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${streamClass(workstream?.tone ?? "ink")}`}
-                    />
-                    <h2 className="truncate text-sm font-semibold text-ink">
-                      {workstream?.name ?? "Unassigned"}
-                    </h2>
-                  </div>
-                  <span className="shrink-0 font-mono text-xs text-ink-5">
-                    {services.length}
-                  </span>
-                </div>
-                {workstream && !approved ? (
-                  <Button
-                    className="mb-2"
-                    onClick={() => setServiceCatalogWorkstream(workstream)}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    <Icon name="Plus" className="mr-1 size-3" />
-                    Add service
-                  </Button>
-                ) : null}
-                <div className="space-y-2">
-                  {services.map((service) => (
-                    <MobileServiceCard
-                      key={service.id}
-                      onOpen={() => openService(service.id)}
-                      service={service}
-                    />
-                  ))}
-                </div>
-              </section>
+        <div className="space-y-2 xl:hidden">
+          {filteredServices.length ? (
+            filteredServices.map((service) => (
+              <MobileServiceCard
+                key={service.id}
+                onOpen={() => openService(service.id)}
+                service={service}
+                workstreamName={
+                  workstreamNames.get(service.workstreamId) ?? "Unassigned"
+                }
+              />
             ))
           ) : (
             <div className="rounded-lg border border-rule bg-eo-card p-4 text-sm text-ink-4">
@@ -534,17 +413,17 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         </div>
 
         <div
-          data-tour="workstreams"
-          className="hidden overflow-hidden rounded-lg border border-rule bg-eo-card md:block"
+          data-tour="services"
+          className="hidden overflow-hidden rounded-lg border border-rule bg-eo-card xl:block"
         >
-          <Table className="min-w-full">
+          <Table className="w-full table-fixed">
             <TableHeader>
               <TableRow className="bg-paper-2 hover:bg-paper-2">
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-24 pl-10">
-                  Code
-                </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
+                <TableHead className="w-2/5 text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Service
+                </TableHead>
+                <TableHead className="w-1/6 text-ink-4 text-xs uppercase tracking-widest font-semibold">
+                  Workstream
                 </TableHead>
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Owner
@@ -552,7 +431,7 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Provider
                 </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold w-32">
+                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
                   Readiness
                 </TableHead>
                 <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold text-right">
@@ -562,60 +441,20 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {groups.length ? (
-                groups.map(({ workstream, workstreamId, services }) => {
-                  const collapsed = collapsedIds.has(workstreamId);
-                  const snapshotWorkstream = workstream
-                    ? (snapshot?.workstreams.find(
-                        (w) => (w.code ?? w.id) === workstream.id,
-                      ) ?? null)
-                    : null;
-
-                  const placeholderWorkstream: EventorchWorkstream =
-                    workstream ?? {
-                      id: "__unassigned__",
-                      name: "Unassigned",
-                      tone: "ink",
-                      serviceIds: [],
-                      services: services.length,
-                      progress: 0,
-                      status: "info" as EventorchTone,
-                      lead: null,
-                    };
-
-                  return (
-                    <Fragment key={workstreamId}>
-                      <WorkstreamGroupHeader
-                        workstream={placeholderWorkstream}
-                        visibleCount={services.length}
-                        collapsed={collapsed}
-                        canEdit={!approved && snapshotWorkstream !== null}
-                        canAddServices={
-                          !approved && snapshotWorkstream !== null
-                        }
-                        onToggle={() => toggleCollapse(workstreamId)}
-                        onEdit={() =>
-                          snapshotWorkstream &&
-                          setEditingWorkstream(snapshotWorkstream)
-                        }
-                        onAddServices={() =>
-                          workstream && setServiceCatalogWorkstream(workstream)
-                        }
-                      />
-                      {!collapsed &&
-                        services.map((service) => (
-                          <ServiceTableRow
-                            key={service.id}
-                            service={service}
-                            approved={approved}
-                            planId={planId}
-                            eventId={eventId}
-                            onOpen={() => openService(service.id)}
-                          />
-                        ))}
-                    </Fragment>
-                  );
-                })
+              {filteredServices.length ? (
+                filteredServices.map((service) => (
+                  <ServiceTableRow
+                    key={service.id}
+                    service={service}
+                    workstreamName={
+                      workstreamNames.get(service.workstreamId) ?? "Unassigned"
+                    }
+                    approved={approved}
+                    planId={planId}
+                    eventId={eventId}
+                    onOpen={() => openService(service.id)}
+                  />
+                ))
               ) : (
                 <TableRow>
                   <TableCell className="text-ink-4 text-sm" colSpan={7}>
@@ -630,55 +469,13 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
         </div>
       </div>
 
-      <EditWorkstreamDialog
-        open={editingWorkstream !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditingWorkstream(null);
-        }}
-        initialValues={{
-          name: editingWorkstream?.name ?? "",
-          description: editingWorkstream?.description ?? "",
-          ownerRole: editingWorkstream?.ownerRole ?? "",
-          leadTeamMemberId: editingWorkstream?.lead?.id ?? null,
-        }}
-        serviceCount={
-          editingWorkstream
-            ? data.services.filter(
-                (s) =>
-                  s.workstreamId ===
-                  (editingWorkstream.code ?? editingWorkstream.id),
-              ).length
-            : 0
-        }
-        otherWorkstreams={(snapshot?.workstreams ?? [])
-          .filter((w) => w.id !== editingWorkstream?.id)
-          .map((w) => ({ id: w.id, name: w.name }))}
-        teamMembers={teamMembers}
-        saving={updateWorkstream.isPending}
-        removing={removeWorkstream.isPending}
-        onSave={(values) => {
-          if (!editingWorkstream || !planId) return;
-          updateWorkstream.mutate(
-            {
-              workstreamId: editingWorkstream.id,
-              fields: {
-                name: values.name,
-                description: values.description || null,
-                ownerRole: values.ownerRole || null,
-                leadTeamMemberId: values.leadTeamMemberId,
-              },
-            },
-            { onSuccess: () => setEditingWorkstream(null) },
-          );
-        }}
-        onRemove={(moveToWorkstreamId) => {
-          if (!editingWorkstream || !planId) return;
-          removeWorkstream.mutate(
-            { workstreamId: editingWorkstream.id, moveToWorkstreamId },
-            {
-              onSuccess: () => setEditingWorkstream(null),
-            },
-          );
+      <SelectServiceWorkstreamDialog
+        open={selectWorkstreamOpen}
+        onOpenChange={setSelectWorkstreamOpen}
+        workstreams={data.workstreams}
+        onSelect={(workstream) => {
+          setSelectWorkstreamOpen(false);
+          setServiceCatalogWorkstream(workstream);
         }}
       />
       <WorkstreamServicesModal
@@ -716,16 +513,8 @@ function ServiceRows({ data }: { readonly data: EventorchData }) {
 
 // ─── Page export ─────────────────────────────────────────────────────────────
 
+/** Renders the provider-facing service register without workstream editing. */
 export function ServicesView() {
-  const params = useParams<{ readonly eventId?: string }>();
-  const eventId =
-    typeof params.eventId === "string" ? params.eventId : undefined;
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const planId = snapshotQuery.data?.overview.planId;
-  const generatePlanning = useGeneratePlanMutation(eventId);
-  const conceptApproval = useConceptApprovalStatus(eventId);
-  const [generationError, setGenerationError] = useState<string | null>(null);
-
   return (
     <DesignShell active="coordination">
       {(data) => (
@@ -733,47 +522,18 @@ export function ServicesView() {
           <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <AiGeneratedMarker
-                  className="mb-2"
-                  label="Operational capabilities"
-                />
+                <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-accent">
+                  External provider coordination
+                </p>
                 <h1 className="font-serif text-3xl font-normal tracking-tight text-ink mb-1.5 m-0">
                   Services
                 </h1>
                 <p className="text-ink-4 text-sm max-w-2xl">
-                  Each row is rendered from the service graph nodes returned by
-                  the server planning snapshot.
+                  Coordinate event capabilities delivered by venues, vendors,
+                  agencies, and specialist providers.
                 </p>
               </div>
-              {planId ? (
-                <PlanningInitializationControl
-                  conceptApproved={conceptApproval.approved}
-                  hasWorkspace={data.workstreams.length > 0}
-                  initializing={generatePlanning.isPending}
-                  label="Generate workstream and services"
-                  onInitialize={() => {
-                    setGenerationError(null);
-                    generatePlanning.mutate(planId, {
-                      onError: (error) =>
-                        setGenerationError(
-                          getApiErrorMessage(
-                            error,
-                            "Unable to generate workstreams and services.",
-                          ),
-                        ),
-                    });
-                  }}
-                />
-              ) : null}
             </div>
-            {generationError ? (
-              <p className="mt-3 text-sm text-danger">{generationError}</p>
-            ) : !conceptApproval.approved && planId ? (
-              <p className="mt-3 text-sm text-ink-4">
-                The client needs to approve the event concept before the
-                workstream and services plan can be generated.
-              </p>
-            ) : null}
           </div>
           <ServiceRows data={data} />
         </div>
