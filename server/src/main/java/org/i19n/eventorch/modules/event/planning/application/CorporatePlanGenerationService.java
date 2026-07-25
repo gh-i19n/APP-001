@@ -65,6 +65,16 @@ public class CorporatePlanGenerationService {
 
     private static final String COORDINATION_CATALOG_VERSION = "corporate-event-catalog-v2";
 
+    /**
+     * Code prefix that marks a service row as authored by plan generation.
+     *
+     * Generation writes "service-venue"; the catalog modal writes the bare "venue";
+     * a planner creating one by hand gets a random code like "AVSE-3F2A". Only the
+     * prefixed form tells us generation created the row, which is what lets
+     * regeneration flag its own stale output without touching anyone else's.
+     */
+    private static final String GENERATED_SERVICE_CODE_PREFIX = "service-";
+
     private final CorporatePlanGenerationStore generationStore;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
@@ -704,6 +714,25 @@ public class CorporatePlanGenerationService {
                 : workstreamSlug;
     }
 
+    /**
+     * Normalizes a service code back to its bare catalog slug.
+     *
+     * The same service can be stored under two codes: generation writes
+     * "service-venue", while a planner adding it from the catalog modal writes the
+     * raw "venue". Both name one service, so regeneration must treat them as the
+     * same row or it would create a duplicate alongside the planner's copy. This is
+     * the service-side twin of {@link #catalogWorkstreamSlug}, and it matches the
+     * both-forms lookup {@link #findBySlugBothForms} already relies on.
+     */
+    private String catalogServiceSlug(String serviceCode) {
+        if (serviceCode == null) {
+            return null;
+        }
+        return serviceCode.startsWith(GENERATED_SERVICE_CODE_PREFIX)
+                ? serviceCode.substring(GENERATED_SERVICE_CODE_PREFIX.length())
+                : serviceCode;
+    }
+
     /** Rejects planner changes after the Coordination plan has been approved. */
     private CorporateEventPlan requireEditablePlan(UUID planId) {
         CorporateEventPlan plan = generationStore.findPlanById(planId)
@@ -1338,49 +1367,150 @@ public class CorporatePlanGenerationService {
         }
     }
 
+    /**
+     * Reconciles the generated services against what the plan already holds.
+     *
+     * Regeneration happens when a reopened Concept is amended and re-approved. By
+     * then the planner has usually been working for weeks: services carry assigned
+     * owners, accepted vendor quotes, financial records and budget links. So this
+     * merges rather than rebuilds — it matches on the natural key
+     * {@code (planId, serviceCode)} and keeps the existing row's primary key, which
+     * is what actually preserves every foreign key pointing at that service
+     * (proposals, financial records, deliverables, approvals, tasks).
+     *
+     * This mirrors {@link #persistWorkstreams}, which has always merged. Services
+     * previously did a hard delete-and-recreate with fresh random ids, so any new
+     * Concept baseline silently destroyed all of the above.
+     *
+     * The ownership split is deliberate. On a row that already exists, generation
+     * refreshes only the provenance it alone owns — why the service exists, and the
+     * risk/readiness signals attached to it. Everything a planner can edit through
+     * {@link #updateServiceRequirementFields} is left exactly as the planner left
+     * it, because their edit is more current than a catalog default.
+     */
     private void persistServiceRequirements(UUID planId,
             List<PlanningPlanGeneration.ServiceDef> defs) {
-        generationStore.deleteServicesByPlanId(planId);
+        Map<String, ServiceRequirement> existingByCode = new LinkedHashMap<>();
+        for (ServiceRequirement existing : generationStore.findServicesForCatalog(planId)) {
+            if (existing.getServiceCode() != null) {
+                existingByCode.putIfAbsent(catalogServiceSlug(existing.getServiceCode()), existing);
+            }
+        }
+        Set<String> regeneratedCodes = new HashSet<>();
+
         for (PlanningPlanGeneration.ServiceDef def : defs) {
-            ServiceRequirement sr = new ServiceRequirement();
-            sr.setId(UUID.randomUUID());
-            sr.setPlanId(planId);
-            sr.setServiceName(def.serviceName());
-            sr.setServiceCode(def.id());
-            sr.setCategory(def.category() != null ? def.category() : "OTHER");
-            sr.setStatus(parseServiceStatus(def.status()));
-            sr.setPriority(parsePriority(def.priority()));
-            sr.setRequiredPhase(parsePhaseScope(def.requiredPhase()));
-            sr.setTiming(parseServiceTiming(def.timing()));
-            sr.setWorkstreamId(def.workstreamId());
-            sr.setDescription(def.description());
-            sr.setSourceJson(serialize(def.source()));
-            sr.setOwnerJson(serialize(def.owner()));
-            sr.setProviderJson(serialize(def.provider()));
-            sr.setScopeJson(serialize(def.scope()));
-            sr.setRequirementsJson(serialize(def.requirements()));
-            sr.setDeliverablesJson(serialize(def.deliverables()));
-            sr.setTimingDetailsJson(serialize(def.timingDetails()));
-            sr.setDependenciesJson(def.serviceDependencies() != null
-                    ? serialize(def.serviceDependencies())
-                    : serialize(def.dependencies()));
-            sr.setConstraintsJson(serialize(def.constraints()));
-            sr.setRiskIdsJson(serialize(def.riskIds()));
-            sr.setBudgetLineIdsJson(serialize(def.budgetLineIds()));
-            // Promote the primary funding line to the real foreign key so the
-            // service and its budget are linked without the planner having to
-            // wire them together by hand afterwards.
+            String slug = catalogServiceSlug(def.id());
+            regeneratedCodes.add(slug);
+            ServiceRequirement sr = existingByCode.get(slug);
+            if (sr == null) {
+                sr = newGeneratedService(planId, def);
+            } else {
+                refreshGeneratedProvenance(sr, def);
+            }
+            sr.setUpdatedAt(Instant.now());
+            generationStore.saveService(sr);
+        }
+
+        flagServicesTheBaselineNoLongerJustifies(existingByCode, regeneratedCodes);
+    }
+
+    /**
+     * Builds a service row that generation is creating for the first time.
+     *
+     * Only this path writes the full generated payload. Once the row exists the
+     * planner owns most of these fields, so regeneration stops overwriting them.
+     */
+    private ServiceRequirement newGeneratedService(UUID planId,
+            PlanningPlanGeneration.ServiceDef def) {
+        ServiceRequirement sr = new ServiceRequirement();
+        sr.setId(UUID.randomUUID());
+        sr.setPlanId(planId);
+        sr.setServiceName(def.serviceName());
+        sr.setServiceCode(def.id());
+        sr.setCategory(def.category() != null ? def.category() : "OTHER");
+        sr.setStatus(parseServiceStatus(def.status()));
+        sr.setPriority(parsePriority(def.priority()));
+        sr.setRequiredPhase(parsePhaseScope(def.requiredPhase()));
+        sr.setTiming(parseServiceTiming(def.timing()));
+        sr.setWorkstreamId(def.workstreamId());
+        sr.setDescription(def.description());
+        sr.setOwnerJson(serialize(def.owner()));
+        sr.setProviderJson(serialize(def.provider()));
+        sr.setScopeJson(serialize(def.scope()));
+        sr.setRequirementsJson(serialize(def.requirements()));
+        sr.setDeliverablesJson(serialize(def.deliverables()));
+        sr.setTimingDetailsJson(serialize(def.timingDetails()));
+        sr.setDependenciesJson(def.serviceDependencies() != null
+                ? serialize(def.serviceDependencies())
+                : serialize(def.dependencies()));
+        sr.setConstraintsJson(serialize(def.constraints()));
+        sr.setProgrammeItemIdsJson(serialize(def.programmeItemIds()));
+        sr.setValidationWarningsJson("[]");
+        sr.setRiskIfMissing(def.riskIfMissing());
+        sr.setSuggestedOwnerRole(def.suggestedOwnerRole());
+        sr.setSubtypeSpecific(false);
+        // Promote the primary funding line to the real foreign key so the
+        // service and its budget are linked without the planner having to
+        // wire them together by hand afterwards.
+        sr.setBudgetLineId(firstBudgetLineId(def.budgetLineIds()));
+        sr.setCreatedAt(Instant.now());
+        refreshGeneratedProvenance(sr, def);
+        return sr;
+    }
+
+    /**
+     * Re-applies the fields generation owns outright on an existing service.
+     *
+     * These are precisely the fields {@link #updateServiceRequirementFields} cannot
+     * patch — the planner has no way to author them, so refreshing them cannot
+     * overwrite anyone's work. They answer "why does this service exist under the
+     * current Concept baseline", which is exactly what a regeneration should update.
+     *
+     * The budget link is filled in only when the service has none. An existing link
+     * is a planner decision (or an earlier generation's) and outranks a fresh guess.
+     */
+    private void refreshGeneratedProvenance(ServiceRequirement sr,
+            PlanningPlanGeneration.ServiceDef def) {
+        sr.setSourceJson(serialize(def.source()));
+        sr.setRiskIdsJson(serialize(def.riskIds()));
+        sr.setBudgetLineIdsJson(serialize(def.budgetLineIds()));
+        sr.setMissingFieldIdsJson(serialize(def.missingFieldIds()));
+        sr.setCoordinationRulesJson(serialize(def.coordinationRules()));
+        sr.setReadinessJson(serialize(def.readiness()));
+        sr.setLifecycleJson(serialize(def.lifecycle()));
+        if (sr.getBudgetLineId() == null) {
             sr.setBudgetLineId(firstBudgetLineId(def.budgetLineIds()));
-            sr.setProgrammeItemIdsJson(serialize(def.programmeItemIds()));
-            sr.setMissingFieldIdsJson(serialize(def.missingFieldIds()));
-            sr.setCoordinationRulesJson(serialize(def.coordinationRules()));
-            sr.setReadinessJson(serialize(def.readiness()));
-            sr.setLifecycleJson(serialize(def.lifecycle()));
-            sr.setValidationWarningsJson("[]");
-            sr.setRiskIfMissing(def.riskIfMissing());
-            sr.setSuggestedOwnerRole(def.suggestedOwnerRole());
-            sr.setSubtypeSpecific(false);
-            sr.setCreatedAt(Instant.now());
+        }
+    }
+
+    /**
+     * Marks generated services that the refreshed Concept baseline no longer covers.
+     *
+     * They are flagged, never deleted. A service that fell out of scope may still be
+     * one the planner wants, and if it has already attracted a vendor quote or an
+     * approval then deleting it would destroy commercial history. NEEDS_REVIEW puts
+     * the decision in front of the planner instead of making it for them.
+     *
+     * Only rows generation itself created are considered — those carry the
+     * {@code service-} code prefix. Catalog-added and planner-created services are
+     * left alone, because generation never claimed them. Anything already committed
+     * to a vendor or an approval is also left alone: downgrading the status of a
+     * service with a signed quote would misrepresent it.
+     */
+    private void flagServicesTheBaselineNoLongerJustifies(
+            Map<String, ServiceRequirement> existingByCode,
+            Set<String> regeneratedCodes) {
+        for (Map.Entry<String, ServiceRequirement> entry : existingByCode.entrySet()) {
+            ServiceRequirement sr = entry.getValue();
+            if (regeneratedCodes.contains(entry.getKey())
+                    || sr.getServiceCode() == null
+                    || !sr.getServiceCode().startsWith(GENERATED_SERVICE_CODE_PREFIX)
+                    || sr.getAcceptedProposalId() != null
+                    || sr.getApprovalRequestId() != null
+                    || sr.getStatus() == ServiceRequirementStatus.NEEDS_REVIEW) {
+                continue;
+            }
+            sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
             sr.setUpdatedAt(Instant.now());
             generationStore.saveService(sr);
         }

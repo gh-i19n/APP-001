@@ -14,6 +14,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.CorporateEventSubt
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimateVersion;
@@ -329,6 +330,77 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(regenerated.getCoordinationGeneratedFromConceptLockedAt())
                 .isAfter(firstBaseline);
         assertThat(service.getServiceRequirements(plan.getId())).isNotEmpty();
+    }
+
+    /**
+     * The regression this whole change exists for.
+     *
+     * Regeneration used to hard-delete every service row for the plan and recreate
+     * it with a fresh random id. Because proposals, financial records, deliverables
+     * and approvals all point at the service by id, a single re-approved Concept
+     * silently destroyed the planner's commercial history. Identity must survive.
+     */
+    @Test
+    void newConceptBaselinePreservesServiceIdentityAndPlannerEdits() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
+        service.generatePlan(plan.getId());
+
+        ServiceRequirement before = service.getServiceRequirements(plan.getId()).getFirst();
+        UUID originalId = before.getId();
+        UUID originalBudgetLineId = before.getBudgetLineId();
+        service.updateServiceRequirementFields(
+                originalId,
+                new java.util.HashMap<>(Map.of(
+                        "expectedVersion", before.getVersion(),
+                        "description", "Planner scoped this against the amended brief.",
+                        "status", "SCOPED",
+                        "suggestedOwnerRole", "Head of Venue")));
+
+        advanceConceptLock(plan.getEventId());
+        service.generatePlan(plan.getId());
+
+        ServiceRequirement after = service.getServiceRequirements(plan.getId()).stream()
+                .filter(candidate -> candidate.getId().equals(originalId))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "Regeneration replaced the service row instead of merging it, "
+                                + "which orphans every proposal and financial record pointing at it."));
+
+        assertThat(after.getDescription()).isEqualTo("Planner scoped this against the amended brief.");
+        assertThat(after.getStatus()).isEqualTo(ServiceRequirementStatus.SCOPED);
+        assertThat(after.getSuggestedOwnerRole()).isEqualTo("Head of Venue");
+        assertThat(after.getBudgetLineId()).isEqualTo(originalBudgetLineId);
+    }
+
+    /**
+     * A service the planner added by hand was never generation's to remove. The old
+     * delete-by-plan-id wiped it anyway, so a planner lost bespoke scope every time
+     * a Concept amendment landed.
+     */
+    @Test
+    void newConceptBaselinePreservesPlannerCreatedServices() {
+        CorporateEventPlan plan = seedPlan();
+        lockCurrentConcept(plan.getEventId());
+        seedAndImportBaselineBudget(plan);
+        service.generatePlan(plan.getId());
+
+        String workstreamCode = service.getWorkstreams(plan.getId()).getFirst().getWorkstreamCode();
+        ServiceRequirement plannerService = service.createServiceRequirement(
+                plan.getId(), "Bespoke drone coverage", workstreamCode, Priority.HIGH,
+                "MEDIA_PHOTO_VIDEO", null, "Negotiated directly with the client.", "Producer");
+
+        advanceConceptLock(plan.getEventId());
+        service.generatePlan(plan.getId());
+
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .as("a planner-created service must survive a Concept amendment")
+                .anySatisfy(candidate -> {
+                    assertThat(candidate.getId()).isEqualTo(plannerService.getId());
+                    assertThat(candidate.getServiceName()).isEqualTo("Bespoke drone coverage");
+                    assertThat(candidate.getDescription()).isEqualTo("Negotiated directly with the client.");
+                });
     }
 
     /**
