@@ -120,7 +120,8 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
             List.of("Deterministic baseline estimate — replace with a configured AI provider for a grounded figure."),
             factors,
             "LOW",
-            currency
+            currency,
+            List.of()
         );
     }
 
@@ -158,7 +159,9 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
             BigDecimal.valueOf(amount),
             "Baseline for " + capability.name().toLowerCase().replace('_', ' ')
                 + " scaled by attendance and location.",
-            "LOW"
+            "LOW",
+            null,
+            null
         );
     }
 

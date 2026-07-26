@@ -91,7 +91,7 @@ class BudgetEstimateBridgeServiceTest {
 
     private BudgetEstimateDocument document(BudgetEstimateDraft.EstimateLine... lines) {
         return new BudgetEstimateDocument(
-            new BudgetEstimateDraft(List.of(lines), List.of(), List.of(), null, "GBP"),
+            new BudgetEstimateDraft(List.of(lines), List.of(), List.of(), null, "GBP", List.of()),
             (BudgetEstimateAnalysis) null
         );
     }
@@ -99,7 +99,7 @@ class BudgetEstimateBridgeServiceTest {
     private BudgetEstimateDraft.EstimateLine estimateLine(
         String label, String ref, EventCapability capability, String amount) {
         return new BudgetEstimateDraft.EstimateLine(
-            label, ref, capability, new BigDecimal(amount), null, null);
+            label, ref, capability, new BigDecimal(amount), null, null, null, null);
     }
 
     @Test

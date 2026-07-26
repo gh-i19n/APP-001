@@ -13,9 +13,11 @@ import java.util.List;
  * it never overwrites the planner-owned {@code EventBudget.totalAmount}; the
  * {@link BudgetEstimateAnalysis} compares the two.
  *
- * <p>Each {@link EstimateLine} carries a {@code capabilityType} and a
- * {@code scopeReference} so a later Coordination-stage bridge can map accepted
- * estimate lines onto workstream-scoped budget lines.
+ * <p>Each {@link EstimateLine} names the catalog service it funds, so the
+ * estimate, the budget, and the plan all describe one piece of work in the same
+ * words (ADR-019). Scope with no catalog service to fund it is held separately
+ * in {@link UncataloguedItem} rather than being attributed to a near-miss
+ * service.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BudgetEstimateDraft(
@@ -23,12 +25,19 @@ public record BudgetEstimateDraft(
         List<String> assumptions,
         List<String> factorsConsidered,
         String overallConfidence,
-        String currency) {
+        String currency,
+        /**
+         * Scope the catalog has no service for. Kept separate rather than
+         * force-fitted onto a near-miss slug: a wrong attribution is harder to
+         * see and correct than an explicit gap.
+         */
+        List<UncataloguedItem> uncatalogued) {
 
     public BudgetEstimateDraft {
         lines = lines != null ? List.copyOf(lines) : List.of();
         assumptions = assumptions != null ? List.copyOf(assumptions) : List.of();
         factorsConsidered = factorsConsidered != null ? List.copyOf(factorsConsidered) : List.of();
+        uncatalogued = uncatalogued != null ? List.copyOf(uncatalogued) : List.of();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -38,10 +47,27 @@ public record BudgetEstimateDraft(
             EventCapability capabilityType,
             BigDecimal estimatedAmount,
             String rationale,
-            String confidence) {
+            String confidence,
+            /**
+             * The catalog service this line funds. Null only for the contingency
+             * reserve, which is a computed floor rather than a purchased
+             * capability.
+             */
+            String catalogServiceSlug,
+            /** The UOB section that justifies this service being on the plan. */
+            String justifyingSection) {
+    }
+
+    /** Scope with no catalog service to fund it. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record UncataloguedItem(
+            String label,
+            BigDecimal estimatedAmount,
+            String rationale,
+            String justifyingSection) {
     }
 
     public static BudgetEstimateDraft empty() {
-        return new BudgetEstimateDraft(List.of(), List.of(), List.of(), null, null);
+        return new BudgetEstimateDraft(List.of(), List.of(), List.of(), null, null, List.of());
     }
 }

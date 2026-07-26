@@ -130,7 +130,9 @@ final class BudgetEstimateAi {
                     capabilityValue(node.get("capabilityType")),
                     decimalValue(node.get("estimatedAmount")),
                     stringValue(node.get("rationale")),
-                    stringValue(node.get("confidence"))
+                    stringValue(node.get("confidence")),
+                    null,
+                    null
                 ));
             }
         }
@@ -139,7 +141,8 @@ final class BudgetEstimateAi {
             stringList(root.get("assumptions")),
             stringList(root.get("factorsConsidered")),
             stringValue(root.get("overallConfidence")),
-            stringValue(root.get("currency"))
+            stringValue(root.get("currency")),
+            List.of()
         );
     }
 

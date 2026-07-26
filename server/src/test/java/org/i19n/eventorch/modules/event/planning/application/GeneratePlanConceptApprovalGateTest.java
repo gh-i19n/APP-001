@@ -1035,7 +1035,7 @@ class GeneratePlanConceptApprovalGateTest {
         UUID versionId = UUID.randomUUID();
         UUID actorId = UUID.randomUUID();
         BudgetEstimateDocument document = new BudgetEstimateDocument(
-                new BudgetEstimateDraft(lines, List.of(), List.of(), "HIGH", "USD"),
+                new BudgetEstimateDraft(lines, List.of(), List.of(), "HIGH", "USD", List.of()),
                 (BudgetEstimateAnalysis) null);
         String snapshotJson;
         try {
@@ -1117,6 +1117,8 @@ class GeneratePlanConceptApprovalGateTest {
                 capability,
                 new BigDecimal(amount),
                 "Generated from approved UOB scope.",
-                "HIGH");
+                "HIGH",
+                null,
+                null);
     }
 }

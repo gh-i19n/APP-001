@@ -84,11 +84,15 @@ public class ContingencyCalculator {
             EventCapability.RISK_AND_COMPLIANCE,
             contingencyAmount,
             "Reserve of " + effectiveRate.multiply(BigDecimal.valueOf(100)) + "% of direct costs.",
+            null,
+            // No catalog slug: the reserve is a computed floor over the other
+            // lines, not a capability anyone purchases.
+            null,
             null));
 
         return new BudgetEstimateDraft(
             lines, draft.assumptions(), draft.factorsConsidered(),
-            draft.overallConfidence(), draft.currency());
+            draft.overallConfidence(), draft.currency(), draft.uncatalogued());
     }
 
     private static String normalize(String value) {

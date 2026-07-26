@@ -193,14 +193,17 @@ public class BudgetEstimateService {
                 costCategoryClassifier.classify(line.label()),
                 line.estimatedAmount(),
                 line.rationale(),
-                line.confidence()))
+                line.confidence(),
+                line.catalogServiceSlug(),
+                line.justifyingSection()))
             .toList();
         return new BudgetEstimateDraft(
             classified,
             draft.assumptions(),
             draft.factorsConsidered(),
             draft.overallConfidence(),
-            draft.currency());
+            draft.currency(),
+            draft.uncatalogued());
     }
 
     /**

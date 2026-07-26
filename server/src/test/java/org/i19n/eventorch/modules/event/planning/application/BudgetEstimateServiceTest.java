@@ -82,10 +82,10 @@ class BudgetEstimateServiceTest {
         return new BudgetEstimateDraft(
             List.of(new BudgetEstimateDraft.EstimateLine(
                 "Venue", "Main hall", EventCapability.VENUE_AND_PRODUCTION,
-                new BigDecimal("12000"), "Large city venue", "MEDIUM")),
+                new BigDecimal("12000"), "Large city venue", "MEDIUM", null, null)),
             List.of("Excludes travel"),
             List.of("Location", "Attendance"),
-            "MEDIUM", "GBP");
+            "MEDIUM", "GBP", List.of());
     }
 
     @Test
