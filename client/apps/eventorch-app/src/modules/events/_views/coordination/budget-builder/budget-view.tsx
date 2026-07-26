@@ -28,18 +28,33 @@ import { BudgetEstimateReference } from './budget-estimate-reference'
 import { FinancialRecordForm } from './financial-record-form'
 import { FinancialRecordTable } from './financial-record-table'
 import { FinancialSummary } from './financial-summary'
-import { UNCATEGORISED } from './budget-categories'
+import { UNCATEGORISED, categoryForCapability } from './budget-categories'
 
 interface CategoryGroup {
   readonly category: string
   readonly lines: readonly BudgetLineDto[]
   readonly subtotal: number
+  /** Money in this heading not yet decomposed into services. */
+  readonly planningPackage: number
 }
 
+/**
+ * Groups lines under the chart-of-accounts heading their capability reports
+ * under, falling back to the stored category only for rows predating the
+ * control-account model.
+ *
+ * Grouping on the raw stored string was how one heading could silently become
+ * two: the category was free text with an exact-match contract, so a single
+ * character of drift split a line's money away from its own group. Deriving the
+ * heading from the capability makes that impossible.
+ */
 function groupByCategory(lines: readonly BudgetLineDto[]): CategoryGroup[] {
   const groups = new Map<string, BudgetLineDto[]>()
   for (const line of lines) {
-    const category = line.category?.trim() || UNCATEGORISED
+    const category =
+      categoryForCapability(line.capabilityType) ??
+      line.category?.trim() ??
+      UNCATEGORISED
     const bucket = groups.get(category)
     if (bucket) {
       bucket.push(line)
@@ -51,6 +66,12 @@ function groupByCategory(lines: readonly BudgetLineDto[]): CategoryGroup[] {
     category,
     lines: groupLines,
     subtotal: groupLines.reduce((sum, line) => sum + line.allocatedAmount, 0),
+    // Undecomposed money in this heading. Null contributions are lines whose
+    // decomposition the endpoint did not compute, not lines with nothing left.
+    planningPackage: groupLines.reduce(
+      (sum, line) => sum + (line.planningPackage ?? 0),
+      0,
+    ),
   }))
 }
 
@@ -162,6 +183,15 @@ export function BudgetView() {
                         {group.category}
                       </span>
                       <span className='text-xs font-medium tabular-nums text-ink-4'>
+                        {group.planningPackage > 0 ? (
+                          <span className='mr-3 font-normal text-ink-5'>
+                            {formatCurrency(
+                              group.planningPackage,
+                              budget.currency,
+                            )}{' '}
+                            undecomposed
+                          </span>
+                        ) : null}
                         {formatCurrency(group.subtotal, budget.currency)}
                       </span>
                     </div>
