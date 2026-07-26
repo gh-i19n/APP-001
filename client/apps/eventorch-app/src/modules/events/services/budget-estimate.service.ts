@@ -31,10 +31,19 @@ export class BudgetEstimateService {
     throw new Error(api?.message ?? "Unable to load budget estimate.");
   }
 
-  async generate(eventId: string): Promise<BudgetEstimateResponse> {
+  /**
+   * `contingencyRate` (e.g. 0.10 for 10%) is the planner's chosen contingency
+   * reserve as a share of direct costs. Omit it to keep the estimate's prior
+   * rate (or the default, on first generation) — contingency is mandatory, so
+   * the server always enforces some rate regardless of what is sent here.
+   */
+  async generate(
+    eventId: string,
+    contingencyRate?: number | null,
+  ): Promise<BudgetEstimateResponse> {
     const response = await this.http.post<ApiResponse<BudgetEstimateResponse>>(
       `/api/v1/planning/events/${eventId}/budget/estimate/generate`,
-      {},
+      { contingencyRate: contingencyRate ?? null },
     );
     return unwrap(response?.data, "Unable to generate budget estimate.");
   }

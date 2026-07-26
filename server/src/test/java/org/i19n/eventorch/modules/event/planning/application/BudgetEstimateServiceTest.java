@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetEstimatePort;
@@ -52,10 +53,13 @@ class BudgetEstimateServiceTest {
     private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
         costCategoryClassifier =
         new org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier();
+    // Likewise the contingency floor: mocking it would hide whether the
+    // guarantee that contingency is always factored in actually holds.
+    private final ContingencyCalculator contingencyCalculator = new ContingencyCalculator();
 
     private BudgetEstimateService newService() {
         return new BudgetEstimateService(
-            aiPort, analyzer, costCategoryClassifier, estimatePort, versionPort,
+            aiPort, analyzer, contingencyCalculator, costCategoryClassifier, estimatePort, versionPort,
             briefUnderstandingService, budgetService, planRepository,
             conceptBaselineService);
     }
@@ -101,11 +105,14 @@ class BudgetEstimateServiceTest {
         when(estimatePort.findByPlanId(plan.getId())).thenReturn(Optional.empty());
         when(estimatePort.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BudgetEstimateService.BudgetEstimateView view = service.generateEstimate(eventId, UUID.randomUUID());
+        BudgetEstimateService.BudgetEstimateView view =
+            service.generateEstimate(eventId, UUID.randomUUID(), null);
 
         assertThat(view.status()).isEqualTo(BudgetEstimateStatus.GENERATED);
-        assertThat(view.analysis().estimatedTotal()).isEqualByComparingTo("12000.00");
-        // 12000 vs 10000 given → +20%, outside ±10% band
+        // 12000 direct costs + a mandatory 10% (default rate) contingency line = 13200.
+        assertThat(view.analysis().estimatedTotal()).isEqualByComparingTo("13200.00");
+        assertThat(view.contingencyRate()).isEqualByComparingTo(ContingencyCalculator.DEFAULT_RATE);
+        // 13200 vs 10000 given → +32%, outside ±10% band
         assertThat(view.analysis().status().name()).isEqualTo("OVER");
 
         ArgumentCaptor<BudgetEstimate> captor = ArgumentCaptor.forClass(BudgetEstimate.class);
@@ -129,7 +136,7 @@ class BudgetEstimateServiceTest {
             .thenReturn(new BudgetService.BudgetWithLines(givenBudget("10000"), List.of()));
         when(aiPort.estimateBudget(any())).thenReturn(BudgetEstimateDraft.empty());
 
-        assertThatThrownBy(() -> service.generateEstimate(eventId, UUID.randomUUID()))
+        assertThatThrownBy(() -> service.generateEstimate(eventId, UUID.randomUUID(), null))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("no estimate");
     }

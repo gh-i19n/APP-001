@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -45,6 +47,7 @@ public class BudgetEstimateService {
 
     private final CorporateEventAIPort aiPort;
     private final BudgetEstimateAnalyzer analyzer;
+    private final ContingencyCalculator contingencyCalculator;
     private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
         costCategoryClassifier;
     private final BudgetEstimatePort estimatePort;
@@ -65,6 +68,7 @@ public class BudgetEstimateService {
         boolean hasApprovedVersion,
         BudgetEstimateDraft draft,
         BudgetEstimateAnalysis analysis,
+        BigDecimal contingencyRate,
         boolean sourceChanged,
         Instant updatedAt
     ) {}
@@ -118,7 +122,7 @@ public class BudgetEstimateService {
     }
 
     @Transactional
-    public BudgetEstimateView generateEstimate(UUID eventId, UUID generatedBy) {
+    public BudgetEstimateView generateEstimate(UUID eventId, UUID generatedBy, BigDecimal contingencyRate) {
         conceptBaselineService.requireEditableEvent(eventId);
         CorporateEventPlan plan = requirePlan(eventId);
         UUID planId = plan.getId();
@@ -144,10 +148,20 @@ public class BudgetEstimateService {
         }
         draft = withEveryLineClassified(draft);
 
+        BudgetEstimate estimate = estimatePort.findByPlanId(planId).orElseGet(BudgetEstimate::new);
+        // Regenerating an existing estimate without specifying a new rate keeps
+        // the planner's prior choice rather than silently reverting to the
+        // default — only a first-ever generation falls back to the default.
+        BigDecimal effectiveRate = contingencyRate != null
+            ? contingencyRate
+            : (estimate.getContingencyRate() != null
+                ? estimate.getContingencyRate()
+                : ContingencyCalculator.DEFAULT_RATE);
+        draft = contingencyCalculator.enforceFloor(draft, effectiveRate);
+
         BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
         BudgetEstimateDocument document = new BudgetEstimateDocument(draft, analysis);
 
-        BudgetEstimate estimate = estimatePort.findByPlanId(planId).orElseGet(BudgetEstimate::new);
         estimate.setPlanId(planId);
         estimate.setEventId(eventId);
         estimate.setStatus(BudgetEstimateStatus.GENERATED);
@@ -155,6 +169,7 @@ public class BudgetEstimateService {
         estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
         estimate.setSourceUobUpdatedAt(sourceUobUpdatedAt);
         estimate.setGeneratedBy(generatedBy);
+        estimate.setContingencyRate(effectiveRate);
         return toView(estimatePort.save(estimate), givenBudget, sourceUobUpdatedAt);
     }
 
@@ -192,6 +207,12 @@ public class BudgetEstimateService {
      * Applies a planner edit to the estimate lines, re-runs the analysis
      * against the current given budget, and marks the estimate DRAFT (diverged
      * from the generated/approved figure).
+     *
+     * <p>Re-enforces the contingency floor against the edited lines every
+     * time — a planner reviewing the draft can raise contingency, but can
+     * never save an edit that removes it or drops it below
+     * {@code subtotal × contingencyRate}. Otherwise "non-negotiable" would
+     * only hold at generation time.
      */
     @Transactional
     public BudgetEstimateView updateDraft(UUID eventId, BudgetEstimateDraft editedDraft) {
@@ -200,9 +221,12 @@ public class BudgetEstimateService {
         BudgetEstimate estimate = estimatePort.findByPlanId(planId)
             .orElseThrow(() -> new NoSuchElementException("No budget estimate found for this event."));
 
+        BudgetEstimateDraft enforcedDraft = contingencyCalculator.enforceFloor(
+            editedDraft, estimate.getContingencyRate());
+
         EventBudget givenBudget = budgetService.getBudget(eventId).budget();
-        BudgetEstimateAnalysis analysis = analyzer.analyze(editedDraft, givenBudget);
-        estimate.setDraftJson(serialize(new BudgetEstimateDocument(editedDraft, analysis)));
+        BudgetEstimateAnalysis analysis = analyzer.analyze(enforcedDraft, givenBudget);
+        estimate.setDraftJson(serialize(new BudgetEstimateDocument(enforcedDraft, analysis)));
         estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
         estimate.setStatus(BudgetEstimateStatus.DRAFT);
         // A line edit does not re-read the brief, so the source-UOB marker is
@@ -225,6 +249,10 @@ public class BudgetEstimateService {
         EventBudget givenBudget = budgetService.getBudget(eventId).budget();
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
         BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
+        // Belt-and-braces: the floor is already enforced at generate/update time,
+        // but re-applying it here guarantees the immutable approved snapshot
+        // itself can never carry a missing or under-funded reserve.
+        draft = contingencyCalculator.enforceFloor(draft, estimate.getContingencyRate());
         BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
         estimate.setDraftJson(serialize(new BudgetEstimateDocument(draft, analysis)));
         estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
@@ -335,6 +363,7 @@ public class BudgetEstimateService {
             estimate.getLatestApprovedVersionId() != null,
             draft,
             analysis,
+            estimate.getContingencyRate(),
             sourceChanged,
             estimate.getUpdatedAt()
         );

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
 import { Badge } from "@eventorch/ui/components/badge";
+import { Input } from "@eventorch/ui/components/input";
 import {
   Table,
   TableBody,
@@ -20,6 +21,9 @@ import type {
   BudgetVarianceStatus,
 } from "../../../types/budget-estimate";
 
+/** Used until an estimate exists to inherit its own rate from — matches the server's ContingencyCalculator.DEFAULT_RATE. */
+const DEFAULT_CONTINGENCY_RATE_PERCENT = 10;
+
 interface BudgetEstimatePanelProps {
   readonly estimate: BudgetEstimateResponse | null;
   readonly currency: string;
@@ -27,7 +31,7 @@ interface BudgetEstimatePanelProps {
   readonly isGenerating: boolean;
   readonly isSaving: boolean;
   readonly isApproving: boolean;
-  readonly onGenerate: () => void;
+  readonly onGenerate: (contingencyRate: number) => void;
   readonly onSaveLines: (lines: readonly BudgetEstimateLine[]) => void;
   readonly onApprove: () => void;
   /** Omit the built-in heading/description — the caller owns them (e.g. the Concept Approval pipeline step). */
@@ -64,12 +68,25 @@ export function BudgetEstimatePanel({
   const [editedAmounts, setEditedAmounts] = useState<Record<number, string>>(
     {},
   );
+  // Contingency is mandatory, never zero and never absent — this is the rate
+  // (as a whole-number percentage) the planner is choosing for the *next*
+  // generate/regenerate. Synced from the estimate's own persisted rate so
+  // regenerating without touching the field keeps the prior choice.
+  const [contingencyRatePercent, setContingencyRatePercent] = useState(
+    DEFAULT_CONTINGENCY_RATE_PERCENT,
+  );
 
   const draft = estimate?.draft ?? null;
   const analysis = estimate?.analysis ?? null;
   const estimateCurrency = draft?.currency ?? analysis?.currency ?? currency;
   const isApproved = estimate?.status === "APPROVED";
   const isDirty = Object.keys(editedAmounts).length > 0;
+
+  useEffect(() => {
+    if (estimate?.contingencyRate != null) {
+      setContingencyRatePercent(estimate.contingencyRate * 100);
+    }
+  }, [estimate?.contingencyRate]);
 
   const commitEdits = () => {
     if (!draft) return;
@@ -84,6 +101,11 @@ export function BudgetEstimatePanel({
     });
     onSaveLines(nextLines);
     setEditedAmounts({});
+  };
+
+  const handleGenerate = () => {
+    const rate = contingencyRatePercent / 100;
+    onGenerate(Number.isFinite(rate) && rate >= 0 ? rate : DEFAULT_CONTINGENCY_RATE_PERCENT / 100);
   };
 
   return (
@@ -123,7 +145,7 @@ export function BudgetEstimatePanel({
             variant="primary"
             size="sm"
             disabled={isGenerating}
-            onClick={onGenerate}
+            onClick={handleGenerate}
           >
             {isGenerating ? "Regenerating…" : "Regenerate"}
           </Button>
@@ -138,12 +160,16 @@ export function BudgetEstimatePanel({
             No budget estimate yet. Generate one from the confirmed
             Understanding of the Brief.
           </p>
-          <div className="mt-4">
+          <div className="mt-4 flex items-center justify-center gap-3">
+            <ContingencyRateField
+              value={contingencyRatePercent}
+              onChange={setContingencyRatePercent}
+            />
             <Button
               variant="primary"
               size="sm"
               disabled={isGenerating}
-              onClick={onGenerate}
+              onClick={handleGenerate}
             >
               {isGenerating ? "Generating…" : "Generate estimate"}
             </Button>
@@ -255,11 +281,15 @@ export function BudgetEstimatePanel({
                   {isSaving ? "Saving…" : "Save edits"}
                 </Button>
               ) : null}
+              <ContingencyRateField
+                value={contingencyRatePercent}
+                onChange={setContingencyRatePercent}
+              />
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={isGenerating}
-                onClick={onGenerate}
+                onClick={handleGenerate}
               >
                 {isGenerating ? "Regenerating…" : "Regenerate"}
               </Button>
@@ -268,6 +298,40 @@ export function BudgetEstimatePanel({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The planner's chosen contingency reserve, as a whole-number percentage of
+ * direct costs, for the next generate/regenerate. Contingency itself is
+ * mandatory and enforced server-side (see the backend's ContingencyCalculator)
+ * — this only lets the planner pick how large a buffer to ask for; it can
+ * never be used to remove the reserve.
+ */
+function ContingencyRateField({
+  value,
+  onChange,
+}: {
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-ink-4">
+      Contingency
+      <Input
+        aria-label="Contingency percentage"
+        className="h-8 w-16 text-right text-sm"
+        inputMode="decimal"
+        min={0}
+        type="number"
+        value={value}
+        onChange={(event) => {
+          const parsed = Number.parseFloat(event.target.value);
+          onChange(Number.isFinite(parsed) ? parsed : 0);
+        }}
+      />
+      %
+    </label>
   );
 }
 

@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -56,8 +58,7 @@ public class BudgetEstimateBridgeService {
     // Repository on purpose — see the equivalent note in BudgetService.
     private final ApprovalRepository approvalRepository;
     private final TenantContext tenantContext;
-
-    private static final String CONTINGENCY_LABEL = "contingency";
+    private final ContingencyCalculator contingencyCalculator;
 
     /** Treats an unset reserve as zero so the split arithmetic never null-checks. */
     private static BigDecimal nullToZero(BigDecimal amount) {
@@ -65,6 +66,43 @@ public class BudgetEstimateBridgeService {
     }
 
     public record SeedResult(int imported, int skipped, BudgetService.BudgetWithLines budget) {}
+
+    /**
+     * How much of the currently approved estimate is not yet reflected in the
+     * operational budget — used to keep the "Import as budget lines" action
+     * honest about whether there is anything left for it to do, without
+     * duplicating the matching rule {@link #seedLinesFromApprovedEstimate} uses
+     * to decide the same thing for real.
+     */
+    public record PendingImportSummary(int pendingLineCount, boolean contingencyPending) {
+        public boolean hasPending() {
+            return pendingLineCount > 0 || contingencyPending;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public PendingImportSummary previewPendingImports(String eventIdOrSlug) {
+        Event event = requireEvent(eventIdOrSlug);
+        Optional<BudgetEstimateDocument> approved = budgetEstimateService.approvedDocument(event.getId());
+        if (approved.isEmpty()) {
+            return new PendingImportSummary(0, false);
+        }
+        BudgetEstimateDraft draft = approved.get().draft();
+        Optional<EventBudget> existingBudget = budgetPort.findBudgetByEventId(event.getId());
+        List<BudgetLine> existingLines = existingBudget
+            .map(b -> b.getId() != null ? budgetPort.findBudgetLines(b.getId()) : List.<BudgetLine>of())
+            .orElse(List.of());
+
+        MatchState state = matchStateFor(existingLines);
+        List<BudgetEstimateDraft.EstimateLine> contingencyLines = contingencyLines(draft);
+        List<BudgetEstimateDraft.EstimateLine> regularLines = regularLines(draft, contingencyLines);
+
+        int pendingLineCount = (int) regularLines.stream().filter(line -> isNew(line, state)).count();
+        boolean contingencyPending = !contingencyLines.isEmpty()
+            && !contingencyKeyFor(contingencyLines).equals(
+                existingBudget.map(EventBudget::getContingencySourceEstimateRef).orElse(null));
+        return new PendingImportSummary(pendingLineCount, contingencyPending);
+    }
 
     @Transactional
     public SeedResult seedLinesFromApprovedEstimate(String eventIdOrSlug) {
@@ -99,37 +137,25 @@ public class BudgetEstimateBridgeService {
         }
 
         List<BudgetLine> existing = budgetPort.findBudgetLines(budget.getId());
-        Set<String> existingRefs = new HashSet<>();
-        Set<String> existingLabels = new HashSet<>();
-        for (BudgetLine line : existing) {
-            if (line.getSourceEstimateRef() != null) {
-                existingRefs.add(line.getSourceEstimateRef());
-            }
-            existingLabels.add(normalize(line.getLabel()));
-        }
+        MatchState state = matchStateFor(existing);
 
-        List<BudgetEstimateDraft.EstimateLine> contingencyLines = document.draft().lines().stream()
-            .filter(estimateLine -> isContingencyLabel(estimateLine.label()))
-            .toList();
+        List<BudgetEstimateDraft.EstimateLine> contingencyLines = contingencyLines(document.draft());
 
         int imported = 0;
         int skipped = 0;
         boolean budgetChanged = false;
         int sortOrder = existing.size();
-        List<BudgetEstimateDraft.EstimateLine> regularLines = document.draft().lines().stream()
-            .filter(estimateLine -> !contingencyLines.contains(estimateLine))
-            .toList();
+        List<BudgetEstimateDraft.EstimateLine> regularLines = regularLines(document.draft(), contingencyLines);
         for (BudgetEstimateDraft.EstimateLine estimateLine : regularLines) {
             if (estimateLine.label() == null || estimateLine.label().isBlank()) {
                 skipped++;
                 continue;
             }
-            String ref = referenceFor(estimateLine);
-            if (existingRefs.contains(ref)
-                || existingLabels.contains(normalize(estimateLine.label()))) {
+            if (!isNew(estimateLine, state)) {
                 skipped++;
                 continue;
             }
+            String ref = referenceFor(estimateLine);
             BudgetLine line = new BudgetLine();
             line.setEventBudgetId(budget.getId());
             line.setLabel(estimateLine.label());
@@ -141,16 +167,13 @@ public class BudgetEstimateBridgeService {
             line.setSortOrder(sortOrder++);
             line.setSourceEstimateRef(ref);
             budgetPort.saveBudgetLine(line);
-            existingRefs.add(ref);
-            existingLabels.add(normalize(estimateLine.label()));
+            state.refs().add(ref);
+            state.labels().add(normalize(estimateLine.label()));
             imported++;
         }
 
         if (!contingencyLines.isEmpty()) {
-            String contingencyKey = contingencyLines.stream()
-                .map(BudgetEstimateBridgeService::referenceFor)
-                .sorted()
-                .collect(Collectors.joining(","));
+            String contingencyKey = contingencyKeyFor(contingencyLines);
             if (!contingencyKey.equals(budget.getContingencySourceEstimateRef())) {
                 BigDecimal fromThisEstimate = contingencyLines.stream()
                     .map(BudgetEstimateDraft.EstimateLine::estimatedAmount)
@@ -189,6 +212,50 @@ public class BudgetEstimateBridgeService {
             budget, budgetPort.findBudgetLines(budget.getId())));
     }
 
+    /** Which refs/labels are already present in the budget, shared by the real import and its preview. */
+    private record MatchState(Set<String> refs, Set<String> labels) {}
+
+    private MatchState matchStateFor(List<BudgetLine> existing) {
+        Set<String> refs = new HashSet<>();
+        Set<String> labels = new HashSet<>();
+        for (BudgetLine line : existing) {
+            if (line.getSourceEstimateRef() != null) {
+                refs.add(line.getSourceEstimateRef());
+            }
+            labels.add(normalize(line.getLabel()));
+        }
+        return new MatchState(refs, labels);
+    }
+
+    /** Whether an estimate line has not already been imported into the budget. */
+    private boolean isNew(BudgetEstimateDraft.EstimateLine line, MatchState state) {
+        if (line.label() == null || line.label().isBlank()) {
+            return false;
+        }
+        return !state.refs().contains(referenceFor(line))
+            && !state.labels().contains(normalize(line.label()));
+    }
+
+    private List<BudgetEstimateDraft.EstimateLine> contingencyLines(BudgetEstimateDraft draft) {
+        return draft.lines().stream()
+            .filter(line -> contingencyCalculator.isContingencyLine(line.label()))
+            .toList();
+    }
+
+    private List<BudgetEstimateDraft.EstimateLine> regularLines(
+            BudgetEstimateDraft draft, List<BudgetEstimateDraft.EstimateLine> contingencyLines) {
+        return draft.lines().stream()
+            .filter(line -> !contingencyLines.contains(line))
+            .toList();
+    }
+
+    private static String contingencyKeyFor(List<BudgetEstimateDraft.EstimateLine> contingencyLines) {
+        return contingencyLines.stream()
+            .map(BudgetEstimateBridgeService::referenceFor)
+            .sorted()
+            .collect(Collectors.joining(","));
+    }
+
     private EventBudget getOrCreateBudget(Event event, BudgetEstimateDraft draft) {
         return budgetPort.findBudgetByEventId(event.getId()).orElseGet(() -> {
             EventBudget budget = new EventBudget();
@@ -203,18 +270,6 @@ public class BudgetEstimateBridgeService {
             }
             return budgetPort.saveBudget(budget);
         });
-    }
-
-    /**
-     * Whether an estimate line is the contingency reserve rather than a
-     * spendable cost line. The AI names it with a leading "Contingency" plus a
-     * descriptor — "Contingency", "Contingency reserve", "Contingency (10%)",
-     * "Contingency at 10% of direct costs" — so match the normalized label's
-     * leading word rather than an exact string. A real cost line is virtually
-     * never named to start with "contingency".
-     */
-    private static boolean isContingencyLabel(String label) {
-        return label != null && normalize(label).startsWith(CONTINGENCY_LABEL);
     }
 
     private static String referenceFor(BudgetEstimateDraft.EstimateLine line) {

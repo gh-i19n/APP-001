@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PendingEstimateImportResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.SeedFromEstimateResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
@@ -47,7 +48,7 @@ public class BudgetController {
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.from(
             budgetService.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
                 request.totalAmount(), request.currency(), request.status(),
-                request.notes(), request.contingencyAmount())))));
+                request.notes())))));
     }
 
     @PostMapping("/lines")
@@ -82,6 +83,21 @@ public class BudgetController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(SeedFromEstimateResponse.from(
             budgetEstimateBridgeService.seedLinesFromApprovedEstimate(eventId))));
+    }
+
+    /**
+     * Lets the Coordination "Import as budget lines" action know whether there
+     * is anything left to import, so it can accurately disable/relabel itself
+     * instead of staying permanently active after everything has already been
+     * imported.
+     */
+    @GetMapping("/lines/pending-import")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    public ResponseEntity<ApiResponse<PendingEstimateImportResponse>> pendingImport(
+        @PathVariable String eventId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(PendingEstimateImportResponse.from(
+            budgetEstimateBridgeService.previewPendingImports(eventId))));
     }
 
     @DeleteMapping("/lines/{lineId}")
@@ -121,8 +137,7 @@ public class BudgetController {
         BigDecimal totalAmount,
         String currency,
         BudgetStatus status,
-        String notes,
-        BigDecimal contingencyAmount
+        String notes
     ) {}
 
     // sortOrder is a boxed Integer on purpose: Jackson 3 rejects a request

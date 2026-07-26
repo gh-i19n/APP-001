@@ -8,7 +8,10 @@ import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
 import type { BudgetVarianceStatus } from "../../../types/budget-estimate";
 import type { ApprovalStatus } from "../../../types/approval";
 import { useBudgetEstimate } from "../../../hooks/use-budget-estimate";
-import { useSeedBudgetFromEstimate } from "../../../hooks/use-budget";
+import {
+  usePendingEstimateImport,
+  useSeedBudgetFromEstimate,
+} from "../../../hooks/use-budget";
 import { useConceptApprovalStatus } from "../../../hooks/use-approvals";
 
 const GAP_META: Record<
@@ -72,6 +75,12 @@ export function BudgetEstimateReference({
   const { data: estimate } = useBudgetEstimate(eventId);
   const concept = useConceptApprovalStatus(eventId);
   const seed = useSeedBudgetFromEstimate(eventId);
+  // The import is idempotent (it only ever adds refs not present yet), but the
+  // button should still say so honestly rather than staying permanently
+  // active — a planner shouldn't have to guess whether clicking it again does
+  // anything. Called unconditionally (rules of hooks) even before we know
+  // whether the button will actually show.
+  const pendingImport = usePendingEstimateImport(eventId);
 
   if (!estimate) return null;
 
@@ -88,6 +97,19 @@ export function BudgetEstimateReference({
   const blockNote = canImport
     ? null
     : importBlockNote(concept.latest?.status ?? null);
+
+  // Default to "assume there's something to import" until this loads, since
+  // that's the safe default (the action itself is a no-op if there truly
+  // isn't anything left).
+  const hasPending = pendingImport.data?.hasPending ?? true;
+  const pendingLineCount = pendingImport.data?.pendingLineCount ?? 0;
+  const importLabel = seed.isPending
+    ? "Importing…"
+    : !hasPending
+      ? "All estimate lines imported"
+      : pendingLineCount > 0
+        ? `Import ${pendingLineCount} new line${pendingLineCount > 1 ? "s" : ""}`
+        : "Import as budget lines";
 
   return (
     <div className="mb-4 rounded-lg border border-rule bg-paper-2 px-3 py-2.5">
@@ -126,14 +148,14 @@ export function BudgetEstimateReference({
         <div className="ml-auto flex items-center gap-2">
           {canImport ? (
             <Button
-              disabled={seed.isPending}
+              disabled={seed.isPending || !hasPending}
               size="sm"
               type="button"
               variant="outline"
               onClick={() => seed.mutate(undefined)}
             >
               <Icon className="mr-1.5" name="Download" size={12} />
-              {seed.isPending ? "Importing…" : "Import as budget lines"}
+              {importLabel}
             </Button>
           ) : blockNote ? (
             <span

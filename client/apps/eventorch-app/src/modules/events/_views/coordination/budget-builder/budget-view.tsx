@@ -142,25 +142,7 @@ export function BudgetView() {
           </div>
         ) : (
           <>
-            <BudgetSummaryBar
-              budget={budget}
-              isSaving={upsert.isPending}
-              readOnly={readOnly}
-              onUpdateTotal={(totalAmount) =>
-                upsert.mutate({
-                  totalAmount,
-                  currency: budget.currency,
-                  status: budget.status,
-                })
-              }
-              onUpdateContingency={(contingencyAmount) =>
-                upsert.mutate({
-                  currency: budget.currency,
-                  status: budget.status,
-                  contingencyAmount,
-                })
-              }
-            />
+            <BudgetSummaryBar budget={budget} />
 
             {eventId ? (
               <BudgetEstimateReference

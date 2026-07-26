@@ -48,6 +48,8 @@ export interface BudgetEstimateResponse {
   readonly hasApprovedVersion: boolean;
   readonly draft: BudgetEstimateDraft;
   readonly analysis: BudgetEstimateAnalysis | null;
+  /** The rate (e.g. 0.10 for 10%) used to compute the mandatory contingency reserve. */
+  readonly contingencyRate: number | null;
   /** True when the Understanding of the Brief changed after this estimate was generated. */
   readonly sourceChanged: boolean;
   readonly updatedAt: string | null;

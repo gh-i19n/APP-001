@@ -63,13 +63,19 @@ export interface UpsertBudgetPayload {
   readonly currency?: string;
   readonly status?: BudgetStatus;
   readonly notes?: string | null;
-  readonly contingencyAmount?: number | null;
 }
 
 export interface SeedFromEstimateResponse {
   readonly imported: number;
   readonly skipped: number;
   readonly budget: BudgetResponse;
+}
+
+/** Whether the approved Concept estimate has anything left to import into the operational budget. */
+export interface PendingEstimateImportResponse {
+  readonly pendingLineCount: number;
+  readonly contingencyPending: boolean;
+  readonly hasPending: boolean;
 }
 
 export interface BudgetSnapshotLine {

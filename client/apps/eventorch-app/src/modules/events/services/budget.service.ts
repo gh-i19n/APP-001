@@ -5,6 +5,7 @@ import type {
   BudgetLineDto,
   BudgetResponse,
   BudgetVersionView,
+  PendingEstimateImportResponse,
   SeedFromEstimateResponse,
   SendBudgetForApprovalPayload,
   UpdateBudgetLinePayload,
@@ -71,6 +72,13 @@ export class BudgetService {
       {},
     );
     return unwrap(response?.data, "Unable to import the approved estimate.");
+  }
+
+  async pendingImport(eventId: string): Promise<PendingEstimateImportResponse> {
+    const response = await this.http.get<ApiResponse<PendingEstimateImportResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/lines/pending-import`,
+    );
+    return unwrap(response?.data, "Unable to check the estimate import status.");
   }
 
   async removeLine(eventId: string, lineId: string): Promise<void> {

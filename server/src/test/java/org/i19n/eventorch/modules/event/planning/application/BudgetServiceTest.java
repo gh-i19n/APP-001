@@ -137,7 +137,7 @@ class BudgetServiceTest {
 
         EventBudget saved = service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("20000.00"), null, null, "Updated", null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("20000.00"), null, null, "Updated")
         );
 
         assertThat(saved.getTotalAmount()).isEqualByComparingTo("20000.00");
@@ -165,7 +165,7 @@ class BudgetServiceTest {
 
         service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
         );
 
         ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
@@ -256,42 +256,13 @@ class BudgetServiceTest {
 
         service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
         );
 
         ArgumentCaptor<EventBudget> savedBudget = ArgumentCaptor.forClass(EventBudget.class);
         verify(budgetPort).saveBudget(savedBudget.capture());
         assertThat(savedBudget.getValue().getTotalAmount()).isEqualByComparingTo("7000000");
         assertThat(event.getPlanningBudget()).isEqualByComparingTo("7000000");
-    }
-
-    @Test
-    void upsertBudgetStoresContingencyAndRejectsNegativeValues() {
-        BudgetService service = newService();
-        UUID orgId = UUID.randomUUID();
-        UUID eventId = UUID.randomUUID();
-
-        Event event = new Event();
-        event.setId(eventId);
-        event.setOrganizationId(orgId);
-
-        when(tenantContext.getOrganizationId()).thenReturn(orgId);
-        when(tenantContext.getUserId()).thenReturn(UUID.randomUUID());
-        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
-        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.empty());
-        when(budgetPort.saveBudget(any(EventBudget.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        EventBudget saved = service.upsertBudget(
-            eventId,
-            new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("4500"))
-        );
-        assertThat(saved.getContingencyAmount()).isEqualByComparingTo("4500");
-
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
-            eventId,
-            new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("-1"))
-        )).isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("Contingency");
     }
 
     /**
@@ -425,7 +396,7 @@ class BudgetServiceTest {
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
-            new BigDecimal("500000"), null, null, null, null));
+            new BigDecimal("500000"), null, null, null));
 
         ArgumentCaptor<EventBudget> captor = ArgumentCaptor.forClass(EventBudget.class);
         verify(budgetPort).saveBudget(captor.capture());
@@ -456,7 +427,7 @@ class BudgetServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null)
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("locked");
 
@@ -496,7 +467,7 @@ class BudgetServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null)
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("out for approval");
     }

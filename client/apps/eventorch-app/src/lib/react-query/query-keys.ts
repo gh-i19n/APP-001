@@ -26,6 +26,8 @@ export const queryKeyRegistry = {
     budget: (eventId: string) => ["planning", eventId, "budget"] as const,
     budgetEstimate: (eventId: string) =>
       ["planning", eventId, "budget", "estimate"] as const,
+    pendingEstimateImport: (eventId: string) =>
+      ["planning", eventId, "budget", "pending-import"] as const,
     financialControl: (eventId: string) =>
       ["planning", eventId, "financial-control"] as const,
     risks: (eventId: string) => ["planning", eventId, "risks"] as const,

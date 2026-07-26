@@ -60,7 +60,7 @@ export function ConceptBudgetEstimate({
         isLoading={isLoading}
         isSaving={update.isPending}
         onApprove={() => approve.mutate(undefined)}
-        onGenerate={() => generate.mutate(undefined)}
+        onGenerate={(contingencyRate) => generate.mutate(contingencyRate)}
         onSaveLines={(lines) =>
           update.mutate({
             lines,

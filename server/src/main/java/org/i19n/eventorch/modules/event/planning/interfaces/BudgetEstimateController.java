@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 /**
  * The budget estimate engine lives with all other budget concerns under the
  * shared budget path. Parses the request, resolves the event, delegates to
@@ -43,11 +45,18 @@ public class BudgetEstimateController {
 
     @PostMapping("/generate")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> generate(@PathVariable String eventId) {
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> generate(
+        @PathVariable String eventId,
+        @RequestBody(required = false) GenerateEstimateRequest request
+    ) {
+        BigDecimal contingencyRate = request != null ? request.contingencyRate() : null;
         return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
             budgetEstimateService.generateEstimate(
-                eventIdResolver.resolve(eventId), tenantContext.getUserId()))));
+                eventIdResolver.resolve(eventId), tenantContext.getUserId(), contingencyRate))));
     }
+
+    /** Contingency is planner-chosen per generation (see {@code ContingencyCalculator}); omit to reuse the estimate's prior rate, or the default on first generation. */
+    public record GenerateEstimateRequest(BigDecimal contingencyRate) {}
 
     @PutMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")

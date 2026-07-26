@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -49,6 +51,10 @@ class BudgetEstimateBridgeServiceTest {
     private ApprovalRepository approvalRepository;
     @Mock
     private TenantContext tenantContext;
+    // Exercise the real one — mocking it would hide whether the contingency-line
+    // recognition it shares with ContingencyCalculator actually agrees.
+    @Spy
+    private ContingencyCalculator contingencyCalculator = new ContingencyCalculator();
 
     @InjectMocks
     private BudgetEstimateBridgeService service;

@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectTyp
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
@@ -73,12 +74,19 @@ public class BudgetService {
         }
     }
 
+    /**
+     * Total budget and currency remain planner-editable here — this is the same
+     * canonical record the Event details form and UOB "Planning budget" section
+     * edit. Contingency is deliberately absent: it is non-negotiable, so it is
+     * never set by hand — only {@link ContingencyCalculator}'s deterministic
+     * floor (at estimate generation/edit) and the approved-estimate import
+     * bridge may write {@code contingencyAmount}.
+     */
     public record UpsertBudgetCommand(
         BigDecimal totalAmount,
         String currency,
         BudgetStatus status,
-        String notes,
-        BigDecimal contingencyAmount
+        String notes
     ) {}
 
     public record AddLineCommand(
@@ -164,12 +172,6 @@ public class BudgetService {
         if (cmd.totalAmount() != null) budget.setTotalAmount(cmd.totalAmount());
         if (cmd.currency() != null && !cmd.currency().isBlank()) budget.setCurrency(cmd.currency());
         if (cmd.status() != null) budget.setStatus(cmd.status());
-        if (cmd.contingencyAmount() != null) {
-            if (cmd.contingencyAmount().compareTo(BigDecimal.ZERO) < 0) {
-                throw new IllegalArgumentException("Contingency cannot be negative.");
-            }
-            budget.setContingencyAmount(cmd.contingencyAmount());
-        }
         // Null-guarded like every sibling field. It was set unconditionally, so a
         // request that simply omitted notes wiped whatever the planner had written.
         if (cmd.notes() != null) budget.setNotes(cmd.notes());

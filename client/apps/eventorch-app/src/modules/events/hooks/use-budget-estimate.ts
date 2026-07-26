@@ -47,7 +47,8 @@ export function useBudgetEstimate(eventId: string | undefined) {
 export function useGenerateBudgetEstimate(eventId: string | undefined) {
   const queryClient = useQueryClient();
   return useServiceMutation(
-    (service) => service.generate(eventId!),
+    (service, contingencyRate?: number | null) =>
+      service.generate(eventId!, contingencyRate),
     { onSuccess: () => invalidateEstimate(queryClient) },
   );
 }

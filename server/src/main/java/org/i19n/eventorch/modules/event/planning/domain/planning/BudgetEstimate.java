@@ -66,6 +66,17 @@ public class BudgetEstimate extends BaseEntity {
     @Column(name = "generated_by")
     private UUID generatedBy;
 
+    /**
+     * The rate (e.g. 0.10 for 10%) used to compute the contingency reserve as
+     * a share of the estimate's direct-cost subtotal. Persisted so a later
+     * planner edit ({@code updateDraft}) can re-enforce the same floor without
+     * the caller having to resupply it — contingency must never be silently
+     * missing or under-funded, so the rate has to survive independently of any
+     * single request.
+     */
+    @Column(name = "contingency_rate", precision = 5, scale = 4)
+    private BigDecimal contingencyRate;
+
     @Column(name = "approved_by")
     private UUID approvedBy;
 }

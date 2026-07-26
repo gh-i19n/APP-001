@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Bu
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -22,6 +23,7 @@ public record BudgetEstimateResponse(
         boolean hasApprovedVersion,
         BudgetEstimateDraft draft,
         BudgetEstimateAnalysis analysis,
+        BigDecimal contingencyRate,
         boolean sourceChanged,
         Instant updatedAt) {
 
@@ -35,6 +37,7 @@ public record BudgetEstimateResponse(
             view.hasApprovedVersion(),
             view.draft(),
             view.analysis(),
+            view.contingencyRate(),
             view.sourceChanged(),
             view.updatedAt()
         );
