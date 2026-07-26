@@ -48,6 +48,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -310,7 +311,7 @@ public class CorporatePlanGenerationService {
                 plan.getClassificationReason(),
                 true, null);
 
-        List<EventCatalogEntry> baseline = budgetScopedBaseline(plan, normalization);
+        List<EventCatalogEntry> baseline = budgetScopedBaseline(plan);
 
         // Deterministic generation: plan structure comes from the corporate catalog.
         // AI is used upstream for brief extraction/normalization, never to author the
@@ -368,7 +369,7 @@ public class CorporatePlanGenerationService {
         PlanningPlanGeneration generatedPlan = deterministicPlanGeneration(plan, classification, normalization);
         generatedPlan = enrichObjectivesFromNormalization(generatedPlan, normalization);
         generatedPlan = enrichFromBigIdea(generatedPlan, plan.getBigIdeaJson());
-        List<EventCatalogEntry> baseline = budgetScopedBaseline(plan, normalization);
+        List<EventCatalogEntry> baseline = budgetScopedBaseline(plan);
         generatedPlan = planningServiceNormalizer.mergeWithCatalog(generatedPlan, baseline);
         generatedPlan = planningServiceNormalizer.normalize(generatedPlan);
         return reconcileCatalogAndConceptProposal(generatedPlan);
@@ -1723,7 +1724,9 @@ public class CorporatePlanGenerationService {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
         List<BudgetScopeSignal> budgetSignals = approvedBudgetScopeSignals(plan);
-        List<WorkstreamDefinition> catalogWorkstreams = budgetScopedCatalog(plan, normalization);
+        List<BudgetLine> budgetLines = approvedBudgetLines(plan);
+        boolean catalogNativeBudget = budgetNamesCatalogServices(budgetLines, subtypeName);
+        List<WorkstreamDefinition> catalogWorkstreams = budgetScopedCatalog(plan);
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
@@ -1731,11 +1734,10 @@ public class CorporatePlanGenerationService {
                 .map(workstream -> buildGeneratedWorkstream(workstream, normalization, plan))
                 .toList();
 
-        List<BudgetLine> budgetLines = approvedBudgetLines(plan);
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
                 .map(e -> buildServiceFromConceptEvidence(
                         e, normalization, plan, budgetSignals, budgetLines,
-                        controlAccountsFor(plan, subtypeName)))
+                        controlAccountsFor(plan, subtypeName), catalogNativeBudget))
                 .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
@@ -1768,74 +1770,99 @@ public class CorporatePlanGenerationService {
      * Both the generation step and the later catalog-merge step must see the
      * same narrowed catalog. Merging against the unfiltered catalog would
      * quietly reinstate services the budget gate had already excluded.
+     *
+     * <p>Deliberately reads {@code workstreams(...)} — the whole catalog — and
+     * never {@code resolvedWorkstreams(...)}. Under ADR-019 the event's service
+     * set is decided once, at estimate time, from the Understanding. Applying a
+     * second keyword-driven filter here would mean two selection mechanisms
+     * disagreeing about the same event, which is the defect this ADR exists to
+     * remove. Selection lives in the estimate; this step only groups.
      */
-    private List<WorkstreamDefinition> budgetScopedCatalog(
-            CorporateEventPlan plan,
-            CorporateEventNormalization normalization) {
+    private List<WorkstreamDefinition> budgetScopedCatalog(CorporateEventPlan plan) {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+        List<BudgetLine> budgetLines = approvedBudgetLines(plan);
         return budgetScopedWorkstreams(
-                catalog.resolvedWorkstreams(subtypeName, normalization),
                 catalog.workstreams(subtypeName),
-                approvedBudgetLines(plan),
-                controlAccountsFor(plan, subtypeName));
+                budgetLines,
+                controlAccountsFor(plan, subtypeName),
+                budgetNamesCatalogServices(budgetLines, subtypeName));
     }
 
     /** Flattens the budget-scoped catalog into the entry shape merging expects. */
-    private List<EventCatalogEntry> budgetScopedBaseline(
-            CorporateEventPlan plan,
-            CorporateEventNormalization normalization) {
-        return EventPlanningCatalog.toEntries(budgetScopedCatalog(plan, normalization));
+    private List<EventCatalogEntry> budgetScopedBaseline(CorporateEventPlan plan) {
+        return EventPlanningCatalog.toEntries(budgetScopedCatalog(plan));
     }
 
     /**
-     * Decides which catalog workstreams and services actually get generated,
-     * using the imported shared budget as the authority.
+     * Whether this plan's budget came from a catalog-native estimate.
      *
-     * A service is only generated when a real budget line funds it. The brief
-     * alone is not enough: a planner cannot deliver a service the event has no
-     * money for, and generating one produces a Master Plan that contradicts the
-     * Budget page. Workstreams that carry no external services at all — the
-     * internal process and governance lanes such as Commercial & Supplier
-     * Management — are exempt, because they are the event team's own
-     * responsibilities rather than a purchased capability, so they have no
-     * budget line to point at.
+     * <p>Since ADR-019 an estimate line names the catalog service it prices, and
+     * the import stamps that slug onto the budget line. When even one line
+     * carries a slug this event type recognises, the budget speaks the catalog's
+     * vocabulary and generation can group by exact identity. Estimates produced
+     * before that change carry only free text, so their plans still need the
+     * inference tiers in {@link #budgetLinesForService} — which is why this is a
+     * detected mode rather than a hard cutover that would strand every plan
+     * generated to date.
+     */
+    private boolean budgetNamesCatalogServices(List<BudgetLine> budgetLines, String subtypeName) {
+        if (budgetLines == null || budgetLines.isEmpty()) {
+            return false;
+        }
+        Set<String> catalogSlugs = EventPlanningCatalog.toEntries(
+                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName)).stream()
+                .map(EventCatalogEntry::slug)
+                .collect(Collectors.toSet());
+        return budgetLines.stream()
+                .map(BudgetLine::getSourceEstimateRef)
+                .anyMatch(catalogSlugs::contains);
+    }
+
+    /**
+     * Groups the catalog into the lanes and services this event's budget
+     * actually funds.
+     *
+     * <p>This is grouping, not selection. Which services the event needs was
+     * decided at estimate time from the Understanding (ADR-019); by the time
+     * generation runs, that decision is already recorded as budget lines naming
+     * catalog services. A lane appears when at least one of its services was
+     * funded, because a lane is a grouping and an empty grouping is noise.
+     *
+     * <p>The exception is a lane the catalog gives no external services at all —
+     * Commercial & Supplier Management, Stakeholder Governance, Crew & Staffing,
+     * and Closeout & Reconciliation. These are pure internal accountability, not
+     * groupings of purchased capability, and every event genuinely needs
+     * procurement, governance, crew, and closeout. They persist unconditionally,
+     * so the floor sits on internal work — where it is correct — rather than on
+     * services, where it produced generic plans.
      */
     private List<WorkstreamDefinition> budgetScopedWorkstreams(
-            List<WorkstreamDefinition> resolvedWorkstreams,
-            List<WorkstreamDefinition> fullCatalogWorkstreams,
+            List<WorkstreamDefinition> catalogWorkstreams,
             List<BudgetLine> budgetLines,
-            ControlAccounts controlAccounts) {
-        Map<String, WorkstreamDefinition> resolvedBySlug = new LinkedHashMap<>();
-        for (WorkstreamDefinition workstream : resolvedWorkstreams != null ? resolvedWorkstreams
-                : List.<WorkstreamDefinition>of()) {
-            resolvedBySlug.put(workstream.slug(), workstream);
-        }
-
+            ControlAccounts controlAccounts,
+            boolean catalogNativeBudget) {
         List<WorkstreamDefinition> reconciled = new ArrayList<>();
-        for (WorkstreamDefinition catalogWorkstream : fullCatalogWorkstreams != null ? fullCatalogWorkstreams
+        for (WorkstreamDefinition lane : catalogWorkstreams != null ? catalogWorkstreams
                 : List.<WorkstreamDefinition>of()) {
-            WorkstreamDefinition resolved = resolvedBySlug.get(catalogWorkstream.slug());
-            WorkstreamDefinition source = resolved != null ? resolved : catalogWorkstream;
-
             // Internal-only lane: the catalog defines responsibilities but no
             // external services, so there is nothing for the budget to fund.
-            if (catalogWorkstream.services().isEmpty()) {
-                if (!source.responsibilities().isEmpty()) {
-                    reconciled.add(source);
+            if (lane.services().isEmpty()) {
+                if (!lane.responsibilities().isEmpty()) {
+                    reconciled.add(lane);
                 }
                 continue;
             }
 
-            Map<String, ServiceDefinition> servicesBySlug = new LinkedHashMap<>();
-            for (ServiceDefinition candidate : catalogWorkstream.services()) {
-                EventCatalogEntry entry = catalogEntryFor(catalogWorkstream, candidate);
-                if (!budgetLinesForService(entry, budgetLines, controlAccounts).isEmpty()) {
-                    servicesBySlug.put(candidate.slug(), candidate);
+            Map<String, ServiceDefinition> fundedBySlug = new LinkedHashMap<>();
+            for (ServiceDefinition candidate : lane.services()) {
+                EventCatalogEntry entry = catalogEntryFor(lane, candidate);
+                if (!budgetLinesForService(entry, budgetLines, controlAccounts, catalogNativeBudget).isEmpty()) {
+                    fundedBySlug.put(candidate.slug(), candidate);
                 }
             }
-            if (!servicesBySlug.isEmpty()) {
-                reconciled.add(source.withServices(List.copyOf(servicesBySlug.values())));
+            if (!fundedBySlug.isEmpty()) {
+                reconciled.add(lane.withServices(List.copyOf(fundedBySlug.values())));
             }
         }
         return List.copyOf(reconciled);
@@ -1946,7 +1973,8 @@ public class CorporatePlanGenerationService {
             CorporateEventPlan plan,
             List<BudgetScopeSignal> budgetSignals,
             List<BudgetLine> budgetLines,
-            ControlAccounts controlAccounts) {
+            ControlAccounts controlAccounts,
+            boolean catalogNativeBudget) {
         List<String> knownScope = new ArrayList<>(conceptEvidenceForService(entry, normalization, plan));
         List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals, controlAccounts);
         matchingBudgetSignals.stream()
@@ -1954,7 +1982,8 @@ public class CorporatePlanGenerationService {
                 .forEach(knownScope::add);
         // The real funding rows, so the persisted service points at budget the
         // planner can actually open on the Budget page.
-        List<String> fundingBudgetLineIds = budgetLinesForService(entry, budgetLines, controlAccounts).stream()
+        List<String> fundingBudgetLineIds = budgetLinesForService(
+                entry, budgetLines, controlAccounts, catalogNativeBudget).stream()
                 .map(line -> line.getId().toString())
                 .toList();
         List<String> openQuestions = questionsForService(entry, normalization);
@@ -2310,40 +2339,44 @@ public class CorporatePlanGenerationService {
      * Finds the imported budget lines that fund a catalog service.
      *
      * This is the gate that decides whether a service is generated at all.
-     * Capability-to-category alignment is the primary match because the
-     * capability is structured data; label text overlap is the fallback for
-     * lines whose wording does not classify cleanly. Because these are real
-     * persisted rows, the match can be written onto the service as a genuine
-     * foreign key instead of an unresolvable placeholder.
+     *
+     * <p>On a catalog-native budget the answer is exact and there is nothing to
+     * infer: the estimate, the service, and the budget line all share one slug
+     * (ADR-019), so a service is generated when — and only when — a line names
+     * it. A service the estimate did not select simply has no line and is not on
+     * the plan, which is what makes generation a grouping of the estimate's
+     * decision rather than a second, competing selection.
+     *
+     * <p>The tiers below run only for estimates produced before the catalog
+     * became the vocabulary, whose lines carry free text. They are inference,
+     * and inference is what produced the reported defect: two lanes report under
+     * one chart-of-accounts heading, so a heading match bound a "Catering" line
+     * to hotel accommodation and ground transport as readily as to catering.
+     * They are kept so plans generated to date still work, and they are not
+     * reachable from a budget that speaks the catalog.
      */
     private List<BudgetLine> budgetLinesForService(
             EventCatalogEntry entry,
             List<BudgetLine> budgetLines,
-            ControlAccounts controlAccounts) {
+            ControlAccounts controlAccounts,
+            boolean catalogNativeBudget) {
         if (budgetLines == null || budgetLines.isEmpty()) {
             return List.of();
         }
-        UUID laneId = controlAccounts.idFor(entry.workstreamSlug());
-        String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
 
-        // Tier 0: the line was imported from an estimate that named this exact
-        // catalog service. Identity, not inference — the estimate, the service,
-        // and the line all share one slug (ADR-019), so nothing below needs to
-        // run and nothing can leak across lanes.
-        //
-        // This is what removes the defect the tiers below can produce: two lanes
-        // report under one chart-of-accounts heading, so a heading match binds a
-        // "Catering" line to hotel accommodation and ground transport as
-        // readily as to catering. Estimates generated before the catalog became
-        // the vocabulary carry no slug and still fall through to the tiers
-        // below, which is why those remain.
         List<BudgetLine> byCatalogIdentity = budgetLines.stream()
                 .filter(line -> entry.slug() != null
                         && entry.slug().equals(line.getSourceEstimateRef()))
                 .toList();
+        if (catalogNativeBudget) {
+            return byCatalogIdentity;
+        }
         if (!byCatalogIdentity.isEmpty()) {
             return byCatalogIdentity;
         }
+
+        UUID laneId = controlAccounts.idFor(entry.workstreamSlug());
+        String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
 
         // Tier 1: money already baselined against this service's control account.
         // This is the precise answer and it cannot leak across lanes, so when it
