@@ -11,6 +11,36 @@ export interface BudgetEstimateLine {
   readonly estimatedAmount: number | null;
   readonly rationale: string | null;
   readonly confidence: string | null;
+  /** The catalog service this line funds. Null only for the contingency reserve. */
+  readonly catalogServiceSlug: string | null;
+  /** The UOB section that justified selecting this service. */
+  readonly justifyingSection: string | null;
+}
+
+/** How a planner disposed of scope the catalog had no service for. */
+export type UncataloguedResolution = "UNRESOLVED" | "MAPPED" | "ONE_OFF";
+
+/**
+ * Scope with no catalog service to fund it. Its money still counts toward the
+ * estimated total — an unresolved item is a gap to close, not spend to ignore.
+ */
+export interface UncataloguedItem {
+  readonly id: string;
+  readonly label: string;
+  readonly estimatedAmount: number | null;
+  readonly rationale: string | null;
+  readonly justifyingSection: string | null;
+  readonly resolution: UncataloguedResolution;
+  readonly mappedSlug: string | null;
+  readonly oneOffWorkstream: string | null;
+  readonly oneOffCapability: EventCapability | null;
+}
+
+export interface ResolveUncataloguedPayload {
+  readonly resolution: Exclude<UncataloguedResolution, "UNRESOLVED">;
+  readonly mappedSlug?: string | null;
+  readonly oneOffWorkstream?: string | null;
+  readonly oneOffCapability?: EventCapability | null;
 }
 
 export interface BudgetEstimateDraft {
@@ -19,6 +49,7 @@ export interface BudgetEstimateDraft {
   readonly factorsConsidered: readonly string[];
   readonly overallConfidence: string | null;
   readonly currency: string | null;
+  readonly uncatalogued: readonly UncataloguedItem[];
 }
 
 export interface CapabilityBreakdown {

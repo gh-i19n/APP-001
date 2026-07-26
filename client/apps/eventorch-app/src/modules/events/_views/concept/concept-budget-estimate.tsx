@@ -68,6 +68,10 @@ export function ConceptBudgetEstimate({
             factorsConsidered: estimate?.draft.factorsConsidered ?? [],
             overallConfidence: estimate?.draft.overallConfidence ?? null,
             currency: estimate?.draft.currency ?? currency,
+            // Carried through deliberately: a line edit must not discard the
+            // record of scope the catalog could not cover, or the acceptance
+            // gate would silently unblock.
+            uncatalogued: estimate?.draft.uncatalogued ?? [],
           })
         }
         showHeader={false}

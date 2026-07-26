@@ -3,6 +3,7 @@ import type { ApiResponse } from "../types/orchestration";
 import type {
   BudgetEstimateDraft,
   BudgetEstimateResponse,
+  ResolveUncataloguedPayload,
 } from "../types/budget-estimate";
 
 const unwrap = <T>(
@@ -57,6 +58,22 @@ export class BudgetEstimateService {
       draft,
     );
     return unwrap(response?.data, "Unable to update budget estimate.");
+  }
+
+  /**
+   * Records how the planner disposed of one piece of uncatalogued scope —
+   * mapped onto a catalog service, or accepted as a one-off for this event.
+   */
+  async resolveUncatalogued(
+    eventId: string,
+    itemId: string,
+    payload: ResolveUncataloguedPayload,
+  ): Promise<BudgetEstimateResponse> {
+    const response = await this.http.post<ApiResponse<BudgetEstimateResponse>>(
+      `/api/v1/planning/events/${eventId}/budget/estimate/uncatalogued/${itemId}/resolve`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to resolve the uncatalogued item.");
   }
 
   async approve(eventId: string): Promise<BudgetEstimateResponse> {
