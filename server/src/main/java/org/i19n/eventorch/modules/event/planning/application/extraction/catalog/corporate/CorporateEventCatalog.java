@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceCategory;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  * are neutral lanes; responsibilities and external services remain separate.
  */
 @Component
+@Slf4j
 public class CorporateEventCatalog implements EventPlanningCatalog {
 
     private static final List<EventCatalogEntry> SHARED_BASELINE = List.of(
@@ -141,8 +143,27 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
      * Returns internal accountabilities for a workstream without turning them
      * into supplier-facing service requirements.
      */
+    /**
+     * The responsibilities a lane carries, or none when the catalog does not
+     * define any for it.
+     *
+     * <p>The empty default is the mechanism that let ten subtype lanes ship as
+     * labels with a lead role and no accountable work: nothing failed, the lane
+     * simply generated with "0 responsibilities" beside fully-formed lanes and
+     * read as a duplicate. It stays lenient — a missing entry must not break
+     * plan generation for a whole event subtype — but it is no longer silent,
+     * so the next lane added without responsibilities announces itself instead
+     * of reaching a planner's Master Plan first.
+     */
     private static List<ResponsibilityDefinition> responsibilitiesFor(String workstreamSlug) {
-        return RESPONSIBILITIES_BY_WORKSTREAM.getOrDefault(workstreamSlug, List.of());
+        List<ResponsibilityDefinition> defined = RESPONSIBILITIES_BY_WORKSTREAM.get(workstreamSlug);
+        if (defined == null || defined.isEmpty()) {
+            log.warn("Catalog workstream \"{}\" has no responsibilities defined — it will generate "
+                + "as a lane with no accountable work. Add them to RESPONSIBILITIES_BY_WORKSTREAM.",
+                workstreamSlug);
+            return List.of();
+        }
+        return defined;
     }
 
     private static ServiceDefinition toServiceDefinition(EventCatalogEntry e) {
@@ -326,7 +347,18 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             // undecomposed planning package until a planner breaks it down.
             ws("crew-and-staffing", "Crew & Staffing",
                 "Plan the on-site team, crew roles, shift cover, and briefing", "Operations Manager", Priority.HIGH,
-                CostCategoryDefaults.TEAM_AND_DELIVERY)
+                CostCategoryDefaults.TEAM_AND_DELIVERY),
+            // Closeout is one of the five stages, but until now nothing in the
+            // catalog generated the work it consists of. CloseoutChecklistEvaluator
+            // gates the stage — invoices settled, tasks complete, spend within
+            // allocation — while no lane ever owned settling those invoices,
+            // running the debrief, or deciding what happens to guest data. A gate
+            // over work that was never planned is a gate nobody can pass on
+            // purpose, so the work needs a lane like every other stage's does.
+            ws("closeout-and-reconciliation", "Closeout & Reconciliation",
+                "Settle suppliers, reconcile final spend, debrief, and close the event record",
+                "Commercial Lead", Priority.HIGH,
+                CostCategoryDefaults.COMMERCIAL_AND_PROCUREMENT)
         );
     }
 
@@ -416,6 +448,111 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
                 "Assign named people to shifts, confirm call times, and cover breaks and contingency.", "Operations Manager", Priority.HIGH),
             responsibility("brief-the-team", "Brief the on-site team",
                 "Run the briefing so every crew member knows their role, escalation path, and safety duties.", "Operations Manager", Priority.MEDIUM)
+        )),
+
+        Map.entry("closeout-and-reconciliation", List.of(
+            responsibility("settle-supplier-accounts", "Settle supplier accounts",
+                "Reconcile every supplier's final invoice against what was contracted and delivered, and close the account.", "Commercial Lead", Priority.HIGH),
+            responsibility("reconcile-final-spend", "Reconcile final spend to budget",
+                "Agree final actuals against the approved budget and explain each material variance.", "Commercial Lead", Priority.HIGH),
+            responsibility("run-event-debrief", "Run the event debrief",
+                "Capture what worked, what did not, and what the next event should do differently, with the team and the client.", "Event Lead", Priority.MEDIUM),
+            responsibility("report-against-objectives", "Report performance against objectives",
+                "Measure the event against the objectives and KPIs the concept was approved on, and issue the report.", "Event Lead", Priority.MEDIUM),
+            responsibility("close-guest-data", "Close out guest data obligations",
+                "Apply the agreed retention or deletion decision to guest and delegate data, and record that it was done.", "Registration Lead", Priority.HIGH)
+        )),
+
+        // ── Subtype lanes (see workstreamExtras) ────────────────────────────
+        //
+        // These are added on top of the twelve base lanes for a given event
+        // subtype, and several of them sit next to a base lane covering
+        // adjacent ground -- "Media & PR" beside "Communications, Marketing &
+        // Media", "Product Demo Production" beside "Production & Event
+        // Technology". Their responsibilities are what state the boundary: a
+        // lane with none is a label with a lead role attached, which reads to a
+        // planner as a duplicate of the fully-formed lane beside it rather than
+        // as a distinct accountability. Every lane the catalog can emit needs
+        // its own, or it should not be a separate lane at all.
+        Map.entry("product-demo-messaging", List.of(
+            responsibility("define-demo-scope", "Define what the demo must prove",
+                "Agree the product story the live demonstration has to land, and the failure modes that would undermine it.", "Product Manager", Priority.HIGH),
+            responsibility("build-demo-environment", "Build and harden the demo environment",
+                "Stand up the demo build, its data, and its fallback path so a failure on the day is recoverable.", "Product Manager", Priority.CRITICAL),
+            responsibility("rehearse-demo", "Rehearse the demo end to end",
+                "Run the demonstration in the room, on the real stack, with the presenter who will deliver it.", "Product Manager", Priority.HIGH)
+        )),
+        Map.entry("media-pr", List.of(
+            responsibility("define-media-strategy", "Define the media and analyst strategy",
+                "Decide which outlets and analysts matter, what they are being told, and what is off the record.", "PR Manager", Priority.HIGH),
+            responsibility("prepare-press-materials", "Prepare and approve press materials",
+                "Produce the press pack and approve every product claim in it with the people accountable for the claim.", "PR Manager", Priority.HIGH),
+            responsibility("manage-media-attendance", "Manage media attendance and access",
+                "Accredit attending media, set their access and interview windows, and staff them on the day.", "PR Manager", Priority.MEDIUM)
+        )),
+        Map.entry("awards-protocol", List.of(
+            responsibility("commission-trophies", "Commission the trophies and awards",
+                "Specify, order, and proof the physical awards against the ceremony's timeline.", "Ceremony Director", Priority.HIGH),
+            responsibility("define-ceremony-protocol", "Define the ceremony protocol",
+                "Set the running order, presenter pairings, citation wording, and stage choreography.", "Ceremony Director", Priority.HIGH),
+            responsibility("secure-winner-confidentiality", "Secure winner confidentiality",
+                "Control who knows the results before announcement, and how the embargo holds until then.", "Ceremony Director", Priority.MEDIUM)
+        )),
+        Map.entry("entertainment-stage", List.of(
+            responsibility("book-hosts-and-acts", "Book the host and entertainment",
+                "Contract the host and acts, confirm their technical riders, and align them to the running order.", "Stage Manager", Priority.HIGH),
+            responsibility("plan-stage-production", "Plan the stage production",
+                "Agree the staging, sound, and lighting the performance needs, and who supplies each part.", "Stage Manager", Priority.HIGH),
+            responsibility("run-stage-rehearsals", "Run stage rehearsals",
+                "Rehearse transitions, cues, and changeovers with the crew who will call them live.", "Stage Manager", Priority.MEDIUM)
+        )),
+        Map.entry("governance-voting", List.of(
+            responsibility("select-voting-platform", "Select the voting platform",
+                "Choose a platform that satisfies the company's articles and the regulator's evidence requirements.", "Company Secretary", Priority.CRITICAL),
+            responsibility("validate-voter-register", "Validate the voter register",
+                "Reconcile the share register to voting entitlements before the meeting opens.", "Company Secretary", Priority.CRITICAL),
+            responsibility("assure-vote-audit-trail", "Assure the vote audit trail",
+                "Confirm results can be independently recounted and evidenced after the meeting.", "Company Secretary", Priority.HIGH)
+        )),
+        Map.entry("learning-design", List.of(
+            responsibility("design-learning-outcomes", "Define the learning outcomes",
+                "State what a participant must be able to do afterwards that they could not do before.", "Learning Designer", Priority.HIGH),
+            responsibility("produce-course-materials", "Produce the course materials",
+                "Author, review, and version the workbooks, slides, and exercises the sessions depend on.", "Learning Designer", Priority.HIGH),
+            responsibility("arrange-certification", "Arrange assessment and certification",
+                "Set how competence is assessed and how certificates are issued and recorded.", "Learning Designer", Priority.MEDIUM)
+        )),
+        Map.entry("facilitator-mgmt", List.of(
+            responsibility("contract-facilitators", "Contract the facilitators",
+                "Secure trainers with the right subject depth and confirm their availability against the schedule.", "Training Lead", Priority.HIGH),
+            responsibility("brief-facilitators", "Brief the facilitators",
+                "Align every facilitator on outcomes, materials, and the cohort they are teaching.", "Training Lead", Priority.HIGH),
+            responsibility("assure-delivery-quality", "Assure delivery quality",
+                "Observe delivery, collect participant feedback, and act on it between cohorts.", "Training Lead", Priority.MEDIUM)
+        )),
+        Map.entry("exhibitor-management", List.of(
+            responsibility("onboard-exhibitors", "Onboard the exhibitors",
+                "Collect exhibitor requirements, deadlines, and compliance paperwork ahead of build.", "Exhibitor Coordinator", Priority.HIGH),
+            responsibility("provision-exhibitor-services", "Provision exhibitor services",
+                "Arrange power, connectivity, lead capture, and stand services each exhibitor has ordered.", "Exhibitor Coordinator", Priority.HIGH),
+            responsibility("staff-the-show-floor", "Staff the show floor",
+                "Roster visitor-facing staff across the floor and brief them on wayfinding and escalation.", "Exhibitor Coordinator", Priority.MEDIUM)
+        )),
+        Map.entry("booth-floor-plan", List.of(
+            responsibility("design-floor-plan", "Design the exhibition floor plan",
+                "Lay out stands, aisles, and features against capacity, sightlines, and visitor flow.", "Floor Plan Designer", Priority.HIGH),
+            responsibility("approve-stand-builds", "Approve the stand builds",
+                "Review each stand design against height, safety, and venue build rules before construction.", "Floor Plan Designer", Priority.HIGH),
+            responsibility("schedule-build-and-breakdown", "Schedule build and breakdown",
+                "Sequence build, live, and breakdown windows with the venue and the contractors.", "Floor Plan Designer", Priority.MEDIUM)
+        )),
+        Map.entry("spokesperson-prep", List.of(
+            responsibility("agree-key-messages", "Agree the key messages",
+                "Fix the messages the spokesperson will hold to, and the questions they will not answer.", "Communications Manager", Priority.HIGH),
+            responsibility("run-media-training", "Run the media training",
+                "Put the spokesperson through hostile and technical questioning before they face real media.", "Communications Manager", Priority.HIGH),
+            responsibility("prepare-holding-lines", "Prepare holding lines",
+                "Write the holding responses for the scenarios the briefing could credibly turn into.", "Communications Manager", Priority.MEDIUM)
         ))
     );
 
