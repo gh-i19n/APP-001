@@ -65,9 +65,17 @@ class BudgetEstimateServiceTest {
                 new org.i19n.eventorch.modules.event.planning.application.extraction.catalog
                     .corporate.CorporateEventCatalog()));
 
+    // Real, like the analyzer and the catalog: it is a pure function over the
+    // Understanding, and mocking it would hide whether coverage is actually
+    // derived from the brief.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction
+        .ScopeCoverageEvaluator scopeCoverageEvaluator =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.ScopeCoverageEvaluator();
+
     private BudgetEstimateService newService() {
         return new BudgetEstimateService(
-            aiPort, analyzer, contingencyCalculator, costCategoryClassifier, estimatePort, versionPort,
+            aiPort, analyzer, contingencyCalculator, scopeCoverageEvaluator,
+            costCategoryClassifier, estimatePort, versionPort,
             briefUnderstandingService, budgetService, planRepository,
             conceptBaselineService, catalogRegistry);
     }

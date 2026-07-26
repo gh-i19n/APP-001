@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ScopeCoverageEvaluator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
@@ -55,6 +56,7 @@ public class BudgetEstimateService {
     private final CorporateEventAIPort aiPort;
     private final BudgetEstimateAnalyzer analyzer;
     private final ContingencyCalculator contingencyCalculator;
+    private final ScopeCoverageEvaluator scopeCoverageEvaluator;
     private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
         costCategoryClassifier;
     private final BudgetEstimatePort estimatePort;
@@ -77,6 +79,12 @@ public class BudgetEstimateService {
         BudgetEstimateDraft draft,
         BudgetEstimateAnalysis analysis,
         BigDecimal contingencyRate,
+        /**
+         * Sections of the brief the estimate appears not to have acted on.
+         * Derived on every read rather than stored, so it answers the estimate
+         * as it stands now — advisory, never a gate.
+         */
+        List<ScopeCoverageEvaluator.CoverageGap> coverageGaps,
         boolean sourceChanged,
         Instant updatedAt
     ) {}
@@ -563,6 +571,15 @@ public class BudgetEstimateService {
         boolean sourceChanged = currentUobUpdatedAt != null
             && estimate.getSourceUobUpdatedAt() != null
             && currentUobUpdatedAt.isAfter(estimate.getSourceUobUpdatedAt());
+        // Derived on read, like the variance above: it must answer the estimate
+        // as it stands, not as it stood when the draft was written. A planner
+        // adding a service should see the question disappear.
+        List<ScopeCoverageEvaluator.CoverageGap> coverageGaps = scopeCoverageEvaluator.evaluate(
+            briefUnderstandingService.currentDraftNormalization(estimate.getPlanId()).orElse(null),
+            draft.lines().stream()
+                .map(BudgetEstimateDraft.EstimateLine::catalogServiceSlug)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet()));
         return new BudgetEstimateView(
             estimate.getId(),
             estimate.getPlanId(),
@@ -573,6 +590,7 @@ public class BudgetEstimateService {
             draft,
             analysis,
             estimate.getContingencyRate(),
+            coverageGaps,
             sourceChanged,
             estimate.getUpdatedAt()
         );

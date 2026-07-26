@@ -24,6 +24,9 @@ public record BudgetEstimateResponse(
         BudgetEstimateDraft draft,
         BudgetEstimateAnalysis analysis,
         BigDecimal contingencyRate,
+        /** Brief sections the estimate appears not to have acted on. Advisory — never blocks acceptance. */
+        java.util.List<org.i19n.eventorch.modules.event.planning.application.extraction
+            .ScopeCoverageEvaluator.CoverageGap> coverageGaps,
         boolean sourceChanged,
         Instant updatedAt) {
 
@@ -38,6 +41,7 @@ public record BudgetEstimateResponse(
             view.draft(),
             view.analysis(),
             view.contingencyRate(),
+            view.coverageGaps(),
             view.sourceChanged(),
             view.updatedAt()
         );
