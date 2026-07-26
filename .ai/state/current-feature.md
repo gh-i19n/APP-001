@@ -1,5 +1,165 @@
 # Current Feature Context
 
+## 2026-07-26 — Contingency made non-negotiable; Budget rail inline edit removed
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+Two related, owner-directed changes to the Budget workflow, decided via a
+brainstorming pass (options presented, owner picked one per question) rather
+than a written spec doc — scope was tight enough not to warrant one.
+
+**1. Contingency was previously 100% optional.** `BudgetEstimateAi`'s system
+prompt never mentioned contingency and the JSON schema had no field for it —
+whether an estimate carried one was pure chance, and `BudgetEstimateBridgeService`
+only merged it into `EventBudget.contingencyAmount` if the AI happened to
+volunteer a correctly-labeled line. Screenshot evidence: a real event's
+Budget rail showed "CONTINGENCY —".
+
+Decision (owner): stop asking the AI at all; compute it deterministically.
+Added `ContingencyCalculator` (`planning/application/extraction/`, stateless,
+`*Calculator` per the subsystem convention) — `enforceFloor(draft, rate)`
+guarantees a "Contingency" line worth at least `subtotal × rate`, topping up
+or adding one as needed, never touching regular lines. The rate is
+planner-chosen at estimate generation time (a new "Contingency %" field next
+to Generate/Regenerate, default 10%) and persisted on `BudgetEstimate.contingencyRate`
+(`V119__budget_estimate_contingency_rate.sql`) so a regenerate without
+touching the field keeps the prior choice. Per the owner's explicit
+"enforced everywhere, always": the floor is re-applied on `generateEstimate`,
+`updateDraft` (so a planner reviewing/editing the draft can raise it but
+never remove or shrink it below the floor), and `approveEstimate` (so the
+immutable approved snapshot itself can't carry an under-funded reserve).
+`BudgetEstimateBridgeService`'s existing `isContingencyLabel` duplicate was
+consolidated into `ContingencyCalculator.isContingencyLine`, the single
+source of truth both classes now share.
+
+**2. The Budget rail's inline edit was a bug, not a feature.** The owner's
+words: "a planner should never be able to edit the budget like this." Total
+Budget and Contingency were both bare `EditableAmountTile`s — a free-typed
+number saved straight to `EventBudget` with no review step, which is
+precisely why contingency being silently zero was possible even when a
+planner glanced at the page. Decision (owner, via question): Total Budget
+keeps its existing Concept-side edit surfaces (Event details form and the
+UOB "Planning budget" section editor — both already write the same canonical
+`EventBudget.totalAmount`/`currency`); Contingency gets no manual entry
+point anywhere, ever — only the deterministic floor + estimate import write
+it. `BudgetSummaryBar` now renders both as plain read-only figures (no
+`<input>`, no pencil icon), matching Subtotal/Grand Total/Remaining.
+`UpsertBudgetCommand`/`UpsertBudgetRequest` had `contingencyAmount` removed
+outright (not just unwired in the UI) — a deleted API capability, not a
+hidden one, so no other future caller can reintroduce the bypass.
+
+**3. Import button now reflects real state.** Previously "Import as budget
+lines" stayed active forever, even after everything was already imported
+(the import itself is idempotent, so re-clicking was harmless but
+confusing). Added `BudgetEstimateBridgeService.previewPendingImports` (a
+read-only preview sharing the same line-matching helpers as the real
+import) and a new `GET .../budget/lines/pending-import` endpoint. The
+button now disables and reads "All estimate lines imported" when there's
+nothing left, or "Import N new line(s)" when there is — chosen over hiding
+the button entirely so it doesn't look like a glitch when a regenerated
+estimate makes it relevant again (owner's stated concern).
+
+**Verification:** `./gradlew check` (backend) and
+`pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
+(frontend) all green. Frontend also verified live per CLAUDE.md's mandatory
+browser-verification rule: registered a throwaway test account
+(`claude-verify-contingency@example.com` / org "Claude Verification Sandbox
+Org") against the real dev backend (port 8080) using the project's
+`run-eventorch-app` skill's Playwright driver — **did not** touch the live
+dev session's `.env.local` or spin up a second frontend process, to avoid
+any risk to the owner's already-running session; just drove a fresh browser
+context against the same already-running servers. Created one throwaway
+event ("Contingency Verify Event", slug `contingency-verify-event-f3da64`)
+still sitting in the dev DB — owner may want to delete it. Confirmed via
+screenshots: the Budget rail has no inline edit; the Concept "Budget
+estimate" panel shows the new "Contingency 10%" field next to "Generate
+estimate"; clicking Generate correctly reaches the backend and gets a clean
+409 (brief not yet confirmed for this throwaway event — expected, and
+proves the new `contingencyRate` request body serializes/deserializes
+correctly end-to-end).
+
+No new tests written per the updated CLAUDE.md testing workflow — five
+candidates logged in `.ai/state/awaiting-tests.md` (calculator unit tests,
+service-level floor re-enforcement across all three write paths, the
+pending-import preview matching the real import, and two frontend
+component-behavior tests).
+
+Explicitly flagged to the owner, not touched: `AMBIGUOUS_INFORMATION`
+issues (a different, low-confidence-critical-field mechanism in
+`EventProjectionService`) have the same never-shown-anywhere symptom as the
+Open Questions bug fixed earlier today, but weren't part of what was
+reported. `ConceptApprovalSnapshotService.isConceptQuestion` (a separate
+"decision log" for the client-approval package) still has the old broad
+allow-list too — not touched, different purpose.
+
+---
+
+## 2026-07-26 — Concept "Open Questions" checklist counted issues its own page couldn't show
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+The planner reported the Concept "Plan foundation" checklist's "Open
+questions resolved" item stuck as REQUIRED with "5 open planning issue(s):
+[compliance/governance, accommodation, accessibility, venue address,
+timezone]", but the linked Open Questions page (and the dashboard's "Your
+open items") showed nothing — "Resolved clarification questions will appear
+here."
+
+Root cause: both surfaces read the same `PlanningIssue` rows, but applied two
+different, disagreeing filters. `ClarificationQuestionsPanel.isClarificationQuestion`
+(frontend) only shows `SYSTEM_RULE` issues or `AI_INFERRED` issues with
+`resolutionItemType == CONFLICTING_INFORMATION` (i.e. genuine contradictions
+or the deliberate 5-field system-rule gate). `PlanReadinessEvaluator.isConceptQuestion`
+(backend, feeding the checklist) instead accepted a broad allow-list including
+`MISSING_INFORMATION` — and every AI-reported `clarificationQuestions()` gap
+(venue address, timezone, accessibility, accommodation, compliance...) was
+being dumped, unfiltered, into `MISSING_INFORMATION`-type planning issues by
+`BriefIngestionService.enrichFromNormalization`. That's what produced the 5
+stuck items: real, but never shown anywhere the planner could act on them.
+
+Decision (confirmed by the repository owner): "open questions" means
+contradictions only. Fix:
+- Removed the `clarificationQuestions()` → `ExtractedField.missingField(...)`
+  → `MISSING_INFORMATION` planning-issue creation entirely from
+  `BriefIngestionService.enrichFromNormalization` — it was redundant with
+  `SystemRulePlanningIssueService.syncFromNormalization`, which already gates
+  the 5 real planning-blocker fields (event dates, attendance, budget, venue
+  name, primary objective) deliberately and correctly.
+- Removed the now-dead `missingField(...)` factory (`BriefExtractionResult`)
+  and the now-unreachable `MISSING` branches in `EventProjectionService`
+  (switch case, severity ternary, gap-type ternary — all simplified since
+  `ExtractionStatus.MISSING` can no longer reach `createIssue`).
+- Narrowed `PlanReadinessEvaluator.isConceptQuestion` to
+  `type == null || type == CONFLICTING_INFORMATION` — `null` preserves the
+  SYSTEM_RULE gate; everything else (including `AMBIGUOUS_INFORMATION`, still
+  created separately by `EventProjectionService` for low-confidence critical
+  fields) no longer counts toward this checklist item.
+
+Left alone, flagged for the owner as a related but separate finding: the
+`AMBIGUOUS_INFORMATION` issue-creation path (critical field extracted with
+low AI confidence) has the identical never-shown-anywhere symptom — the
+frontend panel doesn't show it either — but wasn't part of what was reported
+broken, so its creation wasn't touched, only its counting toward this
+checklist item. `ConceptApprovalSnapshotService.isConceptQuestion` (a
+separate, differently-scoped "decision log" for the client approval package)
+also has the same broad allow-list and was deliberately left untouched — it
+wasn't part of what was reported and serves a different purpose (full history,
+not "still blocking").
+
+No DB migration needed: existing `MISSING_INFORMATION` `PlanningIssue` rows
+for already-affected events (e.g. the event in the bug report) simply stop
+being counted the moment this code ships, since the evaluator recomputes the
+checklist from live data on every read — they become inert, orphaned rows,
+not a correctness problem.
+
+No new tests written per the updated CLAUDE.md testing workflow — candidate
+logged in `.ai/state/awaiting-tests.md`.
+
+Verification: `./gradlew check` — BUILD SUCCESSFUL (compiles, full existing
+test suite green; no existing test referenced the removed mechanism).
+
+---
+
 ## 2026-07-26 — Brief date extraction: UOB date not reaching the Event Profile
 
 Branch: `fix/non-destructive-plan-regeneration`.

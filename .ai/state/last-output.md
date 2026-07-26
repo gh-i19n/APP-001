@@ -1,3 +1,88 @@
+## 2026-07-26 — Contingency made non-negotiable; Budget rail inline edit removed
+
+Two owner-directed changes, decided via a short brainstorming Q&A (not a
+written spec — scope was tight enough not to need one):
+
+1. **Contingency is no longer AI-discretionary.** Added `ContingencyCalculator`
+   (stateless subsystem) that deterministically computes the reserve as
+   `subtotal × rate` and tops up or adds a "Contingency" line — the AI is no
+   longer asked to propose one at all. Rate is planner-chosen at generation
+   time (new field, default 10%), persisted on `BudgetEstimate.contingencyRate`
+   (`V119` migration), and the floor is re-enforced on every write path
+   (`generateEstimate`, `updateDraft`, `approveEstimate`) per the owner's
+   explicit "enforced everywhere, always."
+2. **Removed the Budget rail's inline edit entirely** — Total Budget and
+   Contingency were bare `EditableAmountTile`s saving straight to
+   `EventBudget` with no review step ("a planner should never be able to
+   edit the budget like this"). Total Budget keeps its existing Concept-side
+   edit surfaces (Event details form, UOB Planning-budget editor);
+   Contingency has no manual entry point anywhere now — `contingencyAmount`
+   was deleted from `UpsertBudgetCommand`/`UpsertBudgetRequest` outright, not
+   just unwired from the UI.
+3. **Import button now reflects real state** instead of staying permanently
+   active — new `previewPendingImports` + `GET .../lines/pending-import`,
+   button reads "Import N new line(s)" / "All estimate lines imported"
+   (disabled) instead of always saying "Import as budget lines."
+
+Flagged, not touched: `AMBIGUOUS_INFORMATION` issues have the same
+never-shown-anywhere symptom as this morning's Open Questions bug but
+weren't part of what was reported; `ConceptApprovalSnapshotService`'s
+decision-log predicate wasn't touched either (different purpose).
+
+Verification: `./gradlew check` and full frontend
+lint/typecheck/test/build all green. Also verified live in a real browser
+per CLAUDE.md's mandatory rule — registered a throwaway account against the
+already-running dev backend (8080) via the `run-eventorch-app` skill's
+Playwright driver, deliberately without touching the live session's
+`.env.local` or starting a second frontend process. Screenshots confirmed
+the rail has no inline edit, the new "Contingency 10%" field renders
+correctly next to Generate estimate, and clicking Generate reaches the
+backend cleanly (409 "brief not confirmed" for the throwaway event — no
+brief exists yet, which is the correct/expected rejection, not a wiring
+bug). One throwaway test event (`contingency-verify-event-f3da64`) is left
+in the dev DB — owner may want to delete it.
+
+No new tests written (updated CLAUDE.md workflow) — five candidates logged
+in `.ai/state/awaiting-tests.md`.
+
+## 2026-07-26 — Concept checklist and Open Questions page were counting different issue sets
+
+Investigated a report that the Concept "Plan foundation" checklist's "Open
+questions resolved" item was stuck REQUIRED, listing 5 AI-generated gap
+questions (compliance, accommodation, accessibility, venue address,
+timezone), while the linked Open Questions page and dashboard's "Your open
+items" showed nothing. Traced both to the same `PlanningIssue` data with two
+disagreeing filters: the frontend (`ClarificationQuestionsPanel`) only shows
+contradictions (`CONFLICTING_INFORMATION`) or the deliberate `SYSTEM_RULE`
+gate; the backend checklist evaluator (`PlanReadinessEvaluator.isConceptQuestion`)
+counted a much broader set including `MISSING_INFORMATION` — populated by
+dumping every AI `clarificationQuestions()` gap into a planning issue,
+unfiltered, in `BriefIngestionService.enrichFromNormalization`. That dump
+duplicated `SystemRulePlanningIssueService`, which already gates the 5 real
+planning-blocker fields deliberately.
+
+Owner's decision: "open questions" = contradictions only. Removed the
+`clarificationQuestions()` → `MISSING_INFORMATION` issue-creation path
+entirely (now-dead `missingField()` factory and `MISSING`-status branches in
+`EventProjectionService` removed/simplified too), and narrowed
+`PlanReadinessEvaluator.isConceptQuestion` to
+`type == null || type == CONFLICTING_INFORMATION`. `null` keeps the
+SYSTEM_RULE gate counted. No DB cleanup needed — the checklist recomputes
+live, so existing `MISSING_INFORMATION` rows for already-affected events just
+stop being counted.
+
+Flagged, not touched: `AMBIGUOUS_INFORMATION` (low-confidence critical-field
+confirmation, created separately in `EventProjectionService`) has the same
+never-shown-anywhere symptom but wasn't part of the reported bug, so only its
+counting toward this checklist item changed (no longer counted), not its
+creation. `ConceptApprovalSnapshotService.isConceptQuestion` — a separate
+"decision log" for the client approval package with the same broad allow-list
+— was deliberately left as-is (different purpose, not reported broken).
+
+No new tests written (updated CLAUDE.md workflow) — candidate logged in
+`.ai/state/awaiting-tests.md`. Verification: `./gradlew check` — BUILD
+SUCCESSFUL.
+
 ## 2026-07-26 — Brief date extraction: tolerant parsing for all providers
 
 Follow-up to the OpenAI brief date omission investigation directly below.
