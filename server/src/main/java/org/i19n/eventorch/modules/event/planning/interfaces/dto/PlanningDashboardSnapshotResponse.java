@@ -214,7 +214,19 @@ public record PlanningDashboardSnapshotResponse(
         Integer durationDays,
         Integer finishByOffsetDays,
         TeamMemberRef assignedMember,
-        long version
+        long version,
+        /**
+         * The budget line funding this service — the real link
+         * ({@code ServiceRequirement.budgetLineId}), not to be confused with
+         * {@code budgetLineIds} above, which carries the catalog-authored line
+         * codes a generated plan suggested.
+         *
+         * Without this the service workspace could set a funding link but never
+         * read one back, so a linked service still rendered as "Not linked"
+         * while the Budget page — which queries the same foreign key — showed
+         * it correctly.
+         */
+        UUID budgetLineId
     ) {}
 
     public record PlanningDependencyGraph(

@@ -387,7 +387,8 @@ public class PlanningDashboardSnapshotService {
                 catalogEntry != null ? catalogEntry.durationDays() : null,
                 catalogEntry != null ? catalogEntry.finishByOffsetDays() : null,
                 toTeamMemberRef(teamMembersById.get(service.getAssignedTeamMemberId())),
-                service.getVersion());
+                service.getVersion(),
+                service.getBudgetLineId());
     }
 
     private PlanningDashboardSnapshotResponse.TeamMemberRef toTeamMemberRef(EventTeamMember m) {
