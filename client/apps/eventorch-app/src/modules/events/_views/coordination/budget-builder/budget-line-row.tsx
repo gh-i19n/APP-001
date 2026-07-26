@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
@@ -18,8 +18,8 @@ import type { EventCapability } from "../../../types/corporate-planning";
 import type { LineRollup } from "../../../types/financial-control";
 import {
   CAPABILITY_LABELS,
-  CATEGORY_SUGGESTIONS,
   EVENT_CAPABILITIES,
+  categoryForCapability,
   capabilityLabel,
 } from "./budget-categories";
 
@@ -64,11 +64,9 @@ export function BudgetLineRow({
   onRemove,
   isPending = false,
 }: BudgetLineRowProperties) {
-  const categoryListId = useId();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(line.label);
   const [amount, setAmount] = useState(String(line.allocatedAmount));
-  const [category, setCategory] = useState(line.category ?? "");
   const [capability, setCapability] = useState<string>(
     line.capabilityType ?? NO_CAPABILITY,
   );
@@ -77,7 +75,6 @@ export function BudgetLineRow({
   function startEdit() {
     setLabel(line.label);
     setAmount(String(line.allocatedAmount));
-    setCategory(line.category ?? "");
     setCapability(line.capabilityType ?? NO_CAPABILITY);
     setError(null);
     setEditing(true);
@@ -91,7 +88,12 @@ export function BudgetLineRow({
     try {
       await onUpdate(line.id, {
         label: label.trim() || line.label,
-        category: category.trim() || null,
+        // Derived from the capability, never typed. A free-text Category input
+        // used to sit beside the Capability select showing the same nine
+        // headings in different casing, so one typo forked a heading in two.
+        category: categoryForCapability(
+          capability === NO_CAPABILITY ? null : (capability as EventCapability),
+        ),
         capabilityType:
           capability === NO_CAPABILITY ? null : (capability as EventCapability),
         allocatedAmount: Number.isFinite(parsed)
@@ -132,21 +134,6 @@ export function BudgetLineRow({
               if (e.key === "Escape") cancelEdit();
             }}
           />
-          <Input
-            className="h-8 text-sm sm:w-44"
-            list={categoryListId}
-            placeholder="Category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") cancelEdit();
-            }}
-          />
-          <datalist id={categoryListId}>
-            {CATEGORY_SUGGESTIONS.map((suggestion) => (
-              <option key={suggestion} value={suggestion} />
-            ))}
-          </datalist>
           <Select value={capability} onValueChange={setCapability}>
             <SelectTrigger className="h-8 text-sm sm:w-52">
               <SelectValue placeholder="Capability" />

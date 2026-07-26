@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
@@ -15,8 +15,8 @@ import type { AddBudgetLinePayload } from "../../../types/budget";
 import type { EventCapability } from "../../../types/corporate-planning";
 import {
   CAPABILITY_LABELS,
-  CATEGORY_SUGGESTIONS,
   EVENT_CAPABILITIES,
+  categoryForCapability,
 } from "./budget-categories";
 
 const NO_CAPABILITY = "NONE";
@@ -30,18 +30,15 @@ export function AddLineForm({
   onAdd,
   isPending = false,
 }: AddLineFormProperties) {
-  const categoryListId = useId();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("");
   const [capability, setCapability] = useState<string>(NO_CAPABILITY);
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
     setLabel("");
     setAmount("");
-    setCategory("");
     setCapability(NO_CAPABILITY);
     setError(null);
   }
@@ -54,11 +51,17 @@ export function AddLineForm({
     const parsed = parseFloat(amount.replace(/,/g, ""));
     setError(null);
     try {
+      const chosen =
+        capability === NO_CAPABILITY ? null : (capability as EventCapability);
       await onAdd({
         label: trimmed,
-        category: category.trim() || null,
-        capabilityType:
-          capability === NO_CAPABILITY ? null : (capability as EventCapability),
+        // Derived, never typed. The form used to offer a free-text Category
+        // beside the Capability select, showing the same nine headings in
+        // different casing — so typing "Venue & production" next to a capability
+        // reading "Venue & production" silently created a second heading that
+        // rollups then grouped separately.
+        category: categoryForCapability(chosen),
+        capabilityType: chosen,
         allocatedAmount: Number.isFinite(parsed) ? parsed : 0,
       });
       reset();
@@ -103,21 +106,6 @@ export function AddLineForm({
             if (e.key === "Escape") cancel();
           }}
         />
-        <Input
-          className="h-8 text-sm sm:w-44"
-          list={categoryListId}
-          placeholder="Category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") cancel();
-          }}
-        />
-        <datalist id={categoryListId}>
-          {CATEGORY_SUGGESTIONS.map((suggestion) => (
-            <option key={suggestion} value={suggestion} />
-          ))}
-        </datalist>
         <Select value={capability} onValueChange={setCapability}>
           <SelectTrigger className="h-8 text-sm sm:w-52">
             <SelectValue placeholder="Capability" />
