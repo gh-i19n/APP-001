@@ -138,7 +138,39 @@ Also committed the previously in-flight work after a full frontend gate
 (`lint`/`typecheck`/`test`/`build`): `a131266` + `6876b75` (linkedServices),
 `db1f1d2` (Services layout), `c3edc78` (tooling).
 
-### Phase 5 — NOT DONE
+### Phases 5b, 6, 7 — DONE except the output schema
+
+- **Phase 7** (`a41f140`): three money errors. `synchronizeInvoiceStatus` now runs
+  on status changes, not only on create, so voiding a payment no longer leaves the
+  invoice reading PAID; it settles back to ISSUED when nothing is left paid.
+  `PENDING_APPROVAL` is excluded from money sums — an unapproved invoice was
+  inflating committed totals and every variance drawn from them. `upsertBudget`
+  null-guards notes like its sibling fields.
+- **Phase 6a** (`1c24649`): the duplicate free-text Category input is gone from
+  both the add form and the inline edit row. Category is derived from capability
+  through one map mirroring the backend spellings.
+- **Phase 6b** (`fee946a`, `a52081a`): `BudgetService` delegates to
+  `ControlAccountCalculator`, and `BudgetLineDto` carries `workPackageTotal`,
+  `planningPackage` and `overAllocated`. "Not linked to a service" is now the
+  planning-package readout. The Budget page groups by the derived heading rather
+  than the stored free-text string, and each heading shows its undecomposed total.
+- **Phase 5b** (`9f03622`): `CostCategoryClassifier` is the canonical keyword
+  fallback, applied where the draft is consumed so all providers are covered. No
+  estimate line can now reach the budget without a heading.
+
+### Phase 5b remainder — STILL NOT DONE
+
+The three cloud gateways have **no structured-output schema**. OpenAI and DeepSeek
+send `response_format: {"type":"json_object"}` on the first attempt only;
+Anthropic relies on fence-stripping. The model can still return an unrecognised
+capability — it is now *caught* by the classifier backstop rather than carried,
+but not prevented at source.
+
+Doing it properly means changing `ResponseFormat` to carry a `json_schema` payload
+for OpenAI/DeepSeek and a tool definition for Anthropic. **It cannot be verified
+without live API keys**, and was deliberately not written on faith.
+
+### Superseded note — was: Phase 5 NOT DONE
 
 The AI estimate still has **no output schema**. `BudgetEstimateAi.SYSTEM_PROMPT`
 names the nine capabilities in prose; only OpenAI/DeepSeek pass
