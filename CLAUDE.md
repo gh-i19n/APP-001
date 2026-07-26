@@ -235,14 +235,30 @@ when more detail is needed.
    pre-existing violation encountered before continuing unrelated work —
    don't silently fix-and-move-on, and don't silently leave it either.
 
-4. **Verify locally before every commit — no exceptions:**
+4. **Do not write new tests immediately after implementation.** Implement
+   the change first. Instead of writing the tests that change would need,
+   log each one in `.ai/state/awaiting-tests.md` — file/component, the
+   behavior it should cover, and why it matters — and leave it unwritten.
+   Wait for the repository owner to manually confirm the implementation
+   works, then wait for them to review `.ai/state/awaiting-tests.md` and
+   explicitly tell you which entries to write before authoring any test
+   code. This is a deliberate change from writing tests alongside
+   implementation: it lets the owner track and choose tests deliberately
+   instead of paying to generate tests that may be redundant or thrown
+   away. It applies only to net-new tests — never skip, weaken, or delete
+   an existing test that already covers code you touched, and existing
+   tests must still pass (see step 5).
+
+5. **Verify locally before every commit — no exceptions:**
    - Backend: `./gradlew check`
    - Frontend: `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
    - CI (`.github/workflows/ci.yml`) runs the same checks on push/PR to
      `main`; local verification must catch failures first. A red CI run
      should be the exception, not routine.
+   - This runs the *existing* test suite, which must stay green. It does
+     not require adding new tests for new behavior — those follow step 4.
 
-5. **Commit in logical, reviewable units.** One logical change per commit.
+6. **Commit in logical, reviewable units.** One logical change per commit.
    Format: `type(scope): imperative summary`, blank line, body explaining
    *why* (the diff already shows *what*). Split multi-part work into the
    sequence of commits a reviewer could approve independently — see
@@ -250,29 +266,29 @@ when more detail is needed.
    one commit, and never commit files you didn't intentionally change as
    part of the current task (check `git status`/`git diff` before staging).
 
-6. **Never push or open a PR without asking first, every time.** `git push`
+7. **Never push or open a PR without asking first, every time.** `git push`
    and `gh pr create` (or any equivalent) require an explicit go-ahead from
    the repository owner in that specific turn — a prior approval, an
    unrelated "continue," or having done it earlier in the session does not
    carry forward. Ask, wait, then act.
 
-7. **The repository owner is the sole author.** They are not a collaborator
+8. **The repository owner is the sole author.** They are not a collaborator
    being credited alongside an assistant — commits and PRs must show only
    them. Never add `Co-Authored-By` trailers, "Generated with Claude Code"
    footers, or any other assistant byline to commit messages or PR
    descriptions in this repository.
 
-8. **Open the PR with this structure**: Problem → Context → Solution →
+9. **Open the PR with this structure**: Problem → Context → Solution →
    Technical approach → Testing → Screenshots → Future improvements.
    Explicitly state what's out of scope.
 
-9. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
+10. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
    and `.ai/state/last-output.md` must reflect reality so the next session
    (human or agent) doesn't have to re-derive context. If a decision
    supersedes something in `.ai/memory/decisions.md`, record the
    supersession — don't leave both as live, conflicting guidance.
 
-10. **Keep `docs/engineering/` honest.** It is committed, linkable
+11. **Keep `docs/engineering/` honest.** It is committed, linkable
    documentation, not a one-time audit snapshot. Treat a stale claim in it
    (e.g. describing a since-fixed issue as still open) the same as a failing
    test — correct it when encountered.

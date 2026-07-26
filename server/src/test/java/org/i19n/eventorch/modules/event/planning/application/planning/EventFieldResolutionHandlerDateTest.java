@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.planning;
 
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.planning.application.planning.ResolutionHandler.ResolutionAnswer;
 import org.i19n.eventorch.modules.event.planning.application.planning.ResolutionHandler.ResolutionExecutionResult;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -13,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class EventFieldResolutionHandlerDateTest {
 
-    private final EventFieldResolutionHandler handler = new EventFieldResolutionHandler();
+    private final EventFieldResolutionHandler handler = new EventFieldResolutionHandler(new BriefDateNormalizer());
 
     @Test
     void aRangeAnswerAppliesBothBounds() {

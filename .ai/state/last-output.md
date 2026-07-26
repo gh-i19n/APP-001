@@ -1,3 +1,113 @@
+## 2026-07-26 — Brief date extraction: tolerant parsing for all providers
+
+Follow-up to the OpenAI brief date omission investigation directly below.
+That fix (`canonicalizeExplicitDateFields`) still required an ISO substring —
+it didn't help when the provider (any of Anthropic/OpenAI/DeepSeek, not just
+OpenAI) returned a natural-language date despite the prose instruction to use
+ISO-8601. Confirmed the same silent-drop pattern existed independently in
+three places: `EventProjectionService.boundaryDate`, `BriefIngestionService`
+(`parseIsoDates` and the separate `identity.dates()` loop), and
+`EventFieldResolutionHandler.extractDates`/`coerceDate` — each had its own
+private ISO-only regex.
+
+Added `BriefDateNormalizer` (`intake/application/extraction/`), a stateless
+canonical subsystem that tries ISO first, then unambiguous natural-language
+fallbacks (day-first/month-first single dates, same-month ranges either
+order), and never guesses ambiguous numeric-only formats. All three call
+sites now delegate to it instead of their own diverging regex. Updated the
+four existing tests that constructed these classes directly to pass a real
+`BriefDateNormalizer()` (no mocking needed).
+
+No new tests written — this is the first fix under the revised CLAUDE.md
+testing workflow (implement first, log candidate tests, write only on
+request). Candidates logged in `.ai/state/awaiting-tests.md`.
+
+Verification: `./gradlew check` — BUILD SUCCESSFUL. Also verified the
+normalizer's parsing logic directly (ISO, day-first/month-first natural
+language, ordinal suffixes, ranges both orders, a JSON-ish list string, and
+non-date text like "TBC") in a throwaway scratch file — all resolved as
+expected.
+
+## 2026-07-26 — OpenAI brief date omission investigation
+
+Investigated why the OpenAI intake provider can omit event dates and other
+brief facts while DeepSeek keeps them. No code changes were made. The key
+finding is that both gateways use near-identical extraction and normalization
+prompts, and downstream ingestion correctly maps normalized
+`eventIdentity.dates[]` into event `startDate`/`endDate`. The weak point is the
+OpenAI path's contract: extraction and normalization use plain
+`response_format: json_object`, not a strict schema, so JSON validity is
+enforced but required business fields are not. If OpenAI returns dates under a
+non-canonical key, as prose, or omits them from `eventIdentity.dates`, the
+parser quietly produces an empty date list and the ingestion layer has no
+provider-independent deterministic fallback for date facts.
+
+Recommended fix: add a shared deterministic brief-fact backstop or schema-bound
+normalization contract for OpenAI, then test a brief with explicit `Event Date:`
+and date-range labels against both providers.
+
+Follow-up clarification: if OpenAI visibly extracts the date but the event
+profile does not update, the likely failure is projection policy rather than
+extraction. `BriefIngestionService` only mutates the event when it is not graph
+locked. On first ingest it applies authoritatively; on re-ingest it runs in
+RECONCILE mode and preserves the current event/UOB value, raising a planning
+issue instead of overwriting. Critical fields such as dates that arrive as
+inferred or requiring review also become resolution items rather than direct
+profile updates.
+
+Fix implemented in the same area: `BriefIngestionService.enrichFromNormalization`
+now canonicalizes directly stated, parseable ISO date facts from the extraction
+field list into explicit `startDate`/`endDate` projection fields before the
+event profile projection runs. This covers the OpenAI-shaped case where the
+model sees `eventIdentity.dates` but marks the raw extraction as needing review;
+first ingest can now seed the profile date, while re-ingest still reconciles
+against the current UOB/event value. Added a regression test proving the
+canonical `startDate` reaches `EventProjectionService`.
+
+Verification:
+- `./gradlew test --tests '*BriefIngestionServiceTest'` from `server/` —
+  BUILD SUCCESSFUL
+- `git diff --check` — clean
+
+Runtime config follow-up: the server logs showed OpenAI gateway HTTP 400s
+during brief analysis. YAML inspection found both shared and local config using
+the OpenAI gateway with `base-url` defaulting to `https://api.openai.com/v1`
+while the model default was `gpt-5.6-luna`. That is an invalid combination for
+the real OpenAI API; Luna-style model names require their provider's own
+OpenAI-compatible base URL. Reset OpenAI model defaults to `gpt-4o` for the
+OpenAI base URL, and removed hardcoded local API key defaults from the untracked
+`server/config/application-local.yaml` so keys must come from environment
+variables.
+
+Follow-up config cleanup: reorganized server YAML into clearer layers.
+`application.yaml` now contains safe shared structure only: required datasource,
+JWT, CORS, and public URL values are environment-driven; AI defaults to the
+offline deterministic provider; optional provider credentials stay as empty env
+placeholders. `application-local.example.yaml` now documents the complete local
+override shape, including how to pair Luna-style OpenAI-compatible models with
+their own `OPENAI_BASE_URL`. The ignored `server/config/application-local.yaml`
+was rewritten without hardcoded keys and keeps local developer defaults.
+`application-prod.yaml` now only carries prod-specific overrides and disables
+SpringDoc/Swagger. `compose.yaml` now supplies the backend public URLs required
+after removing localhost defaults from shared config.
+
+Verification:
+- `./gradlew compileTestJava` from `server/` — BUILD SUCCESSFUL
+- `./gradlew test --tests '*BriefIngestionServiceTest'` from `server/` —
+  BUILD SUCCESSFUL
+- `./gradlew test` from `server/` — BUILD SUCCESSFUL
+- `git diff --check` — clean
+
+IDE warning cleanup: the yellow YAML bands were from missing Spring Boot
+configuration metadata for project-owned keys, not from unresolved environment
+variables. Replaced the placeholder
+`META-INF/additional-spring-configuration-metadata.json` entries with complete
+metadata for `cors.*`, `jwt.*`, `eventorch.*`, email, storage, invitations, and
+all plan-agent provider settings. Restored production placeholders to fail-fast
+style after the brief detour through empty defaults. Verification: `jq empty`
+on the metadata JSON, `./gradlew compileTestJava`, and `git diff --check` all
+passed.
+
 ## 2026-07-25 — Non-destructive plan regeneration (control-account refactor, Phase 4)
 
 Branch `fix/non-destructive-plan-regeneration`, commits `c5cf84c` and `3f6caf0`.

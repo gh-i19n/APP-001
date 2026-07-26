@@ -1,5 +1,57 @@
 # Current Feature Context
 
+## 2026-07-26 — Brief date extraction: UOB date not reaching the Event Profile
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+The planner reported that some events show no Event Date on the dashboard
+("Not confirmed") even though the Brief Understanding review screen shows the
+correct date. Root cause: every provider prompt (Anthropic/OpenAI/DeepSeek)
+only asks the model in prose to return dates as ISO-8601 — the same "prose
+doesn't bind a model" lesson already learned for the budget capability-type
+enum (`BudgetEstimateAi` schema fix). When a provider ignores the instruction
+and returns a natural-language date instead (e.g. "18 September 2026"), three
+independent call sites all silently dropped it because each had its own
+private ISO-only regex: `EventProjectionService.boundaryDate`,
+`BriefIngestionService` (both `canonicalizeExplicitDateFields`/`parseIsoDates`
+and the separate `identity.dates()` loop), and
+`EventFieldResolutionHandler.extractDates`/`coerceDate`. The Brief
+Understanding stores the raw AI string unvalidated (`draft_json`), so it
+displayed fine there while the strongly-typed `Event.startDate`/`endDate`
+never got set.
+
+Fix: added one canonical, stateless subsystem component,
+`BriefDateNormalizer` (`intake/application/extraction/`), that tries ISO
+first, then unambiguous natural-language fallbacks (day-first and
+month-first single dates, same-month ranges in both orders), and never
+guesses ambiguous numeric-only formats. All three call sites above now
+delegate to it instead of keeping their own diverging regex. Schema-level
+enforcement (like the OpenAI budget fix) wasn't pursued for dates: it would
+only cover OpenAI's one schema-constrainable call, not Anthropic/DeepSeek or
+OpenAI's own free-text `fields` extraction pass, so the tolerant-parsing fix
+is the one that actually closes the gap for all three providers.
+
+Existing tests that constructed `EventProjectionService`, `BriefIngestionService`,
+or `EventFieldResolutionHandler` directly were updated for the new
+`BriefDateNormalizer` constructor argument (real instance, no mocking needed —
+it's pure logic). No new tests were written per the updated CLAUDE.md testing
+workflow; candidates are logged in `.ai/state/awaiting-tests.md`.
+
+Verification: `./gradlew check` — BUILD SUCCESSFUL (compiles, full existing
+test suite green). Manually sanity-checked `BriefDateNormalizer`'s logic
+against representative brief date formats (ISO, day-first, month-first,
+ordinal suffixes, month-shared ranges both orders, a JSON-ish list string,
+and the "give up" cases like "TBC") in a throwaway scratch file — all
+resolved as expected, unparseable/ambiguous text correctly returned empty.
+
+Also updated `CLAUDE.md`'s Development Workflow: net-new tests are no longer
+written immediately after implementation. They're logged in
+`.ai/state/awaiting-tests.md` and only written once the repository owner
+manually confirms the implementation works and explicitly asks for specific
+entries.
+
+---
+
 ## 2026-07-25 — Control-account refactor of Budget · Workstream · Service
 
 Branch: `fix/non-destructive-plan-regeneration` (Phase 4 shipped first — see

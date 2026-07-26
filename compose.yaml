@@ -53,6 +53,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: eventorch_dev
       JWT_SECRET: local-dev-secret-key-must-be-32-chars-long
       CORS_ALLOWED_ORIGINS: http://localhost:3003
+      APP_URL: http://localhost:3003
+      CLIENT_PORTAL_URL: http://localhost:3004
+      VENDOR_PORTAL_URL: http://localhost:3005
     depends_on:
       postgres:
         # Wait for Postgres to report healthy (see its healthcheck above),

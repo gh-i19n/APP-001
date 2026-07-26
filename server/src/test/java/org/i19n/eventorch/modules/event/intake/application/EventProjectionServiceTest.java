@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.intake.application;
 
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.EventFieldMetadataRepository;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -24,7 +25,7 @@ class EventProjectionServiceTest {
         mock(EventFieldMetadataRepository.class);
 
     private final EventProjectionService service =
-        new EventProjectionService(metadataRepository);
+        new EventProjectionService(metadataRepository, new BriefDateNormalizer());
 
     @Test
     void explicitBriefFieldsDoNotOverrideManualEventValues() {

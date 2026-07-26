@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.intake.application;
 
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization.Audience;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization.AudienceBreakdownItem;
@@ -46,7 +47,7 @@ class ApplyBriefUnderstandingEditServiceTest {
             mock(PlanningIssueResolutionService.class);
 
     private final EventProjectionService projectionService = new EventProjectionService(
-            mock(EventFieldMetadataRepository.class));
+            mock(EventFieldMetadataRepository.class), new BriefDateNormalizer());
 
     private final ApplyBriefUnderstandingEditService service = new ApplyBriefUnderstandingEditService(
             briefUnderstandingService,

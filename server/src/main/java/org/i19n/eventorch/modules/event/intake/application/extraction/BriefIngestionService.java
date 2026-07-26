@@ -63,6 +63,7 @@ public class BriefIngestionService {
     private final PlanningIssueRepository planningIssueRepository;
     private final PlanningIssueAnswerSchemaFactory planningIssueAnswerSchemaFactory;
     private final EventDocumentService eventDocumentService;
+    private final BriefDateNormalizer dateNormalizer;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public record BriefIngestionResult(
@@ -419,16 +420,15 @@ public class BriefIngestionService {
                 confidence, "Budget", budget.currency()));
         }
 
+        canonicalizeExplicitDateFields(enriched, confidence);
+
         List<String> dates = identity != null ? identity.dates() : null;
         if (dates != null && !dates.isEmpty()) {
             List<LocalDate> parsed = dates.stream()
                 .filter(d -> d != null && !d.isBlank())
-                .map(d -> {
-                    try { return LocalDate.parse(d.trim()); }
-                    catch (Exception e) { return null; }
-                })
-                .filter(Objects::nonNull)
+                .flatMap(d -> dateNormalizer.extractDates(d).stream())
                 .sorted()
+                .distinct()
                 .toList();
             if (!parsed.isEmpty()) {
                 // The gateway may emit the whole range as one raw
@@ -485,6 +485,71 @@ public class BriefIngestionService {
         }
 
         return enriched;
+    }
+
+    /**
+     * Converts a directly stated AI date fact into Event-facing start/end fields.
+     * Some providers correctly see an "Event Date" in the brief but mark the raw
+     * `eventIdentity.dates` extraction as needing review. For parseable ISO
+     * dates, the evidence is explicit enough for the normal projection policy to
+     * handle it: first ingest applies it, while later ingests still reconcile
+     * against the existing UOB/event value.
+     */
+    private void canonicalizeExplicitDateFields(
+        List<BriefExtractionResult.ExtractedField> enriched,
+        BigDecimal confidence
+    ) {
+        List<LocalDate> parsed = enriched.stream()
+            .filter(this::isExplicitDateFact)
+            .flatMap(field -> dateNormalizer.extractDates(field.value()).stream())
+            .sorted()
+            .distinct()
+            .toList();
+        if (parsed.isEmpty()) {
+            return;
+        }
+
+        enriched.removeIf(field -> isDateProjectionField(field.fieldPath()));
+        enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+            "startDate",
+            parsed.getFirst().toString(),
+            confidence,
+            "Event Identity",
+            parsed.toString()
+        ));
+        if (parsed.size() > 1) {
+            enriched.add(BriefExtractionResult.ExtractedField.explicitField(
+                "endDate",
+                parsed.getLast().toString(),
+                confidence,
+                "Event Identity",
+                parsed.toString()
+            ));
+        }
+    }
+
+    /**
+     * A date fact is safe to canonicalize only when the model says the brief
+     * stated it directly. Inferred dates still go through the normal resolution
+     * path because the planner should confirm assumptions about timing.
+     */
+    private boolean isExplicitDateFact(BriefExtractionResult.ExtractedField field) {
+        return field != null
+            && field.status() == ExtractionStatus.EXPLICIT
+            && !field.isInferred()
+            && isDateProjectionField(field.fieldPath())
+            && field.value() != null
+            && !field.value().isBlank();
+    }
+
+    /**
+     * Date facts can arrive under the AI schema path or the event projection
+     * fields. Treat them as one canonical date source before projection.
+     */
+    private boolean isDateProjectionField(String fieldPath) {
+        return "eventIdentity.dates".equals(fieldPath)
+            || "startDate".equals(fieldPath)
+            || "endDate".equals(fieldPath);
     }
 
     private String contradictionFieldPath(

@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.ExtractionStatus;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.UpdateRecommendation;
@@ -35,6 +36,7 @@ import java.util.UUID;
 public class EventProjectionService {
 
     private final EventFieldMetadataRepository fieldMetadataRepository;
+    private final BriefDateNormalizer dateNormalizer;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -269,12 +271,10 @@ public class EventProjectionService {
                 case "timezone" -> applyIfDifferent(event.getTimezone(), value, v -> { event.setTimezone(v); });
                 case "planningCurrency" -> applyIfDifferent(event.getPlanningCurrency(), value, v -> { event.setPlanningCurrency(v); });
                 case "planningDeadline" -> {
-                    try {
-                        LocalDate date = LocalDate.parse(value.trim());
-                        if (Objects.equals(event.getPlanningDeadline(), date)) yield false;
-                        event.setPlanningDeadline(date);
-                        yield true;
-                    } catch (Exception e) { yield false; }
+                    LocalDate date = boundaryDate(value, true);
+                    if (date == null || Objects.equals(event.getPlanningDeadline(), date)) yield false;
+                    event.setPlanningDeadline(date);
+                    yield true;
                 }
                 default -> false;
             };
@@ -326,33 +326,21 @@ public class EventProjectionService {
         }
     }
 
-    private static final java.util.regex.Pattern ISO_DATE =
-        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
-
     /**
-     * Brief date facts may arrive as a single ISO date or a whole range
-     * (e.g. {@code ["2027-09-15", "2027-09-17"]}). A range agrees with the
-     * event form when the form's start date is the range's earliest day and
-     * the end date its latest — a multi-day value must never read as a
-     * contradiction of its own boundary dates.
+     * Brief date facts may arrive as a single date or a whole range
+     * (e.g. {@code ["2027-09-15", "2027-09-17"]}), in ISO-8601 or in whatever
+     * natural-language format a provider fell back to despite being asked for
+     * ISO — see {@link BriefDateNormalizer} for why prose alone can't be
+     * trusted to bind a model. A range agrees with the event form when the
+     * form's start date is the range's earliest day and the end date its
+     * latest — a multi-day value must never read as a contradiction of its
+     * own boundary dates.
      */
     private LocalDate boundaryDate(String value, boolean earliest) {
         if (value == null) return null;
-        java.util.regex.Matcher matcher = ISO_DATE.matcher(value);
-        LocalDate boundary = null;
-        while (matcher.find()) {
-            LocalDate candidate;
-            try {
-                candidate = LocalDate.parse(matcher.group());
-            } catch (Exception e) {
-                continue;
-            }
-            if (boundary == null
-                || (earliest ? candidate.isBefore(boundary) : candidate.isAfter(boundary))) {
-                boundary = candidate;
-            }
-        }
-        return boundary;
+        List<LocalDate> dates = dateNormalizer.extractDates(value);
+        if (dates.isEmpty()) return null;
+        return earliest ? dates.getFirst() : dates.getLast();
     }
 
     private BriefExtractionResult.ExtractedField conflictingEventField(

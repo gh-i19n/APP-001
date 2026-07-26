@@ -67,7 +67,8 @@
       "Bash(./gradlew compileJava --console=plain)",
       "Bash(git commit *)",
       "Bash(grep -oP '^\\\\s+\\\\K[A-Z_]+\\(?=,?$\\)' src/main/java/org/i19n/eventorch/modules/event/planning/domain/enums/EventCapability.java)",
-      "Bash(grep -oP '^\\\\s+\\\\K[A-Z_]+\\(?=,|$\\)' src/main/java/org/i19n/eventorch/modules/event/planning/domain/enums/ServiceCategory.java)"
+      "Bash(grep -oP '^\\\\s+\\\\K[A-Z_]+\\(?=,|$\\)' src/main/java/org/i19n/eventorch/modules/event/planning/domain/enums/ServiceCategory.java)",
+      "Bash(./gradlew compileJava compileTestJava -q)"
     ],
     "additionalDirectories": [
       "/tmp"
