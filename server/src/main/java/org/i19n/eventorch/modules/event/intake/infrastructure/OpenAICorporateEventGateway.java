@@ -178,10 +178,19 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
         }
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
+            List<String> slugs = prompt.catalogServices() == null ? List.of()
+                : prompt.catalogServices().stream()
+                    .map(CorporateEventAIPort.CatalogServiceOption::slug)
+                    .toList();
+            // An empty catalog would produce an empty enum, which is not valid
+            // JSON Schema — the provider would reject every response. Fall back
+            // to plain JSON mode so the call degrades rather than fails.
+            ResponseFormat format = slugs.isEmpty()
+                ? ResponseFormat.jsonObject()
+                : ResponseFormat.schema("budget_estimate",
+                    BudgetEstimateAi.estimateJsonSchema(slugs), objectMapper);
             String content = sendRequest(
-                inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096,
-                ResponseFormat.schema("budget_estimate",
-                    BudgetEstimateAi.ESTIMATE_JSON_SCHEMA, objectMapper));
+                inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096, format);
             if (content == null || content.isBlank()) return null;
             return BudgetEstimateAi.parse(content, objectMapper);
         } catch (Exception e) {
