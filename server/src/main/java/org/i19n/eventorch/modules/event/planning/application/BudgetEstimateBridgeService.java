@@ -95,9 +95,10 @@ public class BudgetEstimateBridgeService {
 
         MatchState state = matchStateFor(existingLines);
         List<BudgetEstimateDraft.EstimateLine> contingencyLines = contingencyLines(draft);
-        List<BudgetEstimateDraft.EstimateLine> regularLines = regularLines(draft, contingencyLines);
+        List<BudgetEstimateDraft.EstimateLine> importableLines =
+            importableLines(event.getId(), draft, contingencyLines);
 
-        int pendingLineCount = (int) regularLines.stream().filter(line -> isNew(line, state)).count();
+        int pendingLineCount = (int) importableLines.stream().filter(line -> isNew(line, state)).count();
         boolean contingencyPending = !contingencyLines.isEmpty()
             && !contingencyKeyFor(contingencyLines).equals(
                 existingBudget.map(EventBudget::getContingencySourceEstimateRef).orElse(null));
@@ -145,8 +146,9 @@ public class BudgetEstimateBridgeService {
         int skipped = 0;
         boolean budgetChanged = false;
         int sortOrder = existing.size();
-        List<BudgetEstimateDraft.EstimateLine> regularLines = regularLines(document.draft(), contingencyLines);
-        for (BudgetEstimateDraft.EstimateLine estimateLine : regularLines) {
+        List<BudgetEstimateDraft.EstimateLine> importableLines =
+            importableLines(event.getId(), document.draft(), contingencyLines);
+        for (BudgetEstimateDraft.EstimateLine estimateLine : importableLines) {
             if (estimateLine.label() == null || estimateLine.label().isBlank()) {
                 skipped++;
                 continue;
@@ -242,11 +244,29 @@ public class BudgetEstimateBridgeService {
             .toList();
     }
 
-    private List<BudgetEstimateDraft.EstimateLine> regularLines(
-            BudgetEstimateDraft draft, List<BudgetEstimateDraft.EstimateLine> contingencyLines) {
-        return draft.lines().stream()
-            .filter(line -> !contingencyLines.contains(line))
-            .toList();
+    /**
+     * Everything in the estimate that should become a spendable budget line.
+     *
+     * <p>That is the ordinary lines minus contingency — which becomes the
+     * budget's reserve field instead — plus the uncatalogued scope the planner
+     * has resolved. The resolved items matter because they are money the
+     * estimate already counts; leaving them behind would under-fund the budget
+     * relative to the figure the client approved.
+     *
+     * <p>Shared by the real import and its preview so the "Import as budget
+     * lines" action can never claim there is nothing left to do while an
+     * unimported resolution is sitting in the estimate.
+     */
+    private List<BudgetEstimateDraft.EstimateLine> importableLines(
+            java.util.UUID eventId,
+            BudgetEstimateDraft draft,
+            List<BudgetEstimateDraft.EstimateLine> contingencyLines) {
+        List<BudgetEstimateDraft.EstimateLine> importable = new java.util.ArrayList<>(
+            draft.lines().stream()
+                .filter(line -> !contingencyLines.contains(line))
+                .toList());
+        importable.addAll(budgetEstimateService.importableUncatalogued(eventId, draft));
+        return List.copyOf(importable);
     }
 
     private static String contingencyKeyFor(List<BudgetEstimateDraft.EstimateLine> contingencyLines) {

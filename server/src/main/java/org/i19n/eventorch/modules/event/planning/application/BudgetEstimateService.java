@@ -342,6 +342,87 @@ public class BudgetEstimateService {
         return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
     }
 
+    /**
+     * The resolved uncatalogued items, shaped as importable estimate lines.
+     *
+     * <p>A resolved item is money the planner has accounted for, so it has to
+     * reach the operational budget like any other line. It deliberately keeps
+     * its place in {@code uncatalogued} as the record of what the catalog was
+     * missing — that record is the evidence for curating the catalog by hand —
+     * so this projects it into line shape at import time instead of moving it.
+     *
+     * <p>Without this the escape hatch would leak in the one way §3 of the spec
+     * says it must not: the planner resolves the item, the estimate total counts
+     * it, and then the budget silently omits it. Under-costing an event is the
+     * exact failure the holding line exists to prevent.
+     *
+     * <p>A mapped item takes the catalog service's display name and slug, so
+     * generation groups it onto that service by identity like any other line. A
+     * one-off has no catalog identity by definition, so it carries the planner's
+     * own label and the cost heading they assigned; its money lands on the right
+     * lane, but the plan-local service itself stays the planner's to create.
+     *
+     * <p>Lives here rather than in {@code BudgetEstimateBridgeService} because
+     * resolving a slug to its catalog name is catalog vocabulary work, which
+     * this service owns; the bridge owns turning lines into budget rows.
+     */
+    @Transactional(readOnly = true)
+    public List<BudgetEstimateDraft.EstimateLine> importableUncatalogued(
+            UUID eventId, BudgetEstimateDraft draft) {
+        if (draft == null || draft.uncatalogued().isEmpty()) {
+            return List.of();
+        }
+        CorporateEventPlan plan = requirePlan(eventId);
+        String subtypeName = plan.getPrimarySubtype() != null
+            ? plan.getPrimarySubtype().name() : null;
+        Map<String, CorporateEventAIPort.CatalogServiceOption> optionsBySlug =
+            catalogOptions(subtypeName).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                    CorporateEventAIPort.CatalogServiceOption::slug,
+                    java.util.function.Function.identity(),
+                    (first, ignored) -> first));
+
+        List<BudgetEstimateDraft.EstimateLine> importable = new ArrayList<>();
+        for (BudgetEstimateDraft.UncataloguedItem item : draft.uncatalogued()) {
+            if (!item.isResolved()) {
+                continue;
+            }
+            if (item.resolution() == UncataloguedResolution.MAPPED) {
+                CorporateEventAIPort.CatalogServiceOption option =
+                    optionsBySlug.get(item.mappedSlug());
+                if (option == null) {
+                    // The catalog changed after the planner mapped it. Skipping
+                    // would drop the money, so it imports as the planner's own
+                    // label instead — visible and wrong-shaped beats invisible.
+                    log.warn("Uncatalogued item \"{}\" was mapped to \"{}\", which this event type's "
+                        + "catalog no longer offers; importing it under its own label.",
+                        item.label(), item.mappedSlug());
+                    importable.add(oneOffLine(item));
+                    continue;
+                }
+                importable.add(new BudgetEstimateDraft.EstimateLine(
+                    option.displayName(), null,
+                    costCategoryClassifier.classify(option.displayName()),
+                    item.estimatedAmount(), item.rationale(), null,
+                    option.slug(), item.justifyingSection()));
+                continue;
+            }
+            importable.add(oneOffLine(item));
+        }
+        return List.copyOf(importable);
+    }
+
+    /** A one-off item as a budget-bound line: planner's label, planner's heading, no catalog identity. */
+    private BudgetEstimateDraft.EstimateLine oneOffLine(BudgetEstimateDraft.UncataloguedItem item) {
+        return new BudgetEstimateDraft.EstimateLine(
+            item.label(), null,
+            item.oneOffCapability() != null
+                ? item.oneOffCapability()
+                : costCategoryClassifier.classify(item.label()),
+            item.estimatedAmount(), item.rationale(), null,
+            null, item.justifyingSection());
+    }
+
     @Transactional
     public BudgetEstimateView approveEstimate(UUID eventId, UUID approvedBy) {
         conceptBaselineService.requireEditableEvent(eventId);
