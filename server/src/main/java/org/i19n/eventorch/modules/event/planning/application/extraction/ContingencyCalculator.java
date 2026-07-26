@@ -74,6 +74,14 @@ public class ContingencyCalculator {
             .map(BudgetEstimateDraft.EstimateLine::estimatedAmount)
             .filter(amount -> amount != null)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Uncatalogued scope is direct cost too. Excluding it would under-fund
+        // the reserve, and would make contingency jump the moment a planner
+        // resolved an item into a line — the figure must not depend on how far
+        // through resolution they happen to be.
+        subtotal = subtotal.add(draft.uncatalogued().stream()
+            .map(BudgetEstimateDraft.UncataloguedItem::estimatedAmount)
+            .filter(amount -> amount != null)
+            .reduce(BigDecimal.ZERO, BigDecimal::add));
         BigDecimal floor = subtotal.multiply(effectiveRate).setScale(2, RoundingMode.HALF_UP);
         BigDecimal contingencyAmount = existingContingency.max(floor);
 

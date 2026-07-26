@@ -338,6 +338,20 @@ public class BudgetEstimateService {
      * guarantee provider-independent, the same asymmetry the capability
      * classifier already covers.
      */
+    /**
+     * Gives an uncatalogued item a stable handle, preserving one it already
+     * has. Every item passes through {@code canonicalise}, whether it arrived
+     * from the model's own uncatalogued list or from a line that failed the
+     * catalog, so this is the one place an id needs assigning — and the
+     * resolution endpoint needs a handle that survives a round trip.
+     */
+    private BudgetEstimateDraft.UncataloguedItem withId(BudgetEstimateDraft.UncataloguedItem item) {
+        return item.id() != null ? item : new BudgetEstimateDraft.UncataloguedItem(
+            UUID.randomUUID().toString(), item.label(), item.estimatedAmount(),
+            item.rationale(), item.justifyingSection(), item.resolution(),
+            item.mappedSlug(), item.oneOffWorkstream(), item.oneOffCapability());
+    }
+
     private BudgetEstimateDraft canonicalise(BudgetEstimateDraft draft, String subtypeName) {
         Map<String, CorporateEventAIPort.CatalogServiceOption> optionsBySlug =
             catalogOptions(subtypeName).stream()
@@ -347,8 +361,10 @@ public class BudgetEstimateService {
                     (first, ignored) -> first));
 
         List<BudgetEstimateDraft.EstimateLine> kept = new ArrayList<>();
-        List<BudgetEstimateDraft.UncataloguedItem> uncatalogued =
-            new ArrayList<>(draft.uncatalogued());
+        List<BudgetEstimateDraft.UncataloguedItem> uncatalogued = new ArrayList<>();
+        for (BudgetEstimateDraft.UncataloguedItem item : draft.uncatalogued()) {
+            uncatalogued.add(withId(item));
+        }
 
         for (BudgetEstimateDraft.EstimateLine line : draft.lines()) {
             CorporateEventAIPort.CatalogServiceOption option =
@@ -358,9 +374,10 @@ public class BudgetEstimateService {
                 log.info("Estimate line \"{}\" names no catalog service ({}); "
                     + "moving it to uncatalogued scope for planner resolution.",
                     line.label(), line.catalogServiceSlug());
-                uncatalogued.add(new BudgetEstimateDraft.UncataloguedItem(
-                    line.label(), line.estimatedAmount(),
-                    line.rationale(), line.justifyingSection()));
+                uncatalogued.add(withId(new BudgetEstimateDraft.UncataloguedItem(
+                    null, line.label(), line.estimatedAmount(),
+                    line.rationale(), line.justifyingSection(),
+                    null, null, null, null)));
                 continue;
             }
             kept.add(new BudgetEstimateDraft.EstimateLine(

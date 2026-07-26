@@ -70,11 +70,25 @@ public class BudgetEstimateAnalyzer {
         );
     }
 
+    /**
+     * Every figure the estimate carries, including scope the catalog has no
+     * service for.
+     *
+     * <p>Uncatalogued money is real spend the event needs. Leaving it out would
+     * under-report the estimate — a wrong total is more dangerous than an
+     * untidy one — so it counts from the moment it is identified, not from the
+     * moment a planner resolves it.
+     */
     private BigDecimal estimatedTotal(BudgetEstimateDraft draft) {
         BigDecimal total = BigDecimal.ZERO;
         for (BudgetEstimateDraft.EstimateLine line : draft.lines()) {
             if (line != null && line.estimatedAmount() != null) {
                 total = total.add(line.estimatedAmount());
+            }
+        }
+        for (BudgetEstimateDraft.UncataloguedItem item : draft.uncatalogued()) {
+            if (item != null && item.estimatedAmount() != null) {
+                total = total.add(item.estimatedAmount());
             }
         }
         return total.setScale(2, RoundingMode.HALF_UP);

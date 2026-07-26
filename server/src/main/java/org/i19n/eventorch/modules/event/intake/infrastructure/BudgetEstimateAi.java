@@ -195,10 +195,15 @@ final class BudgetEstimateAi {
                     continue;
                 }
                 uncatalogued.add(new BudgetEstimateDraft.UncataloguedItem(
+                    // Id and resolution are the service layer's to assign: it is
+                    // the single choke point every item passes through, whether
+                    // it came from here or from a line that failed the catalog.
+                    null,
                     label,
                     decimalValue(node.get("estimatedAmount")),
                     stringValue(node.get("rationale")),
-                    stringValue(node.get("justifyingSection"))
+                    stringValue(node.get("justifyingSection")),
+                    null, null, null, null
                 ));
             }
         }

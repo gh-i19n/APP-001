@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application.extraction.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
+import org.i19n.eventorch.modules.event.planning.domain.enums.UncataloguedResolution;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -58,13 +59,39 @@ public record BudgetEstimateDraft(
             String justifyingSection) {
     }
 
-    /** Scope with no catalog service to fund it. */
+    /**
+     * Scope with no catalog service to fund it.
+     *
+     * <p>Carries its own resolution rather than being converted into a line the
+     * moment a planner decides: the record of what the catalog was missing, and
+     * what was decided about it, is the signal that tells us which services the
+     * catalog should grow. It becomes a real budget line at import.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record UncataloguedItem(
+            String id,
             String label,
             BigDecimal estimatedAmount,
             String rationale,
-            String justifyingSection) {
+            String justifyingSection,
+            UncataloguedResolution resolution,
+            /** Set when {@code resolution} is MAPPED. */
+            String mappedSlug,
+            /**
+             * Set when {@code resolution} is ONE_OFF. A one-off is never less
+             * structured than a catalog service — only less reusable — so its
+             * money still reports to a lane and a chart-of-accounts heading.
+             */
+            String oneOffWorkstream,
+            EventCapability oneOffCapability) {
+
+        public UncataloguedItem {
+            resolution = resolution != null ? resolution : UncataloguedResolution.UNRESOLVED;
+        }
+
+        public boolean isResolved() {
+            return resolution != UncataloguedResolution.UNRESOLVED;
+        }
     }
 
     public static BudgetEstimateDraft empty() {
