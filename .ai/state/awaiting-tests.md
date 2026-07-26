@@ -373,3 +373,25 @@ once the owner decides it's not worth covering.
   dropped the service too.
 - **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
   (ADR-019 slice 5).
+
+### Uncatalogued scope resolves to a service of its own, never onto another
+- **Where:** `BudgetEstimateService.resolveUncatalogued(...)` and
+  `importableUncatalogued(...)`; `BudgetEstimateDraft.UncataloguedItem.isResolved()`.
+- **Behavior to cover:**
+  - `resolveUncatalogued` with `MAPPED` is rejected; with `ONE_OFF` and a
+    workstream + capability it succeeds and reverts the estimate to DRAFT.
+  - `isResolved()` is false for `MAPPED` and for `UNRESOLVED`, true only for
+    `ONE_OFF` — so a pre-2026-07-26 draft cannot pass the acceptance gate.
+  - **The money-loss regression, and the important one:** an item resolved onto
+    a catalog slug that another estimate line already uses must not be dropped
+    at import. Build an estimate with an `av-production` line plus an item
+    resolved as its own service, import, and assert the budget total equals the
+    estimate total. Observed live before the fix: estimate CN¥16,500,000 vs
+    imported budget CN¥15,600,000, with the UI reporting "All estimate lines
+    imported".
+  - A draft still carrying `MAPPED` deserializes rather than throwing.
+- **Why it matters:** This is the one failure mode the escape hatch exists to
+  prevent, and it failed silently and in the planner's favour — the numbers
+  looked clean while CN¥900,000 was gone.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
+  (ADR-019 slice 5 follow-up).

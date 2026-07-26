@@ -75,12 +75,13 @@ public record BudgetEstimateDraft(
             String rationale,
             String justifyingSection,
             UncataloguedResolution resolution,
-            /** Set when {@code resolution} is MAPPED. */
+            /** Retired. Only ever set on drafts saved before 2026-07-26. */
             String mappedSlug,
             /**
-             * Set when {@code resolution} is ONE_OFF. A one-off is never less
-             * structured than a catalog service — only less reusable — so its
-             * money still reports to a lane and a chart-of-accounts heading.
+             * Where the accepted service is delivered and where its money
+             * reports. A resolved item is a service in its own right with its
+             * own budget line — it is never less structured than a catalog
+             * service, only less reusable.
              */
             String oneOffWorkstream,
             EventCapability oneOffCapability) {
@@ -89,8 +90,17 @@ public record BudgetEstimateDraft(
             resolution = resolution != null ? resolution : UncataloguedResolution.UNRESOLVED;
         }
 
+        /**
+         * Whether this item has become a service the budget can carry.
+         *
+         * <p>Deliberately excludes the retired MAPPED value: an item still
+         * carrying it was pointed at another service rather than made one, so it
+         * needs deciding again. Treating it as resolved would let a pre-2026-07-26
+         * draft through the acceptance gate with money that never reaches the
+         * budget.
+         */
         public boolean isResolved() {
-            return resolution != UncataloguedResolution.UNRESOLVED;
+            return resolution == UncataloguedResolution.ONE_OFF;
         }
     }
 

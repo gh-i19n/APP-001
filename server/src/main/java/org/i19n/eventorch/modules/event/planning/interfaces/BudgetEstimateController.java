@@ -61,8 +61,9 @@ public class BudgetEstimateController {
     public record GenerateEstimateRequest(BigDecimal contingencyRate) {}
 
     /**
-     * Records how the planner disposed of one piece of scope the catalog had no
-     * service for. Until every item is resolved the estimate cannot be accepted.
+     * Turns one piece of scope the catalog had no service for into a service of
+     * its own, by giving it a lane and a cost heading. Until every item is
+     * resolved the estimate cannot be accepted.
      */
     @PostMapping("/uncatalogued/{itemId}/resolve")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
@@ -73,15 +74,18 @@ public class BudgetEstimateController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
             budgetEstimateService.resolveUncatalogued(
-                eventIdResolver.resolve(eventId), itemId,
-                request.resolution(), request.mappedSlug(),
+                eventIdResolver.resolve(eventId), itemId, request.resolution(),
                 request.oneOffWorkstream(), request.oneOffCapability()))));
     }
 
-    /** How the planner disposed of one uncatalogued item. */
+    /**
+     * How the planner disposed of one uncatalogued item: which lane delivers it
+     * and which chart-of-accounts heading its money reports under. There is no
+     * "fund it from another service" field — that merged two distinct services
+     * into one budget line, see {@link UncataloguedResolution#MAPPED}.
+     */
     public record ResolveUncataloguedRequest(
         UncataloguedResolution resolution,
-        String mappedSlug,
         String oneOffWorkstream,
         EventCapability oneOffCapability
     ) {}

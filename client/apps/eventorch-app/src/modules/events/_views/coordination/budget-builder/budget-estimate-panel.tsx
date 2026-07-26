@@ -306,13 +306,14 @@ export function BudgetEstimatePanel({
               currency={estimateCurrency}
               isResolving={isResolvingUncatalogued}
               items={draft.uncatalogued}
-              mappableServices={draft.lines
-                .filter((line) => line.catalogServiceSlug !== null)
-                .map((line) => ({
-                  slug: line.catalogServiceSlug as string,
-                  label: line.label,
-                }))}
-              readOnly={isApproved || onResolveUncatalogued === undefined}
+              // Outstanding scope stays actionable even on an approved
+              // estimate. Its money cannot reach the budget until it is
+              // decided, so locking it behind approval would strand the spend
+              // with no way out but regenerating the whole estimate. Resolving
+              // reverts the estimate to DRAFT server-side, which is the honest
+              // outcome: an estimate the budget cannot carry is not approved.
+              readOnly={onResolveUncatalogued === undefined}
+              reopensEstimate={isApproved}
               workstreams={workstreams}
               onResolve={(itemId, payload) =>
                 onResolveUncatalogued?.(itemId, payload)

@@ -284,7 +284,7 @@ public class BudgetEstimateService {
     @Transactional
     public BudgetEstimateView resolveUncatalogued(
             UUID eventId, String itemId, UncataloguedResolution resolution,
-            String mappedSlug, String oneOffWorkstream, EventCapability oneOffCapability) {
+            String oneOffWorkstream, EventCapability oneOffCapability) {
         conceptBaselineService.requireEditableEvent(eventId);
         CorporateEventPlan plan = requirePlan(eventId);
         UUID planId = plan.getId();
@@ -294,18 +294,17 @@ public class BudgetEstimateService {
         if (resolution == null || resolution == UncataloguedResolution.UNRESOLVED) {
             throw new IllegalArgumentException("Choose how to resolve this item.");
         }
-        String subtypeName = plan.getPrimarySubtype() != null
-            ? plan.getPrimarySubtype().name() : null;
+        // Pointing this money at another service is no longer a resolution: the
+        // item is scope, scope becomes a service, and a service gets its own
+        // budget line. See UncataloguedResolution.MAPPED.
         if (resolution == UncataloguedResolution.MAPPED) {
-            boolean known = catalogOptions(subtypeName).stream()
-                .anyMatch(option -> option.slug().equals(mappedSlug));
-            if (!known) {
-                throw new IllegalArgumentException(
-                    "\"" + mappedSlug + "\" is not a service in this event type's catalog.");
-            }
-        } else if (oneOffWorkstream == null || oneOffWorkstream.isBlank() || oneOffCapability == null) {
             throw new IllegalArgumentException(
-                "A one-off service needs a workstream and a cost heading, "
+                "Scope cannot be funded by another service. Give it a workstream and a "
+                    + "cost heading so it becomes a service with its own budget line.");
+        }
+        if (oneOffWorkstream == null || oneOffWorkstream.isBlank() || oneOffCapability == null) {
+            throw new IllegalArgumentException(
+                "This service needs a workstream and a cost heading, "
                     + "so its money has an accountable owner.");
         }
 
@@ -322,9 +321,7 @@ public class BudgetEstimateService {
             updated.add(new BudgetEstimateDraft.UncataloguedItem(
                 item.id(), item.label(), item.estimatedAmount(), item.rationale(),
                 item.justifyingSection(), resolution,
-                resolution == UncataloguedResolution.MAPPED ? mappedSlug : null,
-                resolution == UncataloguedResolution.ONE_OFF ? oneOffWorkstream : null,
-                resolution == UncataloguedResolution.ONE_OFF ? oneOffCapability : null));
+                null, oneOffWorkstream, oneOffCapability));
         }
         if (!found) {
             throw new NoSuchElementException("No uncatalogued item with id " + itemId);
@@ -356,71 +353,31 @@ public class BudgetEstimateService {
      * it, and then the budget silently omits it. Under-costing an event is the
      * exact failure the holding line exists to prevent.
      *
-     * <p>A mapped item takes the catalog service's display name and slug, so
-     * generation groups it onto that service by identity like any other line. A
-     * one-off has no catalog identity by definition, so it carries the planner's
-     * own label and the cost heading they assigned; its money lands on the right
-     * lane, but the plan-local service itself stays the planner's to create.
+     * <p>Each item keeps its own label and the cost heading the planner assigned
+     * — it is a service in its own right, so it gets a budget line of its own
+     * exactly like a catalog service does. It carries no catalog slug, because
+     * by definition the catalog has no service for it.
      *
-     * <p>Lives here rather than in {@code BudgetEstimateBridgeService} because
-     * resolving a slug to its catalog name is catalog vocabulary work, which
-     * this service owns; the bridge owns turning lines into budget rows.
+     * <p>It must never borrow another service's slug. The retired MAPPED
+     * resolution did exactly that, and it cost the money twice over: the line
+     * merged into a service it is not, and the import then skipped it as an
+     * already-imported duplicate of that service's own line.
      */
     @Transactional(readOnly = true)
-    public List<BudgetEstimateDraft.EstimateLine> importableUncatalogued(
-            UUID eventId, BudgetEstimateDraft draft) {
+    public List<BudgetEstimateDraft.EstimateLine> importableUncatalogued(BudgetEstimateDraft draft) {
         if (draft == null || draft.uncatalogued().isEmpty()) {
             return List.of();
         }
-        CorporateEventPlan plan = requirePlan(eventId);
-        String subtypeName = plan.getPrimarySubtype() != null
-            ? plan.getPrimarySubtype().name() : null;
-        Map<String, CorporateEventAIPort.CatalogServiceOption> optionsBySlug =
-            catalogOptions(subtypeName).stream()
-                .collect(java.util.stream.Collectors.toMap(
-                    CorporateEventAIPort.CatalogServiceOption::slug,
-                    java.util.function.Function.identity(),
-                    (first, ignored) -> first));
-
-        List<BudgetEstimateDraft.EstimateLine> importable = new ArrayList<>();
-        for (BudgetEstimateDraft.UncataloguedItem item : draft.uncatalogued()) {
-            if (!item.isResolved()) {
-                continue;
-            }
-            if (item.resolution() == UncataloguedResolution.MAPPED) {
-                CorporateEventAIPort.CatalogServiceOption option =
-                    optionsBySlug.get(item.mappedSlug());
-                if (option == null) {
-                    // The catalog changed after the planner mapped it. Skipping
-                    // would drop the money, so it imports as the planner's own
-                    // label instead — visible and wrong-shaped beats invisible.
-                    log.warn("Uncatalogued item \"{}\" was mapped to \"{}\", which this event type's "
-                        + "catalog no longer offers; importing it under its own label.",
-                        item.label(), item.mappedSlug());
-                    importable.add(oneOffLine(item));
-                    continue;
-                }
-                importable.add(new BudgetEstimateDraft.EstimateLine(
-                    option.displayName(), null,
-                    costCategoryClassifier.classify(option.displayName()),
-                    item.estimatedAmount(), item.rationale(), null,
-                    option.slug(), item.justifyingSection()));
-                continue;
-            }
-            importable.add(oneOffLine(item));
-        }
-        return List.copyOf(importable);
-    }
-
-    /** A one-off item as a budget-bound line: planner's label, planner's heading, no catalog identity. */
-    private BudgetEstimateDraft.EstimateLine oneOffLine(BudgetEstimateDraft.UncataloguedItem item) {
-        return new BudgetEstimateDraft.EstimateLine(
-            item.label(), null,
-            item.oneOffCapability() != null
-                ? item.oneOffCapability()
-                : costCategoryClassifier.classify(item.label()),
-            item.estimatedAmount(), item.rationale(), null,
-            null, item.justifyingSection());
+        return draft.uncatalogued().stream()
+            .filter(BudgetEstimateDraft.UncataloguedItem::isResolved)
+            .map(item -> new BudgetEstimateDraft.EstimateLine(
+                item.label(), null,
+                item.oneOffCapability() != null
+                    ? item.oneOffCapability()
+                    : costCategoryClassifier.classify(item.label()),
+                item.estimatedAmount(), item.rationale(), null,
+                null, item.justifyingSection()))
+            .toList();
     }
 
     @Transactional

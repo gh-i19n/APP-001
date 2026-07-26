@@ -194,10 +194,20 @@ Unmatched scope therefore lands in an explicit, itemised **"Uncatalogued
 scope"** holding line. Each item carries the AI's suggested name and amount,
 and the planner must resolve every one before the estimate can be accepted:
 
-- **Map** it to an existing catalog service the AI missed, or
-- **Accept as one-off** — a plan-local service for this event only, or
+- **Add as a service** — give it a workstream and a cost heading, and it
+  becomes a service for this event with a budget line of its own, or
 - **Promote to catalog** — add it to the event type's catalog for all future
-  events.
+  events. *(Deferred past MVP — see the delivery slices.)*
+
+There is deliberately no "fund it from a service already on the estimate"
+option. That was offered until 2026-07-26 and it was a category error: the item
+*is* scope, scope becomes a service, and a service gets its own budget line.
+Interpretation Services is not AV Production. Merging the two erased the
+second service's identity — and cost the money outright, because the merged
+line borrowed the target's slug as its import reference and was then skipped as
+an already-imported duplicate of that target's own line. Observed live on a
+real estimate: CN¥900,000 of resolved scope never reached the budget while the
+UI reported "All estimate lines imported".
 
 Money is never lost, the gap is loud rather than silent, and the catalog
 improves over time from real briefs rather than from guesswork. The promotion

@@ -96,7 +96,7 @@ public class BudgetEstimateBridgeService {
         MatchState state = matchStateFor(existingLines);
         List<BudgetEstimateDraft.EstimateLine> contingencyLines = contingencyLines(draft);
         List<BudgetEstimateDraft.EstimateLine> importableLines =
-            importableLines(event.getId(), draft, contingencyLines);
+            importableLines(draft, contingencyLines);
 
         int pendingLineCount = (int) importableLines.stream().filter(line -> isNew(line, state)).count();
         boolean contingencyPending = !contingencyLines.isEmpty()
@@ -147,7 +147,7 @@ public class BudgetEstimateBridgeService {
         boolean budgetChanged = false;
         int sortOrder = existing.size();
         List<BudgetEstimateDraft.EstimateLine> importableLines =
-            importableLines(event.getId(), document.draft(), contingencyLines);
+            importableLines(document.draft(), contingencyLines);
         for (BudgetEstimateDraft.EstimateLine estimateLine : importableLines) {
             if (estimateLine.label() == null || estimateLine.label().isBlank()) {
                 skipped++;
@@ -258,14 +258,13 @@ public class BudgetEstimateBridgeService {
      * unimported resolution is sitting in the estimate.
      */
     private List<BudgetEstimateDraft.EstimateLine> importableLines(
-            java.util.UUID eventId,
             BudgetEstimateDraft draft,
             List<BudgetEstimateDraft.EstimateLine> contingencyLines) {
         List<BudgetEstimateDraft.EstimateLine> importable = new java.util.ArrayList<>(
             draft.lines().stream()
                 .filter(line -> !contingencyLines.contains(line))
                 .toList());
-        importable.addAll(budgetEstimateService.importableUncatalogued(eventId, draft));
+        importable.addAll(budgetEstimateService.importableUncatalogued(draft));
         return List.copyOf(importable);
     }
 

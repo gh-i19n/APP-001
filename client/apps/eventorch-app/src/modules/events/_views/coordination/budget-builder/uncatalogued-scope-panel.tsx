@@ -19,13 +19,7 @@ import type {
   UncataloguedItem,
 } from "../../../types/budget-estimate";
 
-/** A catalog service this money could be mapped onto instead. */
-export interface MappableService {
-  readonly slug: string;
-  readonly label: string;
-}
-
-/** A lane a one-off service can report into. */
+/** A lane an accepted service can report into. */
 export interface SelectableWorkstream {
   readonly code: string;
   readonly name: string;
@@ -46,12 +40,13 @@ const CAPABILITIES: readonly EventCapability[] = [
 interface UncataloguedScopePanelProps {
   readonly items: readonly UncataloguedItem[];
   readonly currency: string;
-  readonly mappableServices: readonly MappableService[];
   readonly workstreams: readonly SelectableWorkstream[];
   readonly onResolve: (itemId: string, payload: ResolveUncataloguedPayload) => void;
   readonly isResolving: boolean;
-  /** Resolved estimates are read-only — show decisions, offer no controls. */
+  /** No handler wired — show decisions, offer no controls. */
   readonly readOnly?: boolean;
+  /** Whether acting here will send an already-approved estimate back to draft. */
+  readonly reopensEstimate?: boolean;
 }
 
 function formatAmount(amount: number | null, currency: string): string {
@@ -64,23 +59,31 @@ function formatAmount(amount: number | null, currency: string): string {
  *
  * This money already counts toward the estimated total — leaving it out would
  * under-report the event — so the panel exists to close the gap rather than to
- * disclose a rounding error. Each item is either mapped onto a service that is
- * already on the estimate, or accepted as a one-off for this event with a lane
- * and a cost heading, so its money still has an accountable owner. Until every
- * item is decided the estimate cannot be accepted.
+ * disclose a rounding error.
+ *
+ * There is one way to close it: give the item a lane and a cost heading, which
+ * makes it a service with a budget line of its own. It is scope, and on this
+ * model scope becomes a service. Pointing its money at a service already on the
+ * estimate used to be offered as a second way out, and it was a category error —
+ * Interpretation Services is not AV Production, and funding one "by" the other
+ * merged two services into one line and then lost the money at import.
+ *
+ * Until every item is decided the estimate cannot be accepted.
  */
 export function UncataloguedScopePanel({
   items,
   currency,
-  mappableServices,
   workstreams,
   onResolve,
   isResolving,
   readOnly = false,
+  reopensEstimate = false,
 }: UncataloguedScopePanelProps) {
   if (items.length === 0) return null;
 
-  const unresolved = items.filter((item) => item.resolution === "UNRESOLVED");
+  // An item saved under the retired MAPPED resolution needs deciding again, so
+  // it counts as outstanding here exactly as the backend counts it.
+  const unresolved = items.filter((item) => !isResolvedItem(item));
 
   return (
     <section className="rounded-lg border border-warning bg-warning-50 p-4">
@@ -91,9 +94,17 @@ export function UncataloguedScopePanel({
             Scope with no catalog service
           </h3>
           <p className="mt-1 text-xs text-ink-4">
-            This spend is counted in the estimate total. Decide where each item
-            belongs before the estimate can be accepted.
+            This spend is counted in the estimate total. Give each item a
+            workstream and a cost heading and it becomes a service with its own
+            budget line, like every other line here.
           </p>
+          {reopensEstimate && unresolved.length > 0 && !readOnly ? (
+            <p className="mt-1 text-xs font-medium text-warning">
+              This estimate is accepted but still holds spend the budget cannot
+              carry. Deciding these items sends it back to draft for
+              re-acceptance.
+            </p>
+          ) : null}
         </div>
         <Badge variant={unresolved.length > 0 ? "warning" : "success"}>
           {unresolved.length > 0
@@ -123,15 +134,14 @@ export function UncataloguedScopePanel({
               </p>
             ) : null}
 
-            {item.resolution === "UNRESOLVED" && !readOnly ? (
+            {!isResolvedItem(item) && !readOnly ? (
               <ItemResolver
                 isResolving={isResolving}
-                mappableServices={mappableServices}
                 workstreams={workstreams}
                 onResolve={(payload) => onResolve(item.id, payload)}
               />
             ) : (
-              <ResolvedNote item={item} mappableServices={mappableServices} />
+              <ResolvedNote item={item} />
             )}
           </li>
         ))}
@@ -140,35 +150,25 @@ export function UncataloguedScopePanel({
   );
 }
 
+/**
+ * Whether this item has become a service the budget can carry.
+ *
+ * Mirrors the backend's rule exactly: the retired MAPPED value does not count,
+ * so a draft saved before that resolution was withdrawn shows as outstanding
+ * and gets decided again rather than quietly reinterpreted.
+ */
+function isResolvedItem(item: UncataloguedItem): boolean {
+  return item.resolution === "ONE_OFF";
+}
+
 /** What was decided, once an item is no longer outstanding. */
-function ResolvedNote({
-  item,
-  mappableServices,
-}: {
-  readonly item: UncataloguedItem;
-  readonly mappableServices: readonly MappableService[];
-}) {
-  if (item.resolution === "UNRESOLVED") {
-    return (
-      <p className="mt-2 text-xs text-warning">Awaiting a decision.</p>
-    );
-  }
-  if (item.resolution === "MAPPED") {
-    const target = mappableServices.find(
-      (service) => service.slug === item.mappedSlug,
-    );
-    return (
-      <p className="mt-2 text-xs text-ink-4">
-        Funded by{" "}
-        <span className="font-medium text-ink">
-          {target?.label ?? item.mappedSlug}
-        </span>
-      </p>
-    );
+function ResolvedNote({ item }: { readonly item: UncataloguedItem }) {
+  if (!isResolvedItem(item)) {
+    return <p className="mt-2 text-xs text-warning">Awaiting a decision.</p>;
   }
   return (
     <p className="mt-2 text-xs text-ink-4">
-      One-off service in{" "}
+      Service in{" "}
       <span className="font-medium text-ink">{item.oneOffWorkstream}</span>
       {item.oneOffCapability ? (
         <> · {capabilityLabel(item.oneOffCapability)}</>
@@ -178,77 +178,34 @@ function ResolvedNote({
 }
 
 /**
- * The two ways out: point the money at a service already on the estimate, or
- * accept it as a one-off. A one-off demands a lane and a heading — it is never
- * less structured than a catalog service, only less reusable.
+ * The one way out: give the item a lane and a cost heading, which makes it a
+ * service with its own budget line. It is never less structured than a catalog
+ * service — only less reusable, since the catalog does not carry it.
  */
 function ItemResolver({
-  mappableServices,
   workstreams,
   onResolve,
   isResolving,
 }: {
-  readonly mappableServices: readonly MappableService[];
   readonly workstreams: readonly SelectableWorkstream[];
   readonly onResolve: (payload: ResolveUncataloguedPayload) => void;
   readonly isResolving: boolean;
 }) {
-  const [mode, setMode] = useState<"none" | "map" | "oneOff">("none");
-  const [slug, setSlug] = useState("");
+  const [open, setOpen] = useState(false);
   const [workstream, setWorkstream] = useState("");
   const [capability, setCapability] = useState<EventCapability | "">("");
 
-  if (mode === "none") {
+  if (!open) {
     return (
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button
-          disabled={isResolving || mappableServices.length === 0}
-          size="sm"
-          type="button"
-          variant="outline"
-          onClick={() => setMode("map")}
-        >
-          Map to a service
-        </Button>
+      <div className="mt-2">
         <Button
           disabled={isResolving}
           size="sm"
           type="button"
           variant="outline"
-          onClick={() => setMode("oneOff")}
+          onClick={() => setOpen(true)}
         >
-          Accept as one-off
-        </Button>
-      </div>
-    );
-  }
-
-  if (mode === "map") {
-    return (
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Select value={slug} onValueChange={setSlug}>
-          <SelectTrigger className="w-64 text-sm">
-            <SelectValue placeholder="Which service funds this?" />
-          </SelectTrigger>
-          <SelectContent>
-            {mappableServices.map((service) => (
-              <SelectItem key={service.slug} value={service.slug}>
-                {service.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          disabled={isResolving || slug === ""}
-          size="sm"
-          type="button"
-          variant="primary"
-          onClick={() => onResolve({ resolution: "MAPPED", mappedSlug: slug })}
-        >
-          Confirm
-        </Button>
-        <Button size="sm" type="button" variant="ghost" onClick={() => setMode("none")}>
-          Cancel
+          Add as a service
         </Button>
       </div>
     );
@@ -298,7 +255,7 @@ function ItemResolver({
       >
         Confirm
       </Button>
-      <Button size="sm" type="button" variant="ghost" onClick={() => setMode("none")}>
+      <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>
         Cancel
       </Button>
     </div>

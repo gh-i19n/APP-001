@@ -36,9 +36,14 @@ export interface UncataloguedItem {
   readonly oneOffCapability: EventCapability | null;
 }
 
+/**
+ * Turning one uncatalogued item into a service of its own.
+ *
+ * "ONE_OFF" is the only resolution the backend accepts — MAPPED is retired and
+ * exists in the union solely so drafts saved under it still parse.
+ */
 export interface ResolveUncataloguedPayload {
-  readonly resolution: Exclude<UncataloguedResolution, "UNRESOLVED">;
-  readonly mappedSlug?: string | null;
+  readonly resolution: "ONE_OFF";
   readonly oneOffWorkstream?: string | null;
   readonly oneOffCapability?: EventCapability | null;
 }
