@@ -45,6 +45,8 @@ public class BudgetEstimateService {
 
     private final CorporateEventAIPort aiPort;
     private final BudgetEstimateAnalyzer analyzer;
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
+        costCategoryClassifier;
     private final BudgetEstimatePort estimatePort;
     private final BudgetEstimateVersionPort versionPort;
     private final BriefUnderstandingService briefUnderstandingService;
@@ -140,6 +142,7 @@ public class BudgetEstimateService {
             throw new IllegalStateException(
                 "The budget estimator returned no estimate. Check that the AI provider is configured and the brief has scope.");
         }
+        draft = withEveryLineClassified(draft);
 
         BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
         BudgetEstimateDocument document = new BudgetEstimateDocument(draft, analysis);
@@ -153,6 +156,36 @@ public class BudgetEstimateService {
         estimate.setSourceUobUpdatedAt(sourceUobUpdatedAt);
         estimate.setGeneratedBy(generatedBy);
         return toView(estimatePort.save(estimate), givenBudget, sourceUobUpdatedAt);
+    }
+
+    /**
+     * Guarantees every estimate line carries a chart-of-accounts heading.
+     *
+     * The prompt names the nine headings, but nothing forces the model to use one.
+     * An unrecognised or missing value parses to null, and a line with no heading
+     * has no lane, so it has no control account -- money with no accountable owner,
+     * which is the failure the whole budget model exists to prevent.
+     *
+     * Applied here rather than inside each provider gateway so every provider is
+     * covered by one rule, including any added later. The model's own choice always
+     * wins where it made one; this only catches the fall-through.
+     */
+    private BudgetEstimateDraft withEveryLineClassified(BudgetEstimateDraft draft) {
+        List<BudgetEstimateDraft.EstimateLine> classified = draft.lines().stream()
+            .map(line -> line.capabilityType() != null ? line : new BudgetEstimateDraft.EstimateLine(
+                line.label(),
+                line.scopeReference(),
+                costCategoryClassifier.classify(line.label()),
+                line.estimatedAmount(),
+                line.rationale(),
+                line.confidence()))
+            .toList();
+        return new BudgetEstimateDraft(
+            classified,
+            draft.assumptions(),
+            draft.factorsConsidered(),
+            draft.overallConfidence(),
+            draft.currency());
     }
 
     /**

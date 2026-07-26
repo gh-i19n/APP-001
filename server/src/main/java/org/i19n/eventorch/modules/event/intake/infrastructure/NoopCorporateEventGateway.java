@@ -24,6 +24,22 @@ import java.util.List;
 )
 public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAnalysisPipeline {
 
+    /**
+     * The same classifier the real providers are backstopped with.
+     *
+     * These keyword rules used to live privately in this class. Keeping a copy
+     * here while the live path used something else is how two implementations
+     * drift, so both now read from one place.
+     */
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
+        costCategoryClassifier;
+
+    public NoopCorporateEventGateway(
+        org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
+            costCategoryClassifier) {
+        this.costCategoryClassifier = costCategoryClassifier;
+    }
+
     @Override
     public String providerName() {
         return "deterministic";
@@ -168,27 +184,9 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
         };
     }
 
+    /** Delegates to the canonical classifier rather than keeping a rival copy. */
     private EventCapability capabilityFor(String label) {
-        String text = label == null ? "" : label.toLowerCase();
-        if (contains(text, "venue", "stage", "production", "av", "sound", "light", "streaming")) {
-            return EventCapability.VENUE_AND_PRODUCTION;
-        }
-        if (contains(text, "catering", "food", "hotel", "accommodation", "travel", "transport")) {
-            return EventCapability.HOSPITALITY_AND_TRAVEL;
-        }
-        if (contains(text, "programme", "agenda", "speaker", "content", "session", "experience")) {
-            return EventCapability.PROGRAMME_AND_EXPERIENCE;
-        }
-        if (contains(text, "marketing", "comms", "brand", "signage", "promotion")) {
-            return EventCapability.MARKETING_AND_COMMS;
-        }
-        if (contains(text, "registration", "guest", "attendee", "delegate", "badge")) {
-            return EventCapability.GUEST_MANAGEMENT;
-        }
-        if (contains(text, "risk", "insurance", "compliance", "safety", "security")) {
-            return EventCapability.RISK_AND_COMPLIANCE;
-        }
-        return EventCapability.EVENT_DEFINITION;
+        return costCategoryClassifier.classify(label);
     }
 
     private boolean contains(String text, String... needles) {

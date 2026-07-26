@@ -47,10 +47,15 @@ class BudgetEstimateServiceTest {
 
     // The analyzer is a pure function — exercise the real one.
     private final BudgetEstimateAnalyzer analyzer = new BudgetEstimateAnalyzer();
+    // Likewise the classifier: mocking it would hide whether the backstop that
+    // guarantees every line a heading actually fires.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
+        costCategoryClassifier =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier();
 
     private BudgetEstimateService newService() {
         return new BudgetEstimateService(
-            aiPort, analyzer, estimatePort, versionPort,
+            aiPort, analyzer, costCategoryClassifier, estimatePort, versionPort,
             briefUnderstandingService, budgetService, planRepository,
             conceptBaselineService);
     }
