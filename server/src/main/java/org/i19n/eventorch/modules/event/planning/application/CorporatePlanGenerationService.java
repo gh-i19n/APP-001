@@ -2326,6 +2326,25 @@ public class CorporatePlanGenerationService {
         UUID laneId = controlAccounts.idFor(entry.workstreamSlug());
         String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
 
+        // Tier 0: the line was imported from an estimate that named this exact
+        // catalog service. Identity, not inference — the estimate, the service,
+        // and the line all share one slug (ADR-019), so nothing below needs to
+        // run and nothing can leak across lanes.
+        //
+        // This is what removes the defect the tiers below can produce: two lanes
+        // report under one chart-of-accounts heading, so a heading match binds a
+        // "Catering" line to hotel accommodation and ground transport as
+        // readily as to catering. Estimates generated before the catalog became
+        // the vocabulary carry no slug and still fall through to the tiers
+        // below, which is why those remain.
+        List<BudgetLine> byCatalogIdentity = budgetLines.stream()
+                .filter(line -> entry.slug() != null
+                        && entry.slug().equals(line.getSourceEstimateRef()))
+                .toList();
+        if (!byCatalogIdentity.isEmpty()) {
+            return byCatalogIdentity;
+        }
+
         // Tier 1: money already baselined against this service's control account.
         // This is the precise answer and it cannot leak across lanes, so when it
         // exists nothing else is consulted.

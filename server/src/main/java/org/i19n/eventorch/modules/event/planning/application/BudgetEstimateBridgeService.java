@@ -272,7 +272,24 @@ public class BudgetEstimateBridgeService {
         });
     }
 
+    /**
+     * The provenance stamped on an imported budget line.
+     *
+     * <p>The catalog slug wins when there is one. It is the identity the
+     * estimate, the service, and the line all share (ADR-019), so stamping it
+     * here lets generation recognise the service a line funds by matching it
+     * exactly, instead of inferring the link from label text and
+     * chart-of-accounts headings. That inference is what let a line named
+     * "Catering" claim to fund hotel accommodation and ground transport: two
+     * lanes report under the same heading, so a heading match hit both.
+     *
+     * <p>The old label-derived reference remains for estimates generated before
+     * the catalog became the vocabulary, which carry no slug.
+     */
     private static String referenceFor(BudgetEstimateDraft.EstimateLine line) {
+        if (line.catalogServiceSlug() != null && !line.catalogServiceSlug().isBlank()) {
+            return line.catalogServiceSlug().trim();
+        }
         if (line.scopeReference() != null && !line.scopeReference().isBlank()) {
             return line.scopeReference().trim();
         }
