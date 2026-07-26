@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.application.BudgetService;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,16 +45,40 @@ public record BudgetResponse(
             budget.getTotalAmount() == null
                 ? null
                 : budget.getTotalAmount().subtract(allocatedTotal),
-            result.lines().stream().map(BudgetResponse::fromLine).toList(),
+            result.lines().stream()
+                .map(line -> fromLine(line, result.servicesByLineId()
+                    .getOrDefault(line.getId(), List.of())))
+                .toList(),
             budget.getCreatedAt(), budget.getUpdatedAt()
         );
     }
 
+    /**
+     * Maps a line whose funding links are not being reported.
+     *
+     * Used by the add/update endpoints: a new line funds nothing yet, and an
+     * edit changes the line's own fields rather than its links. Callers that
+     * render the linked-service state must read the full budget instead, since
+     * `linkedServices` is empty here by construction, not by fact.
+     */
     public static BudgetLineDto fromLine(BudgetLine line) {
+        return fromLine(line, List.of());
+    }
+
+    /**
+     * Maps one budget line, carrying the services it funds so the planner can
+     * tell allocated-and-committed money from money that is not yet doing
+     * anything. The caller supplies the services — this mapper never queries.
+     */
+    public static BudgetLineDto fromLine(BudgetLine line, List<ServiceRequirement> fundedServices) {
         return new BudgetLineDto(
             line.getId(), line.getLabel(), line.getCategory(),
             line.getCapabilityType(), line.getWorkstreamId(),
             line.getAllocatedAmount(), line.getSortOrder(), line.getNotes(),
+            fundedServices.stream()
+                .map(service -> new LinkedServiceDto(
+                    service.getId(), service.getServiceName(), service.getServiceCode()))
+                .toList(),
             line.getCreatedAt(), line.getUpdatedAt()
         );
     }
@@ -67,7 +92,15 @@ public record BudgetResponse(
         BigDecimal allocatedAmount,
         int sortOrder,
         String notes,
+        List<LinkedServiceDto> linkedServices,
         Instant createdAt,
         Instant updatedAt
+    ) {}
+
+    /** The minimum a budget line needs to name the service it funds. */
+    public record LinkedServiceDto(
+        UUID id,
+        String name,
+        String code
     ) {}
 }

@@ -22,8 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -41,7 +44,28 @@ public class BudgetService {
     private final ApprovalRepository approvalRepository;
     private final TenantContext tenantContext;
 
-    public record BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {}
+    /**
+     * A budget, its lines, and which services each line funds.
+     *
+     * `servicesByLineId` answers a question the budget alone cannot: the funding
+     * link is stored on the service and points at the line, so without this the
+     * Budget page cannot distinguish a line that funds real work from one that
+     * funds nothing yet. Lines with no services are simply absent from the map.
+     */
+    public record BudgetWithLines(
+        EventBudget budget,
+        List<BudgetLine> lines,
+        Map<UUID, List<ServiceRequirement>> servicesByLineId
+    ) {
+        /**
+         * Callers that only reshape the budget itself (seeding lines from an
+         * estimate, reopening an approved budget) use this and let the next
+         * `getBudget` resolve the links, rather than each re-running the query.
+         */
+        public BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {
+            this(budget, lines, Map.of());
+        }
+    }
 
     public record UpsertBudgetCommand(
         BigDecimal totalAmount,
@@ -84,7 +108,21 @@ public class BudgetService {
         List<BudgetLine> lines = budget.getId() == null
             ? List.of()
             : budgetPort.findBudgetLines(budget.getId());
-        return new BudgetWithLines(budget, lines);
+        return new BudgetWithLines(budget, lines, servicesByLineId(lines));
+    }
+
+    /**
+     * Groups the services funded by the given lines, keyed by budget line id.
+     *
+     * One query for all lines rather than one per line. Skips the query entirely
+     * for an empty budget, because `IN ()` is not valid SQL.
+     */
+    private Map<UUID, List<ServiceRequirement>> servicesByLineId(List<BudgetLine> lines) {
+        if (lines.isEmpty()) return Map.of();
+        List<UUID> lineIds = lines.stream().map(BudgetLine::getId).filter(Objects::nonNull).toList();
+        if (lineIds.isEmpty()) return Map.of();
+        return serviceRequirementPort.findByBudgetLineIdIn(lineIds).stream()
+            .collect(Collectors.groupingBy(ServiceRequirement::getBudgetLineId));
     }
 
     @Transactional
@@ -296,6 +334,7 @@ public class BudgetService {
         service.setBudgetLineId(budgetLineId);
         serviceRequirementPort.saveServiceRequirement(service);
     }
+
 
     @Transactional
     public void unlinkService(String eventIdOrSlug, UUID serviceId) {
