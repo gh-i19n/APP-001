@@ -13,7 +13,6 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency as formatCurrencyBase } from "@eventorch/ui/lib/utils";
 import { capabilityLabel } from "./budget-categories";
-import type { EventCapability } from "../../../types/corporate-planning";
 import type {
   ResolveUncataloguedPayload,
   UncataloguedItem,
@@ -24,18 +23,6 @@ export interface SelectableWorkstream {
   readonly code: string;
   readonly name: string;
 }
-
-const CAPABILITIES: readonly EventCapability[] = [
-  "EVENT_DEFINITION",
-  "PROGRAMME_AND_EXPERIENCE",
-  "VENUE_AND_PRODUCTION",
-  "GUEST_MANAGEMENT",
-  "HOSPITALITY_AND_TRAVEL",
-  "MARKETING_AND_COMMS",
-  "COMMERCIAL_AND_PROCUREMENT",
-  "RISK_AND_COMPLIANCE",
-  "TEAM_AND_DELIVERY",
-];
 
 interface UncataloguedScopePanelProps {
   readonly items: readonly UncataloguedItem[];
@@ -61,12 +48,15 @@ function formatAmount(amount: number | null, currency: string): string {
  * under-report the event — so the panel exists to close the gap rather than to
  * disclose a rounding error.
  *
- * There is one way to close it: give the item a lane and a cost heading, which
- * makes it a service with a budget line of its own. It is scope, and on this
- * model scope becomes a service. Pointing its money at a service already on the
- * estimate used to be offered as a second way out, and it was a category error —
- * Interpretation Services is not AV Production, and funding one "by" the other
- * merged two services into one line and then lost the money at import.
+ * There is one way to close it: give the item a lane, which makes it a service
+ * with a budget line of its own. It is scope, and on this model scope becomes a
+ * service. Pointing its money at a service already on the estimate used to be
+ * offered as a second way out, and it was a category error — Interpretation
+ * Services is not AV Production, and funding one "by" the other merged two
+ * services into one line and then lost the money at import.
+ *
+ * The cost heading is not asked for: every catalog lane reports under exactly
+ * one, so the lane determines it and the server derives it.
  *
  * Until every item is decided the estimate cannot be accepted.
  */
@@ -95,8 +85,8 @@ export function UncataloguedScopePanel({
           </h3>
           <p className="mt-1 text-xs text-ink-4">
             This spend is counted in the estimate total. Give each item a
-            workstream and a cost heading and it becomes a service with its own
-            budget line, like every other line here.
+            workstream and it becomes a service with its own budget line, like
+            every other line here.
           </p>
           {reopensEstimate && unresolved.length > 0 && !readOnly ? (
             <p className="mt-1 text-xs font-medium text-warning">
@@ -178,9 +168,15 @@ function ResolvedNote({ item }: { readonly item: UncataloguedItem }) {
 }
 
 /**
- * The one way out: give the item a lane and a cost heading, which makes it a
- * service with its own budget line. It is never less structured than a catalog
- * service — only less reusable, since the catalog does not carry it.
+ * The one way out: give the item a lane, which makes it a service with its own
+ * budget line. It is never less structured than a catalog service — only less
+ * reusable, since the catalog does not carry it.
+ *
+ * The lane is the only choice. Its chart-of-accounts heading follows from it —
+ * every catalog lane reports under exactly one — so the server derives it.
+ * Offering it as a second dropdown let a planner pair the venue lane with a
+ * hospitality heading, filing money under a heading its own lane cannot spend
+ * from.
  */
 function ItemResolver({
   workstreams,
@@ -193,7 +189,6 @@ function ItemResolver({
 }) {
   const [open, setOpen] = useState(false);
   const [workstream, setWorkstream] = useState("");
-  const [capability, setCapability] = useState<EventCapability | "">("");
 
   if (!open) {
     return (
@@ -225,23 +220,8 @@ function ItemResolver({
           ))}
         </SelectContent>
       </Select>
-      <Select
-        value={capability}
-        onValueChange={(value) => setCapability(value as EventCapability)}
-      >
-        <SelectTrigger className="w-56 text-sm">
-          <SelectValue placeholder="Reports under which heading?" />
-        </SelectTrigger>
-        <SelectContent>
-          {CAPABILITIES.map((value) => (
-            <SelectItem key={value} value={value}>
-              {capabilityLabel(value)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
       <Button
-        disabled={isResolving || workstream === "" || capability === ""}
+        disabled={isResolving || workstream === ""}
         size="sm"
         type="button"
         variant="primary"
@@ -249,7 +229,6 @@ function ItemResolver({
           onResolve({
             resolution: "ONE_OFF",
             oneOffWorkstream: workstream,
-            oneOffCapability: capability === "" ? null : capability,
           })
         }
       >

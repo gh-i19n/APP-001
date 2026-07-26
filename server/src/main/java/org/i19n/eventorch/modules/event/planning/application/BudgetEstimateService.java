@@ -302,10 +302,19 @@ public class BudgetEstimateService {
                 "Scope cannot be funded by another service. Give it a workstream and a "
                     + "cost heading so it becomes a service with its own budget line.");
         }
-        if (oneOffWorkstream == null || oneOffWorkstream.isBlank() || oneOffCapability == null) {
+        if (oneOffWorkstream == null || oneOffWorkstream.isBlank()) {
             throw new IllegalArgumentException(
-                "This service needs a workstream and a cost heading, "
-                    + "so its money has an accountable owner.");
+                "This service needs a workstream, so its money has an accountable owner.");
+        }
+        String subtypeName = plan.getPrimarySubtype() != null
+            ? plan.getPrimarySubtype().name() : null;
+        EventCapability capability = oneOffCapability != null
+            ? oneOffCapability
+            : headingForLane(oneOffWorkstream, subtypeName);
+        if (capability == null) {
+            throw new IllegalArgumentException(
+                "\"" + oneOffWorkstream + "\" has no cost heading of its own, so this service "
+                    + "needs one chosen explicitly.");
         }
 
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
@@ -321,7 +330,7 @@ public class BudgetEstimateService {
             updated.add(new BudgetEstimateDraft.UncataloguedItem(
                 item.id(), item.label(), item.estimatedAmount(), item.rationale(),
                 item.justifyingSection(), resolution,
-                null, oneOffWorkstream, oneOffCapability));
+                null, oneOffWorkstream, capability));
         }
         if (!found) {
             throw new NoSuchElementException("No uncatalogued item with id " + itemId);
@@ -337,6 +346,48 @@ public class BudgetEstimateService {
         Instant currentUobUpdatedAt = briefUnderstandingService
             .currentDraftUpdatedAt(planId).orElse(null);
         return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
+    }
+
+    /**
+     * The chart-of-accounts heading a workstream reports under, or null when the
+     * lane is not one the catalog knows.
+     *
+     * <p>Every catalog lane has exactly one heading — 23 lanes map onto 9
+     * headings across the corporate subtypes — so the lane determines the
+     * heading and there is nothing for the planner to choose. Asking for both
+     * was not merely redundant: it let them pair the {@code venue-and-space}
+     * lane with a {@code HOSPITALITY_AND_TRAVEL} heading, filing money under a
+     * heading its own lane cannot spend from. That is the same class of
+     * inconsistency ADR-019 exists to remove.
+     *
+     * <p>The two stay separate concepts because they vary independently — lanes
+     * are event-type-specific ({@code booth-floor-plan} exists only for a trade
+     * show) while the headings are the same for every event, which is what makes
+     * budgets comparable across a portfolio. Separate concepts, one derived from
+     * the other.
+     *
+     * <p>Returns null for a planner-created lane with no catalog identity, and
+     * for an organization-extended cost category that has no
+     * {@link EventCapability} constant. The caller asks for a heading explicitly
+     * in both cases rather than guessing one.
+     */
+    private EventCapability headingForLane(String workstreamCode, String subtypeName) {
+        String slug = workstreamCode.startsWith("workstream-")
+            ? workstreamCode.substring("workstream-".length())
+            : workstreamCode;
+        return catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName)
+            .stream()
+            .filter(lane -> lane.slug().equals(slug))
+            .map(lane -> {
+                try {
+                    return EventCapability.valueOf(lane.costCategoryCode());
+                } catch (IllegalArgumentException notALegacyCapability) {
+                    return null;
+                }
+            })
+            .filter(java.util.Objects::nonNull)
+            .findFirst()
+            .orElse(null);
     }
 
     /**
