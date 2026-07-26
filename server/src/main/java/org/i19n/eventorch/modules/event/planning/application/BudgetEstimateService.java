@@ -162,12 +162,18 @@ public class BudgetEstimateService {
             throw new IllegalStateException(
                 "The budget estimator returned no estimate. Check that the AI provider is configured and the brief has scope.");
         }
-        draft = withEveryLineClassified(draft);
-        // Before the contingency floor, not after: the reserve carries a null
-        // slug by design, and canonicalising afterwards would sweep it into
-        // uncatalogued scope.
+        // Canonicalise first. The schema no longer asks the model for a label —
+        // the catalog owns it — so until canonicalise has run a line's label is
+        // null, and classifying from a null label put every line under
+        // EVENT_DEFINITION. That collapses the whole chart of accounts into one
+        // heading, which is money with no accountable owner: the exact failure
+        // the control-account model exists to prevent.
+        //
+        // Still before the contingency floor: the reserve carries a null slug by
+        // design and canonicalising after it would sweep it into uncatalogued.
         draft = canonicalise(draft, plan.getPrimarySubtype() != null
             ? plan.getPrimarySubtype().name() : null);
+        draft = withEveryLineClassified(draft);
 
         BudgetEstimate estimate = estimatePort.findByPlanId(planId).orElseGet(BudgetEstimate::new);
         // Regenerating an existing estimate without specifying a new rate keeps
