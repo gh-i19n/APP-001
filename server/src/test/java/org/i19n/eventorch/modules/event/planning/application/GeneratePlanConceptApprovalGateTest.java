@@ -666,8 +666,19 @@ class GeneratePlanConceptApprovalGateTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(eventTechnology.getBudgetLineId()).isNotNull();
-        assertThat(eventTechnology.getScopeJson()).contains("Executive demo theatre infrastructure");
-        assertThat(eventTechnology.getRequirementsJson()).contains("AI demo theatre and device/network readiness");
+        // Event Technology Platform lives in the Production & Event Technology lane,
+        // which reports under Venue & Production -- so the broadcast line funds it.
+        //
+        // This assertion used to name the "Executive demo theatre infrastructure"
+        // line, which the estimate tagged Programme & Experience. The old gate let
+        // that match because its capability-to-category switch was many-to-many:
+        // Programme & Experience also claimed EVENT_TECHNOLOGY. The result was money
+        // shown under Programme on the Budget page funding a service shown under
+        // Production on the Master Plan -- the two screens disagreeing about the same
+        // work, which is the defect the control-account model exists to remove.
+        assertThat(eventTechnology.getScopeJson()).contains("Hybrid broadcast master control");
+        assertThat(eventTechnology.getRequirementsJson())
+                .contains("Broadcast production for keynote and demo capture");
 
         long registrationToEventTechEdges = service.getDependencyEdges(plan.getId()).stream()
                 .filter(edge -> "Managed Registration".equals(edge.getFromNode())

@@ -1733,7 +1733,9 @@ public class CorporatePlanGenerationService {
 
         List<BudgetLine> budgetLines = approvedBudgetLines(plan);
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
-                .map(e -> buildServiceFromConceptEvidence(e, normalization, plan, budgetSignals, budgetLines))
+                .map(e -> buildServiceFromConceptEvidence(
+                        e, normalization, plan, budgetSignals, budgetLines,
+                        controlAccountsFor(plan, subtypeName)))
                 .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
@@ -1775,7 +1777,8 @@ public class CorporatePlanGenerationService {
         return budgetScopedWorkstreams(
                 catalog.resolvedWorkstreams(subtypeName, normalization),
                 catalog.workstreams(subtypeName),
-                approvedBudgetLines(plan));
+                approvedBudgetLines(plan),
+                controlAccountsFor(plan, subtypeName));
     }
 
     /** Flattens the budget-scoped catalog into the entry shape merging expects. */
@@ -1801,7 +1804,8 @@ public class CorporatePlanGenerationService {
     private List<WorkstreamDefinition> budgetScopedWorkstreams(
             List<WorkstreamDefinition> resolvedWorkstreams,
             List<WorkstreamDefinition> fullCatalogWorkstreams,
-            List<BudgetLine> budgetLines) {
+            List<BudgetLine> budgetLines,
+            ControlAccounts controlAccounts) {
         Map<String, WorkstreamDefinition> resolvedBySlug = new LinkedHashMap<>();
         for (WorkstreamDefinition workstream : resolvedWorkstreams != null ? resolvedWorkstreams
                 : List.<WorkstreamDefinition>of()) {
@@ -1826,7 +1830,7 @@ public class CorporatePlanGenerationService {
             Map<String, ServiceDefinition> servicesBySlug = new LinkedHashMap<>();
             for (ServiceDefinition candidate : catalogWorkstream.services()) {
                 EventCatalogEntry entry = catalogEntryFor(catalogWorkstream, candidate);
-                if (!budgetLinesForService(entry, budgetLines).isEmpty()) {
+                if (!budgetLinesForService(entry, budgetLines, controlAccounts).isEmpty()) {
                     servicesBySlug.put(candidate.slug(), candidate);
                 }
             }
@@ -1941,15 +1945,16 @@ public class CorporatePlanGenerationService {
             CorporateEventNormalization normalization,
             CorporateEventPlan plan,
             List<BudgetScopeSignal> budgetSignals,
-            List<BudgetLine> budgetLines) {
+            List<BudgetLine> budgetLines,
+            ControlAccounts controlAccounts) {
         List<String> knownScope = new ArrayList<>(conceptEvidenceForService(entry, normalization, plan));
-        List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals);
+        List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals, controlAccounts);
         matchingBudgetSignals.stream()
                 .map(BudgetScopeSignal::evidenceText)
                 .forEach(knownScope::add);
         // The real funding rows, so the persisted service points at budget the
         // planner can actually open on the Budget page.
-        List<String> fundingBudgetLineIds = budgetLinesForService(entry, budgetLines).stream()
+        List<String> fundingBudgetLineIds = budgetLinesForService(entry, budgetLines, controlAccounts).stream()
                 .map(line -> line.getId().toString())
                 .toList();
         List<String> openQuestions = questionsForService(entry, normalization);
@@ -2250,60 +2255,27 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Finds approved estimate lines that belong with a catalog service. The
-     * primary match is capability-to-category alignment; text overlap catches
-     * event-specific labels that do not classify perfectly.
+     * Finds approved estimate lines that belong with a catalog service.
+     *
+     * Matched on the heading the service's lane reports under, with text overlap
+     * for event-specific labels that do not classify cleanly. This is evidence
+     * attached to a generated service, not a funding decision — the gate that
+     * decides whether the service exists at all is
+     * {@link #budgetLinesForService}, which works from persisted budget rows.
      */
     private List<BudgetScopeSignal> budgetSignalsForService(
             EventCatalogEntry entry,
-            List<BudgetScopeSignal> budgetSignals) {
+            List<BudgetScopeSignal> budgetSignals,
+            ControlAccounts controlAccounts) {
         if (budgetSignals == null || budgetSignals.isEmpty()) {
             return List.of();
         }
+        String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
         return budgetSignals.stream()
-                .filter(signal -> capabilityMatchesCategory(signal.capability(), entry.category())
+                .filter(signal -> headingMatchesLane(signal.capability(), laneHeading)
                         || textSignalsMatchService(signal, entry))
                 .limit(3)
                 .toList();
-    }
-
-    /**
-     * Maps broad estimate capabilities to catalog service categories. This is a
-     * stable semantic bridge, unlike the budget line labels themselves, which
-     * are generated dynamically from the UOB.
-     */
-    private boolean capabilityMatchesCategory(
-            EventCapability capability,
-            ServiceCategory category) {
-        if (capability == null || category == null) {
-            return false;
-        }
-        return switch (capability) {
-            case EVENT_DEFINITION -> category == ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT;
-            case PROGRAMME_AND_EXPERIENCE -> category == ServiceCategory.PROGRAMME_AND_CONTENT
-                    || category == ServiceCategory.SPEAKER_MANAGEMENT
-                    || category == ServiceCategory.AWARDS_AND_ENTERTAINMENT
-                    || category == ServiceCategory.EVENT_TECHNOLOGY;
-            case VENUE_AND_PRODUCTION -> category == ServiceCategory.VENUE_AND_SPACE
-                    || category == ServiceCategory.AV_AND_PRODUCTION
-                    || category == ServiceCategory.EVENT_TECHNOLOGY
-                    || category == ServiceCategory.MEDIA_PHOTO_VIDEO;
-            case GUEST_MANAGEMENT -> category == ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT
-                    || category == ServiceCategory.ACCESSIBILITY_AND_INCLUSION
-                    || category == ServiceCategory.SECURITY_AND_ACCESS_CONTROL;
-            case HOSPITALITY_AND_TRAVEL -> category == ServiceCategory.CATERING_AND_HOSPITALITY
-                    || category == ServiceCategory.ACCOMMODATION
-                    || category == ServiceCategory.TRANSPORT_AND_LOGISTICS;
-            case MARKETING_AND_COMMS -> category == ServiceCategory.COMMUNICATIONS_AND_MARKETING
-                    || category == ServiceCategory.BRANDING_AND_SIGNAGE
-                    || category == ServiceCategory.MEDIA_PHOTO_VIDEO;
-            case COMMERCIAL_AND_PROCUREMENT -> category == ServiceCategory.FINANCE_AND_PROCUREMENT;
-            case RISK_AND_COMPLIANCE -> category == ServiceCategory.LEGAL_COMPLIANCE_AND_INSURANCE
-                    || category == ServiceCategory.SECURITY_AND_ACCESS_CONTROL
-                    || category == ServiceCategory.SUSTAINABILITY_AND_ESG;
-            case TEAM_AND_DELIVERY -> category == ServiceCategory.GOVERNANCE_AND_STAKEHOLDER_MANAGEMENT
-                    || category == ServiceCategory.OTHER;
-        };
     }
 
     /**
@@ -2346,15 +2318,97 @@ public class CorporatePlanGenerationService {
      */
     private List<BudgetLine> budgetLinesForService(
             EventCatalogEntry entry,
-            List<BudgetLine> budgetLines) {
+            List<BudgetLine> budgetLines,
+            ControlAccounts controlAccounts) {
         if (budgetLines == null || budgetLines.isEmpty()) {
             return List.of();
         }
+        UUID laneId = controlAccounts.idFor(entry.workstreamSlug());
+        String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
+
+        // Tier 1: money already baselined against this service's control account.
+        // This is the precise answer and it cannot leak across lanes, so when it
+        // exists nothing else is consulted.
+        List<BudgetLine> placed = budgetLines.stream()
+                .filter(line -> laneId != null && laneId.equals(line.getWorkstreamId()))
+                .limit(3)
+                .toList();
+        if (!placed.isEmpty()) {
+            return placed;
+        }
+
+        // Tier 2: money not yet placed on any lane. Most lines are in this state
+        // until the planner decomposes an imported estimate, so without this the
+        // gate would starve and generate almost nothing.
         return budgetLines.stream()
-                .filter(line -> capabilityMatchesCategory(line.getCapabilityType(), entry.category())
+                .filter(line -> line.getWorkstreamId() == null)
+                .filter(line -> headingMatchesLane(line.getCapabilityType(), laneHeading)
                         || textMatchesService(line.getLabel(), entry))
                 .limit(3)
                 .toList();
+    }
+
+    /**
+     * Whether an unplaced line reports under the same heading as a service's lane.
+     *
+     * This replaces the old capability-to-service-category switch, which was
+     * many-to-many and therefore ambiguous: EVENT_TECHNOLOGY was claimed by two
+     * capabilities, MEDIA_PHOTO_VIDEO by two, SECURITY_AND_ACCESS_CONTROL by two.
+     * A line could fund a service whose own lane reported under a different
+     * heading, which is how the Budget page and the Master Plan came to disagree.
+     *
+     * Comparing the line's heading with the lane's heading is exact equality on a
+     * single vocabulary. It is also slightly narrower than the old switch, never
+     * broader — it removes the cross-claimed matches rather than adding any.
+     */
+    private boolean headingMatchesLane(EventCapability lineCapability, String laneHeading) {
+        if (lineCapability == null || laneHeading == null) {
+            return false;
+        }
+        return laneHeading.equals(CostCategoryDefaults.forLegacyCapability(lineCapability));
+    }
+
+    /**
+     * Where each catalog lane sits, resolved once per generation.
+     *
+     * Holds the chart-of-accounts heading every lane reports under, and the
+     * persisted workstream id where one already exists. The funding gate needs
+     * both: the id to recognise money baselined against a specific control
+     * account, the heading to place money that has not been decomposed yet.
+     */
+    private record ControlAccounts(Map<String, String> headingBySlug, Map<String, UUID> idBySlug) {
+
+        String headingFor(String workstreamSlug) {
+            return workstreamSlug == null ? null : headingBySlug.get(workstreamSlug);
+        }
+
+        UUID idFor(String workstreamSlug) {
+            return workstreamSlug == null ? null : idBySlug.get(workstreamSlug);
+        }
+    }
+
+    /**
+     * Builds the lane placement facts for one plan.
+     *
+     * Lane slugs are matched through {@link #catalogWorkstreamSlug} because the
+     * same lane is stored under two code forms, and a mismatch here would silently
+     * make every placed budget line invisible to the gate.
+     */
+    private ControlAccounts controlAccountsFor(CorporateEventPlan plan, String subtypeName) {
+        Map<String, String> headingBySlug = new LinkedHashMap<>();
+        for (WorkstreamDefinition lane : catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
+                .workstreams(subtypeName)) {
+            headingBySlug.put(lane.slug(), lane.costCategoryCode());
+        }
+        Map<String, UUID> idBySlug = new LinkedHashMap<>();
+        if (plan.getId() != null) {
+            for (Workstream persisted : generationStore.findWorkstreamsByPlanId(plan.getId())) {
+                if (persisted.getWorkstreamCode() != null) {
+                    idBySlug.putIfAbsent(catalogWorkstreamSlug(persisted.getWorkstreamCode()), persisted.getId());
+                }
+            }
+        }
+        return new ControlAccounts(Map.copyOf(headingBySlug), Map.copyOf(idBySlug));
     }
 
     /**
