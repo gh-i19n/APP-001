@@ -560,6 +560,23 @@ public class BudgetEstimateService {
         );
     }
 
+    /**
+     * Whether this draft was written before the catalog became the estimate's
+     * vocabulary (ADR-019).
+     *
+     * <p>After {@code canonicalise}, a non-contingency line always names a
+     * catalog service — anything unrecognised was moved to uncatalogued scope.
+     * So a spendable line with no slug can only come from an estimate generated
+     * under the old free-text model. Those are left alone rather than migrated,
+     * and nothing that reasons about catalog coverage can say anything true
+     * about them.
+     */
+    private boolean predatesCatalogModel(BudgetEstimateDraft draft) {
+        return draft.lines().stream()
+            .filter(line -> !contingencyCalculator.isContingencyLine(line.label()))
+            .anyMatch(line -> line.catalogServiceSlug() == null);
+    }
+
     private BudgetEstimateView toView(
             BudgetEstimate estimate, EventBudget givenBudget, Instant currentUobUpdatedAt) {
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
@@ -574,12 +591,20 @@ public class BudgetEstimateService {
         // Derived on read, like the variance above: it must answer the estimate
         // as it stands, not as it stood when the draft was written. A planner
         // adding a service should see the question disappear.
-        List<ScopeCoverageEvaluator.CoverageGap> coverageGaps = scopeCoverageEvaluator.evaluate(
-            briefUnderstandingService.currentDraftNormalization(estimate.getPlanId()).orElse(null),
-            draft.lines().stream()
-                .map(BudgetEstimateDraft.EstimateLine::catalogServiceSlug)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toSet()));
+        //
+        // Skipped for a pre-catalog estimate, which would otherwise report every
+        // populated section as a gap: its lines carry no slugs, so the evaluator
+        // sees nothing selected and flags the lot. Ten false gaps is how a
+        // planner learns to ignore the panel, which costs more than the check is
+        // worth.
+        List<ScopeCoverageEvaluator.CoverageGap> coverageGaps = predatesCatalogModel(draft)
+            ? List.of()
+            : scopeCoverageEvaluator.evaluate(
+                briefUnderstandingService.currentDraftNormalization(estimate.getPlanId()).orElse(null),
+                draft.lines().stream()
+                    .map(BudgetEstimateDraft.EstimateLine::catalogServiceSlug)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(java.util.stream.Collectors.toSet()));
         return new BudgetEstimateView(
             estimate.getId(),
             estimate.getPlanId(),
