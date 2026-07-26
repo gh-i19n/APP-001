@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirement
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 import org.i19n.eventorch.shared.BaseEntity;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
@@ -140,6 +141,18 @@ public class ServiceRequirement extends BaseEntity {
     /** FK reference to the Budget tool's BudgetLine that funds this service. */
     @Column(name = "budget_line_id")
     private UUID budgetLineId;
+
+    /**
+     * How much of the funding line this service is costed at — its work-package
+     * budget in control-account terms.
+     *
+     * Null means "not yet costed" and is deliberately distinct from zero, which
+     * means "costed at nothing". Whatever a line has left after its services is a
+     * planning package: money committed to the lane but not yet decomposed, which
+     * is a normal mid-planning state rather than an error.
+     */
+    @Column(name = "allocated_amount", precision = 20, scale = 2)
+    private BigDecimal allocatedAmount;
 
     /** FK reference to the accepted Proposal for this service. Set by ProposalService.acceptProposal(). */
     @Column(name = "accepted_proposal_id")
