@@ -19,7 +19,12 @@ import type {
   BudgetEstimateLine,
   BudgetEstimateResponse,
   BudgetVarianceStatus,
+  ResolveUncataloguedPayload,
 } from "../../../types/budget-estimate";
+import {
+  UncataloguedScopePanel,
+  type SelectableWorkstream,
+} from "./uncatalogued-scope-panel";
 
 /** Used until an estimate exists to inherit its own rate from — matches the server's ContingencyCalculator.DEFAULT_RATE. */
 const DEFAULT_CONTINGENCY_RATE_PERCENT = 10;
@@ -36,6 +41,13 @@ interface BudgetEstimatePanelProps {
   readonly onApprove: () => void;
   /** Omit the built-in heading/description — the caller owns them (e.g. the Concept Approval pipeline step). */
   readonly showHeader?: boolean;
+  /** Lanes a one-off service can be assigned to. */
+  readonly workstreams?: readonly SelectableWorkstream[];
+  readonly onResolveUncatalogued?: (
+    itemId: string,
+    payload: ResolveUncataloguedPayload,
+  ) => void;
+  readonly isResolvingUncatalogued?: boolean;
 }
 
 const VARIANCE_META: Record<
@@ -64,6 +76,9 @@ export function BudgetEstimatePanel({
   onSaveLines,
   onApprove,
   showHeader = true,
+  workstreams = [],
+  onResolveUncatalogued,
+  isResolvingUncatalogued = false,
 }: BudgetEstimatePanelProps) {
   const [editedAmounts, setEditedAmounts] = useState<Record<number, string>>(
     {},
@@ -81,6 +96,11 @@ export function BudgetEstimatePanel({
   const estimateCurrency = draft?.currency ?? analysis?.currency ?? currency;
   const isApproved = estimate?.status === "APPROVED";
   const isDirty = Object.keys(editedAmounts).length > 0;
+  // The server refuses to accept an estimate with unresolved scope; disabling
+  // the button is the affordance, not the guarantee.
+  const unresolvedCount = (draft?.uncatalogued ?? []).filter(
+    (item) => item.resolution === "UNRESOLVED",
+  ).length;
 
   useEffect(() => {
     if (estimate?.contingencyRate != null) {
@@ -261,16 +281,41 @@ export function BudgetEstimatePanel({
             </div>
           ) : null}
 
+          {draft.uncatalogued.length > 0 ? (
+            <UncataloguedScopePanel
+              currency={estimateCurrency}
+              isResolving={isResolvingUncatalogued}
+              items={draft.uncatalogued}
+              mappableServices={draft.lines
+                .filter((line) => line.catalogServiceSlug !== null)
+                .map((line) => ({
+                  slug: line.catalogServiceSlug as string,
+                  label: line.label,
+                }))}
+              readOnly={isApproved || onResolveUncatalogued === undefined}
+              workstreams={workstreams}
+              onResolve={(itemId, payload) =>
+                onResolveUncatalogued?.(itemId, payload)
+              }
+            />
+          ) : null}
+
           {!isApproved ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="primary"
                 size="sm"
-                disabled={isApproving}
+                disabled={isApproving || unresolvedCount > 0}
                 onClick={onApprove}
               >
                 {isApproving ? "Accepting…" : "Accept estimate"}
               </Button>
+              {unresolvedCount > 0 ? (
+                <span className="text-xs text-warning">
+                  {unresolvedCount} item{unresolvedCount > 1 ? "s" : ""} of scope
+                  still need a service before this can be accepted.
+                </span>
+              ) : null}
               {isDirty ? (
                 <Button
                   variant="outline"

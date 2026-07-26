@@ -4,9 +4,11 @@ import {
   useApproveBudgetEstimate,
   useBudgetEstimate,
   useGenerateBudgetEstimate,
+  useResolveUncatalogued,
   useUpdateBudgetEstimate,
 } from "../../hooks/use-budget-estimate";
 import { useBudget } from "../../hooks/use-budget";
+import { useWorkstreams } from "../../hooks/use-corporate-plan";
 import { BudgetEstimatePanel } from "../coordination/budget-builder/budget-estimate-panel";
 import { ApprovalPipelineStep, type ApprovalStepState } from "./approval-pipeline-step";
 
@@ -33,6 +35,9 @@ export function ConceptBudgetEstimate({
   const generate = useGenerateBudgetEstimate(eventId);
   const update = useUpdateBudgetEstimate(eventId);
   const approve = useApproveBudgetEstimate(eventId);
+  const resolveUncatalogued = useResolveUncatalogued(eventId);
+  // The estimate knows its own plan; a one-off service needs a lane from it.
+  const { data: workstreams = [] } = useWorkstreams(estimate?.planId);
 
   const currency = budget?.currency ?? "GBP";
   const isApproved = estimate?.status === "APPROVED";
@@ -58,7 +63,15 @@ export function ConceptBudgetEstimate({
         isApproving={approve.isPending}
         isGenerating={generate.isPending}
         isLoading={isLoading}
+        isResolvingUncatalogued={resolveUncatalogued.isPending}
         isSaving={update.isPending}
+        workstreams={workstreams.map((lane) => ({
+          code: lane.workstreamCode ?? lane.id,
+          name: lane.name,
+        }))}
+        onResolveUncatalogued={(itemId, payload) =>
+          resolveUncatalogued.mutate({ itemId, payload })
+        }
         onApprove={() => approve.mutate(undefined)}
         onGenerate={(contingencyRate) => generate.mutate(contingencyRate)}
         onSaveLines={(lines) =>
