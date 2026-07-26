@@ -59,6 +59,11 @@ public class BudgetEstimateBridgeService {
 
     private static final String CONTINGENCY_LABEL = "contingency";
 
+    /** Treats an unset reserve as zero so the split arithmetic never null-checks. */
+    private static BigDecimal nullToZero(BigDecimal amount) {
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
     public record SeedResult(int imported, int skipped, BudgetService.BudgetWithLines budget) {}
 
     @Transactional
@@ -147,14 +152,20 @@ public class BudgetEstimateBridgeService {
                 .sorted()
                 .collect(Collectors.joining(","));
             if (!contingencyKey.equals(budget.getContingencySourceEstimateRef())) {
-                BigDecimal merged = contingencyLines.stream()
+                BigDecimal fromThisEstimate = contingencyLines.stream()
                     .map(BudgetEstimateDraft.EstimateLine::estimatedAmount)
                     .filter(amount -> amount != null)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal current = budget.getContingencyAmount() != null
-                    ? budget.getContingencyAmount()
-                    : BigDecimal.ZERO;
-                budget.setContingencyAmount(current.add(merged));
+                // Replace only what a previous import contributed, keeping whatever
+                // the planner set by hand. Adding the whole figure instead meant a
+                // regenerated estimate stacked its reserve on top of its own earlier
+                // reserve, so a third regeneration tripled it with nothing on screen
+                // to show why.
+                BigDecimal current = nullToZero(budget.getContingencyAmount());
+                BigDecimal previouslyFromEstimate = nullToZero(budget.getContingencyFromEstimate());
+                BigDecimal plannerOwn = current.subtract(previouslyFromEstimate).max(BigDecimal.ZERO);
+                budget.setContingencyAmount(plannerOwn.add(fromThisEstimate));
+                budget.setContingencyFromEstimate(fromThisEstimate);
                 budget.setContingencySourceEstimateRef(contingencyKey);
                 budgetChanged = true;
                 imported += contingencyLines.size();

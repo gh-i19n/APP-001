@@ -280,12 +280,20 @@ class BudgetEstimateBridgeServiceTest {
         verify(budgetPort, never()).saveBudgetLine(any());
     }
 
+    /**
+     * A regenerated estimate replaces what the previous import contributed rather
+     * than stacking on top of it.
+     *
+     * This test previously asserted the opposite — 5900 + 1000 = 6900 — and
+     * described it as correct. It was not: the 5900 came from the earlier import
+     * of this same reserve, so adding the new figure counted the same contingency
+     * twice. Regenerating an estimate three times tripled the reserve, with
+     * nothing on screen to explain why the number kept growing.
+     */
     @Test
-    void aNewerEstimateVersionsContingencyLineMergesAgainOnTopOfThePriorReserve() {
-        // Same label, different scopeReference (a regenerated estimate) — the
-        // ref differs from what's stored, so this is treated as a new source
-        // and merges again, exactly like an ordinary line's provenance.
+    void aRegeneratedEstimateReplacesTheReserveItPreviouslyContributed() {
         budget.setContingencyAmount(new BigDecimal("5900"));
+        budget.setContingencyFromEstimate(new BigDecimal("5900"));
         budget.setContingencySourceEstimateRef("contingency");
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
             estimateLine("Contingency", "contingency-v2", EventCapability.COMMERCIAL_AND_PROCUREMENT, "1000")
@@ -293,14 +301,42 @@ class BudgetEstimateBridgeServiceTest {
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BudgetEstimateBridgeService.SeedResult result =
-            service.seedLinesFromApprovedEstimate(eventId.toString());
+        service.seedLinesFromApprovedEstimate(eventId.toString());
 
-        assertThat(result.imported()).isEqualTo(1);
         ArgumentCaptor<EventBudget> budgetCaptor = ArgumentCaptor.forClass(EventBudget.class);
         verify(budgetPort).saveBudget(budgetCaptor.capture());
-        assertThat(budgetCaptor.getValue().getContingencyAmount()).isEqualByComparingTo("6900");
+        assertThat(budgetCaptor.getValue().getContingencyAmount())
+            .as("the earlier import's 5900 is replaced, not added to")
+            .isEqualByComparingTo("1000");
+        assertThat(budgetCaptor.getValue().getContingencyFromEstimate())
+            .isEqualByComparingTo("1000");
         assertThat(budgetCaptor.getValue().getContingencySourceEstimateRef())
             .isEqualTo("contingency-v2");
+    }
+
+    /**
+     * The planner's own reserve is theirs. Only the estimate's previous
+     * contribution is replaced, so a hand-set reserve survives every re-import.
+     */
+    @Test
+    void aRegeneratedEstimateKeepsTheReservceThePlannerSetByHand() {
+        // 9000 total, of which 5900 came from the last import — so 3100 is the
+        // planner's own and must still be there afterwards.
+        budget.setContingencyAmount(new BigDecimal("9000"));
+        budget.setContingencyFromEstimate(new BigDecimal("5900"));
+        budget.setContingencySourceEstimateRef("contingency");
+        when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
+            estimateLine("Contingency", "contingency-v2", EventCapability.COMMERCIAL_AND_PROCUREMENT, "1000")
+        )));
+        when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
+        when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.seedLinesFromApprovedEstimate(eventId.toString());
+
+        ArgumentCaptor<EventBudget> budgetCaptor = ArgumentCaptor.forClass(EventBudget.class);
+        verify(budgetPort).saveBudget(budgetCaptor.capture());
+        assertThat(budgetCaptor.getValue().getContingencyAmount())
+            .as("3100 of the planner's own, plus 1000 from the new estimate")
+            .isEqualByComparingTo("4100");
     }
 }
