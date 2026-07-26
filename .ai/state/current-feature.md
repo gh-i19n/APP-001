@@ -1,5 +1,75 @@
 # Current Feature Context
 
+## 2026-07-26 — Budget↔service link, catalog lane completeness, Closeout lane
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+Owner reported, from a real NVIDIA-event plan: the budget link doesn't work;
+the link dropdown gives no way to tell which line is correct; workstream
+generation produces apparent duplicates (Media & PR vs Communications,
+Marketing & Media); post-event services are gone. Plus the meta-point that
+different events yield different inconsistencies.
+
+**Budget link — two independent causes, both silent.**
+1. `BudgetService.assertSameControlAccount` correctly refuses to fund a
+   service from a line baselined to another lane, and throws a genuinely
+   useful message naming both lanes. `ServiceBudgetLinkPanel` had **no error
+   handling at all** — the message was discarded and the Select snapped back.
+2. `PlanningDashboardSnapshotResponse.ServiceNode` never carried the real
+   `ServiceRequirement.budgetLineId`. The frontend type declared it, so
+   `service.budgetLineId` was permanently `undefined` and the panel rendered
+   "Not linked" even for a linked service — while the Budget page, querying
+   the same FK, listed it under "Funds …". Two views of one fact disagreeing.
+   (Note the DTO does carry `budgetLineIds` — plural, the catalog-authored
+   line *codes* from generation. Different thing entirely; easy to misread.)
+
+Fixed both: added the real `budgetLineId` to the service node, and rewrote the
+panel to group lines by whether they can legally fund this service, naming the
+owning lane on every option, with the server's rejection surfaced. The server
+stays the authority — the grouping is a display affordance, so a drift between
+the two shows up as a visible rejection rather than a wrong link.
+
+**Workstream "duplicates" were structurally incomplete lanes, not naming.**
+`RESPONSIBILITIES_BY_WORKSTREAM` covered exactly the 12 base lanes; all 10
+subtype overlay lanes resolved through `getOrDefault(slug, List.of())` to
+**zero** responsibilities. That is why the Master Plan showed "Media & PR — 0
+responsibilities" beside "Communications, Marketing & Media — 2
+responsibilities": a lane with no accountable work is a label with a lead role,
+and reads as a duplicate of the formed lane beside it. Wrote responsibilities
+for all ten (they are the boundary statement that distinguishes adjacent
+lanes), and made the empty default `log.warn` instead of returning silently.
+Verified 23 lanes / 23 responsibility sets, no gaps.
+
+**Closeout had a gate but no work.** `CloseoutChecklistEvaluator` checks
+invoices settled / tasks complete / spend within allocation — over work
+nothing ever generated. Added a 13th base lane, `closeout-and-reconciliation`
+("Closeout & Reconciliation"), with five responsibilities: settle supplier
+accounts, reconcile final spend, run the debrief, report against objectives,
+close out guest-data obligations. Complements the checklist rather than
+duplicating it — same relationship as Coordination readiness vs Coordination
+lanes. No migration: workstreams are generated per plan, so existing plans keep
+12 lanes until regenerated.
+
+**Verification.** `./gradlew check` and full frontend
+lint/typecheck/test/build green. Catalog completeness checked directly
+(`comm` over emitted lanes vs responsibility sets → empty). Compiled DTO
+confirmed to expose `budgetLineId`.
+
+**Not verified end-to-end, and it matters:** the budget-link fix could not be
+driven in a browser. The verification account lives in its own sandbox org and
+gets 403s on the owner's NVIDIA event, and the sandbox event has no generated
+plan (so no services, no lanes, no budget lines). The panel's real behaviour —
+grouping, disabled other-lane options, surfaced rejection — needs the owner to
+confirm on a real event. Logged in `.ai/state/awaiting-tests.md`.
+
+**Deliberately not addressed — the meta-problem.** "It must pass any brief" is
+ADR-007's unbuilt Slice 5: the plan body is still a fixed catalog (16 service
+entries, keyword triggers like `mentionsAny(n, "ESG", "carbon")`) applied to
+arbitrary briefs, so a brief far from the template will always produce gaps.
+ADR-007 already records this ("the plan body is a hard-coded catalog applied to
+every event type; AI never participates in shaping the plan content"). Agreed
+with the owner to fix the bounded defects first and spec Slice 5 separately.
+
 ## 2026-07-26 — Contingency made non-negotiable; Budget rail inline edit removed
 
 Branch: `fix/non-destructive-plan-regeneration`.

@@ -1,3 +1,34 @@
+## 2026-07-26 — Budget↔service link, catalog lane completeness, Closeout lane
+
+Four defects reported off a real plan; all four had a *silent* mechanism.
+
+1. **Budget link "not working"** was two independent silent failures:
+   the server's cross-lane rejection message was discarded (the panel had no
+   error handling whatsoever), and `ServiceNode` never serialised the real
+   `budgetLineId`, so even a *successful* link still rendered "Not linked".
+   Success and failure looked identical. Fixed both; the dropdown now groups
+   lines by fundable-for-this-service, names the owning lane on every option,
+   and shows the server's explanation on rejection.
+2. **Workstream "duplicates"** were not a naming problem: all 10 subtype
+   overlay lanes had zero responsibilities (`getOrDefault(slug, List.of())`
+   swallowed it), so they generated as labels beside fully-formed lanes.
+   Wrote responsibilities for all ten; the empty default now warns. 23 lanes
+   / 23 responsibility sets, verified.
+3. **Closeout** had a gate (`CloseoutChecklistEvaluator`) over work nothing
+   generated. Added a `closeout-and-reconciliation` base lane with five
+   responsibilities. No migration — lanes are per-plan, existing plans keep 12.
+
+Verified: `./gradlew check` + full frontend lint/typecheck/test/build green;
+catalog completeness checked directly; compiled DTO confirmed.
+
+**Not verified in a browser** — the sandbox verification account 403s on the
+owner's event and its own event has no generated plan, so the panel's real
+grouping/rejection behaviour needs owner confirmation. Said so rather than
+implying it was checked.
+
+Deferred by agreement: ADR-007 Slice 5 (the fixed catalog is why different
+briefs yield different gaps) gets its own spec.
+
 ## 2026-07-26 — Contingency made non-negotiable; Budget rail inline edit removed
 
 Two owner-directed changes, decided via a short brainstorming Q&A (not a

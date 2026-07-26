@@ -20,6 +20,49 @@ once the owner decides it's not worth covering.
 
 ## Pending
 
+### Every catalog lane has responsibilities (invariant)
+- **Where:** `CorporateEventCatalog` — `RESPONSIBILITIES_BY_WORKSTREAM` vs every
+  lane emitted by `SHARED_WORKSTREAMS` + `workstreamExtras(subtype)`.
+- **Behavior to cover:** for every event subtype, every workstream the catalog
+  emits resolves to a non-empty responsibility list. Iterate all
+  `CorporateEventSubtype` values, collect base + extra lanes, assert none maps
+  to `List.of()`.
+- **Why it matters:** ten subtype lanes shipped as labels with a lead role and
+  no accountable work because `getOrDefault(slug, List.of())` swallowed the
+  gap — that is what made "Media & PR" read as a duplicate of
+  "Communications, Marketing & Media" on a real plan. The `log.warn` added now
+  makes it visible, but only a test makes it impossible to reintroduce.
+  Currently verified only by a shell `comm` check (23 lanes / 23 sets), which
+  nothing re-runs.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### ServiceNode carries the real budget-line link
+- **Where:** `PlanningDashboardSnapshotService.toServiceNode` →
+  `PlanningDashboardSnapshotResponse.ServiceNode.budgetLineId`.
+- **Behavior to cover:** a `ServiceRequirement` with `budgetLineId` set
+  serialises that id on the snapshot's service node, and it is distinct from
+  the catalog-authored `budgetLineIds` list beside it.
+- **Why it matters:** the field was declared on the frontend type but never
+  sent, so the service workspace could write a funding link and never read one
+  back — a linked service rendered "Not linked" while the Budget page showed
+  it correctly. Two views of one fact disagreeing is the exact failure class
+  being worked on.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Budget-link panel lane scoping and error surfacing
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/dashboards/shared/service-budget-link-panel.tsx`
+- **Behavior to cover:** lines in the service's own lane (and lines with no
+  lane) appear under the fundable group and are selectable; lines belonging to
+  another lane appear disabled under "Budgeted to other workstreams" with that
+  lane named; a rejected link renders the server's message rather than failing
+  silently; `workstream-`-prefixed service codes still resolve to the right
+  lane.
+- **Why it matters:** the server already refuses cross-lane links with a
+  precise explanation and the UI discarded it — "the budget link is not
+  working" was entirely this. Also guards the code-normalisation, which
+  duplicates a server-side rule and is the most likely thing to drift.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
 ### ContingencyCalculator floor enforcement
 - **Where:** `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/extraction/ContingencyCalculator.java`
 - **Behavior to cover:** `enforceFloor(draft, rate)` — no contingency line
