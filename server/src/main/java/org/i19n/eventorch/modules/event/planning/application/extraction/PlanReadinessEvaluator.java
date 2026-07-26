@@ -1041,17 +1041,18 @@ public class PlanReadinessEvaluator {
         return value != null && !value.isBlank();
     }
 
+    /**
+     * "Open questions" is reserved for genuine contradictions. {@code null}
+     * covers SYSTEM_RULE issues (the deliberate, fixed-field planning-blocker
+     * gate in {@code SystemRulePlanningIssueService}, which never sets a
+     * resolution item type) -- that gate is a separate, intentional mechanism
+     * and stays counted here. Every other AI-inferred item type (missing-info
+     * gaps, low-confidence confirmations, etc.) is not a "question" in this
+     * checklist's sense and must not block the Concept stage on it.
+     */
     private boolean isConceptQuestion(PlanningIssue issue) {
         ResolutionItemType type = issue.getResolutionItemType();
-        return type == null
-            || type == ResolutionItemType.MISSING_INFORMATION
-            || type == ResolutionItemType.AMBIGUOUS_INFORMATION
-            || type == ResolutionItemType.CONFLICTING_INFORMATION
-            || type == ResolutionItemType.INVALID_INFORMATION
-            || type == ResolutionItemType.CLIENT_DECISION
-            || type == ResolutionItemType.PLANNER_DECISION
-            || type == ResolutionItemType.BUDGET_DECISION
-            || type == ResolutionItemType.FEASIBILITY_CHECK;
+        return type == null || type == ResolutionItemType.CONFLICTING_INFORMATION;
     }
 
     private <T> List<T> safeList(List<T> values) {

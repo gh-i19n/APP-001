@@ -194,14 +194,11 @@ public class EventProjectionService {
                         case AMBIGUOUS -> ResolutionItemType.AMBIGUOUS_INFORMATION;
                         case CONFLICTING -> ResolutionItemType.CONFLICTING_INFORMATION;
                         case INVALID -> ResolutionItemType.INVALID_INFORMATION;
-                        case MISSING -> ResolutionItemType.MISSING_INFORMATION;
                         default -> ResolutionItemType.PLANNER_DECISION;
                     };
                     newIssues.add(createIssue(event.getId(), field, itemType));
                     recordMetadata(event.getId(), field,
-                        field.status() == ExtractionStatus.MISSING
-                            ? EventFieldMetadata.ConfirmationStatus.REQUIRES_CONFIRMATION
-                            : EventFieldMetadata.ConfirmationStatus.DISPUTED,
+                        EventFieldMetadata.ConfirmationStatus.DISPUTED,
                         EventFieldMetadata.ValueSource.AI_INFERENCE,
                         metadataUpdates);
                 }
@@ -548,14 +545,10 @@ public class EventProjectionService {
         issue.setEventId(eventId);
         issue.setQuestion(buildQuestion(field));
         issue.setReason(buildReason(field, itemType));
-        issue.setSeverity(field.status() == ExtractionStatus.MISSING
-            ? PlanningIssue.PlanningIssueSeverity.HIGH
-            : PlanningIssue.PlanningIssueSeverity.MEDIUM);
+        issue.setSeverity(PlanningIssue.PlanningIssueSeverity.MEDIUM);
         issue.setSource(PlanningIssue.PlanningIssueSource.AI_INFERRED);
         issue.setResolutionItemType(itemType);
-        issue.setGapType(itemType == ResolutionItemType.MISSING_INFORMATION
-            ? GapType.INFORMATION_GAP
-            : GapType.DECISION_GAP);
+        issue.setGapType(GapType.DECISION_GAP);
         issue.setResolutionMode(resolutionModeFor(fieldPath));
         issue.setAffectedObjectsJson(affectedObjectsJsonFor(fieldPath));
         issue.setFieldPath(fieldPath);

@@ -452,20 +452,12 @@ public class BriefIngestionService {
             }
         }
 
-        if (normalization.clarificationQuestions() != null) {
-            for (CorporateEventNormalization.ClarificationQuestionItem gap
-                : normalization.clarificationQuestions()) {
-                if (gap == null || gap.fieldPath() == null || gap.fieldPath().isBlank()
-                    || hasField(enriched, gap.fieldPath())) {
-                    continue;
-                }
-                enriched.add(BriefExtractionResult.ExtractedField.missingField(
-                    gap.fieldPath(),
-                    gap.phase(),
-                    gap.question()
-                ));
-            }
-        }
+        // AI-reported gaps (normalization.clarificationQuestions()) are deliberately
+        // not turned into planning issues here. "Open questions" is reserved for
+        // genuine contradictions; real missing-fact blockers are already gated by
+        // SystemRulePlanningIssueService against a fixed, deliberate field list
+        // (see BriefIngestionService.ingest -> syncFromNormalization), not by
+        // dumping every AI-flagged gap in unfiltered.
 
         if (normalization.contradictions() != null) {
             for (CorporateEventNormalization.ContradictionItem contradiction
