@@ -1,5 +1,45 @@
 # Current Feature Context
 
+## 2026-07-26 — Live verification against real events found two bugs
+
+Ran slices 1–3 against the owner's real account and events for the first time.
+Both defects below were invisible to inspection and surfaced within minutes.
+
+**1. Coverage check reported ~10 false gaps on every existing estimate.**
+Legacy estimates predate the catalog vocabulary, so their lines carry no slugs;
+`ScopeCoverageEvaluator` saw nothing selected and flagged every populated
+section. Ten false gaps is how a planner learns to ignore the panel. Fixed with
+`predatesCatalogModel(draft)` — after `canonicalise` a non-contingency line
+*always* names a catalog service, so an unslugged spendable line can only come
+from the old free-text model.
+
+**2. Every line on a new estimate classified as EVENT_DEFINITION — serious.**
+Slice 1 removed `label` from the response schema (the catalog owns it), so a
+line has no label until `canonicalise` runs. `withEveryLineClassified` ran
+*first*, classified from a null label, and fell back to the default. Every
+budget line would have reported under one chart-of-accounts heading, collapsing
+the control-account model into a single lane — money with no accountable owner,
+the exact failure that model exists to prevent. Fixed by ordering:
+`canonicalise` → `withEveryLineClassified` → `enforceFloor`. Verified on a real
+regeneration: capabilities now spread across seven headings.
+
+**What live verification confirmed working:** catalog names throughout ("Venue
+Hire", not the model's "Venue Rental"); `justifyingSection` citing real UOB
+sections; contingency at the planner's chosen 12% (8004 = 66700 × 0.12,
+exact); tailored selection — 12 services chosen, `accommodation` correctly
+omitted for a 1-day event, which the retired floor could never have done; and
+one coverage gap that was a **true positive** ("a programme in the brief but no
+programme or speaker service on the estimate").
+
+**Still unexercised:** the uncatalogued panel. The model mapped all 12 services
+cleanly and produced zero uncatalogued items, so that component has still never
+rendered.
+
+**Test account note:** `Lumora One Reveal Summit` now carries a generated
+estimate it did not have before (£74,704 vs £68,500 given). Nothing was
+overwritten; the other five events are untouched.
+
+
 ## 2026-07-26 — Coverage check (ADR-019 slice 3 of 6)
 
 Branch: `fix/non-destructive-plan-regeneration`.
