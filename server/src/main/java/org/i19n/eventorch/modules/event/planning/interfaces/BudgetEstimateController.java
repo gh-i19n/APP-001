@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.BudgetEstimateService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
+import org.i19n.eventorch.modules.event.planning.domain.enums.UncataloguedResolution;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetEstimateResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
@@ -57,6 +59,32 @@ public class BudgetEstimateController {
 
     /** Contingency is planner-chosen per generation (see {@code ContingencyCalculator}); omit to reuse the estimate's prior rate, or the default on first generation. */
     public record GenerateEstimateRequest(BigDecimal contingencyRate) {}
+
+    /**
+     * Records how the planner disposed of one piece of scope the catalog had no
+     * service for. Until every item is resolved the estimate cannot be accepted.
+     */
+    @PostMapping("/uncatalogued/{itemId}/resolve")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> resolveUncatalogued(
+        @PathVariable String eventId,
+        @PathVariable String itemId,
+        @RequestBody ResolveUncataloguedRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
+            budgetEstimateService.resolveUncatalogued(
+                eventIdResolver.resolve(eventId), itemId,
+                request.resolution(), request.mappedSlug(),
+                request.oneOffWorkstream(), request.oneOffCapability()))));
+    }
+
+    /** How the planner disposed of one uncatalogued item. */
+    public record ResolveUncataloguedRequest(
+        UncataloguedResolution resolution,
+        String mappedSlug,
+        String oneOffWorkstream,
+        EventCapability oneOffCapability
+    ) {}
 
     @PutMapping
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
