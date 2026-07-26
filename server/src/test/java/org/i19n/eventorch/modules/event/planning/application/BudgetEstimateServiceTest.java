@@ -86,11 +86,17 @@ class BudgetEstimateServiceTest {
         return budget;
     }
 
+    /**
+     * A line naming a real catalog service. The label is deliberately not the
+     * catalog's own wording — the service overwrites it from the catalog, which
+     * is what keeps the estimate and the plan in one vocabulary.
+     */
     private BudgetEstimateDraft aiDraft() {
         return new BudgetEstimateDraft(
             List.of(new BudgetEstimateDraft.EstimateLine(
                 "Venue", "Main hall", EventCapability.VENUE_AND_PRODUCTION,
-                new BigDecimal("12000"), "Large city venue", "MEDIUM", null, null)),
+                new BigDecimal("12000"), "Large city venue", "MEDIUM",
+                "venue", "scope.inclusions")),
             List.of("Excludes travel"),
             List.of("Location", "Attendance"),
             "MEDIUM", "GBP", List.of());

@@ -28,7 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
@@ -151,6 +153,11 @@ public class BudgetEstimateService {
                 "The budget estimator returned no estimate. Check that the AI provider is configured and the brief has scope.");
         }
         draft = withEveryLineClassified(draft);
+        // Before the contingency floor, not after: the reserve carries a null
+        // slug by design, and canonicalising afterwards would sweep it into
+        // uncatalogued scope.
+        draft = canonicalise(draft, plan.getPrimarySubtype() != null
+            ? plan.getPrimarySubtype().name() : null);
 
         BudgetEstimate estimate = estimatePort.findByPlanId(planId).orElseGet(BudgetEstimate::new);
         // Regenerating an existing estimate without specifying a new rate keeps
@@ -313,6 +320,62 @@ public class BudgetEstimateService {
                 entry.category() != null ? entry.category().name() : null,
                 entry.riskIfMissing()))
             .toList();
+    }
+
+    /**
+     * Enforces the single vocabulary after the model has answered.
+     *
+     * <p>A line naming a real catalog service takes that service's display name
+     * from the catalog rather than from the model, which is what stops the
+     * Budget page and the Master Plan describing one piece of work in two sets
+     * of words. A line naming nothing recognisable is moved to
+     * {@code uncatalogued} rather than dropped: money must never disappear
+     * because a slug was wrong, and an explicit gap is what the planner
+     * resolution flow acts on.
+     *
+     * <p>Only OpenAI validates the slug enum before responding — Anthropic and
+     * DeepSeek are prompt-only — so this is the backstop that makes the
+     * guarantee provider-independent, the same asymmetry the capability
+     * classifier already covers.
+     */
+    private BudgetEstimateDraft canonicalise(BudgetEstimateDraft draft, String subtypeName) {
+        Map<String, CorporateEventAIPort.CatalogServiceOption> optionsBySlug =
+            catalogOptions(subtypeName).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                    CorporateEventAIPort.CatalogServiceOption::slug,
+                    java.util.function.Function.identity(),
+                    (first, ignored) -> first));
+
+        List<BudgetEstimateDraft.EstimateLine> kept = new ArrayList<>();
+        List<BudgetEstimateDraft.UncataloguedItem> uncatalogued =
+            new ArrayList<>(draft.uncatalogued());
+
+        for (BudgetEstimateDraft.EstimateLine line : draft.lines()) {
+            CorporateEventAIPort.CatalogServiceOption option =
+                line.catalogServiceSlug() == null ? null
+                    : optionsBySlug.get(line.catalogServiceSlug());
+            if (option == null) {
+                log.info("Estimate line \"{}\" names no catalog service ({}); "
+                    + "moving it to uncatalogued scope for planner resolution.",
+                    line.label(), line.catalogServiceSlug());
+                uncatalogued.add(new BudgetEstimateDraft.UncataloguedItem(
+                    line.label(), line.estimatedAmount(),
+                    line.rationale(), line.justifyingSection()));
+                continue;
+            }
+            kept.add(new BudgetEstimateDraft.EstimateLine(
+                option.displayName(),
+                line.scopeReference(),
+                line.capabilityType(),
+                line.estimatedAmount(),
+                line.rationale(),
+                line.confidence(),
+                option.slug(),
+                line.justifyingSection()));
+        }
+        return new BudgetEstimateDraft(
+            kept, draft.assumptions(), draft.factorsConsidered(),
+            draft.overallConfidence(), draft.currency(), List.copyOf(uncatalogued));
     }
 
     private CorporateEventAIPort.BudgetEstimatePrompt buildPrompt(
