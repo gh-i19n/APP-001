@@ -1,5 +1,44 @@
 # Current Feature Context
 
+## 2026-07-26 — Slice 4 deferred; slice 5 partially landed (identity matching)
+
+**Slice 4 (promotion to catalog) deferred past MVP.** It needs a persisted
+catalog extension, tenant scoping, and slug-collision handling — but the real
+blocker is the governance question ADR-019 left open: who approves a promotion,
+and does it bind one event type or every corporate event? Planners writing
+freely into a shared vocabulary with no approval model would recreate the
+inconsistency the ADR removes. The escape hatch works without it: money is
+never lost, acceptance is still gated. Accumulated `uncatalogued` items become
+the evidence of what to add by hand — demand-driven curation, no governance
+surface. Recorded in the spec's delivery section.
+
+**Slice 5 partially landed.** The full slice replaces three `budgetScopedBaseline`
+call sites and rewrites generation to group rather than select, inside a
+2,400-line file. What landed instead is the surgical part that removes the
+reported defect:
+
+`budgetLinesForService` had a Tier-2 fallback matching a line's capability
+against a lane's chart-of-accounts heading. `catering-and-hospitality` and
+`travel-accommodation-transport` both report under `HOSPITALITY_AND_TRAVEL`, so
+a "Catering" line matched services in both lanes — which is exactly the
+"Catering funds Catering Service, Hotel Accommodation, Ground Transport
+Provider" screenshot.
+
+Slices 1–3 made a better answer available: an estimate line names its catalog
+service, so `referenceFor` now stamps that slug as the imported line's
+provenance and a new **Tier 0** matches on it exactly. Identity, not inference.
+The heading and label tiers remain for pre-catalog estimates, which carry no
+slug.
+
+**Still outstanding for a complete slice 5:** generation still *selects*
+services from the catalog rather than grouping what the estimate created;
+`ServiceCondition`, `ENTRY_CONDITIONS`, and `resolvedWorkstreams` are still
+live and still gate generation. Two selection mechanisms therefore still
+coexist — the defect they produced is fixed, the duplication is not.
+
+**Slice 6 (regeneration merge)** untouched.
+
+
 ## 2026-07-26 — Live verification against real events found two bugs
 
 Ran slices 1–3 against the owner's real account and events for the first time.
