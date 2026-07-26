@@ -11,7 +11,9 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectTyp
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
+import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
@@ -35,6 +37,7 @@ public class BudgetService {
 
     private final BudgetPort budgetPort;
     private final ServiceRequirementPort serviceRequirementPort;
+    private final WorkstreamLookupPort workstreamLookupPort;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
     // Repository (not ApprovalService) on purpose: ApprovalService depends on
@@ -331,10 +334,41 @@ public class BudgetService {
         if (!line.getEventBudgetId().equals(budget.getId())) {
             throw new IllegalArgumentException("Budget line does not belong to this event.");
         }
+        assertSameControlAccount(service, line);
         service.setBudgetLineId(budgetLineId);
         serviceRequirementPort.saveServiceRequirement(service);
     }
 
+    /**
+     * Refuses to fund a service from a line baselined against a different lane.
+     *
+     * A budget line belongs to exactly one control account, and that is what makes
+     * an overrun attributable: if a line could pay for work in two lanes, an
+     * overspend would belong to neither. Allowing the cross-lane link is precisely
+     * how the Budget page and the Master Plan came to disagree about the same work.
+     *
+     * Only checked when both sides are placed. A line the planner has not yet put
+     * on a lane can still fund anything -- that is the undecomposed state the
+     * planning package describes, not a violation.
+     */
+    private void assertSameControlAccount(ServiceRequirement service, BudgetLine line) {
+        if (line.getWorkstreamId() == null) {
+            return;
+        }
+        Workstream serviceLane = workstreamLookupPort
+            .findWorkstreamByPlanAndCode(service.getPlanId(), service.getWorkstreamId())
+            .orElse(null);
+        if (serviceLane == null || serviceLane.getId().equals(line.getWorkstreamId())) {
+            return;
+        }
+        String lineLane = workstreamLookupPort.findWorkstreamById(line.getWorkstreamId())
+            .map(Workstream::getName)
+            .orElse("another workstream");
+        throw new IllegalArgumentException(
+            "\"" + line.getLabel() + "\" is budgeted to " + lineLane
+                + ", but this service is delivered by " + serviceLane.getName()
+                + ". Move the service, or fund it from a line in its own workstream.");
+    }
 
     @Transactional
     public void unlinkService(String eventIdOrSlug, UUID serviceId) {

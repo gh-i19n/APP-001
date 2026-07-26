@@ -5,7 +5,10 @@ import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
+import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.Test;
@@ -40,11 +43,14 @@ class BudgetServiceTest {
     private ApprovalRepository approvalRepository;
     @Mock
     private TenantContext tenantContext;
+    @Mock
+    private org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort workstreamLookupPort;
 
     private BudgetService newService() {
         return new BudgetService(
             budgetPort,
             serviceRequirementPort,
+            workstreamLookupPort,
             eventPort,
             collaborationService,
             approvalRepository,
@@ -280,6 +286,112 @@ class BudgetServiceTest {
             new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("-1"))
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Contingency");
+    }
+
+    /**
+     * A budget line belongs to exactly one control account, and that is what makes
+     * an overrun attributable. Funding a service from a line baselined to a
+     * different lane is how the Budget page and the Master Plan came to disagree
+     * about the same work.
+     */
+    @Test
+    void linkingAServiceToALineInAnotherLaneIsRejected() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.line.setWorkstreamId(fixture.productionLane.getId());
+
+        when(workstreamLookupPort.findWorkstreamByPlanAndCode(fixture.planId, "venue-and-space"))
+            .thenReturn(Optional.of(fixture.venueLane));
+        when(workstreamLookupPort.findWorkstreamById(fixture.productionLane.getId()))
+            .thenReturn(Optional.of(fixture.productionLane));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Production & Event Technology")
+            .hasMessageContaining("Venue & Site Operations");
+
+        verify(serviceRequirementPort, never()).saveServiceRequirement(any());
+    }
+
+    @Test
+    void linkingAServiceToALineInItsOwnLaneIsAllowed() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.line.setWorkstreamId(fixture.venueLane.getId());
+
+        when(workstreamLookupPort.findWorkstreamByPlanAndCode(fixture.planId, "venue-and-space"))
+            .thenReturn(Optional.of(fixture.venueLane));
+
+        service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
+
+        verify(serviceRequirementPort).saveServiceRequirement(fixture.service);
+        assertThat(fixture.service.getBudgetLineId()).isEqualTo(fixture.lineId);
+    }
+
+    /**
+     * An unplaced line is the undecomposed state a planning package describes, not
+     * a violation, so it can still fund anything until the planner places it.
+     */
+    @Test
+    void anUnplacedLineCanStillFundAnyService() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.line.setWorkstreamId(null);
+
+        service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
+
+        verify(serviceRequirementPort).saveServiceRequirement(fixture.service);
+    }
+
+    /** Shared setup for the service-to-line link cases. */
+    private final class LinkFixture {
+        final UUID orgId = UUID.randomUUID();
+        final UUID eventId = UUID.randomUUID();
+        final UUID budgetId = UUID.randomUUID();
+        final UUID planId = UUID.randomUUID();
+        final UUID serviceId = UUID.randomUUID();
+        final UUID lineId = UUID.randomUUID();
+        final Workstream venueLane = lane("Venue & Site Operations");
+        final Workstream productionLane = lane("Production & Event Technology");
+        final ServiceRequirement service = new ServiceRequirement();
+        final BudgetLine line = new BudgetLine();
+
+        void stubCommon() {
+            Event event = new Event();
+            event.setId(eventId);
+            event.setOrganizationId(orgId);
+
+            EventBudget budget = new EventBudget();
+            budget.setId(budgetId);
+            budget.setEventId(eventId);
+
+            service.setId(serviceId);
+            service.setPlanId(planId);
+            service.setWorkstreamId("venue-and-space");
+
+            line.setId(lineId);
+            line.setEventBudgetId(budgetId);
+            line.setLabel("Production and AV");
+
+            when(tenantContext.getOrganizationId()).thenReturn(orgId);
+            when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+            when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(budget));
+            when(budgetPort.findBudgetLineById(lineId)).thenReturn(Optional.of(line));
+            when(serviceRequirementPort.findServiceRequirementById(serviceId))
+                .thenReturn(Optional.of(service));
+        }
+
+        private Workstream lane(String name) {
+            Workstream workstream = new Workstream();
+            workstream.setId(UUID.randomUUID());
+            workstream.setPlanId(planId);
+            workstream.setName(name);
+            return workstream;
+        }
     }
 
     @Test
