@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@eventorch/ui/components/button";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Input } from "@eventorch/ui/components/input";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   Table,
   TableBody,
@@ -279,6 +280,25 @@ export function BudgetEstimatePanel({
                 ))}
               </ul>
             </div>
+          ) : null}
+
+          {estimate.coverageGaps.length > 0 ? (
+            <section className="rounded-lg border border-rule bg-paper-2 p-4">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                <Icon name="InfoCircle" size={14} />
+                Worth checking
+              </h3>
+              <p className="mt-1 text-xs text-ink-4">
+                The brief covers these, and nothing on the estimate answers
+                them. That can be correct — the client may be arranging it
+                themselves — so this is a question, not a blocker.
+              </p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-3">
+                {estimate.coverageGaps.map((gap) => (
+                  <li key={gap.section}>{gap.question}</li>
+                ))}
+              </ul>
+            </section>
           ) : null}
 
           {draft.uncatalogued.length > 0 ? (

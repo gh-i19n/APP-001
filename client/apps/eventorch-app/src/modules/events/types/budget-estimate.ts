@@ -70,6 +70,17 @@ export interface BudgetEstimateAnalysis {
   readonly factorsConsidered: readonly string[];
 }
 
+/**
+ * A brief section carrying real content that no selected service answers.
+ * Advisory — it never blocks acceptance, because a populated section can
+ * legitimately yield no service (the client books their own rooms).
+ */
+export interface CoverageGap {
+  readonly section: string;
+  readonly question: string;
+  readonly expectedServiceSlugs: readonly string[];
+}
+
 export interface BudgetEstimateResponse {
   readonly id: string;
   readonly planId: string;
@@ -81,6 +92,8 @@ export interface BudgetEstimateResponse {
   readonly analysis: BudgetEstimateAnalysis | null;
   /** The rate (e.g. 0.10 for 10%) used to compute the mandatory contingency reserve. */
   readonly contingencyRate: number | null;
+  /** Brief sections the estimate appears not to have acted on. Advisory. */
+  readonly coverageGaps: readonly CoverageGap[];
   /** True when the Understanding of the Brief changed after this estimate was generated. */
   readonly sourceChanged: boolean;
   readonly updatedAt: string | null;
