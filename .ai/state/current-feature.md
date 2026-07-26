@@ -1,5 +1,42 @@
 # Current Feature Context
 
+## 2026-07-26 — Coverage check (ADR-019 slice 3 of 6)
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+Added `ScopeCoverageEvaluator` — the inverted safety net that replaced the
+mandatory service baseline. It never proposes a service; it asks why the brief
+describes a room block while nothing accommodation-shaped is on the estimate.
+That is the direction a floor structurally could not work in: a floor could
+only add, which is how an unconditional `venue` entry gave a fully virtual
+event a venue line.
+
+**Advisory, deliberately not a gate.** A populated section can legitimately
+yield no service — the client books their own rooms, the venue includes AV in
+its hire fee. Unresolved *uncatalogued* scope blocks acceptance because that is
+money with nowhere to go; this is a question. It is rendered as "Worth
+checking", stated as possibly correct. Framing it as a defect would train
+planners to dismiss it, which is exactly how a real omission would get through.
+
+**The non-obvious implementation detail:** most UOB sections are largely
+primitive booleans that default to `false`. A generic "any non-null field"
+populated-check would therefore report every *absent* section as present, so
+each of the 11 expectations states explicitly what evidence counts as the brief
+having said something (`roomsRequired > 0`, `requiresShuttleService`, non-empty
+`meals`, …).
+
+Gaps are derived in `toView` on every read, like the variance — a planner
+adding a service sees the question disappear without regenerating.
+
+**Same verification caveat as slice 2:** not exercised in a browser. Nothing in
+the current environment generates an estimate with a populated UOB to check
+against — Noop selects every catalog service, so it produces no gaps either.
+Compiles and passes lint/typecheck/test/build; that is all that is proven.
+
+**Remaining:** slice 4 promotion to catalog, slice 5 atomic import +
+generation-becomes-grouping (**still holds the live two-selector conflict**),
+slice 6 regeneration merge.
+
 ## 2026-07-26 — Uncatalogued scope: visible, counted, gated (ADR-019 slice 2 of 6)
 
 Branch: `fix/non-destructive-plan-regeneration`.

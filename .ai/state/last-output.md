@@ -1,3 +1,20 @@
+## 2026-07-26 — Coverage check (ADR-019 slice 3)
+
+`ScopeCoverageEvaluator` reports brief sections carrying real content that no
+selected service answers. Advisory, not a gate — a populated section can
+legitimately yield no service, and blocking on it would train planners to work
+around it. Rendered as "Worth checking".
+
+The trap worth remembering: most UOB sections are primitive booleans defaulting
+to `false`, so a generic non-null populated-check reports every absent section
+as present. Each of the 11 expectations names its own evidence explicitly.
+
+Derived in `toView` on read, so resolving a gap makes it disappear without a
+regenerate.
+
+Not browser-verified — nothing in the environment produces an estimate with a
+populated UOB and missing services to check against.
+
 ## 2026-07-26 — Uncatalogued scope: visible, counted, gated (ADR-019 slice 2)
 
 Six tasks, `./gradlew check` green after each backend task and the full

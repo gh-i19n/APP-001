@@ -20,6 +20,30 @@ once the owner decides it's not worth covering.
 
 ## Pending
 
+### Scope coverage evaluation (ADR-019 slice 3)
+- **Where:** `ScopeCoverageEvaluator.evaluate`
+- **Behavior to cover:** a populated `accommodation` section (roomsRequired > 0)
+  with no `accommodation` slug selected yields a gap; the same section with the
+  slug selected yields none; a section of **all-false booleans** yields no gap
+  (this is the case a generic non-null check would get wrong, and every section
+  bar a few is mostly primitive booleans); a section answered by *any* of its
+  expected slugs counts as covered (AV production without a separate event-tech
+  platform is not a gap); a null normalization returns empty rather than
+  throwing.
+- **Why it matters:** this is the entire replacement for the mandatory
+  baseline. If it under-reports, a service the model forgot is invisible; if it
+  over-reports, planners learn to ignore it and it stops working. The
+  all-false-boolean case is the specific trap.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Coverage gaps are derived, not stored
+- **Where:** `BudgetEstimateService.toView`
+- **Behavior to cover:** adding a service that answers a gap makes the gap
+  disappear on the next read without regenerating the estimate.
+- **Why it matters:** stored gaps would go stale and contradict the estimate
+  they describe — the same failure the live variance recomputation avoids.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
 ### Uncatalogued money is counted (ADR-019 slice 2)
 - **Where:** `BudgetEstimateAnalyzer.estimatedTotal`, `ContingencyCalculator.enforceFloor`
 - **Behavior to cover:** a draft with lines totalling X and uncatalogued items
