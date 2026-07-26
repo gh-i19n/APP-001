@@ -1,6 +1,5 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction.catalog;
 
-import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 
 import java.util.List;
@@ -13,13 +12,14 @@ public interface EventPlanningCatalog {
     /**
      * Full external-service workstream tree for this subtype. Internal
      * responsibilities and tasks are not valid catalog members.
+     *
+     * <p>This is the only view of the catalog. There is deliberately no
+     * brief-filtered variant: under ADR-019 the catalog offers the whole
+     * vocabulary and the budget estimate decides, once, which of it this event
+     * needs. The retired {@code resolvedWorkstreams(...)} gate is preserved
+     * under {@code depricated/} with the reasoning.
      */
     List<WorkstreamDefinition> workstreams(String subtypeName);
-
-    /**
-     * External-service workstreams filtered against approved brief evidence.
-     */
-    List<WorkstreamDefinition> resolvedWorkstreams(String subtypeName, CorporateEventNormalization normalization);
 
     /** Returns risks associated with missing externally delivered event services. */
     List<RiskTemplate> defaultRisks(String subtypeName);

@@ -1,6 +1,5 @@
 package org.i19n.eventorch.modules.event.application.extraction.catalog;
 
-import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
@@ -24,12 +23,6 @@ class EventPlanningCatalogRegistryTest {
 
         @Override
         public List<WorkstreamDefinition> workstreams(String s) {
-            return List.of();
-        }
-
-        @Override
-        public List<WorkstreamDefinition> resolvedWorkstreams(
-                String s, CorporateEventNormalization n) {
             return List.of();
         }
 

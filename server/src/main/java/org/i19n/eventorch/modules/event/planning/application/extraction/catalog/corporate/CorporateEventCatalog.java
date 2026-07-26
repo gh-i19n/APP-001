@@ -5,11 +5,9 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ResponsibilityDefinition;
-import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceCondition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamTemplate;
-import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
@@ -100,25 +98,20 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         return riskExtras(subtypeName);
     }
 
-    /** Returns the full catalog before event-specific conditions are evaluated. */
+    /**
+     * The whole vocabulary this event subtype may draw on.
+     *
+     * <p>Every service is offered, none is automatic. Which of them the event
+     * actually needs is decided once, by the budget estimate, from the
+     * Understanding (ADR-019) — this catalog states what is possible, not what
+     * is chosen.
+     */
     @Override
     public List<WorkstreamDefinition> workstreams(String subtypeName) {
         List<EventCatalogEntry> entries = new ArrayList<>(SHARED_BASELINE);
         entries.addAll(subtypeExternalServices(subtypeName));
         entries.addAll(CONDITIONAL_ENTRIES);
         return toWorkstreamDefinitions(subtypeName, entries);
-    }
-
-    /** Applies UOB conditions to services while retaining internal responsibilities. */
-    @Override
-    public List<WorkstreamDefinition> resolvedWorkstreams(String subtypeName, CorporateEventNormalization normalization) {
-        return workstreams(subtypeName).stream()
-            .map(workstream -> workstream.withServices(
-                workstream.services().stream()
-                    .filter(service -> matches(service.condition(), normalization))
-                    .toList()
-            ))
-            .toList();
     }
 
     /** Groups flat provider services beneath neutral workstream templates. */
@@ -171,78 +164,8 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
             e.slug(), e.displayName(), e.category(),
             e.defaultPriority(), e.defaultTiming(), e.defaultStatus(),
             e.requiredPhase(), e.defaultOwnerRole(), e.riskIfMissing(),
-            e.dependsOnSlugs(), e.durationDays(), e.finishByOffsetDays(),
-            ENTRY_CONDITIONS.get(e.slug())
+            e.dependsOnSlugs(), e.durationDays(), e.finishByOffsetDays()
         );
-    }
-
-    private static boolean matches(ServiceCondition condition, CorporateEventNormalization normalization) {
-        if (condition == null) return true;
-        return switch (condition) {
-            case MULTI_DAY -> isMultiDay(normalization);
-            case MENTIONS_TRANSPORT -> mentionsTransport(normalization);
-            case LARGE_AUDIENCE -> largeAudience(normalization);
-            case MENTIONS_CONTENT_CAPTURE -> mentionsContentCapture(normalization);
-            case MENTIONS_SPEAKERS -> mentionsSpeakers(normalization);
-            case MENTIONS_SUSTAINABILITY -> mentionsSustainability(normalization);
-        };
-    }
-
-    private static boolean isMultiDay(CorporateEventNormalization n) {
-        if (n == null || n.eventIdentity() == null) return false;
-        List<String> dates = n.eventIdentity().dates();
-        if (dates == null || dates.size() < 2) return false;
-        return !dates.get(0).equals(dates.get(dates.size() - 1));
-    }
-
-    private static boolean mentionsTransport(CorporateEventNormalization n) {
-        return mentionsAny(n, "shuttle", "transfer", "coach", "transport");
-    }
-
-    private static boolean largeAudience(CorporateEventNormalization n) {
-        if (n == null || n.audience() == null) return false;
-        Integer attendance = n.audience().onsitePlanningCount();
-        if (attendance != null && attendance > 100) return true;
-        return mentionsAny(n, "VIP", "press", "public");
-    }
-
-    private static boolean mentionsContentCapture(CorporateEventNormalization n) {
-        return mentionsAny(n, "photography", "videography", "content capture", "press", "recap");
-    }
-
-    private static boolean mentionsSpeakers(CorporateEventNormalization n) {
-        return mentionsAny(n, "keynote", "panellist", "panel", "speaker");
-    }
-
-    private static boolean mentionsSustainability(CorporateEventNormalization n) {
-        return mentionsAny(n, "ESG", "carbon", "sustainability", "WorldClimate");
-    }
-
-    private static boolean mentionsAny(CorporateEventNormalization n, String... terms) {
-        if (n == null) return false;
-        List<String> haystacks = new ArrayList<>();
-        if (n.clarificationQuestions() != null) {
-            n.clarificationQuestions().stream()
-                .map(CorporateEventNormalization.ClarificationQuestionItem::question)
-                .filter(java.util.Objects::nonNull)
-                .forEach(haystacks::add);
-        }
-        if (n.assumptions() != null) {
-            n.assumptions().forEach(a -> {
-                if (a.assumption() != null) haystacks.add(a.assumption());
-                if (a.basis() != null) haystacks.add(a.basis());
-            });
-        }
-        if (n.audience() != null && n.audience().audienceProfile() != null) {
-            haystacks.add(n.audience().audienceProfile());
-        }
-        for (String haystack : haystacks) {
-            String lower = haystack.toLowerCase();
-            for (String term : terms) {
-                if (lower.contains(term.toLowerCase())) return true;
-            }
-        }
-        return false;
     }
 
     private static List<WorkstreamTemplate> SHARED_WORKSTREAMS;
@@ -291,17 +214,16 @@ public class CorporateEventCatalog implements EventPlanningCatalog {
         "Sustainability Officer", "ESG reporting commitments missed",
         List.of());
 
+    /**
+     * Services shared across every corporate subtype, kept apart from
+     * {@code SHARED_BASELINE} only because they were once keyword-gated.
+     *
+     * <p>They are no longer gated: like every other catalog service they are
+     * offered to the estimate, which selects from the Understanding. The retired
+     * gate and why it failed are preserved under {@code depricated/}.
+     */
     private static final List<EventCatalogEntry> CONDITIONAL_ENTRIES = List.of(
         ACCOMMODATION, TRANSPORT, SECURITY, PHOTOGRAPHY, SPEAKER_MGMT, SUSTAINABILITY
-    );
-
-    private static final Map<String, ServiceCondition> ENTRY_CONDITIONS = Map.of(
-        "accommodation",           ServiceCondition.MULTI_DAY,
-        "transport-logistics",     ServiceCondition.MENTIONS_TRANSPORT,
-        "security",                ServiceCondition.LARGE_AUDIENCE,
-        "photography-videography", ServiceCondition.MENTIONS_CONTENT_CAPTURE,
-        "speaker-management",      ServiceCondition.MENTIONS_SPEAKERS,
-        "sustainability-reporting", ServiceCondition.MENTIONS_SUSTAINABILITY
     );
 
     static {
