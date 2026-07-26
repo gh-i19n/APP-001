@@ -45,9 +45,6 @@ public interface CorporatePlanGenerationStore {
     /** Saves a workstream after generation or planner edits. */
     Workstream saveWorkstream(Workstream workstream);
 
-    /** Deletes generated workstreams before rebuilding from a new Concept baseline. */
-    void deleteWorkstreamsByPlanId(UUID planId);
-
     /** Lists every service row for catalog matching, including inactive rows. */
     List<ServiceRequirement> findServicesForCatalog(UUID planId);
 
@@ -67,9 +64,6 @@ public interface CorporatePlanGenerationStore {
     /** Saves a batch of service requirements after a workstream archive move. */
     List<ServiceRequirement> saveServices(List<ServiceRequirement> serviceRequirements);
 
-    /** Deletes generated service requirements before rebuilding the generated plan. */
-    void deleteServicesByPlanId(UUID planId);
-
     /** Lists dependency edges in stable graph order. */
     List<DependencyEdge> findDependencyEdges(UUID planId);
 
@@ -81,9 +75,6 @@ public interface CorporatePlanGenerationStore {
 
     /** Deletes one dependency edge. */
     void deleteDependencyEdge(DependencyEdge dependencyEdge);
-
-    /** Deletes generated dependency edges before rebuilding the graph. */
-    void deleteDependencyEdgesByPlanId(UUID planId);
 
     /** Lists risk items in the order shown to planners. */
     List<RiskItem> findRiskItems(UUID planId);
@@ -99,9 +90,6 @@ public interface CorporatePlanGenerationStore {
      * and are referenced by their OpenItemServiceConversion record.
      */
     void deleteRiskItem(RiskItem riskItem);
-
-    /** Deletes generated risk items before rebuilding from catalog templates. */
-    void deleteRiskItemsByPlanId(UUID planId);
 
     /** Deletes generated objectives before replacing them with refreshed objectives. */
     void deleteObjectivesByPlanId(UUID planId);

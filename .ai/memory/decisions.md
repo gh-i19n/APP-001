@@ -11,6 +11,46 @@ Format:
 
 ---
 
+- **Title**: [ADR-018] Budget, workstreams, and services as a control-account model
+- **Date**: 2026-07-25
+- **Status**: Accepted
+- **Supersedes**: ADR-017 in part — see below
+- **Context**: The Budget page and the Master Plan disagreed on screen. Budget
+  grouped by `EventCapability` ("Venue & Production"), Master Plan by catalog
+  workstream name ("Venue & Site Operations"), services by a third free-text
+  category. Nothing joined capability to workstream: `workstreams.capability_type`
+  (V78) was never written by any code path and serialised as null forever. The
+  gate deciding whether a service was generated at all,
+  `capabilityMatchesCategory`, was many-to-many and let a line fund a service
+  whose own lane reported under a different heading.
+- **Decision**: Adopt the control-account model from earned-value practice.
+  A workstream is the control account where budget is baselined; a service is a
+  work package drawing an allocation from a line; the undecomposed remainder of a
+  line is a named planning package. A budget line belongs to **exactly one**
+  workstream — that is what makes an overrun attributable. Cost category becomes a
+  seeded, org-extensible table (`cost_categories`, V115) and is a reporting rollup
+  derived from the workstream, never an independent input. Regeneration merges on
+  natural keys and never rebuilds.
+- **Consequences**: `capabilityMatchesCategory` deleted, replaced by a two-tier
+  gate — placed money matched on `workstream_id`, unplaced money on the lane's
+  heading. Tier 1 keys on the lane rather than the shared heading, because two
+  lanes report under Venue & Production and keying on the heading would generate
+  production services nobody budgeted for. Added a Crew & Staffing lane, closing
+  the one heading (Team & Delivery) that held budget no workstream could spend.
+  Ambiguous backfills are left unplaced for the planner rather than guessed.
+- **Supersession**: ADR-017's rule that "one line may fund services across
+  several workstreams… `BudgetLine.workstreamId` stays unused" is withdrawn. A
+  line funding several lanes is precisely what makes variance unattributable.
+  Everything else in ADR-017 remains in force, and its open item — "no UI yet
+  shows which budget line funds a given service" — is now closed.
+- **Full text**: `docs/engineering/decisions/ADR-018-control-account-budget-model.md`
+- **Verification caveat**: the backend suite runs on H2 with Flyway disabled, so
+  a green `./gradlew check` says nothing about migration SQL. Migrations here were
+  verified against real Postgres; that caught a `min(uuid)` call Postgres has no
+  function for.
+
+---
+
 - **Title**: [ADR-017] The imported shared budget drives Coordination generation
 - **Date**: 2026-07-25
 - **Status**: Accepted — refines ADR-016 (the workstream/responsibility/service
@@ -47,10 +87,15 @@ Format:
     matches it by `capabilityType` (via the exhaustive
     `capabilityMatchesCategory` map) or by label text overlap. Brief/UOB
     evidence alone is no longer sufficient to create a service.
-  - The relationship is budget-line-to-service, not budget-line-to-workstream.
+  - ~~The relationship is budget-line-to-service, not budget-line-to-workstream.
     One line may fund services across several workstreams; each service records
     the first matching line as its `ServiceRequirement.budgetLineId` FK at
-    generation time. `BudgetLine.workstreamId` stays unused.
+    generation time. `BudgetLine.workstreamId` stays unused.~~
+    **SUPERSEDED by ADR-018 (2026-07-25).** A line funding several lanes is what
+    makes variance unattributable. `BudgetLine.workstreamId` is now the
+    control-account link and a line belongs to exactly one workstream. The
+    `capabilityMatchesCategory` map named above is deleted; see ADR-018 for the
+    two-tier gate that replaced it. Do not implement from this paragraph.
   - A workstream survives generation if it owns at least one budget-backed
     service, OR if the catalog defines no external services for it at all and
     it carries internal responsibilities. Process and governance lanes

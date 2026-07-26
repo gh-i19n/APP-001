@@ -82,13 +82,6 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
         return workstreamRepository.save(workstream);
     }
 
-    /** Delegates workstream cleanup to the Spring Data repository. */
-    @Override
-    public void deleteWorkstreamsByPlanId(UUID planId) {
-        workstreamRepository.deleteByPlanId(planId);
-        workstreamRepository.flush();
-    }
-
     /** Delegates full service listing to the Spring Data repository. */
     @Override
     public List<ServiceRequirement> findServicesForCatalog(UUID planId) {
@@ -127,13 +120,6 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
         return serviceRequirementRepository.saveAll(serviceRequirements);
     }
 
-    /** Delegates service cleanup to the Spring Data repository. */
-    @Override
-    public void deleteServicesByPlanId(UUID planId) {
-        serviceRequirementRepository.deleteByPlanId(planId);
-        serviceRequirementRepository.flush();
-    }
-
     /** Delegates dependency listing to the Spring Data repository. */
     @Override
     public List<DependencyEdge> findDependencyEdges(UUID planId) {
@@ -158,13 +144,6 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
         dependencyEdgeRepository.delete(dependencyEdge);
     }
 
-    /** Delegates dependency cleanup to the Spring Data repository. */
-    @Override
-    public void deleteDependencyEdgesByPlanId(UUID planId) {
-        dependencyEdgeRepository.deleteByPlanId(planId);
-        dependencyEdgeRepository.flush();
-    }
-
     /** Delegates risk listing to the Spring Data repository. */
     @Override
     public List<RiskItem> findRiskItems(UUID planId) {
@@ -175,13 +154,6 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
     @Override
     public RiskItem saveRiskItem(RiskItem riskItem) {
         return riskItemRepository.save(riskItem);
-    }
-
-    /** Delegates risk cleanup to the Spring Data repository. */
-    @Override
-    public void deleteRiskItemsByPlanId(UUID planId) {
-        riskItemRepository.deleteByPlanId(planId);
-        riskItemRepository.flush();
     }
 
     /** Deletes a single derived risk, leaving planner-raised risks in place. */
