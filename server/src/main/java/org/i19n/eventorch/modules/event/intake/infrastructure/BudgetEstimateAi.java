@@ -61,6 +61,59 @@ final class BudgetEstimateAi {
         Use the event's own currency when supplied. Amounts are plain numbers.
         """;
 
+    /**
+     * Strict JSON schema for the estimate response.
+     *
+     * The system prompt names the nine headings, but prose does not bind a model:
+     * an unrecognised capabilityType parsed to null and the line arrived with no
+     * chart-of-accounts heading, so no lane and no accountable owner. This makes
+     * the enum a contract the provider enforces before the response is returned,
+     * rather than something we detect afterwards.
+     *
+     * Shared by every provider that supports schema-constrained output, so they
+     * cannot drift on the estimate contract any more than they can on the prompt.
+     *
+     * OpenAI strict mode requires every property listed in `required` and
+     * `additionalProperties: false` at each level, hence the nullable fields being
+     * declared as a type union rather than simply omitted.
+     */
+    static final String ESTIMATE_JSON_SCHEMA = """
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lines", "assumptions", "factorsConsidered", "overallConfidence", "currency"],
+          "properties": {
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "scopeReference", "capabilityType", "estimatedAmount", "rationale", "confidence"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "scopeReference": { "type": ["string", "null"] },
+                  "capabilityType": {
+                    "type": "string",
+                    "enum": [
+                      "EVENT_DEFINITION", "PROGRAMME_AND_EXPERIENCE", "VENUE_AND_PRODUCTION",
+                      "GUEST_MANAGEMENT", "HOSPITALITY_AND_TRAVEL", "MARKETING_AND_COMMS",
+                      "COMMERCIAL_AND_PROCUREMENT", "RISK_AND_COMPLIANCE", "TEAM_AND_DELIVERY"
+                    ]
+                  },
+                  "estimatedAmount": { "type": "number" },
+                  "rationale": { "type": ["string", "null"] },
+                  "confidence": { "type": ["string", "null"] }
+                }
+              }
+            },
+            "assumptions": { "type": "array", "items": { "type": "string" } },
+            "factorsConsidered": { "type": "array", "items": { "type": "string" } },
+            "overallConfidence": { "type": ["string", "null"] },
+            "currency": { "type": ["string", "null"] }
+          }
+        }
+        """;
+
     static BudgetEstimateDraft parse(String content, ObjectMapper objectMapper) throws IOException {
         JsonNode root = objectMapper.readTree(content);
         List<BudgetEstimateDraft.EstimateLine> lines = new ArrayList<>();
