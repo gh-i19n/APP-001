@@ -20,6 +20,52 @@ once the owner decides it's not worth covering.
 
 ## Pending
 
+### Uncatalogued money is counted (ADR-019 slice 2)
+- **Where:** `BudgetEstimateAnalyzer.estimatedTotal`, `ContingencyCalculator.enforceFloor`
+- **Behavior to cover:** a draft with lines totalling X and uncatalogued items
+  totalling Y reports `estimatedTotal` of X+Y (plus contingency); the
+  contingency floor is computed on X+Y, so resolving an item does **not**
+  change the reserve.
+- **Why it matters:** slice 1 introduced the opposite behaviour — uncatalogued
+  money vanished from the total, which is the silent under-costing the design
+  exists to prevent. A regression is invisible: the estimate simply reads low.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Uncatalogued resolution and the acceptance gate
+- **Where:** `BudgetEstimateService.resolveUncatalogued` / `approveEstimate`
+- **Behavior to cover:** MAPPED with a slug outside the subtype's catalog is
+  rejected; ONE_OFF without a workstream or without a capability is rejected;
+  an unknown item id throws; a valid resolution persists and leaves other
+  items untouched. `approveEstimate` throws while any item is UNRESOLVED and
+  succeeds once all are resolved.
+- **Why it matters:** the gate is the only thing stopping an estimate with a
+  known gap reaching the client approval package. The disabled button is an
+  affordance, not the guarantee.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Line edits preserve uncatalogued items
+- **Where:** `concept-budget-estimate.tsx` → `useUpdateBudgetEstimate`
+- **Behavior to cover:** saving a line-amount edit sends the existing
+  `uncatalogued` array unchanged, so items survive the round trip.
+- **Why it matters:** the TS compiler caught this once (the draft literal
+  omitted the field). Dropping it would silently unblock the acceptance gate —
+  the estimate would become acceptable because the gap was forgotten, not
+  because it was closed.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Uncatalogued panel render states — NOT YET VERIFIED IN A BROWSER
+- **Where:** `uncatalogued-scope-panel.tsx`, `budget-estimate-panel.tsx`
+- **Behavior to cover:** unresolved items show both resolution controls;
+  resolved items show the decision instead; Accept is disabled with the count
+  shown while any remain; the panel is absent when `uncatalogued` is empty.
+- **Why it matters:** **this component has never been rendered.** Nothing in
+  the current environment produces uncatalogued items — the Noop provider (the
+  configured default) now emits only catalog services by construction, so it
+  generates none, and a live provider may not either. Build, typecheck, lint,
+  and tests pass, but that only proves it compiles. A fixture that injects an
+  uncatalogued item is needed before this panel can be trusted.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
 ### Catalog vocabulary enforcement (ADR-019 slice 1)
 - **Where:** `BudgetEstimateService.canonicalise`
 - **Behavior to cover:** a line with a valid slug takes the catalog's display

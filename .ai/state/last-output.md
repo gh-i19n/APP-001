@@ -1,3 +1,25 @@
+## 2026-07-26 — Uncatalogued scope: visible, counted, gated (ADR-019 slice 2)
+
+Six tasks, `./gradlew check` green after each backend task and the full
+frontend suite green at the end.
+
+Fixed a defect slice 1 introduced: uncatalogued money was absent from
+`estimatedTotal` and from the contingency base, because `canonicalise` moved
+lines out of `lines[]` while both calculations summed only `lines[]`. Silent
+under-costing — the exact failure mode the design names. Both now include it.
+
+Added the resolution model (stable id + `UncataloguedResolution`), the resolve
+endpoint, the `approveEstimate` gate, and `UncataloguedScopePanel` with the
+Accept button disabled while items are outstanding.
+
+**Caveat to carry forward: the panel has never been rendered.** Nothing
+produces uncatalogued items in the current environment — Noop, the default
+provider, emits only catalog services now. Browser verification per CLAUDE.md
+was not done. It compiles and passes every automated check, which proves less
+than it sounds. First thing to check manually.
+
+Slice 5 still holds the live two-selector conflict.
+
 ## 2026-07-26 — Catalog-driven budget estimate (ADR-019 slice 1)
 
 Implemented slice 1 of `docs/product/catalog-driven-budget-and-services.md`

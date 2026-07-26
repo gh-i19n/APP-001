@@ -1,5 +1,58 @@
 # Current Feature Context
 
+## 2026-07-26 — Uncatalogued scope: visible, counted, gated (ADR-019 slice 2 of 6)
+
+Branch: `fix/non-destructive-plan-regeneration`.
+Plan: `docs/superpowers/plans/2026-07-26-catalog-driven-estimate-slice-2.md`.
+
+**A defect slice 1 introduced, fixed here.** Slice 1's `canonicalise` moved
+unrecognised lines out of `draft.lines()` into `draft.uncatalogued()` — but
+`BudgetEstimateAnalyzer.estimatedTotal` summed only `lines`, and
+`ContingencyCalculator` derived its base only from `lines`. So that money
+disappeared from the estimated total *and* from the reserve. That is precisely
+the silent under-costing §3 of the spec exists to prevent, introduced by the
+change meant to prevent it. Both now count uncatalogued amounts, from the
+moment an item is identified rather than when it is resolved — otherwise
+resolving an item would make contingency jump.
+
+**What shipped.** `UncataloguedItem` gains a stable id (assigned in
+`canonicalise`, the single point every item passes through) and a resolution:
+`UNRESOLVED` → `MAPPED` (onto a catalog service) or `ONE_OFF` (plan-local,
+requiring a workstream and a capability so the money keeps an accountable
+owner). `POST .../budget/estimate/uncatalogued/{itemId}/resolve` records it.
+`approveEstimate` throws while any item is UNRESOLVED. New
+`UncataloguedScopePanel` renders items with amount, justifying section, and
+inline resolution controls; Accept is disabled with the outstanding count
+shown beside it.
+
+Items stay in the uncatalogued list after resolution rather than becoming
+lines — the record of what the catalog was missing and what was decided is
+what will drive slice 4's promotion path. They become real budget lines at
+import (slice 5).
+
+**Scope limit, deliberate:** the map dropdown offers only services already on
+the estimate, because no endpoint exposes the full catalog to the client. That
+covers "this money belongs to a service that's already here"; "the AI missed a
+service entirely" is what slice 3's coverage check surfaces.
+
+**NOT VERIFIED IN A BROWSER — read this before trusting the UI.** CLAUDE.md
+requires browser verification of every frontend change and it was not done.
+Both dev servers were down, but the deeper problem is that **nothing currently
+produces uncatalogued items**: the Noop provider (the configured default) now
+emits only catalog services by construction, so it generates none. The panel
+compiles and passes lint/typecheck/tests, but it has never rendered. It needs a
+fixture that injects an uncatalogued item before it can be trusted. Logged in
+`awaiting-tests.md`.
+
+**Verified:** `./gradlew check` green after each backend task; frontend
+`lint`/`typecheck`/`test`/`build` all green. The TS compiler caught one real
+bug — the draft assembled for a line edit omitted `uncatalogued`, which would
+have dropped the items and silently unblocked the gate.
+
+**Remaining:** slice 3 coverage check, slice 4 promotion to catalog, slice 5
+atomic import + generation-becomes-grouping (**this is the one that removes
+the still-live two-selector conflict**), slice 6 regeneration merge.
+
 ## 2026-07-26 — Catalog-driven budget estimate (ADR-019 slice 1 of 6)
 
 Branch: `fix/non-destructive-plan-regeneration`.
