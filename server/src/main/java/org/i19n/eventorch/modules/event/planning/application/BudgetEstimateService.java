@@ -9,7 +9,9 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEs
 import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.UncataloguedResolution;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
@@ -250,6 +252,82 @@ public class BudgetEstimateService {
         return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
     }
 
+    /**
+     * Records what the planner decided about scope the catalog could not
+     * represent.
+     *
+     * <p>Mapping points it at a service the model missed. A one-off accepts it
+     * for this event only, and demands a lane and a chart-of-accounts heading
+     * with it — a one-off is never less structured than a catalog service, just
+     * less reusable, and money without an accountable owner is the thing the
+     * whole control-account model exists to prevent.
+     *
+     * <p>The item keeps its place in the uncatalogued list rather than becoming
+     * a line here. What the catalog was missing, and what was decided about it,
+     * is exactly the record that tells us which services the catalog should
+     * grow; it becomes a real budget line at import.
+     */
+    @Transactional
+    public BudgetEstimateView resolveUncatalogued(
+            UUID eventId, String itemId, UncataloguedResolution resolution,
+            String mappedSlug, String oneOffWorkstream, EventCapability oneOffCapability) {
+        conceptBaselineService.requireEditableEvent(eventId);
+        CorporateEventPlan plan = requirePlan(eventId);
+        UUID planId = plan.getId();
+        BudgetEstimate estimate = estimatePort.findByPlanId(planId)
+            .orElseThrow(() -> new NoSuchElementException("No budget estimate found for this event."));
+
+        if (resolution == null || resolution == UncataloguedResolution.UNRESOLVED) {
+            throw new IllegalArgumentException("Choose how to resolve this item.");
+        }
+        String subtypeName = plan.getPrimarySubtype() != null
+            ? plan.getPrimarySubtype().name() : null;
+        if (resolution == UncataloguedResolution.MAPPED) {
+            boolean known = catalogOptions(subtypeName).stream()
+                .anyMatch(option -> option.slug().equals(mappedSlug));
+            if (!known) {
+                throw new IllegalArgumentException(
+                    "\"" + mappedSlug + "\" is not a service in this event type's catalog.");
+            }
+        } else if (oneOffWorkstream == null || oneOffWorkstream.isBlank() || oneOffCapability == null) {
+            throw new IllegalArgumentException(
+                "A one-off service needs a workstream and a cost heading, "
+                    + "so its money has an accountable owner.");
+        }
+
+        BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
+        BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
+        boolean found = false;
+        List<BudgetEstimateDraft.UncataloguedItem> updated = new ArrayList<>();
+        for (BudgetEstimateDraft.UncataloguedItem item : draft.uncatalogued()) {
+            if (!java.util.Objects.equals(item.id(), itemId)) {
+                updated.add(item);
+                continue;
+            }
+            found = true;
+            updated.add(new BudgetEstimateDraft.UncataloguedItem(
+                item.id(), item.label(), item.estimatedAmount(), item.rationale(),
+                item.justifyingSection(), resolution,
+                resolution == UncataloguedResolution.MAPPED ? mappedSlug : null,
+                resolution == UncataloguedResolution.ONE_OFF ? oneOffWorkstream : null,
+                resolution == UncataloguedResolution.ONE_OFF ? oneOffCapability : null));
+        }
+        if (!found) {
+            throw new NoSuchElementException("No uncatalogued item with id " + itemId);
+        }
+
+        BudgetEstimateDraft resolved = new BudgetEstimateDraft(
+            draft.lines(), draft.assumptions(), draft.factorsConsidered(),
+            draft.overallConfidence(), draft.currency(), List.copyOf(updated));
+        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetEstimateAnalysis analysis = analyzer.analyze(resolved, givenBudget);
+        estimate.setDraftJson(serialize(new BudgetEstimateDocument(resolved, analysis)));
+        estimate.setStatus(BudgetEstimateStatus.DRAFT);
+        Instant currentUobUpdatedAt = briefUnderstandingService
+            .currentDraftUpdatedAt(planId).orElse(null);
+        return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
+    }
+
     @Transactional
     public BudgetEstimateView approveEstimate(UUID eventId, UUID approvedBy) {
         conceptBaselineService.requireEditableEvent(eventId);
@@ -263,6 +341,19 @@ public class BudgetEstimateService {
         EventBudget givenBudget = budgetService.getBudget(eventId).budget();
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
         BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
+
+        // An unresolved gap means the event is costed for work nothing on the
+        // plan will deliver. The accepted estimate is what reaches the client
+        // approval package, so the gap has to be closed before it can travel.
+        long unresolved = draft.uncatalogued().stream()
+            .filter(item -> !item.isResolved())
+            .count();
+        if (unresolved > 0) {
+            throw new IllegalStateException(unresolved
+                + " item(s) of scope have no catalog service yet. Map each one to a service, "
+                + "or accept it as a one-off, before accepting the estimate.");
+        }
+
         // Belt-and-braces: the floor is already enforced at generate/update time,
         // but re-applying it here guarantees the immutable approved snapshot
         // itself can never carry a missing or under-funded reserve.
