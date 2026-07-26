@@ -158,17 +158,22 @@ Also committed the previously in-flight work after a full frontend gate
   fallback, applied where the draft is consumed so all providers are covered. No
   estimate line can now reach the budget without a heading.
 
-### Phase 5b remainder — STILL NOT DONE
+### Phase 5b remainder — DONE for OpenAI (`2d6951c`)
 
-The three cloud gateways have **no structured-output schema**. OpenAI and DeepSeek
-send `response_format: {"type":"json_object"}` on the first attempt only;
-Anthropic relies on fence-stripping. The model can still return an unrecognised
-capability — it is now *caught* by the classifier backstop rather than carried,
-but not prevented at source.
+`BudgetEstimateAi.ESTIMATE_JSON_SCHEMA` constrains the estimate response, so the
+nine headings are a contract the provider validates rather than something we
+detect afterwards. Only the first attempt is constrained — a continuation is a
+fragment and would fail validation on its own.
 
-Doing it properly means changing `ResponseFormat` to carry a `json_schema` payload
-for OpenAI/DeepSeek and a tool definition for Anthropic. **It cannot be verified
-without live API keys**, and was deliberately not written on faith.
+**Verified against the live API, not by inspection.** A normal request returned
+four lines all within the enum; the model was then explicitly told to emit
+`SUSTAINABILITY_AND_ESG` and the provider overrode it to a valid value.
+
+Still open, and deliberately: **DeepSeek** supports `json_object` but not
+`json_schema`, so sending one would break a working path. **Anthropic**
+constrains output through tool definitions, a different mechanism. Neither can be
+verified without their keys. The `CostCategoryClassifier` backstop covers both,
+so no line lands without a heading either way — caught rather than prevented.
 
 ### Superseded note — was: Phase 5 NOT DONE
 
