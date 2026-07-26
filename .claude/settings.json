@@ -60,7 +60,14 @@
       "Read(//usr/share/fonts/truetype/ibm-plex/**)",
       "Bash(grep -E \"^IBMPlexSerif-\\(Regular|SemiBold\\)\\\\.ttf$|^IBMPlexSans-\\(Regular|Medium|SemiBold\\)\\\\.ttf$|^IBMPlexMono-\\(Regular|Medium\\)\\\\.ttf$\")",
       "Bash(python3)",
-      "Bash(./gradlew compileTestJava --console=plain)"
+      "Bash(./gradlew compileTestJava --console=plain)",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__navigate_page",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__take_screenshot",
+      "Bash(./gradlew check *)",
+      "Bash(./gradlew compileJava --console=plain)",
+      "Bash(git commit *)",
+      "Bash(grep -oP '^\\\\s+\\\\K[A-Z_]+\\(?=,?$\\)' src/main/java/org/i19n/eventorch/modules/event/planning/domain/enums/EventCapability.java)",
+      "Bash(grep -oP '^\\\\s+\\\\K[A-Z_]+\\(?=,|$\\)' src/main/java/org/i19n/eventorch/modules/event/planning/domain/enums/ServiceCategory.java)"
     ],
     "additionalDirectories": [
       "/tmp"
