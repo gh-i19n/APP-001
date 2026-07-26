@@ -117,6 +117,9 @@ export function BudgetLineRow({
     (rollup.committed !== 0 || rollup.invoiced !== 0 || rollup.paid !== 0);
   const overCommitted = rollup !== null && rollup.variance > 0;
   const linkedServices = line.linkedServices ?? [];
+  // Null from the add/update endpoints, which do not compute it — distinct from
+  // zero, which means the line is fully decomposed with nothing left over.
+  const planningPackage = line.planningPackage ?? null;
   const isLinked = linkedServices.length > 0;
 
   if (editing) {
@@ -223,7 +226,19 @@ export function BudgetLineRow({
             Funds {linkedServices.map((service) => service.name).join(", ")}
           </span>
         ) : (
-          <span>Not linked to a service</span>
+          <span>Not yet decomposed into services</span>
+        )}
+        {planningPackage === null ? null : (
+          <span
+            className={cn(
+              "block",
+              line.overAllocated ? "text-danger" : "text-ink-5",
+            )}
+          >
+            {line.overAllocated
+              ? `Over-allocated by ${formatCurrency(Math.abs(planningPackage), currency)}`
+              : `${formatCurrency(planningPackage, currency)} not yet decomposed`}
+          </span>
         )}
       </div>
       {hasActivity ? (

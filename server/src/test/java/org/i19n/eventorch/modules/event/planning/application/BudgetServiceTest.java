@@ -45,12 +45,18 @@ class BudgetServiceTest {
     private TenantContext tenantContext;
     @Mock
     private org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort workstreamLookupPort;
+    // Real, not mocked: the planning-package arithmetic is a pure function, and
+    // stubbing it would hide whether the budget actually reports it.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator
+        controlAccountCalculator =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator();
 
     private BudgetService newService() {
         return new BudgetService(
             budgetPort,
             serviceRequirementPort,
             workstreamLookupPort,
+            controlAccountCalculator,
             eventPort,
             collaborationService,
             approvalRepository,

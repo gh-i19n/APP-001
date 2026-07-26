@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectTyp
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
@@ -38,6 +39,7 @@ public class BudgetService {
     private final BudgetPort budgetPort;
     private final ServiceRequirementPort serviceRequirementPort;
     private final WorkstreamLookupPort workstreamLookupPort;
+    private final ControlAccountCalculator controlAccountCalculator;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
     // Repository (not ApprovalService) on purpose: ApprovalService depends on
@@ -58,7 +60,8 @@ public class BudgetService {
     public record BudgetWithLines(
         EventBudget budget,
         List<BudgetLine> lines,
-        Map<UUID, List<ServiceRequirement>> servicesByLineId
+        Map<UUID, List<ServiceRequirement>> servicesByLineId,
+        Map<UUID, ControlAccountCalculator.LineDecomposition> decompositionsByLineId
     ) {
         /**
          * Callers that only reshape the budget itself (seeding lines from an
@@ -66,7 +69,7 @@ public class BudgetService {
          * `getBudget` resolve the links, rather than each re-running the query.
          */
         public BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {
-            this(budget, lines, Map.of());
+            this(budget, lines, Map.of(), Map.of());
         }
     }
 
@@ -111,7 +114,8 @@ public class BudgetService {
         List<BudgetLine> lines = budget.getId() == null
             ? List.of()
             : budgetPort.findBudgetLines(budget.getId());
-        return new BudgetWithLines(budget, lines, servicesByLineId(lines));
+        Map<UUID, List<ServiceRequirement>> services = servicesByLineId(lines);
+        return new BudgetWithLines(budget, lines, services, decompositionsByLineId(lines, services));
     }
 
     /**
@@ -126,6 +130,22 @@ public class BudgetService {
         if (lineIds.isEmpty()) return Map.of();
         return serviceRequirementPort.findByBudgetLineIdIn(lineIds).stream()
             .collect(Collectors.groupingBy(ServiceRequirement::getBudgetLineId));
+    }
+
+    /**
+     * Works out what each line has left undecomposed, delegating to the canonical
+     * calculator rather than summing here — a second copy of that arithmetic would
+     * be free to drift from the one the rest of the app reports.
+     */
+    private Map<UUID, ControlAccountCalculator.LineDecomposition> decompositionsByLineId(
+            List<BudgetLine> lines,
+            Map<UUID, List<ServiceRequirement>> services) {
+        Map<UUID, ControlAccountCalculator.LineDecomposition> byLine = new java.util.LinkedHashMap<>();
+        for (BudgetLine line : lines) {
+            byLine.put(line.getId(), controlAccountCalculator.decompose(
+                line, services.getOrDefault(line.getId(), List.of())));
+        }
+        return Map.copyOf(byLine);
     }
 
     @Transactional

@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.application.BudgetService;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 
 import java.math.BigDecimal;
@@ -46,8 +47,10 @@ public record BudgetResponse(
                 ? null
                 : budget.getTotalAmount().subtract(allocatedTotal),
             result.lines().stream()
-                .map(line -> fromLine(line, result.servicesByLineId()
-                    .getOrDefault(line.getId(), List.of())))
+                .map(line -> fromLine(
+                    line,
+                    result.servicesByLineId().getOrDefault(line.getId(), List.of()),
+                    result.decompositionsByLineId().get(line.getId())))
                 .toList(),
             budget.getCreatedAt(), budget.getUpdatedAt()
         );
@@ -62,7 +65,7 @@ public record BudgetResponse(
      * `linkedServices` is empty here by construction, not by fact.
      */
     public static BudgetLineDto fromLine(BudgetLine line) {
-        return fromLine(line, List.of());
+        return fromLine(line, List.of(), null);
     }
 
     /**
@@ -70,7 +73,10 @@ public record BudgetResponse(
      * tell allocated-and-committed money from money that is not yet doing
      * anything. The caller supplies the services — this mapper never queries.
      */
-    public static BudgetLineDto fromLine(BudgetLine line, List<ServiceRequirement> fundedServices) {
+    public static BudgetLineDto fromLine(
+            BudgetLine line,
+            List<ServiceRequirement> fundedServices,
+            ControlAccountCalculator.LineDecomposition decomposition) {
         return new BudgetLineDto(
             line.getId(), line.getLabel(), line.getCategory(),
             line.getCapabilityType(), line.getWorkstreamId(),
@@ -79,6 +85,9 @@ public record BudgetResponse(
                 .map(service -> new LinkedServiceDto(
                     service.getId(), service.getServiceName(), service.getServiceCode()))
                 .toList(),
+            decomposition == null ? null : decomposition.committedToWorkPackages(),
+            decomposition == null ? null : decomposition.planningPackage(),
+            decomposition != null && decomposition.overAllocated(),
             line.getCreatedAt(), line.getUpdatedAt()
         );
     }
@@ -93,6 +102,16 @@ public record BudgetResponse(
         int sortOrder,
         String notes,
         List<LinkedServiceDto> linkedServices,
+        /**
+         * How much of this line its services are costed at, and what is left
+         * undecomposed. The remainder is a planning package -- money committed to
+         * the lane but not yet broken down, which is a normal mid-planning state
+         * rather than an error. Negative when services have been costed past the
+         * line, which is reported rather than clamped so the overrun is visible.
+         */
+        BigDecimal workPackageTotal,
+        BigDecimal planningPackage,
+        boolean overAllocated,
         Instant createdAt,
         Instant updatedAt
     ) {}

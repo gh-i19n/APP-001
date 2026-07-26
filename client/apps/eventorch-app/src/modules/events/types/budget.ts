@@ -25,6 +25,18 @@ export interface BudgetLineDto {
    * to render link state.
    */
   readonly linkedServices: readonly LinkedServiceDto[];
+  /**
+   * How much of this line its services are costed at, and what is left
+   * undecomposed. The remainder is a planning package — money committed to the
+   * lane but not yet broken down, which is a normal mid-planning state rather
+   * than an error. Negative when services have been costed past the line.
+   *
+   * Null from the add/update endpoints, which do not compute it; read the full
+   * budget to render it.
+   */
+  readonly workPackageTotal: number | null;
+  readonly planningPackage: number | null;
+  readonly overAllocated: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
