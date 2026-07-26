@@ -84,14 +84,27 @@ values backfill 1:1 with nothing to guess.
 - The backfill refuses to guess: a line whose capability maps to two lanes in the
   same event is left unplaced for the planner.
 
-**Deliberately NOT done — needs a product decision.** `capabilityMatchesCategory`
-(`CorporatePlanGenerationService`, the ambiguous M:N switch) is still the gate
-deciding whether a service is generated. Replacing it with a lane-level lookup
-changes *which services get generated*: a lane's funding line would fund every
-service in that lane, and because two lanes share the Venue & Production
-heading, one "Venue Rental" line would generate services across both. That is
-broader than today and risks generating services the planner never budgeted for
-— exactly what ADR-017 prevents. Decide the scope semantics before changing it.
+### Phase 2d — DONE (commit `b8df82c`)
+
+`capabilityMatchesCategory` is deleted. The funding gate is now two tiers:
+
+1. **Placed money** — matched on `budget_lines.workstream_id`. Precise, cannot
+   leak across lanes, and when it matches nothing else is consulted.
+2. **Unplaced money** — matched on the heading the service's *lane* reports
+   under, plus the existing text fallback. Needed because most lines stay
+   unplaced until a planner decomposes an imported estimate; without it the gate
+   would starve.
+
+Keying tier 1 on the **lane** rather than the shared heading is the load-bearing
+choice. Two lanes report under Venue & Production, so keying on the heading
+would let one venue line generate production services nobody budgeted for —
+exactly what ADR-017 prevents. Tier 2 is exact equality on one vocabulary and is
+slightly *narrower* than the old switch, never broader.
+
+One existing test asserted the old ambiguity — an estimate line tagged Programme
+& Experience enriching Event Technology Platform, a service whose lane reports
+under Venue & Production. That test encoded the defect; it now asserts the
+coherent pairing.
 
 ### Verification gap worth knowing
 
@@ -108,10 +121,9 @@ for.
 ### Remaining phases (not started)
 
 Phase 0 (ADR-018 + quarantine the four now-unreachable `delete*ByPlanId` store
-methods), Phase 2d (the gate decision above), Phase 3
-(`ControlAccountCalculator`, planning packages), Phase 5 (estimate schema +
-contingency double-count fix), Phase 6 (frontend), Phase 7 (money-correctness
-cleanup).
+methods), Phase 3 (`ControlAccountCalculator`, planning packages), Phase 5
+(estimate schema + contingency double-count fix), Phase 6 (frontend), Phase 7
+(money-correctness cleanup).
 
 ---
 
