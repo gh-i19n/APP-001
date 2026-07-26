@@ -413,22 +413,73 @@ public class BudgetEstimateService {
      * resolution did exactly that, and it cost the money twice over: the line
      * merged into a service it is not, and the import then skipped it as an
      * already-imported duplicate of that service's own line.
+     *
+     * <p>A legacy MAPPED item is therefore read for its <em>signal</em> rather
+     * than its mechanism. Which service the planner pointed it at still says
+     * where they thought the work belonged, and that service's lane has exactly
+     * one chart-of-accounts heading — so the heading is derived, not guessed.
+     * The item imports under its own label as its own line carrying no catalog
+     * slug, so it can neither merge nor collide. That repairs the money without
+     * asking anyone to reopen a concept the client has already approved.
      */
     @Transactional(readOnly = true)
-    public List<BudgetEstimateDraft.EstimateLine> importableUncatalogued(BudgetEstimateDraft draft) {
+    public List<BudgetEstimateDraft.EstimateLine> importableUncatalogued(
+            UUID eventId, BudgetEstimateDraft draft) {
         if (draft == null || draft.uncatalogued().isEmpty()) {
             return List.of();
         }
+        CorporateEventPlan plan = requirePlan(eventId);
+        String subtypeName = plan.getPrimarySubtype() != null
+            ? plan.getPrimarySubtype().name() : null;
         return draft.uncatalogued().stream()
             .filter(BudgetEstimateDraft.UncataloguedItem::isResolved)
             .map(item -> new BudgetEstimateDraft.EstimateLine(
                 item.label(), null,
-                item.oneOffCapability() != null
-                    ? item.oneOffCapability()
-                    : costCategoryClassifier.classify(item.label()),
+                capabilityForImport(item, subtypeName),
                 item.estimatedAmount(), item.rationale(), null,
                 null, item.justifyingSection()))
             .toList();
+    }
+
+    /**
+     * The chart-of-accounts heading a resolved item's budget line reports under.
+     *
+     * <p>Ordered by how directly the planner said it: the heading they assigned,
+     * then the heading of the lane owning the service they mapped it to, and
+     * only then the classifier reading the label. The classifier is the last
+     * resort because it infers from wording, which is the habit this refactor
+     * exists to stop relying on.
+     */
+    private EventCapability capabilityForImport(
+            BudgetEstimateDraft.UncataloguedItem item, String subtypeName) {
+        if (item.oneOffCapability() != null) {
+            return item.oneOffCapability();
+        }
+        if (item.mappedSlug() != null) {
+            EventCapability inherited = headingForService(item.mappedSlug(), subtypeName);
+            if (inherited != null) {
+                return inherited;
+            }
+        }
+        return costCategoryClassifier.classify(item.label());
+    }
+
+    /** The heading of the lane that owns a catalog service, or null when unknown. */
+    private EventCapability headingForService(String serviceSlug, String subtypeName) {
+        return catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName)
+            .stream()
+            .filter(lane -> lane.services().stream()
+                .anyMatch(service -> serviceSlug.equals(service.slug())))
+            .map(lane -> {
+                try {
+                    return EventCapability.valueOf(lane.costCategoryCode());
+                } catch (IllegalArgumentException notALegacyCapability) {
+                    return null;
+                }
+            })
+            .filter(java.util.Objects::nonNull)
+            .findFirst()
+            .orElse(null);
     }
 
     @Transactional

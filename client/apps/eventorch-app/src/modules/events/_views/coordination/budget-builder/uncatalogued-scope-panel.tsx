@@ -71,8 +71,6 @@ export function UncataloguedScopePanel({
 }: UncataloguedScopePanelProps) {
   if (items.length === 0) return null;
 
-  // An item saved under the retired MAPPED resolution needs deciding again, so
-  // it counts as outstanding here exactly as the backend counts it.
   const unresolved = items.filter((item) => !isResolvedItem(item));
 
   return (
@@ -90,9 +88,9 @@ export function UncataloguedScopePanel({
           </p>
           {reopensEstimate && unresolved.length > 0 && !readOnly ? (
             <p className="mt-1 text-xs font-medium text-warning">
-              This estimate is accepted but still holds spend the budget cannot
-              carry. Deciding these items sends it back to draft for
-              re-acceptance.
+              Deciding an item on an accepted estimate sends it back to draft for
+              re-acceptance, and is blocked entirely once the client has locked
+              the concept — reopen it for amendment first.
             </p>
           ) : null}
         </div>
@@ -141,20 +139,30 @@ export function UncataloguedScopePanel({
 }
 
 /**
- * Whether this item has become a service the budget can carry.
+ * Whether this item has a decision the budget can act on.
  *
- * Mirrors the backend's rule exactly: the retired MAPPED value does not count,
- * so a draft saved before that resolution was withdrawn shows as outstanding
- * and gets decided again rather than quietly reinterpreted.
+ * Mirrors the backend's rule exactly, including that the retired MAPPED value
+ * still counts. Its mechanism was withdrawn, not the planner's decision.
  */
 function isResolvedItem(item: UncataloguedItem): boolean {
-  return item.resolution === "ONE_OFF";
+  return item.resolution !== "UNRESOLVED";
 }
 
 /** What was decided, once an item is no longer outstanding. */
 function ResolvedNote({ item }: { readonly item: UncataloguedItem }) {
   if (!isResolvedItem(item)) {
     return <p className="mt-2 text-xs text-warning">Awaiting a decision.</p>;
+  }
+  // A pre-2026-07-26 item names a service rather than a lane. It no longer
+  // funds from that service — it imports as its own line, in that service's
+  // lane — so say what will happen rather than repeating the retired wording.
+  if (item.resolution === "MAPPED") {
+    return (
+      <p className="mt-2 text-xs text-ink-4">
+        Its own budget line, in the same workstream as{" "}
+        <span className="font-medium text-ink">{item.mappedSlug}</span>
+      </p>
+    );
   }
   return (
     <p className="mt-2 text-xs text-ink-4">

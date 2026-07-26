@@ -91,16 +91,22 @@ public record BudgetEstimateDraft(
         }
 
         /**
-         * Whether this item has become a service the budget can carry.
+         * Whether this item has a decision the budget can act on.
          *
-         * <p>Deliberately excludes the retired MAPPED value: an item still
-         * carrying it was pointed at another service rather than made one, so it
-         * needs deciding again. Treating it as resolved would let a pre-2026-07-26
-         * draft through the acceptance gate with money that never reaches the
-         * budget.
+         * <p>Includes the retired MAPPED value. The mechanism it chose was wrong
+         * and is no longer offered, but the choice still carries the planner's
+         * signal about where the work belongs, and the import now reads it that
+         * way — as its own service in the mapped service's lane, never merged
+         * into it. Nothing is outstanding, so nothing needs deciding again.
+         *
+         * <p>Treating MAPPED as unresolved instead would retroactively invalidate
+         * concepts a client has already approved and locked: the item would
+         * resurface as outstanding on a surface no one can edit without a full
+         * amendment cycle, to repair a classification that changes no
+         * client-facing figure.
          */
         public boolean isResolved() {
-            return resolution == UncataloguedResolution.ONE_OFF;
+            return resolution != UncataloguedResolution.UNRESOLVED;
         }
     }
 
