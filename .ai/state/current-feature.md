@@ -118,12 +118,49 @@ breaks silently under psql autocommit). That run caught a real defect the suite
 could not: the V116 backfill used `min(uuid)`, which Postgres has no function
 for.
 
+### Phases 0, 3, 5 (partial) — DONE
+
+- **Phase 3** (`23cbc9a`, `18697d1`): `V117` adds `service_requirements.allocated_amount`;
+  `ControlAccountCalculator` owns planning-package arithmetic as the single
+  canonical implementation; linking a service to a line in another lane is
+  rejected, naming both lanes.
+- **Phase 0** (`a8d90f4`): ADR-018 written up in `docs/engineering/decisions/`,
+  ADR-017's withdrawn rule struck through inline so the two are not competing
+  live guidance, and the four unreachable `delete*ByPlanId` store methods
+  quarantined under `depricated/`.
+- **Phase 5, contingency half** (`d05951b`): `V118` adds
+  `event_budgets.contingency_from_estimate`. Re-importing an estimate used to add
+  its reserve on top of its own earlier contribution, so a thrice-regenerated
+  estimate tripled it. The test asserting `5900 + 1000 = 6900` was encoding the
+  defect and now asserts replacement.
+
+Also committed the previously in-flight work after a full frontend gate
+(`lint`/`typecheck`/`test`/`build`): `a131266` + `6876b75` (linkedServices),
+`db1f1d2` (Services layout), `c3edc78` (tooling).
+
+### Phase 5 — NOT DONE
+
+The AI estimate still has **no output schema**. `BudgetEstimateAi.SYSTEM_PROMPT`
+names the nine capabilities in prose; only OpenAI/DeepSeek pass
+`response_format: json_object`, and only on the first attempt. Anthropic relies on
+fence-stripping. An unrecognised capability still parses to null and lands
+uncategorised. Two pieces remain:
+
+1. Bind all three cloud gateways to a strict structured-output schema so the cost
+   category can only be a seeded code.
+2. Promote the keyword classifier buried in
+   `NoopCorporateEventGateway.capabilityFor` into a canonical
+   `CostCategoryClassifier` subsystem component, used as the backstop whenever the
+   AI omits a category, and consumed by the deterministic gateway instead of it
+   owning a rival copy.
+
 ### Remaining phases (not started)
 
-Phase 0 (ADR-018 + quarantine the four now-unreachable `delete*ByPlanId` store
-methods), Phase 3 (`ControlAccountCalculator`, planning packages), Phase 5
-(estimate schema + contingency double-count fix), Phase 6 (frontend), Phase 7
-(money-correctness cleanup).
+Phase 5's AI half (above), Phase 6 (frontend — the control-account Budget page,
+the planning-package readout replacing "Not linked to a service", and lane money
+on the Master Plan), Phase 7 (money-correctness cleanup: `synchronizeInvoiceStatus`
+not wired into `updateStatus`, `PENDING_APPROVAL` counting as real money,
+`upsertBudget` wiping notes unconditionally).
 
 ---
 
