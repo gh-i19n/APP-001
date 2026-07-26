@@ -315,3 +315,61 @@ once the owner decides it's not worth covering.
   into the projection fields.
 - **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration` (brief
   date extraction fix).
+
+### Generation groups the estimate's services instead of re-selecting them
+- **Where:** `CorporatePlanGenerationService.budgetScopedWorkstreams(...)`,
+  `budgetLinesForService(...)`, `budgetNamesCatalogServices(...)`.
+- **Behavior to cover:**
+  - **Catalog-native budget:** given budget lines whose `sourceEstimateRef` is
+    a catalog slug, a service is generated when and only when a line names it.
+    A catalog service with no line must NOT appear, even when an unplaced line
+    shares its lane's chart-of-accounts heading — this is the "Catering funds
+    Hotel Accommodation" defect, and identity mode must make it unreachable.
+  - **Pre-catalog budget:** given lines whose refs match no catalog slug, the
+    legacy heading/label inference tiers still run, so plans generated before
+    ADR-019 keep generating the services they always did.
+  - **Mode boundary:** one catalog-native line among otherwise free-text lines
+    flips the whole plan to identity mode. This is deliberate but it is the
+    riskiest edge — a half-migrated budget silently loses its free-text
+    services. Worth a test that pins the chosen behavior either way.
+- **Why it matters:** This is the load-bearing half of ADR-019 slice 5. It is
+  the only thing standing between the estimate's decision and the Master Plan,
+  and its failure mode is silent: services quietly missing from a plan, or
+  quietly restored across lanes.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
+  (ADR-019 slice 5).
+
+### The four internal lanes persist unconditionally
+- **Where:** `CorporatePlanGenerationService.budgetScopedWorkstreams(...)`.
+- **Behavior to cover:** With an empty budget and with a fully funded budget,
+  `commercial-supplier-management`, `stakeholder-governance`,
+  `crew-and-staffing`, and `closeout-and-reconciliation` are always generated,
+  with their responsibilities attached. A catalog assertion belongs with it:
+  these four are exactly the service-less lanes, for every corporate subtype —
+  verified by hand on 2026-07-26 across all 19 subtypes, but nothing enforces
+  it, so adding an external service to one of those four would silently make
+  it droppable.
+- **Why it matters:** The service floor was deliberately moved off services and
+  onto internal lanes. If a lane stops persisting, the plan loses procurement,
+  governance, crew, or closeout accountability with no error.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
+  (ADR-019 slice 5).
+
+### Resolved uncatalogued scope reaches the operational budget
+- **Where:** `BudgetEstimateService.importableUncatalogued(...)` and
+  `BudgetEstimateBridgeService.importableLines(...)` / `seedLinesFromApprovedEstimate(...)`.
+- **Behavior to cover:** A MAPPED item imports as a budget line carrying the
+  catalog service's display name and slug as `sourceEstimateRef` (so generation
+  then groups it onto that service by identity). A ONE_OFF item imports under
+  the planner's own label with the capability they assigned and no catalog
+  slug. A MAPPED item whose slug the catalog no longer offers still imports,
+  under its own label, rather than being dropped. Re-running the import is
+  idempotent for both. `previewPendingImports` counts them, so the Import
+  action cannot claim there is nothing to do.
+- **Why it matters:** Before this, a resolved item stayed in `uncatalogued[]`
+  and never became a budget line — the estimate total counted the money and the
+  budget silently omitted it. That is under-costing an event, the exact failure
+  the holding line exists to prevent, and identity-mode generation would have
+  dropped the service too.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
+  (ADR-019 slice 5).

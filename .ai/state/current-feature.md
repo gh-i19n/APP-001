@@ -5232,3 +5232,73 @@ Fixed the existing-organization-member add-to-event flow on the People page. The
 - Coordination is defined as approved Concept/UOB -> traceable proposal -> planner-reviewed workstreams/services -> owned, timed, dependency-aware, costed plan -> Coordination Readiness -> Control projection.
 - Budget remains the shared financial spine; Coordination develops allocations and commitments against the same records rather than creating a second budget.
 - The plan includes provenance, idempotent generation, team assignment/realtime expectations, readiness criteria, MVP boundary, domain invariants, and vertical delivery slices.
+
+## 2026-07-26 — ADR-019 slice 5: generation groups, selection retired
+
+### Summary
+
+Plan generation stopped selecting services. It now groups what the budget
+estimate already decided, and the retired selection mechanism is quarantined.
+This closes the duplication left open at the end of the partial slice 5 landed
+earlier the same day (commit `ac1b460`), which fixed the defect but not the
+two-selector architecture.
+
+### Changes
+
+- `CorporatePlanGenerationService.budgetScopedCatalog(...)` reads
+  `catalog.workstreams(...)` — the whole vocabulary — and no longer
+  `resolvedWorkstreams(...)`. It also no longer takes `normalization`: the
+  Understanding is consumed at estimate time, not here.
+- `budgetLinesForService(...)` takes a `catalogNativeBudget` mode. On a
+  catalog-native budget it answers by slug identity only; the heading/label
+  inference tiers are unreachable. Pre-ADR-019 budgets still use them.
+- `budgetNamesCatalogServices(...)` detects the mode: does any budget line's
+  `sourceEstimateRef` match a catalog slug for this subtype. A detected mode
+  rather than a hard cutover, so plans generated to date keep working.
+- The four service-less lanes persist unconditionally.
+- `BudgetEstimateService.importableUncatalogued(...)` + the bridge's
+  `importableLines(...)`: resolved uncatalogued items now become budget lines.
+- Quarantined: `ServiceCondition` (moved to `depricated/` under its original
+  path), `resolvedWorkstreams(...)` off `EventPlanningCatalog`,
+  `ServiceDefinition.condition`/`isConditional()`, `ENTRY_CONDITIONS`,
+  `matches(...)`, and the six `mentions*`/`isMultiDay`/`largeAudience`
+  predicates. Removed code is reproduced in
+  `depricated/.../corporate/RETIRED-condition-based-selection.md`.
+
+### Verification
+
+- `./gradlew check` — BUILD SUCCESSFUL.
+- Catalog shape probed directly against the compiled classes, all 19 corporate
+  subtypes: 42 distinct external services, 23 distinct lanes, and the
+  service-less lanes are **exactly** `commercial-supplier-management`,
+  `stakeholder-governance`, `crew-and-staffing`, `closeout-and-reconciliation`
+  for every subtype — so "the four internal lanes persist unconditionally" is a
+  real invariant, not a one-subtype coincidence. Per subtype the estimate now
+  chooses from 15-19 services with no floor.
+- **Not verified live.** Unlike slices 1 and 3, the identity path was not
+  exercised against real data: the only event in the local database has no
+  budget estimate and no budget lines, so there is nothing for grouping to
+  group. Reproducing one needs a fresh AI estimate plus concept approval and
+  import. Live verification caught two real bugs in earlier slices, so treat
+  this slice as build-verified but not behaviour-verified until an event with a
+  catalog-native budget exists.
+
+### Deliberate scope decision
+
+Spec section 4 described import as creating line and service together. The
+`ServiceRequirement` row is still created by generation, not by the import:
+services materialise in Coordination (ADR-007), and creating them during a
+Concept-stage import would move that stage boundary. Atomicity is achieved by
+identity instead — line, service, and estimate share one catalog slug, so the
+link is exact and a cross-lane funding link is structurally impossible. That
+was the property section 4 was after. Recorded in the spec.
+
+### Remaining
+
+- Slice 6: regeneration non-destructive merge.
+- The uncatalogued panel has still never rendered — needs a fixture injecting
+  an uncatalogued item.
+- Tests logged in `.ai/state/awaiting-tests.md` await the owner's selection.
+  The riskiest one is the mode boundary: a single catalog-native line flips a
+  whole plan to identity mode, which would silently drop the free-text services
+  of a half-migrated budget.

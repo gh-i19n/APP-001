@@ -313,18 +313,36 @@ Each slice is independently shippable and reviewable.
    Until then the catalog is curated by hand, and the accumulated
    `uncatalogued` items are the evidence of what to add — demand-driven
    curation without the governance surface.
-5. **Atomic import** — line and service created together and linked, replacing
-   the current independent creation plus link step. Workstream generation stops
-   selecting services and becomes pure grouping over what the estimate created;
-   the four internal lanes persist unconditionally.
+5. **Atomic import** — **DONE (2026-07-26)**, with one deliberate reading of
+   "atomic". Generation no longer selects: `budgetScopedCatalog` reads the whole
+   catalog and keeps only the services a budget line names, so the estimate's
+   decision is the only decision. The four internal lanes persist
+   unconditionally — verified as exactly the service-less lanes across all 19
+   corporate subtypes. Resolved uncatalogued scope now imports as real budget
+   lines, closing a leak where the estimate counted money the budget omitted.
+
+   What was *not* done is co-creating the `ServiceRequirement` row inside the
+   import. Services materialise in Coordination (ADR-007); creating them during
+   a Concept-stage import would move that boundary. Atomicity is instead
+   achieved by identity — line, service, and estimate share one catalog slug, so
+   the link is exact rather than inferred, and a cross-lane funding link is
+   structurally impossible. That was the property §4 was after; co-creation was
+   one way to get it, not the only one.
 6. **Regeneration merge** brought in line with the non-destructive discipline.
 
 Slices 1 and 2 together already remove the reported defects; 3–6 complete the
 model.
 
-**Retirement note:** `ServiceCondition`, `ENTRY_CONDITIONS`,
-`resolvedWorkstreams(...)`, and the `mentionsAny`/`isMultiDay`/`largeAudience`
-predicates become dead once slice 1 lands and slice 5 removes the second
-selection pass. They should be quarantined under `depricated/` per CLAUDE.md
-rather than left as an unused parallel selection mechanism that could quietly
-be reinstated.
+**Retirement note — done 2026-07-26.** `ServiceCondition`, `ENTRY_CONDITIONS`,
+`resolvedWorkstreams(...)`, `ServiceDefinition.condition`, and the
+`mentionsAny`/`isMultiDay`/`largeAudience` predicates went dead once slice 5
+removed the second selection pass. They are quarantined under
+`depricated/server/.../catalog/` per CLAUDE.md — the enum with its original
+path, the removed methods reproduced in `RETIRED-condition-based-selection.md`
+with the reasoning — rather than left as an unused parallel selection mechanism
+that could quietly be reinstated. `EventPlanningCatalog` now exposes exactly one
+view of the catalog, so there is no filtered variant for a caller to reach for.
+
+The six services those conditions gated remain in the active catalog under the
+name `CONDITIONAL_ENTRIES`, now ungated; the constant keeps its name only
+because it still identifies the entries shared across all corporate subtypes.
