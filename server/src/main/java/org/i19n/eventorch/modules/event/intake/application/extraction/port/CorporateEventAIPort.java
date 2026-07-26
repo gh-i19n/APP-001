@@ -98,6 +98,29 @@ public interface CorporateEventAIPort {
         List<String> scopeExclusions,
         List<String> scopeDeliverables,
         String programmeFormat,
-        List<String> sessions
+        List<String> sessions,
+        /**
+         * The complete Understanding of the Brief.
+         *
+         * Selection reads {@code scope} as the foundation and every other
+         * section as corroborating detail, so the whole document travels rather
+         * than a flattened projection of it. The retired condition system's
+         * core defect was reading three fields — clarification questions,
+         * assumptions, audience profile — and missing the structured
+         * accommodation, transport, and catering sections that held the actual
+         * answer (ADR-019).
+         */
+        CorporateEventNormalization understanding,
+        /** The closed vocabulary this event may select from. */
+        List<CatalogServiceOption> catalogServices
+    ) {}
+
+    /** One external service the estimate may select, as offered to the model. */
+    record CatalogServiceOption(
+        String slug,
+        String displayName,
+        String workstream,
+        String category,
+        String riskIfMissing
     ) {}
 }

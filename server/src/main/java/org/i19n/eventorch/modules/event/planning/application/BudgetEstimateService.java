@@ -342,7 +342,8 @@ public class BudgetEstimateService {
             venueName, venueCity, venueCountry, attendance,
             duration, multiDay,
             inclusions, exclusions, deliverables,
-            programmeFormat, sessions
+            programmeFormat, sessions,
+            norm, List.of()
         );
     }
 
