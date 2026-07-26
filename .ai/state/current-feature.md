@@ -1,5 +1,63 @@
 # Current Feature Context
 
+## 2026-07-26 — Catalog-driven budget estimate (ADR-019 slice 1 of 6)
+
+Branch: `fix/non-destructive-plan-regeneration`.
+Spec: `docs/product/catalog-driven-budget-and-services.md`.
+Plan: `docs/superpowers/plans/2026-07-26-catalog-driven-estimate-slice-1.md`.
+
+**What shipped.** The budget estimate now *selects and prices catalog
+services* instead of inventing free-text cost lines. The AI receives the
+complete Understanding of the Brief plus the catalog of external services for
+the event's subtype, and returns catalog slugs with amounts and a rationale
+citing the UOB section that justified each. Java overwrites the label from the
+catalog and validates the slug, so the vocabulary is enforced in code rather
+than trusted to the model.
+
+**No mandatory baseline.** `catalogOptions(...)` deliberately calls
+`catalog.workstreams(subtype)` rather than `resolvedWorkstreams(...)` — the
+`ServiceCondition` gates are out of the selection path. They keyword-matched
+`clarificationQuestions`, `assumptions`, and `audienceProfile` and never read
+`scope` or the structured `accommodation`/`transportAndLogistics` sections
+that hold the real answer; and a gate could only add a service, never withhold
+one, so unconditional `venue` gave a fully virtual event a venue line.
+
+**Selection is bounded, not deterministic** — closed vocabulary, but subset
+choice may vary run to run. Acceptable because the estimate is persisted and
+regeneration is a deliberate act.
+
+**Ordering that matters:** `withEveryLineClassified` → `canonicalise` →
+`enforceFloor`. The contingency reserve carries a null slug by design;
+canonicalising after the floor would sweep it into uncatalogued scope.
+
+**Noop was not optional.** The offline provider is the configured default and
+emitted free-text labels from scope strings. Once slugs became load-bearing,
+every line it produced would have failed the backstop — the default config
+would have generated a wholly unresolvable estimate. It now prices catalog
+services directly.
+
+**Still live, by design:** `CorporatePlanGenerationService` runs its own
+service selection (budget-line matching via `budgetLinesForService`) until
+slice 5, and `ServiceCondition`/`ENTRY_CONDITIONS`/`resolvedWorkstreams`
+remain in the codebase until then — slice 5 quarantines them under
+`depricated/`. Two selection mechanisms coexist temporarily; this is an
+accepted incremental state, not an oversight.
+
+**Not yet built (slices 2–6):** uncatalogued-scope resolution UI and the
+acceptance gate, the coverage check, promotion to catalog, atomic
+line+service import, regeneration merge. `uncatalogued` items are *carried*
+today but not surfaced or gated.
+
+**Verification:** `./gradlew check` green after every one of the 8 tasks. Four
+test files needed arity updates (two more than the plan predicted —
+`BudgetEstimateAnalyzerTest`, `GeneratePlanConceptApprovalGateTest`), all
+mechanical. One genuine behavioural fixture change in
+`BudgetEstimateServiceTest`: its draft used label `"Venue"` with no slug,
+which now correctly routes to uncatalogued, so it was given the real `venue`
+slug. Its original assertions (13200 total, OVER, contingency rate) all still
+hold unchanged — no assertion was weakened. No new tests written per the
+CLAUDE.md workflow; four candidates logged in `.ai/state/awaiting-tests.md`.
+
 ## 2026-07-26 — Budget↔service link, catalog lane completeness, Closeout lane
 
 Branch: `fix/non-destructive-plan-regeneration`.

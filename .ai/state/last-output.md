@@ -1,3 +1,34 @@
+## 2026-07-26 — Catalog-driven budget estimate (ADR-019 slice 1)
+
+Implemented slice 1 of `docs/product/catalog-driven-budget-and-services.md`
+inline, 8 tasks, `./gradlew check` green after each.
+
+The estimate now selects and prices catalog services from the whole UOB
+instead of inventing free-text lines. `EstimateLine` carries
+`catalogServiceSlug` + `justifyingSection`; the prompt carries the complete
+`CorporateEventNormalization` and the catalog; the JSON schema is built per
+request with the allowed slugs as an enum; and `BudgetEstimateService.canonicalise`
+overwrites labels from the catalog and routes unrecognised slugs to
+`uncatalogued` rather than dropping them.
+
+No mandatory baseline — `catalogOptions` uses `workstreams(...)` not
+`resolvedWorkstreams(...)`, retiring the `ServiceCondition` gates from
+selection.
+
+Two non-obvious things worth remembering:
+- `canonicalise` must run **before** `enforceFloor`; the contingency reserve
+  has a null slug by design and would otherwise be swept into uncatalogued.
+- `NoopCorporateEventGateway` is the configured default and had to be taught
+  the catalog in the same slice, or the default config would emit an estimate
+  where every line is uncatalogued.
+
+Slices 2–6 remain: resolution UI + acceptance gate, coverage check, promotion
+to catalog, atomic line+service import, regeneration merge.
+`CorporatePlanGenerationService` still runs its own selection until slice 5.
+
+Four test candidates logged in `.ai/state/awaiting-tests.md`; none written per
+the CLAUDE.md workflow.
+
 ## 2026-07-26 — Budget↔service link, catalog lane completeness, Closeout lane
 
 Four defects reported off a real plan; all four had a *silent* mechanism.

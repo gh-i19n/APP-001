@@ -20,6 +20,55 @@ once the owner decides it's not worth covering.
 
 ## Pending
 
+### Catalog vocabulary enforcement (ADR-019 slice 1)
+- **Where:** `BudgetEstimateService.canonicalise`
+- **Behavior to cover:** a line with a valid slug takes the catalog's display
+  name and keeps its amount (the existing
+  `generatePersistsGeneratedEstimateWithAnalysis...` test now feeds slug
+  `venue` but does **not** assert the label became "Venue Hire" — that
+  assertion is the missing piece); a line with an unknown slug moves to
+  `uncatalogued` with its amount preserved; a line with a null slug likewise;
+  the contingency line still survives `enforceFloor` afterwards with its null
+  slug intact.
+- **Why it matters:** this is the only provider-independent guarantee of the
+  single vocabulary — Anthropic and DeepSeek are prompt-only. A regression
+  silently reintroduces the two-vocabulary drift that had a "Catering" budget
+  line funding hotel accommodation.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
+  (catalog-driven estimate, slice 1).
+
+### Dynamic estimate schema
+- **Where:** `BudgetEstimateAi.estimateJsonSchema`, `OpenAICorporateEventGateway.estimateBudget`
+- **Behavior to cover:** the generated string is valid JSON and its
+  `catalogServiceSlug` enum contains exactly the supplied slugs; the gateway
+  falls back to `ResponseFormat.jsonObject()` when the catalog is empty.
+- **Why it matters:** a malformed schema makes the provider reject every
+  response, so estimation fails wholesale rather than degrading. The
+  empty-catalog fallback exists because an empty enum is invalid JSON Schema.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Offline provider speaks catalog
+- **Where:** `NoopCorporateEventGateway.estimateBudget`
+- **Behavior to cover:** every emitted line carries a slug present in
+  `prompt.catalogServices()`; an empty catalog yields
+  `BudgetEstimateDraft.empty()` rather than free-text lines.
+- **Why it matters:** this is the configured default provider
+  (`application.yaml`). If it drifts back to free-text labels, the default
+  configuration produces an estimate where every line is uncatalogued.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
+### Selection reads the whole UOB, unfiltered by conditions
+- **Where:** `BudgetEstimateService.buildPrompt` / `catalogOptions`
+- **Behavior to cover:** the prompt carries the complete
+  `CorporateEventNormalization` and the **unfiltered** catalog for the subtype
+  — assert `catalogOptions(null)` returns the 15 base services including the
+  6 formerly condition-gated ones, proving `resolvedWorkstreams` is no longer
+  in the selection path.
+- **Why it matters:** the retired condition system's defect was reading three
+  UOB fields and never `scope`. A regression to a flattened projection, or to
+  `resolvedWorkstreams`, would reintroduce it invisibly — nothing else fails.
+- **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`.
+
 ### Every catalog lane has responsibilities (invariant)
 - **Where:** `CorporateEventCatalog` — `RESPONSIBILITIES_BY_WORKSTREAM` vs every
   lane emitted by `SHARED_WORKSTREAMS` + `workstreamExtras(subtype)`.
