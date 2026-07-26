@@ -98,12 +98,21 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
         double durationMultiplier = prompt.multiDay() ? 1.6 : 1.0;
         String currency = prompt.currency() != null ? prompt.currency() : "GBP";
 
+        // Deterministic stand-in for selection: price every service the catalog
+        // offers for this event type. Cruder than a model reading the brief —
+        // it cannot tell that a virtual event needs no venue — but it speaks the
+        // same vocabulary, so the offline path produces a structurally valid
+        // plan rather than a differently-shaped one. Without this, every line
+        // the default provider emits would fail the catalog backstop and land
+        // as uncatalogued scope.
         List<BudgetEstimateDraft.EstimateLine> lines = new ArrayList<>();
-        appendLines(lines, prompt.scopeInclusions(), attendanceFactor, locationMultiplier, durationMultiplier, currency);
-        appendLines(lines, prompt.scopeDeliverables(), attendanceFactor, locationMultiplier, durationMultiplier, currency);
+        List<CatalogServiceOption> options =
+            prompt.catalogServices() != null ? prompt.catalogServices() : List.of();
+        for (CatalogServiceOption option : options) {
+            lines.add(catalogLine(option, attendanceFactor, locationMultiplier, durationMultiplier));
+        }
         if (lines.isEmpty()) {
-            lines.add(estimateLine("Event delivery", "Overall event",
-                attendanceFactor, locationMultiplier, durationMultiplier));
+            return BudgetEstimateDraft.empty();
         }
 
         List<String> factors = new ArrayList<>();
@@ -125,43 +134,29 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
         );
     }
 
-    private void appendLines(
-            List<BudgetEstimateDraft.EstimateLine> lines,
-            List<String> scopeItems,
-            double attendanceFactor,
-            double locationMultiplier,
-            double durationMultiplier,
-            String currency) {
-        if (scopeItems == null) {
-            return;
-        }
-        for (String item : scopeItems) {
-            if (item != null && !item.isBlank()) {
-                lines.add(estimateLine(item.trim(), item.trim(),
-                    attendanceFactor, locationMultiplier, durationMultiplier));
-            }
-        }
-    }
-
-    private BudgetEstimateDraft.EstimateLine estimateLine(
-            String label,
-            String scopeReference,
+    /**
+     * Prices one catalog service. The label and capability come from the
+     * catalog entry rather than being guessed from free text, so an offline
+     * estimate carries the same identity a live one does.
+     */
+    private BudgetEstimateDraft.EstimateLine catalogLine(
+            CatalogServiceOption option,
             double attendanceFactor,
             double locationMultiplier,
             double durationMultiplier) {
-        EventCapability capability = capabilityFor(label);
+        EventCapability capability = capabilityFor(option.displayName());
         long base = baseCostFor(capability);
         long amount = Math.round(base * attendanceFactor * locationMultiplier * durationMultiplier);
         return new BudgetEstimateDraft.EstimateLine(
-            label,
-            scopeReference,
+            option.displayName(),
+            null,
             capability,
             BigDecimal.valueOf(amount),
-            "Baseline for " + capability.name().toLowerCase().replace('_', ' ')
-                + " scaled by attendance and location.",
+            "Deterministic baseline for " + capability.name().toLowerCase().replace('_', ' ')
+                + " scaled by attendance, location, and duration.",
             "LOW",
-            null,
-            null
+            option.slug(),
+            "scope.inclusions"
         );
     }
 
