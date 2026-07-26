@@ -123,7 +123,7 @@ export function MasterPlanView() {
     <DesignShell active="coordination">
       {(data) => (
         <>
-          <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
+          <section className="max-w-7xl mx-auto px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
             <div className="mb-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>

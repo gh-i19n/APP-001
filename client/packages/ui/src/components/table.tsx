@@ -93,12 +93,15 @@ function TableHead({ className, ...properties }: React.ComponentProps<"th">) {
   );
 }
 
+// Cells wrap by default. Forcing nowrap here made every table wider than its
+// container and pushed the whole page into a horizontal scrollbar; a cell that
+// genuinely must stay on one line (a date, a short code) opts in instead.
 function TableCell({ className, ...properties }: React.ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        "px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
         className,
       )}
       {...properties}

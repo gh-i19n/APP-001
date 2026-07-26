@@ -63,6 +63,8 @@ export interface DataTableProperties<TData, TValue = unknown> {
   readonly manualPagination?: boolean;
   readonly onRowOrderChange?: (rows: readonly TData[]) => void;
   readonly onPaginationChange?: (pagination: PaginationState) => void;
+  /** Activates a row by click, Enter, or Space. Omit for non-navigating tables. */
+  readonly onRowClick?: (row: TData) => void;
   readonly onRowSelectionChange?: (rows: readonly TData[]) => void;
   readonly pageCount?: number;
   readonly pagination?: PaginationState;
@@ -132,6 +134,7 @@ export function DataTable<TData, TValue = unknown>({
   manualPagination = false,
   onRowOrderChange,
   onPaginationChange,
+  onRowClick,
   onRowSelectionChange,
   pageCount,
   pagination: controlledPagination,
@@ -289,7 +292,11 @@ export function DataTable<TData, TValue = unknown>({
             table
               .getRowModel()
               .rows.map((row) => (
-                <DataTableStandardRow key={row.id} row={row} />
+                <DataTableStandardRow
+                  key={row.id}
+                  onRowClick={onRowClick}
+                  row={row}
+                />
               ))
           )
         ) : (
