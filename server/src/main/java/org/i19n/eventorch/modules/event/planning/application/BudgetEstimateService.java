@@ -7,6 +7,9 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
@@ -56,6 +59,7 @@ public class BudgetEstimateService {
     private final BudgetService budgetService;
     private final CorporateEventPlanRepository planRepository;
     private final ConceptBaselineService conceptBaselineService;
+    private final EventPlanningCatalogRegistry catalogRegistry;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -283,6 +287,34 @@ public class BudgetEstimateService {
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
+    /**
+     * The closed vocabulary this event may select from.
+     *
+     * <p>Deliberately uses {@code workstreams(...)} rather than
+     * {@code resolvedWorkstreams(...)}: the {@code ServiceCondition} gates are
+     * retired from selection (ADR-019). They keyword-matched the model's own
+     * clarification questions and assumptions rather than the brief's facts —
+     * never reading {@code scope}, nor the structured {@code accommodation} and
+     * {@code transportAndLogistics} sections that hold the actual answer — and
+     * a gate can only ever add a service, never withhold one, which is how an
+     * unconditional venue entry gave a fully virtual event a venue line.
+     *
+     * <p>Every service the catalog defines for this subtype is offered; which
+     * of them the event actually needs is decided from the Understanding.
+     */
+    private List<CorporateEventAIPort.CatalogServiceOption> catalogOptions(String subtypeName) {
+        return EventPlanningCatalog.toEntries(
+                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName))
+            .stream()
+            .map(entry -> new CorporateEventAIPort.CatalogServiceOption(
+                entry.slug(),
+                entry.displayName(),
+                entry.workstreamSlug(),
+                entry.category() != null ? entry.category().name() : null,
+                entry.riskIfMissing()))
+            .toList();
+    }
+
     private CorporateEventAIPort.BudgetEstimatePrompt buildPrompt(
             CorporateEventPlan plan, CorporateEventNormalization norm, EventBudget givenBudget) {
         String eventName = null;
@@ -343,7 +375,9 @@ public class BudgetEstimateService {
             duration, multiDay,
             inclusions, exclusions, deliverables,
             programmeFormat, sessions,
-            norm, List.of()
+            norm,
+            catalogOptions(plan.getPrimarySubtype() != null
+                ? plan.getPrimarySubtype().name() : null)
         );
     }
 

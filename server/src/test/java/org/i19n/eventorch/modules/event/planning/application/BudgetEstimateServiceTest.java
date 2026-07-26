@@ -56,12 +56,20 @@ class BudgetEstimateServiceTest {
     // Likewise the contingency floor: mocking it would hide whether the
     // guarantee that contingency is always factored in actually holds.
     private final ContingencyCalculator contingencyCalculator = new ContingencyCalculator();
+    // And likewise the catalog: it is deterministic, and mocking it would hide
+    // whether the estimate is actually offered the vocabulary it must select from.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.catalog
+        .EventPlanningCatalogRegistry catalogRegistry =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.catalog
+            .EventPlanningCatalogRegistry(java.util.List.of(
+                new org.i19n.eventorch.modules.event.planning.application.extraction.catalog
+                    .corporate.CorporateEventCatalog()));
 
     private BudgetEstimateService newService() {
         return new BudgetEstimateService(
             aiPort, analyzer, contingencyCalculator, costCategoryClassifier, estimatePort, versionPort,
             briefUnderstandingService, budgetService, planRepository,
-            conceptBaselineService);
+            conceptBaselineService, catalogRegistry);
     }
 
     private CorporateEventPlan planFor(UUID eventId) {
