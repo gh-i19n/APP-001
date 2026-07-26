@@ -303,7 +303,16 @@ Each slice is independently shippable and reviewable.
    one-off resolutions only.
 3. **Coverage check** — populated UOB sections that produced no service are
    surfaced on the same review surface as §3's unresolved items.
-4. **Promotion to catalog** as the third resolution path.
+4. **Promotion to catalog** as the third resolution path. **DEFERRED past MVP
+   (2026-07-26).** It needs a persisted catalog extension, tenant scoping, slug
+   collision handling, and — the real blocker — an answer to open question 2,
+   which is a governance question this design never settled: who approves a
+   promotion, and does it bind one event type or every corporate event? Letting
+   planners write freely into a shared vocabulary with no approval model would
+   recreate the inconsistency this ADR exists to remove, only with more steps.
+   Until then the catalog is curated by hand, and the accumulated
+   `uncatalogued` items are the evidence of what to add — demand-driven
+   curation without the governance surface.
 5. **Atomic import** — line and service created together and linked, replacing
    the current independent creation plus link step. Workstream generation stops
    selecting services and becomes pure grouping over what the estimate created;
