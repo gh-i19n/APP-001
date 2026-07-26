@@ -114,6 +114,8 @@ export function BudgetLineRow({
     rollup !== null &&
     (rollup.committed !== 0 || rollup.invoiced !== 0 || rollup.paid !== 0);
   const overCommitted = rollup !== null && rollup.variance > 0;
+  const linkedServices = line.linkedServices ?? [];
+  const isLinked = linkedServices.length > 0;
 
   if (editing) {
     return (
@@ -224,6 +226,18 @@ export function BudgetLineRow({
             <Icon name="Trash2" size={12} />
           </Button>
         </div>
+      </div>
+      {/* Funding state. Deliberately quiet: money that is allocated but not yet
+          assigned to a service is a normal mid-planning state, so this reads as
+          information rather than a warning. */}
+      <div className="mt-1 text-xs text-ink-5">
+        {isLinked ? (
+          <span className="block truncate">
+            Funds {linkedServices.map((service) => service.name).join(", ")}
+          </span>
+        ) : (
+          <span>Not linked to a service</span>
+        )}
       </div>
       {hasActivity ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule/60 pt-1.5">
