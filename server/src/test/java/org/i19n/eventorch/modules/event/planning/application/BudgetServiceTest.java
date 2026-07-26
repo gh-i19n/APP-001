@@ -394,6 +394,40 @@ class BudgetServiceTest {
         }
     }
 
+    /**
+     * Notes was set unconditionally while every sibling field was null-guarded, so
+     * a request that simply omitted it wiped whatever the planner had written.
+     */
+    @Test
+    void omittingNotesDoesNotWipeTheOnesAlreadyThere() {
+        BudgetService service = newService();
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+
+        Event event = new Event();
+        event.setId(eventId);
+        event.setOrganizationId(orgId);
+
+        EventBudget existing = new EventBudget();
+        existing.setId(UUID.randomUUID());
+        existing.setEventId(eventId);
+        existing.setNotes("Client confirmed the venue deposit is non-refundable.");
+
+        when(tenantContext.getOrganizationId()).thenReturn(orgId);
+        when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(existing));
+        when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
+            new BigDecimal("500000"), null, null, null, null));
+
+        ArgumentCaptor<EventBudget> captor = ArgumentCaptor.forClass(EventBudget.class);
+        verify(budgetPort).saveBudget(captor.capture());
+        assertThat(captor.getValue().getNotes())
+            .isEqualTo("Client confirmed the venue deposit is non-refundable.");
+        assertThat(captor.getValue().getTotalAmount()).isEqualByComparingTo("500000");
+    }
+
     @Test
     void lockedBudgetRejectsStructuralMutations() {
         BudgetService service = newService();

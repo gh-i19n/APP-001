@@ -209,6 +209,13 @@ public class FinancialControlService {
             && record.getStatus() == FinancialRecordStatus.APPROVED) {
             applyBudgetChange(budget, record);
         }
+        // Recompute the parent invoice whenever a payment's status moves. Only
+        // createRecord did this, so voiding or rejecting a payment left the
+        // invoice reading PAID against money that was no longer there.
+        if (record.getRecordType() == FinancialRecordType.PAYMENT
+            && record.getParentRecordId() != null) {
+            synchronizeInvoiceStatus(budget, record);
+        }
         collaborationService.trackActivity(
             event.getOrganizationId(), event.getId(), "FINANCIAL_RECORD_STATUS_CHANGED",
             EventCollaborationService.FINANCIAL_RECORD, record.getId(),
@@ -375,12 +382,21 @@ public class FinancialControlService {
         return lines.stream().map(BudgetLine::getAllocatedAmount).reduce(ZERO, BigDecimal::add);
     }
 
+    /**
+     * Sums the records of one type that represent real money.
+     *
+     * A record only counts once somebody has committed to it. DRAFT is unfinished,
+     * REJECTED and VOID were withdrawn, and PENDING_APPROVAL is still waiting on
+     * the approver -- counting that last one meant an invoice nobody had approved
+     * inflated the committed total and the variance drawn from it.
+     */
     private BigDecimal sum(List<FinancialRecord> records, FinancialRecordType type) {
         return records.stream()
             .filter(record -> record.getRecordType() == type)
             .filter(record -> record.getStatus() != FinancialRecordStatus.REJECTED)
             .filter(record -> record.getStatus() != FinancialRecordStatus.VOID)
             .filter(record -> record.getStatus() != FinancialRecordStatus.DRAFT)
+            .filter(record -> record.getStatus() != FinancialRecordStatus.PENDING_APPROVAL)
             .map(FinancialRecord::getAmount)
             .reduce(ZERO, BigDecimal::add);
     }
@@ -461,7 +477,12 @@ public class FinancialControlService {
         if (paid.compareTo(invoice.getAmount()) > 0) {
             throw new IllegalArgumentException("Payment exceeds the invoice balance.");
         }
-        invoice.setStatus(paid.compareTo(invoice.getAmount()) == 0
+        // Zero settled means the invoice is outstanding again, which is what a
+        // voided payment leaves behind. Without this it would sit at
+        // PARTIALLY_PAID against nothing.
+        invoice.setStatus(paid.signum() == 0
+            ? FinancialRecordStatus.ISSUED
+            : paid.compareTo(invoice.getAmount()) == 0
             ? FinancialRecordStatus.PAID
             : FinancialRecordStatus.PARTIALLY_PAID);
         financialRecordPort.saveFinancialRecord(invoice);

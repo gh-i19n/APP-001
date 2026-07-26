@@ -150,7 +150,9 @@ public class BudgetService {
             }
             budget.setContingencyAmount(cmd.contingencyAmount());
         }
-        budget.setNotes(cmd.notes());
+        // Null-guarded like every sibling field. It was set unconditionally, so a
+        // request that simply omitted notes wiped whatever the planner had written.
+        if (cmd.notes() != null) budget.setNotes(cmd.notes());
         EventBudget saved = budgetPort.saveBudget(budget);
         // Keep the event's legacy planning fields in lock-step with the
         // canonical EventBudget (event is downstream). The budget is a single
