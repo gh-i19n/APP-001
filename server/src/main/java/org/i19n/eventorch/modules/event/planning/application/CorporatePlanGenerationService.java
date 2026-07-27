@@ -1121,13 +1121,9 @@ public class CorporatePlanGenerationService {
         generationStore.saveService(sr);
     }
 
+    /** Delegates to the canonical generator on the entity — see {@link ServiceRequirement#generateServiceCode}. */
     private static String generateServiceCode(String name, UUID id) {
-        String alpha = name.toUpperCase().replaceAll("[^A-Z]", "");
-        String prefix = alpha.isEmpty() ? "SRVC"
-                : alpha.length() >= 4 ? alpha.substring(0, 4)
-                        : (alpha + "XXXX").substring(0, 4);
-        String idHex = id.toString().replace("-", "").toUpperCase();
-        return prefix + "-" + idHex.substring(0, 4);
+        return ServiceRequirement.generateServiceCode(name, id);
     }
 
     private <T extends Enum<T>> void setIfEnum(java.util.function.Consumer<T> setter, Object value, Class<T> enumType) {
