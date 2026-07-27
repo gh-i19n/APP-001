@@ -12,22 +12,22 @@ import {
 } from "@eventorch/ui/components/select";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency as formatCurrencyBase } from "@eventorch/ui/lib/utils";
-import { capabilityLabel } from "./budget-categories";
+import { capabilityLabel, EVENT_CAPABILITIES } from "./budget-categories";
+import type { EventCapability } from "../../../types/corporate-planning";
 import type {
   ResolveUncataloguedPayload,
   UncataloguedItem,
 } from "../../../types/budget-estimate";
 
-/** A lane an accepted service can report into. */
-export interface SelectableWorkstream {
-  readonly code: string;
-  readonly name: string;
-}
-
 interface UncataloguedScopePanelProps {
   readonly items: readonly UncataloguedItem[];
   readonly currency: string;
-  readonly workstreams: readonly SelectableWorkstream[];
+  /**
+   * The cost headings an item can be filed under. Defaults to the full set —
+   * it is a fixed domain list, not plan data — but stays a prop so a caller
+   * with a narrower chart of accounts can pass its own.
+   */
+  readonly capabilities?: readonly EventCapability[];
   readonly onResolve: (itemId: string, payload: ResolveUncataloguedPayload) => void;
   readonly isResolving: boolean;
   /** No handler wired — show decisions, offer no controls. */
@@ -48,22 +48,30 @@ function formatAmount(amount: number | null, currency: string): string {
  * under-report the event — so the panel exists to close the gap rather than to
  * disclose a rounding error.
  *
- * There is one way to close it: give the item a lane, which makes it a service
- * with a budget line of its own. It is scope, and on this model scope becomes a
- * service. Pointing its money at a service already on the estimate used to be
- * offered as a second way out, and it was a category error — Interpretation
- * Services is not AV Production, and funding one "by" the other merged two
- * services into one line and then lost the money at import.
+ * There is one way to close it: give the item a cost heading, which makes it a
+ * budget line of its own. Every other line on this estimate carries exactly one
+ * heading and nothing else, so an item filed this way imports into the budget
+ * by the same path as the rest — no special case. Pointing its money at a
+ * service already on the estimate used to be offered as a second way out, and
+ * it was a category error — Interpretation Services is not AV Production, and
+ * funding one "by" the other merged two services into one line and then lost
+ * the money at import.
  *
- * The cost heading is not asked for: every catalog lane reports under exactly
- * one, so the lane determines it and the server derives it.
+ * The heading used to be asked for indirectly, by picking the workstream that
+ * delivers the item and letting the server derive the heading from it. That
+ * read well but could not work here: workstreams are Coordination-stage lanes
+ * that do not exist yet while the estimate is being accepted at Concept, so the
+ * dropdown was always empty and no item could be resolved at all. The heading
+ * is also the only part of that choice the budget ever stored — the lane was
+ * discarded at import — so asking for it directly removes an indirection
+ * without losing anything.
  *
  * Until every item is decided the estimate cannot be accepted.
  */
 export function UncataloguedScopePanel({
   items,
   currency,
-  workstreams,
+  capabilities = EVENT_CAPABILITIES,
   onResolve,
   isResolving,
   readOnly = false,
@@ -82,9 +90,8 @@ export function UncataloguedScopePanel({
             Scope with no catalog service
           </h3>
           <p className="mt-1 text-xs text-ink-4">
-            This spend is counted in the estimate total. Give each item a
-            workstream and it becomes a service with its own budget line, like
-            every other line here.
+            This spend is counted in the estimate total. Give each item a cost
+            heading and it gets its own budget line, like every other line here.
           </p>
           {reopensEstimate && unresolved.length > 0 && !readOnly ? (
             <p className="mt-1 text-xs font-medium text-warning">
@@ -124,8 +131,8 @@ export function UncataloguedScopePanel({
 
             {!isResolvedItem(item) && !readOnly ? (
               <ItemResolver
+                capabilities={capabilities}
                 isResolving={isResolving}
-                workstreams={workstreams}
                 onResolve={(payload) => onResolve(item.id, payload)}
               />
             ) : (
@@ -164,39 +171,42 @@ function ResolvedNote({ item }: { readonly item: UncataloguedItem }) {
       </p>
     );
   }
+  // Its own budget line, filed under the heading the planner chose. An item
+  // resolved before the heading was asked for directly carries a lane instead,
+  // so it is shown as the trailing note it now is rather than as the headline.
   return (
     <p className="mt-2 text-xs text-ink-4">
-      Service in{" "}
-      <span className="font-medium text-ink">{item.oneOffWorkstream}</span>
-      {item.oneOffCapability ? (
-        <> · {capabilityLabel(item.oneOffCapability)}</>
-      ) : null}
+      Its own budget line under{" "}
+      <span className="font-medium text-ink">
+        {capabilityLabel(item.oneOffCapability)}
+      </span>
+      {item.oneOffWorkstream ? <> · from {item.oneOffWorkstream}</> : null}
     </p>
   );
 }
 
 /**
- * The one way out: give the item a lane, which makes it a service with its own
- * budget line. It is never less structured than a catalog service — only less
- * reusable, since the catalog does not carry it.
+ * The one way out: give the item a cost heading, which makes it a budget line
+ * of its own. It is never less structured than a catalog service's line — only
+ * less reusable, since the catalog does not carry the service.
  *
- * The lane is the only choice. Its chart-of-accounts heading follows from it —
- * every catalog lane reports under exactly one — so the server derives it.
- * Offering it as a second dropdown let a planner pair the venue lane with a
- * hospitality heading, filing money under a heading its own lane cannot spend
- * from.
+ * The heading is the only choice, and it is the one the budget actually keeps.
+ * The alternative — asking which workstream delivers the item and deriving the
+ * heading from that lane — reads more naturally but depends on the plan's lanes
+ * already existing, which they do not at the Concept stage where this panel
+ * lives. Choosing the heading directly is the same decision one step shorter.
  */
 function ItemResolver({
-  workstreams,
+  capabilities,
   onResolve,
   isResolving,
 }: {
-  readonly workstreams: readonly SelectableWorkstream[];
+  readonly capabilities: readonly EventCapability[];
   readonly onResolve: (payload: ResolveUncataloguedPayload) => void;
   readonly isResolving: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [workstream, setWorkstream] = useState("");
+  const [capability, setCapability] = useState("");
 
   if (!open) {
     return (
@@ -216,27 +226,27 @@ function ItemResolver({
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <Select value={workstream} onValueChange={setWorkstream}>
+      <Select value={capability} onValueChange={setCapability}>
         <SelectTrigger className="w-56 text-sm">
-          <SelectValue placeholder="Delivered by which workstream?" />
+          <SelectValue placeholder="Which cost heading?" />
         </SelectTrigger>
         <SelectContent>
-          {workstreams.map((lane) => (
-            <SelectItem key={lane.code} value={lane.code}>
-              {lane.name}
+          {capabilities.map((heading) => (
+            <SelectItem key={heading} value={heading}>
+              {capabilityLabel(heading)}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <Button
-        disabled={isResolving || workstream === ""}
+        disabled={isResolving || capability === ""}
         size="sm"
         type="button"
         variant="primary"
         onClick={() =>
           onResolve({
             resolution: "ONE_OFF",
-            oneOffWorkstream: workstream,
+            oneOffCapability: capability as EventCapability,
           })
         }
       >

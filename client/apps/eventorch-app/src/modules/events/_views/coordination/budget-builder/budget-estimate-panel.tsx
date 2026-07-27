@@ -22,10 +22,7 @@ import type {
   BudgetVarianceStatus,
   ResolveUncataloguedPayload,
 } from "../../../types/budget-estimate";
-import {
-  UncataloguedScopePanel,
-  type SelectableWorkstream,
-} from "./uncatalogued-scope-panel";
+import { UncataloguedScopePanel } from "./uncatalogued-scope-panel";
 
 /** Used until an estimate exists to inherit its own rate from — matches the server's ContingencyCalculator.DEFAULT_RATE. */
 const DEFAULT_CONTINGENCY_RATE_PERCENT = 10;
@@ -42,8 +39,6 @@ interface BudgetEstimatePanelProps {
   readonly onApprove: () => void;
   /** Omit the built-in heading/description — the caller owns them (e.g. the Concept Approval pipeline step). */
   readonly showHeader?: boolean;
-  /** Lanes a one-off service can be assigned to. */
-  readonly workstreams?: readonly SelectableWorkstream[];
   readonly onResolveUncatalogued?: (
     itemId: string,
     payload: ResolveUncataloguedPayload,
@@ -77,7 +72,6 @@ export function BudgetEstimatePanel({
   onSaveLines,
   onApprove,
   showHeader = true,
-  workstreams = [],
   onResolveUncatalogued,
   isResolvingUncatalogued = false,
 }: BudgetEstimatePanelProps) {
@@ -314,7 +308,6 @@ export function BudgetEstimatePanel({
               // outcome: an estimate the budget cannot carry is not approved.
               readOnly={onResolveUncatalogued === undefined}
               reopensEstimate={isApproved}
-              workstreams={workstreams}
               onResolve={(itemId, payload) =>
                 onResolveUncatalogued?.(itemId, payload)
               }

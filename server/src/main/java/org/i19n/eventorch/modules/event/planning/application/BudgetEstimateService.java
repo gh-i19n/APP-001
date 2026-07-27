@@ -271,10 +271,13 @@ public class BudgetEstimateService {
      * represent.
      *
      * <p>Mapping points it at a service the model missed. A one-off accepts it
-     * for this event only, and demands a lane and a chart-of-accounts heading
-     * with it — a one-off is never less structured than a catalog service, just
-     * less reusable, and money without an accountable owner is the thing the
-     * whole control-account model exists to prevent.
+     * for this event only, and demands a chart-of-accounts heading with it — a
+     * one-off is never less structured than a catalog service, just less
+     * reusable, and money reporting under no heading is the thing the whole
+     * control-account model exists to prevent.
+     *
+     * <p>A lane is accepted but not required. It is only ever read to derive
+     * the heading, and it is the heading alone that survives into the budget.
      *
      * <p>The item keeps its place in the uncatalogued list rather than becoming
      * a line here. What the catalog was missing, and what was decided about it,
@@ -299,22 +302,29 @@ public class BudgetEstimateService {
         // budget line. See UncataloguedResolution.MAPPED.
         if (resolution == UncataloguedResolution.MAPPED) {
             throw new IllegalArgumentException(
-                "Scope cannot be funded by another service. Give it a workstream and a "
-                    + "cost heading so it becomes a service with its own budget line.");
+                "Scope cannot be funded by another service. Give it a cost heading so it "
+                    + "becomes a budget line of its own.");
         }
-        if (oneOffWorkstream == null || oneOffWorkstream.isBlank()) {
-            throw new IllegalArgumentException(
-                "This service needs a workstream, so its money has an accountable owner.");
-        }
+        // The cost heading is what the planner is asked for, because it is the
+        // only part of this decision the budget keeps: the import writes a line
+        // carrying a heading and nothing else. A lane may still arrive from an
+        // older client, in which case it is honoured as the heading's source —
+        // every catalog lane reports under exactly one — but it is no longer
+        // required, and asking for it first was a bug rather than a nicety:
+        // lanes are Coordination-stage rows that do not exist while the
+        // estimate is being accepted at Concept, so the choice could not be
+        // offered at all and no item could ever be resolved.
         String subtypeName = plan.getPrimarySubtype() != null
             ? plan.getPrimarySubtype().name() : null;
+        boolean laneGiven = oneOffWorkstream != null && !oneOffWorkstream.isBlank();
         EventCapability capability = oneOffCapability != null
             ? oneOffCapability
-            : headingForLane(oneOffWorkstream, subtypeName);
+            : (laneGiven ? headingForLane(oneOffWorkstream, subtypeName) : null);
         if (capability == null) {
-            throw new IllegalArgumentException(
-                "\"" + oneOffWorkstream + "\" has no cost heading of its own, so this service "
-                    + "needs one chosen explicitly.");
+            throw new IllegalArgumentException(laneGiven
+                ? "\"" + oneOffWorkstream + "\" has no cost heading of its own, so this service "
+                    + "needs one chosen explicitly."
+                : "This service needs a cost heading, so its money reports somewhere.");
         }
 
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());

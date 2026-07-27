@@ -61,8 +61,8 @@ public class BudgetEstimateController {
     public record GenerateEstimateRequest(BigDecimal contingencyRate) {}
 
     /**
-     * Turns one piece of scope the catalog had no service for into a service of
-     * its own, by giving it a lane and a cost heading. Until every item is
+     * Turns one piece of scope the catalog had no service for into a budget
+     * line of its own, by giving it a cost heading. Until every item is
      * resolved the estimate cannot be accepted.
      */
     @PostMapping("/uncatalogued/{itemId}/resolve")
@@ -79,10 +79,12 @@ public class BudgetEstimateController {
     }
 
     /**
-     * How the planner disposed of one uncatalogued item: which lane delivers it
-     * and which chart-of-accounts heading its money reports under. There is no
-     * "fund it from another service" field — that merged two distinct services
-     * into one budget line, see {@link UncataloguedResolution#MAPPED}.
+     * How the planner disposed of one uncatalogued item: which chart-of-accounts
+     * heading its money reports under. {@code oneOffWorkstream} is legacy and
+     * optional — older clients sent a lane and let the server derive the heading
+     * from it, which is still honoured, but the heading is what the budget keeps.
+     * There is no "fund it from another service" field — that merged two distinct
+     * services into one budget line, see {@link UncataloguedResolution#MAPPED}.
      */
     public record ResolveUncataloguedRequest(
         UncataloguedResolution resolution,
