@@ -68,12 +68,20 @@ export interface UpsertBudgetPayload {
 export interface SeedFromEstimateResponse {
   readonly imported: number;
   readonly skipped: number;
+  /** Services created for scope the catalog had no service for. */
+  readonly servicesCreated: number;
   readonly budget: BudgetResponse;
 }
 
 /** Whether the approved Concept estimate has anything left to import into the operational budget. */
 export interface PendingEstimateImportResponse {
   readonly pendingLineCount: number;
+  /**
+   * Scope whose money is already imported but which still has no service
+   * delivering it. Counted separately so the import action stays available for
+   * a budget whose lines are all present — money across, work absent.
+   */
+  readonly pendingServiceCount: number;
   readonly contingencyPending: boolean;
   readonly hasPending: boolean;
 }

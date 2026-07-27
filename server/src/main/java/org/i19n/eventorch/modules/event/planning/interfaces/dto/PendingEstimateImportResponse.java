@@ -5,12 +5,15 @@ import org.i19n.eventorch.modules.event.planning.application.BudgetEstimateBridg
 /** How much of the approved Concept estimate is not yet reflected in the operational budget. */
 public record PendingEstimateImportResponse(
     int pendingLineCount,
+    /** Imported scope still missing the service that owns the work. */
+    int pendingServiceCount,
     boolean contingencyPending,
     boolean hasPending
 ) {
     public static PendingEstimateImportResponse from(
             BudgetEstimateBridgeService.PendingImportSummary summary) {
         return new PendingEstimateImportResponse(
-            summary.pendingLineCount(), summary.contingencyPending(), summary.hasPending());
+            summary.pendingLineCount(), summary.pendingServiceCount(),
+            summary.contingencyPending(), summary.hasPending());
     }
 }

@@ -103,13 +103,19 @@ export function BudgetEstimateReference({
   // isn't anything left).
   const hasPending = pendingImport.data?.hasPending ?? true;
   const pendingLineCount = pendingImport.data?.pendingLineCount ?? 0;
+  // Scope whose money already came across but whose work has no service yet.
+  // Named separately in the label because "Import N new lines" would be a lie —
+  // the import creates no line for it, only the missing service.
+  const pendingServiceCount = pendingImport.data?.pendingServiceCount ?? 0;
   const importLabel = seed.isPending
     ? "Importing…"
     : !hasPending
       ? "All estimate lines imported"
       : pendingLineCount > 0
         ? `Import ${pendingLineCount} new line${pendingLineCount > 1 ? "s" : ""}`
-        : "Import as budget lines";
+        : pendingServiceCount > 0
+          ? `Add ${pendingServiceCount} missing service${pendingServiceCount > 1 ? "s" : ""}`
+          : "Import as budget lines";
 
   return (
     <div className="mb-4 rounded-lg border border-rule bg-paper-2 px-3 py-2.5">

@@ -6,24 +6,36 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.Continge
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -55,6 +67,8 @@ public class BudgetEstimateBridgeService {
     private final BudgetEstimateService budgetEstimateService;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
+    private final ServiceRequirementPort serviceRequirementPort;
+    private final CorporateEventPlanPort planPort;
     // Repository on purpose — see the equivalent note in BudgetService.
     private final ApprovalRepository approvalRepository;
     private final TenantContext tenantContext;
@@ -65,7 +79,13 @@ public class BudgetEstimateBridgeService {
         return amount == null ? BigDecimal.ZERO : amount;
     }
 
-    public record SeedResult(int imported, int skipped, BudgetService.BudgetWithLines budget) {}
+    /**
+     * @param servicesCreated services created for resolved uncatalogued scope —
+     *     usually zero, and non-zero without any line being imported when an
+     *     earlier import brought the money across but not the work.
+     */
+    public record SeedResult(
+        int imported, int skipped, int servicesCreated, BudgetService.BudgetWithLines budget) {}
 
     /**
      * How much of the currently approved estimate is not yet reflected in the
@@ -74,9 +94,16 @@ public class BudgetEstimateBridgeService {
      * duplicating the matching rule {@link #seedLinesFromApprovedEstimate} uses
      * to decide the same thing for real.
      */
-    public record PendingImportSummary(int pendingLineCount, boolean contingencyPending) {
+    /**
+     * @param pendingServiceCount imported scope still missing the service that
+     *     owns the work — money across, work absent. Counted separately because
+     *     it keeps the import action live for a budget whose lines are all
+     *     already present.
+     */
+    public record PendingImportSummary(
+            int pendingLineCount, int pendingServiceCount, boolean contingencyPending) {
         public boolean hasPending() {
-            return pendingLineCount > 0 || contingencyPending;
+            return pendingLineCount > 0 || pendingServiceCount > 0 || contingencyPending;
         }
     }
 
@@ -85,7 +112,7 @@ public class BudgetEstimateBridgeService {
         Event event = requireEvent(eventIdOrSlug);
         Optional<BudgetEstimateDocument> approved = budgetEstimateService.approvedDocument(event.getId());
         if (approved.isEmpty()) {
-            return new PendingImportSummary(0, false);
+            return new PendingImportSummary(0, 0, false);
         }
         BudgetEstimateDraft draft = approved.get().draft();
         Optional<EventBudget> existingBudget = budgetPort.findBudgetByEventId(event.getId());
@@ -99,10 +126,11 @@ public class BudgetEstimateBridgeService {
             importableLines(event.getId(), draft, contingencyLines);
 
         int pendingLineCount = (int) importableLines.stream().filter(line -> isNew(line, state)).count();
+        int pendingServiceCount = scopeLinesMissingServices(event, draft, existingLines).size();
         boolean contingencyPending = !contingencyLines.isEmpty()
             && !contingencyKeyFor(contingencyLines).equals(
                 existingBudget.map(EventBudget::getContingencySourceEstimateRef).orElse(null));
-        return new PendingImportSummary(pendingLineCount, contingencyPending);
+        return new PendingImportSummary(pendingLineCount, pendingServiceCount, contingencyPending);
     }
 
     @Transactional
@@ -203,6 +231,12 @@ public class BudgetEstimateBridgeService {
             budgetPort.saveBudget(budget);
         }
 
+        // Read the lines back once, then give any resolved scope among them a
+        // service of its own. Runs unconditionally: an item can be fully
+        // imported as money and still be missing the service that owns the work.
+        List<BudgetLine> finalLines = budgetPort.findBudgetLines(budget.getId());
+        int servicesCreated = ensureServicesForResolvedScope(event, document.draft(), finalLines);
+
         if (imported > 0) {
             collaborationService.trackActivity(
                 event.getOrganizationId(), event.getId(), "BUDGET_LINES_SEEDED",
@@ -210,8 +244,155 @@ public class BudgetEstimateBridgeService {
                 tenantContext.getUserId(),
                 imported + " budget line(s) imported from the approved estimate", null);
         }
-        return new SeedResult(imported, skipped, new BudgetService.BudgetWithLines(
-            budget, budgetPort.findBudgetLines(budget.getId())));
+        if (servicesCreated > 0) {
+            collaborationService.trackActivity(
+                event.getOrganizationId(), event.getId(), "SERVICES_CREATED_FROM_SCOPE",
+                EventCollaborationService.EVENT_BUDGET, budget.getId(),
+                tenantContext.getUserId(),
+                servicesCreated + " service(s) created from scope the catalog did not cover", null);
+        }
+        return new SeedResult(imported, skipped, servicesCreated,
+            new BudgetService.BudgetWithLines(budget, finalLines));
+    }
+
+    /**
+     * Gives every imported piece of resolved scope a service of its own.
+     *
+     * <p>Money alone was never the point. A resolved uncatalogued item is work
+     * the event has committed to, so until it exists as a service it has no
+     * owner, no readiness, and no place on the plan — the budget line sat there
+     * reading "not yet decomposed into services" forever, because there was no
+     * service anywhere that could decompose it. The estimate counted the money,
+     * the budget spent it, and the plan never knew the work existed.
+     *
+     * <p>The service is created <em>unassigned</em>: it carries no workstream.
+     * Lanes are Coordination-stage rows and this scope is decided at Concept,
+     * so inventing a lane here would either guess or force a lane into
+     * existence before the planner has designed the plan's shape. Unassigned is
+     * the honest state, and it surfaces the item on the services page where
+     * placing it is a decision the planner already makes for everything else.
+     * Status is NEEDS_REVIEW for the same reason the planner's own hand-added
+     * services are — the catalog never described this work, so nobody has
+     * checked it yet.
+     *
+     * <p>Runs on every import rather than only when a line is newly created, so
+     * scope imported before services were created here is repaired by the next
+     * import instead of being stranded. Creating one only when no service
+     * already funds the line makes that safe to repeat.
+     */
+    private int ensureServicesForResolvedScope(
+            Event event,
+            BudgetEstimateDraft draft,
+            List<BudgetLine> budgetLines) {
+        Optional<CorporateEventPlan> plan = planPort.findFirstByEventIdOrderByCreatedAtDesc(event.getId());
+        if (plan.isEmpty()) {
+            return 0;
+        }
+        List<BudgetLine> unserviced = scopeLinesMissingServices(event, draft, budgetLines);
+        for (BudgetLine line : unserviced) {
+            serviceRequirementPort.saveServiceRequirement(
+                newServiceForResolvedScope(plan.get().getId(), line));
+        }
+        return unserviced.size();
+    }
+
+    /**
+     * The budget lines carrying resolved scope that nothing yet delivers.
+     *
+     * <p>Shared by the import and its preview, for the same reason the line
+     * matching is: the "Import as budget lines" action must not report there is
+     * nothing to do while an imported item is still missing its service. Money
+     * already across and work still absent is exactly the state this repairs,
+     * and it is invisible to a check that only counts unimported lines.
+     */
+    private List<BudgetLine> scopeLinesMissingServices(
+            Event event,
+            BudgetEstimateDraft draft,
+            List<BudgetLine> budgetLines) {
+        List<BudgetEstimateDraft.EstimateLine> resolvedScope =
+            budgetEstimateService.importableUncatalogued(event.getId(), draft);
+        if (resolvedScope.isEmpty() || budgetLines.isEmpty()) {
+            return List.of();
+        }
+        // Found the same way the importer decides a line is already present — by
+        // ref first, then by label for estimates predating the catalog vocabulary.
+        Map<String, BudgetLine> linesByRef = new HashMap<>();
+        Map<String, BudgetLine> linesByLabel = new HashMap<>();
+        for (BudgetLine line : budgetLines) {
+            if (line.getSourceEstimateRef() != null) {
+                linesByRef.putIfAbsent(line.getSourceEstimateRef(), line);
+            }
+            linesByLabel.putIfAbsent(normalize(line.getLabel()), line);
+        }
+
+        List<BudgetLine> scopeLines = resolvedScope.stream()
+            .map(estimateLine -> {
+                BudgetLine byRef = linesByRef.get(referenceFor(estimateLine));
+                return byRef != null ? byRef : linesByLabel.get(normalize(estimateLine.label()));
+            })
+            .filter(java.util.Objects::nonNull)
+            .toList();
+        if (scopeLines.isEmpty()) {
+            return List.of();
+        }
+
+        // One query for every line, rather than one per line.
+        Set<UUID> funded = serviceRequirementPort
+            .findByBudgetLineIdIn(scopeLines.stream().map(BudgetLine::getId).toList())
+            .stream()
+            .map(ServiceRequirement::getBudgetLineId)
+            .collect(Collectors.toSet());
+
+        // Distinct by id: two estimate items sharing a label would otherwise
+        // resolve to the same line and be given two services for one piece of
+        // work.
+        Map<UUID, BudgetLine> missing = new java.util.LinkedHashMap<>();
+        for (BudgetLine line : scopeLines) {
+            if (!funded.contains(line.getId())) {
+                missing.putIfAbsent(line.getId(), line);
+            }
+        }
+        return List.copyOf(missing.values());
+    }
+
+    /**
+     * Builds the service row a resolved uncatalogued item becomes.
+     *
+     * <p>Deliberately minimal: the catalog never described this work, so there
+     * is no generated payload to copy in. It carries the planner's own label,
+     * the heading they filed it under, and the link to the line that funds it —
+     * everything else is the same default a hand-added service gets, for the
+     * planner to fill in from the service edit form.
+     */
+    private ServiceRequirement newServiceForResolvedScope(UUID planId, BudgetLine line) {
+        ServiceRequirement service = new ServiceRequirement();
+        service.setId(UUID.randomUUID());
+        service.setPlanId(planId);
+        service.setServiceName(line.getLabel());
+        service.setServiceCode(ServiceRequirement.generateServiceCode(line.getLabel(), service.getId()));
+        // The heading is the only classification this work has — it is what the
+        // planner chose when they resolved the scope, so it is what the service
+        // is categorised by rather than a generic "OTHER".
+        service.setCategory(line.getCapabilityType() != null
+            ? line.getCapabilityType().name()
+            : "OTHER");
+        service.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
+        service.setPriority(Priority.MEDIUM);
+        service.setRequiredPhase(PhaseScope.PLANNING);
+        service.setTiming(ServiceTiming.PRE_EVENT);
+        // Unassigned on purpose — see ensureServicesForResolvedScope.
+        service.setWorkstreamId(null);
+        service.setDescription(line.getNotes());
+        service.setBudgetLineId(line.getId());
+        // Costed at exactly what the line carries: the estimate priced this work
+        // as one whole thing, so the line has no remainder to decompose further.
+        service.setAllocatedAmount(line.getAllocatedAmount());
+        service.setSubtypeSpecific(false);
+        service.setActive(true);
+        service.setValidationWarningsJson("[]");
+        service.setCreatedAt(Instant.now());
+        service.setUpdatedAt(Instant.now());
+        return service;
     }
 
     /** Which refs/labels are already present in the budget, shared by the real import and its preview. */

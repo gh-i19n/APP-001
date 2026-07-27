@@ -6,7 +6,9 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Bu
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -51,6 +53,14 @@ class BudgetEstimateBridgeServiceTest {
     private ApprovalRepository approvalRepository;
     @Mock
     private TenantContext tenantContext;
+    // The import also gives resolved uncatalogued scope a service of its own.
+    // Unstubbed here, so these answer Mockito's defaults (no plan, no services)
+    // and the scope pass is a no-op — these tests are about line and
+    // contingency import, which is unaffected by it.
+    @Mock
+    private ServiceRequirementPort serviceRequirementPort;
+    @Mock
+    private CorporateEventPlanPort planPort;
     // Exercise the real one — mocking it would hide whether the contingency-line
     // recognition it shares with ContingencyCalculator actually agrees.
     @Spy
