@@ -9,24 +9,29 @@
 Coordination models delivery as three levels: capability → workstream →
 service. The middle level does not earn its place.
 
-Thirteen workstreams map onto nine capabilities many-to-one, so the two layers
+Thirteen workstreams map onto the nine capabilities many-to-one, so the layers
 disagree about what a unit of delivery *is*. The budget groups money by
 capability; the Master Plan groups work by workstream; neither view can be
 read against the other. Work that is bought from a vendor and work the event
 team does itself are both modelled as "services under a lane", which forces
-four lanes to exist purely as containers for internal work with no external
+six lanes to exist purely as containers for internal work with no external
 service at all.
 
 The workstream lead structure compounds this: a lane needs an owner, but a
 lane is not a real accountability boundary — the money is accountable at the
 capability, and the work is accountable at the item.
 
+Two capabilities turn out to hold no real delivery work once the layer is
+examined, and the catalog is thinner than it appears: 27 services covering
+only five of the nine capabilities, plus 27 responsibilities that nothing has
+ever generated. The refactor resolves all of it.
+
 ## Goal
 
 Two levels, and a clean separation between internal and external work:
 
 ```
-Capability (9, from EventCapability — unchanged, already the budget heading)
+Capability (7 — see below; already the budget heading)
 ├── Service — external. Bought from a provider. Has a budget line.
 └── Task    — internal. Owned by the event team. No money attached.
 ```
@@ -38,8 +43,8 @@ person's My Work list, where someone may hold both.
 
 ## Non-goals
 
-- Changing the budget model. `EventCapability` and budget lines stay as they
-  are; this refactor makes the plan agree with the budget, not the reverse.
+- Reworking how budget lines carry money. Lines keep their capability, amount,
+  and estimate provenance; only the set of capabilities narrows (below).
 - Preserving workstream leads. The structure is removed deliberately.
 - Data migration. The database holds zero workstreams, services, budget lines,
   and responsibilities, so this is a clean-slate change (verified 2026-07-27).
@@ -66,7 +71,9 @@ All services are external. There is no internal service.
 
 ### Task
 
-The catalog's 66 responsibilities become tasks. They remain `WorkItem` rows,
+The catalog's surviving responsibilities become tasks — 60 of the 66, after
+the 6 belonging to the two removed capabilities are dropped. They remain
+`WorkItem` rows,
 so My Work, assignment, comments, and notifications keep working unchanged.
 Two field changes: `contextType` becomes `TASK` (from
 `WORKSTREAM_RESPONSIBILITY`), and `parentContextType` becomes `CAPABILITY`
@@ -86,16 +93,45 @@ Two existing defects are fixed as part of the move:
    `governance-voting`, `learning-design`, `facilitator-mgmt`,
    `exhibitor-management` — 27 responsibilities) key to slugs that are neither
    a lane nor a service, so nothing generates them today. They are re-keyed to
-   their correct capability.
+   their correct capability, except `governance-voting`, whose capability is
+   being removed; its responsibilities are dropped with it.
 2. **`spokesperson-prep` is service-keyed**, which the sibling rule forbids.
-   Its 3 responsibilities become tasks under Marketing & Comms, beside the
-   service rather than inside it. The explicit link between them is lost by
-   design.
+   Procuring a spokesperson and prepping one are independent work: the service
+   stays, and its 3 responsibilities become tasks under Marketing & Comms,
+   beside the service rather than inside it. This is the sibling rule working
+   as intended, not a compromise.
 
-**New services for gap capabilities.** Four capabilities have zero catalog
-services today, yet real events buy from them:
+The 6 tasks belonging to the two removed capabilities are dropped. Team &
+Delivery's 3 are kept — confirming shift cover and briefing the on-site team
+are real internal work with no service equivalent.
 
-| Capability | Today | Action |
+Closeout's 5 tasks are also kept, and need a home: they currently report under
+Commercial & Procurement, which is being removed. Settling supplier accounts,
+reconciling final spend, running the debrief, reporting against objectives,
+and closing guest-data obligations are the event team's own work at the end of
+the lifecycle. They move to **Team & Delivery**, the remaining capability that
+owns internal delivery work, rather than to Risk & Compliance, which takes
+Commercial's *money* but is about safety and compliance, not closeout.
+
+**Nine capabilities become seven.** `EVENT_DEFINITION` and
+`COMMERCIAL_AND_PROCUREMENT` are removed from `EventCapability` entirely.
+
+Both existed only to hold tasks that duplicate work already tracked elsewhere.
+Event Definition's tasks — maintain the stakeholder map, define decision
+rights, manage the approval cadence — describe the Concept stage that has
+already happened; the plan does not need a copy of its own authoring.
+Commercial & Procurement's tasks — define the procurement plan, manage
+quotation and supplier evaluation, govern contract decisions — *are* the
+service lifecycle, already carried per service by proposals, approvals, and
+collaboration.
+
+Neither holds a catalog service, so removing them costs no external work.
+Contingency and supplier spend move to **Risk & Compliance**, which keeps that
+money in the chart of accounts under a heading that owns real services.
+
+The remaining seven:
+
+| Capability | Services today | Action |
 |---|---|---|
 | Programme & Experience | 12 | unchanged |
 | Venue & Production | 6 | unchanged |
@@ -103,18 +139,25 @@ services today, yet real events buy from them:
 | Guest Management | 2 | unchanged |
 | Hospitality & Travel | 1 | add ground transport, accommodation booking |
 | Risk & Compliance | 0 | add event security, event insurance, medical cover |
-| Commercial & Procurement | 0 | task-only — procurement is the team's own work |
-| Event Definition | 0 | task-only — nobody buys governance |
 | Team & Delivery | 0 | task-only — crew is the team's own people |
 
-Commercial & Procurement is task-only despite holding budget: the money it
-carries funds *other* capabilities' purchases, while the procurement work
-itself — running the tender, negotiating, contracting — is the event team's.
-Three of nine capabilities therefore hold tasks and no services, which the UI
-must render as a normal state rather than an empty section.
+Team & Delivery is the one capability holding tasks and no services: crew is
+usually the event team's own people rather than a purchased capability. The UI
+must render that as a normal state, not an empty section.
 
-Without this the AI matching rule below cannot hold: there is nothing to match
-against for a third of the catalog.
+**Replacing the fallback capability.** `EVENT_DEFINITION` is currently the
+catch-all where unclassifiable costs land — `CostCategoryClassifier` returns
+it when no keyword matches, and `BudgetEstimateAnalyzer` uses it for a line
+with no capability. Routing those to Risk & Compliance instead would pollute a
+real heading with noise. Unclassified lines therefore carry a **null**
+capability and surface as uncategorised, which `BudgetCategoryDefaults`
+already renders as "Uncategorised". An unclassifiable cost is a state to show
+the planner, not to file under a heading that happens to be alphabetically
+convenient.
+
+The new services for Hospitality & Travel and Risk & Compliance are not
+optional polish: without them the AI matching rule below cannot hold, because
+two of the seven capabilities would have nothing to match against.
 
 ### Generation
 
@@ -140,7 +183,7 @@ a prompt and mapping change, not new machinery.
 
 ### Master Plan UI
 
-The Workstreams tab becomes nine capability sections mirroring the budget
+The Workstreams tab becomes seven capability sections mirroring the budget
 page's layout without the money, with richer per-item detail. Each section
 shows two independent lists:
 
@@ -150,6 +193,33 @@ shows two independent lists:
 Side by side, not nested, reflecting that they are siblings.
 `WorkstreamResponsibilityBoard` is replaced by a `CapabilityBoard` composing
 the same `@eventorch/ui` primitives.
+
+### Chart of accounts and tooling
+
+Removing two capabilities reaches beyond the enum:
+
+- **Cost categories.** V115 seeds a `cost_categories` row per capability and
+  V116 wires lanes to them. A new migration retires the `EVENT_DEFINITION` and
+  `COMMERCIAL_AND_PROCUREMENT` rows and repoints contingency and supplier
+  spend at `RISK_AND_COMPLIANCE`. Applied migrations are never edited.
+- **`ToolRegistry`.** Four tool registrations key to the removed capabilities
+  (BriefDocument, EventBudget, Proposal, and one unnamed). They move to the
+  nearest surviving capability rather than being deleted — the tools
+  themselves are still needed.
+- **`CostCategoryClassifier` and `BudgetEstimateAnalyzer`** return null
+  instead of the former catch-all, per the fallback rule above.
+
+### The delivery-lead role
+
+`EventRole.WORKSTREAM_LEAD` is a permission tier, not a label: it grants
+EDIT_PLAN and sits between `LEAD_PLANNER` and `SERVICE_OWNER`. The tier still
+has a job once lanes are gone — somebody below the lead planner needs to edit
+the plan — so it is **renamed `DELIVERY_LEAD`**, keeping identical rights and
+position. 19 references across backend and client update with it; no
+permission behaviour changes, and existing team members keep working.
+
+This is distinct from the workstream *lead* (`lead_team_member_id` on the
+Workstream row), which is removed outright along with the entity.
 
 ### Progress and readiness
 
@@ -164,18 +234,21 @@ become capability checks.
 Brief → Understanding → Budget estimate (AI, matched against catalog)
       → Budget lines (capability + amount)
       → Generation: capability → services (budget-scoped) + tasks (unconditional)
-      → Master Plan: 9 capability sections
+      → Master Plan: 7 capability sections
 ```
 
 ## Error handling
 
-- **Budget line with no capability** — already possible today; the line is
-  uncategorised and funds no service. Surfaced, not guessed at.
+- **Budget line with no capability** — now the destination for unclassifiable
+  costs that previously fell through to Event Definition. Rendered
+  "Uncategorised", surfaced rather than guessed at.
 - **Estimate line matching no catalog service** — flagged uncatalogued via the
   existing resolution path.
 - **Capability with tasks but no funded service** — expected and correct for
-  Event Definition, Team & Delivery, and Commercial & Procurement. The section
-  renders with tasks only, not as an empty or error state.
+  Team & Delivery. The section renders with tasks only, not as an empty or
+  error state.
+- **Budget line naming a removed capability** — cannot occur: the database
+  holds no budget lines, and the enum values are gone before any are written.
 - **Service de-scoped while holding commitment** — left active and flagged,
   never silently removed.
 
