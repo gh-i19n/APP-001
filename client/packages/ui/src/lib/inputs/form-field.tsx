@@ -132,8 +132,19 @@ export function FormField({
                     onValueChange={readOnly ? undefined : field.onChange}
                     disabled={disabled}
                   >
+                    {/*
+                      A read-only select must be unreachable, not merely
+                      un-clickable. `pointer-events-none` alone stops the mouse
+                      while leaving the trigger in the tab order and openable
+                      with Enter or Space — so a keyboard user could still open
+                      the list and pick a value the field is meant to forbid.
+                      aria-disabled and tabIndex -1 close that, and also tell a
+                      screen reader what the styling already tells everyone else.
+                    */}
                     <SelectTrigger
+                      aria-disabled={readOnly || undefined}
                       data-testid={name}
+                      tabIndex={readOnly ? -1 : undefined}
                       className={cn(
                         "w-full",
                         readOnly && "pointer-events-none opacity-100",
