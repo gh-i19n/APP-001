@@ -189,6 +189,8 @@ public class CorporatePlanGenerationService {
                 && plan.getCoordinationProposalFromConceptLockedAt().equals(event.getConceptLockedAt())
                 && COORDINATION_CATALOG_VERSION.equals(plan.getCoordinationProposalCatalogVersion());
         boolean committedCurrent = conceptLocked && isAlreadyGeneratedForCurrentBaseline(plan, event);
+        boolean workstreamsGenerated = !generationStore.findActiveWorkstreams(planId).isEmpty();
+        boolean budgetChangedSinceGeneration = budgetChangedSince(plan);
 
         CoordinationProposalStatus.State state;
         String message;
@@ -219,7 +221,34 @@ public class CorporatePlanGenerationService {
                 plan.getCoordinationProposedAt(),
                 plan.getCoordinationGeneratedAt(),
                 hasProposal ? plan.getCoordinationProposalCatalogVersion() : plan.getCoordinationCatalogVersion(),
+                workstreamsGenerated,
+                budgetChangedSinceGeneration,
                 message);
+    }
+
+    /**
+     * Whether the budget has moved since the lanes were generated.
+     *
+     * <p>Compares the most recent budget-line change against the moment
+     * Coordination was committed. Generation reads the budget lines to decide
+     * which services exist, so a line added, re-costed, or removed afterwards
+     * means the committed plan no longer reflects the money it was built from.
+     *
+     * <p>Deliberately a timestamp comparison rather than a stored snapshot or
+     * hash: it costs one query the page already needs, and it cannot drift out
+     * of agreement with the rows themselves the way a cached digest would.
+     * Answers false before anything is generated — there is nothing to be stale
+     * relative to, and the entry prompt handles that case on its own.
+     */
+    private boolean budgetChangedSince(CorporateEventPlan plan) {
+        Instant generatedAt = plan.getCoordinationGeneratedAt();
+        if (generatedAt == null || plan.getEventId() == null) {
+            return false;
+        }
+        return approvedBudgetLines(plan).stream()
+                .map(line -> line.getUpdatedAt() != null ? line.getUpdatedAt() : line.getCreatedAt())
+                .filter(java.util.Objects::nonNull)
+                .anyMatch(changedAt -> changedAt.isAfter(generatedAt));
     }
 
     /**

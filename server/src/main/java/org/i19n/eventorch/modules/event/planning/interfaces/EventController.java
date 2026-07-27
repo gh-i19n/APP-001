@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CompleteStageService;
+import org.i19n.eventorch.modules.event.planning.application.MarkStageReadyService;
 import org.i19n.eventorch.modules.event.planning.application.ConceptAmendmentService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventImpactService;
@@ -48,6 +49,7 @@ public class EventController {
     private final EventIdResolver eventIdResolver;
     private final StageReadinessService stageReadinessService;
     private final CompleteStageService completeStageService;
+    private final MarkStageReadyService markStageReadyService;
     private final ConceptAmendmentService conceptAmendmentService;
     private final EventImpactService eventImpactService;
     private final org.i19n.eventorch.modules.event.planning.application.EventPermissions eventPermissions;
@@ -184,7 +186,7 @@ public class EventController {
         @PathVariable String eventId,
         @PathVariable EventStage stage
                                                                     ) {
-        Event event = eventService.markStageReady(eventId, stage);
+        Event event = markStageReadyService.markStageReady(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 

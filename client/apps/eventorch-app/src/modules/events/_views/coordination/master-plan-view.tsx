@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@eventorch/ui/components/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import {
   Tabs,
@@ -39,6 +40,7 @@ import type {
 import { EditWorkstreamDialog } from "../dashboards/shared/edit-workstream-dialog";
 import { PlanningInitializationControl } from "../dashboards/planning-initialization-control";
 import { PlanningGraph } from "../planning/planning-graph";
+import { CoordinationEntryPrompt } from "./coordination-entry-prompt";
 import { ResponsibilityDialog } from "./responsibility-dialog";
 import { ScheduleEmptyState, ScheduleItemCard } from "./schedule-item-cards";
 import { WorkstreamResponsibilityBoard } from "./workstream-responsibility-board";
@@ -104,6 +106,15 @@ export function MasterPlanView() {
     responsibilityWorkstreamId,
   );
 
+  // The Coordination entry prompt. Shown once per visit when the plan has no
+  // lanes at all, and dismissible — it is a signpost, not a gate. Tracked
+  // separately from "has lanes" so dismissing it does not re-open on re-render.
+  const [entryPromptDismissed, setEntryPromptDismissed] = useState(false);
+  const workstreamsGenerated =
+    proposalStatus.data?.workstreamsGenerated ?? true;
+  const budgetChanged =
+    proposalStatus.data?.budgetChangedSinceGeneration ?? false;
+
   /** Generates or refreshes the shared Coordination model from approved Concept. */
   function runCoordinationHandoff() {
     if (!planId) return;
@@ -152,6 +163,34 @@ export function MasterPlanView() {
                   </div>
                 ) : null}
               </div>
+              {/* The budget moved after these lanes were generated from it.
+                  Generation reads the budget lines to decide which services
+                  exist, so the committed plan was built from figures that no
+                  longer hold — this is the CTA that reconciles them. */}
+              {budgetChanged && workstreamsGenerated && planId ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-warning bg-warning-50 px-3 py-2.5">
+                  <Icon
+                    className="shrink-0 text-warning"
+                    name="AlertTriangle"
+                    size={14}
+                  />
+                  <p className="flex-1 text-xs text-ink-4">
+                    The budget has changed since these workstreams were
+                    generated. Update them so the services match what the money
+                    now says.
+                  </p>
+                  <Button
+                    disabled={generatePlanning.isPending}
+                    size="sm"
+                    variant="outline"
+                    onClick={runCoordinationHandoff}
+                  >
+                    {generatePlanning.isPending
+                      ? "Updating…"
+                      : "Update from budget"}
+                  </Button>
+                </div>
+              ) : null}
               {generationError ? (
                 <p className="mt-3 text-sm text-danger">{generationError}</p>
               ) : proposalStatus.data?.message && planId ? (
@@ -427,6 +466,26 @@ export function MasterPlanView() {
                   }
                 : undefined
             }
+          />
+
+          {/* Arriving at Coordination with nothing to assign work to. Waits for
+              the status query so it cannot flash before the answer is known. */}
+          <CoordinationEntryPrompt
+            budgetHref={eventId ? `/events/${eventId}/budget` : "#"}
+            canGenerate={conceptApproval.approved}
+            isGenerating={generatePlanning.isPending}
+            open={
+              proposalStatus.isSuccess &&
+              !workstreamsGenerated &&
+              !entryPromptDismissed
+            }
+            onGenerate={() => {
+              setEntryPromptDismissed(true);
+              runCoordinationHandoff();
+            }}
+            onOpenChange={(next) => {
+              if (!next) setEntryPromptDismissed(true);
+            }}
           />
         </>
       )}

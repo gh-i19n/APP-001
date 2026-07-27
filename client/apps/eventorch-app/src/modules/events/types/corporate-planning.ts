@@ -413,6 +413,14 @@ export interface CoordinationProposalStatusResponse {
   readonly proposedAt: string | null;
   readonly committedAt: string | null;
   readonly catalogVersion: string | null;
+  /** Whether the plan has any delivery lane yet — drives the Coordination entry prompt. */
+  readonly workstreamsGenerated: boolean;
+  /**
+   * Whether a budget line changed after the lanes were generated from it.
+   * Generation reads the budget to decide which services exist, so this means
+   * the committed lanes were built from figures that no longer hold.
+   */
+  readonly budgetChangedSinceGeneration: boolean;
   readonly message: string;
 }
 
