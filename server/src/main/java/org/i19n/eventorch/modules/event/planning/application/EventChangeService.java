@@ -39,7 +39,7 @@ public class EventChangeService {
 
         ImpactContext ctx = eventImpactService.loadContext(eventId);
         PlanImpactAnalyzer.ImpactPreview impact = planImpactAnalyzer.analyze(
-            event, ctx.services(), ctx.workstreams(), ctx.currentReadiness(), changedFields);
+            event, ctx.services(), ctx.currentReadiness(), changedFields);
 
         changedFields.forEach((field, value) ->
             applyEventField(event, field, value != null ? value.toString() : null));

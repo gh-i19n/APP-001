@@ -32,8 +32,8 @@ public interface ServiceRequirementRepository
 
     List<ServiceRequirement> findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(UUID planId);
 
-    java.util.Optional<ServiceRequirement> findByPlanIdAndWorkstreamIdAndServiceCode(
-        UUID planId, String workstreamId, String serviceCode);
+    java.util.Optional<ServiceRequirement> findByPlanIdAndServiceCode(
+        UUID planId, String serviceCode);
 
     void deleteByPlanId(UUID planId);
 

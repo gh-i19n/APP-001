@@ -8,14 +8,14 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 
 /** How service nodes are grouped and emphasised on the planning graph canvas. */
-export type GraphArrangement = "workstream" | "timeline" | "critical-path";
+export type GraphArrangement = "capability" | "timeline" | "critical-path";
 
 export const GRAPH_ARRANGEMENTS: readonly {
   readonly value: GraphArrangement;
   readonly label: string;
   readonly icon: AnyIconName;
 }[] = [
-  { value: "workstream", label: "Workstream", icon: "LayoutDashboard" },
+  { value: "capability", label: "Capability", icon: "LayoutDashboard" },
   { value: "timeline", label: "Timeline", icon: "Calendar" },
   { value: "critical-path", label: "Critical path", icon: "TrendingUp" },
 ];

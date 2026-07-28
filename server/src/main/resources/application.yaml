@@ -52,7 +52,7 @@ eventorch:
     # `noop` is safe for development/test-style runs where outbound email is not
     # configured. Real deployments should set EMAIL_PROVIDER=resend and provide
     # RESEND_API_KEY.
-    provider: ${EMAIL_PROVIDER:noop}
+    provider: ${EMAIL_PROVIDER:resend}
     from: ${EMAIL_FROM:}
     resend:
       api-key: ${RESEND_API_KEY:}

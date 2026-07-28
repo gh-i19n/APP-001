@@ -84,7 +84,7 @@ class EventPermissionsWorkItemTest {
 
     @Test
     void planEditorMayUpdateAnyWorkItemWithoutBeingAssignee() {
-        onTeamAs(EventRole.WORKSTREAM_LEAD);
+        onTeamAs(EventRole.DELIVERY_LEAD);
 
         assertThat(permissions.canUpdateWorkItem(eventId.toString(), workItemId))
             .isTrue();

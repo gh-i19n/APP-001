@@ -1,0 +1,231 @@
+package org.i19n.eventorch.modules.event.planning.application;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.shared.TenantContext;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+/**
+ * Owns package allocations and append-only commercial facts. Every total is
+ * validated through the canonical CommercialPositionCalculator.
+ */
+@Service
+@RequiredArgsConstructor
+public class PackageCommercialService {
+
+    private static final String PACKAGE_ENTITY = "DELIVERY_PACKAGE";
+    private static final String LEDGER_ENTITY = "COMMERCIAL_LEDGER_ENTRY";
+
+    private final CoordinationCommercialPort commercialPort;
+    private final EventCollaborationPort eventPort;
+    private final EventCollaborationService collaborationService;
+    private final CommercialPositionCalculator positionCalculator;
+    private final TenantContext tenantContext;
+
+    /** Allocates authorised capacity to a package without recording spend. */
+    @Transactional
+    public PackageAllocation allocate(
+        String eventIdOrSlug,
+        UUID packageId,
+        CreateAllocationCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        CommercialBudget budget = requireBudget(event.getId());
+        validateAllocation(command);
+        if (command.fundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
+            var current = positionCalculator.calculate(
+                budget,
+                commercialPort.findActiveAllocationsByBudgetId(budget.getId()),
+                commercialPort.findLedgerEntriesByBudgetId(budget.getId())
+            );
+            if (current.availableToAllocate().compareTo(command.amount()) < 0) {
+                throw new IllegalStateException(
+                    "Allocation exceeds the authorised budget available after contingency.");
+            }
+        }
+
+        PackageAllocation allocation = new PackageAllocation();
+        allocation.setCommercialBudgetId(budget.getId());
+        allocation.setDeliveryPackageId(deliveryPackage.getId());
+        allocation.setLabel(command.label().trim());
+        allocation.setFundingTreatment(command.fundingTreatment());
+        allocation.setAmount(command.amount());
+        allocation.setNotes(trimToNull(command.notes()));
+        PackageAllocation saved = commercialPort.saveAllocation(allocation);
+        deliveryPackage.setBudgetTreatment(command.fundingTreatment());
+        commercialPort.savePackage(deliveryPackage);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "PACKAGE_BUDGET_ALLOCATED",
+            PACKAGE_ENTITY,
+            deliveryPackage.getId(),
+            tenantContext.getUserId(),
+            command.amount() + " " + budget.getCurrency() + " allocated to "
+                + deliveryPackage.getName(),
+            null
+        );
+        return saved;
+    }
+
+    /**
+     * Appends a commercial fact. Existing entries remain untouched; corrections
+     * provide supersedesEntryId so projections ignore the replaced fact.
+     */
+    @Transactional
+    public CommercialLedgerEntry appendEntry(
+        String eventIdOrSlug,
+        UUID packageId,
+        AppendLedgerEntryCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        CommercialBudget budget = requireBudget(event.getId());
+        validateEntry(command, budget);
+        ServiceEngagement engagement = command.serviceEngagementId() == null
+            ? null
+            : commercialPort.findEngagementByIdAndPackageId(
+                    command.serviceEngagementId(),
+                    deliveryPackage.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Service engagement does not belong to this package."));
+        if (command.entryType() == CommercialLedgerEntryType.COMMITMENT
+            && engagement == null) {
+            throw new IllegalStateException(
+                "A supplier commitment must reference an authorised service engagement.");
+        }
+
+        CommercialLedgerEntry entry = new CommercialLedgerEntry();
+        entry.setCommercialBudgetId(budget.getId());
+        entry.setDeliveryPackageId(deliveryPackage.getId());
+        entry.setPackageAllocationId(command.packageAllocationId());
+        entry.setServiceEngagementId(command.serviceEngagementId());
+        entry.setParentEntryId(command.parentEntryId());
+        entry.setSupersedesEntryId(command.supersedesEntryId());
+        entry.setEntryType(command.entryType());
+        entry.setStatus(
+            command.status() == null ? CommercialLedgerStatus.DRAFT : command.status());
+        entry.setAmount(command.amount());
+        entry.setCurrency(budget.getCurrency());
+        entry.setReference(trimToNull(command.reference()));
+        entry.setDescription(trimToNull(command.description()));
+        entry.setEffectiveDate(command.effectiveDate());
+        entry.setCreatedBy(tenantContext.getUserId());
+        if (entry.getStatus() == CommercialLedgerStatus.APPROVED
+            || entry.getStatus() == CommercialLedgerStatus.POSTED) {
+            entry.setApprovedBy(tenantContext.getUserId());
+            entry.setApprovedAt(Instant.now());
+        }
+        CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(entry);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "COMMERCIAL_LEDGER_ENTRY_APPENDED",
+            LEDGER_ENTITY,
+            saved.getId(),
+            tenantContext.getUserId(),
+            saved.getEntryType() + " recorded for " + deliveryPackage.getName(),
+            null
+        );
+        return saved;
+    }
+
+    /** Enforces allocation semantics before writing commercial authority. */
+    private void validateAllocation(CreateAllocationCommand command) {
+        if (command.label() == null || command.label().isBlank()) {
+            throw new IllegalArgumentException("Allocation label is required.");
+        }
+        if (command.fundingTreatment() == null
+            || command.fundingTreatment() == PackageBudgetTreatment.TO_BE_ESTIMATED) {
+            throw new IllegalArgumentException("A resolved funding treatment is required.");
+        }
+        if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Allocation amount cannot be negative.");
+        }
+    }
+
+    /** Enforces currency and immutable-ledger requirements. */
+    private void validateEntry(
+        AppendLedgerEntryCommand command,
+        CommercialBudget budget
+    ) {
+        if (command.entryType() == null) {
+            throw new IllegalArgumentException("Ledger entry type is required.");
+        }
+        if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Ledger amount must be greater than zero.");
+        }
+        if (command.currency() != null
+            && !budget.getCurrency().equalsIgnoreCase(command.currency().trim())) {
+            throw new IllegalArgumentException(
+                "Ledger currency must match the event commercial budget.");
+        }
+    }
+
+    /** Resolves the replacement budget created from the confirmed guardrail. */
+    private CommercialBudget requireBudget(UUID eventId) {
+        return commercialPort.findBudgetByEventId(eventId)
+            .orElseThrow(() -> new IllegalStateException(
+                "Create a delivery package to initialize the Coordination budget."));
+    }
+
+    /** Resolves a package inside its event boundary. */
+    private DeliveryPackage requirePackage(Event event, UUID packageId) {
+        return commercialPort.findPackageByIdAndEventId(packageId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+    }
+
+    /** Resolves an event inside the signed-in organization. */
+    private Event requireEvent(String eventIdOrSlug) {
+        return eventPort.findEventByIdOrSlug(eventIdOrSlug, tenantContext.getOrganizationId())
+            .filter(event -> event.getOrganizationId().equals(tenantContext.getOrganizationId()))
+            .orElseThrow(() -> new NoSuchElementException("Event not found."));
+    }
+
+    /** Converts blank optional text to null at the application boundary. */
+    private String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Input for reserving one funding source against a package. */
+    public record CreateAllocationCommand(
+        String label,
+        PackageBudgetTreatment fundingTreatment,
+        BigDecimal amount,
+        String notes
+    ) {}
+
+    /** Input for appending a traceable estimate, quote, commitment, or actual. */
+    public record AppendLedgerEntryCommand(
+        UUID packageAllocationId,
+        UUID serviceEngagementId,
+        UUID parentEntryId,
+        UUID supersedesEntryId,
+        CommercialLedgerEntryType entryType,
+        CommercialLedgerStatus status,
+        BigDecimal amount,
+        String currency,
+        String reference,
+        String description,
+        java.time.LocalDate effectiveDate
+    ) {}
+}

@@ -139,9 +139,8 @@ export function ServiceWorkspaceShell({
             <ServiceBudgetLinkPanel
               budgetLineId={service.budgetLineId}
               eventId={eventId}
-              planId={planId}
               serviceId={service.id}
-              serviceWorkstreamCode={service.workstreamId}
+              serviceCapability={service.capabilityType}
             />
           ) : null}
 

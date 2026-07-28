@@ -1,3 +1,170 @@
+## 2026-07-27 — One flat catalog; two event types, derived not chosen
+
+Two changes with the same shape: a classification made before the brief was
+read, silently narrowing what the event could plan against.
+
+**Corporate subtypes retired.** The catalog gated services behind
+CorporateEventSubtype — trophy fabrication only for AWARDS_GALA, gift sourcing
+only for CLIENT_APPRECIATION_EVENT, stand build only for TRADE_SHOW_EXPO. Real
+events cross those lines: a leadership summit with an awards dinner and delegate
+gifts could not reach the awards or gift services at all, so that spend surfaced
+as "scope with no catalog service" and the planner hand-resolved a gap the
+catalog had created. All subtype services are folded into the thirteen permanent
+lanes as EXTENDED_ENTRIES; the ten subtype lanes are gone. `workstreamExtras` and
+`subtypeExternalServices` are quarantined under `depricated/` with the reasoning.
+Result: 13 lanes, 41 unique services, no duplicate slugs, none orphaned.
+
+Worth remembering: the existing `GeneratePlanConceptApprovalGateTest` caught a
+real omission mid-merge — `strategy-facilitation` was dropped while folding. It
+asserts the exact slug set across subtypes, so it now doubles as proof the merge
+lost nothing.
+
+**EventType reduced to CORPORATE_EVENT and SOCIAL_EVENT.** CONFERENCE,
+TRAINING_BOOTCAMP, and PRODUCT_LAUNCH described what an event was *about* rather
+than what kind it was, and duplicated the subtypes — a product launch was both,
+with nothing deciding which governed. No backend code branched on them. The
+frontend was staler still: the picker offered Wedding, Festival, Workshop and
+INTERNAL_OPS, values `V15__narrow_event_types.sql` had removed from the database
+constraint long ago.
+
+`EventTypeClassifier` derives the type from the brief's own eventType text at
+UOB generation (`stampEventType`), writing only on an actual change. Corporate is
+the default for unrecognised or absent text, deliberately: there is no social
+catalog yet, so guessing social would strand an event with no services. The
+markers are narrow — "gala", "awards", "party" and "dinner" are absent because
+they are routinely corporate.
+
+`V120__two_event_types.sql` folds old rows to CORPORATE_EVENT then narrows the
+CHECK constraint. Verified applied against the live database, both events intact.
+
+The edit form now renders event type read-only always, not only once a brief
+exists. Doing that exposed a real gap in the shared `FormField`: a read-only
+select was mouse-blocked via `pointer-events-none` but still keyboard-reachable
+and openable, so a derived field could be changed with the keyboard. Fixed with
+`aria-disabled` and `tabIndex -1` — verified in the browser.
+
+Not done: the estimate prompt still decides which services get selected. Merging
+made awards and gift services *reachable*; whether the AI picks them for a given
+brief is a separate question, untouched here.
+
+## 2026-07-27 — The estimate imports itself; Coordination stops depending on click order
+
+Three changes, one problem. Plan generation reads the budget lines to decide
+which services exist, and importing the estimate was a manual button. So a
+planner who generated the Master Plan before importing got a materially
+different plan from one who imported first — same event, same inputs, different
+result depending on the order two buttons were pressed.
+
+1. **Auto-import at Concept readiness.** `MarkStageReadyService` marks the stage
+   ready and then calls the existing `seedLinesFromApprovedEstimate`. Concept
+   readiness is the right fixed point because `EVENT_PLAN_APPROVED` ("Client
+   approval granted") is a BLOCKER check in it, satisfied exactly when the
+   concept baseline locks — and the importer refuses to run on an unlocked
+   concept, so any earlier trigger would fail by design.
+
+   The service is deliberately **not** `@Transactional`. The two steps each own
+   their transaction, so an import refused for an unrelated budget state (locked,
+   out for approval, currency mismatch) cannot roll the stage transition back.
+   Marking the inner call REQUIRES_NEW would not have worked either — a
+   self-invocation never reaches the proxy that would honour it.
+
+2. **Coordination entry prompt.** `coordinationProposalStatus` gained
+   `workstreamsGenerated`; the Master Plan shows a dismissible prompt when the
+   plan has no lanes, offering "Generate workstreams" or "See budget analysis".
+   Dismissible on purpose — a signpost, not a gate.
+
+3. **Budget-changed CTA.** `coordinationProposalStatus` also gained
+   `budgetChangedSinceGeneration`, a timestamp comparison between the newest
+   budget-line change and `coordinationGeneratedAt`. When true, the Master Plan
+   shows "Update from budget". Chosen over a stored hash because it costs one
+   query the page already makes and cannot drift from the rows themselves.
+
+Verified live end to end: mark-ready took the budget from 0 to 2 lines with no
+manual step; status read `workstreamsGenerated:false` before generating and
+`true` after; `budgetChangedSinceGeneration` went false → false → true across
+generate then edit-a-line. Both UI states screenshotted. Staged data and the
+throwaway org deleted afterwards.
+
+Known and pre-existing, not introduced here: no `Dialog` in this app renders an
+overlay, because the shared wrapper defaults Radix's `modal` prop to false, so
+the entry prompt shows the page through it.
+
+## 2026-07-27 — Resolved scope becomes a service at import
+
+Follow-on from the heading change below, and the answer to "why does the budget
+line say not yet decomposed, and why are there 8 services instead of 9".
+
+A resolved uncatalogued item reached the budget as money and stopped there. No
+`ServiceRequirement` was ever created for it, so its line read "not yet
+decomposed into services" permanently — nothing existed that could decompose
+it — and the work had no owner, no readiness, and no row on the services page.
+The estimate counted it, the budget spent it, the plan never knew it existed.
+
+The import now gives each resolved item a service of its own, linked to the line
+that funds it and costed at the line's amount. It is created **unassigned**: no
+workstream. Lanes are Coordination-stage rows and this scope is decided at
+Concept, so inventing one here would guess or force a lane into existence before
+the planner has designed the plan. Status is NEEDS_REVIEW, the same as a
+hand-added service, because the catalog never described this work.
+
+The pass runs on every import, not only when a line is newly created, and
+creates a service only where nothing already funds the line. That makes it
+idempotent and — the reason it is shaped this way — able to repair scope
+imported before this change. `PendingImportSummary` gained
+`pendingServiceCount` so the import action stays live for a budget whose lines
+are all present but whose work is missing; without it the repair could never be
+triggered from the UI.
+
+`generateServiceCode` moved to `ServiceRequirement` as a public static, since
+three callers now create services and a second copy of the formula would drift.
+
+Verified live against a disposable backend with a staged approved, concept-locked
+estimate: import returned `{imported:2, skipped:0, servicesCreated:1}`; the
+re-run returned `{imported:0, skipped:2, servicesCreated:0}`; after deleting the
+service, pending read `pendingServiceCount:1` and the import returned
+`{imported:0, skipped:2, servicesCreated:1}`. On screen the budget line changed
+to "Funds Speaker Fees and Management" with nothing left undecomposed, and the
+service appears on the Services page as Unassigned / Needs attention. Staged
+data and the throwaway org were deleted; the database is back to its prior
+contents (2 estimates, 2 events, 8 services, 9 budget lines).
+
+Not done: existing services still carry their lane from generation, and nothing
+backfills `BudgetLine.workstream_id` — imported lines still have none. Left
+alone deliberately.
+
+## 2026-07-27 — Uncatalogued scope resolves by cost heading (fix/uncatalogued-scope-capability-selection)
+
+The resolver dropdown on "Scope with no catalog service" was empty on every
+event, so no item could be resolved and no estimate carrying uncatalogued scope
+could ever be accepted. Root cause was not the panel: it was fed from
+`GET /plans/{planId}/workstreams`, whose rows are Coordination-stage lanes
+created by plan generation. This panel lives on Concept Approval, before any of
+that exists — `SELECT count(*) FROM workstreams` was 0 across the whole
+database, for every plan that had an estimate.
+
+The lane was never the answer anyway. It was only ever read to derive the cost
+heading (`headingForLane`), and `EstimateLine` has no workstream field at all,
+so the import wrote a line carrying a heading and dropped the lane. Asking the
+planner for the heading directly is the same decision one step shorter, and the
+heading list is a fixed domain enum that cannot be empty.
+
+Changed: the panel now takes `capabilities` (defaulting to `EVENT_CAPABILITIES`)
+instead of `workstreams`; `concept-budget-estimate.tsx` no longer calls
+`useWorkstreams`; the server requires a heading and treats a lane as an optional
+legacy source for one, so older clients and drafts saved under the old contract
+still resolve.
+
+Worth knowing: `BudgetLine` has a `workstream_id` column that the estimate
+import has never populated — only manual line create/update in `BudgetService`
+sets it. Imported lines carry a capability and no lane. That is unchanged here
+and was not in scope, but it is the real reason the lane question was cosmetic.
+
+Browser-verified end to end against a disposable backend (8081) with a staged
+estimate: dropdown lists all nine headings, selecting one and confirming
+persists `oneOffCapability` with a null workstream, flips the estimate to DRAFT,
+and the badge moves to "All resolved". Staged data and the throwaway org were
+deleted afterwards; the database is back to its prior contents.
+
 ## 2026-07-26 — Coverage check (ADR-019 slice 3)
 
 `ScopeCoverageEvaluator` reports brief sections carrying real content that no
@@ -2354,3 +2521,195 @@ Changed files:
 - `.ai/state/last-output.md`
 
 ---
+
+---
+
+## 2026-07-27 — Dev fixture: Concept-ready event seed
+
+`server/scripts/seed-concept-ready-event.{sh,sql}` mints an event whose Plan
+foundation gate is already six-of-eight green, leaving only **Budget estimate
+accepted** and **Client approval granted** open — the two checks every Concept
+approval change actually needs to exercise. One command, no AI calls, no
+server restart; re-runnable, and each run creates a new event without touching
+anything existing.
+
+Seeds: event baseline (London, 320 delegates, GBP 485k, 2027 dates), plan with
+`primary_subtype = LEADERSHIP_SUMMIT`, a CONFIRMED Understanding of the Brief
+with all five chapters confirmed, an APPROVED Big Idea plus its version
+snapshot, three plan objectives, the lead-planner team row, and one client
+contact so the approval request is reachable. Deliberately absent: any
+`budget_estimates` row, any `approvals` row, `concept_locked_at`.
+
+Internal review (pipeline step 2) is left undone on purpose: a review goes
+stale when the Concept changes, and accepting an estimate changes the Concept.
+
+**Verified live**, not inferred: `GET /events/{id}/stages/CONCEPT/readiness`
+returned exactly 6/8 with `BUDGET_ESTIMATE_APPROVED` and `EVENT_PLAN_APPROVED`
+the only failures. Generating an estimate on the fixture produced 13 lines
+across 6 chart-of-accounts headings (GBP 533k) plus 2 unresolved uncatalogued
+items — so the fixture lands directly on the scope-resolution path under
+active work — and acceptance was correctly refused until they are resolved.
+
+**Known sharp edge found while cleaning up:** deleting an event does not delete
+its plan. `corporate_event_plans.event_id` is `ON DELETE SET NULL`, so removing
+a seeded event leaves an orphan plan (and its big_idea_versions) behind.
+
+Also corrected: `.claude/skills/verify` pointed `JAVA_HOME` at
+`~/.jdks/temurin-25.0.3`, which does not exist here. The build's toolchain is
+Java 21 and the installed JDK is `/opt/jdk-21.0.11+10`.
+
+Not committed — the working branch (`fix/uncatalogued-scope-capability-selection`)
+carries unrelated in-flight work, and this is a separate logical change.
+## 2026-07-28 — Coordination architecture review started
+
+Investigating the owner-reported disconnect among budget, external services,
+planning-team accountability, and executable work. No product-code changes
+are authorized in this pass. The intended output is a candid correction of
+the uploaded work-package analysis grounded in the canonical 5C strategy and
+the current in-flight capability/service/task refactor.
+
+Owner clarified that this is not a repair or compatibility exercise. The
+analysis has been reframed as a greenfield domain replacement: discard the
+current budget/service/planning-team collaboration model, preserve only valid
+cross-cutting platform capabilities, quarantine obsolete active code, and
+introduce the replacement through forward-only migrations.
+
+Architecture-review outcome: replace the current model with a
+DeliveryPackage-centered Coordination bounded context. A package may be
+internal, external, hybrid, client-direct, or sponsored; external provider
+work is represented by ServiceEngagement children, while planning actions are
+package-scoped WorkItems and accepted outputs are Deliverables. Budget
+allocations point to packages and financial totals are derived from an
+append-only estimate/quote/commitment/invoice/payment/change ledger. Planning
+team membership remains a roster/access concern; PackageAssignment provides
+accountability.
+
+The current budget-driven generation and `capability -> service | task`
+sibling rule should be abandoned. Approved scope creates delivery packages;
+budget constrains and authorizes them. Concept retains only the approved
+budget guardrail plus an optional ROM feasibility projection. Detailed
+costing, allocation, sourcing, ownership, and the executable budget baseline
+belong to Coordination.
+## 2026-07-28 — ADR-020 backend foundation compiled
+
+Implemented the replacement Coordination commercial foundation as a new
+bounded context rather than adapting legacy budget/service relationships.
+Added the accepted ADR, forward-only V123 schema, delivery-package aggregates,
+package accountability, commercial guardrail, allocations and append-only
+ledger, provider engagements, package deliverables, package-scoped WorkItems,
+canonical financial projections, read model, DTOs, and thin controllers.
+
+Verification: `./gradlew compileJava` — BUILD SUCCESSFUL on Java 21.
+
+## 2026-07-28 — ADR-020 product journey implemented
+
+Cut the live Concept → Coordination commercial journey over to ADR-020.
+Concept saves and confirms only the client commercial guardrail. Coordination
+then creates accountable delivery packages and manages package allocation,
+ledger facts, provider sourcing/delivery, tasks, deliverables, acceptance,
+readiness, and immutable baselines.
+
+Replaced the primary Master Plan, Services, and Budget surfaces with views of
+the same package model. Removed the old estimate requirement from Concept
+approval and updated the approval snapshot/portal contract. Dependency-checked
+obsolete frontend budget and service surfaces were quarantined under
+`depricated/`.
+
+Verified the real local PostgreSQL Flyway history: V120, V121, V122, and V123
+are all applied successfully. V122 therefore remains immutable even though
+its architecture is superseded. Frontend lint, typecheck, 79 tests, and the
+production build pass. Backend `./gradlew check` also passes after aligning
+existing approval tests to the guardrail contract.
+
+## 2026-07-28 — ADR-020 demo seed data updated
+
+Updated `server/scripts/seed-concept-ready-event.sql` and its wrapper so one
+command now creates a clickable demo of the new commercial backbone instead of
+an unfinished Concept-budget fixture.
+
+Seed story:
+- Concept is complete: confirmed Brief Understanding, approved Big Idea,
+  confirmed commercial guardrail, approved client Concept approval, and locked
+  Concept baseline.
+- Coordination is populated from that authority: one Coordination plan, one
+  commercial budget/baseline, five delivery packages, package owners/reviewers,
+  five package allocations, five external service engagements, six package
+  deliverables, five package-scoped WorkItems, and eleven ledger entries across
+  estimate, quote, commitment, invoice, and payment facts.
+- The data deliberately shows the corrected distinctions: an internal package,
+  hybrid/external packages, human tasks under packages, provider services under
+  packages, accepted/submitted/change-required deliverables, and append-only
+  commercial history.
+
+Executed successfully against local Postgres:
+`./server/scripts/seed-concept-ready-event.sh "ADR020 Package Commercial Demo"`.
+Created event `8e8cf77b-8973-4d89-9e2b-0a65477fbcca` with slug
+`adr020-package-commercial-demo-8e8cf7`.
+
+Read-back confirmed:
+1 guardrail, 1 Coordination plan, 5 packages, 8 assignments, 5 allocations,
+5 service engagements, 6 deliverables, 5 package tasks, 11 ledger entries, and
+1 baseline.
+
+Verification: backend `./gradlew check` passed.
+
+## 2026-07-28 — Seed completed from Concept lifecycle into Coordination
+
+Extended the ADR-020 seed beyond guardrail → Coordination package rows. It now
+shows the full Concept lifecycle first:
+- source brief archived as `event_documents` + `brief_documents`;
+- Brief Understanding confirmed against that source;
+- two resolved Concept decisions for scope and commercial boundary;
+- approved Big Idea and objectives;
+- confirmed commercial guardrail;
+- real second reviewer user/team member;
+- approved internal Concept review with frozen package history;
+- approved client Concept approval using the same package snapshot;
+- Concept activity timeline before Coordination starts.
+
+Fresh verified event:
+`ADR020 Complete Lifecycle Demo`
+(`adr020-complete-lifecycle-demo-3a9bc9`,
+`3a9bc9ce-a71c-4248-8b98-72823bec4a60`).
+
+Read-back confirmed 1 brief source, 2 resolved Concept decisions, 1 internal
+review, 1 approved client approval, 9 activity entries, 1 confirmed guardrail,
+1 Coordination plan, 5 delivery packages, 5 service engagements, 6
+deliverables, 5 package tasks, and 11 ledger entries.
+
+Verification: `./gradlew check` passed.
+
+Important usage note: open the fresh slug above. If Master Plan is still empty
+for that slug, the running backend/frontend is likely stale relative to this
+branch and should be restarted; the rows exist in Postgres.
+
+## 2026-07-28 — Corrected seed to use real lifecycle gates
+
+Replaced the misleading direct-final-state seed flow with a lifecycle runner.
+`server/scripts/seed-concept-ready-event.sh` now creates the event through the
+API, uses deterministic SQL only for Concept facts that would otherwise require
+live AI, then drives guardrail confirmation, assigned internal review, public
+client approval, Concept lock, stage transitions, Coordination proposal/commit,
+and package creation through HTTP endpoints.
+
+Quarantined old direct SQL at
+`depricated/server/scripts/seed-concept-ready-event.final-state-broken.sql`.
+Added `server/scripts/seed-real-lifecycle-event-foundation.sql`.
+
+Successful run:
+`./server/scripts/seed-concept-ready-event.sh "Northwind Real Lifecycle Demo"`
+
+Final event:
+- Event ID `e9fc2a5b-e97a-4e25-b472-f406d4205d10`
+- Slug `northwind-real-lifecycle-demo-e9fc2a`
+- Plan ID `500b7128-46a8-4c1c-a426-291438109572`
+- Owner/reviewer emails both login with `0000000000`.
+
+Read-back proof from API/DB: Concept locked true, Brief Understanding
+`CONFIRMED`, 7 generated service nodes, 5 packages, 5 allocations, 5
+engagements, and 5 deliverables.
+
+## 2026-07-28T10:28:14+01:00 — Coordination blueprint journey started
+- Scope: add the guided user-journey layer above ADR-020 delivery packages so first-time planners see recommended package blueprints instead of a blank expert form.
+- Current 5C home: Coordination, immediately after Concept approval/commercial guardrail.
+- Constraints: preserve existing dirty ADR-020 diff, avoid depricated/ as guidance, keep frontend API calls in service wrappers, and use @eventorch/ui primitives/token-backed styling.

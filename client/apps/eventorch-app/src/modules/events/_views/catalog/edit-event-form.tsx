@@ -75,6 +75,17 @@ const BRIEF_DERIVED_FIELDS: ReadonlySet<string> = new Set([
   "corporateClient",
 ]);
 
+/**
+ * Fields nobody edits here, ever — not merely once a brief exists.
+ *
+ * Event type is derived from the Understanding of the Brief and is the input
+ * that selects the catalog an event plans against. Letting it be re-picked by
+ * hand would silently swap that catalog underneath a plan already built from
+ * the other one, which is not an edit so much as a different event. It stays
+ * visible because planners need to see what the brief concluded.
+ */
+const ALWAYS_READ_ONLY_FIELDS: ReadonlySet<string> = new Set(["eventType"]);
+
 export interface EditEventFormProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -405,7 +416,10 @@ export function EditEventForm({
                 type={resolveFieldType(fieldSchema["x-source"], name)}
                 placeholder={fieldSchema["x-description"]}
                 required={false}
-                readOnly={hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name)}
+                readOnly={
+                  ALWAYS_READ_ONLY_FIELDS.has(name) ||
+                  (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
+                }
                 options={
                   name === "leadPlannerId"
                     ? memberOptions

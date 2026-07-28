@@ -14,7 +14,6 @@ export interface BudgetLineDto {
   readonly label: string;
   readonly category: string | null;
   readonly capabilityType: EventCapability | null;
-  readonly workstreamId: string | null;
   readonly allocatedAmount: number;
   readonly sortOrder: number;
   readonly notes: string | null;
@@ -90,7 +89,6 @@ export interface BudgetSnapshotLine {
   readonly label: string;
   readonly category: string | null;
   readonly capabilityType: EventCapability | null;
-  readonly workstreamId: string | null;
   readonly allocatedAmount: number;
   readonly sortOrder: number;
 }
@@ -126,7 +124,6 @@ export interface AddBudgetLinePayload {
   readonly label: string;
   readonly category?: string | null;
   readonly capabilityType?: EventCapability | null;
-  readonly workstreamId?: string | null;
   readonly allocatedAmount?: number;
   readonly sortOrder?: number;
   readonly notes?: string | null;
@@ -136,7 +133,6 @@ export interface UpdateBudgetLinePayload {
   readonly label?: string;
   readonly category?: string | null;
   readonly capabilityType?: EventCapability | null;
-  readonly workstreamId?: string | null;
   readonly allocatedAmount?: number;
   readonly sortOrder?: number;
   readonly notes?: string | null;

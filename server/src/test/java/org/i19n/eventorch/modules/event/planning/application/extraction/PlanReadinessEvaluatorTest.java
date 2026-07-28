@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
@@ -20,7 +21,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.junit.jupiter.api.Test;
 
@@ -64,7 +64,6 @@ class PlanReadinessEvaluatorTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(),
                 true,
                 List.of(),
                 0,
@@ -76,7 +75,6 @@ class PlanReadinessEvaluatorTest {
         assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.NOT_READY);
         assertThat(readiness.coveragePercent()).isLessThan(25);
         assertThat(check(readiness, "PLANNING_WORKSPACE_INITIALIZED").complete()).isFalse();
-        assertThat(check(readiness, "WORKSTREAMS_HAVE_SERVICES").complete()).isFalse();
         assertThat(check(readiness, "CRITICAL_SERVICES_READY").complete()).isFalse();
     }
 
@@ -101,7 +99,6 @@ class PlanReadinessEvaluatorTest {
                 true,
                 true,
                 false,
-                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -137,7 +134,6 @@ class PlanReadinessEvaluatorTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             true,
             List.of(),
             100
@@ -156,7 +152,7 @@ class PlanReadinessEvaluatorTest {
                 "EVENT_BASELINE_DEFINED",
                 "OBJECTIVES_DEFINED",
                 "SCOPE_DEFINED",
-                "BUDGET_ESTIMATE_APPROVED",
+                "COMMERCIAL_GUARDRAIL_CONFIRMED",
                 "OPEN_QUESTIONS_RESOLVED",
                 "EVENT_PLAN_APPROVED"
             );
@@ -172,7 +168,6 @@ class PlanReadinessEvaluatorTest {
     @Test
     void eventBaselineRequiresAttendeeCount() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
-            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -199,16 +194,25 @@ class PlanReadinessEvaluatorTest {
         CorporateEventNormalization briefContent
     ) {
         PlanReadinessEvaluator.PlanReadinessContext base = readyContext(
-            List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-            true, List.of(), 100
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            true,
+            List.of(),
+            100
         );
         return new PlanReadinessEvaluator.PlanReadinessContext(
             base.plan(), base.event(), base.briefGenerated(), base.briefConfirmed(),
             briefContent,
             base.bigIdeaGenerated(), base.bigIdeaApproved(), base.workspaceInitialized(),
-            base.objectives(), base.workstreams(), base.services(), base.issues(), base.tasks(),
+            base.objectives(), base.services(), base.issues(), base.tasks(),
             base.deliverables(), base.approvals(), base.budgetLines(), base.dependencies(), base.risks(),
-            base.graphValid(), base.graphIssues(), base.planProgressPercent(), base.budgetEstimateApproved()
+            base.graphValid(), base.graphIssues(), base.planProgressPercent(),
+            base.commercialGuardrailConfirmed()
         );
     }
 
@@ -252,7 +256,6 @@ class PlanReadinessEvaluatorTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             true,
             List.of(),
             100
@@ -271,7 +274,6 @@ class PlanReadinessEvaluatorTest {
     void openNonCriticalIssuesCreateWarningsButDoNotBlockHandover() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
             List.of(issue(PlanningIssue.PlanningIssueSeverity.MEDIUM, PlanningIssue.PlanningIssueStatus.OPEN, "Confirm signage")),
-            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -305,7 +307,6 @@ class PlanReadinessEvaluatorTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             true,
             List.of(),
             100
@@ -326,7 +327,6 @@ class PlanReadinessEvaluatorTest {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
             List.of(),
             List.of(service(ServiceRequirementStatus.SCOPED, ServiceRequirementLifecycle.IDENTIFIED, true, true)),
-            List.of(workstream(true)),
             List.of(),
             List.of(),
             List.of(),
@@ -354,7 +354,6 @@ class PlanReadinessEvaluatorTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             true,
             List.of(),
             100
@@ -369,11 +368,10 @@ class PlanReadinessEvaluatorTest {
     }
 
     @Test
-    void missingServiceAndWorkstreamOwnersBlockReadiness() {
+    void missingServiceOwnersBlockReadiness() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
             List.of(),
             List.of(service(ServiceRequirementStatus.READY_FOR_COORDINATION, ServiceRequirementLifecycle.IDENTIFIED, false, true)),
-            List.of(workstream(false)),
             List.of(),
             List.of(),
             List.of(),
@@ -387,14 +385,12 @@ class PlanReadinessEvaluatorTest {
         PlanningDashboardSnapshotResponse.CoordinationHandover readiness = evaluator.evaluate(context);
 
         assertThat(readiness.outcome()).isEqualTo(PlanningDashboardSnapshotResponse.ReadinessOutcome.NOT_READY);
-        assertThat(check(readiness, "WORKSTREAM_LEADS_ASSIGNED").complete()).isFalse();
         assertThat(check(readiness, "CRITICAL_SERVICES_ASSIGNED").complete()).isFalse();
     }
 
     @Test
     void invalidDependenciesBlockReadiness() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
-            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -418,7 +414,6 @@ class PlanReadinessEvaluatorTest {
     @Test
     void highCriticalRisksWithoutMitigationBlockReadiness() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
-            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -447,7 +442,6 @@ class PlanReadinessEvaluatorTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             true,
             List.of(),
             100
@@ -464,7 +458,6 @@ class PlanReadinessEvaluatorTest {
     void readinessBecomesReadyWithGapsWhenOnlyWarningsRemain() {
         PlanReadinessEvaluator.PlanReadinessContext context = readyContext(
             List.of(issue(PlanningIssue.PlanningIssueSeverity.LOW, PlanningIssue.PlanningIssueStatus.OPEN, "Track catering")),
-            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -494,7 +487,6 @@ class PlanReadinessEvaluatorTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             true,
             List.of(),
             100
@@ -513,7 +505,6 @@ class PlanReadinessEvaluatorTest {
     private PlanReadinessEvaluator.PlanReadinessContext readyContext(
         List<PlanningIssue> issues,
         List<ServiceRequirement> services,
-        List<Workstream> workstreams,
         List<ServiceTask> tasks,
         List<Deliverable> deliverables,
         List<RiskItem> risks,
@@ -534,12 +525,10 @@ class PlanReadinessEvaluatorTest {
         EventBudget budget = budget(eventId);
         BudgetLine budgetLine = budgetLine(budget.getId());
 
-        Workstream workstream = workstreams.isEmpty() ? workstream("WS-1", Priority.CRITICAL, true) : workstreams.get(0);
-        workstream.setPlanId(planId);
         ServiceRequirement service = services.isEmpty()
             ? service(
                 planId,
-                workstream.getWorkstreamCode(),
+                EventCapability.VENUE_AND_PRODUCTION,
                 Priority.CRITICAL,
                 ServiceRequirementStatus.READY_FOR_COORDINATION,
                 ServiceRequirementLifecycle.IDENTIFIED,
@@ -549,8 +538,8 @@ class PlanReadinessEvaluatorTest {
             )
             : services.get(0);
         service.setPlanId(planId);
-        if (service.getWorkstreamId() == null || service.getWorkstreamId().isBlank()) {
-            service.setWorkstreamId(workstream.getWorkstreamCode());
+        if (service.getCapabilityType() == null) {
+            service.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
         }
         if (service.getBudgetLineId() == null) {
             service.setBudgetLineId(budgetLine.getId());
@@ -559,10 +548,6 @@ class PlanReadinessEvaluatorTest {
         if (services.isEmpty()) {
             services = List.of(service);
         }
-        if (workstreams.isEmpty()) {
-            workstreams = List.of(workstream);
-        }
-
         List<Approval> allApprovals = new ArrayList<>(approvals);
         allApprovals.add(approvedEventPlanApproval());
 
@@ -576,7 +561,6 @@ class PlanReadinessEvaluatorTest {
             true,
             true,
             List.of(objective),
-            workstreams,
             services,
             issues,
             tasks,
@@ -665,19 +649,7 @@ class PlanReadinessEvaluatorTest {
         return objective;
     }
 
-    private Workstream workstream(String code, Priority priority, boolean withLead) {
-        Workstream workstream = new Workstream();
-        workstream.setId(UUID.randomUUID());
-        workstream.setName("Workstream " + code);
-        workstream.setWorkstreamCode(code);
-        workstream.setPriority(priority);
-        workstream.setLeadTeamMemberId(withLead ? UUID.randomUUID() : null);
-        return workstream;
-    }
 
-    private Workstream workstream(boolean withLead) {
-        return workstream("WS-1", Priority.CRITICAL, withLead);
-    }
 
     private ServiceRequirement service(
         ServiceRequirementStatus status,
@@ -706,7 +678,7 @@ class PlanReadinessEvaluatorTest {
 
     private ServiceRequirement service(
         UUID planId,
-        String workstreamCode,
+        EventCapability capability,
         Priority priority,
         ServiceRequirementStatus status,
         ServiceRequirementLifecycle lifecycle,
@@ -717,15 +689,15 @@ class PlanReadinessEvaluatorTest {
         ServiceRequirement service = new ServiceRequirement();
         service.setId(UUID.randomUUID());
         service.setPlanId(planId);
-        service.setServiceName("Service " + workstreamCode);
-        service.setServiceCode("svc-" + workstreamCode);
+        service.setServiceName("Service " + capability.name());
+        service.setServiceCode("svc-" + capability.name());
         service.setCategory("CORE");
         service.setStatus(status);
         service.setLifecycleStatus(lifecycle);
         service.setRequiredPhase(PhaseScope.PLANNING);
         service.setPriority(priority);
         service.setTiming(ServiceTiming.PRE_EVENT);
-        service.setWorkstreamId(workstreamCode);
+        service.setCapabilityType(capability);
         service.setAssignedTeamMemberId(withAssignee ? UUID.randomUUID() : null);
         service.setBudgetLineId(budgetLineId);
         if (withDefinition) {

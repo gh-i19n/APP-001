@@ -189,7 +189,6 @@ export function ClarificationQuestionsPanel({
         "This risk could not be added. Check the description and try again.",
       )
     : null;
-  const workstreams = snapshotQuery.data?.workstreams ?? [];
   const services = snapshotQuery.data?.serviceGraph.nodes ?? [];
   const conversionsAvailable = Boolean(effectivePlanId);
   const workspaceReady = services.length > 0;
@@ -278,7 +277,6 @@ export function ClarificationQuestionsPanel({
         open={serviceItem !== null}
         saving={convertToService.isPending}
         services={services}
-        workstreams={workstreams}
       />
       <ConvertOpenItemToConstraintModal
         error={constraintError}

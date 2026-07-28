@@ -24,8 +24,9 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceReq
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamResponse;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogListResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.shared.ApiResponse;
@@ -194,7 +195,7 @@ public class CorporateEventPlanController {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.proposeCoordinationPlan(planId)));
     }
 
-    /** Commits the reviewed Coordination proposal into real workstream and service rows. */
+    /** Commits the reviewed Coordination proposal into real service and task rows. */
     @Operation(summary = "Commit the reviewed Coordination generation proposal")
     @PostMapping("/{planId}/coordination/commit")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
@@ -225,95 +226,46 @@ public class CorporateEventPlanController {
                 .ok(ApiResponse.success(CorporateEventPlanResponse.from(planGenerationService.approvePlan(planId))));
     }
 
-    @Operation(summary = "Get available catalog services for a workstream (excludes already-added)")
-    @GetMapping("/{planId}/catalog/workstream/{workstreamSlug}")
-    public ResponseEntity<ApiResponse<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse>> getAvailableWorkstreamServices(
-            @PathVariable UUID planId, @PathVariable String workstreamSlug) {
+    /**
+     * Lists catalog services a capability can still add, excluding ones already
+     * on the plan.
+     *
+     * Keyed by capability rather than by a lane slug: the lane layer is gone, and
+     * a capability is a fixed enum heading, so there is no create/update/archive
+     * counterpart to this — the seven headings always exist. That is why the
+     * workstream CRUD endpoints that used to sit here were removed outright
+     * rather than renamed.
+     */
+    @Operation(summary = "Get available catalog services for a capability (excludes already-added)")
+    @GetMapping("/{planId}/catalog/capability/{capability}")
+    public ResponseEntity<ApiResponse<CapabilityCatalogResponse>> getAvailableCapabilityServices(
+            @PathVariable UUID planId, @PathVariable EventCapability capability) {
         return ResponseEntity
-                .ok(ApiResponse.success(planGenerationService.getAvailableWorkstreamServices(planId, workstreamSlug)));
+                .ok(ApiResponse.success(planGenerationService.getAvailableCapabilityServices(planId, capability)));
     }
 
-    /** Lists corporate catalog workstreams that can be added to this plan. */
-    @Operation(summary = "Get available catalog workstreams")
-    @GetMapping("/{planId}/catalog/workstreams")
-    public ResponseEntity<ApiResponse<WorkstreamCatalogListResponse>> getAvailableWorkstreams(@PathVariable UUID planId) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.getAvailableWorkstreams(planId)));
+    /** Lists every capability with its catalog services and current plan state. */
+    @Operation(summary = "Get the capability catalog for the plan")
+    @GetMapping("/{planId}/catalog/capabilities")
+    public ResponseEntity<ApiResponse<CapabilityCatalogListResponse>> getCapabilityCatalog(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(planGenerationService.getCapabilityCatalog(planId)));
     }
 
-    /** Adds a catalog workstream template as an editable Coordination lane. */
-    @Operation(summary = "Add a catalog workstream")
-    @PostMapping("/{planId}/catalog/workstreams/{workstreamSlug}/add")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<WorkstreamResponse>> addCatalogWorkstream(
-            @PathVariable UUID planId, @PathVariable String workstreamSlug) {
-        return ResponseEntity.ok(ApiResponse.success(
-                WorkstreamResponse.from(planGenerationService.addCatalogWorkstream(planId, workstreamSlug))));
-    }
-
-    @Operation(summary = "Add a catalog service to a workstream")
-    @PostMapping("/{planId}/catalog/workstream/{workstreamSlug}/add/{serviceSlug}")
+    @Operation(summary = "Add a catalog service under a capability")
+    @PostMapping("/{planId}/catalog/capability/{capability}/add/{serviceSlug}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> addCatalogService(
-            @PathVariable UUID planId, @PathVariable String workstreamSlug, @PathVariable String serviceSlug) {
+            @PathVariable UUID planId, @PathVariable EventCapability capability, @PathVariable String serviceSlug) {
         return ResponseEntity
-                .ok(ApiResponse.success(planGenerationService.addCatalogService(planId, workstreamSlug, serviceSlug)));
+                .ok(ApiResponse.success(planGenerationService.addCatalogService(planId, capability, serviceSlug)));
     }
 
-    @Operation(summary = "Remove a catalog service from a workstream")
-    @DeleteMapping("/{planId}/catalog/workstream/{workstreamSlug}/remove/{serviceSlug}")
+    @Operation(summary = "Remove a catalog service from a capability")
+    @DeleteMapping("/{planId}/catalog/capability/{capability}/remove/{serviceSlug}")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<Void> removeCatalogService(
-            @PathVariable UUID planId, @PathVariable String workstreamSlug, @PathVariable String serviceSlug) {
-        planGenerationService.removeCatalogService(planId, workstreamSlug, serviceSlug);
-        return ResponseEntity.noContent().build();
-    }
-
-    @Operation(summary = "Get workstreams for the plan")
-    @GetMapping("/{planId}/workstreams")
-    public ResponseEntity<ApiResponse<List<Workstream>>> getWorkstreams(@PathVariable UUID planId) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.getWorkstreams(planId)));
-    }
-
-    /** Creates a planner-owned workstream for service lanes the generator missed. */
-    @Operation(summary = "Create a workstream")
-    @PostMapping("/{planId}/workstreams")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<WorkstreamResponse>> createWorkstream(
-            @PathVariable UUID planId, @RequestBody CreateWorkstreamRequest request) {
-        Workstream workstream = planGenerationService.createWorkstream(
-                planId, request.name(), request.description(), request.ownerRole(),
-                request.priority(), request.leadTeamMemberId());
-        return ResponseEntity.ok(ApiResponse.success(WorkstreamResponse.from(workstream)));
-    }
-
-    public record CreateWorkstreamRequest(
-            String name,
-            String description,
-            String ownerRole,
-            Priority priority,
-            UUID leadTeamMemberId) {
-    }
-
-    @Operation(summary = "Update a workstream's name, description, ownerRole, or lead")
-    @PatchMapping("/{planId}/workstreams/{workstreamId}")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<Workstream>> updateWorkstream(
-            @PathVariable UUID planId, @PathVariable UUID workstreamId, @RequestBody UpdateWorkstreamRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(planGenerationService.updateWorkstream(
-                planId, workstreamId, request.name(), request.description(), request.ownerRole(),
-                request.leadTeamMemberId())));
-    }
-
-    public record UpdateWorkstreamRequest(String name, String description, String ownerRole, UUID leadTeamMemberId) {
-    }
-
-    @Operation(summary = "Archive a workstream. Services are moved to moveToWorkstreamId if provided, otherwise unassigned.")
-    @DeleteMapping("/{planId}/workstreams/{workstreamId}")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<Void> archiveWorkstream(
-            @PathVariable UUID planId, @PathVariable UUID workstreamId,
-            @RequestParam(required = false) UUID moveToWorkstreamId) {
-        planGenerationService.archiveWorkstream(planId, workstreamId, moveToWorkstreamId);
+            @PathVariable UUID planId, @PathVariable EventCapability capability, @PathVariable String serviceSlug) {
+        planGenerationService.removeCatalogService(planId, capability, serviceSlug);
         return ResponseEntity.noContent().build();
     }
 
@@ -342,13 +294,13 @@ public class CorporateEventPlanController {
                 .success(planGenerationService.updateServiceRequirementFields(serviceRequirementId, fields)));
     }
 
-    @Operation(summary = "Add a service requirement to a workstream")
+    @Operation(summary = "Add a service requirement under a capability")
     @PostMapping("/{planId}/services")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> createServiceRequirement(
             @PathVariable UUID planId, @Valid @RequestBody CreateServiceRequirementRequest request) {
         return ResponseEntity.ok(ApiResponse.success(planGenerationService.createServiceRequirement(
-                planId, request.serviceName(), request.workstreamId(), request.priority(),
+                planId, request.serviceName(), request.capabilityType(), request.priority(),
                 request.category(), request.timing(), request.description(), request.ownerRole())));
     }
 

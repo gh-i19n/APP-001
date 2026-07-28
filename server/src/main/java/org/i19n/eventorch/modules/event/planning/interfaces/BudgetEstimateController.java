@@ -75,20 +75,18 @@ public class BudgetEstimateController {
         return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
             budgetEstimateService.resolveUncatalogued(
                 eventIdResolver.resolve(eventId), itemId, request.resolution(),
-                request.oneOffWorkstream(), request.oneOffCapability()))));
+                request.oneOffCapability()))));
     }
 
     /**
      * How the planner disposed of one uncatalogued item: which chart-of-accounts
-     * heading its money reports under. {@code oneOffWorkstream} is legacy and
-     * optional — older clients sent a lane and let the server derive the heading
-     * from it, which is still honoured, but the heading is what the budget keeps.
+     * heading its money reports under. The heading is asked for directly now
+     * that the lane layer is gone — it was always the part the budget kept.
      * There is no "fund it from another service" field — that merged two distinct
      * services into one budget line, see {@link UncataloguedResolution#MAPPED}.
      */
     public record ResolveUncataloguedRequest(
         UncataloguedResolution resolution,
-        String oneOffWorkstream,
         EventCapability oneOffCapability
     ) {}
 

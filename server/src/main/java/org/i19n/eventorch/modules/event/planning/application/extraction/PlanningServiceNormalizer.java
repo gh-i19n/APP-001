@@ -34,8 +34,6 @@ public class PlanningServiceNormalizer {
         if (plan == null) return PlanningPlanGeneration.empty();
 
         List<String> warnings = new ArrayList<>(safe(plan.validationWarnings()));
-        List<WorkstreamIdentity> workstreamIdentities = workstreamIdentities(plan.workstreams());
-        Map<String, String> workstreamRefs = referenceMap(workstreamIdentities);
         List<ServiceIdentity> serviceIdentities = serviceIdentities(plan.effectiveServices(), warnings);
         Map<String, String> serviceRefs = referenceMap(serviceIdentities);
         Map<String, String> serviceNames = displayNameMap(serviceIdentities);
@@ -44,10 +42,7 @@ public class PlanningServiceNormalizer {
             plan.risks(), serviceRefs, warnings);
         Set<String> riskIds = ids(risks.stream().map(PlanningPlanGeneration.RiskDef::id).toList());
         List<PlanningPlanGeneration.ServiceDef> services = normalizeServices(
-            serviceIdentities, serviceRefs, workstreamRefs, riskIds, warnings);
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams = normalizeWorkstreams(
-            workstreamIdentities, services, serviceRefs);
-        Map<String, String> workstreamNames = workstreamDisplayNameMap(workstreams);
+            serviceIdentities, serviceRefs, riskIds, warnings);
 
         PlanningPlanGeneration.BudgetStructureDef budget = normalizeBudget(
             plan.budgetStructure(), serviceRefs, warnings);
@@ -56,14 +51,13 @@ public class PlanningServiceNormalizer {
         List<PlanningPlanGeneration.StakeholderDef> stakeholders = normalizeStakeholders(
             plan.stakeholders(), serviceRefs, warnings);
         List<PlanningPlanGeneration.DependencyDef> dependencies = normalizeDependencies(
-            plan.dependencies(), serviceRefs, serviceNames, workstreamRefs, workstreamNames, warnings);
+            plan.dependencies(), serviceRefs, serviceNames, warnings);
 
         return new PlanningPlanGeneration(
             plan.eventSummary(),
             safe(plan.objectives()),
             plan.audienceProfile(),
             safe(plan.planningAssumptions()),
-            workstreams,
             services,
             services,
             budget,
@@ -118,7 +112,7 @@ public class PlanningServiceNormalizer {
         List<PlanningPlanGeneration.ServiceDef> finalServices = List.copyOf(merged);
         return new PlanningPlanGeneration(
             plan.eventSummary(), safe(plan.objectives()), plan.audienceProfile(),
-            safe(plan.planningAssumptions()), safe(plan.workstreams()),
+            safe(plan.planningAssumptions()),
             finalServices, finalServices,
             plan.budgetStructure(), plan.programmeStructure(), safe(plan.stakeholders()),
             plan.dependencies(), plan.risks(), plan.communications(), plan.sustainability(),
@@ -147,27 +141,9 @@ public class PlanningServiceNormalizer {
         return List.copyOf(identities);
     }
 
-    private List<WorkstreamIdentity> workstreamIdentities(
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams
-    ) {
-        List<WorkstreamIdentity> identities = new ArrayList<>();
-        Set<String> used = new HashSet<>();
-        for (PlanningPlanGeneration.WorkstreamDef workstream : safe(workstreams)) {
-            String name = clean(workstream.name());
-            if (name == null) continue;
-            identities.add(new WorkstreamIdentity(
-                workstream,
-                uniqueCode(workstream.id(), name, "workstream", used),
-                name
-            ));
-        }
-        return List.copyOf(identities);
-    }
-
     private List<PlanningPlanGeneration.ServiceDef> normalizeServices(
         List<ServiceIdentity> identities,
         Map<String, String> serviceRefs,
-        Map<String, String> workstreamRefs,
         Set<String> riskIds,
         List<String> warnings
     ) {
@@ -214,7 +190,7 @@ public class PlanningServiceNormalizer {
                 safe(service.coordinationRules()),
                 normalizeReadiness(service.readiness(), source, scope, missingFieldIds),
                 normalizeLifecycle(service.lifecycle(), service.status()),
-                normalizeWorkstreamId(service.workstreamId(), workstreamRefs),
+                service.capabilityType(),
                 dependencies.dependsOn().stream()
                     .map(PlanningPlanGeneration.ServiceDependencyRefDef::serviceId)
                     .toList(),
@@ -518,35 +494,6 @@ public class PlanningServiceNormalizer {
         );
     }
 
-    private List<PlanningPlanGeneration.WorkstreamDef> normalizeWorkstreams(
-        List<WorkstreamIdentity> identities,
-        List<PlanningPlanGeneration.ServiceDef> services,
-        Map<String, String> serviceRefs
-    ) {
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams = new ArrayList<>();
-        for (WorkstreamIdentity identity : identities) {
-            List<String> serviceIds = new ArrayList<>(resolveReferences(
-                identity.source().serviceIds(), serviceRefs));
-            for (PlanningPlanGeneration.ServiceDef service : services) {
-                if (identity.id().equals(service.workstreamId()) && !serviceIds.contains(service.id())) {
-                    serviceIds.add(service.id());
-                }
-            }
-            workstreams.add(new PlanningPlanGeneration.WorkstreamDef(
-                identity.id(),
-                identity.name(),
-                identity.source().description(),
-                identity.source().ownerRole(),
-                enumName(Priority.class, identity.source().priority(), Priority.MEDIUM),
-                identity.source().costCategoryCode(),
-                List.copyOf(serviceIds),
-                safe(identity.source().responsibilities()),
-                safe(identity.source().tasks())
-            ));
-        }
-        return List.copyOf(workstreams);
-    }
-
     private PlanningPlanGeneration.BudgetStructureDef normalizeBudget(
         PlanningPlanGeneration.BudgetStructureDef budget,
         Map<String, String> serviceRefs,
@@ -623,8 +570,6 @@ public class PlanningServiceNormalizer {
         List<PlanningPlanGeneration.DependencyDef> dependencies,
         Map<String, String> serviceRefs,
         Map<String, String> serviceNames,
-        Map<String, String> workstreamRefs,
-        Map<String, String> workstreamNames,
         List<String> warnings
     ) {
         List<PlanningPlanGeneration.DependencyDef> values = new ArrayList<>();
@@ -635,11 +580,9 @@ public class PlanningServiceNormalizer {
             DependencyNodeType toType = enumValue(
                 DependencyNodeType.class, dependency.toType(), DependencyNodeType.SERVICE);
             NodeRef from = resolveNode(
-                fromType, dependency.fromId(), dependency.fromNode(), serviceRefs, serviceNames,
-                workstreamRefs, workstreamNames);
+                fromType, dependency.fromId(), dependency.fromNode(), serviceRefs, serviceNames);
             NodeRef to = resolveNode(
-                toType, dependency.toId(), dependency.toNode(), serviceRefs, serviceNames,
-                workstreamRefs, workstreamNames);
+                toType, dependency.toId(), dependency.toNode(), serviceRefs, serviceNames);
             if (from == null || to == null) {
                 warnings.add("Dropped dependency with unresolved endpoint: "
                     + dependency.fromNode() + " -> " + dependency.toNode());
@@ -698,13 +641,10 @@ public class PlanningServiceNormalizer {
         String id,
         String label,
         Map<String, String> serviceRefs,
-        Map<String, String> serviceNames,
-        Map<String, String> workstreamRefs,
-        Map<String, String> workstreamNames
+        Map<String, String> serviceNames
     ) {
         return switch (type) {
             case SERVICE -> resolveTypedNode(type, id, label, serviceRefs, serviceNames);
-            case WORKSTREAM -> resolveTypedNode(type, id, label, workstreamRefs, workstreamNames);
             default -> {
                 String nodeId = clean(id);
                 String nodeLabel = clean(label);
@@ -810,12 +750,6 @@ public class PlanningServiceNormalizer {
         return enumName(ServiceCategory.class, mapped, ServiceCategory.OTHER);
     }
 
-    private String normalizeWorkstreamId(String value, Map<String, String> refs) {
-        if (value == null) return null;
-        String resolved = resolveReference(value, refs);
-        return resolved != null ? resolved : slug(value);
-    }
-
     private ServiceLifecycleStatus lifecycleStatusFor(String serviceStatus) {
         ServiceRequirementStatus status = enumValue(
             ServiceRequirementStatus.class, serviceStatus, ServiceRequirementStatus.REQUIRED);
@@ -892,15 +826,6 @@ public class PlanningServiceNormalizer {
         return names;
     }
 
-    private Map<String, String> workstreamDisplayNameMap(
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams
-    ) {
-        Map<String, String> names = new LinkedHashMap<>();
-        for (PlanningPlanGeneration.WorkstreamDef workstream : workstreams) {
-            names.put(workstream.id(), workstream.name());
-        }
-        return names;
-    }
 
     private Set<String> ids(List<String> ids) {
         Set<String> values = new HashSet<>();
@@ -954,7 +879,7 @@ public class PlanningServiceNormalizer {
             new PlanningPlanGeneration.ServiceLifecycleDef(
                 "PLANNING", "IDENTIFIED",
                 List.of("IDENTIFIED", "SCOPED", "VALIDATED", "READY_FOR_COORDINATION")),
-            entry.workstreamSlug(),
+            entry.capability(),
             entry.dependsOnSlugs(),
             entry.riskIfMissing(),
             entry.defaultOwnerRole()
@@ -992,7 +917,7 @@ public class PlanningServiceNormalizer {
             service.coordinationRules() != null ? service.coordinationRules() : List.of(),
             service.readiness(),
             service.lifecycle(),
-            service.workstreamId() != null ? service.workstreamId() : entry.workstreamSlug(),
+            service.capabilityType() != null ? service.capabilityType() : entry.capability(),
             service.dependencies() != null ? service.dependencies() : List.of(),
             service.riskIfMissing(),
             service.suggestedOwnerRole()
@@ -1008,7 +933,7 @@ public class PlanningServiceNormalizer {
         return values == null ? List.of() : values;
     }
 
-    private sealed interface Identity permits ServiceIdentity, WorkstreamIdentity {
+    private sealed interface Identity permits ServiceIdentity {
         String id();
         String name();
         String sourceId();
@@ -1025,16 +950,6 @@ public class PlanningServiceNormalizer {
         }
     }
 
-    private record WorkstreamIdentity(
-        PlanningPlanGeneration.WorkstreamDef source,
-        String id,
-        String name
-    ) implements Identity {
-        @Override
-        public String sourceId() {
-            return source.id();
-        }
-    }
 
     private record NodeRef(DependencyNodeType type, String id, String label) {}
 }

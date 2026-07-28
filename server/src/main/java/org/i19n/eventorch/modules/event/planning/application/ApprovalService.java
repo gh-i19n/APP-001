@@ -38,7 +38,7 @@ public class ApprovalService {
     private final EventRepository eventRepository;
     private final EventCollaborationService collaborationService;
     private final ApprovalRequestEmailService approvalRequestEmailService;
-    private final BudgetEstimateService budgetEstimateService;
+    private final CommercialGuardrailService commercialGuardrailService;
     private final ConceptInternalReviewService conceptInternalReviewService;
     private final StageReadinessService stageReadinessService;
 
@@ -120,14 +120,12 @@ public class ApprovalService {
         if (a.getRecipientContactId() == null) {
             throw new IllegalStateException("A saved client contact is required before sending");
         }
-        // The concept package sent to the client must include an analysed budget
-        // estimate, so a concept cannot be submitted for approval until the
-        // planner has accepted the budget estimate. ("Approve" is reserved for
-        // the client's decision on the concept; the planner "accepts" the estimate.)
+        // ADR-020: Concept approves the commercial boundary, not a detailed
+        // supplier estimate that can only be developed during Coordination.
         if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
-                && !budgetEstimateService.hasApprovedEstimate(a.getEventId())) {
+                && !commercialGuardrailService.isConfirmed(a.getEventId())) {
             throw new IllegalStateException(
-                    "Accept the budget estimate before submitting the concept for client approval.");
+                    "Confirm the commercial guardrail before submitting the concept for client approval.");
         }
         // A second team member must review the concept before it reaches the
         // client — closes the "no internal reviewer" gap against standard

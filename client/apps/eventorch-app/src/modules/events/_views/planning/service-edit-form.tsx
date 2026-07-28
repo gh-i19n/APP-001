@@ -50,7 +50,7 @@ export interface ServiceEditValues {
   readonly status: ServiceRequirementStatus;
   readonly priority: Priority;
   readonly timing: ServiceTiming;
-  readonly workstreamId: string | null;
+  readonly capabilityType: string | null;
   readonly owner: ServiceOwnerDef | null;
   readonly provider: ServiceProviderDef | null;
   readonly scope: ServiceScopeDef | null;
@@ -63,7 +63,7 @@ export interface ServiceEditValues {
   readonly newDependency: ServiceDependencyDraft | null;
 }
 
-export interface WorkstreamOption {
+export interface CapabilityOption {
   readonly id: string;
   readonly label: string;
 }
@@ -90,8 +90,8 @@ export interface ServiceEditFormSection {
 
 interface ServiceEditFormProps {
   readonly values: ServiceEditValues;
-  /** Reserved: the workstream and dependency UIs are hidden for now (call sites still pass these). */
-  readonly workstreams: readonly WorkstreamOption[];
+  /** Reserved: the capability and dependency UIs are hidden for now (call sites still pass these). */
+  readonly capabilities: readonly CapabilityOption[];
   readonly services: readonly ServiceOption[];
   readonly saving: boolean;
   readonly onSave: (values: ServiceEditValues) => void;
@@ -194,7 +194,7 @@ const serviceEditSchema = z.object({
   status: z.enum(PLANNER_STATUS_VALUES),
   priority: z.enum(PRIORITY_OPTIONS),
   timing: z.enum(TIMING_OPTIONS),
-  workstreamId: z.string(),
+  capabilityType: z.string(),
   ownerRole: z.string(),
   ownerName: z.string(),
   responsibleTeam: z.string(),
@@ -228,7 +228,7 @@ export type ServiceEditFormValues = z.infer<typeof serviceEditSchema>;
 /** One row in a repeatable single-line list (requirements / deliverables). */
 type FieldItem = { value: string };
 
-export const UNASSIGNED_WORKSTREAM_VALUE = "__UNASSIGNED__";
+export const UNASSIGNED_CAPABILITY_VALUE = "__UNASSIGNED__";
 export const NO_DEPENDENCY_VALUE = "__NO_DEPENDENCY__";
 
 const humanize = (value: string): string =>
@@ -314,7 +314,7 @@ export function toServiceEditFormValues(
     status: toPlannerStatus(values.status),
     priority: values.priority,
     timing: values.timing,
-    workstreamId: values.workstreamId ?? UNASSIGNED_WORKSTREAM_VALUE,
+    capabilityType: values.capabilityType ?? UNASSIGNED_CAPABILITY_VALUE,
     ownerRole: values.owner?.ownerRole ?? "",
     ownerName: values.owner?.ownerName ?? "",
     responsibleTeam: values.owner?.responsibleTeam ?? "",
@@ -355,7 +355,7 @@ export function toServiceEditValues(
     status: "NEEDS_REVIEW" as ServiceRequirementStatus,
     priority: "MEDIUM" as Priority,
     timing: "PRE_EVENT" as ServiceTiming,
-    workstreamId: null,
+    capabilityType: null,
     owner: null,
     provider: null,
     scope: null,
@@ -386,10 +386,10 @@ export function toServiceEditValues(
     status: formValues.status,
     priority: formValues.priority,
     timing: formValues.timing,
-    workstreamId:
-      formValues.workstreamId === UNASSIGNED_WORKSTREAM_VALUE
+    capabilityType:
+      formValues.capabilityType === UNASSIGNED_CAPABILITY_VALUE
         ? null
-        : formValues.workstreamId,
+        : formValues.capabilityType,
     owner: {
       ...(existing.owner ?? {}),
       ownerRole: formValues.ownerRole.trim() || null,
@@ -472,11 +472,11 @@ function appendServiceDependency(
 }
 
 export function buildServiceEditFormSchema(
-  workstreams: readonly WorkstreamOption[],
+  capabilities: readonly CapabilityOption[],
 ): readonly ServiceEditFormSection[] {
-  const workstreamOptions: Option[] = [
-    { value: UNASSIGNED_WORKSTREAM_VALUE, label: "Unassigned" },
-    ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
+  const capabilityOptions: Option[] = [
+    { value: UNASSIGNED_CAPABILITY_VALUE, label: "Unassigned" },
+    ...capabilities.map((item) => ({ value: item.id, label: item.label })),
   ];
   return [
     {
@@ -524,13 +524,13 @@ export function buildServiceEditFormSchema(
       ],
     },
     {
-      title: "Workstream",
+      title: "Capability",
       fields: [
         {
-          name: "workstreamId",
-          label: "Workstream",
+          name: "capabilityType",
+          label: "Capability",
           type: "select",
-          options: workstreamOptions,
+          options: capabilityOptions,
         },
       ],
     },
@@ -548,7 +548,7 @@ export function toServiceUpdateFields(
     status: values.status,
     priority: values.priority,
     timing: values.timing,
-    workstreamId: values.workstreamId,
+    capabilityType: values.capabilityType,
     owner: values.owner,
     provider: values.provider,
     scope: values.scope,
@@ -713,7 +713,7 @@ function RepeatableConstraintList({
 
 export function ServiceEditForm({
   values,
-  workstreams,
+  capabilities,
   saving,
   onSave,
   onCancel,
@@ -734,9 +734,9 @@ export function ServiceEditForm({
     onSave(toServiceEditValues(formValues, values)),
   );
 
-  const workstreamOptions: Option[] = [
-    { value: UNASSIGNED_WORKSTREAM_VALUE, label: "Unassigned" },
-    ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
+  const capabilityOptions: Option[] = [
+    { value: UNASSIGNED_CAPABILITY_VALUE, label: "Unassigned" },
+    ...capabilities.map((item) => ({ value: item.id, label: item.label })),
   ];
 
   return (
@@ -803,10 +803,10 @@ export function ServiceEditForm({
                 disabled={saving}
               />
               <FormField
-                name="workstreamId"
-                label="Workstream"
+                name="capabilityType"
+                label="Capability"
                 type="select"
-                options={workstreamOptions}
+                options={capabilityOptions}
                 disabled={saving}
               />
             </section>

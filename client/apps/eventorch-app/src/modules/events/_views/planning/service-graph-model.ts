@@ -5,6 +5,8 @@
  * graph onto this module is a tracked follow-up.
  */
 
+import type { EventCapability } from '../../types/corporate-planning'
+
 export interface ServiceIdFields {
   readonly id: string;
   readonly serviceCode: string | null;
@@ -13,7 +15,7 @@ export interface ServiceIdFields {
 
 export interface ServiceLaneFields {
   readonly id: string;
-  readonly workstreamId: string | null;
+  readonly capabilityType: EventCapability | null;
 }
 
 export interface DependencyEdgeFields {
@@ -25,11 +27,9 @@ export interface DependencyEdgeFields {
   readonly criticality: string;
 }
 
-export interface WorkstreamFields {
-  readonly id: string;
-  readonly code: string | null;
+export interface CapabilityFields {
+  readonly capability: EventCapability;
   readonly name: string;
-  readonly ownerRole: string | null;
   readonly progressPercent: number | null;
 }
 
@@ -40,10 +40,9 @@ export interface ResolvedEdge {
   readonly criticality: string;
 }
 
-export interface WorkstreamGroup {
+export interface CapabilityGroup {
   readonly id: string;
   readonly name: string;
-  readonly ownerRole: string | null;
   readonly progress: number | null;
   readonly serviceIds: readonly string[];
 }
@@ -113,39 +112,40 @@ export function computeDepths(
   return depth;
 }
 
-/** Groups services into workstream lanes (matching by workstream id OR code), orphans → Unassigned. */
-export function groupByWorkstream(
+/**
+ * Groups services under their capability; anything unplaced falls to Unassigned.
+ *
+ * Membership used to need an id-or-code match because a service stored its lane
+ * as a slug that came in two forms. A capability is a single enum on both sides,
+ * so this is now a direct equality test with nothing to reconcile.
+ */
+export function groupByCapability(
   services: readonly ServiceLaneFields[],
-  workstreams: readonly WorkstreamFields[],
-): WorkstreamGroup[] {
-  const workstreamKeys = new Set<string>();
-  workstreams.forEach((ws) => {
-    workstreamKeys.add(ws.id);
-    if (ws.code) workstreamKeys.add(ws.code);
-  });
-  const matches = (service: ServiceLaneFields, ws: WorkstreamFields): boolean => {
-    if (!service.workstreamId) return false;
-    return service.workstreamId === ws.id || (ws.code !== null && service.workstreamId === ws.code);
-  };
+  capabilities: readonly CapabilityFields[],
+): CapabilityGroup[] {
+  const knownCapabilities = new Set(
+    capabilities.map((capability) => capability.capability),
+  );
 
-  const groups: WorkstreamGroup[] = workstreams
-    .map((ws) => ({
-      id: ws.id,
-      name: ws.name,
-      ownerRole: ws.ownerRole,
-      progress: ws.progressPercent,
-      serviceIds: services.filter((service) => matches(service, ws)).map((service) => service.id),
+  const groups: CapabilityGroup[] = capabilities
+    .map((capability) => ({
+      id: capability.capability,
+      name: capability.name,
+      progress: capability.progressPercent,
+      serviceIds: services
+        .filter((service) => service.capabilityType === capability.capability)
+        .map((service) => service.id),
     }))
     .filter((group) => group.serviceIds.length > 0);
 
   const orphans = services.filter(
-    (service) => !service.workstreamId || !workstreamKeys.has(service.workstreamId),
+    (service) =>
+      !service.capabilityType || !knownCapabilities.has(service.capabilityType),
   );
   if (orphans.length > 0) {
     groups.push({
       id: UNASSIGNED_LANE_ID,
       name: 'Unassigned',
-      ownerRole: null,
       progress: null,
       serviceIds: orphans.map((service) => service.id),
     });

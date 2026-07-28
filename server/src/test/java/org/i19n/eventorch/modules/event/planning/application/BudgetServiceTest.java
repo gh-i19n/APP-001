@@ -5,10 +5,10 @@ import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.Test;
@@ -44,7 +44,7 @@ class BudgetServiceTest {
     @Mock
     private TenantContext tenantContext;
     @Mock
-    private org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort workstreamLookupPort;
+    private org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort costCategoryPort;
     // Real, not mocked: the planning-package arithmetic is a pure function, and
     // stubbing it would hide whether the budget actually reports it.
     private final org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator
@@ -55,7 +55,7 @@ class BudgetServiceTest {
         return new BudgetService(
             budgetPort,
             serviceRequirementPort,
-            workstreamLookupPort,
+            costCategoryPort,
             controlAccountCalculator,
             eventPort,
             collaborationService,
@@ -267,40 +267,33 @@ class BudgetServiceTest {
 
     /**
      * A budget line belongs to exactly one control account, and that is what makes
-     * an overrun attributable. Funding a service from a line baselined to a
-     * different lane is how the Budget page and the Master Plan came to disagree
-     * about the same work.
+     * an overrun attributable. Funding a service from a line budgeted under a
+     * different capability is how the Budget page and the Master Plan came to
+     * disagree about the same work.
      */
     @Test
-    void linkingAServiceToALineInAnotherLaneIsRejected() {
+    void linkingAServiceToALineUnderAnotherCapabilityIsRejected() {
         BudgetService service = newService();
         LinkFixture fixture = new LinkFixture();
         fixture.stubCommon();
-        fixture.line.setWorkstreamId(fixture.productionLane.getId());
-
-        when(workstreamLookupPort.findWorkstreamByPlanAndCode(fixture.planId, "venue-and-space"))
-            .thenReturn(Optional.of(fixture.venueLane));
-        when(workstreamLookupPort.findWorkstreamById(fixture.productionLane.getId()))
-            .thenReturn(Optional.of(fixture.productionLane));
+        fixture.line.setCapabilityType(EventCapability.PROGRAMME_AND_EXPERIENCE);
+        fixture.stubCapabilityLabels();
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("Production & Event Technology")
-            .hasMessageContaining("Venue & Site Operations");
+            .hasMessageContaining("Programme & experience")
+            .hasMessageContaining("Venue & production");
 
         verify(serviceRequirementPort, never()).saveServiceRequirement(any());
     }
 
     @Test
-    void linkingAServiceToALineInItsOwnLaneIsAllowed() {
+    void linkingAServiceToALineUnderItsOwnCapabilityIsAllowed() {
         BudgetService service = newService();
         LinkFixture fixture = new LinkFixture();
         fixture.stubCommon();
-        fixture.line.setWorkstreamId(fixture.venueLane.getId());
-
-        when(workstreamLookupPort.findWorkstreamByPlanAndCode(fixture.planId, "venue-and-space"))
-            .thenReturn(Optional.of(fixture.venueLane));
+        fixture.line.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
 
         service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
 
@@ -317,7 +310,24 @@ class BudgetServiceTest {
         BudgetService service = newService();
         LinkFixture fixture = new LinkFixture();
         fixture.stubCommon();
-        fixture.line.setWorkstreamId(null);
+        fixture.line.setCapabilityType(null);
+
+        service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
+
+        verify(serviceRequirementPort).saveServiceRequirement(fixture.service);
+    }
+
+    /**
+     * A service the planner has not yet filed under a capability is the same
+     * permissive state from the other side of the link.
+     */
+    @Test
+    void anUnplacedServiceCanStillBeFundedByAnyLine() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.service.setCapabilityType(null);
+        fixture.line.setCapabilityType(EventCapability.PROGRAMME_AND_EXPERIENCE);
 
         service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
 
@@ -332,8 +342,6 @@ class BudgetServiceTest {
         final UUID planId = UUID.randomUUID();
         final UUID serviceId = UUID.randomUUID();
         final UUID lineId = UUID.randomUUID();
-        final Workstream venueLane = lane("Venue & Site Operations");
-        final Workstream productionLane = lane("Production & Event Technology");
         final ServiceRequirement service = new ServiceRequirement();
         final BudgetLine line = new BudgetLine();
 
@@ -348,7 +356,7 @@ class BudgetServiceTest {
 
             service.setId(serviceId);
             service.setPlanId(planId);
-            service.setWorkstreamId("venue-and-space");
+            service.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
 
             line.setId(lineId);
             line.setEventBudgetId(budgetId);
@@ -362,12 +370,22 @@ class BudgetServiceTest {
                 .thenReturn(Optional.of(service));
         }
 
-        private Workstream lane(String name) {
-            Workstream workstream = new Workstream();
-            workstream.setId(UUID.randomUUID());
-            workstream.setPlanId(planId);
-            workstream.setName(name);
-            return workstream;
+        /**
+         * Names come from the chart of accounts, so the rejection message quotes
+         * whatever the Budget page shows rather than a second copy in Java.
+         */
+        void stubCapabilityLabels() {
+            when(costCategoryPort.findCostCategoryByCode(orgId, "VENUE_AND_PRODUCTION"))
+                .thenReturn(Optional.of(costCategory("Venue & production")));
+            when(costCategoryPort.findCostCategoryByCode(orgId, "PROGRAMME_AND_EXPERIENCE"))
+                .thenReturn(Optional.of(costCategory("Programme & experience")));
+        }
+
+        private org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory costCategory(
+                String displayName) {
+            var category = new org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory();
+            category.setDisplayName(displayName);
+            return category;
         }
     }
 
@@ -433,7 +451,7 @@ class BudgetServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.addLine(
             eventId,
-            new BudgetService.AddLineCommand("Venue", null, null, null, BigDecimal.ONE, 0, null)
+            new BudgetService.AddLineCommand("Venue", null, null, BigDecimal.ONE, 0, null)
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("locked");
 

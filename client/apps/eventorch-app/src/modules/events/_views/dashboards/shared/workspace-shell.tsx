@@ -10,7 +10,7 @@ import { OrgSwitcher } from "@/modules/auth/components/org-switcher";
 import { useLogout } from "@/modules/auth";
 import type {
   PlanningServiceNode,
-  PlanningWorkstreamNode,
+  PlanningCapabilityNode,
 } from "../../../types/corporate-planning";
 
 function categoryLabel(raw: string): string {
@@ -25,7 +25,7 @@ interface WorkspaceShellProps {
   readonly service: PlanningServiceNode;
   readonly eventId: string;
   readonly eventName: string;
-  readonly workstream: PlanningWorkstreamNode | null;
+  readonly capability: PlanningCapabilityNode | null;
   readonly actions?: ReactNode;
   readonly children: ReactNode;
 }
@@ -34,7 +34,7 @@ export function WorkspaceShell({
   service,
   eventId,
   eventName,
-  workstream,
+  capability,
   actions,
   children,
 }: WorkspaceShellProps) {
@@ -98,10 +98,10 @@ export function WorkspaceShell({
         <span className="text-ink-4 uppercase tracking-wider font-medium">
           {categoryLabel(service.category)}
         </span>
-        {workstream && (
+        {capability && (
           <>
             <span className="text-ink-6">·</span>
-            <span className="text-ink-4">{workstream.name}</span>
+            <span className="text-ink-4">{capability.name}</span>
           </>
         )}
         <span className="text-ink-6">·</span>

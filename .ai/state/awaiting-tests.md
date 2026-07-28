@@ -395,3 +395,208 @@ once the owner decides it's not worth covering.
   looked clean while CN¥900,000 was gone.
 - **Added:** 2026-07-26, during `fix/non-destructive-plan-regeneration`
   (ADR-019 slice 5 follow-up).
+
+### Uncatalogued scope is resolved by cost heading, not by workstream
+- **Where:** `BudgetEstimateService.resolveUncatalogued(...)`;
+  `uncatalogued-scope-panel.tsx` (`ItemResolver`, `ResolvedNote`);
+  `concept-budget-estimate.tsx`.
+- **Behavior to cover:**
+  - **The regression that motivated this, and the important one:** the resolver
+    dropdown must offer options on an event whose plan has no workstream rows.
+    Render `UncataloguedScopePanel` with an unresolved item and assert the
+    select lists all nine capabilities. Observed live before the fix: the
+    dropdown was empty on every event in the database, because it was fed from
+    `GET /plans/{planId}/workstreams` — Coordination-stage rows that do not
+    exist yet at Concept, where this panel lives. `SELECT count(*) FROM
+    workstreams` was 0 repo-wide, so no item could ever be resolved and no
+    estimate carrying uncatalogued scope could ever be accepted.
+  - `resolveUncatalogued` with `ONE_OFF` + `oneOffCapability` and **no**
+    workstream succeeds, stamps that capability, and reverts the estimate to
+    DRAFT.
+  - `resolveUncatalogued` with `ONE_OFF` and neither a capability nor a lane is
+    rejected with the "needs a cost heading" message.
+  - Backward compatibility: `ONE_OFF` + `oneOffWorkstream` only (no capability)
+    still derives the heading via `headingForLane` and succeeds — an older
+    client, or a draft saved before this change, must not break.
+  - `ResolvedNote` renders the heading for a new item, and still renders the
+    lane as a trailing note for a legacy item that carries one.
+- **Why it matters:** The acceptance gate depends on every item being
+  resolvable. While the dropdown was empty the gate was unpassable, so an
+  estimate with uncatalogued scope could not reach the client at all — and the
+  workstream it asked for was discarded at import anyway, since `EstimateLine`
+  carries only a capability.
+- **Added:** 2026-07-27, during `fix/uncatalogued-scope-capability-selection`.
+
+### Resolved uncatalogued scope becomes a service, not just money
+- **Where:** `BudgetEstimateBridgeService.ensureServicesForResolvedScope(...)`,
+  `scopeLinesMissingServices(...)`, `newServiceForResolvedScope(...)`;
+  `ServiceRequirement.generateServiceCode(...)`.
+- **Behavior to cover:**
+  - Importing an approved estimate that carries a resolved uncatalogued item
+    creates one `ServiceRequirement`: named from the line, categorised by the
+    line's capability, `workstreamId` null, status `NEEDS_REVIEW`,
+    `budgetLineId` pointing at the imported line, `allocatedAmount` equal to the
+    line. Verified live: `{imported:2, skipped:0, servicesCreated:1}`.
+  - **Idempotency, and the one that matters most:** re-running the import
+    creates no second service. Verified live: the re-run returned
+    `{imported:0, skipped:2, servicesCreated:0}`. A duplicate here would
+    double-count the work against one budget line.
+  - **The repair path:** a budget whose lines are all imported but whose scope
+    has no service reports `pendingServiceCount > 0` and the next import creates
+    it without touching lines. Verified live: after deleting the service,
+    pending read `{pendingLineCount:0, pendingServiceCount:1, hasPending:true}`
+    and the import returned `{imported:0, skipped:2, servicesCreated:1}`. This
+    is what repairs scope imported before this change.
+  - Two uncatalogued items sharing a label must not produce two services for the
+    one budget line they both match (the distinct-by-line-id guard).
+  - An event with no plan, or an estimate with no resolved scope, creates
+    nothing and does not throw.
+  - `generateServiceCode` returns the same code for the same name+id from both
+    call sites (generation and the import), and handles a name with no letters
+    (`SRVC-` prefix) and a name shorter than four letters.
+- **Why it matters:** Before this, resolved scope reached the budget as money
+  with no service behind it — the line read "not yet decomposed into services"
+  permanently, and the work had no owner, no readiness, and no place on the
+  plan. The idempotency and repair cases are the risky ones: the first can
+  double-create, the second is the only thing that fixes already-imported data.
+- **Added:** 2026-07-27, during `fix/uncatalogued-scope-capability-selection`.
+
+---
+
+## `server/scripts/seed-concept-ready-event.sql` — dev fixture drift guard
+
+- **What it should cover:** an assertion that a freshly seeded event passes
+  exactly six of the eight `PLAN_FOUNDATION` blocker checks, with
+  `BUDGET_ESTIMATE_APPROVED` and `EVENT_PLAN_APPROVED` the two that fail.
+- **Why it matters:** the seed hand-writes two JSON payloads —
+  `CorporateEventNormalization` into `brief_understandings.draft_json` and
+  `BigIdea` into `corporate_event_plans.big_idea_json`. Neither is produced by
+  the domain model, so a field rename in either record silently degrades the
+  fixture: the gate quietly drops to 5/8 and the next person assumes their own
+  change broke it. This is the one failure mode the fixture cannot self-report.
+- **Awkwardness worth weighing before writing it:** the seed is SQL run outside
+  the JVM, so a test would have to either shell out to psql from an
+  integration test, or duplicate the payloads as Java fixtures — and a
+  duplicate drifts just as easily as the thing it guards. A cheaper option is
+  a smoke assertion in an existing readiness integration test that builds the
+  same state through the services, which at least fails loudly when the record
+  shape moves.
+- **Verified manually on 2026-07-27:** seeded event evaluated live against
+  `GET /api/v1/events/{id}/stages/CONCEPT/readiness` returned exactly the
+  expected 6/8 with the right two open; generating an estimate on it produced
+  13 lines across 6 chart-of-accounts headings plus 2 unresolved uncatalogued
+  items, and acceptance was correctly blocked until they are resolved.
+- **Added:** 2026-07-27.
+
+### Estimate imports itself at Concept readiness, and the ordering conflict closes
+- **Where:** `MarkStageReadyService`; `CorporatePlanGenerationService.budgetChangedSince(...)`
+  and `coordinationProposalStatus(...)`; `coordination-entry-prompt.tsx`;
+  `master-plan-view.tsx`.
+- **Behavior to cover:**
+  - `markStageReady(CONCEPT)` imports the approved estimate. Verified live: 0
+    budget lines before, 2 after, with no manual import.
+  - `markStageReady` for any other stage imports nothing.
+  - **The non-fatal contract, and the one most likely to regress:** when the
+    import throws (budget LOCKED, budget out for approval, currency mismatch),
+    the stage still transitions to READY_FOR_GATE and the call returns success.
+    `MarkStageReadyService` is deliberately not `@Transactional` for this — a
+    future edit adding the annotation would silently roll the stage back, and
+    no existing test would catch it.
+  - Marking ready twice imports nothing the second time (the importer is
+    idempotent, so this should hold without extra guarding).
+  - `budgetChangedSinceGeneration` is false before generation, false right
+    after generating, and true once a budget line is added, re-costed, or
+    removed. Verified live in that order via the proposal-status endpoint.
+  - `workstreamsGenerated` is false for a plan with no lanes and true after
+    generation — it drives whether the Coordination prompt appears at all.
+  - The entry prompt renders both actions, is dismissible, and does not
+    re-appear after dismissal within the same visit; it shows the
+    "client needs to approve" copy when the concept is not approved.
+- **Why it matters:** Plan generation reads the budget lines to decide which
+  services exist, so generating before importing produced a materially
+  different plan from generating after — two planners doing the same work in a
+  different order got different events. The import is now pinned to a fixed
+  lifecycle point, which only holds if the non-fatal contract above holds.
+- **Added:** 2026-07-27, during `fix/uncatalogued-scope-capability-selection`.
+
+### One flat catalog, and two event types derived from the brief
+- **Where:** `CorporateEventCatalog.EXTENDED_ENTRIES` and `workstreams(...)`;
+  `EventTypeClassifier`; `BriefUnderstandingService.stampEventType(...)`;
+  `V120__two_event_types.sql`; `form-field.tsx` (read-only select).
+- **Behavior to cover:**
+  - **The regression the merge exists to prevent:** every catalog service is
+    reachable regardless of subtype. `GeneratePlanConceptApprovalGateTest`
+    already asserts the exact slug set and caught a real omission during this
+    change (`strategy-facilitation` was dropped while folding) — keep it, and
+    extend it to assert the lane count is 13 and that no service points at a
+    lane the catalog does not define.
+  - Awards, entertainment, and gift services resolve for an event with no
+    subtype at all — the case that produced "scope with no catalog service" on a
+    leadership summit.
+  - `EventTypeClassifier` returns SOCIAL_EVENT for "wedding reception",
+    CORPORATE_EVENT for "Leadership Summit", and CORPORATE_EVENT for null,
+    blank, and unrecognised text. **The default matters most:** there is no
+    social catalog yet, so a wrong SOCIAL_EVENT strands an event with no
+    services. Also assert the deliberately-absent terms still classify as
+    corporate — "awards gala", "corporate dinner", "christmas party".
+  - `stampEventType` writes only when the derived type differs, and does nothing
+    when the event id is unknown or the normalization has no event identity.
+  - Regenerating the UOB from a re-uploaded brief can change the stored type.
+  - A read-only select is not reachable: `aria-disabled="true"`, `tabIndex -1`,
+    `pointer-events: none`. Before this change it was only mouse-blocked, so a
+    keyboard user could still open it and change a derived field.
+- **Why it matters:** The subtype was a guess made before the brief was read
+  that silently narrowed the catalog; event type is the same guess one level up,
+  and it selects the catalog itself. Both are now derived from evidence.
+- **Added:** 2026-07-27, during `fix/uncatalogued-scope-capability-selection`.
+## 2026-07-28 — ADR-020 Coordination commercial backbone
+
+- `CommercialGuardrailService`: save/confirm/reopen, target not above ceiling,
+  and confirmed guardrails refusing silent edits. This protects the new
+  Concept commercial-authority boundary.
+- `DeliveryPackageCommandService`: initialization from a confirmed guardrail,
+  exactly-one accountable owner replacement, readiness requirements, forward
+  lifecycle transitions, and deliverable-based acceptance. These are the core
+  package invariants.
+- `PackageCommercialService` and `CommercialPositionCalculator`: controlled
+  allocations cannot exceed authority after contingency; superseded/reversed
+  ledger facts do not double-count; forecast is calculated per package; a
+  supplier commitment requires a package engagement. These protect the new
+  source of financial truth.
+- `PackageDeliveryService`: internal tasks may belong to external/hybrid
+  packages, engagement creation follows delivery strategy, deliverable owners
+  belong to the event, and explicit acceptance is recorded. These prove the
+  corrected service/task distinction.
+- `CoordinationCommercialQueryService`: one package workspace contains its
+  assignments, allocations, engagements, deliverables, and package-scoped
+  WorkItems without leaking another event's records.
+- Real PostgreSQL migration test for
+  `V123__coordination_commercial_backbone.sql`, including the partial unique
+  accountable-owner index and full V1→V123 chain. H2 does not execute Flyway,
+  so backend unit tests cannot validate this schema.
+
+## 2026-07-28 — ADR-020 demo seed data
+
+- `server/scripts/seed-concept-ready-event.sql`: automated Postgres smoke test
+  that runs the seed in a disposable database and asserts the seeded event has
+  one confirmed commercial guardrail, one Coordination plan, five delivery
+  packages, package assignments, allocations, service engagements,
+  deliverables, package-scoped WorkItems, ledger entries, and one commercial
+  baseline version.
+- **Why it matters:** this fixture is now the fastest way to judge the
+  guardrail → package → service/task/deliverable/ledger journey. If the schema
+  drifts, the demo can silently stop proving the overhaul unless the count and
+  relationship expectations are checked automatically.
+
+### Supersession — real lifecycle seed runner
+
+- The active fixture is now `server/scripts/seed-concept-ready-event.sh` plus
+  `server/scripts/seed-real-lifecycle-event-foundation.sql`, not the old direct
+  final-state SQL.
+- Add an automated smoke test that runs the lifecycle seed against a disposable
+  backend/database and asserts: event was created through the API, Brief
+  Understanding is confirmed, Big Idea is approved, guardrail is confirmed,
+  internal concept review is approved by the assigned reviewer, public client
+  approval locks the Concept, Coordination proposal/commit creates 7 service
+  graph nodes, and the package APIs create 5 packages with allocations,
+  engagements, deliverables, and ledger entries.

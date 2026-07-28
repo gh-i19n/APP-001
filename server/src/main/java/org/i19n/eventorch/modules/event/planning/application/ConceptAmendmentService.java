@@ -89,7 +89,7 @@ public class ConceptAmendmentService {
         details.put("servicesInSourcingOrLater", impact.servicesInSourcingOrLater());
         details.put("servicesCommittedOrBeyond", impact.servicesCommittedOrBeyond());
         details.put("committedTotal", impact.committedTotal());
-        details.put("workstreamsInProgress", impact.workstreamsInProgress());
+        details.put("capabilitiesInProgress", impact.capabilitiesInProgress());
 
         collaborationService.trackActivity(
             saved.getOrganizationId(), saved.getId(), "CONCEPT_REOPENED",

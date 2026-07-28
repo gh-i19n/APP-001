@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.springframework.stereotype.Component;
@@ -56,7 +57,7 @@ public class ControlAccountCalculator {
 
     /** What one control account holds, once its lines are rolled up. */
     public record ControlAccountTotals(
-        UUID workstreamId,
+        EventCapability capability,
         BigDecimal baselined,
         BigDecimal committedToWorkPackages,
         BigDecimal planningPackage,
@@ -125,10 +126,10 @@ public class ControlAccountCalculator {
             decompositionByLine.put(decomposition.budgetLineId(), decomposition);
         }
 
-        Map<UUID, ControlAccountTotals> totals = new LinkedHashMap<>();
+        Map<EventCapability, ControlAccountTotals> totals = new LinkedHashMap<>();
         for (BudgetLine line : lines == null ? List.<BudgetLine>of() : lines) {
-            UUID workstreamId = line.getWorkstreamId();
-            if (workstreamId == null) {
+            EventCapability capability = line.getCapabilityType();
+            if (capability == null) {
                 continue;
             }
             LineDecomposition decomposition = decompositionByLine.get(line.getId());
@@ -136,15 +137,15 @@ public class ControlAccountCalculator {
                 continue;
             }
             totals.merge(
-                workstreamId,
+                capability,
                 new ControlAccountTotals(
-                    workstreamId,
+                    capability,
                     decomposition.allocated(),
                     decomposition.committedToWorkPackages(),
                     decomposition.planningPackage(),
                     1),
                 (existing, addition) -> new ControlAccountTotals(
-                    workstreamId,
+                    capability,
                     existing.baselined().add(addition.baselined()),
                     existing.committedToWorkPackages().add(addition.committedToWorkPackages()),
                     existing.planningPackage().add(addition.planningPackage()),

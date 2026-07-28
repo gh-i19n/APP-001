@@ -12,7 +12,10 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Pl
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
@@ -20,7 +23,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
@@ -53,8 +55,9 @@ public class PlanningDashboardSnapshotService {
     private final EventPlanningCatalogRegistry catalogRegistry;
     private final DependencyGraphValidator dependencyGraphValidator;
     private final PlanReadinessEvaluator planReadinessEvaluator;
-    private final BudgetEstimateService budgetEstimateService;
+    private final CommercialGuardrailService commercialGuardrailService;
     private final WorkItemPort workItemPort;
+    private final CostCategoryPort costCategoryPort;
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -75,8 +78,8 @@ public class PlanningDashboardSnapshotService {
     }
 
     /**
-     * Joins workstreams, responsibilities, services, risks, and readiness into
-     * one response without moving ownership of those records into the UI.
+     * Joins capabilities, tasks, services, risks, and readiness into one
+     * response without moving ownership of those records into the UI.
      */
     private PlanningDashboardSnapshotResponse buildSnapshot(
             PlanningDashboardSnapshotPort.SnapshotData data) {
@@ -84,7 +87,6 @@ public class PlanningDashboardSnapshotService {
         UUID planId = plan.getId();
         UUID eventId = plan.getEventId();
         Event event = data.event();
-        List<Workstream> workstreams = data.workstreams();
         List<ServiceRequirement> services = data.services();
         List<DependencyEdge> dependencies = data.dependencies();
         List<RiskItem> risks = data.risks();
@@ -98,17 +100,20 @@ public class PlanningDashboardSnapshotService {
         Map<UUID, EventTeamMember> teamMembersByUserId = data.teamMembers().stream()
                 .filter(member -> member.getUserId() != null)
                 .collect(Collectors.toMap(EventTeamMember::getUserId, member -> member, (a, b) -> a));
-        Map<UUID, List<WorkItem>> responsibilitiesByWorkstream = workItemPort
+        // Tasks are keyed by the capability they sit under. The parent context id
+        // was a workstream row's UUID; a capability is an enum, so the parent is
+        // now the capability name and grouping is a plain string key.
+        Map<String, List<WorkItem>> tasksByCapability = workItemPort
                 .findByOrganizationIdAndEventIdAndContextType(
                         tenantContext.getOrganizationId(),
                         eventId,
-                        "WORKSTREAM_RESPONSIBILITY")
+                        "TASK")
                 .stream()
-                .filter(item -> item.getParentContextId() != null)
-                .collect(Collectors.groupingBy(WorkItem::getParentContextId));
+                .filter(item -> item.getParentContextKey() != null)
+                .collect(Collectors.groupingBy(WorkItem::getParentContextKey));
 
         DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
-        Integer planProgressPercent = progressCalculator.planProgress(workstreams, services);
+        Integer planProgressPercent = progressCalculator.planProgress(services);
         boolean bigIdeaApproved = isBigIdeaApproved(plan.getBigIdeaJson());
         PlanningDashboardSnapshotResponse.CoordinationHandover coordinationHandover = planReadinessEvaluator.evaluate(
                 new PlanReadinessEvaluator.PlanReadinessContext(
@@ -121,9 +126,8 @@ public class PlanningDashboardSnapshotService {
                         understanding != null ? understanding.content() : null,
                         plan.getBigIdeaJson() != null && !plan.getBigIdeaJson().isBlank(),
                         bigIdeaApproved,
-                        !workstreams.isEmpty() && !services.isEmpty(),
+                        !services.isEmpty(),
                         objectives,
-                        workstreams,
                         services,
                         data.issues(),
                         data.tasks(),
@@ -135,7 +139,7 @@ public class PlanningDashboardSnapshotService {
                         graphValidation.valid(),
                         graphValidation.issues(),
                         planProgressPercent,
-                        budgetEstimateService.hasApprovedEstimateForPlan(planId)));
+                        commercialGuardrailService.isConfirmed(eventId)));
         List<PlanningDashboardSnapshotResponse.DefinitionOfDoneItem> doneItems = planReadinessEvaluator
                 .toDefinitionOfDoneItems(coordinationHandover);
         boolean canApprove = planReadinessEvaluator.canApprove(coordinationHandover);
@@ -191,15 +195,7 @@ public class PlanningDashboardSnapshotService {
                 buildReadiness(planProgressPercent, canApprove),
                 coordinationHandover,
                 new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),
-                workstreams.stream()
-                        .map(w -> toWorkstreamNode(
-                                w,
-                                services,
-                                risks,
-                                teamMembersById,
-                                teamMembersByUserId,
-                                responsibilitiesByWorkstream.getOrDefault(w.getId(), List.of())))
-                        .toList(),
+                toCapabilityNodes(services, risks, teamMembersByUserId, tasksByCapability),
                 new PlanningDashboardSnapshotResponse.PlanningServiceGraph(
                         services.stream().map(service -> toServiceNode(service, catalogBySlug, teamMembersById))
                                 .toList()),
@@ -218,7 +214,7 @@ public class PlanningDashboardSnapshotService {
         // DoD
         // criterion is satisfied — prevents a misleading "100%" when big idea is
         // unapproved,
-        // workstreams lack services, or open items are unresolved.
+        // capabilities lack services, or open items are unresolved.
         int rawProgress = planProgressPercent != null ? planProgressPercent : 0;
         int progress = canApprove ? rawProgress : Math.min(rawProgress, 99);
         return new PlanningDashboardSnapshotResponse.Readiness(
@@ -230,63 +226,75 @@ public class PlanningDashboardSnapshotService {
                         0, ReadinessStatus.NOT_READY, List.of()));
     }
 
-    /** Builds one lane with separate service and internal-responsibility children. */
-    private PlanningDashboardSnapshotResponse.WorkstreamNode toWorkstreamNode(
-            Workstream workstream,
+    /**
+     * Builds the Master Plan's capability sections: one per heading that holds
+     * any work, each carrying its services and its tasks as independent lists.
+     *
+     * <p>Sections are driven by {@link EventCapability}'s declaration order
+     * rather than by what the services happen to contain, so the plan reads in
+     * the same order as the budget page every time. A capability holding
+     * neither services nor tasks is omitted; one holding only tasks is kept,
+     * because that is Team &amp; Delivery working as designed rather than an
+     * empty section.
+     */
+    private List<PlanningDashboardSnapshotResponse.CapabilityNode> toCapabilityNodes(
             List<ServiceRequirement> planServices,
             List<RiskItem> planRisks,
-            Map<UUID, EventTeamMember> teamMembersById,
             Map<UUID, EventTeamMember> teamMembersByUserId,
-            List<WorkItem> responsibilities) {
-        String wsCode = workstream.getWorkstreamCode();
-        List<ServiceRequirement> wsServices = planServices.stream()
-                .filter(s -> wsCode != null && wsCode.equals(s.getWorkstreamId()))
-                .toList();
-        Set<UUID> wsServiceIds = wsServices.stream()
-                .map(ServiceRequirement::getId).collect(Collectors.toSet());
-        List<String> linkedRiskIds = planRisks.stream()
-                .filter(r -> deserializeStringList(r.getLinkedServiceIdsJson()).stream()
-                        .anyMatch(id -> wsServiceIds.contains(safeUuid(id))))
-                .map(r -> r.getId().toString())
-                .toList();
-        Priority maxRiskImpact = planRisks.stream()
-                .filter(r -> linkedRiskIds.contains(r.getId().toString()))
-                .map(RiskItem::getImpact)
-                .max(java.util.Comparator.comparingInt(Enum::ordinal))
-                .orElse(null);
+            Map<String, List<WorkItem>> tasksByCapability) {
+        Map<String, CostCategory> categoriesByCode = costCategoryPort
+                .findAssignableCostCategories(tenantContext.getOrganizationId()).stream()
+                .collect(Collectors.toMap(CostCategory::getCode, category -> category, (a, b) -> a));
 
-        List<String> wsServiceCodes = wsServices.stream()
-                .map(ServiceRequirement::getServiceCode).toList();
+        List<PlanningDashboardSnapshotResponse.CapabilityNode> nodes = new java.util.ArrayList<>();
+        for (EventCapability capability : EventCapability.values()) {
+            List<ServiceRequirement> capServices = planServices.stream()
+                    .filter(service -> service.getCapabilityType() == capability)
+                    .toList();
+            List<WorkItem> capTasks = tasksByCapability.getOrDefault(capability.name(), List.of());
+            if (capServices.isEmpty() && capTasks.isEmpty()) continue;
 
-        PlanningDashboardSnapshotResponse.TeamMemberRef lead = toTeamMemberRef(
-                teamMembersById.get(workstream.getLeadTeamMemberId()));
+            Set<UUID> capServiceIds = capServices.stream()
+                    .map(ServiceRequirement::getId).collect(Collectors.toSet());
+            List<String> linkedRiskIds = planRisks.stream()
+                    .filter(r -> deserializeStringList(r.getLinkedServiceIdsJson()).stream()
+                            .anyMatch(id -> capServiceIds.contains(safeUuid(id))))
+                    .map(r -> r.getId().toString())
+                    .toList();
+            Priority maxRiskImpact = planRisks.stream()
+                    .filter(r -> linkedRiskIds.contains(r.getId().toString()))
+                    .map(RiskItem::getImpact)
+                    .max(java.util.Comparator.comparingInt(Enum::ordinal))
+                    .orElse(null);
 
-        return new PlanningDashboardSnapshotResponse.WorkstreamNode(
-                workstream.getId(),
-                workstream.getWorkstreamCode(),
-                workstream.getName(),
-                workstream.getDescription(),
-                workstream.getOwnerRole(),
-                workstream.getCapabilityType(),
-                workstream.getPriority(),
-                wsServiceCodes,
-                progressCalculator.workstreamProgress(wsServices),
-                linkedRiskIds,
-                maxRiskImpact,
-                lead,
-                responsibilities.stream()
-                        .map(item -> toResponsibilityItem(item, teamMembersByUserId))
-                        .toList());
+            // Name and blurb come from the chart of accounts so the Master Plan
+            // heading and the Budget heading are literally the same string, and
+            // a tenant renaming one renames both.
+            CostCategory category = categoriesByCode.get(capability.name());
+
+            nodes.add(new PlanningDashboardSnapshotResponse.CapabilityNode(
+                    capability,
+                    category != null ? category.getDisplayName() : capability.name(),
+                    category != null ? category.getDescription() : null,
+                    capServices.stream().map(ServiceRequirement::getServiceCode).toList(),
+                    progressCalculator.capabilityProgress(capServices),
+                    linkedRiskIds,
+                    maxRiskImpact,
+                    capTasks.stream()
+                            .map(item -> toTaskItem(item, teamMembersByUserId))
+                            .toList()));
+        }
+        return nodes;
     }
 
     /**
-     * Maps the lifecycle-wide WorkItem into the responsibility shape consumed
-     * by Master Plan, keeping assignee identity separate from the suggested role.
+     * Maps the lifecycle-wide WorkItem into the task shape consumed by Master
+     * Plan, keeping assignee identity separate from the suggested role.
      */
-    private PlanningDashboardSnapshotResponse.ResponsibilityItem toResponsibilityItem(
+    private PlanningDashboardSnapshotResponse.CapabilityTaskItem toTaskItem(
             WorkItem item,
             Map<UUID, EventTeamMember> teamMembersByUserId) {
-        return new PlanningDashboardSnapshotResponse.ResponsibilityItem(
+        return new PlanningDashboardSnapshotResponse.CapabilityTaskItem(
                 item.getId(),
                 item.getTitle(),
                 item.getDescription(),
@@ -325,7 +333,7 @@ public class PlanningDashboardSnapshotService {
         try {
             EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
             String subtype = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-            return EventPlanningCatalog.toEntries(catalog.workstreams(subtype)).stream()
+            return EventPlanningCatalog.toEntries(catalog.capabilities(subtype)).stream()
                     .collect(Collectors.toMap(EventCatalogEntry::slug, entry -> entry, (a, b) -> a));
         } catch (RuntimeException ignored) {
             return Map.of();
@@ -352,7 +360,7 @@ public class PlanningDashboardSnapshotService {
                 service.getPriority(),
                 service.getRequiredPhase(),
                 service.getTiming(),
-                service.getWorkstreamId(),
+                service.getCapabilityType(),
                 service.getDescription(),
                 dependencyIds(serviceDependencies, service.getDependenciesJson()),
                 deserializeObject(service.getSourceJson(), PlanningPlanGeneration.ServiceSourceDef.class),

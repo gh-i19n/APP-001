@@ -1,13 +1,17 @@
 import type { GanttItem, GanttLane, GanttRange, GanttTone } from '@eventorch/ui/lib/gantt';
 
-import type { ServiceRequirementStatus, ServiceTiming } from '../../types/corporate-planning';
+import type {
+  EventCapability,
+  ServiceRequirementStatus,
+  ServiceTiming,
+} from '../../types/corporate-planning';
 import {
   computeDepths,
-  groupByWorkstream,
+  groupByCapability,
   resolveServiceEdges,
   UNASSIGNED_LANE_ID,
   type DependencyEdgeFields,
-  type WorkstreamFields,
+  type CapabilityFields,
 } from './service-graph-model';
 
 // Provisional constants — heuristic until the catalog supplies real lead-times/durations.
@@ -36,7 +40,7 @@ export interface SchedulableService {
   readonly label: string;
   readonly status: ServiceRequirementStatus;
   readonly timing: ServiceTiming;
-  readonly workstreamId: string | null;
+  readonly capabilityType: EventCapability | null;
   readonly riskIds: readonly string[];
   readonly readiness: { readonly planning: string | null } | null;
   readonly durationDays?: number | null;
@@ -46,7 +50,7 @@ export interface SchedulableService {
 /** Structural input — PlanningDashboardSnapshot satisfies this, so the snapshot flows in directly. */
 export interface ScheduleInput {
   readonly overview: { readonly startDate: string | null; readonly endDate: string | null };
-  readonly workstreams: readonly WorkstreamFields[];
+  readonly capabilities: readonly CapabilityFields[];
   readonly serviceGraph: { readonly nodes: readonly SchedulableService[] };
   readonly dependencyGraph: { readonly edges: readonly DependencyEdgeFields[] };
 }
@@ -115,7 +119,7 @@ export function buildSchedule(input: ScheduleInput, now: Date): Schedule | null 
   };
 
   const services = input.serviceGraph.nodes;
-  const groups = groupByWorkstream(services, input.workstreams);
+  const groups = groupByCapability(services, input.capabilities);
 
   const lanes: GanttLane[] = groups.map((group, index) => ({
     id: group.id,

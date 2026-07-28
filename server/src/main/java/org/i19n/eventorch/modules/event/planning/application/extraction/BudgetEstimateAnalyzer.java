@@ -101,9 +101,13 @@ public class BudgetEstimateAnalyzer {
             if (line == null || line.estimatedAmount() == null) {
                 continue;
             }
-            EventCapability capability = line.capabilityType() != null
-                ? line.capabilityType()
-                : EventCapability.EVENT_DEFINITION;
+            // A line with no capability is left uncategorised rather than swept
+            // into a default heading; the budget page renders that state
+            // explicitly so the planner can place it.
+            EventCapability capability = line.capabilityType();
+            if (capability == null) {
+                continue;
+            }
             byCapability.merge(capability, line.estimatedAmount(), BigDecimal::add);
         }
         return byCapability.entrySet().stream()

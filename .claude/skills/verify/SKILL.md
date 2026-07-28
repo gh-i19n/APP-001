@@ -7,9 +7,9 @@ description: How to launch and drive Eventorch locally to verify backend/API cha
 
 ## Backend
 
-- JDK: `JAVA_HOME=~/.jdks/temurin-25.0.3`
+- JDK: `JAVA_HOME=/opt/jdk-21.0.11+10`
 - Run on a spare port (8080 often holds a stale IDE instance):
-  `cd server && JAVA_HOME=~/.jdks/temurin-25.0.3 SERVER_PORT=8081 ./gradlew bootRun`
+  `cd server && JAVA_HOME=/opt/jdk-21.0.11+10 SERVER_PORT=8081 ./gradlew bootRun`
 - Postgres runs in docker as `server-postgres-1` (host port 5433). Direct SQL:
   `docker exec server-postgres-1 psql -U eventorch -d eventorch -c "..."`
   (role `postgres` does not exist — use `eventorch`.)
@@ -53,6 +53,21 @@ description: How to launch and drive Eventorch locally to verify backend/API cha
   `notifications/{nid}/read`, `notifications/read-all`,
   `conversations/{contextType}/{contextId}/comments`.
 - Stage gates: `PATCH /api/v1/events/{id}/stages/{STAGE}/start|ready|complete`.
+
+## Seeding a Concept-ready event (skip the setup grind)
+
+`./server/scripts/seed-concept-ready-event.sh ["Event name"] [owner-email]`
+mints an event whose Plan foundation gate is already 6/8 green — brief
+confirmed, Big Idea approved, baseline, objectives, scope, no open questions —
+leaving only **Budget estimate accepted** and **Client approval granted** open.
+Prints the id, slug, and a link straight to `/concept/approval`. Re-runnable;
+each run creates a new event and touches nothing existing. Requires only the
+Postgres container, not a running backend. Owner defaults to
+`kinxly@gmail.com` and must be an existing user in an organization.
+
+Note: deleting a seeded event does **not** delete its
+`corporate_event_plans` row — that FK is `ON DELETE SET NULL`, so cleanup
+leaves an orphan plan behind unless you delete the plan too.
 
 ## Frontend
 

@@ -170,7 +170,7 @@ public class EventPermissions {
                 EventPermission.COMMENT,
                 EventPermission.READ
             );
-            case WORKSTREAM_LEAD -> EnumSet.of(
+            case DELIVERY_LEAD -> EnumSet.of(
                 EventPermission.EDIT_PLAN,
                 EventPermission.POST_TO_FEED,
                 EventPermission.COMMENT,

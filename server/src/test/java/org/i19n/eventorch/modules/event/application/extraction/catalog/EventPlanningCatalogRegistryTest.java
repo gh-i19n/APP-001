@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.application.extraction.catalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
-import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamDefinition;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.CapabilityPlan;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +22,7 @@ class EventPlanningCatalogRegistryTest {
         }
 
         @Override
-        public List<WorkstreamDefinition> workstreams(String s) {
+        public List<CapabilityPlan> capabilities(String s) {
             return List.of();
         }
 

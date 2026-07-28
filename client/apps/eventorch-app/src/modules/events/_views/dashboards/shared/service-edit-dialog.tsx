@@ -14,7 +14,7 @@ import {
   type DependencyType,
   type Priority,
   type ServiceOption,
-  type WorkstreamOption,
+  type CapabilityOption,
 } from "../../planning/service-edit-form";
 
 interface ServiceEditDialogProperties {
@@ -24,7 +24,7 @@ interface ServiceEditDialogProperties {
   readonly planId: string | undefined;
   readonly service: PlanningServiceNode;
   readonly services: readonly ServiceOption[];
-  readonly workstreams: readonly WorkstreamOption[];
+  readonly capabilities: readonly CapabilityOption[];
 }
 
 /**
@@ -39,7 +39,7 @@ export function ServiceEditDialog({
   planId,
   service,
   services,
-  workstreams,
+  capabilities,
 }: ServiceEditDialogProperties) {
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
   const addDependency = useAddPlanningDependencyMutation(eventId, planId);
@@ -130,7 +130,7 @@ export function ServiceEditDialog({
           status: service.status,
           priority: service.priority as Priority,
           timing: service.timing,
-          workstreamId: service.workstreamId,
+          capabilityType: service.capabilityType,
           owner: service.owner,
           provider: service.provider,
           scope: service.scope,
@@ -142,7 +142,7 @@ export function ServiceEditDialog({
           serviceDependencies: service.serviceDependencies,
           newDependency: null,
         }}
-        workstreams={workstreams}
+        capabilities={capabilities}
       />
     </AppDialog>
   );

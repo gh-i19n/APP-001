@@ -1,8 +1,13 @@
 # Collapse workstreams: capability → service | task
 
 **Date:** 2026-07-27
-**Status:** Approved for planning
+**Status:** Superseded by ADR-020 on 2026-07-28
 **Stage:** Coordination (5C model)
+
+> Do not implement this design. The absolute `capability → service | task`
+> sibling rule and budget-driven generation preserve the architectural problem
+> ADR-020 replaces. This file remains only to explain the abandoned in-flight
+> refactor.
 
 ## Problem
 
@@ -105,13 +110,10 @@ The 6 tasks belonging to the two removed capabilities are dropped. Team &
 Delivery's 3 are kept — confirming shift cover and briefing the on-site team
 are real internal work with no service equivalent.
 
-Closeout's 5 tasks are also kept, and need a home: they currently report under
-Commercial & Procurement, which is being removed. Settling supplier accounts,
-reconciling final spend, running the debrief, reporting against objectives,
-and closing guest-data obligations are the event team's own work at the end of
-the lifecycle. They move to **Team & Delivery**, the remaining capability that
-owns internal delivery work, rather than to Risk & Compliance, which takes
-Commercial's *money* but is about safety and compliance, not closeout.
+Closeout's 5 tasks are kept and move to **Team & Delivery** — settling
+supplier accounts, reconciling final spend, running the debrief, reporting
+against objectives, and closing guest-data obligations are the event team's
+own work, and Team & Delivery is the capability that owns internal delivery.
 
 **Nine capabilities become seven.** `EVENT_DEFINITION` and
 `COMMERCIAL_AND_PROCUREMENT` are removed from `EventCapability` entirely.
@@ -139,11 +141,11 @@ The remaining seven:
 | Guest Management | 2 | unchanged |
 | Hospitality & Travel | 1 | add ground transport, accommodation booking |
 | Risk & Compliance | 0 | add event security, event insurance, medical cover |
-| Team & Delivery | 0 | task-only — crew is the team's own people |
+| Team & Delivery | 0 | task-only — crew and closeout are the team's own work |
 
-Team & Delivery is the one capability holding tasks and no services: crew is
-usually the event team's own people rather than a purchased capability. The UI
-must render that as a normal state, not an empty section.
+Team & Delivery is the one capability holding tasks and no services: crew and
+closeout are the event team's own people and work rather than a purchased
+capability. The UI must render that as a normal state, not an empty section.
 
 **Replacing the fallback capability.** `EVENT_DEFINITION` is currently the
 catch-all where unclassifiable costs land — `CostCategoryClassifier` returns
@@ -202,6 +204,10 @@ Removing two capabilities reaches beyond the enum:
   V116 wires lanes to them. A new migration retires the `EVENT_DEFINITION` and
   `COMMERCIAL_AND_PROCUREMENT` rows and repoints contingency and supplier
   spend at `RISK_AND_COMPLIANCE`. Applied migrations are never edited.
+- **`CostCategoryDefaults`.** Its constants mirror the enum exactly, an
+  identity rather than a lookup, so the two removed constants go.
+  `forLegacyCapability` keeps returning null for a capability that was never
+  set.
 - **`ToolRegistry`.** Four tool registrations key to the removed capabilities
   (BriefDocument, EventBudget, Proposal, and one unnamed). They move to the
   nearest surviving capability rather than being deleted — the tools
@@ -227,6 +233,9 @@ Workstream row), which is removed outright along with the entity.
 when there are none; it re-bases on capability, averaging across capabilities
 that hold any service or task. `PlanReadinessEvaluator`'s workstream checks
 become capability checks.
+
+`CloseoutChecklistEvaluator` is unchanged: it reads `ServiceTask` and
+`WorkItem` directly and never referenced workstreams.
 
 ## Data flow
 

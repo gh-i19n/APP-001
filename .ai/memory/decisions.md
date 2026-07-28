@@ -11,9 +11,35 @@ Format:
 
 ---
 
+- **Title**: [ADR-020] Delivery packages are the Coordination commercial backbone
+- **Date**: 2026-07-28
+- **Status**: Accepted
+- **Supersedes**: ADR-017, ADR-018, ADR-019, and the 2026-07-27 capability/service/task design
+- **Context**: Budget headings, catalog services, planning-team assignments,
+  and tasks were reconciled after being created independently. The system let
+  a Concept estimate generate Coordination scope, mixed procurement/delivery/
+  finance in one service lifecycle, and treated team membership as package
+  accountability.
+- **Decision**: Rebuild Coordination around `DeliveryPackage`, the accountable
+  outcome boundary joining approved scope, delivery strategy, package
+  assignments, allocations, provider engagements, work items, deliverables,
+  dependencies, lifecycle, and health. Concept approves a commercial guardrail
+  rather than a detailed service estimate. Coordination establishes the first
+  executable package and budget baseline. Financial totals derive from package
+  allocations and an append-only commercial ledger. Reporting categories never
+  create scope.
+- **Consequences**: The capability-driven generator and current budget/service/
+  team collaboration workflows are replaced, not adapted. Valid identity,
+  tenancy, 5C lifecycle, generic collaboration, file, notification, activity,
+  and approval foundations may be reused. Applied migrations remain immutable;
+  replacement schema uses new forward migrations. Full text:
+  `docs/engineering/decisions/ADR-020-delivery-package-commercial-backbone.md`.
+
+---
+
 - **Title**: [ADR-019] The service catalog is the single vocabulary for scope, services, and money
 - **Date**: 2026-07-26
-- **Status**: Accepted
+- **Status**: Superseded by ADR-020 (2026-07-28)
 - **Supersedes**: ADR-007 Slice 5 (`PlanProposalService` — AI plan synthesis validated against the catalog)
 - **Context**: Eventorch described the same event in two vocabularies that never met. The budget estimate asked the AI for free-text cost lines ("Production and AV", "Demo Infrastructure"); the catalog held deterministic external services ("AV Production", "Hotel Accommodation"). The two were reconciled after the fact, so a budget line named "Catering" reported that it funded "Catering Service, Hotel Accommodation, Ground Transport Provider" — hotel rooms paid from a catering line. The Budget page and Master Plan disagreed about the same work, and a planner had no way to tell which line should fund a given service. Root cause: the budget line and the service were two independent inventions of one fact.
 - **Options Considered**: (1) Keep both vocabularies and improve the reconciliation between them — treats the symptom, and the seam re-opens with every new brief. (2) ADR-007 Slice 5: let AI synthesise the plan body and validate it against the catalog — this is the mechanism that produced unmatched free-text lines in the first place. (3) Make the catalog authoritative and reduce the AI's job to selection and estimation against it.
@@ -24,7 +50,7 @@ Format:
 
 - **Title**: [ADR-018] Budget, workstreams, and services as a control-account model
 - **Date**: 2026-07-25
-- **Status**: Accepted
+- **Status**: Superseded by ADR-020 (2026-07-28)
 - **Supersedes**: ADR-017 in part — see below
 - **Context**: The Budget page and the Master Plan disagreed on screen. Budget
   grouped by `EventCapability` ("Venue & Production"), Master Plan by catalog
@@ -64,7 +90,7 @@ Format:
 
 - **Title**: [ADR-017] The imported shared budget drives Coordination generation
 - **Date**: 2026-07-25
-- **Status**: Accepted — refines ADR-016 (the workstream/responsibility/service
+- **Status**: Superseded by ADR-020 (2026-07-28) — previously refined ADR-016 (the workstream/responsibility/service
   separation is unchanged; this decides what causes a workstream to exist)
 - **Context**: Coordination generation and the shared budget were two
   independent pipelines. Both read the same approved estimate document and then

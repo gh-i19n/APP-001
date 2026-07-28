@@ -39,8 +39,8 @@ import { humanize } from "../../lib/humanize";
 import type {
   PlanningDashboardSnapshot,
   PlanningDependencyEdge,
+  PlanningCapabilityNode,
   PlanningServiceNode,
-  PlanningWorkstreamNode,
   ServiceRequirementStatus,
   ServiceTiming,
 } from "../../types/corporate-planning";
@@ -67,7 +67,7 @@ import {
   type DependencyType,
   type Priority,
   type ServiceOption,
-  type WorkstreamOption,
+  type CapabilityOption,
 } from "./service-edit-form";
 
 const NODE_W = 256;
@@ -227,36 +227,33 @@ const TIMING_LANES: readonly {
   { key: "POST_EVENT", name: "Post-event" },
 ];
 
-function workstreamGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
+/**
+ * Groups service nodes into one swimlane per capability.
+ *
+ * Membership used to need an id-or-code match because a service stored its lane
+ * as a slug with two spellings. Both sides now carry the same capability enum,
+ * so this is a direct equality test.
+ */
+function capabilityGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
   const services = snapshot.serviceGraph.nodes;
-  const workstreamKeys = new Set<string>();
-  snapshot.workstreams.forEach((ws) => {
-    workstreamKeys.add(ws.id);
-    if (ws.code) workstreamKeys.add(ws.code);
-  });
-  const matchesWorkstream = (
-    service: PlanningServiceNode,
-    workstream: PlanningWorkstreamNode,
-  ) => {
-    if (!service.workstreamId) return false;
-    return (
-      service.workstreamId === workstream.id ||
-      (workstream.code !== null && service.workstreamId === workstream.code)
-    );
-  };
+  const knownCapabilities = new Set(
+    snapshot.capabilities.map((node) => node.capability),
+  );
 
-  const groups: LaneGroup[] = snapshot.workstreams
-    .map((ws) => ({
-      id: ws.id,
-      name: ws.name,
-      ownerRole: ws.ownerRole,
-      services: services.filter((service) => matchesWorkstream(service, ws)),
+  const groups: LaneGroup[] = snapshot.capabilities
+    .map((node) => ({
+      id: node.capability,
+      name: node.name,
+      ownerRole: null,
+      services: services.filter(
+        (service) => service.capabilityType === node.capability,
+      ),
     }))
     .filter((group) => group.services.length > 0);
 
   const orphans = services.filter(
     (service) =>
-      !service.workstreamId || !workstreamKeys.has(service.workstreamId),
+      !service.capabilityType || !knownCapabilities.has(service.capabilityType),
   );
   if (orphans.length > 0) {
     groups.push({
@@ -461,7 +458,7 @@ function buildArranged(
   const groups =
     arrangement === "timeline"
       ? timingGroups(services)
-      : workstreamGroups(snapshot);
+      : capabilityGroups(snapshot);
   return {
     ...layoutSwimlanes(groups, depths, orientation),
     serviceEdges,
@@ -666,8 +663,8 @@ function ServiceInspector({
   selectedServiceId,
   service,
   serviceOptions,
-  workstream,
-  workstreamOptions,
+  capability,
+  capabilityOptions,
 }: {
   readonly approved: boolean;
   readonly dependencyEdges: readonly PlanningDependencyEdge[];
@@ -678,8 +675,8 @@ function ServiceInspector({
   readonly selectedServiceId: string | null;
   readonly service: PlanningServiceNode;
   readonly serviceOptions: readonly ServiceOption[];
-  readonly workstream: PlanningWorkstreamNode | null;
-  readonly workstreamOptions: readonly WorkstreamOption[];
+  readonly capability: PlanningCapabilityNode | null;
+  readonly capabilityOptions: readonly CapabilityOption[];
 }) {
   const [editing, setEditing] = useState(false);
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
@@ -738,7 +735,7 @@ function ServiceInspector({
               status: service.status,
               priority: service.priority as Priority,
               timing: service.timing,
-              workstreamId: service.workstreamId,
+              capabilityType: service.capabilityType,
               owner: service.owner,
               provider: service.provider,
               scope: service.scope,
@@ -751,7 +748,7 @@ function ServiceInspector({
               newDependency: null,
             }}
             services={serviceOptions}
-            workstreams={workstreamOptions}
+            capabilities={capabilityOptions}
             saving={saving}
             onCancel={() => setEditing(false)}
             onSave={(values) => {
@@ -810,8 +807,8 @@ function ServiceInspector({
                 mono
               />
               <InspectorRow
-                label="Workstream"
-                value={workstream?.name ?? "Unassigned"}
+                label="Capability"
+                value={capability?.name ?? "Unassigned"}
               />
               <InspectorRow
                 label="Provider"
@@ -944,7 +941,7 @@ function InspectorRow({
 
 interface PlanningGraphProperties {
   readonly eventId: string;
-  /** How service nodes are grouped and emphasised. Defaults to "workstream". */
+  /** How service nodes are grouped and emphasised. Defaults to "capability". */
   readonly arrangement?: GraphArrangement;
   /** Direction of dependency flow / lane stacking. Defaults to "LR". */
   readonly orientation?: GraphOrientation;
@@ -955,7 +952,7 @@ interface PlanningGraphProperties {
 }
 
 export function PlanningGraph({
-  arrangement = "workstream",
+  arrangement = "capability",
   emptyHref,
   eventId,
   orientation = "LR",
@@ -989,7 +986,7 @@ export function PlanningGraph({
     reactFlowNodes,
     riskNamesByService,
     selectedService,
-    workstreamById,
+    capabilityByKey,
   } = useMemo(() => {
     if (!snapshot) {
       return {
@@ -997,7 +994,7 @@ export function PlanningGraph({
         reactFlowNodes: [] as Node[],
         reactFlowEdges: [] as Edge[],
         selectedService: null as PlanningServiceNode | null,
-        workstreamById: new Map<string, PlanningWorkstreamNode>(),
+        capabilityByKey: new Map<string, PlanningCapabilityNode>(),
         riskNamesByService: new Map<string, readonly string[]>(),
       };
     }
@@ -1050,14 +1047,14 @@ export function PlanningGraph({
       });
     });
 
-    // Key by both id and code: service.workstreamId may reference a workstream
-    // by either its UUID or its code/slug (see workstreamGroups matching), so a
-    // single-key lookup would miss code-referenced services and read as
-    // "Unassigned" in the inspector.
-    const workstreams = new Map<string, PlanningWorkstreamNode>();
-    snapshot.workstreams.forEach((ws) => {
-      workstreams.set(ws.id, ws);
-      if (ws.code) workstreams.set(ws.code, ws);
+    // A single key now. This used to be keyed by both id and code, because a
+    // service referenced its lane by either its UUID or its slug and a
+    // single-key lookup would read as "Unassigned" in the inspector. A
+    // capability is one enum value on both sides, so that whole class of miss
+    // is gone.
+    const capabilities = new Map<string, PlanningCapabilityNode>();
+    snapshot.capabilities.forEach((node) => {
+      capabilities.set(node.capability, node);
     });
 
     const related = new Set<string>();
@@ -1208,7 +1205,7 @@ export function PlanningGraph({
       selectedService:
         snapshot.serviceGraph.nodes.find((s) => s.id === selectedServiceId) ??
         null,
-      workstreamById: workstreams,
+      capabilityByKey: capabilities,
       riskNamesByService: namesByService,
     };
   }, [snapshot, selectedServiceId, arrangement, orientation, overlays]);
@@ -1218,29 +1215,29 @@ export function PlanningGraph({
   const lastInspector = useRef<{
     service: PlanningServiceNode;
     riskNames: readonly string[];
-    workstream: PlanningWorkstreamNode | null;
+    capability: PlanningCapabilityNode | null;
   } | null>(null);
   if (selectedService) {
     lastInspector.current = {
       service: selectedService,
       riskNames: riskNamesByService.get(selectedService.id) ?? [],
-      workstream: selectedService.workstreamId
-        ? (workstreamById.get(selectedService.workstreamId) ?? null)
+      capability: selectedService.capabilityType
+        ? (capabilityByKey.get(selectedService.capabilityType) ?? null)
         : null,
     };
   }
   const inspector = lastInspector.current;
 
-  // Editing is locked once the plan is approved; the persisted node.workstreamId
-  // is a workstream code, so the edit options must key on `code` (not the uuid)
-  // for the select to round-trip the selected value back to the server's id space.
+  // Editing is locked once the plan is approved. The options key on the
+  // capability enum itself, which is the same value the server stores — there is
+  // no id/slug space left to round-trip between.
   const approved = snapshot?.overview.status === "PLANNING_APPROVED";
   const planId = snapshot?.overview.planId;
-  const workstreamOptions = useMemo<readonly WorkstreamOption[]>(
+  const capabilityOptions = useMemo<readonly CapabilityOption[]>(
     () =>
-      (snapshot?.workstreams ?? []).map((workstream) => ({
-        id: workstream.code ?? workstream.id,
-        label: workstream.name,
+      (snapshot?.capabilities ?? []).map((node) => ({
+        id: node.capability,
+        label: node.name,
       })),
     [snapshot],
   );
@@ -1339,8 +1336,8 @@ export function PlanningGraph({
             selectedServiceId={selectedServiceId}
             service={inspector.service}
             serviceOptions={serviceOptions}
-            workstream={inspector.workstream}
-            workstreamOptions={workstreamOptions}
+            capability={inspector.capability}
+            capabilityOptions={capabilityOptions}
           />
         )}
       </div>

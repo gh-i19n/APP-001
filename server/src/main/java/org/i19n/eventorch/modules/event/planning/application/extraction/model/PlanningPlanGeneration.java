@@ -1,5 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction.model;
 
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
+
 import java.util.List;
 
 public record PlanningPlanGeneration(
@@ -7,7 +9,6 @@ public record PlanningPlanGeneration(
     List<String> objectives,
     String audienceProfile,
     List<Assumption> planningAssumptions,
-    List<WorkstreamDef> workstreams,
     List<ServiceDef> services,
     List<ServiceDef> requiredServices,
     BudgetStructureDef budgetStructure,
@@ -25,7 +26,7 @@ public record PlanningPlanGeneration(
 
     public static PlanningPlanGeneration empty() {
         return new PlanningPlanGeneration(
-            null, List.of(), null, List.of(), List.of(), List.of(), List.of(),
+            null, List.of(), null, List.of(), List.of(), List.of(),
             null, null, List.of(), List.of(), List.of(), null, null,
             List.of(), List.of(), null, List.of()
         );
@@ -36,70 +37,6 @@ public record PlanningPlanGeneration(
     }
 
     public record Assumption(String assumption, String basis) {}
-
-    /**
-     * A generated delivery lane, carrying the chart-of-accounts heading it reports
-     * under so persistence can resolve its control account without re-deriving the
-     * mapping from the catalog.
-     */
-    public record WorkstreamDef(
-        String id,
-        String name,
-        String description,
-        String ownerRole,
-        String priority,
-        String costCategoryCode,
-        List<String> serviceIds,
-        List<ResponsibilityDef> responsibilities,
-        List<String> tasks
-    ) {
-        public WorkstreamDef {
-            serviceIds = serviceIds == null ? List.of() : List.copyOf(serviceIds);
-            responsibilities = responsibilities == null ? List.of() : List.copyOf(responsibilities);
-            tasks = tasks == null ? List.of() : List.copyOf(tasks);
-        }
-
-        /**
-         * Keeps older generated payload constructors source-compatible. A lane built
-         * this way has no heading, which persistence treats as "not yet placed"
-         * rather than guessing one.
-         */
-        public WorkstreamDef(
-            String id,
-            String name,
-            String description,
-            String ownerRole,
-            String priority,
-            List<String> serviceIds,
-            List<String> tasks
-        ) {
-            this(id, name, description, ownerRole, priority, null, serviceIds, List.of(), tasks);
-        }
-
-        public WorkstreamDef(
-            String name,
-            String description,
-            String ownerRole,
-            String priority,
-            List<String> tasks
-        ) {
-            this(null, name, description, ownerRole, priority, null, List.of(), List.of(), tasks);
-        }
-    }
-
-    /**
-     * Carries a proposed internal duty separately from external services.
-     * Source type records whether it came from explicit Concept scope, a
-     * catalog inference, or a planner addition.
-     */
-    public record ResponsibilityDef(
-        String id,
-        String title,
-        String description,
-        String suggestedOwnerRole,
-        String priority,
-        String sourceType
-    ) {}
 
     public record ServiceDef(
         String id,
@@ -126,7 +63,8 @@ public record PlanningPlanGeneration(
         List<ServiceCoordinationRuleDef> coordinationRules,
         ServiceReadinessDef readiness,
         ServiceLifecycleDef lifecycle,
-        String workstreamId,
+        /** The capability this service reports under — its budget heading. */
+        EventCapability capabilityType,
         List<String> dependencies,
         String riskIfMissing,
         String suggestedOwnerRole

@@ -53,15 +53,15 @@ public class ToolRegistry {
     public ToolRegistry() {
         registry = new LinkedHashMap<>();
         register(BRIEF_BUILDER,        "Brief Builder",          "Capture and manage event briefs",
-            EventCapability.EVENT_DEFINITION, roles(EventRole.LEAD_PLANNER), "BriefDocument");
+            EventCapability.TEAM_AND_DELIVERY, roles(EventRole.LEAD_PLANNER), "BriefDocument");
         register(EVENT_CANVAS,         "Event Canvas",           "Define event purpose, audience and goals",
-            EventCapability.EVENT_DEFINITION, roles(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD), null);
+            EventCapability.TEAM_AND_DELIVERY, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
         register(PROGRAMME_BUILDER,    "Programme Builder",      "Build and sequence the event programme",
-            EventCapability.PROGRAMME_AND_EXPERIENCE, roles(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD), null);
+            EventCapability.PROGRAMME_AND_EXPERIENCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
         register(RUN_OF_SHOW,          "Run of Show",            "Minute-by-minute event schedule",
             EventCapability.PROGRAMME_AND_EXPERIENCE, allPlanningRoles(), null);
         register(VENUE_SOURCING,       "Venue Sourcing",         "Source and evaluate venue options",
-            EventCapability.VENUE_AND_PRODUCTION, roles(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD), null);
+            EventCapability.VENUE_AND_PRODUCTION, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
         register(PRODUCTION_CHECKLIST, "Production Checklist",   "Track AV, staging and production tasks",
             EventCapability.VENUE_AND_PRODUCTION, allPlanningRoles(), "ServiceTask");
         register(GUEST_LIST,           "Guest List",             "Manage attendees and invitations",
@@ -73,20 +73,20 @@ public class ToolRegistry {
         register(ACCOMMODATION_MANAGER,"Accommodation Manager",  "Coordinate hotel blocks and room allocations",
             EventCapability.HOSPITALITY_AND_TRAVEL, allPlanningRoles(), null);
         register(COMMS_PLANNER,        "Comms Planner",          "Plan and schedule event communications",
-            EventCapability.MARKETING_AND_COMMS, roles(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD), null);
+            EventCapability.MARKETING_AND_COMMS, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
         register(SOCIAL_TRACKER,       "Social Media Tracker",   "Track social content and posting schedule",
             EventCapability.MARKETING_AND_COMMS, allPlanningRoles(), null);
         register(BUDGET_BUILDER,       "Budget Builder",         "Build and manage the event budget",
-            EventCapability.COMMERCIAL_AND_PROCUREMENT, roles(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD), "EventBudget");
+            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), "EventBudget");
         register(RFP_BUILDER,          "RFP & Sourcing",         "Issue RFPs and manage supplier proposals",
-            EventCapability.COMMERCIAL_AND_PROCUREMENT, allPlanningRoles(), "Proposal");
+            EventCapability.RISK_AND_COMPLIANCE, allPlanningRoles(), "Proposal");
         register(RISK_REGISTER,        "Risk Register",          "Identify and track event risks",
             EventCapability.RISK_AND_COMPLIANCE, allPlanningRoles(), "RiskItem");
         register(COMPLIANCE_TRACKER,   "Compliance Tracker",     "Track permits, insurance and compliance items",
-            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD), null);
-        register(TEAM_MANAGER,         "Team Manager",           "Manage event team members and workstream leads",
+            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
+        register(TEAM_MANAGER,         "Team Manager",           "Manage event team members and delivery leads",
             EventCapability.TEAM_AND_DELIVERY, roles(EventRole.LEAD_PLANNER), "EventTeamMember");
-        register(TASK_BOARD,           "Task Board",             "Track delivery tasks across workstreams",
+        register(TASK_BOARD,           "Task Board",             "Track delivery tasks across capabilities",
             EventCapability.TEAM_AND_DELIVERY, allPlanningRoles(), "ServiceTask");
     }
 
@@ -124,6 +124,6 @@ public class ToolRegistry {
     }
 
     private static Set<EventRole> allPlanningRoles() {
-        return EnumSet.of(EventRole.LEAD_PLANNER, EventRole.WORKSTREAM_LEAD, EventRole.SERVICE_OWNER);
+        return EnumSet.of(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD, EventRole.SERVICE_OWNER);
     }
 }

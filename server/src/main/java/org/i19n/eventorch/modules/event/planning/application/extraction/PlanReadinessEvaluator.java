@@ -16,7 +16,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.springframework.stereotype.Component;
@@ -44,7 +43,6 @@ public class PlanReadinessEvaluator {
         boolean bigIdeaApproved,
         boolean workspaceInitialized,
         List<PlanObjective> objectives,
-        List<Workstream> workstreams,
         List<ServiceRequirement> services,
         List<PlanningIssue> issues,
         List<ServiceTask> tasks,
@@ -56,7 +54,7 @@ public class PlanReadinessEvaluator {
         boolean graphValid,
         List<String> graphIssues,
         Integer planProgressPercent,
-        boolean budgetEstimateApproved
+        boolean commercialGuardrailConfirmed
     ) {}
 
     private static final List<ServiceRequirementStatus> COORDINATION_READY_STATUSES = List.of(
@@ -150,9 +148,6 @@ public class PlanReadinessEvaluator {
         List<ServiceRequirement> criticalServices = activeServices.stream()
             .filter(service -> service.getPriority() == Priority.HIGH || service.getPriority() == Priority.CRITICAL)
             .toList();
-        Map<String, Workstream> workstreamsByCode = safeList(context.workstreams()).stream()
-            .filter(workstream -> workstream.getWorkstreamCode() != null && !workstream.getWorkstreamCode().isBlank())
-            .collect(Collectors.toMap(Workstream::getWorkstreamCode, Function.identity(), (a, b) -> a));
         Map<UUID, Approval> approvalsById = safeList(context.approvals()).stream()
             .collect(Collectors.toMap(Approval::getId, Function.identity(), (a, b) -> a));
         Optional<Approval> latestEventPlanApproval = safeList(context.approvals()).stream()
@@ -241,17 +236,14 @@ public class PlanReadinessEvaluator {
                     List.of()
                 ),
                 check(
-                    // Machine code unchanged (referenced by clients); only the
-                    // planner-facing wording moves from "approved" to "accepted"
-                    // so "approved" reads exclusively as the CLIENT's decision.
-                    "BUDGET_ESTIMATE_APPROVED",
+                    "COMMERCIAL_GUARDRAIL_CONFIRMED",
                     "PLAN_FOUNDATION",
-                    "Budget estimate accepted",
+                    "Commercial guardrail confirmed",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
-                    context.budgetEstimateApproved(),
-                    context.budgetEstimateApproved()
-                        ? "You've reviewed and accepted the budget estimate."
-                        : "Generate and accept the budget estimate before requesting client approval.",
+                    context.commercialGuardrailConfirmed(),
+                    context.commercialGuardrailConfirmed()
+                        ? "The client budget target and ceiling are confirmed."
+                        : "Confirm the client budget target or ceiling before requesting approval.",
                     conceptApprovalRoute(eventId),
                     List.of()
                 ),
@@ -288,15 +280,13 @@ public class PlanReadinessEvaluator {
             )
         ));
 
-        List<ServiceRequirement> unmappedServices = activeServices.stream()
-            .filter(service -> service.getWorkstreamId() == null || service.getWorkstreamId().isBlank()
-                || !workstreamsByCode.containsKey(service.getWorkstreamId()))
-            .toList();
-        List<Workstream> emptyWorkstreams = safeList(context.workstreams()).stream()
-            .filter(workstream -> workstream.getWorkstreamCode() != null && !workstream.getWorkstreamCode().isBlank())
-            .filter(workstream -> activeServices.stream().noneMatch(service ->
-                workstream.getWorkstreamCode().equals(service.getWorkstreamId())
-                    && service.getStatus() != ServiceRequirementStatus.NOT_APPLICABLE))
+        // A service with no capability is money and work filed under no heading —
+        // the one placement failure that still matters. The old companion check
+        // ("every lane has a service") is deliberately gone: a capability holding
+        // tasks but no purchased service is now a correct, expected state, which
+        // is exactly what Team & Delivery looks like.
+        List<ServiceRequirement> unplacedServices = activeServices.stream()
+            .filter(service -> service.getCapabilityType() == null)
             .toList();
 
         groups.add(new PlanningDashboardSnapshotResponse.ReadinessGroup(
@@ -306,42 +296,28 @@ public class PlanReadinessEvaluator {
                 check(
                     "PLANNING_WORKSPACE_INITIALIZED",
                     "SERVICE_SCOPE",
-                    "Workstreams and services initialized",
+                    "Capabilities and services initialized",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized,
                     workspaceInitialized
-                        ? "The planning workspace contains workstreams and services."
-                        : "Generate the Understanding and Big Idea, then initialize workstreams and services.",
+                        ? "The planning workspace contains capabilities and services."
+                        : "Generate the Understanding and Big Idea, then initialize the plan.",
                     servicesRoute(eventId),
                     List.of()
                 ),
                 check(
-                    "WORKSTREAMS_HAVE_SERVICES",
+                    "SERVICES_HAVE_CAPABILITIES",
                     "SERVICE_SCOPE",
-                    "Every workstream has a service",
+                    "Every service belongs to a capability",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
-                    workspaceInitialized && emptyWorkstreams.isEmpty(),
+                    workspaceInitialized && unplacedServices.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
-                        : emptyWorkstreams.isEmpty()
-                        ? "Every active workstream has at least one applicable service."
-                        : emptyWorkstreams.size() + " workstream(s) still have no applicable services.",
+                        ? "Set up your capabilities and services first."
+                        : unplacedServices.isEmpty()
+                        ? "All active services report under a capability."
+                        : unplacedServices.size() + " active service(s) are not filed under a capability.",
                     servicesRoute(eventId),
-                    workstreamReferences(emptyWorkstreams)
-                ),
-                check(
-                    "SERVICES_HAVE_WORKSTREAMS",
-                    "SERVICE_SCOPE",
-                    "Every service belongs to a workstream",
-                    PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
-                    workspaceInitialized && unmappedServices.isEmpty(),
-                    !workspaceInitialized
-                        ? "Set up your workstreams and services first."
-                        : unmappedServices.isEmpty()
-                        ? "All active services are linked to a valid workstream."
-                        : unmappedServices.size() + " active service(s) are not mapped to a valid workstream.",
-                    servicesRoute(eventId),
-                    serviceReferences(unmappedServices)
+                    serviceReferences(unplacedServices)
                 ),
                 check(
                     "CRITICAL_SERVICES_READY",
@@ -351,7 +327,7 @@ public class PlanReadinessEvaluator {
                     workspaceInitialized && criticalServices.stream().allMatch(service ->
                         isCoordinationReady(service.getStatus())),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : criticalServices.stream().allMatch(service ->
                         isCoordinationReady(service.getStatus()))
                         ? "Every high or critical service is ready for coordination."
@@ -368,7 +344,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && criticalServices.stream().allMatch(this::hasServiceDefinition),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : criticalServices.stream().allMatch(this::hasServiceDefinition)
                         ? "Every critical service has requirements, deliverables, and acceptance criteria."
                         : describeMissingServiceDefinition(criticalServices),
@@ -382,10 +358,6 @@ public class PlanReadinessEvaluator {
 
         List<ServiceRequirement> unassignedCriticalServices = criticalServices.stream()
             .filter(service -> service.getAssignedTeamMemberId() == null)
-            .toList();
-        List<Workstream> unledCriticalWorkstreams = safeList(context.workstreams()).stream()
-            .filter(workstream -> (workstream.getPriority() == Priority.HIGH || workstream.getPriority() == Priority.CRITICAL)
-                && workstream.getLeadTeamMemberId() == null)
             .toList();
         List<ServiceTask> criticalTasks = tasksByService.entrySet().stream()
             .filter(entry -> criticalServices.stream().anyMatch(service -> service.getId().equals(entry.getKey())))
@@ -401,27 +373,13 @@ public class PlanReadinessEvaluator {
             "Accountability",
             List.of(
                 check(
-                    "WORKSTREAM_LEADS_ASSIGNED",
-                    "ACCOUNTABILITY",
-                    "Critical workstreams have leads",
-                    PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
-                    workspaceInitialized && unledCriticalWorkstreams.isEmpty(),
-                    !workspaceInitialized
-                        ? "Set up your workstreams and services first."
-                        : unledCriticalWorkstreams.isEmpty()
-                        ? "Every critical workstream has an assigned lead."
-                        : describeUnledWorkstreams(unledCriticalWorkstreams),
-                    understandingRoute(eventId),
-                    workstreamReferences(unledCriticalWorkstreams)
-                ),
-                check(
                     "CRITICAL_SERVICES_ASSIGNED",
                     "ACCOUNTABILITY",
                     "Critical services have owners",
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && unassignedCriticalServices.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : unassignedCriticalServices.isEmpty()
                         ? "Every critical service has an assigned team member."
                         : describeUnassignedServices(unassignedCriticalServices),
@@ -435,7 +393,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && criticalTasksMissingOwnership.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : criticalTasksMissingOwnership.isEmpty()
                         ? "All coordination-critical tasks have assignees and due dates."
                         : describeTasksMissingOwnership(criticalTasksMissingOwnership),
@@ -472,7 +430,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && context.graphValid(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : context.graphValid()
                         ? "No dependency cycles or malformed edges were found."
                         : String.join("; ", safeList(context.graphIssues())),
@@ -486,7 +444,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && invalidCriticalDependencies.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : invalidCriticalDependencies.isEmpty()
                         ? "Every critical dependency has reasons and valid endpoints."
                         : describeInvalidDependencies(invalidCriticalDependencies),
@@ -500,7 +458,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && criticalDeliverablesMissingDates.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : criticalDeliverablesMissingDates.isEmpty()
                         ? "Every active critical deliverable has a target date."
                         : describeUndatedDeliverables(criticalDeliverablesMissingDates),
@@ -597,7 +555,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && missingBudgetCriticalServices.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : missingBudgetCriticalServices.isEmpty()
                         ? "Every critical service has a budget allocation."
                         : describeMissingBudget(missingBudgetCriticalServices),
@@ -611,7 +569,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && pendingApprovals.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : pendingApprovals.isEmpty()
                         ? "All required approval requests are complete."
                         : describePendingApprovals(pendingApprovals, approvalsById),
@@ -625,7 +583,7 @@ public class PlanReadinessEvaluator {
                     PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                     workspaceInitialized && vendorDependentCriticalServices.isEmpty(),
                     !workspaceInitialized
-                        ? "Set up your workstreams and services first."
+                        ? "Set up your capabilities and services first."
                         : vendorDependentCriticalServices.isEmpty()
                         ? "Every vendor-dependent critical service has a sourcing decision or next action."
                         : describeVendorDependentServices(vendorDependentCriticalServices),
@@ -712,13 +670,6 @@ public class PlanReadinessEvaluator {
         return names.isEmpty()
             ? "Every critical service has an assigned team member."
             : names.size() + " critical service(s) are unassigned: " + String.join(", ", names) + ".";
-    }
-
-    private String describeUnledWorkstreams(List<Workstream> workstreams) {
-        List<String> names = workstreams.stream().map(Workstream::getName).toList();
-        return names.isEmpty()
-            ? "Every critical workstream has a lead."
-            : names.size() + " critical workstream(s) are missing leads: " + String.join(", ", names) + ".";
     }
 
     private String describeTasksMissingOwnership(List<ServiceTask> tasks) {
@@ -877,16 +828,6 @@ public class PlanReadinessEvaluator {
                 "objective",
                 objective.getId(),
                 objective.getText()
-            ))
-            .toList();
-    }
-
-    private List<PlanningDashboardSnapshotResponse.ReadinessReference> workstreamReferences(List<Workstream> workstreams) {
-        return safeList(workstreams).stream()
-            .map(workstream -> new PlanningDashboardSnapshotResponse.ReadinessReference(
-                "workstream",
-                workstream.getId(),
-                workstream.getName()
             ))
             .toList();
     }

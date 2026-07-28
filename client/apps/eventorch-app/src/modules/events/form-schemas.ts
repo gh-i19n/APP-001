@@ -72,6 +72,9 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       minLength: 1,
       errorMessage: { minLength: "Event name is required." },
     },
+    // Two values, and not really a choice: the Understanding of the Brief
+    // derives this and the edit form renders it read-only. The options remain
+    // so the stored value resolves to a label.
     eventType: {
       type: "string",
       "x-label": "Event type",
@@ -80,14 +83,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
         type: "array",
         data: [
           { label: "Corporate event", value: "CORPORATE_EVENT" },
-          { label: "Conference", value: "CONFERENCE" },
-          { label: "Wedding", value: "WEDDING" },
-          { label: "Training bootcamp", value: "TRAINING_BOOTCAMP" },
-          { label: "Product launch", value: "PRODUCT_LAUNCH" },
-          { label: "Workshop", value: "WORKSHOP" },
-          { label: "Festival", value: "FESTIVAL" },
-          { label: "Internal operations", value: "INTERNAL_OPS" },
-          { label: "Other event", value: "OTHER" },
+          { label: "Social event", value: "SOCIAL_EVENT" },
         ],
       },
     },

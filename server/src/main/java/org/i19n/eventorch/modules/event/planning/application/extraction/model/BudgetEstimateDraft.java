@@ -78,12 +78,14 @@ public record BudgetEstimateDraft(
             /** Retired. Only ever set on drafts saved before 2026-07-26. */
             String mappedSlug,
             /**
-             * Where the accepted service is delivered and where its money
-             * reports. A resolved item is a service in its own right with its
-             * own budget line — it is never less structured than a catalog
-             * service, only less reusable.
+             * Where the accepted service's money reports. A resolved item is a
+             * service in its own right with its own budget line — it is never
+             * less structured than a catalog service, only less reusable.
+             *
+             * <p>The lane that used to sit beside this is gone with the
+             * workstream layer. Drafts saved before 2026-07-27 still carry it in
+             * their stored JSON; {@code @JsonIgnoreProperties} drops it on read.
              */
-            String oneOffWorkstream,
             EventCapability oneOffCapability) {
 
         public UncataloguedItem {
@@ -96,7 +98,7 @@ public record BudgetEstimateDraft(
          * <p>Includes the retired MAPPED value. The mechanism it chose was wrong
          * and is no longer offered, but the choice still carries the planner's
          * signal about where the work belongs, and the import now reads it that
-         * way — as its own service in the mapped service's lane, never merged
+         * way — as its own service under the mapped service's capability, never merged
          * into it. Nothing is outstanding, so nothing needs deciding again.
          *
          * <p>Treating MAPPED as unresolved instead would retroactively invalidate

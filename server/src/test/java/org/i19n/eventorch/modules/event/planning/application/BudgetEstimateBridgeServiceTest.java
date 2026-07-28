@@ -216,7 +216,7 @@ class BudgetEstimateBridgeServiceTest {
     void contingencyLabeledLineIsMergedIntoTheReserveNotCreatedAsALine() {
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
             estimateLine("Venue", "venue-1", EventCapability.VENUE_AND_PRODUCTION, "40000"),
-            estimateLine("Contingency", null, EventCapability.COMMERCIAL_AND_PROCUREMENT, "5900")
+            estimateLine("Contingency", null, EventCapability.RISK_AND_COMPLIANCE, "5900")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -265,7 +265,7 @@ class BudgetEstimateBridgeServiceTest {
     void contingencyMergeIsCaseInsensitiveAndAddsToAnExistingReserve() {
         budget.setContingencyAmount(new BigDecimal("1000"));
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("CONTINGENCY", null, EventCapability.COMMERCIAL_AND_PROCUREMENT, "2000")
+            estimateLine("CONTINGENCY", null, EventCapability.RISK_AND_COMPLIANCE, "2000")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -283,7 +283,7 @@ class BudgetEstimateBridgeServiceTest {
         budget.setContingencyAmount(new BigDecimal("5900"));
         budget.setContingencySourceEstimateRef("contingency");
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("Contingency", null, EventCapability.COMMERCIAL_AND_PROCUREMENT, "5900")
+            estimateLine("Contingency", null, EventCapability.RISK_AND_COMPLIANCE, "5900")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
 
@@ -312,7 +312,7 @@ class BudgetEstimateBridgeServiceTest {
         budget.setContingencyFromEstimate(new BigDecimal("5900"));
         budget.setContingencySourceEstimateRef("contingency");
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("Contingency", "contingency-v2", EventCapability.COMMERCIAL_AND_PROCUREMENT, "1000")
+            estimateLine("Contingency", "contingency-v2", EventCapability.RISK_AND_COMPLIANCE, "1000")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -342,7 +342,7 @@ class BudgetEstimateBridgeServiceTest {
         budget.setContingencyFromEstimate(new BigDecimal("5900"));
         budget.setContingencySourceEstimateRef("contingency");
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("Contingency", "contingency-v2", EventCapability.COMMERCIAL_AND_PROCUREMENT, "1000")
+            estimateLine("Contingency", "contingency-v2", EventCapability.RISK_AND_COMPLIANCE, "1000")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));

@@ -16,9 +16,9 @@ import {
 } from "@eventorch/ui/components/sidebar";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEventList } from "../hooks/use-planner-event";
-import { getEventLifecyclePath } from "../lib/event-routing";
+import { mapPathToEvent } from "../lib/event-routing";
 import type { EventApiListItem, EventBlueprint } from "../types/orchestration";
 
 interface EventSwitcherProperties {
@@ -38,8 +38,14 @@ const formatEventDate = (event: EventApiListItem): string => {
   }).format(new Date(`${date}T00:00:00`));
 };
 
+/**
+ * Sidebar-menu event switcher. Selecting an event keeps the planner on the
+ * section they were already viewing (see mapPathToEvent) instead of routing
+ * them back to that event's overview page.
+ */
 export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
   const router = useRouter();
+  const pathname = usePathname();
   const { isMobile, state } = useSidebar();
   const { data } = useEventList({
     page: 0,
@@ -54,7 +60,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
     : `${blueprint.dateRange} · ${blueprint.totalServices} services`;
 
   const switchEvent = (event: EventApiListItem) => {
-    router.push(getEventLifecyclePath(event.id, event.status, event.slug));
+    router.push(mapPathToEvent(pathname, eventId, event.slug ?? event.id));
   };
 
   return (

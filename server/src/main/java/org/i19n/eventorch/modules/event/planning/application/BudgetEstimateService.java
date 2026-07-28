@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.port.Corpo
 import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ScopeCoverageEvaluator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.CapabilityPlan;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
@@ -287,7 +288,7 @@ public class BudgetEstimateService {
     @Transactional
     public BudgetEstimateView resolveUncatalogued(
             UUID eventId, String itemId, UncataloguedResolution resolution,
-            String oneOffWorkstream, EventCapability oneOffCapability) {
+            EventCapability oneOffCapability) {
         conceptBaselineService.requireEditableEvent(eventId);
         CorporateEventPlan plan = requirePlan(eventId);
         UUID planId = plan.getId();
@@ -305,26 +306,15 @@ public class BudgetEstimateService {
                 "Scope cannot be funded by another service. Give it a cost heading so it "
                     + "becomes a budget line of its own.");
         }
-        // The cost heading is what the planner is asked for, because it is the
-        // only part of this decision the budget keeps: the import writes a line
-        // carrying a heading and nothing else. A lane may still arrive from an
-        // older client, in which case it is honoured as the heading's source —
-        // every catalog lane reports under exactly one — but it is no longer
-        // required, and asking for it first was a bug rather than a nicety:
-        // lanes are Coordination-stage rows that do not exist while the
-        // estimate is being accepted at Concept, so the choice could not be
-        // offered at all and no item could ever be resolved.
-        String subtypeName = plan.getPrimarySubtype() != null
-            ? plan.getPrimarySubtype().name() : null;
-        boolean laneGiven = oneOffWorkstream != null && !oneOffWorkstream.isBlank();
-        EventCapability capability = oneOffCapability != null
-            ? oneOffCapability
-            : (laneGiven ? headingForLane(oneOffWorkstream, subtypeName) : null);
+        // The cost heading is the whole of this decision: the import writes a
+        // line carrying a capability and nothing else. The lane that used to be
+        // accepted as an alternative source for it is gone with the layer — a
+        // capability is now asked for directly, which is what the planner was
+        // really choosing all along.
+        EventCapability capability = oneOffCapability;
         if (capability == null) {
-            throw new IllegalArgumentException(laneGiven
-                ? "\"" + oneOffWorkstream + "\" has no cost heading of its own, so this service "
-                    + "needs one chosen explicitly."
-                : "This service needs a cost heading, so its money reports somewhere.");
+            throw new IllegalArgumentException(
+                "This service needs a cost heading, so its money reports somewhere.");
         }
 
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
@@ -340,7 +330,7 @@ public class BudgetEstimateService {
             updated.add(new BudgetEstimateDraft.UncataloguedItem(
                 item.id(), item.label(), item.estimatedAmount(), item.rationale(),
                 item.justifyingSection(), resolution,
-                null, oneOffWorkstream, capability));
+                null, capability));
         }
         if (!found) {
             throw new NoSuchElementException("No uncatalogued item with id " + itemId);
@@ -358,47 +348,6 @@ public class BudgetEstimateService {
         return toView(estimatePort.save(estimate), givenBudget, currentUobUpdatedAt);
     }
 
-    /**
-     * The chart-of-accounts heading a workstream reports under, or null when the
-     * lane is not one the catalog knows.
-     *
-     * <p>Every catalog lane has exactly one heading — 23 lanes map onto 9
-     * headings across the corporate subtypes — so the lane determines the
-     * heading and there is nothing for the planner to choose. Asking for both
-     * was not merely redundant: it let them pair the {@code venue-and-space}
-     * lane with a {@code HOSPITALITY_AND_TRAVEL} heading, filing money under a
-     * heading its own lane cannot spend from. That is the same class of
-     * inconsistency ADR-019 exists to remove.
-     *
-     * <p>The two stay separate concepts because they vary independently — lanes
-     * are event-type-specific ({@code booth-floor-plan} exists only for a trade
-     * show) while the headings are the same for every event, which is what makes
-     * budgets comparable across a portfolio. Separate concepts, one derived from
-     * the other.
-     *
-     * <p>Returns null for a planner-created lane with no catalog identity, and
-     * for an organization-extended cost category that has no
-     * {@link EventCapability} constant. The caller asks for a heading explicitly
-     * in both cases rather than guessing one.
-     */
-    private EventCapability headingForLane(String workstreamCode, String subtypeName) {
-        String slug = workstreamCode.startsWith("workstream-")
-            ? workstreamCode.substring("workstream-".length())
-            : workstreamCode;
-        return catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName)
-            .stream()
-            .filter(lane -> lane.slug().equals(slug))
-            .map(lane -> {
-                try {
-                    return EventCapability.valueOf(lane.costCategoryCode());
-                } catch (IllegalArgumentException notALegacyCapability) {
-                    return null;
-                }
-            })
-            .filter(java.util.Objects::nonNull)
-            .findFirst()
-            .orElse(null);
-    }
 
     /**
      * The resolved uncatalogued items, shaped as importable estimate lines.
@@ -455,8 +404,8 @@ public class BudgetEstimateService {
      * The chart-of-accounts heading a resolved item's budget line reports under.
      *
      * <p>Ordered by how directly the planner said it: the heading they assigned,
-     * then the heading of the lane owning the service they mapped it to, and
-     * only then the classifier reading the label. The classifier is the last
+     * then the capability owning the service they mapped it to, and only then
+     * the classifier reading the label. The classifier is the last
      * resort because it infers from wording, which is the habit this refactor
      * exists to stop relying on.
      */
@@ -474,20 +423,13 @@ public class BudgetEstimateService {
         return costCategoryClassifier.classify(item.label());
     }
 
-    /** The heading of the lane that owns a catalog service, or null when unknown. */
+    /** The capability that owns a catalog service, or null when unknown. */
     private EventCapability headingForService(String serviceSlug, String subtypeName) {
-        return catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName)
+        return catalogRegistry.forEventType(EventType.CORPORATE_EVENT).capabilities(subtypeName)
             .stream()
-            .filter(lane -> lane.services().stream()
+            .filter(plan -> plan.services().stream()
                 .anyMatch(service -> serviceSlug.equals(service.slug())))
-            .map(lane -> {
-                try {
-                    return EventCapability.valueOf(lane.costCategoryCode());
-                } catch (IllegalArgumentException notALegacyCapability) {
-                    return null;
-                }
-            })
-            .filter(java.util.Objects::nonNull)
+            .map(CapabilityPlan::capability)
             .findFirst()
             .orElse(null);
     }
@@ -552,8 +494,8 @@ public class BudgetEstimateService {
     /**
      * The closed vocabulary this event may select from.
      *
-     * <p>Deliberately uses {@code workstreams(...)} rather than
-     * {@code resolvedWorkstreams(...)}: the {@code ServiceCondition} gates are
+     * <p>Deliberately uses {@code capabilities(...)} rather than a
+     * condition-gated variant: the {@code ServiceCondition} gates are
      * retired from selection (ADR-019). They keyword-matched the model's own
      * clarification questions and assumptions rather than the brief's facts —
      * never reading {@code scope}, nor the structured {@code accommodation} and
@@ -566,12 +508,12 @@ public class BudgetEstimateService {
      */
     private List<CorporateEventAIPort.CatalogServiceOption> catalogOptions(String subtypeName) {
         return EventPlanningCatalog.toEntries(
-                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName))
+                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).capabilities(subtypeName))
             .stream()
             .map(entry -> new CorporateEventAIPort.CatalogServiceOption(
                 entry.slug(),
                 entry.displayName(),
-                entry.workstreamSlug(),
+                entry.capability() != null ? entry.capability().name() : null,
                 entry.category() != null ? entry.category().name() : null,
                 entry.riskIfMissing()))
             .toList();
@@ -604,7 +546,7 @@ public class BudgetEstimateService {
         return item.id() != null ? item : new BudgetEstimateDraft.UncataloguedItem(
             UUID.randomUUID().toString(), item.label(), item.estimatedAmount(),
             item.rationale(), item.justifyingSection(), item.resolution(),
-            item.mappedSlug(), item.oneOffWorkstream(), item.oneOffCapability());
+            item.mappedSlug(), item.oneOffCapability());
     }
 
     private BudgetEstimateDraft canonicalise(BudgetEstimateDraft draft, String subtypeName) {
@@ -632,7 +574,7 @@ public class BudgetEstimateService {
                 uncatalogued.add(withId(new BudgetEstimateDraft.UncataloguedItem(
                     null, line.label(), line.estimatedAmount(),
                     line.rationale(), line.justifyingSection(),
-                    null, null, null, null)));
+                    null, null, null)));
                 continue;
             }
             kept.add(new BudgetEstimateDraft.EstimateLine(

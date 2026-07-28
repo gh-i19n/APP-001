@@ -1,0 +1,175 @@
+"use client";
+
+import { Badge } from "@eventorch/ui/components/badge";
+import { Button } from "@eventorch/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useState } from "react";
+import type { EventTeamMemberResponse } from "../../types/corporate-planning";
+import type { DeliveryPackage } from "../../types/coordination-commercial";
+import { DeliveryPackageWorkspaceDialog } from "./delivery-package-workspace-dialog";
+
+interface DeliveryPackageBoardProps {
+  readonly eventId?: string;
+  readonly packages: readonly DeliveryPackage[];
+  readonly teamMembers: readonly EventTeamMemberResponse[];
+  readonly isLoading: boolean;
+  readonly onCreate: () => void;
+}
+
+/** Converts package health into the shared badge variants. */
+function healthVariant(
+  health: DeliveryPackage["health"],
+): "success" | "warning" | "danger" {
+  if (health === "BLOCKED") return "danger";
+  if (health === "AT_RISK") return "warning";
+  return "success";
+}
+
+/**
+ * Renders the event's real units of Coordination, with money, people,
+ * provider work, actions, and outputs visible on the same card.
+ */
+export function DeliveryPackageBoard({
+  eventId,
+  packages,
+  teamMembers,
+  isLoading,
+  onCreate,
+}: DeliveryPackageBoardProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = packages.find((item) => item.id === selectedId) ?? null;
+
+  if (!isLoading && packages.length === 0) {
+    return (
+      <Empty className="mt-6 border border-rule bg-eo-card">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Icon name="Briefcase" size={20} />
+          </EmptyMedia>
+          <EmptyTitle>No delivery packages yet</EmptyTitle>
+          <EmptyDescription>
+            Start with an outcome from the approved Concept. Choose how it will
+            be delivered, who owns it, and how its cost will be treated.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button onClick={onCreate}>Create the first package</Button>
+        </EmptyContent>
+      </Empty>
+    );
+  }
+
+  return (
+    <>
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        {packages.map((deliveryPackage) => {
+          const owner = deliveryPackage.assignments.find(
+            (assignment) => assignment.role === "ACCOUNTABLE",
+          );
+          const ownerName = teamMembers.find(
+            (member) => member.id === owner?.teamMemberId,
+          )?.name;
+          const allocated = deliveryPackage.allocations.reduce(
+            (total, allocation) => total + allocation.amount,
+            0,
+          );
+          return (
+            <Card
+              className="border border-rule bg-eo-card py-0"
+              key={deliveryPackage.id}
+            >
+              <CardHeader className="border-b border-rule px-4 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-ink-4">
+                      {deliveryPackage.packageCode}
+                    </p>
+                    <CardTitle className="mt-1 font-serif text-lg text-ink">
+                      {deliveryPackage.name}
+                    </CardTitle>
+                  </div>
+                  <Badge variant={healthVariant(deliveryPackage.health)}>
+                    {deliveryPackage.health.replaceAll("_", " ")}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4 px-4 py-4">
+                <p className="line-clamp-2 text-sm leading-relaxed text-ink-4">
+                  {deliveryPackage.outcome}
+                </p>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <p className="text-ink-4">Accountable</p>
+                    <p className="mt-1 font-medium text-ink">
+                      {ownerName ?? "Unassigned"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-ink-4">Delivery</p>
+                    <p className="mt-1 font-medium text-ink">
+                      {deliveryPackage.deliveryStrategy.replaceAll("_", " ")}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-ink-4">Allocated</p>
+                    <p className="mt-1 font-medium text-ink">
+                      {allocated.toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-ink-4">Progress evidence</p>
+                    <p className="mt-1 font-medium text-ink">
+                      {deliveryPackage.tasks.length} tasks ·{" "}
+                      {deliveryPackage.deliverables.length} outputs
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-t border-rule pt-3">
+                  <span className="text-xs text-ink-4">
+                    {deliveryPackage.serviceEngagements.length} provider
+                    engagement
+                    {deliveryPackage.serviceEngagements.length === 1 ? "" : "s"}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelectedId(deliveryPackage.id)}
+                  >
+                    Open workspace
+                    <Icon name="ArrowRight" size={12} />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {eventId && selected ? (
+        <DeliveryPackageWorkspaceDialog
+          eventId={eventId}
+          open
+          deliveryPackage={selected}
+          teamMembers={teamMembers}
+          onOpenChange={(next) => {
+            if (!next) setSelectedId(null);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

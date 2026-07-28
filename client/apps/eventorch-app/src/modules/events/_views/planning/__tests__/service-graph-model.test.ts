@@ -1,9 +1,10 @@
+import type { EventCapability } from '../../../types/corporate-planning';
 import { describe, expect, it } from 'vitest';
 
 import {
   buildServiceLookup,
   computeDepths,
-  groupByWorkstream,
+  groupByCapability,
   resolveServiceEdges,
   type DependencyEdgeFields,
   type ServiceIdFields,
@@ -85,36 +86,47 @@ describe('computeDepths', () => {
   });
 });
 
-describe('groupByWorkstream', () => {
-  const ws = (id: string, code: string | null, name: string) => ({
-    id,
-    code,
+describe('groupByCapability', () => {
+  const capabilityNode = (capability: EventCapability, name: string) => ({
+    capability,
     name,
-    ownerRole: null,
     progressPercent: 50,
   });
 
-  it('matches services by workstream id or code, and buckets orphans', () => {
-    const groups = groupByWorkstream(
+  // The old id-or-code case is deliberately gone: a service used to store its
+  // lane as a slug with two spellings, so membership needed a dual match. Both
+  // sides now carry the same enum, and that failure mode cannot occur.
+  it('matches services by capability and buckets unplaced ones', () => {
+    const groups = groupByCapability(
       [
-        { id: 's1', workstreamId: 'ws1' },
-        { id: 's2', workstreamId: 'WS-2' }, // matches ws2 by code
-        { id: 's3', workstreamId: null }, // orphan
+        { id: 's1', capabilityType: 'VENUE_AND_PRODUCTION' },
+        { id: 's2', capabilityType: 'MARKETING_AND_COMMS' },
+        { id: 's3', capabilityType: null },
       ],
-      [ws('ws1', 'WS-1', 'Venue'), ws('ws2', 'WS-2', 'AV')],
+      [
+        capabilityNode('VENUE_AND_PRODUCTION', 'Venue & Production'),
+        capabilityNode('MARKETING_AND_COMMS', 'Marketing & Comms'),
+      ],
     );
-    expect(groups.find((g) => g.id === 'ws1')?.serviceIds).toEqual(['s1']);
-    expect(groups.find((g) => g.id === 'ws2')?.serviceIds).toEqual(['s2']);
+    expect(
+      groups.find((g) => g.id === 'VENUE_AND_PRODUCTION')?.serviceIds,
+    ).toEqual(['s1']);
+    expect(
+      groups.find((g) => g.id === 'MARKETING_AND_COMMS')?.serviceIds,
+    ).toEqual(['s2']);
     const unassigned = groups.find((g) => g.id === '__unassigned__');
     expect(unassigned?.serviceIds).toEqual(['s3']);
     expect(unassigned?.name).toBe('Unassigned');
   });
 
-  it('omits workstreams with no services and omits unassigned when none', () => {
-    const groups = groupByWorkstream(
-      [{ id: 's1', workstreamId: 'ws1' }],
-      [ws('ws1', null, 'Venue'), ws('ws2', null, 'Empty')],
+  it('omits capabilities with no services and omits unassigned when none', () => {
+    const groups = groupByCapability(
+      [{ id: 's1', capabilityType: 'VENUE_AND_PRODUCTION' }],
+      [
+        capabilityNode('VENUE_AND_PRODUCTION', 'Venue & Production'),
+        capabilityNode('GUEST_MANAGEMENT', 'Guest Management'),
+      ],
     );
-    expect(groups.map((g) => g.id)).toEqual(['ws1']);
+    expect(groups.map((g) => g.id)).toEqual(['VENUE_AND_PRODUCTION']);
   });
 });

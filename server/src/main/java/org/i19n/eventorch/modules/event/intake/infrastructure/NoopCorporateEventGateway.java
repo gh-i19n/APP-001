@@ -177,8 +177,7 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
             case PROGRAMME_AND_EXPERIENCE -> 5000;
             case MARKETING_AND_COMMS -> 4000;
             case GUEST_MANAGEMENT -> 3000;
-            case COMMERCIAL_AND_PROCUREMENT, RISK_AND_COMPLIANCE, TEAM_AND_DELIVERY -> 2500;
-            case EVENT_DEFINITION -> 2000;
+            case RISK_AND_COMPLIANCE, TEAM_AND_DELIVERY -> 2500;
         };
     }
 

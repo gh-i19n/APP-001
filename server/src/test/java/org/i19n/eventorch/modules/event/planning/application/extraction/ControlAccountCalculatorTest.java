@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.junit.jupiter.api.Test;
@@ -98,18 +99,17 @@ class ControlAccountCalculatorTest {
 
     @Test
     void linesRollUpToTheControlAccountThatOwnsThem() {
-        UUID lane = UUID.randomUUID();
         BudgetLine first = line("Venue Rental", "30000000");
         BudgetLine second = line("Production and AV", "15000000");
-        first.setWorkstreamId(lane);
-        second.setWorkstreamId(lane);
+        first.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
+        second.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
 
         var totals = calculator.rollUpToControlAccounts(
             List.of(first, second),
             List.of(workPackage(first, "24000000")));
 
         assertThat(totals).singleElement().satisfies(account -> {
-            assertThat(account.workstreamId()).isEqualTo(lane);
+            assertThat(account.capability()).isEqualTo(EventCapability.VENUE_AND_PRODUCTION);
             assertThat(account.baselined()).isEqualByComparingTo("45000000");
             assertThat(account.committedToWorkPackages()).isEqualByComparingTo("24000000");
             assertThat(account.planningPackage()).isEqualByComparingTo("21000000");
@@ -125,7 +125,7 @@ class ControlAccountCalculatorTest {
     @Test
     void unplacedLinesAreExcludedFromControlAccountTotals() {
         BudgetLine placed = line("Staffing", "7000000");
-        placed.setWorkstreamId(UUID.randomUUID());
+        placed.setCapabilityType(EventCapability.TEAM_AND_DELIVERY);
         BudgetLine unplaced = line("New Budget line", "80000001");
 
         var totals = calculator.rollUpToControlAccounts(List.of(placed, unplaced), List.of());

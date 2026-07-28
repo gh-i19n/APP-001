@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
@@ -62,8 +63,17 @@ public class ServiceRequirement extends BaseEntity {
     @Column(nullable = false, length = 20)
     private ServiceTiming timing = ServiceTiming.PRE_EVENT;
 
-    @Column(name = "workstream_id", length = 120)
-    private String workstreamId;
+    /**
+     * The chart-of-accounts heading this service reports under.
+     *
+     * The same heading its budget line uses, so a service and the money funding
+     * it can be read against each other — the disconnect the workstream layer
+     * created. Nullable because a planner-created service may not be placed
+     * yet: unplaced is a state to surface, not to guess at.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "capability_type", length = 60)
+    private EventCapability capabilityType;
 
     @Column(columnDefinition = "TEXT")
     private String description;

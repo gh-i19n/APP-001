@@ -118,7 +118,7 @@ describe("PlanningInitializationControl", () => {
     ).toBeEnabled();
   });
 
-  it("disables the handoff action after the current proposal is committed", () => {
+  it("disables the handoff action while the workstreams are up to date", () => {
     render(
       <PlanningInitializationControl
         conceptApproved
@@ -130,7 +130,26 @@ describe("PlanningInitializationControl", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Coordination plan committed" }),
+      screen.getByRole("button", { name: "Workstreams up to date" }),
     ).toBeDisabled();
+  });
+
+  // The regression behind the dead "Update from budget" action: lanes generated
+  // from a budget that has since changed must be regenerable, even though the
+  // Concept baseline they came from is untouched.
+  it("enables the handoff action when the budget changed after generation", () => {
+    render(
+      <PlanningInitializationControl
+        conceptApproved
+        hasWorkspace
+        initializing={false}
+        onInitialize={vi.fn()}
+        proposalState="BUDGET_CHANGED"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Update workstreams from budget" }),
+    ).toBeEnabled();
   });
 });

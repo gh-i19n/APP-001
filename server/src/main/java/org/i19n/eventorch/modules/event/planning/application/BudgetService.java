@@ -13,9 +13,9 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkstreamLookupPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
@@ -39,7 +39,7 @@ public class BudgetService {
 
     private final BudgetPort budgetPort;
     private final ServiceRequirementPort serviceRequirementPort;
-    private final WorkstreamLookupPort workstreamLookupPort;
+    private final CostCategoryPort costCategoryPort;
     private final ControlAccountCalculator controlAccountCalculator;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
@@ -93,7 +93,6 @@ public class BudgetService {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes
@@ -103,7 +102,6 @@ public class BudgetService {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes
@@ -275,7 +273,6 @@ public class BudgetService {
         line.setLabel(cmd.label());
         line.setCategory(cmd.category());
         line.setCapabilityType(cmd.capabilityType());
-        line.setWorkstreamId(cmd.workstreamId());
         line.setAllocatedAmount(cmd.allocatedAmount() != null ? cmd.allocatedAmount() : BigDecimal.ZERO);
         line.setSortOrder(cmd.sortOrder() != null
             ? cmd.sortOrder()
@@ -307,7 +304,6 @@ public class BudgetService {
         if (cmd.label() != null && !cmd.label().isBlank()) line.setLabel(cmd.label());
         if (cmd.category() != null) line.setCategory(cmd.category());
         if (cmd.capabilityType() != null) line.setCapabilityType(cmd.capabilityType());
-        if (cmd.workstreamId() != null) line.setWorkstreamId(cmd.workstreamId());
         if (cmd.allocatedAmount() != null) line.setAllocatedAmount(cmd.allocatedAmount());
         if (cmd.sortOrder() != null) line.setSortOrder(cmd.sortOrder());
         if (cmd.notes() != null) line.setNotes(cmd.notes());
@@ -364,34 +360,51 @@ public class BudgetService {
     }
 
     /**
-     * Refuses to fund a service from a line baselined against a different lane.
+     * Refuses to fund a service from a line budgeted under a different capability.
      *
      * A budget line belongs to exactly one control account, and that is what makes
-     * an overrun attributable: if a line could pay for work in two lanes, an
-     * overspend would belong to neither. Allowing the cross-lane link is precisely
-     * how the Budget page and the Master Plan came to disagree about the same work.
+     * an overrun attributable: if a line could pay for work under two headings, an
+     * overspend would belong to neither.
      *
-     * Only checked when both sides are placed. A line the planner has not yet put
-     * on a lane can still fund anything -- that is the undecomposed state the
-     * planning package describes, not a violation.
+     * <p>This check used to compare a lane to a lane and needed two lookups to do
+     * it, because the money was filed by capability while the work was filed by
+     * lane — the very mismatch that let the Budget page and the Master Plan
+     * disagree about the same work. Both sides now carry the same
+     * {@link EventCapability}, so the rule is a direct comparison with nothing to
+     * reconcile.
+     *
+     * <p>Only checked when both sides are placed. A line or service the planner
+     * has not yet filed under a capability can still be linked — that is the
+     * undecomposed state the planning package describes, not a violation.
      */
     private void assertSameControlAccount(ServiceRequirement service, BudgetLine line) {
-        if (line.getWorkstreamId() == null) {
+        EventCapability lineCapability = line.getCapabilityType();
+        EventCapability serviceCapability = service.getCapabilityType();
+        if (lineCapability == null || serviceCapability == null || lineCapability == serviceCapability) {
             return;
         }
-        Workstream serviceLane = workstreamLookupPort
-            .findWorkstreamByPlanAndCode(service.getPlanId(), service.getWorkstreamId())
-            .orElse(null);
-        if (serviceLane == null || serviceLane.getId().equals(line.getWorkstreamId())) {
-            return;
-        }
-        String lineLane = workstreamLookupPort.findWorkstreamById(line.getWorkstreamId())
-            .map(Workstream::getName)
-            .orElse("another workstream");
         throw new IllegalArgumentException(
-            "\"" + line.getLabel() + "\" is budgeted to " + lineLane
-                + ", but this service is delivered by " + serviceLane.getName()
-                + ". Move the service, or fund it from a line in its own workstream.");
+            "\"" + line.getLabel() + "\" is budgeted to "
+                + capabilityLabel(lineCapability)
+                + ", but this service is delivered under "
+                + capabilityLabel(serviceCapability)
+                + ". Move the service, or fund it from a line under its own capability.");
+    }
+
+    /**
+     * The planner-facing name of a capability, read from the chart of accounts.
+     *
+     * The display names live in {@code cost_categories} so a tenant can rename a
+     * heading; keeping a second copy in Java would let the rejection message
+     * disagree with the Budget page it refers to. Falls back to the raw code if
+     * the row is missing, because a lookup miss must not swallow a real
+     * validation error.
+     */
+    private String capabilityLabel(EventCapability capability) {
+        return costCategoryPort
+            .findCostCategoryByCode(tenantContext.getOrganizationId(), capability.name())
+            .map(CostCategory::getDisplayName)
+            .orElse(capability.name());
     }
 
     @Transactional

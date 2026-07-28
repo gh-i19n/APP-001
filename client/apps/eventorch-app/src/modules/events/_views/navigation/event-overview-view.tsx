@@ -53,7 +53,7 @@ export function EventOverviewView() {
                 open={editOpen}
                 onOpenChange={setEditOpen}
                 eventId={overview.eventId ?? eventId}
-                planActive={data.workstreams.length > 0}
+                planActive={data.capabilities.length > 0}
                 hasUnderstanding={hasUnderstanding}
                 defaults={{
                   name: overview.eventName ?? '',

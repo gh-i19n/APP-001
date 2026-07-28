@@ -1,5 +1,37 @@
 # Current Feature Context
 
+## 2026-07-28 — Seed data for ADR-020 package-commercial journey
+
+Working on `server/scripts/seed-concept-ready-event.sql` and wrapper copy so a
+single seeded event can demonstrate the new Concept guardrail to Coordination
+commercial backbone. Target state: confirmed Concept commercial guardrail,
+Coordination plan, package portfolio, planning-team accountability, package
+allocations, external service engagements, package deliverables, human work
+items, commercial ledger facts, and a baseline snapshot. This is seed/demo data
+only, not a production invariant path.
+
+Completed the seed-data update and executed it against local Postgres. Demo
+event created: `ADR020 Package Commercial Demo`
+(`adr020-package-commercial-demo-8e8cf7`,
+`8e8cf77b-8973-4d89-9e2b-0a65477fbcca`). Read-back confirmed: 1 guardrail, 1
+Coordination plan, 5 packages, 8 package assignments, 5 allocations, 5 service
+engagements, 6 deliverables, 5 package tasks, 11 ledger entries, and 1
+commercial baseline. Backend `./gradlew check` passed.
+
+Follow-up requested: complete the seed's Concept lifecycle, not only the
+guardrail-to-Coordination handoff. Adding source brief evidence, resolved
+Concept questions/decisions, a real second reviewer user/team member, approved
+internal review snapshot, client approval snapshot reuse, and Concept activity
+timeline before the existing Coordination package data.
+
+Completed and verified with fresh event `ADR020 Complete Lifecycle Demo`
+(`adr020-complete-lifecycle-demo-3a9bc9`,
+`3a9bc9ce-a71c-4248-8b98-72823bec4a60`). Read-back confirmed one brief source,
+two resolved Concept decisions, one internal review, one approved client
+approval, nine activity entries, one confirmed guardrail, one Coordination
+plan, five delivery packages, five service engagements, and eleven ledger
+entries. `./gradlew check` passed.
+
 ## 2026-07-26 — Slice 4 deferred; slice 5 partially landed (identity matching)
 
 **Slice 4 (promotion to catalog) deferred past MVP.** It needs a persisted
@@ -5296,9 +5328,321 @@ was the property section 4 was after. Recorded in the spec.
 ### Remaining
 
 - Slice 6: regeneration non-destructive merge.
-- The uncatalogued panel has still never rendered — needs a fixture injecting
-  an uncatalogued item.
+- The uncatalogued panel has now been rendered and driven end to end
+  (2026-07-27) by staging an estimate row directly against a throwaway org.
+  Doing so exposed the resolver's workstream dropdown as permanently empty —
+  it was fed from Coordination-stage lanes that do not exist at Concept — now
+  fixed by asking for the cost heading instead. See `last-output.md`.
+- Corporate event subtypes are retired (2026-07-27). One flat catalog: 13 lanes,
+  41 services, every service reachable for every corporate event. EventType is
+  now CORPORATE_EVENT or SOCIAL_EVENT only, derived by `EventTypeClassifier` at
+  UOB generation and read-only in the edit form. No social catalog exists yet —
+  that is why the classifier defaults to corporate.
+- The estimate now imports itself when Concept is marked ready
+  (`MarkStageReadyService`), so generation can no longer run against a budget
+  that has not arrived. Coordination shows an entry prompt when no lanes exist
+  and an "Update from budget" CTA when the budget moved after generation.
+- Resolved uncatalogued scope now becomes a `ServiceRequirement` at import
+  (2026-07-27), created unassigned for the planner to place in Coordination.
+  The import repairs already-imported scope on a re-run, which is how existing
+  events get their missing services.
+- `BudgetLine.workstream_id` is still never set by the estimate import; only
+  manual line create/update populates it. Imported lines carry a capability and
+  no lane. Left deliberately: the service now carries the lane decision, so the
+  line may not need one at all — worth deciding rather than fixing by reflex.
 - Tests logged in `.ai/state/awaiting-tests.md` await the owner's selection.
   The riskiest one is the mode boundary: a single catalog-native line flips a
   whole plan to identity mode, which would silently drop the free-text services
   of a half-migrated budget.
+
+## 2026-07-27 — Capability/service/task: backend consumer layer (in progress)
+
+Continuing `docs/superpowers/specs/2026-07-27-capability-service-task-design.md`.
+The catalog, domain, enum and migration layers had already landed; this pass is
+the consumer layer that still referenced the deleted `Workstream` type.
+
+**Done this pass** (compile errors 51 → 21, all in one file):
+- `ProgressCalculator` re-based on capability. `workstreamProgress` →
+  `capabilityProgress`; `planProgress`/`planProgressWithStatusOverrides` no
+  longer take a lane list and instead group the services by
+  `capabilityType`. Each group is weighted by its highest-priority service,
+  since there is no lane-level priority left to read. Services with a null
+  capability are excluded, not pooled.
+- `PlanImpactAnalyzer` / `EventImpactService`: lane list dropped from all
+  signatures (it only ever fed ProgressCalculator).
+  `ConceptReopenImpact.workstreamsInProgress` → `capabilitiesInProgress`,
+  counted as distinct non-null capabilities across the services.
+- `PlanReadinessEvaluator`: `SERVICES_HAVE_WORKSTREAMS` →
+  `SERVICES_HAVE_CAPABILITIES` (now checks a null capability, not a dangling
+  lane code). **`WORKSTREAMS_HAVE_SERVICES` deleted outright** — a capability
+  with tasks and no services is now correct (Team & Delivery), so the check
+  would fire on a valid plan. `WORKSTREAM_LEADS_ASSIGNED` deleted with the
+  lead structure.
+- `BudgetService`: the cross-lane funding rule became a direct
+  `EventCapability` comparison — both sides now carry the same enum, so the
+  two lookups it needed are gone. Display names resolve through
+  `CostCategoryPort` rather than a second hardcoded copy.
+  `BudgetLine.workstreamId` removed (V122 drops the column), along with
+  `workstreamId` on Add/UpdateLineCommand, the Budget request DTOs, and
+  `BudgetResponse`.
+- `PlanningDashboardSnapshotService`: `WorkstreamNode` → `CapabilityNode`,
+  built by grouping services on `capabilityType` and driven by
+  `EventCapability.values()` order so the Master Plan reads in the same order
+  as the budget page. Section names/descriptions come from `cost_categories`,
+  so a tenant rename moves both views together. A capability with neither
+  services nor tasks is skipped; tasks-only is kept.
+- `ResponsibilityItem` → `TaskItem`; `ServiceNode.workstreamId` →
+  `capabilityType`.
+- Controller: workstream CRUD (create/update/archive/list) **removed
+  outright** rather than renamed — a capability is a fixed enum heading, so
+  there is nothing to create or delete. Catalog endpoints re-keyed to
+  `/catalog/capability/{capability}`; new `CapabilityCatalog*Response` DTOs
+  replace the `WorkstreamCatalog*` ones.
+
+**Schema correction found mid-pass:** V122 set
+`parent_context_type='CAPABILITY'` but left `parent_context_id` pointing at
+workstream rows the same migration drops. A capability is an enum with no
+UUID, so the migration now adds `work_items.parent_context_key VARCHAR(60)`
+(+ index) to hold the capability name, and nulls the dangling
+`parent_context_id`. Deliberately does *not* try to re-derive the capability
+from the old lane: that mapping was many-to-one, which is the whole reason
+the layer is being removed. Those tasks reappear on the next regeneration.
+
+**Backend main sources now compile** (`./gradlew compileJava` BUILD SUCCESSFUL).
+Second half of the pass:
+
+- **Generation contract decision (owner delegated: "do whats best").** The AI
+  payload no longer carries a grouping level at all. Checked first whether
+  `PlanningPlanGeneration` was an AI response shape: it is **not** — no gateway
+  consumes it, it is built deterministically in Java, so removing
+  `WorkstreamDef` changed no prompt and no JSON schema. The one real AI
+  contract was `CatalogServiceOption.workstream`, renamed to `capability`;
+  no gateway reads it into prompt text either. `ServiceDef.workstreamId` →
+  `capabilityType` (typed enum, not a slug string).
+- `budgetScopedWorkstreams` → `budgetScopedCapabilities`. The "internal-only
+  lane" special case is gone: a capability is kept when it has a funded service
+  **or** any tasks, so Team & Delivery survives on tasks alone by the general
+  rule rather than by an exception carved out for it.
+- **`ControlAccounts` deleted entirely.** It existed to map lane slug → heading
+  and lane slug → persisted id, purely so the funding gate could compare a
+  line's capability against a lane's heading. Both sides now carry the same
+  enum, so Tier 1 is `entry.capability() == line.getCapabilityType()` and the
+  two lookup maps have nothing left to do.
+- `persistWorkstreams`/`persistResponsibilities` → `persistTasks`, reading the
+  catalog (not the generated payload) and writing `parentContextKey`.
+  Deterministic context ids keep regeneration idempotent.
+- Lane CRUD (create/update/archive/list, `requireActiveWorkstream`,
+  `notifyWorkstreamLeadAssigned`, `archiveLanesTheBudgetNoLongerFunds`,
+  `laneHoldsPlannerWork`) removed outright.
+- `PlanningServiceNormalizer`: workstream identities, refs, display-name map,
+  `normalizeWorkstreams`, and the `WORKSTREAM` dependency-node branch removed.
+- `EventRole.WORKSTREAM_LEAD` → `DELIVERY_LEAD` across backend. The invite
+  email label accepts both strings so an invitation issued before the rename
+  still renders "Editor".
+- Fallback rule applied: `CostCategoryClassifier` returns **null** instead of
+  EVENT_DEFINITION, and procurement/supplier keywords now route to
+  RISK_AND_COMPLIANCE. `BudgetEstimateAnalyzer` skips an uncategorised line
+  rather than defaulting it.
+- `ToolRegistry`: BriefDocument + EventCanvas → TEAM_AND_DELIVERY,
+  EventBudget + Proposal → RISK_AND_COMPLIANCE (moved, not deleted).
+- `BudgetEstimateService.resolveUncatalogued` lost its legacy lane parameter;
+  the capability is asked for directly. `UncataloguedItem.oneOffWorkstream`
+  dropped from the persisted JSON shape (`@JsonIgnoreProperties` means old
+  drafts still read).
+- `ControlAccountCalculator` rolls up by capability instead of lane id.
+
+**Naming collision worth knowing:** `PlanningDashboardSnapshotResponse` already
+had a `TaskItem` — the vendor-side `ServiceTask` checklist projection used by
+`ServiceTaskController`. The capability's internal-work record is therefore
+`CapabilityTaskItem`, not `TaskItem`. Two different things legitimately answer
+to "task"; the names now say which is which.
+
+**Still outstanding — the whole remaining diff:**
+- **Backend tests: 7 files, 38 compile errors** (`compileTestJava` red).
+  These are existing tests that construct the changed types —
+  `BudgetServiceTest`, `PlanReadinessEvaluatorTest`, `EventImpactServiceTest`,
+  `ApprovePlanGateTest`, `CorporateEventCatalogCostCategoryTest`,
+  `GeneratePlanConceptApprovalGateTest`,
+  `EventPlanningCatalogRegistryTest`. They must be repaired, not deleted —
+  per CLAUDE.md step 4 this is fixing existing coverage, not authoring new
+  tests.
+- **Entire frontend (~52 files)** — untouched this pass.
+- `.ai/state/awaiting-tests.md` entries for the new behaviour.
+
+**Backend tests repaired — `./gradlew check` BUILD SUCCESSFUL, 359 tests, 0
+failures.** Existing coverage was fixed rather than deleted, per CLAUDE.md
+step 4. Notable repairs:
+
+- `BudgetServiceTest`: the cross-lane link cases became cross-*capability*
+  cases and kept their meaning. Added one case for an unplaced service, the
+  mirror of the existing unplaced-line case.
+- `PlanReadinessEvaluatorTest`: dropped the lane list from 17 `readyContext`
+  call sites; removed the two assertions for checks that no longer exist.
+- `CorporateEventCatalogCostCategoryTest` was rewritten. Most of what it
+  policed (a lane with no heading, a heading with no lane) were bugs *of the
+  mapping*, and collapsing the levels removed the mapping rather than fixing
+  it. It now asserts what still matters: every capability carries work, the
+  enum and catalog agree on the whole set, Team & Delivery is task-only, and
+  no service slug is claimed twice.
+- `GeneratePlanConceptApprovalGateTest`: the two tests for removed endpoints
+  (`createWorkstream`, `addCatalogWorkstream`) became capability-catalog
+  tests. `internalOnlyWorkstreamsSurviveGeneration...` became
+  `tasksAreGeneratedEvenWhenNoBudgetLineFundsTheirCapability`, asserting on
+  `WorkItem.parentContextKey` — the direct proof that tasks are unconditional.
+- `CostCategoryClassifierTest`: the fallback assertion was **inverted on
+  purpose** — an unrecognisable line now returns null instead of
+  EVENT_DEFINITION.
+- `CostCategoryDefaultsTest`: its seeded-code count was an identity assertion
+  that could no longer hold. V115 is applied and immutable, so it still seeds
+  the two retired capabilities; V122 deactivates those rows rather than
+  deleting them (historical budgets still report against them). The test now
+  asserts every *surviving* capability is seeded, plus a new case that the
+  retired rows are deactivated and never deleted.
+
+**Three genuine failures surfaced on the first green compile**, which is the
+value of running the suite rather than trusting compilation:
+1. `generatedServicesArePlacedUnderTheirControlAccount` — my assertion used
+   the service name "Venue"; the catalog's display name is "Venue Hire".
+2. `CostCategoryClassifierTest` parameterised case expecting the removed
+   COMMERCIAL_AND_PROCUREMENT.
+3. `CostCategoryDefaultsTest` seeded-code identity, above.
+
+**Still unverified:** no browser check. The frontend has not been touched, so
+the app cannot build or run end-to-end yet — browser verification per CLAUDE.md
+is blocked until the client pass lands, not skipped.
+## 2026-07-28 — Architecture review: Coordination commercial spine
+
+The owner has paused the in-flight capability/service/task refactor for a
+candid architecture review. The concern is that budget estimate/approval,
+services, and planning-team ownership have evolved as separate workflows even
+though together they form the backbone of Coordination. This review is
+read-only with respect to product code. It will compare the uploaded
+work-package proposal, the canonical 5C lifecycle, ADR-018, the approved
+capability/service/task design, and the live domain model before recommending
+the target aggregate boundaries, stage gates, planner journey, and migration
+sequence.
+
+### Owner correction: replacement, not repair
+
+The owner explicitly rejected a compatibility-first fix. The target is a
+greenfield replacement of all active workflows connecting budget, services,
+planning-team ownership, and collaboration. The current
+capability/service/task refactor must not be treated as the foundation or
+allowed to constrain the new model. Obsolete active implementation is to be
+quarantined after dependency verification; applied Flyway migrations remain
+immutable and any replacement schema starts with new forward migrations.
+Unrelated platform foundations (identity, tenancy, files, notifications, and
+the canonical 5C stage model) may be reused only where their contracts remain
+valid.
+
+### Architecture-review conclusion
+
+The replacement should center Coordination on a new `DeliveryPackage`
+aggregate, not on budget lines, capabilities, or a renamed legacy service.
+A package is the accountable outcome boundary that joins scope, exactly one
+accountable planning owner, delivery strategy, budget allocations,
+deliverables, milestones, dependencies, and health. Internal tasks belong to
+the package when they advance that outcome; standalone internal outcomes are
+packages without an external service. External `ServiceEngagement` records
+belong to a package and own provider sourcing, proposals, award, contract, and
+provider delivery.
+
+The existing `capability -> service | task` design is superseded as a product
+direction. Its absolute sibling rule is false for real coordination: internal
+tasks such as preparing a brief, evaluating quotes, approving a contract, and
+accepting delivery legitimately sit inside an externally fulfilled package.
+Capabilities remain reporting/grouping classifications only and must not
+generate scope from budget headings.
+
+Concept should approve intent, boundaries, assumptions, and a client budget
+guardrail/range. It may show a rough-order-of-magnitude feasibility projection,
+but accepting a detailed service estimate must no longer be a Concept gate.
+Coordination decomposes approved scope into delivery packages, estimates and
+allocates them iteratively, and establishes the first executable budget
+baseline at the Coordination gate.
+## 2026-07-28 — ADR-020 replacement backend foundation
+
+Created branch `refactor/coordination-commercial-backbone` and accepted ADR-020,
+which supersedes ADR-017, ADR-018, ADR-019, and the abandoned
+capability/service/task design. `V123__coordination_commercial_backbone.sql`
+introduces independent replacement tables for the commercial guardrail,
+Coordination plan, delivery packages, package assignments, commercial budget,
+package allocations, service engagements, package deliverables, append-only
+commercial ledger, and baseline versions.
+
+The first backend vertical slice is active:
+
+- domain aggregates and separated lifecycle/health/financial enums;
+- `CoordinationCommercialPort` with one JPA adapter;
+- Concept commercial guardrail save/confirm/reopen;
+- package creation, team accountability, lifecycle, and health;
+- allocations and append-only commercial facts;
+- provider engagements, accepted outputs, and package-scoped shared WorkItems;
+- canonical `CommercialPositionCalculator`;
+- package-centred read model and thin HTTP controllers under
+  `/api/v1/events/{eventId}/coordination`.
+
+`server: ./gradlew compileJava` passes on Java 21. Net-new tests are logged in
+`.ai/state/awaiting-tests.md` and intentionally not authored yet.
+
+## 2026-07-28 — ADR-020 end-to-end cutover
+
+Concept approval now requires a confirmed `CommercialGuardrail`, not an
+approved detailed budget estimate. The approval snapshot and both planner and
+public client summaries carry the target, ceiling, assumptions, and status.
+
+The primary Coordination journey is package-centred:
+
+- Master Plan creates and opens delivery packages.
+- Package workspaces combine accountability, lifecycle/health, allocations,
+  append-only commercial facts, provider engagements, package WorkItems, and
+  accepted-output deliverables.
+- Provider engagements advance through a separate sourcing/delivery lifecycle.
+- Budget is a derived commercial-position and ledger projection.
+- Services is a provider-engagement projection from packages, not a second
+  service register.
+- Coordination readiness and baseline creation read ADR-020's package model.
+
+The obsolete Concept estimate panel, legacy Budget Builder view components,
+and previous flat Services view were dependency-checked and moved under
+`depricated/`. V120–V123 are all already applied successfully to the local
+PostgreSQL database, so V122 was correctly retained as immutable migration
+history even though ADR-020 supersedes its product direction.
+
+Verification completed: frontend lint, typecheck, tests (79), and production
+build pass; backend `./gradlew check` passes after updating existing
+gate/snapshot fixtures to the new guardrail contract. Chrome DevTools was
+searched for but is not exposed in the current tool set, so rendered browser
+verification remains unavailable in this session.
+
+## 2026-07-28 — Seed corrected to real Concept → Coordination lifecycle
+
+Supersedes the earlier direct-final-state seed. The user rejected that approach
+because it created commercial/package rows without proving the app's real event
+creation, planning snapshot, internal review, public approval, and concept-lock
+path.
+
+Live entry point: `server/scripts/seed-concept-ready-event.sh`. It now creates
+the event through `/api/v1/events`, seeds deterministic Concept foundation data
+only to avoid live AI dependency, then drives the real guardrail confirmation,
+assigned internal review, public client approval, Concept lock, stage
+transitions, Coordination proposal/commit, and package APIs.
+
+Old direct SQL was quarantined at
+`depricated/server/scripts/seed-concept-ready-event.final-state-broken.sql`.
+New helper SQL: `server/scripts/seed-real-lifecycle-event-foundation.sql`.
+
+Verified final event:
+`Northwind Real Lifecycle Demo`
+`e9fc2a5b-e97a-4e25-b472-f406d4205d10`
+`northwind-real-lifecycle-demo-e9fc2a`
+Plan `500b7128-46a8-4c1c-a426-291438109572`.
+
+Proof: both requested demo users login with `0000000000`; Concept locked true;
+Brief Understanding `CONFIRMED`; 7 service graph nodes; 5 packages; 5
+allocations; 5 engagements; 5 deliverables.
+
+## 2026-07-28T10:28:14+01:00 — Coordination blueprint journey started
+- Scope: add the guided user-journey layer above ADR-020 delivery packages so first-time planners see recommended package blueprints instead of a blank expert form.
+- Current 5C home: Coordination, immediately after Concept approval/commercial guardrail.
+- Constraints: preserve existing dirty ADR-020 diff, avoid depricated/ as guidance, keep frontend API calls in service wrappers, and use @eventorch/ui primitives/token-backed styling.

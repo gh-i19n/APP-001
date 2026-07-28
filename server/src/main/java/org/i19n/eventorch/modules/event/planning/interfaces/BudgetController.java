@@ -59,7 +59,7 @@ public class BudgetController {
     ) {
         BudgetLine line = budgetService.addLine(eventId, new BudgetService.AddLineCommand(
             request.label(), request.category(), request.capabilityType(),
-            request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
+            request.allocatedAmount(), request.sortOrder(), request.notes()));
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
     }
 
@@ -72,7 +72,7 @@ public class BudgetController {
     ) {
         BudgetLine line = budgetService.updateLine(eventId, lineId, new BudgetService.UpdateLineCommand(
             request.label(), request.category(), request.capabilityType(),
-            request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
+            request.allocatedAmount(), request.sortOrder(), request.notes()));
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
     }
 
@@ -147,7 +147,6 @@ public class BudgetController {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes
@@ -157,7 +156,6 @@ public class BudgetController {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes

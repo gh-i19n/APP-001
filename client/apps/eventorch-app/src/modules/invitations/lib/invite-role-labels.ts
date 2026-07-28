@@ -1,7 +1,7 @@
 import type { EventRole } from "@/modules/events/types/corporate-planning";
 
 /**
- * Invite-facing labels for access tiers. WORKSTREAM_LEAD is presented as
+ * Invite-facing labels for access tiers. DELIVERY_LEAD is presented as
  * "Editor" throughout the invite journey (modal, pending badge, accept page) —
  * the domain role name describes a contextual assignment the invitee does not
  * hold yet. SERVICE_OWNER is kept only so legacy invites render; it is not
@@ -9,7 +9,7 @@ import type { EventRole } from "@/modules/events/types/corporate-planning";
  */
 export const INVITE_ROLE_LABELS: Record<EventRole, string> = {
   LEAD_PLANNER: "Lead planner",
-  WORKSTREAM_LEAD: "Editor",
+  DELIVERY_LEAD: "Editor",
   SERVICE_OWNER: "Service owner",
   COLLABORATOR: "Collaborator",
 };
@@ -30,8 +30,8 @@ export const INVITE_ROLE_OPTIONS: ReadonlyArray<{
     description: "Full control — approves the plan and manages the team",
   },
   {
-    value: "WORKSTREAM_LEAD",
-    label: INVITE_ROLE_LABELS.WORKSTREAM_LEAD,
+    value: "DELIVERY_LEAD",
+    label: INVITE_ROLE_LABELS.DELIVERY_LEAD,
     description: "Can build and edit the plan",
   },
   {

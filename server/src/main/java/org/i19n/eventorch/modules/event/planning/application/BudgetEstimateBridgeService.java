@@ -380,8 +380,9 @@ public class BudgetEstimateBridgeService {
         service.setPriority(Priority.MEDIUM);
         service.setRequiredPhase(PhaseScope.PLANNING);
         service.setTiming(ServiceTiming.PRE_EVENT);
-        // Unassigned on purpose — see ensureServicesForResolvedScope.
-        service.setWorkstreamId(null);
+        // Reports under the same capability as the line that funds it, so the
+        // budget and the plan agree about this work from the moment it exists.
+        service.setCapabilityType(line.getCapabilityType());
         service.setDescription(line.getNotes());
         service.setBudgetLineId(line.getId());
         // Costed at exactly what the line carries: the estimate priced this work

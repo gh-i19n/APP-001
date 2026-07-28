@@ -1,13 +1,12 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanImpactAnalyzer;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkstreamRepository;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +30,6 @@ class EventImpactServiceTest {
     @Mock
     private ServiceRequirementRepository serviceRequirementRepository;
     @Mock
-    private WorkstreamRepository workstreamRepository;
-    @Mock
     private PlanningIssueRepository planningIssueRepository;
     @Mock
     private PlanningDashboardSnapshotService dashboardSnapshotService;
@@ -54,14 +51,18 @@ class EventImpactServiceTest {
 
     @Test
     void countsServicesBySourcingAndCommitmentStage() {
-        ServiceRequirement notYetSourcing = serviceAt(ServiceRequirementLifecycle.DEFINED);
-        ServiceRequirement sourcing = serviceAt(ServiceRequirementLifecycle.SOURCING);
-        ServiceRequirement contracted = serviceAt(ServiceRequirementLifecycle.CONTRACTING);
-        ServiceRequirement paid = serviceAt(ServiceRequirementLifecycle.PAID);
+        // Two distinct capabilities across four services — the count is of
+        // headings with live delivery, not of services.
+        ServiceRequirement notYetSourcing = serviceAt(
+            ServiceRequirementLifecycle.DEFINED, EventCapability.VENUE_AND_PRODUCTION);
+        ServiceRequirement sourcing = serviceAt(
+            ServiceRequirementLifecycle.SOURCING, EventCapability.VENUE_AND_PRODUCTION);
+        ServiceRequirement contracted = serviceAt(
+            ServiceRequirementLifecycle.CONTRACTING, EventCapability.MARKETING_AND_COMMS);
+        ServiceRequirement paid = serviceAt(
+            ServiceRequirementLifecycle.PAID, EventCapability.MARKETING_AND_COMMS);
         when(serviceRequirementRepository.findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId))
             .thenReturn(List.of(notYetSourcing, sourcing, contracted, paid));
-        when(workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId))
-            .thenReturn(List.of(new Workstream(), new Workstream()));
         when(financialControlService.getSnapshot(eventId.toString()))
             .thenReturn(snapshotWithCommitted(new BigDecimal("18500.00")));
 
@@ -72,15 +73,13 @@ class EventImpactServiceTest {
         assertThat(impact.servicesInSourcingOrLater()).isEqualTo(3);
         assertThat(impact.servicesCommittedOrBeyond()).isEqualTo(2);
         assertThat(impact.committedTotal()).isEqualByComparingTo("18500.00");
-        assertThat(impact.workstreamsInProgress()).isEqualTo(2);
+        assertThat(impact.capabilitiesInProgress()).isEqualTo(2);
     }
 
     @Test
     void reportsZeroesWhenNothingHasStartedInCoordination() {
         when(serviceRequirementRepository.findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId))
-            .thenReturn(List.of(serviceAt(ServiceRequirementLifecycle.IDENTIFIED)));
-        when(workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId))
-            .thenReturn(List.of());
+            .thenReturn(List.of(serviceAt(ServiceRequirementLifecycle.IDENTIFIED, null)));
         when(financialControlService.getSnapshot(eventId.toString()))
             .thenReturn(snapshotWithCommitted(BigDecimal.ZERO));
 
@@ -88,13 +87,15 @@ class EventImpactServiceTest {
 
         assertThat(impact.servicesInSourcingOrLater()).isZero();
         assertThat(impact.servicesCommittedOrBeyond()).isZero();
-        assertThat(impact.workstreamsInProgress()).isZero();
+        assertThat(impact.capabilitiesInProgress()).isZero();
     }
 
-    private ServiceRequirement serviceAt(ServiceRequirementLifecycle lifecycle) {
+    private ServiceRequirement serviceAt(
+            ServiceRequirementLifecycle lifecycle, EventCapability capability) {
         ServiceRequirement s = new ServiceRequirement();
         s.setId(UUID.randomUUID());
         s.setLifecycleStatus(lifecycle);
+        s.setCapabilityType(capability);
         return s;
     }
 

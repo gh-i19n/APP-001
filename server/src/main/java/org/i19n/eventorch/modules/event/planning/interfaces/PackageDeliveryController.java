@@ -1,0 +1,107 @@
+package org.i19n.eventorch.modules.event.planning.interfaces;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.PackageDeliveryService;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialMutationResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialRequests;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * Translates package provider, deliverable, and task HTTP commands without
+ * mixing their independent state machines in the controller.
+ */
+@RestController
+@RequestMapping("/api/v1/events/{eventId}/coordination/packages/{packageId}")
+@RequiredArgsConstructor
+public class PackageDeliveryController {
+
+    private final PackageDeliveryService deliveryService;
+
+    /** Opens an external provider relationship beneath the package. */
+    @PostMapping("/service-engagements")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> engage(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreateEngagement request
+    ) {
+        var command = new PackageDeliveryService.CreateEngagementCommand(
+            request.name(), request.brief(), request.status(), request.providerId(),
+            request.targetDeliveryDate());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.createEngagement(eventId, packageId, command))));
+    }
+
+    /** Advances one provider relationship without changing package lifecycle. */
+    @PatchMapping("/service-engagements/{engagementId}/status")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> transition(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.TransitionEngagement request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.transitionEngagement(
+                    eventId, packageId, engagementId, request.status()))));
+    }
+
+    /** Defines an inspectable output and its acceptance standard. */
+    @PostMapping("/deliverables")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> deliver(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreateDeliverable request
+    ) {
+        var command = new PackageDeliveryService.CreateDeliverableCommand(
+            request.serviceEngagementId(), request.name(), request.description(),
+            request.acceptanceCriteria(), request.ownerTeamMemberId(), request.dueDate());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.createDeliverable(eventId, packageId, command))));
+    }
+
+    /** Explicitly accepts one package output. */
+    @PostMapping("/deliverables/{deliverableId}/accept")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> accept(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.acceptDeliverable(eventId, packageId, deliverableId))));
+    }
+
+    /** Creates a person-level planning action beneath the package. */
+    @PostMapping("/tasks")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Task>> task(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreateTask request
+    ) {
+        var command = new PackageDeliveryService.CreatePackageTaskCommand(
+            request.title(), request.description(), request.priority(),
+            request.assignedTo(), request.dueDate());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Task.from(
+                deliveryService.createTask(eventId, packageId, command))));
+    }
+}

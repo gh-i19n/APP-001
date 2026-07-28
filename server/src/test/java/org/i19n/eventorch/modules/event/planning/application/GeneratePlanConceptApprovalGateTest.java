@@ -24,7 +24,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventP
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateVersionRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -53,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Workstream generation must be gated on the client having approved the
+ * Plan generation must be gated on the client having approved the
  * event concept — not on a Big Idea existing, and not on any other
  * precondition. This plan is seeded deliberately without a Big Idea to prove
  * that disconnection.
@@ -65,6 +64,8 @@ class GeneratePlanConceptApprovalGateTest {
     private CorporatePlanGenerationService service;
     @Autowired
     private CorporateEventPlanRepository planRepository;
+    @Autowired
+    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkItemRepository workItemRepository;
     @Autowired
     private EventRepository eventRepository;
     @Autowired
@@ -107,17 +108,17 @@ class GeneratePlanConceptApprovalGateTest {
 
     /**
      * Proves the source catalog's external-provider service slugs are exactly
-     * this known set, and that every workstream carries real delivery content
-     * (internal responsibilities, external services, or both — some lanes such
-     * as Stakeholder Governance are internal-only by design). Adding a service
-     * or an empty lane now requires an explicit test change rather than relying
-     * on a late generation filter to hide the mistake.
+     * this known set, and that every capability carries real delivery content
+     * (tasks, services, or both — Team &amp; Delivery is task-only by design).
+     * Adding a service or an empty capability now requires an explicit test
+     * change rather than relying on a late generation filter to hide the
+     * mistake.
      */
     @Test
     void corporateServiceCatalogContainsOnlyExternalProviderCapabilities() {
         Set<String> serviceSlugs = Stream.of(CorporateEventSubtype.values())
                 .flatMap(subtype -> EventPlanningCatalog.toEntries(
-                        corporateEventCatalog.workstreams(subtype.name())).stream())
+                        corporateEventCatalog.capabilities(subtype.name())).stream())
                 .map(entry -> entry.slug())
                 .collect(java.util.stream.Collectors.toSet());
 
@@ -166,8 +167,8 @@ class GeneratePlanConceptApprovalGateTest {
                 "strategy-facilitation");
 
         assertThat(Stream.of(CorporateEventSubtype.values())
-                .flatMap(subtype -> corporateEventCatalog.workstreams(subtype.name()).stream()))
-                .allMatch(workstream -> !workstream.services().isEmpty() || !workstream.responsibilities().isEmpty());
+                .flatMap(subtype -> corporateEventCatalog.capabilities(subtype.name()).stream()))
+                .allMatch(capabilityPlan -> !capabilityPlan.isEmpty());
     }
 
     @Test
@@ -199,8 +200,6 @@ class GeneratePlanConceptApprovalGateTest {
         assertThat(service.getServiceRequirements(plan.getId()))
                 .noneMatch(requirement -> "Hotel Accommodation".equals(requirement.getServiceName())
                         || "Ground Transport Provider".equals(requirement.getServiceName()));
-        assertThat(service.getWorkstreams(plan.getId()))
-                .noneMatch(workstream -> "Budget & Financial Control".equals(workstream.getName()));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .noneMatch(requirement -> "FINANCE_AND_PROCUREMENT".equals(requirement.getCategory()))
                 .noneMatch(requirement ->
@@ -317,7 +316,7 @@ class GeneratePlanConceptApprovalGateTest {
 
     /**
      * Proves a newly approved Concept baseline can replace the previous generated
-     * Coordination rows instead of getting stuck on duplicate workstream/service
+     * Coordination rows instead of getting stuck on duplicate service
      * records.
      */
     @Test
@@ -340,37 +339,32 @@ class GeneratePlanConceptApprovalGateTest {
     }
 
     /**
-     * Generation must place every lane under a control account.
+     * Generation must place every service under a control account.
      *
-     * The suite runs on H2 with Flyway disabled, so the chart of accounts that
-     * V115 seeds does not exist here — it has to be seeded by hand, or this would
-     * pass vacuously against an empty table while proving nothing.
+     * <p>The capability now <em>is</em> the control account, so this asserts on
+     * the service directly rather than on the lane that used to carry the
+     * mapping. A service with no capability is money reporting nowhere.
      */
     @Test
-    void generatedLanesArePlacedUnderTheirControlAccount() {
+    void generatedServicesArePlacedUnderTheirControlAccount() {
         seedSystemCostCategories();
         CorporateEventPlan plan = seedPlan();
         lockCurrentConcept(plan.getEventId());
         seedAndImportBaselineBudget(plan);
         service.generatePlan(plan.getId());
 
-        Map<UUID, String> codeById = costCategoryRepository.findAll().stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory::getId,
-                        org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory::getCode));
-
-        assertThat(service.getWorkstreams(plan.getId()))
+        assertThat(service.getServiceRequirements(plan.getId()))
                 .isNotEmpty()
-                .allSatisfy(workstream -> assertThat(workstream.getCostCategoryId())
-                        .as("lane '%s' was generated with no control account, so its budget "
-                                + "cannot roll up anywhere", workstream.getName())
+                .allSatisfy(requirement -> assertThat(requirement.getCapabilityType())
+                        .as("service '%s' was generated with no control account, so its budget "
+                                + "cannot roll up anywhere", requirement.getServiceName())
                         .isNotNull());
 
-        assertThat(service.getWorkstreams(plan.getId()))
-                .filteredOn(workstream -> "Venue & Site Operations".equals(workstream.getName()))
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .filteredOn(requirement -> "Venue Hire".equals(requirement.getServiceName()))
                 .singleElement()
-                .satisfies(workstream -> assertThat(codeById.get(workstream.getCostCategoryId()))
-                        .isEqualTo(CostCategoryDefaults.VENUE_AND_PRODUCTION));
+                .satisfies(requirement -> assertThat(requirement.getCapabilityType())
+                        .isEqualTo(EventCapability.VENUE_AND_PRODUCTION));
     }
 
     /** Mirrors the nine system rows V115 seeds, which H2 never receives. */
@@ -509,9 +503,8 @@ class GeneratePlanConceptApprovalGateTest {
         seedAndImportBaselineBudget(plan);
         service.generatePlan(plan.getId());
 
-        String workstreamCode = service.getWorkstreams(plan.getId()).getFirst().getWorkstreamCode();
         ServiceRequirement plannerService = service.createServiceRequirement(
-                plan.getId(), "Bespoke drone coverage", workstreamCode, Priority.HIGH,
+                plan.getId(), "Bespoke drone coverage", EventCapability.MARKETING_AND_COMMS, Priority.HIGH,
                 "MEDIA_PHOTO_VIDEO", null, "Negotiated directly with the client.", "Producer");
 
         advanceConceptLock(plan.getEventId());
@@ -592,7 +585,7 @@ class GeneratePlanConceptApprovalGateTest {
 
     /**
      * Proves approved estimate lines are dynamic scope evidence, not hardcoded
-     * workstream names. The line label can be event-specific, while its
+     * capability names. The line label can be event-specific, while its
      * capability/text still enriches matching catalog services and the final
      * dependency graph remains deduplicated for the DB write path.
      */
@@ -690,7 +683,7 @@ class GeneratePlanConceptApprovalGateTest {
     /**
      * Proves dynamic approved estimate scope can activate conditional catalog
      * services. A Hospitality/Travel budget line should create real travel
-     * service rows, not an empty workstream shell and not a dropped workstream.
+     * service rows, not an empty capability section and not dropped work.
      */
     @Test
     void approvedHospitalityTravelEstimateActivatesTravelServices() {
@@ -706,9 +699,6 @@ class GeneratePlanConceptApprovalGateTest {
 
         service.generatePlan(plan.getId());
 
-        assertThat(service.getWorkstreams(plan.getId()))
-                .anySatisfy(workstream ->
-                        assertThat(workstream.getName()).isEqualTo("Transport, Travel & Accommodation"));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .anySatisfy(requirement -> {
                     assertThat(requirement.getServiceName()).isEqualTo("Hotel Accommodation");
@@ -723,24 +713,22 @@ class GeneratePlanConceptApprovalGateTest {
 
     /**
      * Proves budget estimate scope enriches operational services without turning
-     * Budget itself into a Services-page workstream.
+     * Budget itself into a Services-page capability.
      */
     @Test
-    void approvedCommercialEstimateDoesNotGenerateBudgetWorkstreamServices() {
+    void approvedCommercialEstimateDoesNotGenerateBudgetServices() {
         CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
         seedApprovedBudgetEstimate(plan, List.of(
                 estimateLine(
                         "Procurement and payment administration",
                         "Commercial controls and vendor payment tracking",
-                        EventCapability.COMMERCIAL_AND_PROCUREMENT,
+                        EventCapability.RISK_AND_COMPLIANCE,
                         "250000")));
         lockCurrentConcept(plan.getEventId());
         importApprovedEstimateIntoBudget(plan);
 
         service.generatePlan(plan.getId());
 
-        assertThat(service.getWorkstreams(plan.getId()))
-                .noneMatch(workstream -> "Budget & Financial Control".equals(workstream.getName()));
         assertThat(service.getServiceRequirements(plan.getId()))
                 .noneMatch(requirement -> "FINANCE_AND_PROCUREMENT".equals(requirement.getCategory()))
                 .noneMatch(requirement -> requirement.getServiceName().contains("Budget"))
@@ -749,93 +737,58 @@ class GeneratePlanConceptApprovalGateTest {
     }
 
     /**
-     * Proves planners can add an operational workstream manually when the
-     * generator misses a scope lane, and duplicate names still get stable codes.
+     * The catalog stays a library the planner can pull from directly, keyed by
+     * capability now that lanes are gone.
+     *
+     * <p>The manual "create a workstream" and "add a catalog workstream" cases
+     * this replaces tested endpoints that no longer exist: a capability is a
+     * fixed enum heading, so there is nothing to create, name, or de-duplicate.
+     * What survives is the part that still means something — the picker reports
+     * which catalog services a capability offers and which the plan already has.
      */
     @Test
-    void plannerCanCreateWorkstreamManually() {
+    void capabilityCatalogListsServicesAndTheirActiveState() {
         CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
 
-        Workstream travel = service.createWorkstream(
-                plan.getId(),
-                "Travel, Accommodation & Transport",
-                "Flights, hotels, ground transfers, and hospitality movements.",
-                "Logistics Coordinator",
-                Priority.HIGH,
-                null);
-        Workstream duplicate = service.createWorkstream(
-                plan.getId(),
-                "Travel, Accommodation & Transport",
-                null,
-                null,
-                null,
-                null);
+        var catalog = service.getCapabilityCatalog(plan.getId());
 
-        assertThat(travel.getWorkstreamCode()).isEqualTo("travel-accommodation-transport");
-        assertThat(travel.getOwnerRole()).isEqualTo("Logistics Coordinator");
-        assertThat(travel.getPriority()).isEqualTo(Priority.HIGH);
-        assertThat(duplicate.getWorkstreamCode()).isEqualTo("travel-accommodation-transport-2");
-        assertThat(service.getWorkstreams(plan.getId()))
-                .extracting(Workstream::getName)
-                .contains("Travel, Accommodation & Transport");
-    }
+        assertThat(catalog.capabilities())
+                .as("every capability is always present — they are enum headings, not rows")
+                .extracting(entry -> entry.capability())
+                .contains(EventCapability.HOSPITALITY_AND_TRAVEL, EventCapability.TEAM_AND_DELIVERY);
 
-    /**
-     * Proves catalog workstreams can be added independently from freeform
-     * planner-created lanes.
-     */
-    @Test
-    void plannerCanAddCorporateCatalogWorkstream() {
-        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
-
-        var catalog = service.getAvailableWorkstreams(plan.getId());
-        assertThat(catalog.workstreams())
-                .anySatisfy(workstream -> {
-                    assertThat(workstream.slug()).isEqualTo("travel-accommodation-transport");
-                    assertThat(workstream.active()).isFalse();
-                    assertThat(workstream.services()).isGreaterThan(0);
-                });
-
-        Workstream travel = service.addCatalogWorkstream(
-                plan.getId(),
-                "travel-accommodation-transport");
-        Workstream repeated = service.addCatalogWorkstream(
-                plan.getId(),
-                "travel-accommodation-transport");
-
-        assertThat(travel.getWorkstreamCode()).isEqualTo("travel-accommodation-transport");
-        assertThat(travel.getName()).isEqualTo("Transport, Travel & Accommodation");
-        assertThat(repeated.getId()).isEqualTo(travel.getId());
-        assertThat(service.getAvailableWorkstreams(plan.getId()).workstreams())
-                .anySatisfy(workstream -> {
-                    assertThat(workstream.slug()).isEqualTo("travel-accommodation-transport");
-                    assertThat(workstream.active()).isTrue();
+        assertThat(catalog.capabilities())
+                .filteredOn(entry -> entry.capability() == EventCapability.HOSPITALITY_AND_TRAVEL)
+                .singleElement()
+                .satisfies(entry -> {
+                    assertThat(entry.services()).isNotEmpty();
+                    assertThat(entry.services())
+                            .as("nothing is on the plan yet, so no catalog service reads as active")
+                            .allSatisfy(offered -> assertThat(offered.active()).isFalse());
                 });
     }
 
     /**
-     * Proves generated workstream ids such as "workstream-venue-and-space" are
-     * still recognized as active catalog workstreams in the picker.
+     * Once generation has run, the services it created must read back as active
+     * in the picker rather than being offered a second time.
      */
     @Test
-    void catalogPickerTreatsGeneratedWorkstreamCodesAsActive() {
+    void catalogPickerMarksGeneratedServicesAsActive() {
         CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
         lockCurrentConcept(plan.getEventId());
         seedAndImportBaselineBudget(plan);
         service.generatePlan(plan.getId());
 
-        var catalog = service.getAvailableWorkstreams(plan.getId());
+        var catalog = service.getCapabilityCatalog(plan.getId());
 
-        assertThat(catalog.workstreams())
-                .filteredOn(workstream -> workstream.activeServices() > 0)
-                .allSatisfy(workstream -> assertThat(workstream.active()).isTrue());
-        assertThat(catalog.workstreams())
-                .filteredOn(workstream -> "venue-and-space".equals(workstream.slug()))
+        assertThat(catalog.capabilities())
+                .filteredOn(entry -> entry.capability() == EventCapability.VENUE_AND_PRODUCTION)
                 .singleElement()
-                .satisfies(workstream -> {
-                    assertThat(workstream.active()).isTrue();
-                    assertThat(workstream.activeServices()).isGreaterThan(0);
-                });
+                .satisfies(entry -> assertThat(entry.services())
+                        .anySatisfy(offered -> {
+                            assertThat(offered.slug()).isEqualTo("venue");
+                            assertThat(offered.active()).isTrue();
+                        }));
     }
 
     /**
@@ -880,32 +833,15 @@ class GeneratePlanConceptApprovalGateTest {
 
         service.commitCoordinationPlan(plan.getId());
 
-        // Generation normalizes catalog slugs into "workstream-" prefixed codes.
-        assertThat(service.getWorkstreams(plan.getId()))
-                .anySatisfy(workstream ->
-                        assertThat(workstream.getWorkstreamCode()).isEqualTo("workstream-venue-and-space"));
-        // Catering has no budget line, so its lane must not be generated even
-        // though the catalog always offers it.
-        assertThat(service.getWorkstreams(plan.getId()))
-                .noneMatch(workstream -> "workstream-catering-and-hospitality".equals(workstream.getWorkstreamCode()));
-    }
-
-    /**
-     * Generation is budget-driven, but the catalog stays a library the planner
-     * can pull from directly. Adding a lane by hand is a deliberate override —
-     * it must keep working before any budget exists, which is exactly when a
-     * planner reaches for it.
-     */
-    @Test
-    void manuallyAddingACatalogWorkstreamDoesNotRequireABudgetLine() {
-        CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
-        // No estimate, no concept lock, no imported budget.
-
-        Workstream added = service.addCatalogWorkstream(plan.getId(), "catering-and-hospitality");
-
-        assertThat(added).isNotNull();
-        assertThat(service.getWorkstreams(plan.getId()))
-                .anySatisfy(workstream -> assertThat(workstream.getId()).isEqualTo(added.getId()));
+        // The venue line funds the venue service, so it is generated.
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .anySatisfy(requirement ->
+                        assertThat(requirement.getCapabilityType())
+                                .isEqualTo(EventCapability.VENUE_AND_PRODUCTION));
+        // Catering has no budget line, so its services must not be generated even
+        // though the catalog always offers them.
+        assertThat(service.getServiceRequirements(plan.getId()))
+                .noneMatch(requirement -> "Catering Service".equals(requirement.getServiceName()));
     }
 
     /**
@@ -939,15 +875,21 @@ class GeneratePlanConceptApprovalGateTest {
     }
 
     /**
-     * Internal responsibility lanes are process work, not a cost line, so they
-     * stay catalog-seeded regardless of what the budget funds.
+     * Tasks are internal work, so they are generated unconditionally — they are
+     * not purchased and therefore do not depend on a budget line existing.
+     *
+     * <p>This is the successor to the old "internal-only lane survives" rule.
+     * The exemption used to be a special case for lanes the catalog gave no
+     * services; it is now simply what a task is. Team &amp; Delivery is the
+     * clearest proof: a venue-only budget funds nothing under it, and its tasks
+     * are still generated.
      */
     @Test
-    void internalOnlyWorkstreamsSurviveGenerationWithoutAMatchingBudgetLine() {
+    void tasksAreGeneratedEvenWhenNoBudgetLineFundsTheirCapability() {
         CorporateEventPlan plan = seedPlan(CorporateEventNormalization.empty());
         seedApprovedBudgetEstimate(plan, List.of(
-                // Venue-only budget: nothing here funds Commercial & Supplier
-                // Management, so its survival proves the internal exemption.
+                // Venue-only budget: nothing here funds Team & Delivery, so its
+                // tasks appearing proves internal work is unconditional.
                 estimateLine(
                         "Venue and facilities",
                         "Main venue hire",
@@ -958,10 +900,11 @@ class GeneratePlanConceptApprovalGateTest {
 
         service.commitCoordinationPlan(plan.getId());
 
-        assertThat(service.getWorkstreams(plan.getId()))
-                .anySatisfy(workstream ->
-                        assertThat(workstream.getWorkstreamCode())
-                                .isEqualTo("workstream-commercial-supplier-management"));
+        assertThat(workItemRepository.findAll())
+                .filteredOn(item -> "TASK".equals(item.getContextType()))
+                .as("Team & Delivery buys nothing, so only its tasks can put it on the plan")
+                .anySatisfy(item -> assertThat(item.getParentContextKey())
+                        .isEqualTo(EventCapability.TEAM_AND_DELIVERY.name()));
     }
 
     private void lockCurrentConcept(UUID eventId) {

@@ -1,0 +1,264 @@
+package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
+
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBaselineVersion;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Adapts ADR-020's aggregate-oriented persistence port to JPA. Keeping these
+ * queries in one adapter prevents the new application services from importing
+ * infrastructure repositories while the bounded context is established.
+ */
+@Component
+@RequiredArgsConstructor
+public class CoordinationCommercialAdapter implements CoordinationCommercialPort {
+
+    private final EntityManager entityManager;
+
+    /** Finds the event's Concept-stage commercial boundary, if one exists. */
+    @Override
+    public Optional<CommercialGuardrail> findGuardrailByEventId(UUID eventId) {
+        return singleResult(
+            "select g from CommercialGuardrail g where g.eventId = :eventId",
+            CommercialGuardrail.class,
+            eventId
+        );
+    }
+
+    /** Persists a new or edited commercial guardrail. */
+    @Override
+    public CommercialGuardrail saveGuardrail(CommercialGuardrail guardrail) {
+        return entityManager.merge(guardrail);
+    }
+
+    /** Finds the single Coordination plan attached to an event. */
+    @Override
+    public Optional<CoordinationPlan> findPlanByEventId(UUID eventId) {
+        return singleResult(
+            "select p from CoordinationPlan p where p.eventId = :eventId",
+            CoordinationPlan.class,
+            eventId
+        );
+    }
+
+    /** Persists the package portfolio's plan-level state. */
+    @Override
+    public CoordinationPlan savePlan(CoordinationPlan plan) {
+        return entityManager.merge(plan);
+    }
+
+    /** Loads a package only when it belongs to the requested event. */
+    @Override
+    public Optional<DeliveryPackage> findPackageByIdAndEventId(UUID packageId, UUID eventId) {
+        return entityManager.createQuery("""
+                select p from DeliveryPackage p
+                where p.id = :packageId and p.eventId = :eventId
+                """, DeliveryPackage.class)
+            .setParameter("packageId", packageId)
+            .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    /** Returns active and historical packages in stable creation order. */
+    @Override
+    public List<DeliveryPackage> findPackagesByPlanId(UUID coordinationPlanId) {
+        return entityManager.createQuery("""
+                select p from DeliveryPackage p
+                where p.coordinationPlanId = :planId
+                order by p.createdAt asc
+                """, DeliveryPackage.class)
+            .setParameter("planId", coordinationPlanId)
+            .getResultList();
+    }
+
+    /** Persists an independently versioned delivery package. */
+    @Override
+    public DeliveryPackage savePackage(DeliveryPackage deliveryPackage) {
+        return entityManager.merge(deliveryPackage);
+    }
+
+    /** Loads the current accountability team for one package. */
+    @Override
+    public List<PackageAssignment> findActiveAssignments(UUID packageId) {
+        return entityManager.createQuery("""
+                select a from PackageAssignment a
+                where a.deliveryPackageId = :packageId and a.active = true
+                order by a.assignedAt asc
+                """, PackageAssignment.class)
+            .setParameter("packageId", packageId)
+            .getResultList();
+    }
+
+    /** Persists assignment start/end history instead of deleting accountability. */
+    @Override
+    public PackageAssignment saveAssignment(PackageAssignment assignment) {
+        return entityManager.merge(assignment);
+    }
+
+    /** Finds the event's replacement commercial budget. */
+    @Override
+    public Optional<CommercialBudget> findBudgetByEventId(UUID eventId) {
+        return singleResult(
+            "select b from CommercialBudget b where b.eventId = :eventId",
+            CommercialBudget.class,
+            eventId
+        );
+    }
+
+    /** Persists budget authority and baseline state. */
+    @Override
+    public CommercialBudget saveBudget(CommercialBudget budget) {
+        return entityManager.merge(budget);
+    }
+
+    /** Returns allocations contributing to the budget's current totals. */
+    @Override
+    public List<PackageAllocation> findActiveAllocationsByBudgetId(UUID budgetId) {
+        return entityManager.createQuery("""
+                select a from PackageAllocation a
+                where a.commercialBudgetId = :budgetId and a.active = true
+                order by a.createdAt asc
+                """, PackageAllocation.class)
+            .setParameter("budgetId", budgetId)
+            .getResultList();
+    }
+
+    /** Returns every current funding source attached to a package. */
+    @Override
+    public List<PackageAllocation> findActiveAllocationsByPackageId(UUID packageId) {
+        return entityManager.createQuery("""
+                select a from PackageAllocation a
+                where a.deliveryPackageId = :packageId and a.active = true
+                order by a.createdAt asc
+                """, PackageAllocation.class)
+            .setParameter("packageId", packageId)
+            .getResultList();
+    }
+
+    /** Persists an allocation without copying commitment or payment totals onto it. */
+    @Override
+    public PackageAllocation saveAllocation(PackageAllocation allocation) {
+        return entityManager.merge(allocation);
+    }
+
+    /** Loads the live provider relationships beneath one package. */
+    @Override
+    public List<ServiceEngagement> findActiveEngagementsByPackageId(UUID packageId) {
+        return entityManager.createQuery("""
+                select e from ServiceEngagement e
+                where e.deliveryPackageId = :packageId and e.active = true
+                order by e.createdAt asc
+                """, ServiceEngagement.class)
+            .setParameter("packageId", packageId)
+            .getResultList();
+    }
+
+    /** Resolves an engagement inside its package boundary. */
+    @Override
+    public Optional<ServiceEngagement> findEngagementByIdAndPackageId(
+        UUID engagementId,
+        UUID packageId
+    ) {
+        return entityManager.createQuery("""
+                select e from ServiceEngagement e
+                where e.id = :engagementId and e.deliveryPackageId = :packageId
+                """, ServiceEngagement.class)
+            .setParameter("engagementId", engagementId)
+            .setParameter("packageId", packageId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    /** Persists sourcing and provider-delivery state. */
+    @Override
+    public ServiceEngagement saveEngagement(ServiceEngagement engagement) {
+        return entityManager.merge(engagement);
+    }
+
+    /** Returns outputs that prove whether a package can be accepted. */
+    @Override
+    public List<PackageDeliverable> findDeliverablesByPackageId(UUID packageId) {
+        return entityManager.createQuery("""
+                select d from PackageDeliverable d
+                where d.deliveryPackageId = :packageId
+                order by d.dueDate asc nulls last, d.createdAt asc
+                """, PackageDeliverable.class)
+            .setParameter("packageId", packageId)
+            .getResultList();
+    }
+
+    /** Resolves one deliverable inside the package that owns it. */
+    @Override
+    public Optional<PackageDeliverable> findDeliverableByIdAndPackageId(
+        UUID deliverableId,
+        UUID packageId
+    ) {
+        return entityManager.createQuery("""
+                select d from PackageDeliverable d
+                where d.id = :deliverableId and d.deliveryPackageId = :packageId
+                """, PackageDeliverable.class)
+            .setParameter("deliverableId", deliverableId)
+            .setParameter("packageId", packageId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    /** Persists definition, submission, and explicit acceptance of an output. */
+    @Override
+    public PackageDeliverable saveDeliverable(PackageDeliverable deliverable) {
+        return entityManager.merge(deliverable);
+    }
+
+    /** Returns the append-only facts used to calculate all commercial totals. */
+    @Override
+    public List<CommercialLedgerEntry> findLedgerEntriesByBudgetId(UUID budgetId) {
+        return entityManager.createQuery("""
+                select e from CommercialLedgerEntry e
+                where e.commercialBudgetId = :budgetId
+                order by e.createdAt asc
+                """, CommercialLedgerEntry.class)
+            .setParameter("budgetId", budgetId)
+            .getResultList();
+    }
+
+    /** Appends a commercial fact; application services never update prior entries. */
+    @Override
+    public CommercialLedgerEntry saveLedgerEntry(CommercialLedgerEntry entry) {
+        return entityManager.merge(entry);
+    }
+
+    /** Persists an immutable snapshot accepted at the Coordination gate. */
+    @Override
+    public CommercialBaselineVersion saveBaselineVersion(
+        CommercialBaselineVersion baselineVersion
+    ) {
+        return entityManager.merge(baselineVersion);
+    }
+
+    /**
+     * Runs the repeated event-unique lookup without exposing JPA query types
+     * through the application port.
+     */
+    private <T> Optional<T> singleResult(String jpql, Class<T> type, UUID eventId) {
+        return entityManager.createQuery(jpql, type)
+            .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+}

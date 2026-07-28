@@ -1,0 +1,345 @@
+package org.i19n.eventorch.modules.event.planning.application;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.shared.TenantContext;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+/**
+ * Owns the package's provider engagements, inspectable outputs, and
+ * package-scoped planning work while keeping those state machines separate.
+ */
+@Service
+@RequiredArgsConstructor
+public class PackageDeliveryService {
+
+    private static final String PACKAGE_ENTITY = "DELIVERY_PACKAGE";
+    private static final String PACKAGE_TASK = "DELIVERY_PACKAGE_TASK";
+
+    private final CoordinationCommercialPort commercialPort;
+    private final EventCollaborationPort eventPort;
+    private final EventTeamMemberPort teamMemberPort;
+    private final EventCollaborationService collaborationService;
+    private final TenantContext tenantContext;
+
+    /** Adds an external provider relationship only to a strategy that permits one. */
+    @Transactional
+    public ServiceEngagement createEngagement(
+        String eventIdOrSlug,
+        UUID packageId,
+        CreateEngagementCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.EXTERNAL
+            && deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.HYBRID
+            && deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.CLIENT_DIRECT
+            && deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.SPONSORED) {
+            throw new IllegalStateException(
+                "This package delivery strategy does not use an external provider.");
+        }
+        if (command.name() == null || command.name().isBlank()
+            || command.brief() == null || command.brief().isBlank()) {
+            throw new IllegalArgumentException("Engagement name and provider brief are required.");
+        }
+        ServiceEngagement engagement = new ServiceEngagement();
+        engagement.setDeliveryPackageId(deliveryPackage.getId());
+        engagement.setName(command.name().trim());
+        engagement.setBrief(command.brief().trim());
+        engagement.setLifecycleStatus(
+            command.status() == null
+                ? ServiceEngagementStatus.NEED_IDENTIFIED
+                : command.status());
+        engagement.setProviderId(command.providerId());
+        engagement.setTargetDeliveryDate(command.targetDeliveryDate());
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(
+            event,
+            saved.getId(),
+            "SERVICE_ENGAGEMENT_CREATED",
+            "External service engagement created: " + saved.getName()
+        );
+        return saved;
+    }
+
+    /** Advances only the provider relationship, leaving package and money state untouched. */
+    @Transactional
+    public ServiceEngagement transitionEngagement(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID engagementId,
+        ServiceEngagementStatus targetStatus
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requirePackage(event, packageId);
+        ServiceEngagement engagement = commercialPort
+            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (targetStatus == null) {
+            throw new IllegalArgumentException("Service engagement status is required.");
+        }
+        validateEngagementTransition(engagement.getLifecycleStatus(), targetStatus);
+        engagement.setLifecycleStatus(targetStatus);
+        if (targetStatus == ServiceEngagementStatus.ACCEPTED) {
+            engagement.setAcceptedAt(Instant.now());
+        }
+        if (targetStatus == ServiceEngagementStatus.CLOSED) {
+            engagement.setClosedAt(Instant.now());
+        }
+        if (targetStatus == ServiceEngagementStatus.CANCELLED) {
+            engagement.setActive(false);
+        }
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(
+            event,
+            saved.getId(),
+            "SERVICE_ENGAGEMENT_STATUS_CHANGED",
+            saved.getName() + " moved to " + targetStatus
+        );
+        return saved;
+    }
+
+    /** Creates an inspectable output with explicit acceptance criteria. */
+    @Transactional
+    public PackageDeliverable createDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        CreateDeliverableCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (command.name() == null || command.name().isBlank()
+            || command.acceptanceCriteria() == null
+            || command.acceptanceCriteria().isBlank()) {
+            throw new IllegalArgumentException(
+                "Deliverable name and acceptance criteria are required.");
+        }
+        if (command.ownerTeamMemberId() != null) {
+            teamMemberPort.findTeamMemberByIdAndEventId(
+                    command.ownerTeamMemberId(),
+                    event.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Deliverable owner must belong to the event planning team."));
+        }
+        if (command.serviceEngagementId() != null) {
+            commercialPort.findEngagementByIdAndPackageId(
+                    command.serviceEngagementId(),
+                    deliveryPackage.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Service engagement does not belong to this package."));
+        }
+        PackageDeliverable deliverable = new PackageDeliverable();
+        deliverable.setDeliveryPackageId(deliveryPackage.getId());
+        deliverable.setServiceEngagementId(command.serviceEngagementId());
+        deliverable.setName(command.name().trim());
+        deliverable.setDescription(trimToNull(command.description()));
+        deliverable.setAcceptanceCriteria(command.acceptanceCriteria().trim());
+        deliverable.setOwnerTeamMemberId(command.ownerTeamMemberId());
+        deliverable.setDueDate(command.dueDate());
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_CREATED",
+            "Deliverable defined: " + saved.getName()
+        );
+        return saved;
+    }
+
+    /** Accepts an output explicitly; package acceptance later checks all outputs. */
+    @Transactional
+    public PackageDeliverable acceptDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requirePackage(event, packageId);
+        PackageDeliverable deliverable = commercialPort
+            .findDeliverableByIdAndPackageId(deliverableId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Package deliverable not found."));
+        deliverable.setStatus(PackageDeliverableStatus.ACCEPTED);
+        deliverable.setAcceptedBy(tenantContext.getUserId());
+        deliverable.setAcceptedAt(Instant.now());
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_ACCEPTED",
+            "Deliverable accepted: " + saved.getName()
+        );
+        return saved;
+    }
+
+    /**
+     * Creates a real WorkItem beneath the package. Unlike the abandoned sibling
+     * rule, this lets internal planning work support an external engagement.
+     */
+    @Transactional
+    public WorkItem createTask(
+        String eventIdOrSlug,
+        UUID packageId,
+        CreatePackageTaskCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (command.title() == null || command.title().isBlank()) {
+            throw new IllegalArgumentException("Task title is required.");
+        }
+        if (command.assignedTo() != null) {
+            teamMemberPort.findTeamMemberByIdAndEventId(command.assignedTo(), event.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Task assignee must belong to the event planning team."));
+        }
+        UUID taskContextId = UUID.randomUUID();
+        WorkItem saved = collaborationService.synchronizeWorkItem(
+            new EventCollaborationService.WorkItemProjection(
+                event.getOrganizationId(),
+                event.getId(),
+                PACKAGE_TASK,
+                taskContextId,
+                PACKAGE_ENTITY,
+                deliveryPackage.getId(),
+                "TASK",
+                "COORDINATION",
+                command.title().trim(),
+                trimToNull(command.description()),
+                "OPEN",
+                normalizePriority(command.priority()),
+                command.assignedTo(),
+                tenantContext.getUserId(),
+                command.dueDate(),
+                null
+            )
+        );
+        track(
+            event,
+            saved.getContextId(),
+            "PACKAGE_TASK_CREATED",
+            "Package task created: " + saved.getTitle()
+        );
+        return saved;
+    }
+
+    /** Emits a standard event activity for package delivery mutations. */
+    private void track(Event event, UUID entityId, String type, String summary) {
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            type,
+            PACKAGE_ENTITY,
+            entityId,
+            tenantContext.getUserId(),
+            summary,
+            null
+        );
+    }
+
+    /** Resolves a package inside its event boundary. */
+    private DeliveryPackage requirePackage(Event event, UUID packageId) {
+        return commercialPort.findPackageByIdAndEventId(packageId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+    }
+
+    /** Prevents provider sourcing and delivery states from being skipped or reversed. */
+    private void validateEngagementTransition(
+        ServiceEngagementStatus current,
+        ServiceEngagementStatus target
+    ) {
+        if (current == target) {
+            return;
+        }
+        if (target == ServiceEngagementStatus.CANCELLED
+            && current != ServiceEngagementStatus.CLOSED
+            && current != ServiceEngagementStatus.CANCELLED) {
+            return;
+        }
+        EnumSet<ServiceEngagementStatus> allowed = switch (current) {
+            case NEED_IDENTIFIED -> EnumSet.of(ServiceEngagementStatus.BRIEF_READY);
+            case BRIEF_READY -> EnumSet.of(ServiceEngagementStatus.SOURCING);
+            case SOURCING -> EnumSet.of(ServiceEngagementStatus.QUOTES_RECEIVED);
+            case QUOTES_RECEIVED -> EnumSet.of(ServiceEngagementStatus.RECOMMENDED);
+            case RECOMMENDED -> EnumSet.of(ServiceEngagementStatus.AWARD_PENDING);
+            case AWARD_PENDING -> EnumSet.of(ServiceEngagementStatus.AWARDED);
+            case AWARDED -> EnumSet.of(ServiceEngagementStatus.CONTRACTED);
+            case CONTRACTED -> EnumSet.of(ServiceEngagementStatus.IN_DELIVERY);
+            case IN_DELIVERY -> EnumSet.of(ServiceEngagementStatus.DELIVERED);
+            case DELIVERED -> EnumSet.of(ServiceEngagementStatus.ACCEPTED);
+            case ACCEPTED -> EnumSet.of(ServiceEngagementStatus.CLOSED);
+            case CLOSED, CANCELLED -> EnumSet.noneOf(ServiceEngagementStatus.class);
+        };
+        if (!allowed.contains(target)) {
+            throw new IllegalStateException(
+                "Service engagement cannot move from " + current + " to " + target + ".");
+        }
+    }
+
+    /** Resolves an event inside the signed-in organization. */
+    private Event requireEvent(String eventIdOrSlug) {
+        return eventPort.findEventByIdOrSlug(eventIdOrSlug, tenantContext.getOrganizationId())
+            .filter(event -> event.getOrganizationId().equals(tenantContext.getOrganizationId()))
+            .orElseThrow(() -> new NoSuchElementException("Event not found."));
+    }
+
+    /** Normalizes task priority to the collaboration model's supported values. */
+    private String normalizePriority(String priority) {
+        if (priority == null || priority.isBlank()) {
+            return "MEDIUM";
+        }
+        String normalized = priority.trim().toUpperCase();
+        return switch (normalized) {
+            case "LOW", "MEDIUM", "HIGH", "CRITICAL" -> normalized;
+            default -> "MEDIUM";
+        };
+    }
+
+    /** Converts blank optional text to null at the application boundary. */
+    private String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Input for opening an external provider relationship beneath a package. */
+    public record CreateEngagementCommand(
+        String name,
+        String brief,
+        ServiceEngagementStatus status,
+        UUID providerId,
+        java.time.LocalDate targetDeliveryDate
+    ) {}
+
+    /** Input for defining a package output and how it will be accepted. */
+    public record CreateDeliverableCommand(
+        UUID serviceEngagementId,
+        String name,
+        String description,
+        String acceptanceCriteria,
+        UUID ownerTeamMemberId,
+        java.time.LocalDate dueDate
+    ) {}
+
+    /** Input for a person-level planning action beneath the package. */
+    public record CreatePackageTaskCommand(
+        String title,
+        String description,
+        String priority,
+        UUID assignedTo,
+        java.time.LocalDate dueDate
+    ) {}
+}

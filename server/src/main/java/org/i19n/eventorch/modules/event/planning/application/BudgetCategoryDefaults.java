@@ -19,13 +19,11 @@ public final class BudgetCategoryDefaults {
 
     private static final Map<EventCapability, String> CATEGORY_BY_CAPABILITY =
         new EnumMap<>(Map.of(
-            EventCapability.EVENT_DEFINITION, "Event Definition",
             EventCapability.PROGRAMME_AND_EXPERIENCE, "Programme & Experience",
             EventCapability.VENUE_AND_PRODUCTION, "Venue & Production",
             EventCapability.GUEST_MANAGEMENT, "Guest Management",
             EventCapability.HOSPITALITY_AND_TRAVEL, "Hospitality & Travel",
             EventCapability.MARKETING_AND_COMMS, "Marketing & Comms",
-            EventCapability.COMMERCIAL_AND_PROCUREMENT, "Commercial & Procurement",
             EventCapability.RISK_AND_COMPLIANCE, "Risk & Compliance",
             EventCapability.TEAM_AND_DELIVERY, "Team & Delivery"
         ));

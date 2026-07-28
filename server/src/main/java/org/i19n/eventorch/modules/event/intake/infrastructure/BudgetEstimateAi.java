@@ -203,7 +203,7 @@ final class BudgetEstimateAi {
                     decimalValue(node.get("estimatedAmount")),
                     stringValue(node.get("rationale")),
                     stringValue(node.get("justifyingSection")),
-                    null, null, null, null
+                    null, null, null
                 ));
             }
         }

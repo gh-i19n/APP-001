@@ -226,7 +226,7 @@ public class WorkspaceInvitationService {
 
     private static TeamMemberLayer defaultLayer(EventRole role) {
         return switch (role) {
-            case LEAD_PLANNER, WORKSTREAM_LEAD -> TeamMemberLayer.PLANNING;
+            case LEAD_PLANNER, DELIVERY_LEAD -> TeamMemberLayer.PLANNING;
             case SERVICE_OWNER -> TeamMemberLayer.DELIVERY;
             case COLLABORATOR -> TeamMemberLayer.PLANNING;
         };

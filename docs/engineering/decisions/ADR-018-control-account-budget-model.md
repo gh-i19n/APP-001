@@ -1,5 +1,10 @@
 # ADR-018 — Budget, workstreams, and services as a control-account model
 
+> **Status: Superseded by
+> [ADR-020](./ADR-020-delivery-package-commercial-backbone.md) on 2026-07-28.**
+> This document remains historical context only and must not guide new
+> implementation.
+
 - **Status:** Accepted
 - **Date:** 2026-07-25
 - **Supersedes:** ADR-017 in part (see *Relationship to ADR-017*)

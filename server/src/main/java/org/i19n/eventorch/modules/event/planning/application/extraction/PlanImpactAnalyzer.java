@@ -8,7 +8,6 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirement
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -26,7 +25,6 @@ public class PlanImpactAnalyzer {
     public ImpactPreview analyze(
         Event event,
         List<ServiceRequirement> services,
-        List<Workstream> workstreams,
         int currentReadiness,
         Map<String, Object> changedFields
     ) {
@@ -71,7 +69,7 @@ public class PlanImpactAnalyzer {
         return new ImpactPreview(
             serviceImpacts,
             budgetDelta,
-            new ReadinessDelta(currentReadiness, computeProjectedReadiness(workstreams, services, serviceImpacts, currentReadiness)),
+            new ReadinessDelta(currentReadiness, computeProjectedReadiness(services, serviceImpacts, currentReadiness)),
             blockingServiceIds
         );
     }
@@ -79,7 +77,6 @@ public class PlanImpactAnalyzer {
     public ImpactPreview analyzeBlastRadiusForIssue(
         PlanningIssue issue,
         List<ServiceRequirement> services,
-        List<Workstream> workstreams,
         int currentReadiness
     ) {
         if (issue == null) return ImpactPreview.empty();
@@ -121,18 +118,25 @@ public class PlanImpactAnalyzer {
         return new ImpactPreview(
             serviceImpacts,
             null,
-            new ReadinessDelta(currentReadiness, computeProjectedReadiness(workstreams, services, serviceImpacts, currentReadiness)),
+            new ReadinessDelta(currentReadiness, computeProjectedReadiness(services, serviceImpacts, currentReadiness)),
             blockingIds
         );
     }
 
+    /**
+     * Projects where plan readiness would land if the flagged services were
+     * knocked back to NEEDS_REVIEW.
+     *
+     * <p>Delegates to {@link ProgressCalculator} rather than approximating the
+     * average locally — a parallel formula here would silently drift from the
+     * canonical one the dashboard reports.
+     */
     private int computeProjectedReadiness(
-        List<Workstream> workstreams,
         List<ServiceRequirement> services,
         List<ServiceImpact> impacts,
         int currentReadiness
     ) {
-        if (workstreams == null || workstreams.isEmpty()) return currentReadiness;
+        if (services == null || services.isEmpty()) return currentReadiness;
 
         Set<UUID> highIds = impacts.stream()
             .filter(i -> i.severity() == ImpactSeverity.HIGH)
@@ -144,14 +148,14 @@ public class PlanImpactAnalyzer {
             .collect(Collectors.toSet());
 
         if (highIds.isEmpty()) {
-            Integer prog = progressCalculator.planProgress(workstreams, services);
+            Integer prog = progressCalculator.planProgress(services);
             return prog != null ? prog : currentReadiness;
         }
 
         Map<UUID, ServiceRequirementStatus> overrides = highIds.stream()
             .collect(Collectors.toMap(id -> id, id -> ServiceRequirementStatus.NEEDS_REVIEW));
 
-        Integer projected = progressCalculator.planProgressWithStatusOverrides(workstreams, services, overrides);
+        Integer projected = progressCalculator.planProgressWithStatusOverrides(services, overrides);
         return projected != null ? projected : currentReadiness;
     }
 

@@ -62,9 +62,10 @@ export function ServiceWorkspacePage() {
     );
   }
 
-  const workstream =
-    snapshot.data.workstreams.find((w) => w.id === service.workstreamId) ??
-    null;
+  const capability =
+    snapshot.data.capabilities.find(
+      (node) => node.capability === service.capabilityType,
+    ) ?? null;
   const planId = snapshot.data.overview.planId;
   const eventName = snapshot.data.overview.eventName ?? "Event";
   const initialData = buildWorkspaceSeed(service, snapshot.data);
@@ -72,8 +73,8 @@ export function ServiceWorkspacePage() {
   const serviceOptions = snapshot.data.serviceGraph.nodes
     .filter((node) => node.id !== service.id)
     .map((node) => ({ id: node.id, label: node.label }));
-  const workstreamOptions = snapshot.data.workstreams.map((node) => ({
-    id: node.code ?? node.id,
+  const capabilityOptions = snapshot.data.capabilities.map((node) => ({
+    id: node.capability,
     label: node.name,
   }));
 
@@ -82,7 +83,7 @@ export function ServiceWorkspacePage() {
       service={service}
       eventId={eventId}
       eventName={eventName}
-      workstream={workstream}
+      capability={capability}
       actions={
         approved ? undefined : (
           <Button
@@ -111,7 +112,7 @@ export function ServiceWorkspacePage() {
         planId={planId}
         service={service}
         services={serviceOptions}
-        workstreams={workstreamOptions}
+        capabilities={capabilityOptions}
       />
     </WorkspaceShell>
   );

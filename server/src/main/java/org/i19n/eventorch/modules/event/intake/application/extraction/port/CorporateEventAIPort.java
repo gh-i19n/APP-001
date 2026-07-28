@@ -119,7 +119,12 @@ public interface CorporateEventAIPort {
     record CatalogServiceOption(
         String slug,
         String displayName,
-        String workstream,
+        /**
+         * The capability this service reports under — the same heading its budget
+         * line will carry, which is what lets an estimate line be matched to a
+         * control account without a second mapping step.
+         */
+        String capability,
         String category,
         String riskIfMissing
     ) {}

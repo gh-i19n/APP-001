@@ -71,10 +71,18 @@ public class CostCategoryClassifier {
                 "steward", "temp")) {
             return EventCapability.TEAM_AND_DELIVERY;
         }
+        // Procurement and contracting used to be their own heading. They are the
+        // per-service proposal and approval lifecycle rather than a category of
+        // spend, so supplier-side cost now reports under Risk & Compliance, which
+        // owns the commercial and legal exposure it represents.
         if (contains(text, "procurement", "supplier", "contract", "sourcing", "vendor")) {
-            return EventCapability.COMMERCIAL_AND_PROCUREMENT;
+            return EventCapability.RISK_AND_COMPLIANCE;
         }
-        return EventCapability.EVENT_DEFINITION;
+        // No keyword matched. Returning null rather than a catch-all is the point:
+        // an unclassifiable cost is a state to show the planner, and filing real
+        // money under a heading picked for convenience is the failure this model
+        // exists to prevent.
+        return null;
     }
 
     /**

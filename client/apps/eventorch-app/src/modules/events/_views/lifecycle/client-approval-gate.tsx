@@ -15,11 +15,16 @@ import {
   useWithdrawApprovalMutation,
 } from "../../hooks/use-approvals";
 import { useEventClientContacts } from "../../services/event-client-contact.service";
-import { useBudgetEstimate } from "../../hooks/use-budget-estimate";
-import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
+import {
+  useCoordinationCommercialWorkspace,
+  usePlanningDashboardSnapshotByEvent,
+} from "../../hooks/use-corporate-plan";
 import { useStageReadiness } from "../../hooks/use-planner-event";
 import { ClientGovernanceDialog } from "../dashboards/client-governance-dialog";
-import { ApprovalPipelineStep, type ApprovalStepState } from "../concept/approval-pipeline-step";
+import {
+  ApprovalPipelineStep,
+  type ApprovalStepState,
+} from "../concept/approval-pipeline-step";
 import { ConceptSummaryPreview } from "./concept-summary-preview";
 import { ContactMultiSelect } from "./contact-multi-select";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
@@ -70,16 +75,18 @@ export function ClientApprovalGate({
   const summaryQuery = useConceptApprovalSummary(
     subjectType === "EVENT_PLAN" ? eventId : undefined,
   );
-  const estimateQuery = useBudgetEstimate(
+  const commercialWorkspaceQuery = useCoordinationCommercialWorkspace(
     subjectType === "EVENT_PLAN" ? eventId : undefined,
   );
 
-  // The concept package must carry an approved budget estimate, so the concept
-  // gate cannot be submitted until the planner has approved it on the Budget
-  // page. Other gate types (e.g. BUDGET) are unaffected.
-  const requiresBudgetEstimate = subjectType === "EVENT_PLAN";
-  const budgetEstimateApproved = estimateQuery.data?.status === "APPROVED";
-  const budgetGateSatisfied = !requiresBudgetEstimate || budgetEstimateApproved;
+  // Concept approves only the client's commercial boundary. Detailed package
+  // estimates, commitments, invoices, and payments are built later in
+  // Coordination, so they must never block this lifecycle gate.
+  const requiresCommercialGuardrail = subjectType === "EVENT_PLAN";
+  const commercialGuardrailConfirmed =
+    commercialWorkspaceQuery.data?.guardrail?.status === "CONFIRMED";
+  const commercialGateSatisfied =
+    !requiresCommercialGuardrail || commercialGuardrailConfirmed;
 
   // A second team member must review the concept before it's sent to the
   // client — its own pipeline step now; reviewApproved is passed down from
@@ -120,7 +127,8 @@ export function ClientApprovalGate({
         check.code !== "EVENT_PLAN_APPROVED",
     );
   const readinessGateSatisfied =
-    !conceptGate || (readinessQuery.data != null && submissionBlockers.length === 0);
+    !conceptGate ||
+    (readinessQuery.data != null && submissionBlockers.length === 0);
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(
     conceptGate ? eventId : undefined,
   );
@@ -207,17 +215,21 @@ export function ClientApprovalGate({
           </p>
         ) : null}
 
-        {requiresBudgetEstimate && canRequest ? (
+        {requiresCommercialGuardrail && canRequest ? (
           <div className="flex items-start gap-2 rounded-md border border-rule bg-paper px-3 py-2">
             <Icon
-              className={budgetEstimateApproved ? "text-success" : "text-warning"}
-              name={budgetEstimateApproved ? "CheckCircle" : "AlertCircle"}
+              className={
+                commercialGuardrailConfirmed ? "text-success" : "text-warning"
+              }
+              name={
+                commercialGuardrailConfirmed ? "CheckCircle" : "AlertCircle"
+              }
               size={15}
             />
             <p className="m-0 text-xs text-ink-4">
-              {budgetEstimateApproved
-                ? "Budget estimate accepted."
-                : "Accept the budget estimate above before requesting client approval."}
+              {commercialGuardrailConfirmed
+                ? "Commercial guardrail confirmed."
+                : "Confirm the commercial guardrail above before requesting client approval."}
             </p>
           </div>
         ) : null}
@@ -259,7 +271,7 @@ export function ClientApprovalGate({
                 <Button
                   disabled={
                     effectiveContactIds.length === 0 ||
-                    !budgetGateSatisfied ||
+                    !commercialGateSatisfied ||
                     !reviewGateSatisfied ||
                     !readinessGateSatisfied
                   }
@@ -321,7 +333,8 @@ export function ClientApprovalGate({
         <ClientGovernanceDialog
           contactName={
             effectiveContactIds.length === 1
-              ? (contacts.find((c) => c.id === effectiveContactIds[0])?.name ?? "")
+              ? (contacts.find((c) => c.id === effectiveContactIds[0])?.name ??
+                "")
               : `${effectiveContactIds.length} recipients`
           }
           fixedTitle={requestTitle}

@@ -30,6 +30,10 @@ export const queryKeyRegistry = {
       ["planning", eventId, "budget", "pending-import"] as const,
     financialControl: (eventId: string) =>
       ["planning", eventId, "financial-control"] as const,
+    commercialGuardrail: (eventId: string) =>
+      ["planning", eventId, "commercial-guardrail"] as const,
+    coordinationCommercialWorkspace: (eventId: string) =>
+      ["planning", eventId, "coordination-commercial-workspace"] as const,
     risks: (eventId: string) => ["planning", eventId, "risks"] as const,
     deliverables: (eventId: string) =>
       ["planning", eventId, "deliverables"] as const,
@@ -49,8 +53,7 @@ export const queryKeyRegistry = {
       ["planning", eventId, "control-centre"] as const,
     closeoutChecklist: (eventId: string) =>
       ["planning", eventId, "closeout-checklist"] as const,
-    documents: (eventId: string) =>
-      ["planning", eventId, "documents"] as const,
+    documents: (eventId: string) => ["planning", eventId, "documents"] as const,
   },
 
   providers: {
@@ -118,8 +121,8 @@ export const queryKeyRegistry = {
       ["corporate-planning", "dashboard-snapshot", "event", eventId] as const,
     readiness: (planId: string) =>
       ["corporate-planning", "readiness", planId] as const,
-    workstreams: (planId: string) =>
-      ["corporate-planning", "workstreams", planId] as const,
+    capabilities: (planId: string) =>
+      ["corporate-planning", "capabilities", planId] as const,
     services: (planId: string) =>
       ["corporate-planning", "services", planId] as const,
     dependencies: (planId: string) =>
@@ -147,15 +150,10 @@ export const queryKeyRegistry = {
       ] as const,
     bigIdeaReviewStatus: (planId: string) =>
       ["corporate-planning", "big-idea-review-status", planId] as const,
-    workstreamCatalog: (planId: string, workstreamSlug: string) =>
-      [
-        "corporate-planning",
-        "workstream-catalog",
-        planId,
-        workstreamSlug,
-      ] as const,
-    workstreamCatalogList: (planId: string) =>
-      ["corporate-planning", "workstream-catalog-list", planId] as const,
+    capabilityCatalog: (planId: string, capability: string) =>
+      ["corporate-planning", "capability-catalog", planId, capability] as const,
+    capabilityCatalogList: (planId: string) =>
+      ["corporate-planning", "capability-catalog-list", planId] as const,
     audience: (planId: string) =>
       ["corporate-planning", "audience", planId] as const,
     issueEscalation: (issueId: string) =>

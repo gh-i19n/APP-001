@@ -12,15 +12,13 @@ interface ConceptApprovalObjective {
   readonly priority: number;
 }
 
-interface ConceptApprovalBudgetEstimateShape {
+interface ConceptApprovalCommercialGuardrailShape {
   readonly currency: string | null;
-  readonly givenBudget: number | null;
-  readonly estimatedTotal: number | null;
-  readonly variance: number | null;
-  readonly variancePercent: number | null;
+  readonly targetAmount: number | null;
+  readonly ceilingAmount: number;
+  readonly assumptions: string | null;
   readonly status: string | null;
-  readonly overallConfidence: string | null;
-  readonly factorsConsidered: readonly string[];
+  readonly confirmedAt: string | null;
 }
 
 interface ConceptApprovalSnapshotShape {
@@ -62,7 +60,7 @@ interface ConceptApprovalSnapshotShape {
     readonly status: string;
     readonly answerJson: string | null;
   }[];
-  readonly budgetEstimate: ConceptApprovalBudgetEstimateShape | null;
+  readonly commercialGuardrail: ConceptApprovalCommercialGuardrailShape | null;
 }
 
 function formatMoney(amount: number, currency: string | null): string {
@@ -316,7 +314,10 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
           </p>
           <div className="space-y-2">
             {snapshot.openQuestionDecisions!.map((item) => (
-              <div className="border-b border-rule pb-2 last:border-0 last:pb-0" key={item.id}>
+              <div
+                className="border-b border-rule pb-2 last:border-0 last:pb-0"
+                key={item.id}
+              >
                 <p className="m-0 text-xs font-medium text-ink-2">
                   {item.question}
                 </p>
@@ -329,52 +330,36 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
         </div>
       ) : null}
 
-      {snapshot.budgetEstimate ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
+      {snapshot.commercialGuardrail ? (
+        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3">
           <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
-            Budget estimate
+            Commercial guardrail
           </p>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            {snapshot.budgetEstimate.givenBudget != null ? (
+            {snapshot.commercialGuardrail.targetAmount != null ? (
               <span className="text-xs text-ink-4">
-                Given:{" "}
+                Working target:{" "}
                 <span className="font-medium text-ink-2">
                   {formatMoney(
-                    snapshot.budgetEstimate.givenBudget,
-                    snapshot.budgetEstimate.currency,
+                    snapshot.commercialGuardrail.targetAmount,
+                    snapshot.commercialGuardrail.currency,
                   )}
                 </span>
               </span>
             ) : null}
-            {snapshot.budgetEstimate.estimatedTotal != null ? (
-              <span className="text-xs text-ink-4">
-                Estimated:{" "}
-                <span className="font-medium text-ink-2">
-                  {formatMoney(
-                    snapshot.budgetEstimate.estimatedTotal,
-                    snapshot.budgetEstimate.currency,
-                  )}
-                </span>
+            <span className="text-xs text-ink-4">
+              Approved ceiling:{" "}
+              <span className="font-medium text-ink-2">
+                {formatMoney(
+                  snapshot.commercialGuardrail.ceilingAmount,
+                  snapshot.commercialGuardrail.currency,
+                )}
               </span>
-            ) : null}
-            {snapshot.budgetEstimate.variance != null &&
-            snapshot.budgetEstimate.variancePercent != null ? (
-              <span className="text-xs text-ink-4">
-                Variance:{" "}
-                <span className="font-medium text-ink-2">
-                  {formatMoney(
-                    snapshot.budgetEstimate.variance,
-                    snapshot.budgetEstimate.currency,
-                  )}{" "}
-                  ({snapshot.budgetEstimate.variancePercent > 0 ? "+" : ""}
-                  {snapshot.budgetEstimate.variancePercent}%)
-                </span>
-              </span>
-            ) : null}
+            </span>
           </div>
-          {snapshot.budgetEstimate.factorsConsidered.length > 0 ? (
+          {snapshot.commercialGuardrail.assumptions ? (
             <p className="m-0 mt-2 text-xs text-ink-5">
-              Based on: {snapshot.budgetEstimate.factorsConsidered.join(" · ")}
+              {snapshot.commercialGuardrail.assumptions}
             </p>
           ) : null}
         </div>

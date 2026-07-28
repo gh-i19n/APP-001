@@ -11,7 +11,8 @@ import java.util.UUID;
  * Per-request tenant state resolved from the access token: the active
  * organization, the user, and that membership's role + resolved claims.
  *
- * <p>The claims here are informational (they mirror what was true when the
+ * <p>
+ * The claims here are informational (they mirror what was true when the
  * token was minted). Authorization beans must keep consulting
  * {@code MembershipService} — the database is the authority.
  */
@@ -39,12 +40,11 @@ public class TenantContext {
     }
 
     public void populate(
-        UUID organizationId,
-        UUID userId,
-        String email,
-        String orgRole,
-        Set<String> claims
-    ) {
+            UUID organizationId,
+            UUID userId,
+            String email,
+            String orgRole,
+            Set<String> claims) {
         this.organizationId = organizationId;
         this.userId = userId;
         this.userEmail = email;

@@ -29,7 +29,7 @@ class CostCategoryClassifierTest {
         "Print and signage production,        MARKETING_AND_COMMS",
         "Event insurance and permits,         RISK_AND_COMPLIANCE",
         "On-site crew and stewards,           TEAM_AND_DELIVERY",
-        "Supplier contracting support,        COMMERCIAL_AND_PROCUREMENT"
+        "Supplier contracting support,        RISK_AND_COMPLIANCE"
     })
     void aCostLineIsFiledByItsWording(String label, EventCapability expected) {
         assertThat(classifier.classify(label)).isEqualTo(expected);
@@ -46,11 +46,27 @@ class CostCategoryClassifierTest {
             .isEqualTo(EventCapability.HOSPITALITY_AND_TRAVEL);
     }
 
+    /**
+     * An unclassifiable line now returns null rather than falling to a catch-all.
+     *
+     * <p>This inverts the old rule deliberately. EVENT_DEFINITION was the
+     * catch-all, and filing real money under a heading picked for convenience is
+     * the failure the capability model exists to prevent. A null capability
+     * surfaces to the planner as "Uncategorised" — a state to resolve, not a
+     * guess to bury.
+     */
     @Test
-    void anUnrecognisableLineFallsToEventDefinitionRatherThanNothing() {
-        assertThat(classifier.classify("Miscellaneous")).isEqualTo(EventCapability.EVENT_DEFINITION);
-        assertThat(classifier.classify(null)).isEqualTo(EventCapability.EVENT_DEFINITION);
-        assertThat(classifier.classify("")).isEqualTo(EventCapability.EVENT_DEFINITION);
+    void anUnrecognisableLineIsLeftUnclassifiedRatherThanGuessed() {
+        assertThat(classifier.classify("Miscellaneous")).isNull();
+        assertThat(classifier.classify(null)).isNull();
+        assertThat(classifier.classify("")).isNull();
+    }
+
+    /** Supplier and contracting spend reports under the heading that owns it. */
+    @Test
+    void procurementWordingReportsUnderRiskAndCompliance() {
+        assertThat(classifier.classify("Supplier contract management"))
+            .isEqualTo(EventCapability.RISK_AND_COMPLIANCE);
     }
 
     /**
@@ -59,9 +75,9 @@ class CostCategoryClassifierTest {
      */
     @Test
     void aHeadingTheModelAlreadyChoseIsNeverOverridden() {
-        assertThat(classifier.classifyIfAbsent(EventCapability.EVENT_DEFINITION, "Venue hire"))
+        assertThat(classifier.classifyIfAbsent(EventCapability.TEAM_AND_DELIVERY, "Venue hire"))
             .as("keyword rules must not overrule the model's own classification")
-            .isEqualTo(EventCapability.EVENT_DEFINITION);
+            .isEqualTo(EventCapability.TEAM_AND_DELIVERY);
     }
 
     @Test

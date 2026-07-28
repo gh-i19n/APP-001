@@ -1,12 +1,13 @@
 'use client';
 
+import type { EventCapability } from '../../types/corporate-planning'
 import { Button } from '@eventorch/ui/components/button';
 import { FormField } from '@eventorch/ui/lib/inputs';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import type { Priority, WorkstreamOption } from './service-edit-form';
+import type { Priority, CapabilityOption } from './service-edit-form';
 
 const PRIORITY_OPTIONS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 const TIMING_OPTIONS = ['PRE_EVENT', 'EVENT_DAY', 'HYBRID', 'POST_EVENT'] as const;
@@ -35,7 +36,7 @@ const CATEGORY_OPTIONS = [
 
 const addServiceSchema = z.object({
   serviceName: z.string().min(1, 'Service name is required.'),
-  workstreamId: z.string().min(1, 'Workstream is required.'),
+  capabilityType: z.string().min(1, 'Capability is required.'),
   priority: z.enum(PRIORITY_OPTIONS),
   category: z.string(),
   timing: z.enum(TIMING_OPTIONS),
@@ -47,7 +48,7 @@ export type AddServiceFormValues = z.infer<typeof addServiceSchema>;
 
 export interface AddServiceSubmit {
   readonly serviceName: string;
-  readonly workstreamId: string;
+  readonly capabilityType: EventCapability | null;
   readonly priority: Priority;
   readonly category: string;
   readonly timing: string;
@@ -56,8 +57,8 @@ export interface AddServiceSubmit {
 }
 
 interface AddServiceFormProps {
-  readonly workstreams: readonly WorkstreamOption[];
-  readonly defaultWorkstreamId: string | null;
+  readonly capabilities: readonly CapabilityOption[];
+  readonly defaultCapability: string | null;
   readonly saving: boolean;
   readonly onSubmit: (values: AddServiceSubmit) => void;
   readonly onCancel: () => void;
@@ -72,8 +73,8 @@ const humanize = (value: string): string =>
 
 /** Collects the minimum provider-service details beneath an existing lane. */
 export function AddServiceForm({
-  workstreams,
-  defaultWorkstreamId,
+  capabilities,
+  defaultCapability,
   saving,
   onSubmit,
   onCancel,
@@ -82,7 +83,7 @@ export function AddServiceForm({
     resolver: zodResolver(addServiceSchema),
     defaultValues: {
       serviceName: '',
-      workstreamId: defaultWorkstreamId ?? workstreams[0]?.id ?? '',
+      capabilityType: defaultCapability ?? capabilities[0]?.id ?? null,
       priority: 'MEDIUM',
       category: 'OTHER',
       timing: 'PRE_EVENT',
@@ -94,7 +95,7 @@ export function AddServiceForm({
   const handleSubmit = methods.handleSubmit((values) =>
     onSubmit({
       serviceName: values.serviceName.trim(),
-      workstreamId: values.workstreamId,
+      capabilityType: (values.capabilityType || null) as EventCapability | null,
       priority: values.priority,
       category: values.category,
       timing: values.timing,
@@ -116,10 +117,10 @@ export function AddServiceForm({
         />
         <div className="grid grid-cols-2 gap-3">
           <FormField
-            name="workstreamId"
+            name="capabilityType"
             label="Workstream"
             type="select"
-            options={workstreams.map((ws) => ({ value: ws.id, label: ws.label }))}
+            options={capabilities.map((item) => ({ value: item.id, label: item.label }))}
             disabled={saving}
             required
           />

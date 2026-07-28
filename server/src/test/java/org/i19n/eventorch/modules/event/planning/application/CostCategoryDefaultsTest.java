@@ -59,26 +59,48 @@ class CostCategoryDefaultsTest {
     }
 
     /**
-     * The reverse direction: a seeded code with no matching capability would be
-     * unreachable by the backfill and, until a workstream is mapped to it, unusable.
+     * The reverse direction: every surviving capability must still be seeded.
+     *
+     * <p>V115 is an applied migration and can never be edited, so it still seeds
+     * the two capabilities the model later retired (EVENT_DEFINITION and
+     * COMMERCIAL_AND_PROCUREMENT). V122 deactivates those rows rather than
+     * deleting them, because historical budgets still report against them. The
+     * count is therefore no longer an identity — what must hold is that no
+     * *surviving* capability is missing a seeded row.
      */
     @Test
-    void theMigrationSeedsNoCodeWithoutAMatchingCapability() throws IOException {
+    void theMigrationSeedsEverySurvivingCapability() throws IOException {
         String migration = readMigration();
-        long seededCodes = migration.lines()
-                .filter(line -> line.contains("', NULL, '"))
-                .count();
-        assertThat(seededCodes)
-                .as("seeded system categories must correspond exactly to the legacy capabilities")
-                .isEqualTo(EventCapability.values().length);
 
         Arrays.stream(EventCapability.values())
-                .forEach(capability -> assertThat(migration).contains("'" + capability.name() + "'"));
+                .forEach(capability -> assertThat(migration)
+                        .as("V115 must seed a cost category for surviving capability %s", capability)
+                        .contains("'" + capability.name() + "'"));
+    }
+
+    /** The retired codes are deactivated by V122, never dropped. */
+    @Test
+    void retiredCapabilitiesAreDeactivatedRatherThanDeleted() throws IOException {
+        String retirement = readMigrationNamed(
+                "db/migration/V122__capability_service_task_model.sql");
+
+        assertThat(retirement)
+                .as("a retired control account must stay readable for historical reporting")
+                .contains("SET active = FALSE")
+                .contains("EVENT_DEFINITION")
+                .contains("COMMERCIAL_AND_PROCUREMENT");
+        assertThat(retirement)
+                .as("deleting the row would make old figures unreadable")
+                .doesNotContain("DELETE FROM eventorch.cost_categories");
     }
 
     private String readMigration() throws IOException {
-        try (InputStream stream = getClass().getClassLoader().getResourceAsStream(MIGRATION)) {
-            assertThat(stream).as("migration %s must be on the classpath", MIGRATION).isNotNull();
+        return readMigrationNamed(MIGRATION);
+    }
+
+    private String readMigrationNamed(String path) throws IOException {
+        try (InputStream stream = getClass().getClassLoader().getResourceAsStream(path)) {
+            assertThat(stream).as("migration %s must be on the classpath", path).isNotNull();
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
     }

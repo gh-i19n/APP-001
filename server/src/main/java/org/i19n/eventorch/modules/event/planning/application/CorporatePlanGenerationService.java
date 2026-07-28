@@ -2,6 +2,11 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.CapabilityPlan;
+import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.TaskDefinition;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogListResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogServiceResponse;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalog;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventPlanningCatalogRegistry;
@@ -10,7 +15,6 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.PlanRead
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.RiskTemplate;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceDefinition;
-import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.WorkstreamDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
@@ -55,7 +59,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Application service that turns the locked Concept baseline into the first
- * Coordination workstream/service plan.
+ * Coordination capability/service/task plan.
  *
  * This class owns the transaction because generation fetches the approved
  * Concept inputs, computes a deterministic catalog plan, persists multiple
@@ -94,7 +98,6 @@ public class CorporatePlanGenerationService {
     private final PlanningDashboardSnapshotService planningDashboardSnapshotService;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final EventCollaborationService collaborationService;
-    private final EventTeamMemberPort teamMemberPort;
     private final WorkItemPort workItemPort;
     private final BudgetEstimateService budgetEstimateService;
     private final BudgetService budgetService;
@@ -102,7 +105,7 @@ public class CorporatePlanGenerationService {
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     /**
-     * Generates Coordination workstreams and services from the current locked
+     * Generates Coordination services and tasks from the current locked
      * Concept baseline.
      *
      * The same Concept lock timestamp and catalog version are treated as already
@@ -118,7 +121,7 @@ public class CorporatePlanGenerationService {
 
     /**
      * Builds and stores a Coordination generation proposal without changing the
-     * operational workstream, service, dependency, or risk rows.
+     * operational service, task, dependency, or risk rows.
      *
      * This is the preview/review step in the Concept → Coordination handoff: the
      * proposal is traceable to the locked Concept timestamp and can be committed
@@ -133,7 +136,7 @@ public class CorporatePlanGenerationService {
                 .orElseThrow(() -> new IllegalArgumentException("Event not found: " + plan.getEventId()));
         if (!event.isConceptLocked()) {
             throw new IllegalStateException(
-                    "The current event concept must be client-approved and locked before the workstream and services plan can be generated.");
+                    "The current event concept must be client-approved and locked before the services and tasks plan can be generated.");
         }
         requireImportedBudget(plan);
         if (isAlreadyGeneratedForCurrentBaseline(plan, event)) {
@@ -189,7 +192,7 @@ public class CorporatePlanGenerationService {
                 && plan.getCoordinationProposalFromConceptLockedAt().equals(event.getConceptLockedAt())
                 && COORDINATION_CATALOG_VERSION.equals(plan.getCoordinationProposalCatalogVersion());
         boolean committedCurrent = conceptLocked && isAlreadyGeneratedForCurrentBaseline(plan, event);
-        boolean workstreamsGenerated = !generationStore.findActiveWorkstreams(planId).isEmpty();
+        boolean servicesGenerated = !generationStore.findActiveServices(planId).isEmpty();
         boolean budgetChangedSinceGeneration = budgetChangedSince(plan);
 
         CoordinationProposalStatus.State state;
@@ -199,7 +202,18 @@ public class CorporatePlanGenerationService {
             message = "Concept must be approved and locked before Coordination can be proposed.";
         } else if (committedCurrent) {
             state = CoordinationProposalStatus.State.COMMITTED;
-            message = "The current Concept baseline has already been committed to Coordination.";
+            message = "The plan is up to date with the approved Concept and the current budget.";
+        } else if (budgetChangedSinceGeneration && servicesGenerated) {
+            // The Concept is unchanged, so this is not the generic stale case:
+            // the money moved underneath lanes that were derived from it.
+            state = CoordinationProposalStatus.State.BUDGET_CHANGED;
+            message = plan.getCoordinationBudgetFingerprint() == null
+                    // No recorded baseline, so drift is unproven rather than
+                    // known. Say that plainly instead of asserting a change.
+                    ? "This plan cannot be matched to the current budget. "
+                            + "Update them so the services match what the budget now funds."
+                    : "The budget has changed since this plan was generated. "
+                            + "Update them so the services match what the budget now funds.";
         } else if (proposalCurrent) {
             state = CoordinationProposalStatus.State.READY;
             message = "A Coordination proposal is ready for planner review.";
@@ -221,7 +235,7 @@ public class CorporatePlanGenerationService {
                 plan.getCoordinationProposedAt(),
                 plan.getCoordinationGeneratedAt(),
                 hasProposal ? plan.getCoordinationProposalCatalogVersion() : plan.getCoordinationCatalogVersion(),
-                workstreamsGenerated,
+                servicesGenerated,
                 budgetChangedSinceGeneration,
                 message);
     }
@@ -229,30 +243,79 @@ public class CorporatePlanGenerationService {
     /**
      * Whether the budget has moved since the lanes were generated.
      *
-     * <p>Compares the most recent budget-line change against the moment
-     * Coordination was committed. Generation reads the budget lines to decide
-     * which services exist, so a line added, re-costed, or removed afterwards
-     * means the committed plan no longer reflects the money it was built from.
+     * <p>Generation reads the budget lines to decide which services exist, so a
+     * line added, re-costed, or removed afterwards means the committed plan no
+     * longer reflects the money it was built from.
      *
-     * <p>Deliberately a timestamp comparison rather than a stored snapshot or
-     * hash: it costs one query the page already needs, and it cannot drift out
-     * of agreement with the rows themselves the way a cached digest would.
-     * Answers false before anything is generated — there is nothing to be stale
-     * relative to, and the entry prompt handles that case on its own.
+     * <p>Compares a fingerprint of the whole funded line set rather than the
+     * newest line's timestamp, because a <em>deleted</em> line takes its
+     * timestamp with it: the edit that removes funding — the one that should
+     * retire a lane — is precisely the one a timestamp scan cannot see.
+     *
+     * <p>Answers false before anything is generated: there is nothing to be
+     * stale relative to, and the entry prompt handles that case on its own.
      */
     private boolean budgetChangedSince(CorporateEventPlan plan) {
-        Instant generatedAt = plan.getCoordinationGeneratedAt();
-        if (generatedAt == null || plan.getEventId() == null) {
+        if (plan.getCoordinationGeneratedAt() == null || plan.getEventId() == null) {
             return false;
         }
-        return approvedBudgetLines(plan).stream()
-                .map(line -> line.getUpdatedAt() != null ? line.getUpdatedAt() : line.getCreatedAt())
-                .filter(java.util.Objects::nonNull)
-                .anyMatch(changedAt -> changedAt.isAfter(generatedAt));
+        String generatedFrom = plan.getCoordinationBudgetFingerprint();
+        // Lanes generated before the fingerprint was recorded. The budget they
+        // came from is unknowable, so "unchanged" cannot be established — and
+        // claiming it would strand the plan: the up-to-date state disables the
+        // regenerate action, leaving no way to record a baseline and no way to
+        // reconcile lanes the budget no longer funds. Treating an unknown
+        // baseline as drift keeps the action reachable, and the first
+        // regeneration settles it for good.
+        if (generatedFrom == null || generatedFrom.isBlank()) {
+            return true;
+        }
+        return !generatedFrom.equals(budgetFingerprint(plan));
     }
 
     /**
-     * Materializes the reviewed Coordination proposal into durable workstreams,
+     * Fingerprints the approved budget lines that generation reads.
+     *
+     * Covers every field generation actually consumes to decide which lanes and
+     * services exist — the estimate ref and capability that map a line to a
+     * catalog service, plus the amount, since money moving between headings
+     * changes what the plan should contain. Sorted so row order never registers
+     * as a change, and hashed over the whole set so a removed line is detected
+     * by its absence rather than by a timestamp that left with it.
+     */
+    private String budgetFingerprint(CorporateEventPlan plan) {
+        String canonical = approvedBudgetLines(plan).stream()
+                .map(line -> String.join("|",
+                        String.valueOf(line.getSourceEstimateRef()),
+                        String.valueOf(line.getLabel()),
+                        String.valueOf(line.getCapabilityType()),
+                        line.getAllocatedAmount() != null
+                                ? line.getAllocatedAmount().stripTrailingZeros().toPlainString()
+                                : "0"))
+                .sorted()
+                .collect(Collectors.joining("\n"));
+        return sha256(canonical);
+    }
+
+    /** Hex SHA-256, so the fingerprint fits a fixed-width column. */
+    private String sha256(String value) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(b & 0xF, 16));
+            }
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            // SHA-256 is mandated by the Java platform; absence is unrecoverable.
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    /**
+     * Materializes the reviewed Coordination proposal into durable services, tasks,
      * services, dependency edges, objectives, and risks.
      *
      * If no proposal has been saved yet, the service creates one first so the
@@ -268,7 +331,7 @@ public class CorporatePlanGenerationService {
                 .orElseThrow(() -> new IllegalArgumentException("Event not found: " + plan.getEventId()));
         if (!event.isConceptLocked()) {
             throw new IllegalStateException(
-                    "The current event concept must be client-approved and locked before the workstream and services plan can be generated.");
+                    "The current event concept must be client-approved and locked before the services and tasks plan can be generated.");
         }
         requireImportedBudget(plan);
         if (isAlreadyGeneratedForCurrentBaseline(plan, event)) {
@@ -288,8 +351,10 @@ public class CorporatePlanGenerationService {
                 ? deriveServiceDependencyEdges(generatedPlan.effectiveServices())
                 : generatedPlan.dependencies();
 
-        Map<String, Workstream> persistedWorkstreams = persistWorkstreams(planId, generatedPlan.workstreams());
-        persistResponsibilities(plan, generatedPlan.workstreams(), persistedWorkstreams);
+        // Tasks come from the catalog for every capability the plan touches, not
+        // from the generated payload: they are unconditional internal work, so
+        // there is nothing for the budget-driven proposal to decide about them.
+        persistTasks(plan, catalogCapabilitiesFor(plan));
         persistServiceRequirements(planId, generatedPlan.effectiveServices());
         persistDependencyEdges(planId, dependencyDefs);
         persistRiskItems(planId, generatedPlan.risks());
@@ -299,6 +364,10 @@ public class CorporatePlanGenerationService {
         plan.setCoordinationGeneratedFromConceptLockedAt(event.getConceptLockedAt());
         plan.setCoordinationGeneratedAt(Instant.now());
         plan.setCoordinationCatalogVersion(COORDINATION_CATALOG_VERSION);
+        // Record the budget these lanes were derived from, so a later edit to it
+        // is detectable as drift rather than passing as "same Concept, nothing
+        // to do".
+        plan.setCoordinationBudgetFingerprint(budgetFingerprint(plan));
         plan.setEventSummary(generatedPlan.eventSummary());
         if (plan.getAudienceProfile() == null && generatedPlan.audienceProfile() != null) {
             plan.setAudienceProfile(generatedPlan.audienceProfile());
@@ -376,13 +445,19 @@ public class CorporatePlanGenerationService {
     private boolean isAlreadyGeneratedForCurrentBaseline(CorporateEventPlan plan, Event event) {
         return plan.getCoordinationGeneratedFromConceptLockedAt() != null
                 && plan.getCoordinationGeneratedFromConceptLockedAt().equals(event.getConceptLockedAt())
-                && COORDINATION_CATALOG_VERSION.equals(plan.getCoordinationCatalogVersion());
+                && COORDINATION_CATALOG_VERSION.equals(plan.getCoordinationCatalogVersion())
+                // The budget is an input to generation, not just the Concept. A
+                // plan built from a budget that has since moved is out of date
+                // even though its Concept baseline is untouched — treating it as
+                // "already generated" is what left the regenerate action dead
+                // and the stale lanes on screen.
+                && !budgetChangedSince(plan);
     }
 
     /**
      * Rebuilds the deterministic response shape without touching persistence.
      * The UI/API caller still receives a generation-shaped payload, while the
-     * existing planner-reviewed workstreams and services remain intact.
+     * existing planner-reviewed services and tasks remain intact.
      */
     private PlanningPlanGeneration deterministicPreview(CorporateEventPlan plan) {
         CorporateEventNormalization normalization = briefUnderstandingService
@@ -432,255 +507,127 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Lists corporate catalog workstream templates for Master Plan.
+     * Lists every capability with the catalog services available under it.
      *
-     * A catalog lane may contain internal responsibilities, external services,
-     * or both. Keeping all three shapes visible here lets Master Plan own the
-     * complete delivery structure without forcing internal work into Services.
+     * <p>Replaces the old "catalog lane templates" listing. There is no
+     * add-a-capability counterpart any more: the seven headings are a fixed enum
+     * and always exist, so this only ever answers "what can I buy under each?"
+     * rather than "which lanes should this plan have?".
      */
-    public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse getAvailableWorkstreams(
-            UUID planId) {
+    public CapabilityCatalogListResponse getCapabilityCatalog(UUID planId) {
         CorporateEventPlan plan = generationStore.findPlanById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+        List<ServiceRequirement> planServices = generationStore.findServicesForCatalog(planId);
 
-        Map<String, Workstream> existingByCode = generationStore.findActiveWorkstreams(planId).stream()
-                .filter(workstream -> workstream.getWorkstreamCode() != null)
-                .collect(java.util.stream.Collectors.toMap(
-                        workstream -> catalogWorkstreamSlug(workstream.getWorkstreamCode()),
-                        workstream -> workstream,
-                        (first, ignored) -> first));
-        List<ServiceRequirement> services = generationStore.findActiveServices(planId);
-
-        List<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse> entries = catalogRegistry
-                .forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName).stream()
-                .map(workstream -> {
-                    int responsibilityCount = workstream.responsibilities().size();
-                    int externalServiceCount = workstream.services().size();
-                    int activeServiceCount = (int) services.stream()
-                            .filter(service -> service.getWorkstreamId() != null)
-                            .filter(service -> workstream.slug()
-                                    .equals(catalogWorkstreamSlug(service.getWorkstreamId())))
-                            .count();
-                    return new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogEntryResponse(
-                            workstream.slug(),
-                            workstream.displayName(),
-                            workstream.description(),
-                            workstream.defaultOwnerRole(),
-                            workstream.defaultPriority().name(),
-                            responsibilityCount,
-                            externalServiceCount,
-                            activeServiceCount,
-                            existingByCode.containsKey(workstream.slug()));
-                })
+        List<CapabilityCatalogResponse> entries = catalogRegistry
+                .forEventType(EventType.CORPORATE_EVENT).capabilities(subtypeName).stream()
+                .map(capabilityPlan -> toCapabilityCatalog(capabilityPlan, planServices))
                 .toList();
-        return new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogListResponse(entries);
+        return new CapabilityCatalogListResponse(entries);
     }
 
-    /**
-     * Adds a catalog delivery lane and its internal responsibilities to Master
-     * Plan without bulk-adding external services.
-     *
-     * Responsibilities are part of the event team's accountability template,
-     * while provider services remain an explicit choice made from Services.
-     */
-    @Transactional
-    public Workstream addCatalogWorkstream(UUID planId, String workstreamSlug) {
+    /** The catalog for one capability, with each service's current plan state. */
+    public CapabilityCatalogResponse getAvailableCapabilityServices(
+            UUID planId, EventCapability capability) {
         CorporateEventPlan plan = generationStore.findPlanById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
-        if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
-            throw new IllegalStateException("Approved plans cannot be edited.");
+        if (capability == null) {
+            throw new IllegalArgumentException("Capability is required.");
         }
-        if (workstreamSlug == null || workstreamSlug.isBlank()) {
-            throw new IllegalArgumentException("Workstream slug is required.");
-        }
-
-        String catalogSlug = catalogWorkstreamSlug(workstreamSlug);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-        WorkstreamDefinition catalogWorkstream = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
-                .workstreams(subtypeName).stream()
-                .filter(workstream -> catalogSlug.equals(workstream.slug()))
+        CapabilityPlan capabilityPlan = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
+                .capabilities(subtypeName).stream()
+                .filter(candidate -> candidate.capability() == capability)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Catalog workstream not found: " + catalogSlug));
-
-        Workstream savedWorkstream;
-        Optional<Workstream> existing = generationStore.findWorkstreamsByPlanId(planId).stream()
-                .filter(workstream -> workstream.getWorkstreamCode() != null)
-                .filter(workstream -> catalogSlug.equals(catalogWorkstreamSlug(workstream.getWorkstreamCode())))
-                .findFirst();
-        if (existing.isPresent()) {
-            savedWorkstream = existing.get();
-            if (savedWorkstream.isArchived()) {
-                savedWorkstream.setArchived(false);
-                savedWorkstream.setUpdatedAt(Instant.now());
-                savedWorkstream = generationStore.saveWorkstream(savedWorkstream);
-            }
-        } else {
-            Workstream workstream = new Workstream();
-            workstream.setId(UUID.randomUUID());
-            workstream.setPlanId(planId);
-            workstream.setName(catalogWorkstream.displayName());
-            workstream.setWorkstreamCode(catalogWorkstream.slug());
-            workstream.setDescription(catalogWorkstream.description());
-            workstream.setOwnerRole(catalogWorkstream.defaultOwnerRole());
-            workstream.setPriority(catalogWorkstream.defaultPriority());
-            workstream.setArchived(false);
-            workstream.setCreatedAt(Instant.now());
-            workstream.setUpdatedAt(Instant.now());
-            savedWorkstream = generationStore.saveWorkstream(workstream);
-        }
-
-        synchronizeCatalogResponsibilities(plan, savedWorkstream, catalogWorkstream);
-        return savedWorkstream;
+                        "Capability not found in catalog: " + capability));
+        return toCapabilityCatalog(capabilityPlan, generationStore.findServicesForCatalog(planId));
     }
 
     /**
-     * Seeds the internal accountability template for one catalog workstream.
+     * Merges one capability's catalog services with what the plan already holds.
      *
-     * Stable context IDs make the operation idempotent, so reactivating or
-     * repairing a lane refreshes its generated responsibilities without
-     * duplicating them or overwriting planner assignment and progress.
+     * <p>Two shapes end up in the same list: catalog services (marked active when
+     * the plan carries a matching row) and services the planner added by hand,
+     * which the catalog never described. Both are offered so the picker shows the
+     * complete picture of what is under the heading, not just the reusable part.
+     *
+     * <p>Service codes are matched in both forms because plan generation prefixes
+     * them with {@code service-} while a catalog-added row stores the raw slug.
      */
-    private void synchronizeCatalogResponsibilities(
-            CorporateEventPlan plan,
-            Workstream workstream,
-            WorkstreamDefinition definition) {
-        UUID organizationId = tenantContext.getOrganizationId();
-        for (var responsibility : definition.responsibilities()) {
-            UUID contextId = UUID.nameUUIDFromBytes(
-                    (plan.getId() + ":" + definition.slug() + ":" + responsibility.slug())
-                            .getBytes(StandardCharsets.UTF_8));
-            WorkItem existing = workItemPort
-                    .findByOrganizationIdAndContextTypeAndContextId(
-                            organizationId,
-                            "WORKSTREAM_RESPONSIBILITY",
-                            contextId)
-                    .orElse(null);
-            collaborationService.synchronizeWorkItem(
-                    new EventCollaborationService.WorkItemProjection(
-                            organizationId,
-                            plan.getEventId(),
-                            "WORKSTREAM_RESPONSIBILITY",
-                            contextId,
-                            "WORKSTREAM",
-                            workstream.getId(),
-                            "RESPONSIBILITY",
-                            "COORDINATION",
-                            responsibility.title(),
-                            responsibility.description(),
-                            existing != null ? existing.getStatus() : "OPEN",
-                            responsibility.priority().name(),
-                            existing != null ? existing.getAssignedTo() : null,
-                            existing != null ? existing.getReportedBy() : tenantContext.getUserId(),
-                            existing != null ? existing.getDueDate() : null,
-                            existing != null ? existing.getCompletedAt() : null,
-                            nonBlank(responsibility.sourceType(), "INFERRED"),
-                            nonBlank(responsibility.suggestedOwnerRole(), definition.defaultOwnerRole())));
-        }
-    }
-
-    public org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse getAvailableWorkstreamServices(
-            UUID planId, String workstreamSlug) {
-        CorporateEventPlan plan = generationStore.findPlanById(planId)
-                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
-        Workstream workstream = requireActiveWorkstream(planId, workstreamSlug);
-        String canonicalWorkstreamCode = workstream.getWorkstreamCode();
-        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-
-        // workstreamSlug is the normalizer code, e.g.
-        // "workstream-budget-financial-control".
-        // Catalog entries use the raw slug, e.g. "budget-financial-control".
-        String catalogSlug = catalogWorkstreamSlug(canonicalWorkstreamCode);
-
-        // ── Catalog entries for this workstream
-        // ─────────────────────────────────────────
-        var catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
-        var catalogEntries = catalog.workstreams(subtypeName).stream()
-                .filter(catalogWorkstream -> catalogSlug.equals(catalogWorkstream.slug()))
-                .flatMap(catalogWorkstream -> EventPlanningCatalog.toEntries(List.of(catalogWorkstream)).stream())
-                .toList();
-
+    private CapabilityCatalogResponse toCapabilityCatalog(
+            CapabilityPlan capabilityPlan, List<ServiceRequirement> planServices) {
+        List<EventCatalogEntry> catalogEntries =
+                EventPlanningCatalog.toEntries(List.of(capabilityPlan));
         Set<String> catalogSlugs = catalogEntries.stream()
-                .map(org.i19n.eventorch.modules.event.planning.application.extraction.catalog.EventCatalogEntry::slug)
+                .map(EventCatalogEntry::slug)
                 .collect(java.util.stream.Collectors.toSet());
 
-        // ── All DB service requirements for this workstream
-        // ─────────────────────────────
-        List<ServiceRequirement> wsDbServices = generationStore.findServicesForCatalog(planId).stream()
-                .filter(s -> canonicalWorkstreamCode.equals(s.getWorkstreamId()) && s.getServiceCode() != null)
+        List<ServiceRequirement> capabilityServices = planServices.stream()
+                .filter(service -> service.getCapabilityType() == capabilityPlan.capability())
+                .filter(service -> service.getServiceCode() != null)
                 .toList();
 
-        // Match each DB service to a catalog slug.
-        // Plan-generated services store serviceCode with "service-" prefix;
-        // catalog-added use raw slug.
-        // Track: which catalog slugs are active, and which DB rows were matched to the
-        // catalog.
         Map<String, Boolean> catalogSlugActiveState = new HashMap<>();
-        Set<java.util.UUID> matchedDbIds = new HashSet<>();
-        for (ServiceRequirement s : wsDbServices) {
-            String code = s.getServiceCode();
+        Set<UUID> matchedDbIds = new HashSet<>();
+        for (ServiceRequirement service : capabilityServices) {
+            String code = service.getServiceCode();
             String raw = code.startsWith("service-") ? code.substring("service-".length()) : code;
             String matchedSlug = catalogSlugs.contains(code) ? code
                     : catalogSlugs.contains(raw) ? raw
                             : null;
             if (matchedSlug != null) {
-                // If multiple DB rows match the same catalog slug, active wins over inactive.
-                catalogSlugActiveState.merge(matchedSlug, s.isActive(), Boolean::logicalOr);
-                matchedDbIds.add(s.getId());
+                // If several rows match one slug, an active row wins over an inactive one.
+                catalogSlugActiveState.merge(matchedSlug, service.isActive(), Boolean::logicalOr);
+                matchedDbIds.add(service.getId());
             }
         }
 
-        // ── Build unified response
-        // ───────────────────────────────────────────────────────
-        var responseServices = new java.util.ArrayList<org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse>();
-
-        // 1. Catalog entries — active state comes from DB row if one exists, else
-        // inactive.
-        for (var e : catalogEntries) {
-            boolean active = catalogSlugActiveState.getOrDefault(e.slug(), false);
-            responseServices
-                    .add(new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse(
-                            e.slug(), e.displayName(), e.category().name(),
-                            e.defaultPriority().name(), e.defaultOwnerRole(), e.riskIfMissing(),
-                            active, false));
+        List<CapabilityCatalogServiceResponse> responseServices = new java.util.ArrayList<>();
+        for (EventCatalogEntry entry : catalogEntries) {
+            responseServices.add(new CapabilityCatalogServiceResponse(
+                    entry.slug(), entry.displayName(), entry.category().name(),
+                    entry.defaultPriority().name(), entry.defaultOwnerRole(), entry.riskIfMissing(),
+                    catalogSlugActiveState.getOrDefault(entry.slug(), false), false));
         }
-
-        // 2. Non-catalog DB services (plan-generated or user-created).
-        // Show with their actual active flag so the toggle persists across modal opens.
-        for (ServiceRequirement s : wsDbServices) {
-            if (!matchedDbIds.contains(s.getId())) {
-                responseServices.add(
-                        new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogServiceResponse(
-                                s.getServiceCode(), s.getServiceName(),
-                                s.getCategory() != null ? s.getCategory() : "OTHER",
-                                s.getPriority() != null ? s.getPriority().name() : "MEDIUM",
-                                s.getSuggestedOwnerRole(), s.getRiskIfMissing(),
-                                s.isActive(), true));
+        for (ServiceRequirement service : capabilityServices) {
+            if (!matchedDbIds.contains(service.getId())) {
+                responseServices.add(new CapabilityCatalogServiceResponse(
+                        service.getServiceCode(), service.getServiceName(),
+                        service.getCategory() != null ? service.getCategory() : "OTHER",
+                        service.getPriority() != null ? service.getPriority().name() : "MEDIUM",
+                        service.getSuggestedOwnerRole(), service.getRiskIfMissing(),
+                        service.isActive(), true));
             }
         }
 
-        return new org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkstreamCatalogResponse(responseServices);
+        return new CapabilityCatalogResponse(
+                capabilityPlan.capability(),
+                capabilityPlan.capability().name(),
+                null,
+                responseServices);
     }
 
     /**
-     * Adds a single catalog service to a workstream. Uses all catalog defaults so
-     * the service is
-     * immediately meaningful rather than a blank skeleton. Status starts as
-     * NEEDS_REVIEW so the
-     * planner knows it needs scoping.
+     * Adds a single catalog service under a capability, using catalog defaults so
+     * it is immediately meaningful rather than a blank skeleton.
+     *
+     * <p>Status starts at NEEDS_REVIEW so the planner knows it still needs
+     * scoping — the catalog says what the service <em>is</em>, not what this
+     * event needs from it.
      */
     @Transactional
-    public ServiceRequirement addCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
+    public ServiceRequirement addCatalogService(
+            UUID planId, EventCapability capability, String serviceSlug) {
         CorporateEventPlan plan = requireEditablePlan(planId);
-        Workstream workstream = requireActiveWorkstream(planId, workstreamSlug);
-        String canonicalWorkstreamCode = workstream.getWorkstreamCode();
+        if (capability == null) {
+            throw new IllegalArgumentException("An external service must report under a capability.");
+        }
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
 
-        String catalogSlug = catalogWorkstreamSlug(canonicalWorkstreamCode);
-
         // If a row already exists (e.g. previously deactivated), just flip it back on.
-        Optional<ServiceRequirement> existing = findBySlugBothForms(planId, canonicalWorkstreamCode, serviceSlug);
+        Optional<ServiceRequirement> existing = findBySlugBothForms(planId, serviceSlug);
         if (existing.isPresent()) {
             ServiceRequirement sr = existing.get();
             sr.setActive(true);
@@ -688,18 +635,17 @@ public class CorporatePlanGenerationService {
             return generationStore.saveService(sr);
         }
 
-        WorkstreamDefinition catalogWorkstream = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
-                .workstreams(subtypeName).stream()
-                .filter(candidateWorkstream -> catalogSlug.equals(candidateWorkstream.slug()))
+        CapabilityPlan capabilityPlan = catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
+                .capabilities(subtypeName).stream()
+                .filter(candidate -> candidate.capability() == capability)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Catalog workstream not found: " + catalogSlug));
-        ServiceDefinition service = catalogWorkstream.services().stream()
+                        "Capability not found in catalog: " + capability));
+        ServiceDefinition service = capabilityPlan.services().stream()
                 .filter(candidate -> serviceSlug.equals(candidate.slug()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Catalog service not found: " + serviceSlug + " in " +
-                                "workstream " + catalogSlug));
+                        "Catalog service not found: " + serviceSlug + " under " + capability));
 
         ServiceRequirement sr = new ServiceRequirement();
         sr.setId(UUID.randomUUID());
@@ -711,7 +657,7 @@ public class CorporatePlanGenerationService {
         sr.setPriority(service.defaultPriority());
         sr.setRequiredPhase(service.requiredPhase());
         sr.setTiming(service.defaultTiming());
-        sr.setWorkstreamId(canonicalWorkstreamCode);
+        sr.setCapabilityType(capability);
         sr.setSuggestedOwnerRole(service.defaultOwnerRole());
         sr.setRiskIfMissing(service.riskIfMissing());
         sr.setActive(true);
@@ -720,38 +666,39 @@ public class CorporatePlanGenerationService {
         return generationStore.saveService(sr);
     }
 
+    /**
+     * Takes a service out of scope. Deactivates rather than deletes, so the
+     * service stays visible as inactive and any proposals or approvals hanging
+     * off it survive the decision.
+     */
     @Transactional
-    public void removeCatalogService(UUID planId, String workstreamSlug, String serviceSlug) {
+    public void removeCatalogService(UUID planId, EventCapability capability, String serviceSlug) {
         requireEditablePlan(planId);
-        Workstream workstream = requireActiveWorkstream(planId, workstreamSlug);
-        // Set active=false so the service stays visible in the modal as inactive (never
-        // delete).
-        findBySlugBothForms(planId, workstream.getWorkstreamCode(), serviceSlug).ifPresent(sr -> {
-            sr.setActive(false);
-            sr.setUpdatedAt(Instant.now());
-            generationStore.saveService(sr);
-        });
-    }
-
-    private Optional<ServiceRequirement> findBySlugBothForms(
-            UUID planId, String workstreamSlug, String serviceSlug) {
-        Optional<ServiceRequirement> sr = generationStore
-                .findServiceByPlanWorkstreamAndCode(planId, workstreamSlug, serviceSlug);
-        if (sr.isEmpty()) {
-            sr = generationStore
-                    .findServiceByPlanWorkstreamAndCode(planId, workstreamSlug, "service-" + serviceSlug);
-        }
-        return sr;
+        findBySlugBothForms(planId, serviceSlug)
+                .filter(sr -> capability == null || sr.getCapabilityType() == capability)
+                .ifPresent(sr -> {
+                    sr.setActive(false);
+                    sr.setUpdatedAt(Instant.now());
+                    generationStore.saveService(sr);
+                });
     }
 
     /**
-     * Normalizes old generated IDs such as "workstream-venue-and-space" back to
-     * the catalog slug used by the corporate catalog.
+     * Finds a service by catalog slug in either stored form.
+     *
+     * Generation writes {@code service-venue} while a planner adding the same
+     * service from the catalog writes the raw {@code venue}. Both name one
+     * service, so both forms must be tried or a duplicate appears beside the
+     * planner's copy.
      */
-    private String catalogWorkstreamSlug(String workstreamSlug) {
-        return workstreamSlug.startsWith("workstream-")
-                ? workstreamSlug.substring("workstream-".length())
-                : workstreamSlug;
+    private Optional<ServiceRequirement> findBySlugBothForms(UUID planId, String serviceSlug) {
+        Optional<ServiceRequirement> sr = generationStore
+                .findServiceByPlanAndCode(planId, serviceSlug);
+        if (sr.isEmpty()) {
+            sr = generationStore
+                    .findServiceByPlanAndCode(planId, GENERATED_SERVICE_CODE_PREFIX + serviceSlug);
+        }
+        return sr;
     }
 
     /**
@@ -761,8 +708,7 @@ public class CorporatePlanGenerationService {
      * "service-venue", while a planner adding it from the catalog modal writes the
      * raw "venue". Both name one service, so regeneration must treat them as the
      * same row or it would create a duplicate alongside the planner's copy. This is
-     * the service-side twin of {@link #catalogWorkstreamSlug}, and it matches the
-     * both-forms lookup {@link #findBySlugBothForms} already relies on.
+     * It matches the both-forms lookup {@link #findBySlugBothForms} relies on.
      */
     private String catalogServiceSlug(String serviceCode) {
         if (serviceCode == null) {
@@ -781,208 +727,6 @@ public class CorporatePlanGenerationService {
             throw new IllegalStateException("Approved plans cannot be edited.");
         }
         return plan;
-    }
-
-    /**
-     * Resolves a service's parent through the Master Plan instead of accepting
-     * an arbitrary workstream code from an HTTP request.
-     */
-    private Workstream requireActiveWorkstream(UUID planId, String workstreamCode) {
-        if (workstreamCode == null || workstreamCode.isBlank()) {
-            throw new IllegalArgumentException(
-                    "An external service must belong to a Master Plan workstream.");
-        }
-        return generationStore.findActiveWorkstreams(planId).stream()
-                .filter(workstream -> workstream.getWorkstreamCode() != null)
-                .filter(workstream -> workstream.getWorkstreamCode().equals(workstreamCode))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Active Master Plan workstream not found: " + workstreamCode));
-    }
-
-    public List<Workstream> getWorkstreams(UUID planId) {
-        return generationStore.findActiveWorkstreams(planId);
-    }
-
-    /**
-     * Creates a planner-owned accountable delivery lane outside the catalog.
-     * Services and internal responsibilities can later be attached through
-     * their own workflows without changing what the workstream itself means.
-     */
-    @Transactional
-    public Workstream createWorkstream(
-            UUID planId,
-            String name,
-            String description,
-            String ownerRole,
-            Priority priority,
-            UUID leadTeamMemberId) {
-        CorporateEventPlan plan = generationStore.findPlanById(planId)
-                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
-        if (plan.getStatus() == EventPlanStatus.PLANNING_APPROVED) {
-            throw new IllegalStateException("Approved plans cannot be edited.");
-        }
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Workstream name is required.");
-        }
-
-        Workstream workstream = new Workstream();
-        workstream.setId(UUID.randomUUID());
-        workstream.setPlanId(planId);
-        workstream.setName(name.strip());
-        workstream.setWorkstreamCode(uniqueWorkstreamCode(planId, name));
-        workstream.setDescription(description == null || description.isBlank() ? null : description.strip());
-        workstream.setOwnerRole(ownerRole == null || ownerRole.isBlank() ? null : ownerRole.strip());
-        workstream.setPriority(priority != null ? priority : Priority.MEDIUM);
-        workstream.setLeadTeamMemberId(leadTeamMemberId);
-        workstream.setArchived(false);
-        workstream.setCreatedAt(Instant.now());
-        workstream.setUpdatedAt(Instant.now());
-        Workstream saved = generationStore.saveWorkstream(workstream);
-        if (leadTeamMemberId != null) {
-            notifyWorkstreamLeadAssigned(saved, leadTeamMemberId);
-        }
-        return saved;
-    }
-
-    /**
-     * Generates a unique human-readable workstream code for planner-created
-     * lanes. The DB uniqueness constraint includes archived rows, so all
-     * workstreams for the plan are checked.
-     */
-    private String uniqueWorkstreamCode(UUID planId, String name) {
-        String base = normalizeKey(name);
-        if (base == null || base.isBlank()) {
-            base = "workstream";
-        }
-        Set<String> existing = new HashSet<>();
-        for (Workstream workstream : generationStore.findWorkstreamsByPlanId(planId)) {
-            if (workstream.getWorkstreamCode() != null) {
-                existing.add(workstream.getWorkstreamCode());
-            }
-        }
-        String candidate = base;
-        int suffix = 2;
-        while (existing.contains(candidate)) {
-            candidate = base + "-" + suffix;
-            suffix++;
-        }
-        return candidate;
-    }
-
-    @Transactional
-    public void archiveWorkstream(UUID planId, UUID workstreamId, UUID moveToWorkstreamId) {
-        Workstream workstream = generationStore.findWorkstreamById(workstreamId)
-                .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
-                        "found: " + workstreamId));
-        if (!planId.equals(workstream.getPlanId())) {
-            throw new IllegalArgumentException("Workstream does not belong to plan: " + planId);
-        }
-
-        String targetCode = null;
-        Workstream targetWorkstream = null;
-        if (moveToWorkstreamId != null) {
-            Workstream target = generationStore.findWorkstreamById(moveToWorkstreamId)
-                    .orElseThrow(() -> new IllegalArgumentException("Target " +
-                            "workstream not found: " + moveToWorkstreamId));
-            if (!planId.equals(target.getPlanId())) {
-                throw new IllegalArgumentException("Target workstream does not belong to plan: " + planId);
-            }
-            targetCode = target.getWorkstreamCode();
-            targetWorkstream = target;
-        }
-
-        List<ServiceRequirement> services = generationStore.findActiveServices(planId).stream()
-                .filter(s -> workstream.getWorkstreamCode().equals(s.getWorkstreamId()))
-                .toList();
-
-        for (ServiceRequirement service : services) {
-            service.setWorkstreamId(targetCode);
-        }
-        generationStore.saveServices(services);
-
-        CorporateEventPlan plan = generationStore.findPlanById(planId)
-                .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + planId));
-        List<WorkItem> responsibilities = workItemPort.findByOrganizationIdAndEventIdAndContextType(
-                tenantContext.getOrganizationId(),
-                plan.getEventId(),
-                "WORKSTREAM_RESPONSIBILITY")
-                .stream()
-                .filter(item -> workstreamId.equals(item.getParentContextId()))
-                .toList();
-        for (var responsibility : responsibilities) {
-            if (targetWorkstream != null) {
-                responsibility.setParentContextId(targetWorkstream.getId());
-                workItemPort.saveWorkItem(responsibility);
-            } else {
-                workItemPort.deleteWorkItem(responsibility);
-            }
-        }
-
-        workstream.setArchived(true);
-        generationStore.saveWorkstream(workstream);
-    }
-
-    @Transactional
-    public Workstream updateWorkstream(UUID planId, UUID workstreamId, String name, String description,
-            String ownerRole, UUID leadTeamMemberId) {
-        Workstream workstream = generationStore.findWorkstreamById(workstreamId)
-                .orElseThrow(() -> new IllegalArgumentException("Workstream not " +
-                        "found: " + workstreamId));
-        if (!planId.equals(workstream.getPlanId())) {
-            throw new IllegalArgumentException("Workstream does not belong to plan: " + planId);
-        }
-        if (name != null && !name.isBlank())
-            workstream.setName(name.strip());
-        if (description != null)
-            workstream.setDescription(description.isBlank() ? null : description.strip());
-        if (ownerRole != null)
-            workstream.setOwnerRole(ownerRole.isBlank() ? null : ownerRole.strip());
-        UUID previousLead = workstream.getLeadTeamMemberId();
-        workstream.setLeadTeamMemberId(leadTeamMemberId);
-        Workstream saved = generationStore.saveWorkstream(workstream);
-        if (leadTeamMemberId != null && !leadTeamMemberId.equals(previousLead)) {
-            notifyWorkstreamLeadAssigned(saved, leadTeamMemberId);
-        }
-        return saved;
-    }
-
-    /**
-     * Workstream-lead assignment is an accountability change: it reaches the
-     * activity feed and the new lead's notifications, like service assignment.
-     */
-    private void notifyWorkstreamLeadAssigned(Workstream workstream, UUID teamMemberId) {
-        CorporateEventPlan plan = generationStore.findPlanById(workstream.getPlanId()).orElse(null);
-        if (plan == null || plan.getEventId() == null)
-            return;
-        Event event = generationStore.findEventById(plan.getEventId()).orElse(null);
-        if (event == null)
-            return;
-        EventTeamMember member = teamMemberPort
-                .findTeamMemberByIdAndEventId(teamMemberId, event.getId())
-                .orElse(null);
-        if (member == null)
-            return;
-
-        UUID actorId = tenantContext.getUserId();
-        collaborationService.trackActivity(
-                event.getOrganizationId(),
-                event.getId(),
-                "WORKSTREAM_LEAD_ASSIGNED",
-                "WORKSTREAM",
-                workstream.getId(),
-                actorId,
-                member.getName() + " assigned to lead " + workstream.getName(),
-                null);
-        collaborationService.notifyUser(
-                event,
-                member.getUserId(),
-                actorId,
-                "WORKSTREAM_ASSIGNED",
-                "Workstream assigned to you",
-                workstream.getName(),
-                "WORKSTREAM",
-                workstream.getId());
     }
 
     public List<ServiceRequirement> getServiceRequirements(UUID planId) {
@@ -1030,12 +774,11 @@ public class CorporatePlanGenerationService {
                 case "serviceName" -> setIfString(sr::setServiceName, entry.getValue());
                 case "category" -> setIfString(sr::setCategory, entry.getValue());
                 case "description" -> setNullableString(sr::setDescription, entry.getValue());
-                case "workstreamId" -> {
-                    Workstream workstream = requireActiveWorkstream(
-                            sr.getPlanId(),
-                            entry.getValue() == null ? null : entry.getValue().toString());
-                    sr.setWorkstreamId(workstream.getWorkstreamCode());
-                }
+                // Refiling a service under a different capability moves both the
+                // work and the heading its money reports under, which is why it
+                // goes through the enum rather than accepting a free-text code.
+                case "capabilityType" -> setIfEnum(
+                        sr::setCapabilityType, entry.getValue(), EventCapability.class);
                 case "riskIfMissing" -> setNullableString(sr::setRiskIfMissing, entry.getValue());
                 case "suggestedOwnerRole" -> setNullableString(sr::setSuggestedOwnerRole, entry.getValue());
                 case "status" -> setIfEnum(sr::setStatus, entry.getValue(), ServiceRequirementStatus.class);
@@ -1063,20 +806,22 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Adds a planner-created service requirement to a workstream. Only the
-     * planner's minimal
-     * decisions (name, workstream, priority) are supplied; the rest default —
-     * status NEEDS_REVIEW so
-     * the planner reviews it, PLANNING phase, PRE_EVENT timing, and a generic
-     * category. The planner
+     * Adds a planner-created service requirement under a capability.
+     *
+     * <p>Only the planner's minimal decisions (name, capability, priority) are
+     * supplied; the rest default — status NEEDS_REVIEW so the planner reviews it,
+     * PLANNING phase, PRE_EVENT timing, and a generic category. The planner
      * refines the remaining detail through the edit form afterwards.
+     *
+     * <p>The capability may be null: a planner can add a service before deciding
+     * where it reports, and that unplaced state is surfaced by the readiness
+     * check rather than guessed at here.
      */
     @Transactional
     public ServiceRequirement createServiceRequirement(
-            UUID planId, String serviceName, String workstreamId, Priority priority,
+            UUID planId, String serviceName, EventCapability capabilityType, Priority priority,
             String category, ServiceTiming timing, String description, String suggestedOwnerRole) {
         requireEditablePlan(planId);
-        Workstream workstream = requireActiveWorkstream(planId, workstreamId);
 
         ServiceRequirement sr = new ServiceRequirement();
         sr.setId(UUID.randomUUID());
@@ -1088,7 +833,7 @@ public class CorporatePlanGenerationService {
         sr.setPriority(priority != null ? priority : Priority.MEDIUM);
         sr.setRequiredPhase(PhaseScope.PLANNING);
         sr.setTiming(timing != null ? timing : ServiceTiming.PRE_EVENT);
-        sr.setWorkstreamId(workstream.getWorkstreamCode());
+        sr.setCapabilityType(capabilityType);
         sr.setDescription(description);
         sr.setSuggestedOwnerRole(suggestedOwnerRole);
         sr.setActive(true);
@@ -1106,7 +851,6 @@ public class CorporatePlanGenerationService {
         if (!planId.equals(original.getPlanId())) {
             throw new IllegalArgumentException("Service does not belong to plan: " + planId);
         }
-        Workstream workstream = requireActiveWorkstream(planId, original.getWorkstreamId());
         ServiceRequirement copy = new ServiceRequirement();
         copy.setId(UUID.randomUUID());
         copy.setPlanId(planId);
@@ -1117,7 +861,7 @@ public class CorporatePlanGenerationService {
         copy.setPriority(original.getPriority());
         copy.setRequiredPhase(original.getRequiredPhase());
         copy.setTiming(original.getTiming());
-        copy.setWorkstreamId(workstream.getWorkstreamCode());
+        copy.setCapabilityType(original.getCapabilityType());
         copy.setDescription(original.getDescription());
         copy.setOwnerJson(original.getOwnerJson());
         copy.setProviderJson(original.getProviderJson());
@@ -1308,78 +1052,47 @@ public class CorporatePlanGenerationService {
                 }));
     }
 
-    private Map<String, Workstream> persistWorkstreams(UUID planId,
-            List<PlanningPlanGeneration.WorkstreamDef> defs) {
-        Map<String, UUID> costCategoryIds = new HashMap<>();
-        Map<String, Workstream> existingByCode = new LinkedHashMap<>();
-        for (Workstream existing : generationStore.findWorkstreamsByPlanId(planId)) {
-            if (existing.getWorkstreamCode() != null) {
-                existingByCode.putIfAbsent(
-                        catalogWorkstreamSlug(existing.getWorkstreamCode()),
-                        existing);
-            }
-        }
-        Map<String, Workstream> persistedByCode = new LinkedHashMap<>();
-        for (PlanningPlanGeneration.WorkstreamDef def : defs) {
-            Workstream w = existingByCode.getOrDefault(
-                    catalogWorkstreamSlug(def.id()),
-                    new Workstream());
-            if (w.getId() == null) {
-                w.setId(UUID.randomUUID());
-                w.setCreatedAt(Instant.now());
-            }
-            w.setPlanId(planId);
-            w.setWorkstreamCode(def.id());
-            w.setName(def.name());
-            w.setDescription(def.description());
-            w.setOwnerRole(def.ownerRole());
-            w.setPriority(parsePriority(def.priority()));
-            w.setArchived(false);
-            // Only fill the control account when the lane has none. A planner who has
-            // deliberately moved a lane to a different heading outranks the catalog
-            // default, exactly as their other edits do on regeneration.
-            if (w.getCostCategoryId() == null) {
-                w.setCostCategoryId(resolveCostCategoryId(def.costCategoryCode(), costCategoryIds));
-            }
-            w.setUpdatedAt(Instant.now());
-            Workstream saved = generationStore.saveWorkstream(w);
-            persistedByCode.put(def.id(), saved);
-        }
-        return Map.copyOf(persistedByCode);
+    /** The catalog's capability plans for this event's subtype. */
+    private List<CapabilityPlan> catalogCapabilitiesFor(CorporateEventPlan plan) {
+        String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
+        return catalogRegistry.forEventType(EventType.CORPORATE_EVENT).capabilities(subtypeName);
     }
 
     /**
-     * Materializes generated internal accountabilities as unassigned WorkItems.
+     * Materializes each capability's internal tasks as unassigned WorkItems.
      *
-     * These records deliberately have no provider or service lifecycle. Their
-     * parent is the durable workstream row, and they only appear in My Work
-     * after a planner assigns them to a person.
+     * <p>Tasks are read from the catalog rather than from the generated payload,
+     * and they are <strong>unconditional</strong>: internal work is not purchased,
+     * so unlike a service it does not depend on a budget line existing. That is
+     * what lets Team &amp; Delivery hold real work while buying nothing.
+     *
+     * <p>A task's parent is its capability — an enum heading, so the link is
+     * stored as {@code parentContextKey} rather than a row id. It has no
+     * {@code serviceId} and never will: a task sits <em>beside</em> the services
+     * under its capability, never inside one. Prepping a spokesperson is
+     * independent of procuring one.
+     *
+     * <p>Context ids are derived deterministically from plan + capability + task
+     * slug, which is what makes regeneration idempotent — a planner's assignment,
+     * status, and due date survive because the same task resolves to the same row.
      */
-    private void persistResponsibilities(
-            CorporateEventPlan plan,
-            List<PlanningPlanGeneration.WorkstreamDef> definitions,
-            Map<String, Workstream> persistedWorkstreams) {
+    private void persistTasks(CorporateEventPlan plan, List<CapabilityPlan> capabilityPlans) {
         UUID organizationId = tenantContext.getOrganizationId();
-        List<WorkItem> existingResponsibilities = workItemPort.findByOrganizationIdAndEventIdAndContextType(
+        List<WorkItem> existingTasks = workItemPort.findByOrganizationIdAndEventIdAndContextType(
                 organizationId,
                 plan.getEventId(),
-                "WORKSTREAM_RESPONSIBILITY");
+                "TASK");
         Map<UUID, WorkItem> existingByContextId = new LinkedHashMap<>();
-        for (WorkItem existing : existingResponsibilities) {
+        for (WorkItem existing : existingTasks) {
             existingByContextId.put(existing.getContextId(), existing);
         }
         Set<UUID> generatedContextIds = new HashSet<>();
 
-        for (PlanningPlanGeneration.WorkstreamDef workstream : definitions) {
-            Workstream persistedWorkstream = persistedWorkstreams.get(workstream.id());
-            if (persistedWorkstream == null) {
-                continue;
-            }
-            for (PlanningPlanGeneration.ResponsibilityDef responsibility : workstream.responsibilities()) {
+        for (CapabilityPlan capabilityPlan : capabilityPlans) {
+            EventCapability capability = capabilityPlan.capability();
+            for (TaskDefinition task : capabilityPlan.tasks()) {
                 UUID contextId = UUID.nameUUIDFromBytes(
-                        (plan.getId() + ":"
-                                + catalogWorkstreamSlug(workstream.id()) + ":"
-                                + responsibility.id())
+                        (plan.getId() + ":" + capability.name() + ":" + task.slug())
                                 .getBytes(StandardCharsets.UTF_8));
                 generatedContextIds.add(contextId);
                 WorkItem existing = existingByContextId.get(contextId);
@@ -1387,26 +1100,28 @@ public class CorporatePlanGenerationService {
                         new EventCollaborationService.WorkItemProjection(
                                 organizationId,
                                 plan.getEventId(),
-                                "WORKSTREAM_RESPONSIBILITY",
+                                "TASK",
                                 contextId,
-                                "WORKSTREAM",
-                                persistedWorkstream.getId(),
-                                "RESPONSIBILITY",
+                                "CAPABILITY",
+                                capability.name(),
+                                "TASK",
                                 "COORDINATION",
-                                responsibility.title(),
-                                responsibility.description(),
+                                task.title(),
+                                task.description(),
                                 existing != null ? existing.getStatus() : "OPEN",
-                                nonBlank(responsibility.priority(), "MEDIUM"),
+                                task.priority() != null ? task.priority().name() : "MEDIUM",
                                 existing != null ? existing.getAssignedTo() : null,
                                 existing != null ? existing.getReportedBy() : tenantContext.getUserId(),
                                 existing != null ? existing.getDueDate() : null,
                                 existing != null ? existing.getCompletedAt() : null,
-                                nonBlank(responsibility.sourceType(), "INFERRED"),
-                                nonBlank(responsibility.suggestedOwnerRole(), workstream.ownerRole())));
+                                nonBlank(task.sourceType(), "INFERRED"),
+                                task.suggestedOwnerRole()));
             }
         }
 
-        for (WorkItem existing : existingResponsibilities) {
+        // Tasks the catalog no longer defines are removed, but a planner-added one
+        // is never swept away by a regeneration it had nothing to do with.
+        for (WorkItem existing : existingTasks) {
             if (!"PLANNER_ADDED".equals(existing.getSourceType())
                     && !generatedContextIds.contains(existing.getContextId())) {
                 workItemPort.deleteWorkItem(existing);
@@ -1443,7 +1158,7 @@ public class CorporatePlanGenerationService {
      * is what actually preserves every foreign key pointing at that service
      * (proposals, financial records, deliverables, approvals, tasks).
      *
-     * This mirrors {@link #persistWorkstreams}, which has always merged. Services
+     * This mirrors {@link #persistTasks}, which has always merged. Services
      * previously did a hard delete-and-recreate with fresh random ids, so any new
      * Concept baseline silently destroyed all of the above.
      *
@@ -1497,7 +1212,7 @@ public class CorporatePlanGenerationService {
         sr.setPriority(parsePriority(def.priority()));
         sr.setRequiredPhase(parsePhaseScope(def.requiredPhase()));
         sr.setTiming(parseServiceTiming(def.timing()));
-        sr.setWorkstreamId(def.workstreamId());
+        sr.setCapabilityType(def.capabilityType());
         sr.setDescription(def.description());
         sr.setOwnerJson(serialize(def.owner()));
         sr.setProviderJson(serialize(def.provider()));
@@ -1751,18 +1466,13 @@ public class CorporatePlanGenerationService {
         List<BudgetScopeSignal> budgetSignals = approvedBudgetScopeSignals(plan);
         List<BudgetLine> budgetLines = approvedBudgetLines(plan);
         boolean catalogNativeBudget = budgetNamesCatalogServices(budgetLines, subtypeName);
-        List<WorkstreamDefinition> catalogWorkstreams = budgetScopedCatalog(plan);
-        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(catalogWorkstreams);
+        List<CapabilityPlan> scopedCapabilities = budgetScopedCatalog(plan);
+        List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(scopedCapabilities);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
-
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams = catalogWorkstreams.stream()
-                .map(workstream -> buildGeneratedWorkstream(workstream, normalization, plan))
-                .toList();
 
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
                 .map(e -> buildServiceFromConceptEvidence(
-                        e, normalization, plan, budgetSignals, budgetLines,
-                        controlAccountsFor(plan, subtypeName), catalogNativeBudget))
+                        e, normalization, plan, budgetSignals, budgetLines, catalogNativeBudget))
                 .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
@@ -1780,7 +1490,7 @@ public class CorporatePlanGenerationService {
                         : "Corporate Event Planning Phase Plan",
                 objectives,
                 "Corporate audience — details to be confirmed",
-                List.of(), workstreams, services, services,
+                List.of(), services, services,
                 budgetStructureFromSignals(budgetSignals), null, List.of(),
                 List.of(), risks, null, null,
                 List.of("Detailed attendee profile", "Budget breakdown"),
@@ -1796,21 +1506,20 @@ public class CorporatePlanGenerationService {
      * same narrowed catalog. Merging against the unfiltered catalog would
      * quietly reinstate services the budget gate had already excluded.
      *
-     * <p>Deliberately reads {@code workstreams(...)} — the whole catalog — and
-     * never {@code resolvedWorkstreams(...)}. Under ADR-019 the event's service
-     * set is decided once, at estimate time, from the Understanding. Applying a
-     * second keyword-driven filter here would mean two selection mechanisms
-     * disagreeing about the same event, which is the defect this ADR exists to
-     * remove. Selection lives in the estimate; this step only groups.
+     * <p>Deliberately reads the whole catalog and never a condition-gated
+     * variant. Under ADR-019 the event's service set is decided once, at estimate
+     * time, from the Understanding. Applying a second keyword-driven filter here
+     * would mean two selection mechanisms disagreeing about the same event, which
+     * is the defect that ADR exists to remove. Selection lives in the estimate;
+     * this step only groups.
      */
-    private List<WorkstreamDefinition> budgetScopedCatalog(CorporateEventPlan plan) {
+    private List<CapabilityPlan> budgetScopedCatalog(CorporateEventPlan plan) {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
         List<BudgetLine> budgetLines = approvedBudgetLines(plan);
-        return budgetScopedWorkstreams(
-                catalog.workstreams(subtypeName),
+        return budgetScopedCapabilities(
+                catalog.capabilities(subtypeName),
                 budgetLines,
-                controlAccountsFor(plan, subtypeName),
                 budgetNamesCatalogServices(budgetLines, subtypeName));
     }
 
@@ -1836,7 +1545,7 @@ public class CorporatePlanGenerationService {
             return false;
         }
         Set<String> catalogSlugs = EventPlanningCatalog.toEntries(
-                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).workstreams(subtypeName)).stream()
+                catalogRegistry.forEventType(EventType.CORPORATE_EVENT).capabilities(subtypeName)).stream()
                 .map(EventCatalogEntry::slug)
                 .collect(Collectors.toSet());
         return budgetLines.stream()
@@ -1845,49 +1554,37 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Groups the catalog into the lanes and services this event's budget
-     * actually funds.
+     * Narrows each capability to the services this event's budget actually funds.
      *
      * <p>This is grouping, not selection. Which services the event needs was
      * decided at estimate time from the Understanding (ADR-019); by the time
      * generation runs, that decision is already recorded as budget lines naming
-     * catalog services. A lane appears when at least one of its services was
-     * funded, because a lane is a grouping and an empty grouping is noise.
+     * catalog services.
      *
-     * <p>The exception is a lane the catalog gives no external services at all —
-     * Commercial & Supplier Management, Stakeholder Governance, Crew & Staffing,
-     * and Closeout & Reconciliation. These are pure internal accountability, not
-     * groupings of purchased capability, and every event genuinely needs
-     * procurement, governance, crew, and closeout. They persist unconditionally,
-     * so the floor sits on internal work — where it is correct — rather than on
-     * services, where it produced generic plans.
+     * <p>A capability is kept when it has a funded service <em>or</em> any tasks.
+     * The task half is unconditional and is the reason the old "internal-only
+     * lane" special case is gone: internal work is not purchased, so there was
+     * never anything for the budget to say about it. Team &amp; Delivery survives
+     * on its tasks alone, which is exactly the intended shape rather than an
+     * exception carved out for it.
      */
-    private List<WorkstreamDefinition> budgetScopedWorkstreams(
-            List<WorkstreamDefinition> catalogWorkstreams,
+    private List<CapabilityPlan> budgetScopedCapabilities(
+            List<CapabilityPlan> capabilityPlans,
             List<BudgetLine> budgetLines,
-            ControlAccounts controlAccounts,
             boolean catalogNativeBudget) {
-        List<WorkstreamDefinition> reconciled = new ArrayList<>();
-        for (WorkstreamDefinition lane : catalogWorkstreams != null ? catalogWorkstreams
-                : List.<WorkstreamDefinition>of()) {
-            // Internal-only lane: the catalog defines responsibilities but no
-            // external services, so there is nothing for the budget to fund.
-            if (lane.services().isEmpty()) {
-                if (!lane.responsibilities().isEmpty()) {
-                    reconciled.add(lane);
-                }
-                continue;
-            }
-
+        List<CapabilityPlan> reconciled = new ArrayList<>();
+        for (CapabilityPlan capabilityPlan : capabilityPlans != null ? capabilityPlans
+                : List.<CapabilityPlan>of()) {
             Map<String, ServiceDefinition> fundedBySlug = new LinkedHashMap<>();
-            for (ServiceDefinition candidate : lane.services()) {
-                EventCatalogEntry entry = catalogEntryFor(lane, candidate);
-                if (!budgetLinesForService(entry, budgetLines, controlAccounts, catalogNativeBudget).isEmpty()) {
+            for (ServiceDefinition candidate : capabilityPlan.services()) {
+                EventCatalogEntry entry = catalogEntryFor(capabilityPlan, candidate);
+                if (!budgetLinesForService(entry, budgetLines, catalogNativeBudget).isEmpty()) {
                     fundedBySlug.put(candidate.slug(), candidate);
                 }
             }
-            if (!fundedBySlug.isEmpty()) {
-                reconciled.add(lane.withServices(List.copyOf(fundedBySlug.values())));
+            CapabilityPlan narrowed = capabilityPlan.withServices(List.copyOf(fundedBySlug.values()));
+            if (!narrowed.isEmpty()) {
+                reconciled.add(narrowed);
             }
         }
         return List.copyOf(reconciled);
@@ -1897,11 +1594,11 @@ public class CorporatePlanGenerationService {
      * Converts a catalog service back into the flat entry shape used by generation.
      */
     private EventCatalogEntry catalogEntryFor(
-            WorkstreamDefinition workstream,
+            CapabilityPlan capabilityPlan,
             ServiceDefinition service) {
         return new EventCatalogEntry(
                 service.slug(),
-                workstream.slug(),
+                capabilityPlan.capability(),
                 service.displayName(),
                 service.category(),
                 service.defaultPriority(),
@@ -1913,75 +1610,6 @@ public class CorporatePlanGenerationService {
                 service.dependsOnSlugs(),
                 service.durationDays(),
                 service.finishByOffsetDays());
-    }
-
-    /**
-     * Builds a workstream and its internal responsibilities from catalog
-     * identity, then attaches concise approved UOB evidence to the lane.
-     */
-    private PlanningPlanGeneration.WorkstreamDef buildGeneratedWorkstream(
-            WorkstreamDefinition workstream,
-            CorporateEventNormalization normalization,
-            CorporateEventPlan plan) {
-        List<String> evidence = conceptEvidenceForWorkstream(workstream, normalization, plan);
-        String description = workstream.description();
-        if (!evidence.isEmpty()) {
-            description = description + " Concept scope: "
-                    + String.join(" ", evidence.stream().limit(3).toList());
-        }
-        return new PlanningPlanGeneration.WorkstreamDef(
-                workstream.slug(),
-                workstream.displayName(),
-                description,
-                workstream.defaultOwnerRole(),
-                workstream.defaultPriority().name(),
-                workstream.costCategoryCode(),
-                List.of(),
-                workstream.responsibilities().stream()
-                        .map(responsibility -> new PlanningPlanGeneration.ResponsibilityDef(
-                                responsibility.slug(),
-                                responsibility.title(),
-                                responsibility.description(),
-                                responsibility.suggestedOwnerRole(),
-                                responsibility.priority().name(),
-                                responsibility.sourceType()))
-                        .toList(),
-                List.of());
-    }
-
-    /**
-     * Reuses service evidence for operational lanes and reads governance or
-     * commercial sections directly for internal-only workstreams.
-     */
-    private List<String> conceptEvidenceForWorkstream(
-            WorkstreamDefinition workstream,
-            CorporateEventNormalization normalization,
-            CorporateEventPlan plan) {
-        if (!workstream.services().isEmpty()) {
-            return conceptEvidenceForService(
-                    catalogEntryFor(workstream, workstream.services().get(0)),
-                    normalization,
-                    plan);
-        }
-
-        List<String> evidence = new ArrayList<>();
-        if (normalization == null) {
-            return evidence;
-        }
-        if ("stakeholder-governance".equals(workstream.slug())) {
-            addStakeholderEvidence(evidence, normalization);
-        } else if ("commercial-supplier-management".equals(workstream.slug())
-                && normalization.budget() != null) {
-            addIfPresent(evidence, "Budget", formatBudget(normalization.budget()));
-            addIfPresent(evidence, "Budget categories", joinValues(normalization.budget().categories()));
-            addIfPresent(evidence, "Budget notes", normalization.budget().notes());
-        }
-        if (normalization.scope() != null) {
-            addIfPresent(evidence, "Concept inclusions", joinValues(normalization.scope().inclusions()));
-            addIfPresent(evidence, "Deliverables", joinValues(normalization.scope().deliverables()));
-        }
-        addObjectiveEvidence(evidence, normalization);
-        return evidence.stream().distinct().limit(8).toList();
     }
 
     /**
@@ -1998,17 +1626,16 @@ public class CorporatePlanGenerationService {
             CorporateEventPlan plan,
             List<BudgetScopeSignal> budgetSignals,
             List<BudgetLine> budgetLines,
-            ControlAccounts controlAccounts,
             boolean catalogNativeBudget) {
         List<String> knownScope = new ArrayList<>(conceptEvidenceForService(entry, normalization, plan));
-        List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals, controlAccounts);
+        List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals);
         matchingBudgetSignals.stream()
                 .map(BudgetScopeSignal::evidenceText)
                 .forEach(knownScope::add);
         // The real funding rows, so the persisted service points at budget the
         // planner can actually open on the Budget page.
         List<String> fundingBudgetLineIds = budgetLinesForService(
-                entry, budgetLines, controlAccounts, catalogNativeBudget).stream()
+                entry, budgetLines, catalogNativeBudget).stream()
                 .map(line -> line.getId().toString())
                 .toList();
         List<String> openQuestions = questionsForService(entry, normalization);
@@ -2081,7 +1708,7 @@ public class CorporatePlanGenerationService {
                         "COORDINATION",
                         "IDENTIFIED",
                         List.of("Review UOB evidence", "Assign owner", "Confirm provider")),
-                entry.workstreamSlug(),
+                entry.capability(),
                 entry.dependsOnSlugs(),
                 entry.riskIfMissing(),
                 entry.defaultOwnerRole());
@@ -2222,7 +1849,7 @@ public class CorporatePlanGenerationService {
     /**
      * Refuses to generate Coordination until the shared budget exists.
      *
-     * Workstreams and services are now derived from the imported budget, so
+     * Services are now derived from the imported budget, so
      * running generation beforehand would quietly produce a Master Plan
      * containing only internal responsibility lanes. Failing loudly points the
      * planner at the step they actually missed — importing the approved
@@ -2231,7 +1858,7 @@ public class CorporatePlanGenerationService {
     private void requireImportedBudget(CorporateEventPlan plan) {
         if (approvedBudgetLines(plan).isEmpty()) {
             throw new IllegalStateException(
-                    "Import the approved estimate as budget lines before generating the workstream and services plan.");
+                    "Import the approved estimate as budget lines before generating the services and tasks plan.");
         }
     }
 
@@ -2319,14 +1946,12 @@ public class CorporatePlanGenerationService {
      */
     private List<BudgetScopeSignal> budgetSignalsForService(
             EventCatalogEntry entry,
-            List<BudgetScopeSignal> budgetSignals,
-            ControlAccounts controlAccounts) {
+            List<BudgetScopeSignal> budgetSignals) {
         if (budgetSignals == null || budgetSignals.isEmpty()) {
             return List.of();
         }
-        String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
         return budgetSignals.stream()
-                .filter(signal -> headingMatchesLane(signal.capability(), laneHeading)
+                .filter(signal -> (entry.capability() != null && entry.capability() == signal.capability())
                         || textSignalsMatchService(signal, entry))
                 .limit(3)
                 .toList();
@@ -2355,7 +1980,7 @@ public class CorporatePlanGenerationService {
             return false;
         }
         Set<String> serviceTokens = tokens(entry.displayName() + " " + entry.category().name()
-                + " " + entry.workstreamSlug());
+                + " " + (entry.capability() != null ? entry.capability().name() : ""));
         textTokens.retainAll(serviceTokens);
         return !textTokens.isEmpty();
     }
@@ -2383,7 +2008,6 @@ public class CorporatePlanGenerationService {
     private List<BudgetLine> budgetLinesForService(
             EventCatalogEntry entry,
             List<BudgetLine> budgetLines,
-            ControlAccounts controlAccounts,
             boolean catalogNativeBudget) {
         if (budgetLines == null || budgetLines.isEmpty()) {
             return List.of();
@@ -2400,92 +2024,26 @@ public class CorporatePlanGenerationService {
             return byCatalogIdentity;
         }
 
-        UUID laneId = controlAccounts.idFor(entry.workstreamSlug());
-        String laneHeading = controlAccounts.headingFor(entry.workstreamSlug());
-
-        // Tier 1: money already baselined against this service's control account.
-        // This is the precise answer and it cannot leak across lanes, so when it
-        // exists nothing else is consulted.
-        List<BudgetLine> placed = budgetLines.stream()
-                .filter(line -> laneId != null && laneId.equals(line.getWorkstreamId()))
+        // Tier 1: money filed under this service's capability. Both sides carry the
+        // same enum now, so this is exact equality on one vocabulary rather than
+        // the lane-id-then-heading pair of lookups it replaces.
+        List<BudgetLine> sameCapability = budgetLines.stream()
+                .filter(line -> entry.capability() != null
+                        && entry.capability() == line.getCapabilityType())
                 .limit(3)
                 .toList();
-        if (!placed.isEmpty()) {
-            return placed;
+        if (!sameCapability.isEmpty()) {
+            return sameCapability;
         }
 
-        // Tier 2: money not yet placed on any lane. Most lines are in this state
-        // until the planner decomposes an imported estimate, so without this the
-        // gate would starve and generate almost nothing.
+        // Tier 2: money the planner has not filed under any capability yet. Most
+        // lines are in this state until an imported estimate is decomposed, so
+        // without this the gate would starve and generate almost nothing.
         return budgetLines.stream()
-                .filter(line -> line.getWorkstreamId() == null)
-                .filter(line -> headingMatchesLane(line.getCapabilityType(), laneHeading)
-                        || textMatchesService(line.getLabel(), entry))
+                .filter(line -> line.getCapabilityType() == null)
+                .filter(line -> textMatchesService(line.getLabel(), entry))
                 .limit(3)
                 .toList();
-    }
-
-    /**
-     * Whether an unplaced line reports under the same heading as a service's lane.
-     *
-     * This replaces the old capability-to-service-category switch, which was
-     * many-to-many and therefore ambiguous: EVENT_TECHNOLOGY was claimed by two
-     * capabilities, MEDIA_PHOTO_VIDEO by two, SECURITY_AND_ACCESS_CONTROL by two.
-     * A line could fund a service whose own lane reported under a different
-     * heading, which is how the Budget page and the Master Plan came to disagree.
-     *
-     * Comparing the line's heading with the lane's heading is exact equality on a
-     * single vocabulary. It is also slightly narrower than the old switch, never
-     * broader — it removes the cross-claimed matches rather than adding any.
-     */
-    private boolean headingMatchesLane(EventCapability lineCapability, String laneHeading) {
-        if (lineCapability == null || laneHeading == null) {
-            return false;
-        }
-        return laneHeading.equals(CostCategoryDefaults.forLegacyCapability(lineCapability));
-    }
-
-    /**
-     * Where each catalog lane sits, resolved once per generation.
-     *
-     * Holds the chart-of-accounts heading every lane reports under, and the
-     * persisted workstream id where one already exists. The funding gate needs
-     * both: the id to recognise money baselined against a specific control
-     * account, the heading to place money that has not been decomposed yet.
-     */
-    private record ControlAccounts(Map<String, String> headingBySlug, Map<String, UUID> idBySlug) {
-
-        String headingFor(String workstreamSlug) {
-            return workstreamSlug == null ? null : headingBySlug.get(workstreamSlug);
-        }
-
-        UUID idFor(String workstreamSlug) {
-            return workstreamSlug == null ? null : idBySlug.get(workstreamSlug);
-        }
-    }
-
-    /**
-     * Builds the lane placement facts for one plan.
-     *
-     * Lane slugs are matched through {@link #catalogWorkstreamSlug} because the
-     * same lane is stored under two code forms, and a mismatch here would silently
-     * make every placed budget line invisible to the gate.
-     */
-    private ControlAccounts controlAccountsFor(CorporateEventPlan plan, String subtypeName) {
-        Map<String, String> headingBySlug = new LinkedHashMap<>();
-        for (WorkstreamDefinition lane : catalogRegistry.forEventType(EventType.CORPORATE_EVENT)
-                .workstreams(subtypeName)) {
-            headingBySlug.put(lane.slug(), lane.costCategoryCode());
-        }
-        Map<String, UUID> idBySlug = new LinkedHashMap<>();
-        if (plan.getId() != null) {
-            for (Workstream persisted : generationStore.findWorkstreamsByPlanId(plan.getId())) {
-                if (persisted.getWorkstreamCode() != null) {
-                    idBySlug.putIfAbsent(catalogWorkstreamSlug(persisted.getWorkstreamCode()), persisted.getId());
-                }
-            }
-        }
-        return new ControlAccounts(Map.copyOf(headingBySlug), Map.copyOf(idBySlug));
     }
 
     /**
@@ -2495,7 +2053,6 @@ public class CorporatePlanGenerationService {
      */
     private PlanningPlanGeneration reconcileCatalogAndConceptProposal(PlanningPlanGeneration plan) {
         List<PlanningPlanGeneration.ServiceDef> services = uniqueServices(plan.effectiveServices());
-        List<PlanningPlanGeneration.WorkstreamDef> workstreams = uniqueWorkstreams(plan.workstreams(), services);
         List<PlanningPlanGeneration.DependencyDef> dependencies = uniqueDependencies(plan.dependencies());
         List<PlanningPlanGeneration.RiskDef> risks = uniqueRisks(plan.risks());
         return new PlanningPlanGeneration(
@@ -2503,7 +2060,6 @@ public class CorporatePlanGenerationService {
                 plan.objectives(),
                 plan.audienceProfile(),
                 plan.planningAssumptions(),
-                workstreams,
                 services,
                 services,
                 plan.budgetStructure(),
@@ -2538,58 +2094,6 @@ public class CorporatePlanGenerationService {
         return List.copyOf(byIdentity.values());
     }
 
-    /**
-     * Rebuilds workstream service references against the reconciled service
-     * list, preventing stale duplicate ids from surviving into the UI.
-     */
-    private List<PlanningPlanGeneration.WorkstreamDef> uniqueWorkstreams(
-            List<PlanningPlanGeneration.WorkstreamDef> workstreams,
-            List<PlanningPlanGeneration.ServiceDef> services) {
-        Map<String, PlanningPlanGeneration.WorkstreamDef> byIdentity = new LinkedHashMap<>();
-        for (PlanningPlanGeneration.WorkstreamDef workstream : workstreams != null ? workstreams
-                : List.<PlanningPlanGeneration.WorkstreamDef>of()) {
-            if (workstream == null) {
-                continue;
-            }
-            byIdentity.putIfAbsent(nonBlank(workstream.id(), normalizeKey(workstream.name())),
-                    new PlanningPlanGeneration.WorkstreamDef(
-                            workstream.id(),
-                            workstream.name(),
-                            workstream.description(),
-                            workstream.ownerRole(),
-                            workstream.priority(),
-                            workstream.costCategoryCode(),
-                            List.of(),
-                            workstream.responsibilities(),
-                            workstream.tasks()));
-        }
-        Map<String, List<String>> serviceIdsByWorkstream = new LinkedHashMap<>();
-        for (PlanningPlanGeneration.ServiceDef service : services) {
-            if (service.workstreamId() == null || service.workstreamId().isBlank()) {
-                continue;
-            }
-            serviceIdsByWorkstream.computeIfAbsent(service.workstreamId(), ignored -> new ArrayList<>())
-                    .add(service.id());
-        }
-        List<PlanningPlanGeneration.WorkstreamDef> reconciled = new ArrayList<>();
-        for (PlanningPlanGeneration.WorkstreamDef workstream : byIdentity.values()) {
-            if (serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()).isEmpty()
-                    && workstream.responsibilities().isEmpty()) {
-                continue;
-            }
-            reconciled.add(new PlanningPlanGeneration.WorkstreamDef(
-                    workstream.id(),
-                    workstream.name(),
-                    workstream.description(),
-                    workstream.ownerRole(),
-                    workstream.priority(),
-                    workstream.costCategoryCode(),
-                    serviceIdsByWorkstream.getOrDefault(workstream.id(), List.of()),
-                    workstream.responsibilities(),
-                    workstream.tasks()));
-        }
-        return List.copyOf(reconciled);
-    }
 
     /**
      * Deduplicates dependency rows by the same semantic key the database cares
@@ -2905,7 +2409,7 @@ public class CorporatePlanGenerationService {
         return (budget.currency() != null ? budget.currency() + " " : "") + budget.total();
     }
 
-    // Deleted: defaultWorkstreams, defaultServices, defaultDependencies,
+    // Deleted: defaultServices, defaultDependencies,
     // defaultRisks.
     // Replaced by catalog-driven deterministicPlanGeneration.
 
@@ -3004,7 +2508,7 @@ public class CorporatePlanGenerationService {
 
         return new PlanningPlanGeneration(
                 eventSummary, List.copyOf(objectives), audienceProfile,
-                plan.planningAssumptions(), plan.workstreams(), plan.services(),
+                plan.planningAssumptions(), plan.services(),
                 plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
                 plan.stakeholders(), plan.dependencies(), plan.risks(),
                 plan.communications(), plan.sustainability(),
@@ -3051,7 +2555,7 @@ public class CorporatePlanGenerationService {
         log.info("Enriched plan with {} objectives from normalization", merged.size());
         return new PlanningPlanGeneration(
                 plan.eventSummary(), List.copyOf(merged), plan.audienceProfile(),
-                plan.planningAssumptions(), plan.workstreams(), plan.services(),
+                plan.planningAssumptions(), plan.services(),
                 plan.requiredServices(), plan.budgetStructure(), plan.programmeStructure(),
                 plan.stakeholders(), plan.dependencies(), plan.risks(),
                 plan.communications(), plan.sustainability(),

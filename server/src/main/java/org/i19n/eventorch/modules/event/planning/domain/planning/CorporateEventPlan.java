@@ -110,6 +110,21 @@ public class CorporateEventPlan extends BaseEntity {
     @Column(name = "coordination_proposal_json", columnDefinition = "TEXT")
     private String coordinationProposalJson;
 
+    /**
+     * Fingerprint of the approved budget lines the committed lanes were built
+     * from.
+     *
+     * Generation reads the budget to decide which services exist, so the plan
+     * goes out of date when the money moves — not only when the Concept is
+     * re-locked. Comparing this against the current budget is what lets the
+     * Master Plan admit it is stale. A whole-set fingerprint rather than a
+     * timestamp because a deleted line leaves no row behind to carry one.
+     *
+     * Null on plans generated before this was recorded.
+     */
+    @Column(name = "coordination_budget_fingerprint", length = 64)
+    private String coordinationBudgetFingerprint;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 }

@@ -8,7 +8,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -27,7 +26,6 @@ import java.util.UUID;
 public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerationStore {
 
     private final CorporateEventPlanRepository planRepository;
-    private final WorkstreamRepository workstreamRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
@@ -59,28 +57,12 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
     }
 
     /** Delegates active workstream listing to the Spring Data repository. */
-    @Override
-    public List<Workstream> findActiveWorkstreams(UUID planId) {
-        return workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId);
-    }
 
     /** Delegates full workstream listing to the Spring Data repository. */
-    @Override
-    public List<Workstream> findWorkstreamsByPlanId(UUID planId) {
-        return workstreamRepository.findByPlanIdOrderByPriorityAscNameAsc(planId);
-    }
 
     /** Delegates workstream lookup to the Spring Data repository. */
-    @Override
-    public Optional<Workstream> findWorkstreamById(UUID workstreamId) {
-        return workstreamRepository.findById(workstreamId);
-    }
 
     /** Delegates workstream persistence to the Spring Data repository. */
-    @Override
-    public Workstream saveWorkstream(Workstream workstream) {
-        return workstreamRepository.save(workstream);
-    }
 
     /** Delegates full service listing to the Spring Data repository. */
     @Override
@@ -102,9 +84,9 @@ public class CorporatePlanGenerationStoreAdapter implements CorporatePlanGenerat
 
     /** Delegates catalog-code service lookup to the Spring Data repository. */
     @Override
-    public Optional<ServiceRequirement> findServiceByPlanWorkstreamAndCode(UUID planId, String workstreamId,
+    public Optional<ServiceRequirement> findServiceByPlanAndCode(UUID planId,
             String serviceCode) {
-        return serviceRequirementRepository.findByPlanIdAndWorkstreamIdAndServiceCode(planId, workstreamId,
+        return serviceRequirementRepository.findByPlanIdAndServiceCode(planId,
                 serviceCode);
     }
 

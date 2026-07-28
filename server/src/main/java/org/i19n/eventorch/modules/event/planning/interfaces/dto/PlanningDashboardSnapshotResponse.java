@@ -23,7 +23,7 @@ public record PlanningDashboardSnapshotResponse(
     Readiness readiness,
     CoordinationHandover coordinationHandover,
     DefinitionOfDone definitionOfDone,
-    List<WorkstreamNode> workstreams,
+    List<CapabilityNode> capabilities,
     PlanningServiceGraph serviceGraph,
     PlanningDependencyGraph dependencyGraph,
     PlanningRiskGraph riskGraph,
@@ -141,27 +141,40 @@ public record PlanningDashboardSnapshotResponse(
         String initials
     ) {}
 
-    public record WorkstreamNode(
-        UUID id,
-        String code,
+    /**
+     * One capability section of the Master Plan: the heading, and the two
+     * independent kinds of work filed under it.
+     *
+     * <p>{@code serviceIds} and {@code tasks} are separate lists, never nested,
+     * because a service and a task are siblings — one is bought from a provider
+     * and carries a budget line, the other is done by the event team and carries
+     * no money. The UI renders them side by side for the same reason.
+     *
+     * <p>A capability with tasks and no services is a normal state, not an empty
+     * section: Team &amp; Delivery is exactly that. This node has no id, code, or
+     * lead, because a capability is a fixed enum heading rather than a row a
+     * planner creates and owns — that was the workstream, and it is gone.
+     */
+    public record CapabilityNode(
+        EventCapability capability,
         String name,
         String description,
-        String ownerRole,
-        EventCapability capabilityType,
-        Priority priority,
         List<String> serviceIds,
         Integer progressPercent,
         List<String> linkedRiskIds,
         Priority maxRiskImpact,
-        TeamMemberRef lead,
-        List<ResponsibilityItem> responsibilities
+        List<CapabilityTaskItem> tasks
     ) {}
 
     /**
-     * Represents internal event-team accountability before or after assignment.
-     * It intentionally contains no provider, contract, or service status.
+     * Internal work the event team owns, before or after assignment.
+     *
+     * <p>It intentionally contains no provider, contract, or service status.
+     * Deliberately distinct from {@link TaskItem} below, which is a vendor-side
+     * checklist item hanging off a single service — these two are different
+     * things that both reasonably answer to the word "task".
      */
-    public record ResponsibilityItem(
+    public record CapabilityTaskItem(
         UUID id,
         String title,
         String description,
@@ -187,7 +200,7 @@ public record PlanningDashboardSnapshotResponse(
         Priority priority,
         PhaseScope requiredPhase,
         ServiceTiming timing,
-        String workstreamId,
+        EventCapability capabilityType,
         String description,
         List<String> dependencies,
         PlanningPlanGeneration.ServiceSourceDef source,

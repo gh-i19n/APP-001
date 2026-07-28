@@ -1,5 +1,8 @@
 import type { Schedule } from "../../planning/scheduling-engine";
-import type { TeamMemberRef } from "../../../types/corporate-planning";
+import type {
+  EventCapability,
+  TeamMemberRef,
+} from "../../../types/corporate-planning";
 
 export type EventorchSectionId =
   | "overview"
@@ -67,24 +70,32 @@ export interface EventorchStakeholder {
   readonly tag: string;
 }
 
-export interface EventorchWorkstream {
-  readonly recordId: string;
+/**
+ * One capability section of the Master Plan.
+ *
+ * `serviceIds` and `tasks` are siblings, never nested: a service is bought from
+ * a provider and carries a budget line, a task is the event team's own work and
+ * carries no money. A capability holding tasks and no services is a normal
+ * state — Team & Delivery is exactly that — not an empty section.
+ *
+ * There is no `recordId` or `lead`, because a capability is a fixed heading
+ * rather than a row a planner creates and owns. That was the workstream.
+ */
+export interface EventorchCapability {
+  readonly capability: EventCapability;
   readonly id: string;
   readonly name: string;
   readonly description: string | null;
-  readonly ownerRole: string | null;
-  readonly priority: string;
   readonly tone: EventorchStreamTone;
   readonly serviceIds: readonly string[];
   readonly services: number;
-  readonly responsibilities: readonly EventorchResponsibility[];
+  readonly tasks: readonly EventorchTask[];
   readonly progress: number;
   readonly status: EventorchTone;
-  readonly lead: TeamMemberRef | null;
 }
 
 /** Internal work owned by the event team, not an external service requirement. */
-export interface EventorchResponsibility {
+export interface EventorchTask {
   readonly id: string;
   readonly title: string;
   readonly description: string | null;
@@ -102,7 +113,7 @@ export interface EventorchService {
   readonly name: string;
   readonly scope: string;
   readonly category: string;
-  readonly workstreamId: string;
+  readonly capability: EventCapability | null;
   readonly owner: string;
   readonly ownerInitials: string;
   readonly readiness: number;
@@ -228,7 +239,7 @@ export interface EventorchData {
   };
   readonly objectives: readonly EventorchObjective[];
   readonly stakeholders: readonly EventorchStakeholder[];
-  readonly workstreams: readonly EventorchWorkstream[];
+  readonly capabilities: readonly EventorchCapability[];
   readonly services: readonly EventorchService[];
   readonly risks: readonly EventorchRisk[];
   readonly budget: EventorchBudget | null;

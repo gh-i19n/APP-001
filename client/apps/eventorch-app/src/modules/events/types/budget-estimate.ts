@@ -32,7 +32,6 @@ export interface UncataloguedItem {
   readonly justifyingSection: string | null;
   readonly resolution: UncataloguedResolution;
   readonly mappedSlug: string | null;
-  readonly oneOffWorkstream: string | null;
   readonly oneOffCapability: EventCapability | null;
 }
 
@@ -44,7 +43,6 @@ export interface UncataloguedItem {
  */
 export interface ResolveUncataloguedPayload {
   readonly resolution: "ONE_OFF";
-  readonly oneOffWorkstream?: string | null;
   readonly oneOffCapability?: EventCapability | null;
 }
 

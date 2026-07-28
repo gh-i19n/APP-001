@@ -26,14 +26,17 @@ import { useEffect, useState } from 'react';
 import type {
   ConvertOpenItemToServiceInput,
   PlanningServiceNode,
-  PlanningWorkstreamNode,
+  EventCapability,
+} from '../../types/corporate-planning';
+import {
+  CAPABILITY_LABELS,
+  EVENT_CAPABILITIES,
 } from '../../types/corporate-planning';
 import type { ResolvableOpenItem } from './resolution-engine-types';
 
 interface ConvertOpenItemToServiceModalProps {
   readonly item: ResolvableOpenItem | null;
   readonly open: boolean;
-  readonly workstreams: readonly PlanningWorkstreamNode[];
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
   readonly error?: string | null;
@@ -65,7 +68,6 @@ function suggestedServiceName(item: ResolvableOpenItem | null): string {
 export function ConvertOpenItemToServiceModal({
   item,
   open,
-  workstreams,
   services,
   saving,
   error,
@@ -77,7 +79,9 @@ export function ConvertOpenItemToServiceModal({
   );
   const [targetServiceId, setTargetServiceId] = useState('');
   const [serviceName, setServiceName] = useState('');
-  const [workstreamId, setWorkstreamId] = useState('');
+  const [capabilityType, setCapabilityType] = useState<EventCapability | null>(
+    null,
+  );
   const [priority, setPriority] = useState('MEDIUM');
   const [description, setDescription] = useState('');
   const [requirementText, setRequirementText] = useState('');
@@ -87,11 +91,11 @@ export function ConvertOpenItemToServiceModal({
     setMode(services.length > 0 ? 'EXISTING_SERVICE' : 'NEW_SERVICE');
     setTargetServiceId(services[0]?.id ?? '');
     setServiceName(suggestedServiceName(item));
-    setWorkstreamId(workstreams[0]?.code ?? workstreams[0]?.id ?? '');
+    setCapabilityType(EVENT_CAPABILITIES[0]);
     setPriority('MEDIUM');
     setDescription(item?.reason ?? '');
     setRequirementText(answerText(item));
-  }, [item, open, services, workstreams]);
+  }, [item, open, services]);
 
   const canSubmit =
     requirementText.trim().length > 0 &&
@@ -110,7 +114,8 @@ export function ConvertOpenItemToServiceModal({
       mode,
       targetServiceId: mode === 'EXISTING_SERVICE' ? targetServiceId : null,
       serviceName: mode === 'NEW_SERVICE' ? serviceName.trim() : null,
-      workstreamId: mode === 'NEW_SERVICE' ? workstreamId || null : null,
+      capabilityType:
+        mode === 'NEW_SERVICE' ? (capabilityType ?? null) : null,
       priority: mode === 'NEW_SERVICE' ? priority : null,
       category: mode === 'NEW_SERVICE' ? 'OTHER' : null,
       timing: mode === 'NEW_SERVICE' ? 'PRE_EVENT' : null,
@@ -194,25 +199,24 @@ export function ConvertOpenItemToServiceModal({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex min-w-0 flex-col gap-2">
-                  <Label htmlFor="conversion-workstream">Workstream</Label>
+                  <Label htmlFor="conversion-capability">Capability</Label>
                   <Select
-                    value={workstreamId}
-                    onValueChange={setWorkstreamId}
+                    value={capabilityType ?? ''}
+                    onValueChange={(value) =>
+                      setCapabilityType(value as EventCapability)
+                    }
                     disabled={saving}
                   >
                     <SelectTrigger
-                      id="conversion-workstream"
+                      id="conversion-capability"
                       className="w-full shadow-none! border-rule-2 bg-eo-card"
                     >
-                      <SelectValue placeholder="Select workstream"/>
+                      <SelectValue placeholder="Select capability"/>
                     </SelectTrigger>
                     <SelectContent>
-                      {workstreams.map((workstream) => (
-                        <SelectItem
-                          key={workstream.id}
-                          value={workstream.code ?? workstream.id}
-                        >
-                          {workstream.name}
+                      {EVENT_CAPABILITIES.map((capability) => (
+                        <SelectItem key={capability} value={capability}>
+                          {CAPABILITY_LABELS[capability]}
                         </SelectItem>
                       ))}
                     </SelectContent>

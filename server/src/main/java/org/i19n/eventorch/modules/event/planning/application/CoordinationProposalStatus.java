@@ -45,6 +45,13 @@ public record CoordinationProposalStatus(
         NONE,
         READY,
         COMMITTED,
-        STALE
+        STALE,
+        /**
+         * Lanes exist and match the Concept, but the budget they were generated
+         * from has since changed. Distinct from {@link #STALE}, which means the
+         * Concept baseline itself moved: the planner needs to be told which
+         * input drifted, because the remedy and the wording differ.
+         */
+        BUDGET_CHANGED
     }
 }

@@ -79,7 +79,7 @@ public record BudgetResponse(
             ControlAccountCalculator.LineDecomposition decomposition) {
         return new BudgetLineDto(
             line.getId(), line.getLabel(), line.getCategory(),
-            line.getCapabilityType(), line.getWorkstreamId(),
+            line.getCapabilityType(),
             line.getAllocatedAmount(), line.getSortOrder(), line.getNotes(),
             fundedServices.stream()
                 .map(service -> new LinkedServiceDto(
@@ -97,7 +97,6 @@ public record BudgetResponse(
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         int sortOrder,
         String notes,
