@@ -1,3 +1,130 @@
+## 2026-07-28 — Dependency graph layout restored after owner review
+
+Replaced the new package graph's lifecycle-window offsets and variable-height
+node stacking with the old dependency graph's stable topological layout:
+dependency depth flows down the canvas, siblings align across fixed columns,
+and compact fixed-size cards reuse the established visual hierarchy. Nodes are
+no longer draggable, selection toggles on repeat click, and the critical-chain
+legend is back. The existing right inspector content is preserved; its service
+expansion now renders inside the inspector instead of enlarging graph nodes.
+
+Verification: `pnpm --filter eventorch lint`, `pnpm --filter eventorch
+typecheck`, all 82 tests from `pnpm --filter eventorch test`, and `git diff
+--check` passed. `pnpm --filter eventorch build` was blocked by failed external
+Google Font downloads for Fraunces and JetBrains Mono. Chrome DevTools visual
+verification could not run because no Chrome DevTools connector is available
+in this session.
+
+Follow-up after owner clarification: restored graph-level dependency signals,
+not only the layout. Active blockers are solid red and mark their waiting node
+with a red badge; automatic suggestions are blue dashed connections with a
+blue node badge. Package selection now preserves connected nodes/edges and
+fades unrelated graph content, and top/bottom handles match the vertical flow.
+The current right inspector remains intact. Re-ran lint, typecheck, all 82
+frontend tests, and `git diff --check`; all passed.
+
+Second correction after comparing the actual historical graph implementation:
+removed curved default edges in favor of orthogonal `smoothstep` routing;
+restored the top controls for critical path/capability/timeline, rows/columns,
+and risks/blockers; added muted row/column lane surfaces; and restored attached
+risk satellite nodes for packages whose real health is `AT_RISK`. Package cards
+now use restrained text and borders instead of vivid filled status badges.
+Services remain ordinary package detail and do not generate risk/blocker state.
+Lint, typecheck, all 82 frontend tests, and `git diff --check` pass. Chrome
+DevTools visual verification remains unavailable in this session.
+
+Added a Suggested dependencies visibility toggle. Real dependencies now use an
+explicit solid stroke at 1.5 width (2 on the critical chain); suggestions use a
+1.25-width dashed `info-100` stroke at 0.3–0.45 opacity. Turning suggestions
+off removes those edges, their legend item, and their effect on selection
+highlighting. Lint, typecheck, all 82 tests, and `git diff --check` pass.
+
+Visual-weight follow-up: reduced persisted solid dependency edges from
+1.5/2 to 1/1.25 for regular/critical edges. Suggested dashed edges are
+unchanged.
+
+Restored service visibility on the graph. Added a dedicated, muted service
+subnode for every package engagement and a 0.75-width orthogonal attachment
+line from its package. The graph reserves service-stack space in row and column
+arrangements, preventing subnodes from colliding with later dependency levels.
+Services are neutral detail nodes, not risks or blockers; the current right
+inspector remains available for detailed service content. Lint, typecheck, all
+82 frontend tests, and `git diff --check` pass.
+
+Refined those subnodes into explicit service satellites: compact info-tinted
+cards with the same light border, shadow, typography, and attachment hierarchy
+as the established risk-satellite pattern. Their connector remains deliberately
+thin so it reads as package membership rather than another dependency.
+
+Made graph service satellites collapsible through the existing right-inspector
+Show services button. It is now the single service toggle: expanding a selected
+package reveals its service nodes in both places, while collapsing it removes
+the nodes and attachment edges and recalculates the canvas without their stack.
+Compacted the graph toolbar buttons with a smaller token-backed height, tighter
+padding, and reduced gaps while leaving the inspector actions unchanged.
+Removed the glitch-prone edge-hover tooltip. Clicking a persisted or suggested
+connector now clears package selection and shows the relationship description,
+lag/status, or suggestion reason in the fixed inspector.
+Closed the circular-dependency gap. The canvas now blocks a cycle immediately
+and explains why, while the server validator protects every write path using
+all non-waived edges rather than active blockers alone.
+Reduced the package-node Blocked tag drastically by removing the shared badge's
+wide default padding and using a compact, low-emphasis chip.
+Changed service satellites to a dashed border with a much lighter info
+background, visually separating supporting services from primary packages.
+Raised suggested-edge opacity slightly: high-confidence suggestions now render
+at 0.55, medium-confidence at 0.4, and dimmed suggestions at 0.15.
+Raised suggested-edge opacity again to 0.65/0.5 (0.2 when dimmed), changed the
+initial graph arrangement to Capability, and made Suggestions off by default.
+Clarified that only suggested-edge visibility was weak. Restored the prior
+Columns and fit-view defaults, then moved suggestions to the stronger info
+color at 0.9/0.8 opacity (0.35 when dimmed).
+Accepted suggestions now disappear optimistically from both graph and inspector
+instead of lingering during query refresh, with error rollback if creation
+fails.
+Hardened permanent suppression: the suggestion model now treats even satisfied
+or waived matching dependency history as already handled, with regression
+coverage proving a waived accepted suggestion never resurfaces.
+Reverted both scroll experiments. The graph's original `panOnScroll` behavior
+and the inspector's original unmodified ScrollArea are restored.
+Constrained the workspace to the shell's remaining viewport height using the
+shared spacing token. The canvas and inspector now fill that bounded area, so
+zoom controls remain on screen and long inspector content scrolls internally.
+Compacted the inspector content and controls, including its oversized shared
+badges, while increasing the gap between major sections for a calmer rhythm.
+
+## 2026-07-28 — Timeline inspector overflow and click-layer fix
+
+Fixed the Coordination Timeline & Dependencies inspector after the owner
+reported overflow when checking/expanding services and then that the inspector
+controls were not clickable. The workspace now constrains the graph/timeline
+split with `overflow-hidden`, the right inspector owns its own `ScrollArea`, and
+the inspector remains positioned at desktop sizes so its `z-20` layer applies
+above the React Flow canvas. `Save schedule`, date inputs, selects, textarea,
+and dependency controls should now receive pointer events instead of the graph
+surface intercepting them.
+
+Verification: `pnpm --filter eventorch lint`, `pnpm --filter eventorch
+typecheck`, and `git diff --check` passed. Chrome DevTools verification could
+not run because `list_pages` failed with `Transport closed`.
+
+Follow-up: added automatic dependency suggestions so the planner does not have
+to manually discover every package connection. `buildPackagePlanningModel` now
+proposes likely blocker edges from package/service text, dates, lifecycle
+windows, and event-production sequencing rules; the graph draws these as dashed
+suggested edges and the inspector offers one-click acceptance into a real
+package dependency. Added
+`client/apps/eventorch-app/src/modules/events/_views/coordination/__tests__/package-planning-model.test.ts`
+covering generated suggestions, duplicate suppression, and backward-date
+rejection.
+
+Verification: `pnpm --filter eventorch test --
+src/modules/events/_views/coordination/__tests__/package-planning-model.test.ts`
+passed 82 tests including the new model tests; `pnpm --filter eventorch lint`,
+`pnpm --filter eventorch typecheck`, and `git diff --check` passed. Chrome
+DevTools verification still could not run because `list_pages` fails with
+`Transport closed`.
+
 ## 2026-07-27 — One flat catalog; two event types, derived not chosen
 
 Two changes with the same shape: a classification made before the brief was
@@ -2777,3 +2904,44 @@ engagements, and 5 deliverables.
   and validate net controlled-budget increases against available authority.
 - Chrome verified both forms against the current Access Bank SME event without
   submitting changes. Backend check and the complete frontend suite passed.
+## 2026-07-28 — Package timeline and dependency graph
+
+Implemented the backend/domain slice for robust timeline and dependency graph
+support under ADR-020. `DeliveryPackage` now has a `scheduleWindow`
+(`PRE_EVENT`, `EVENT_DAY`, `POST_EVENT`) in addition to target dates, so the
+same Coordination-owned package can project into event-time views. Added
+`PackageDependency` as the package-to-package graph edge with dependency type,
+lag, blocking flag, criticality, status, and reason.
+
+API/read model changes:
+- `GET /api/v1/events/{eventId}/coordination/workspace` now returns
+  `dependencies` alongside packages.
+- `PATCH /api/v1/events/{eventId}/coordination/packages/{packageId}/schedule`
+  updates dates and schedule window.
+- `POST /api/v1/events/{eventId}/coordination/package-dependencies` creates a
+  package blocker edge.
+- `PATCH /api/v1/events/{eventId}/coordination/package-dependencies/{dependencyId}/status`
+  marks an edge active, satisfied, or waived.
+
+Verification: `./gradlew check` passed from `server/`.
+
+No frontend view changed in this chunk, so browser verification was not
+applicable. Net-new tests were logged in `.ai/state/awaiting-tests.md` and not
+written yet per `CLAUDE.md`.
+## 2026-07-28 — Package planning workspace correction
+
+Replaced the initial list-style timeline/blocker section with the intended
+visual planning workspace. `/events/{eventId}/coordination/timeline` now has a
+real `@xyflow/react` node-edge graph and a separate Gantt mode; it is linked
+from both Coordination navigation and Delivery Packages. Package nodes are the
+planning unit and expand to reveal service engagements, avoiding four ambiguous
+package/service edge combinations. Users can connect handles for the common
+finish-to-start dependency, edit dates and event phase in an inspector, satisfy
+blockers, and open the canvas fullscreen.
+
+Critical-chain projection uses package durations, lag, and active dependencies.
+The backend rejects candidate edges that would introduce a cycle. Verified:
+`./gradlew check`, frontend lint, typecheck, 79 app tests plus 19 shared Gantt
+tests, and production build all pass. The live route responds on port 3003, but
+Chrome DevTools visual verification remains incomplete because its MCP transport
+is closed.

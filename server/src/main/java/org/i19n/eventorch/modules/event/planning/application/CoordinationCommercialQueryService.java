@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.Coordinatio
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -68,6 +69,9 @@ public class CoordinationCommercialQueryService {
             : commercialPort.findPackagesByPlanId(plan.getId()).stream()
                 .map(item -> packageView(item, packageTasks))
                 .toList();
+        List<PackageDependency> dependencies = plan == null
+            ? List.of()
+            : commercialPort.findDependenciesByPlanId(plan.getId());
         return new Workspace(
             event.getId(),
             guardrail,
@@ -75,7 +79,8 @@ public class CoordinationCommercialQueryService {
             budget,
             position,
             ledgerEntries,
-            packages
+            packages,
+            dependencies
         );
     }
 
@@ -121,7 +126,7 @@ public class CoordinationCommercialQueryService {
         CommercialBudget commercialBudget,
         CommercialPositionCalculator.CommercialPosition commercialPosition,
         List<CommercialLedgerEntry> ledgerEntries,
-        List<PackageView> packages
+        List<PackageView> packages,
+        List<PackageDependency> dependencies
     ) {}
 }
-

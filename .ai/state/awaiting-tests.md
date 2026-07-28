@@ -605,3 +605,39 @@ once the owner decides it's not worth covering.
 - `client/apps/eventorch-app/src/modules/events/_views/coordination/delivery-package-blueprint-panel.tsx`: add a component test proving accepted blueprint source references render as Added and disabled, while unaccepted blueprints open the review flow. This matters because the recommendations should not create duplicate packages by accident.
 - `client/apps/eventorch-app/src/modules/events/_views/coordination/create-delivery-package-dialog.tsx`: add a component test proving an `initialDraft` pre-fills name/outcome/scope/controlled fields and submits source provenance. This matters because the guided journey must still persist canonical packages.
 - `client/apps/eventorch-app/src/modules/events/_views/coordination/rfp-builder/service-picker.tsx`: add a component test proving services are grouped by category and display their catalog-service identity. This matters because vendor sourcing needs to explain why service labels differ from broader delivery package names.
+### Package timeline defaults and validation
+- **Where:** `DeliveryPackageCommandService`
+- **Behavior to cover:** creating a package with no `scheduleWindow` defaults
+  to `PRE_EVENT`; `schedule(...)` requires an explicit window and rejects an
+  end date before the start date.
+- **Why it matters:** invalid timing would corrupt the pre-event/event-day/
+  post-event projection before the frontend ever renders the timeline.
+- **Added:** 2026-07-28, during `refactor/coordination-commercial-backbone`.
+
+### Package dependency graph invariants
+- **Where:** `DeliveryPackageCommandService.createDependency`
+- **Behavior to cover:** self-edges and cross-plan edges are rejected; a valid
+  edge persists as active with default `FS`, zero lag, blocking `true`, and
+  medium criticality.
+- **Why it matters:** the package graph must stay package-owned and cannot
+  quietly collapse back into service-owned or invalid dependency edges.
+- **Added:** 2026-07-28, during `refactor/coordination-commercial-backbone`.
+
+### Package dependencies in workspace projection
+- **Where:** `CoordinationCommercialQueryService.getWorkspace`
+- **Behavior to cover:** the workspace payload returns package dependencies
+  alongside packages.
+- **Why it matters:** timeline and dependency-map views should render from one
+  Coordination workspace read model instead of reassembling graph state in the
+  frontend.
+- **Added:** 2026-07-28, during `refactor/coordination-commercial-backbone`.
+
+### Package critical-chain projection
+- **Where:** `package-planning-model.ts`
+- **Behavior to cover:** active acyclic dependencies produce the longest
+  duration-weighted package chain; satisfied/waived edges do not extend it;
+  a graph with no edges highlights no package; unscheduled packages receive
+  stable provisional dates in their event phase.
+- **Why it matters:** graph and timeline must highlight the same sequence, and
+  a false critical-path badge would teach planners to distrust the view.
+- **Added:** 2026-07-28, during `refactor/coordination-commercial-backbone`.

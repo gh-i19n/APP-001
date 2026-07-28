@@ -21,10 +21,12 @@ import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
   DeliveryStrategy,
   PackageBudgetTreatment,
+  PackageScheduleWindow,
 } from "../../types/coordination-commercial";
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
+  PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
 export interface DeliveryPackageDraft {
   readonly name: string;
@@ -35,6 +37,7 @@ export interface DeliveryPackageDraft {
   readonly reportingCategory?: string;
   readonly sourceType?: string;
   readonly sourceReference?: string;
+  readonly scheduleWindow?: PackageScheduleWindow;
   readonly budgetPurposes?: readonly {
     readonly label: string;
     readonly amount: number;
@@ -77,6 +80,8 @@ export function CreateDeliveryPackageDialog({
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [targetEndDate, setTargetEndDate] = useState("");
+  const [scheduleWindow, setScheduleWindow] =
+    useState<PackageScheduleWindow>("PRE_EVENT");
   const [budgetPurposes, setBudgetPurposes] = useState<
     { label: string; amount: number }[]
   >([]);
@@ -106,6 +111,7 @@ export function CreateDeliveryPackageDialog({
     setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
     setOwnerId(undefined);
     setTargetEndDate("");
+    setScheduleWindow(initialDraft?.scheduleWindow ?? "PRE_EVENT");
     setBudgetPurposes(
       initialDraft?.budgetPurposes?.map((item) => ({ ...item })) ?? [],
     );
@@ -130,6 +136,7 @@ export function CreateDeliveryPackageDialog({
         deliveryStrategy: strategy,
         budgetTreatment,
         targetEndDate: targetEndDate || undefined,
+        scheduleWindow,
         accountableTeamMemberId: ownerId,
         budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
         providerServices: providerServices.filter(
@@ -152,6 +159,7 @@ export function CreateDeliveryPackageDialog({
           setBudgetTreatment("TO_BE_ESTIMATED");
           setOwnerId(undefined);
           setTargetEndDate("");
+          setScheduleWindow("PRE_EVENT");
           setBudgetPurposes([]);
           setProviderServices([]);
           setDeliverables([]);
@@ -294,6 +302,28 @@ export function CreateDeliveryPackageDialog({
             onChange={(event) => setTargetEndDate(event.target.value)}
           />
         </div>
+        <div className="space-y-2">
+          <Label>Timeline window</Label>
+          <Select
+            value={scheduleWindow}
+            onValueChange={(value) =>
+              setScheduleWindow(value as PackageScheduleWindow)
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                ([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ),
+              )}
+            </SelectContent>
+          </Select>
+        </div>
         <BuilderSection
           actionLabel="Add budget purpose"
           title="Package budget"
@@ -305,7 +335,7 @@ export function CreateDeliveryPackageDialog({
           }
         >
           {budgetPurposes.map((purpose, index) => (
-            <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]" key={index}>
+            <div className="grid gap-2 sm:grid-cols-3" key={index}>
               <Input
                 aria-label={`Budget purpose ${index + 1}`}
                 placeholder="Purpose"
@@ -357,7 +387,7 @@ export function CreateDeliveryPackageDialog({
           }
         >
           {providerServices.map((service, index) => (
-            <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]" key={index}>
+            <div className="grid gap-2 sm:grid-cols-3" key={index}>
               <Input
                 aria-label={`Provider service ${index + 1}`}
                 placeholder="Service name"
@@ -408,7 +438,7 @@ export function CreateDeliveryPackageDialog({
           }
         >
           {deliverables.map((deliverable, index) => (
-            <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]" key={index}>
+            <div className="grid gap-2 sm:grid-cols-3" key={index}>
               <Input
                 aria-label={`Expected deliverable ${index + 1}`}
                 placeholder="Deliverable"
@@ -457,7 +487,7 @@ export function CreateDeliveryPackageDialog({
           onAdd={() => setTasks((current) => [...current, { title: "" }])}
         >
           {tasks.map((task, index) => (
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto]" key={index}>
+            <div className="grid gap-2 sm:grid-cols-2" key={index}>
               <Input
                 aria-label={`Starting task ${index + 1}`}
                 placeholder="Task"

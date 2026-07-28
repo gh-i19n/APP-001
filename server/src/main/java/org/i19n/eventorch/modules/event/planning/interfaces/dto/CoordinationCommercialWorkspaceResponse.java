@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.Coordinatio
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 
@@ -27,7 +28,8 @@ public record CoordinationCommercialWorkspaceResponse(
     CommercialBudgetDto budget,
     CommercialPositionCalculator.CommercialPosition position,
     List<CommercialLedgerEntryDto> ledgerEntries,
-    List<DeliveryPackageDto> packages
+    List<DeliveryPackageDto> packages,
+    List<PackageDependencyDto> dependencies
 ) {
     /** Maps the application read model into the public API contract. */
     public static CoordinationCommercialWorkspaceResponse from(
@@ -40,7 +42,8 @@ public record CoordinationCommercialWorkspaceResponse(
             CommercialBudgetDto.from(workspace.commercialBudget()),
             workspace.commercialPosition(),
             workspace.ledgerEntries().stream().map(CommercialLedgerEntryDto::from).toList(),
-            workspace.packages().stream().map(DeliveryPackageDto::from).toList()
+            workspace.packages().stream().map(DeliveryPackageDto::from).toList(),
+            workspace.dependencies().stream().map(PackageDependencyDto::from).toList()
         );
     }
 
@@ -131,6 +134,7 @@ public record CoordinationCommercialWorkspaceResponse(
         String sourceReference,
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate,
+        String scheduleWindow,
         List<PackageAssignmentDto> assignments,
         List<PackageAllocationDto> allocations,
         List<ServiceEngagementDto> serviceEngagements,
@@ -156,11 +160,42 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getSourceReference(),
                 item.getTargetStartDate(),
                 item.getTargetEndDate(),
+                item.getScheduleWindow().name(),
                 view.assignments().stream().map(PackageAssignmentDto::from).toList(),
                 view.allocations().stream().map(PackageAllocationDto::from).toList(),
                 view.serviceEngagements().stream().map(ServiceEngagementDto::from).toList(),
                 view.deliverables().stream().map(PackageDeliverableDto::from).toList(),
                 view.tasks().stream().map(PackageTaskDto::from).toList()
+            );
+        }
+    }
+
+    /** Package-to-package graph edge projection for timeline and dependency views. */
+    public record PackageDependencyDto(
+        UUID id,
+        long version,
+        UUID predecessorPackageId,
+        UUID successorPackageId,
+        String dependencyType,
+        int lagDays,
+        boolean blocking,
+        String criticality,
+        String status,
+        String reason
+    ) {
+        /** Maps one package graph edge into its API shape. */
+        static PackageDependencyDto from(PackageDependency item) {
+            return new PackageDependencyDto(
+                item.getId(),
+                item.getVersion(),
+                item.getPredecessorPackageId(),
+                item.getSuccessorPackageId(),
+                item.getDependencyType().name(),
+                item.getLagDays(),
+                item.isBlocking(),
+                item.getCriticality().name(),
+                item.getStatus().name(),
+                item.getReason()
             );
         }
     }
@@ -319,4 +354,3 @@ public record CoordinationCommercialWorkspaceResponse(
         }
     }
 }
-

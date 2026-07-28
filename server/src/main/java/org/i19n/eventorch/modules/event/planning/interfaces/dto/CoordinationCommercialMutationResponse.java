@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialG
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 
@@ -57,7 +58,8 @@ public final class CoordinationCommercialMutationResponse {
         String deliveryStrategy,
         String lifecycleStatus,
         String health,
-        String budgetTreatment
+        String budgetTreatment,
+        String scheduleWindow
     ) {
         /** Maps the package entity into its public response. */
         public static Package from(DeliveryPackage item) {
@@ -69,7 +71,36 @@ public final class CoordinationCommercialMutationResponse {
                 item.getDeliveryStrategy().name(),
                 item.getLifecycleStatus().name(),
                 item.getHealth().name(),
-                item.getBudgetTreatment().name()
+                item.getBudgetTreatment().name(),
+                item.getScheduleWindow().name()
+            );
+        }
+    }
+
+    /** Package dependency command result. */
+    public record Dependency(
+        UUID id,
+        long version,
+        UUID predecessorPackageId,
+        UUID successorPackageId,
+        String dependencyType,
+        int lagDays,
+        boolean blocking,
+        String criticality,
+        String status
+    ) {
+        /** Maps one package dependency into the small mutation response. */
+        public static Dependency from(PackageDependency item) {
+            return new Dependency(
+                item.getId(),
+                item.getVersion(),
+                item.getPredecessorPackageId(),
+                item.getSuccessorPackageId(),
+                item.getDependencyType().name(),
+                item.getLagDays(),
+                item.isBlocking(),
+                item.getCriticality().name(),
+                item.getStatus().name()
             );
         }
     }
@@ -190,4 +221,3 @@ public final class CoordinationCommercialMutationResponse {
         }
     }
 }
-

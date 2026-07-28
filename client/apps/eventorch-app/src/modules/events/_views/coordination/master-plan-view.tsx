@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -75,6 +76,14 @@ export function MasterPlanView() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {eventId ? (
+                <Button asChild variant="outline">
+                  <Link href={`/events/${eventId}/coordination/timeline`}>
+                    <Icon name="Diagram" size={14} />
+                    Timeline & dependencies
+                  </Link>
+                </Button>
+              ) : null}
               <Button
                 disabled={!workspace?.guardrail?.confirmedAt}
                 onClick={() => setTemplatesOpen(true)}

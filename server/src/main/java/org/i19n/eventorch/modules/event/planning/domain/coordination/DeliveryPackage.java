@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageSta
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
@@ -85,6 +86,10 @@ public class DeliveryPackage extends BaseEntity {
     @Column(name = "target_end_date")
     private LocalDate targetEndDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "schedule_window", nullable = false, length = 20)
+    private PackageScheduleWindow scheduleWindow = PackageScheduleWindow.PRE_EVENT;
+
     @Column(name = "accepted_at")
     private Instant acceptedAt;
 
@@ -94,4 +99,3 @@ public class DeliveryPackage extends BaseEntity {
     @Column(nullable = false)
     private boolean active = true;
 }
-

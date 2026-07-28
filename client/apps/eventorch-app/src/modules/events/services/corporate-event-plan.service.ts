@@ -40,9 +40,12 @@ import type {
   CreateDeliveryPackageInput,
   DeliveryPackageTemplateContents,
   DeliveryPackageStatus,
+  PackageDependencyStatus,
+  PackageDependencyType,
   PackageAssignmentRole,
   PackageBudgetTreatment,
   PackageHealth,
+  PackageScheduleWindow,
   ServiceEngagementStatus,
 } from "../types/coordination-commercial";
 import type { ProcurementWorkspace } from "../types/procurement";
@@ -233,6 +236,56 @@ export class CorporateEventPlanService {
       health,
     });
     return unwrap(response?.data, "Unable to change package health.");
+  }
+
+  /** Places a package in the event-time timeline without changing its 5C stage. */
+  async scheduleDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly targetStartDate?: string;
+      readonly targetEndDate?: string;
+      readonly scheduleWindow: PackageScheduleWindow;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/schedule`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to schedule the delivery package.");
+  }
+
+  /** Adds a package-level dependency edge for timeline and blocker views. */
+  async createPackageDependency(
+    eventId: string,
+    input: {
+      readonly predecessorPackageId: string;
+      readonly successorPackageId: string;
+      readonly dependencyType?: PackageDependencyType;
+      readonly lagDays?: number;
+      readonly blocking?: boolean;
+      readonly criticality?: string;
+      readonly reason?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/package-dependencies`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the package dependency.");
+  }
+
+  /** Marks a package dependency active, satisfied, or waived without deleting it. */
+  async setPackageDependencyStatus(
+    eventId: string,
+    dependencyId: string,
+    status: PackageDependencyStatus,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/package-dependencies/${dependencyId}/status`,
+      { status },
+    );
+    return unwrap(response?.data, "Unable to update the package dependency.");
   }
 
   /** Reserves one funding source against a delivery package. */

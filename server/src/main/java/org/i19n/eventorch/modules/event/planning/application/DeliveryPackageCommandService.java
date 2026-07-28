@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.PackageDependencyGraphValidator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
@@ -9,16 +10,21 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialB
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialBudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialGuardrailStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CoordinationPlanStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
@@ -45,6 +51,7 @@ public class DeliveryPackageCommandService {
     private final EventCollaborationPort eventPort;
     private final EventTeamMemberPort teamMemberPort;
     private final EventCollaborationService collaborationService;
+    private final PackageDependencyGraphValidator packageDependencyGraphValidator;
     private final PackageCommercialService packageCommercialService;
     private final PackageDeliveryService packageDeliveryService;
     private final TenantContext tenantContext;
@@ -84,6 +91,9 @@ public class DeliveryPackageCommandService {
         deliveryPackage.setSourceReference(trimToNull(command.sourceReference()));
         deliveryPackage.setTargetStartDate(command.targetStartDate());
         deliveryPackage.setTargetEndDate(command.targetEndDate());
+        deliveryPackage.setScheduleWindow(command.scheduleWindow() == null
+            ? PackageScheduleWindow.PRE_EVENT
+            : command.scheduleWindow());
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
 
         if (command.accountableTeamMemberId() != null) {
@@ -301,6 +311,111 @@ public class DeliveryPackageCommandService {
         return saved;
     }
 
+    /** Updates package target dates and event-time placement together. */
+    @Transactional
+    public DeliveryPackage schedule(
+        String eventIdOrSlug,
+        UUID packageId,
+        SchedulePackageCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        validateSchedule(command.targetStartDate(), command.targetEndDate());
+        if (command.scheduleWindow() == null) {
+            throw new IllegalArgumentException("Package schedule window is required.");
+        }
+        deliveryPackage.setTargetStartDate(command.targetStartDate());
+        deliveryPackage.setTargetEndDate(command.targetEndDate());
+        deliveryPackage.setScheduleWindow(command.scheduleWindow());
+        DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "DELIVERY_PACKAGE_SCHEDULE_CHANGED",
+            ENTITY_TYPE,
+            saved.getId(),
+            tenantContext.getUserId(),
+            saved.getName() + " moved to " + saved.getScheduleWindow(),
+            null
+        );
+        return saved;
+    }
+
+    /** Creates a planner-facing package dependency edge in the Coordination graph. */
+    @Transactional
+    public PackageDependency createDependency(
+        String eventIdOrSlug,
+        CreateDependencyCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage predecessor = requirePackage(event, command.predecessorPackageId());
+        DeliveryPackage successor = requirePackage(event, command.successorPackageId());
+        if (predecessor.getId().equals(successor.getId())) {
+            throw new IllegalArgumentException("A package cannot depend on itself.");
+        }
+        if (!predecessor.getCoordinationPlanId().equals(successor.getCoordinationPlanId())) {
+            throw new IllegalArgumentException("Both packages must belong to the same Coordination plan.");
+        }
+        packageDependencyGraphValidator.requireAcyclic(
+            commercialPort.findDependenciesByPlanId(predecessor.getCoordinationPlanId()),
+            predecessor.getId(),
+            successor.getId()
+        );
+        PackageDependency dependency = new PackageDependency();
+        dependency.setId(UUID.randomUUID());
+        dependency.setCoordinationPlanId(predecessor.getCoordinationPlanId());
+        dependency.setEventId(event.getId());
+        dependency.setPredecessorPackageId(predecessor.getId());
+        dependency.setSuccessorPackageId(successor.getId());
+        dependency.setDependencyType(command.dependencyType() == null
+            ? DependencyType.FS
+            : command.dependencyType());
+        dependency.setLagDays(command.lagDays() == null ? 0 : command.lagDays());
+        dependency.setBlocking(command.blocking() == null || command.blocking());
+        dependency.setCriticality(command.criticality() == null
+            ? Priority.MEDIUM
+            : command.criticality());
+        dependency.setReason(trimToNull(command.reason()));
+        PackageDependency saved = commercialPort.saveDependency(dependency);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "PACKAGE_DEPENDENCY_CREATED",
+            "PACKAGE_DEPENDENCY",
+            saved.getId(),
+            tenantContext.getUserId(),
+            predecessor.getName() + " blocks " + successor.getName(),
+            null
+        );
+        return saved;
+    }
+
+    /** Changes an edge's status without deleting the dependency history. */
+    @Transactional
+    public PackageDependency setDependencyStatus(
+        String eventIdOrSlug,
+        UUID dependencyId,
+        PackageDependencyStatus status
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        PackageDependency dependency = commercialPort
+            .findDependencyByIdAndEventId(dependencyId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+        dependency.setStatus(status);
+        PackageDependency saved = commercialPort.saveDependency(dependency);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "PACKAGE_DEPENDENCY_STATUS_CHANGED",
+            "PACKAGE_DEPENDENCY",
+            saved.getId(),
+            tenantContext.getUserId(),
+            "Package dependency marked " + saved.getStatus(),
+            null
+        );
+        return saved;
+    }
+
     /** Initializes the event's Coordination portfolio only after Concept authority exists. */
     private CoordinationPlan ensurePlan(Event event) {
         return commercialPort.findPlanByEventId(event.getId()).orElseGet(() -> {
@@ -390,10 +505,7 @@ public class DeliveryPackageCommandService {
         if (command.scope() == null || command.scope().isBlank()) {
             throw new IllegalArgumentException("Package scope is required.");
         }
-        if (command.targetStartDate() != null && command.targetEndDate() != null
-            && command.targetEndDate().isBefore(command.targetStartDate())) {
-            throw new IllegalArgumentException("Package end date cannot precede its start date.");
-        }
+        validateSchedule(command.targetStartDate(), command.targetEndDate());
     }
 
     /** Enforces the minimum package definition before work becomes executable. */
@@ -478,6 +590,17 @@ public class DeliveryPackageCommandService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** Keeps all schedule commands using the same date-order rule. */
+    private void validateSchedule(
+        java.time.LocalDate targetStartDate,
+        java.time.LocalDate targetEndDate
+    ) {
+        if (targetStartDate != null && targetEndDate != null
+            && targetEndDate.isBefore(targetStartDate)) {
+            throw new IllegalArgumentException("Package end date cannot precede its start date.");
+        }
+    }
+
     /** Inputs needed to create an outcome package from approved scope. */
     public record CreatePackageCommand(
         String name,
@@ -490,6 +613,7 @@ public class DeliveryPackageCommandService {
         String sourceReference,
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate,
+        PackageScheduleWindow scheduleWindow,
         UUID accountableTeamMemberId,
         List<InitialBudgetPurpose> budgetPurposes,
         List<InitialProviderService> providerServices,
@@ -522,4 +646,22 @@ public class DeliveryPackageCommandService {
 
     /** Requests a valid package business-lifecycle transition. */
     public record TransitionPackageCommand(DeliveryPackageStatus status) {}
+
+    /** Moves a package on the timeline and 5C projection axis. */
+    public record SchedulePackageCommand(
+        java.time.LocalDate targetStartDate,
+        java.time.LocalDate targetEndDate,
+        PackageScheduleWindow scheduleWindow
+    ) {}
+
+    /** Describes a package-to-package dependency edge requested over HTTP. */
+    public record CreateDependencyCommand(
+        UUID predecessorPackageId,
+        UUID successorPackageId,
+        DependencyType dependencyType,
+        Integer lagDays,
+        Boolean blocking,
+        Priority criticality,
+        String reason
+    ) {}
 }

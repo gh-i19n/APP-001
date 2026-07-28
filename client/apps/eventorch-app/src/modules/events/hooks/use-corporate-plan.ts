@@ -16,7 +16,10 @@ import type {
   DeliveryPackageStatus,
   PackageAssignmentRole,
   PackageBudgetTreatment,
+  PackageDependencyStatus,
+  PackageDependencyType,
   PackageHealth,
+  PackageScheduleWindow,
   ServiceEngagementStatus,
 } from "../types/coordination-commercial";
 
@@ -308,6 +311,75 @@ export function useSetDeliveryPackageHealthMutation(eventId?: string) {
       input: { readonly packageId: string; readonly health: PackageHealth },
     ) =>
       service.setDeliveryPackageHealth(eventId!, input.packageId, input.health),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Updates package target dates and timeline window in the canonical workspace. */
+export function useScheduleDeliveryPackageMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly targetStartDate?: string;
+        readonly targetEndDate?: string;
+        readonly scheduleWindow: PackageScheduleWindow;
+      },
+    ) => service.scheduleDeliveryPackage(eventId!, input.packageId, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Creates one package graph edge and refreshes timeline/blocker projections. */
+export function useCreatePackageDependencyMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly predecessorPackageId: string;
+        readonly successorPackageId: string;
+        readonly dependencyType?: PackageDependencyType;
+        readonly lagDays?: number;
+        readonly blocking?: boolean;
+        readonly criticality?: string;
+        readonly reason?: string;
+      },
+    ) => service.createPackageDependency(eventId!, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Changes graph edge status without deleting planning history. */
+export function useSetPackageDependencyStatusMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly dependencyId: string;
+        readonly status: PackageDependencyStatus;
+      },
+    ) =>
+      service.setPackageDependencyStatus(
+        eventId!,
+        input.dependencyId,
+        input.status,
+      ),
     {
       invalidateQueries: () =>
         eventId

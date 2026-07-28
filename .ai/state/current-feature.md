@@ -1,5 +1,138 @@
 # Current Feature Context
 
+## 2026-07-28 — Restore the established dependency graph presentation
+
+Restoring the Coordination package dependency canvas after owner review found
+the new window-offset arrangement visually disorganized. The package graph now
+uses the established dependency graph's fixed-size nodes and topological
+depth/sibling grid. The current right inspector remains the editing surface;
+expanding package services now happens inside that inspector so card height can
+no longer destabilize or overlap the graph layout.
+
+Owner clarification extended the restoration from layout to graph behavior.
+Active blocker dependencies now render as solid red graph edges and mark the
+blocked successor node in red. Automatically inferred dependencies remain
+visible on the canvas as calmer blue dashed edges and blue suggestion badges.
+Selecting a package emphasizes its real and suggested relationships and fades
+unrelated graph content, following the established graph interaction.
+
+Second owner correction identified the remaining mismatch with the actual old
+design. Restored its complete graph control centre: critical-path, capability,
+and timeline arrangements; row/column orientation; and independent risk/blocker
+layers. All dependency and overlay connections use orthogonal `smoothstep`
+routing instead of curved defaults. Capability/timeline modes render real lane
+surfaces. Main package cards are quieter, while packages explicitly marked
+`AT_RISK` receive the old-style attached risk satellite; service count is no
+longer treated as a blocker or risk signal.
+
+Graph-legibility follow-up: added a dedicated Suggestions toggle. Persisted
+dependencies are explicitly solid and thinner; inferred suggestions are
+thinner still, dashed, and rendered with the lighter info token at reduced
+opacity. Hiding suggestions also removes their legend and selection emphasis.
+After visual feedback, reduced solid dependency strokes again: regular edges
+are now 1 wide and critical-path edges 1.25.
+
+Owner clarified that package services must also remain visible on the graph,
+not only in the inspector. Each service engagement now renders as a quiet
+attached subnode beneath its package with a thin orthogonal info-colored
+connector. Layout calculations reserve the maximum service-stack height so
+services cannot overlap the next dependency depth or sibling package. Services
+remain visually distinct from both risk satellites and red blocker state.
+Terminology and presentation are now explicit: these are service satellites,
+using the same lightweight attached-card pattern as the established risk
+satellites while retaining a quiet blue identity.
+
+Space-preservation follow-up: the selected-package inspector's existing Show
+services button is the single service toggle. Expanding a package reveals its
+service satellites on the canvas and in the inspector; collapsing it removes
+their attachment edges and releases the layout space reserved for that package.
+The graph toolbar controls are also compacted to a smaller height and tighter
+padding so the control surface does not dominate the planning canvas.
+Dependency connectors no longer display persistent scheduling abbreviations or
+hover tooltips. Selecting a real or suggested connector opens its plain-language
+relationship, lag, status, or inference reason in the stable right inspector.
+Circular package dependencies are rejected before submission in the graph and
+again by the server as a business invariant. The check includes active and
+satisfied structural edges; only waived history is excluded.
+The package-node Blocked marker is reduced to a compact four-unit-high chip with
+minimal padding so it reads as a secondary signal rather than a dominant badge.
+Service satellites use a dashed border and a lighter info tint so they read as
+supporting package context rather than primary graph nodes.
+Suggested dependency edges have slightly stronger opacity for easier scanning,
+while remaining dashed and visibly subordinate to persisted dependencies.
+Capability is now the graph's initial arrangement, and suggested dependencies
+start hidden so planners opt into the inference layer. When enabled, suggestion
+opacity is stronger without matching persisted-edge weight.
+Accepting a suggested dependency now removes its dashed edge and sidebar card
+immediately. The deterministic model continues to suppress it after refetch;
+the optimistic suppression is rolled back only when persistence fails.
+Suggestion dismissal is permanent once a matching dependency has ever been
+persisted. Active, satisfied, and waived dependency history all suppress the
+inference, so toggling Suggestions or reloading cannot resurrect an accepted
+edge.
+Owner clarification: package scale was not the visibility problem, so the
+orientation and fit-zoom experiment was reverted. Suggested edges now use the
+stronger info token at 0.9/0.8 opacity (0.35 when dimmed), while remaining
+dashed to distinguish them from persisted dependencies.
+The two experimental scroll-isolation changes were reverted after owner review.
+React Flow again uses its default configured scroll-panning behavior, and the
+inspector uses its original ScrollArea without wheel interception or overscroll
+overrides.
+The standard workspace now consumes exactly the viewport height remaining below
+the shell header and breadcrumb bar. The graph and inspector are fixed-height
+siblings: React Flow controls stay visible, while the inspector ScrollArea owns
+overflow from its content.
+Inspector typography, form controls, action buttons, cards, and status chips
+are compacted, while section margins are increased slightly to keep the smaller
+content clearly separated rather than crowded.
+
+## 2026-07-28 — Package timeline inspector overflow polish
+
+Fixing a UI overflow issue in the new Coordination Timeline & Dependencies
+workspace. The reported symptom appears when checking/expanding a selected
+package's services: the right inspector can exceed the visible app frame because
+the workspace split is not strongly height-contained. This is a focused
+frontend polish pass on the package planning workspace.
+
+Follow-up from owner: dependencies should not start as a blank manual graph.
+Added an automatic package-dependency suggestion layer that infers likely
+blockers from package/service names, outcomes, scope, schedule dates, and
+event-industry sequencing patterns. Suggested edges render separately from
+persisted dependencies and require planner acceptance before they mutate the
+plan.
+
+## 2026-07-28 — Package timeline and dependency graph slice
+
+Working on the ADR-020 follow-up requested by the owner: preserve the old
+timeline/dependency capability inside the new DeliveryPackage structure. Scope
+for this chunk is backend/domain first: package timing placement
+(pre-event/event-day/post-event) and package-level dependency edges that let a
+package and its services/work block another package. This belongs to
+Coordination as the home stage, with projections into Control, Culmination,
+and Closeout.
+
+Completed the backend slice. Added `scheduleWindow` to `DeliveryPackage`,
+created the `PackageDependency` aggregate/table, added package schedule and
+dependency commands, and projected dependencies from the Coordination
+workspace. Existing backend verification passed with `./gradlew check`.
+Net-new tests were logged in `.ai/state/awaiting-tests.md` per the current
+repo workflow.
+
+Continuing with the frontend slice requested by the owner: render package
+timeline windows and blocker graph inside Coordination Master Plan without
+adding packages or bypassing the `HttpAdapter` service layer. Also cleaning
+arbitrary Tailwind grid values encountered in `create-delivery-package-dialog.tsx`
+because the file is being touched for schedule placement.
+
+Correction after owner review: the first frontend projection was too manual and
+crowded the package board. Replaced it with a dedicated
+`/coordination/timeline` workspace using `@xyflow/react` for a real node-edge
+canvas and the shared Gantt for a separate timeline mode. Package nodes expand
+to show services, graph handles create blockers, the inspector edits schedule
+and dependency status, the longest weighted chain is highlighted, and the
+existing fullscreen route now renders this package model. Added server-side
+cycle rejection so critical-path analysis always receives a DAG.
+
 ## 2026-07-28 — Seed data for ADR-020 package-commercial journey
 
 Working on `server/scripts/seed-concept-ready-event.sql` and wrapper copy so a

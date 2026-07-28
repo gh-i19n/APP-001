@@ -29,6 +29,12 @@ export type DeliveryPackageStatus =
 
 export type PackageHealth = "ON_TRACK" | "AT_RISK" | "BLOCKED";
 
+export type PackageScheduleWindow = "PRE_EVENT" | "EVENT_DAY" | "POST_EVENT";
+
+export type PackageDependencyStatus = "ACTIVE" | "SATISFIED" | "WAIVED";
+
+export type PackageDependencyType = "FS" | "SS" | "FF" | "SF";
+
 export type PackageAssignmentRole =
   | "ACCOUNTABLE"
   | "RESPONSIBLE"
@@ -154,11 +160,25 @@ export interface DeliveryPackage {
   readonly sourceReference: string | null;
   readonly targetStartDate: string | null;
   readonly targetEndDate: string | null;
+  readonly scheduleWindow: PackageScheduleWindow;
   readonly assignments: readonly PackageAssignment[];
   readonly allocations: readonly PackageAllocation[];
   readonly serviceEngagements: readonly ServiceEngagement[];
   readonly deliverables: readonly PackageDeliverable[];
   readonly tasks: readonly PackageTask[];
+}
+
+export interface PackageDependency {
+  readonly id: string;
+  readonly version: number;
+  readonly predecessorPackageId: string;
+  readonly successorPackageId: string;
+  readonly dependencyType: PackageDependencyType;
+  readonly lagDays: number;
+  readonly blocking: boolean;
+  readonly criticality: string;
+  readonly status: PackageDependencyStatus;
+  readonly reason: string | null;
 }
 
 export interface CoordinationCommercialWorkspace {
@@ -196,6 +216,7 @@ export interface CoordinationCommercialWorkspace {
     readonly createdAt: string;
   }[];
   readonly packages: readonly DeliveryPackage[];
+  readonly dependencies: readonly PackageDependency[];
 }
 
 export interface CreateDeliveryPackageInput {
@@ -209,6 +230,7 @@ export interface CreateDeliveryPackageInput {
   readonly sourceReference?: string;
   readonly targetStartDate?: string;
   readonly targetEndDate?: string;
+  readonly scheduleWindow?: PackageScheduleWindow;
   readonly accountableTeamMemberId?: string;
   readonly budgetPurposes?: readonly {
     readonly label: string;

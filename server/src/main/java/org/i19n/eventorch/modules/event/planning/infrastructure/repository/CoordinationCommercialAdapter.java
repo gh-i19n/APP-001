@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.Coordinatio
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.springframework.stereotype.Component;
@@ -91,6 +92,40 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
     @Override
     public DeliveryPackage savePackage(DeliveryPackage deliveryPackage) {
         return entityManager.merge(deliveryPackage);
+    }
+
+    /** Returns package graph edges in stable creation order for timeline views. */
+    @Override
+    public List<PackageDependency> findDependenciesByPlanId(UUID coordinationPlanId) {
+        return entityManager.createQuery("""
+                select d from PackageDependency d
+                where d.coordinationPlanId = :planId
+                order by d.createdAt asc
+                """, PackageDependency.class)
+            .setParameter("planId", coordinationPlanId)
+            .getResultList();
+    }
+
+    /** Resolves one package dependency inside the event boundary. */
+    @Override
+    public Optional<PackageDependency> findDependencyByIdAndEventId(
+        UUID dependencyId,
+        UUID eventId
+    ) {
+        return entityManager.createQuery("""
+                select d from PackageDependency d
+                where d.id = :dependencyId and d.eventId = :eventId
+                """, PackageDependency.class)
+            .setParameter("dependencyId", dependencyId)
+            .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    /** Persists a package dependency edge without touching package children. */
+    @Override
+    public PackageDependency saveDependency(PackageDependency dependency) {
+        return entityManager.merge(dependency);
     }
 
     /** Loads the current accountability team for one package. */

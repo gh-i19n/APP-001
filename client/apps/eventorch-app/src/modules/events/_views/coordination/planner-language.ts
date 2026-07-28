@@ -2,7 +2,9 @@ import type {
   DeliveryPackageStatus,
   DeliveryStrategy,
   PackageBudgetTreatment,
+  PackageDependencyStatus,
   PackageHealth,
+  PackageScheduleWindow,
   ServiceEngagementStatus,
 } from "../../types/coordination-commercial";
 
@@ -44,6 +46,26 @@ export const PACKAGE_HEALTH_LABELS: Record<PackageHealth, string> = {
   ON_TRACK: "On track",
   AT_RISK: "Needs attention",
   BLOCKED: "Cannot proceed",
+};
+
+/** Places Coordination packages on the practical event-time timeline. */
+export const PACKAGE_SCHEDULE_WINDOW_LABELS: Record<
+  PackageScheduleWindow,
+  string
+> = {
+  PRE_EVENT: "Before event",
+  EVENT_DAY: "Event day",
+  POST_EVENT: "After event",
+};
+
+/** Explains graph-edge status without exposing enum naming to planners. */
+export const PACKAGE_DEPENDENCY_STATUS_LABELS: Record<
+  PackageDependencyStatus,
+  string
+> = {
+  ACTIVE: "Active blocker",
+  SATISFIED: "Satisfied",
+  WAIVED: "Waived",
 };
 
 /** Describes each provider step in the language of sourcing and delivery. */

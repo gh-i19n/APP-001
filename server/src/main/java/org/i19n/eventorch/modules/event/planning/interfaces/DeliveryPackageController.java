@@ -117,6 +117,52 @@ public class DeliveryPackageController {
                 commandService.setHealth(eventId, packageId, request.health()))));
     }
 
+    /** Places one package on the pre-event/event-day/post-event timeline. */
+    @PatchMapping("/packages/{packageId}/schedule")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> schedule(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.SchedulePackage request
+    ) {
+        var command = new DeliveryPackageCommandService.SchedulePackageCommand(
+            request.targetStartDate(), request.targetEndDate(), request.scheduleWindow());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Package.from(
+                commandService.schedule(eventId, packageId, command))));
+    }
+
+    /** Creates one graph edge showing that a package blocks another package. */
+    @PostMapping("/package-dependencies")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
+    createDependency(
+        @PathVariable String eventId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreatePackageDependency request
+    ) {
+        var command = new DeliveryPackageCommandService.CreateDependencyCommand(
+            request.predecessorPackageId(), request.successorPackageId(),
+            request.dependencyType(), request.lagDays(), request.blocking(),
+            request.criticality(), request.reason());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Dependency.from(
+                commandService.createDependency(eventId, command))));
+    }
+
+    /** Marks a package graph edge active, satisfied, or waived without deleting history. */
+    @PatchMapping("/package-dependencies/{dependencyId}/status")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
+    setDependencyStatus(
+        @PathVariable String eventId,
+        @PathVariable UUID dependencyId,
+        @Valid @RequestBody CoordinationCommercialRequests.SetPackageDependencyStatus request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Dependency.from(
+                commandService.setDependencyStatus(eventId, dependencyId, request.status()))));
+    }
+
     /** Freezes the ready package portfolio as the next Coordination baseline. */
     @PostMapping("/baseline")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
@@ -143,7 +189,7 @@ public class DeliveryPackageController {
             request.name(), request.outcome(), request.scope(), request.deliveryStrategy(),
             request.budgetTreatment(), request.reportingCategory(), request.sourceType(),
             request.sourceReference(), request.targetStartDate(), request.targetEndDate(),
-            request.accountableTeamMemberId(), contents.budgetPurposes(),
+            request.scheduleWindow(), request.accountableTeamMemberId(), contents.budgetPurposes(),
             contents.providerServices(), contents.deliverables(), contents.tasks()
         );
     }

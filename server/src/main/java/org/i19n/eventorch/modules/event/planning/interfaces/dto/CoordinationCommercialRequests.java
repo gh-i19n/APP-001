@@ -5,11 +5,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 
 import java.math.BigDecimal;
@@ -46,6 +50,7 @@ public final class CoordinationCommercialRequests {
         String sourceReference,
         LocalDate targetStartDate,
         LocalDate targetEndDate,
+        PackageScheduleWindow scheduleWindow,
         UUID accountableTeamMemberId,
         List<InitialBudgetPurpose> budgetPurposes,
         List<InitialProviderService> providerServices,
@@ -93,6 +98,27 @@ public final class CoordinationCommercialRequests {
 
     /** Changes risk/blocked health independently from lifecycle. */
     public record SetPackageHealth(@NotNull PackageHealth health) {}
+
+    /** Places a package on the event timeline without changing its lifecycle stage. */
+    public record SchedulePackage(
+        LocalDate targetStartDate,
+        LocalDate targetEndDate,
+        @NotNull PackageScheduleWindow scheduleWindow
+    ) {}
+
+    /** Creates an ordering/blocker edge between two accountable packages. */
+    public record CreatePackageDependency(
+        @NotNull UUID predecessorPackageId,
+        @NotNull UUID successorPackageId,
+        DependencyType dependencyType,
+        Integer lagDays,
+        Boolean blocking,
+        Priority criticality,
+        String reason
+    ) {}
+
+    /** Changes whether a dependency is still active in the package graph. */
+    public record SetPackageDependencyStatus(@NotNull PackageDependencyStatus status) {}
 
     /** Reserves one funding source against a package. */
     public record CreateAllocation(

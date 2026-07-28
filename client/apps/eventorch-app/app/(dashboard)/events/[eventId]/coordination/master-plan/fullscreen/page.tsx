@@ -1,5 +1,6 @@
-import { GraphView } from "@/modules/events";
+import { PackagePlanningWorkspace } from "@/modules/events";
 
+/** Opens the Coordination planning canvas without the application shell. */
 export default function MasterPlanFullscreenPage() {
-  return <GraphView />;
+  return <PackagePlanningWorkspace fullscreen />;
 }

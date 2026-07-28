@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.Coordinatio
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 
@@ -34,6 +35,12 @@ public interface CoordinationCommercialPort {
     List<DeliveryPackage> findPackagesByPlanId(UUID coordinationPlanId);
 
     DeliveryPackage savePackage(DeliveryPackage deliveryPackage);
+
+    List<PackageDependency> findDependenciesByPlanId(UUID coordinationPlanId);
+
+    Optional<PackageDependency> findDependencyByIdAndEventId(UUID dependencyId, UUID eventId);
+
+    PackageDependency saveDependency(PackageDependency dependency);
 
     List<PackageAssignment> findActiveAssignments(UUID packageId);
 

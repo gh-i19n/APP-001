@@ -101,6 +101,11 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         href: (id) => `/events/${id}/coordination/master-plan`,
       },
       {
+        id: "timeline",
+        label: "Timeline & Dependencies",
+        href: (id) => `/events/${id}/coordination/timeline`,
+      },
+      {
         id: "services",
         label: "Services",
         href: (id) => `/events/${id}/coordination/services`,
@@ -338,8 +343,10 @@ export function buildEventBreadcrumbTrail(
     ];
   }
 
-  const flatSection = [...EVENT_WORKSPACE_NAVIGATION, ...EVENT_SHARED_NAVIGATION]
-    .find((item) => item.id === active);
+  const flatSection = [
+    ...EVENT_WORKSPACE_NAVIGATION,
+    ...EVENT_SHARED_NAVIGATION,
+  ].find((item) => item.id === active);
 
   if (!flatSection || flatSection.id === "overview") {
     return [eventsRoot, { label: eventName }];
