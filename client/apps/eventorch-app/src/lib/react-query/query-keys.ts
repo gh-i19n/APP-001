@@ -34,6 +34,8 @@ export const queryKeyRegistry = {
       ["planning", eventId, "commercial-guardrail"] as const,
     coordinationCommercialWorkspace: (eventId: string) =>
       ["planning", eventId, "coordination-commercial-workspace"] as const,
+    procurement: (eventId: string) =>
+      ["planning", eventId, "procurement"] as const,
     risks: (eventId: string) => ["planning", eventId, "risks"] as const,
     deliverables: (eventId: string) =>
       ["planning", eventId, "deliverables"] as const,
@@ -42,8 +44,6 @@ export const queryKeyRegistry = {
     tools: (eventId: string) => ["planning", eventId, "tools"] as const,
     toolsByCapability: (eventId: string, capability: string) =>
       ["planning", eventId, "tools", capability] as const,
-    proposals: (eventId: string, serviceId: string) =>
-      ["planning", eventId, "services", serviceId, "proposals"] as const,
     approvals: (eventId: string) => ["planning", eventId, "approvals"] as const,
     conceptReview: (eventId: string) =>
       ["planning", eventId, "concept-review"] as const,

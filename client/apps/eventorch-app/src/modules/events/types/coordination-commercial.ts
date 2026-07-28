@@ -210,4 +210,25 @@ export interface CreateDeliveryPackageInput {
   readonly targetStartDate?: string;
   readonly targetEndDate?: string;
   readonly accountableTeamMemberId?: string;
+  readonly budgetPurposes?: readonly {
+    readonly label: string;
+    readonly amount: number;
+  }[];
+  readonly providerServices?: readonly {
+    readonly name: string;
+    readonly brief: string;
+  }[];
+  readonly deliverables?: readonly {
+    readonly name: string;
+    readonly acceptanceCriteria: string;
+  }[];
+  readonly tasks?: readonly {
+    readonly title: string;
+  }[];
 }
+
+/** Practical child records supplied by a reviewed package template. */
+export type DeliveryPackageTemplateContents = Pick<
+  CreateDeliveryPackageInput,
+  "budgetPurposes" | "providerServices" | "deliverables" | "tasks"
+>;

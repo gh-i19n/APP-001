@@ -600,3 +600,8 @@ once the owner decides it's not worth covering.
   approval locks the Concept, Coordination proposal/commit creates 7 service
   graph nodes, and the package APIs create 5 packages with allocations,
   engagements, deliverables, and ledger entries.
+
+## 2026-07-28T10:35:00+01:00 — Awaiting tests: Coordination blueprint UX
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/delivery-package-blueprint-panel.tsx`: add a component test proving accepted blueprint source references render as Added and disabled, while unaccepted blueprints open the review flow. This matters because the recommendations should not create duplicate packages by accident.
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/create-delivery-package-dialog.tsx`: add a component test proving an `initialDraft` pre-fills name/outcome/scope/controlled fields and submits source provenance. This matters because the guided journey must still persist canonical packages.
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/rfp-builder/service-picker.tsx`: add a component test proving services are grouped by category and display their catalog-service identity. This matters because vendor sourcing needs to explain why service labels differ from broader delivery package names.

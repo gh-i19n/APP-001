@@ -38,12 +38,14 @@ import type {
   CoordinationCommercialWorkspace,
   CommercialLedgerEntryType,
   CreateDeliveryPackageInput,
+  DeliveryPackageTemplateContents,
   DeliveryPackageStatus,
   PackageAssignmentRole,
   PackageBudgetTreatment,
   PackageHealth,
   ServiceEngagementStatus,
 } from "../types/coordination-commercial";
+import type { ProcurementWorkspace } from "../types/procurement";
 
 const unwrap = <T>(
   response: ApiResponse<T> | undefined,
@@ -66,6 +68,104 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to load the Coordination workspace.");
   }
 
+  /** Loads RFPs, vendor shortlists, and proposal decisions for the event. */
+  async getProcurementWorkspace(eventId: string): Promise<ProcurementWorkspace> {
+    const response = await this.http.get<ApiResponse<ProcurementWorkspace>>(
+      `/api/v1/events/${eventId}/coordination/procurement`,
+    );
+    return unwrap(response?.data, "Unable to load vendor procurement.");
+  }
+
+  /** Prepares an RFP draft beneath one package service need. */
+  async createProcurementRfp(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    input: {
+      readonly title: string;
+      readonly scope: string;
+      readonly evaluationCriteria: string;
+      readonly responseDeadline?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/packages/${packageId}/service-needs/${engagementId}/rfps`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to prepare the RFP.");
+  }
+
+  /** Adds a provider-directory vendor to an RFP shortlist. */
+  async shortlistRfpVendor(
+    eventId: string,
+    rfpId: string,
+    providerId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates`,
+      { providerId },
+    );
+    return unwrap(response?.data, "Unable to shortlist the vendor.");
+  }
+
+  /** Issues a prepared RFP to every shortlisted vendor. */
+  async issueProcurementRfp(
+    eventId: string,
+    rfpId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/issue`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to issue the RFP.");
+  }
+
+  /** Records a proposal received from one invited vendor. */
+  async recordRfpProposal(
+    eventId: string,
+    rfpId: string,
+    candidateId: string,
+    input: {
+      readonly amount: number;
+      readonly currency: string;
+      readonly deliverySummary: string;
+      readonly terms?: string;
+      readonly validUntil?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates/${candidateId}/proposal`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to record the vendor proposal.");
+  }
+
+  /** Marks one proposal as the planner's preferred recommendation. */
+  async recommendRfpProposal(
+    eventId: string,
+    rfpId: string,
+    proposalId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/proposals/${proposalId}/recommend`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to recommend the proposal.");
+  }
+
+  /** Awards the approved proposal and binds its vendor to the service need. */
+  async awardRfpProposal(
+    eventId: string,
+    rfpId: string,
+    proposalId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/proposals/${proposalId}/award`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to award the proposal.");
+  }
+
   /** Creates one accountable delivery outcome from approved Concept scope. */
   async createDeliveryPackage(
     eventId: string,
@@ -76,6 +176,19 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the delivery package.");
+  }
+
+  /** Completes an older template package without creating a duplicate package. */
+  async applyDeliveryPackageTemplateContents(
+    eventId: string,
+    packageId: string,
+    input: DeliveryPackageTemplateContents,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/template-contents`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to complete the package setup.");
   }
 
   /** Adds or replaces one package accountability relationship. */
@@ -140,6 +253,26 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to allocate the package budget.");
   }
 
+  /** Revises one package budget purpose without rewriting financial records. */
+  async reviseDeliveryPackageAllocation(
+    eventId: string,
+    packageId: string,
+    allocationId: string,
+    input: {
+      readonly label: string;
+      readonly fundingTreatment: PackageBudgetTreatment;
+      readonly amount: number;
+      readonly notes?: string;
+      readonly reason: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.put<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/commercial/allocations/${allocationId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to revise the package budget.");
+  }
+
   /** Appends one immutable commercial fact to the package ledger. */
   async appendPackageLedgerEntry(
     eventId: string,
@@ -193,6 +326,20 @@ export class CorporateEventPlanService {
       { status },
     );
     return unwrap(response?.data, "Unable to change the provider engagement.");
+  }
+
+  /** Cancels an active provider need while preserving the planner's reason. */
+  async cancelPackageEngagement(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/cancel`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to cancel the provider service.");
   }
 
   /** Defines an inspectable package output and its acceptance criteria. */

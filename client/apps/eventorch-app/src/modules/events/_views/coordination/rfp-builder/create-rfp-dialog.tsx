@@ -1,0 +1,121 @@
+"use client";
+
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { Button } from "@eventorch/ui/components/button";
+import { Input } from "@eventorch/ui/components/input";
+import { Label } from "@eventorch/ui/components/label";
+import { Textarea } from "@eventorch/ui/components/textarea";
+import { useEffect, useState } from "react";
+
+interface CreateRfpDialogProps {
+  readonly open: boolean;
+  readonly serviceName: string;
+  readonly serviceBrief: string;
+  readonly isPending: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onSubmit: (input: {
+    readonly title: string;
+    readonly scope: string;
+    readonly evaluationCriteria: string;
+    readonly responseDeadline?: string;
+  }) => void;
+}
+
+/** Guides the planner through the minimum information needed before shortlisting vendors. */
+export function CreateRfpDialog({
+  open,
+  serviceName,
+  serviceBrief,
+  isPending,
+  onOpenChange,
+  onSubmit,
+}: CreateRfpDialogProps) {
+  const [title, setTitle] = useState("");
+  const [scope, setScope] = useState("");
+  const [criteria, setCriteria] = useState("");
+  const [deadline, setDeadline] = useState("");
+
+  /** Prefills the RFP from the selected package service need. */
+  useEffect(() => {
+    if (!open) return;
+    setTitle(`RFP: ${serviceName}`);
+    setScope(serviceBrief);
+    setCriteria(
+      "Relevant experience, understanding of the brief, delivery approach, team capacity, commercial value, and risk controls.",
+    );
+  }, [open, serviceBrief, serviceName]);
+
+  return (
+    <AppDialog
+      className="sm:max-w-2xl"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            disabled={
+              isPending ||
+              !title.trim() ||
+              !scope.trim() ||
+              !criteria.trim()
+            }
+            onClick={() =>
+              onSubmit({
+                title,
+                scope,
+                evaluationCriteria: criteria,
+                responseDeadline: deadline || undefined,
+              })
+            }
+          >
+            {isPending ? "Preparing…" : "Prepare RFP"}
+          </Button>
+        </div>
+      }
+      open={open}
+      title="Prepare the request for proposal"
+      onOpenChange={onOpenChange}
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="rfp-title">RFP title</Label>
+          <Input
+            id="rfp-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="rfp-scope">
+            What should vendors include in their response?
+          </Label>
+          <Textarea
+            id="rfp-scope"
+            value={scope}
+            onChange={(event) => setScope(event.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="rfp-criteria">
+            How will proposals be evaluated?
+          </Label>
+          <Textarea
+            id="rfp-criteria"
+            value={criteria}
+            onChange={(event) => setCriteria(event.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="rfp-deadline">Proposal deadline</Label>
+          <Input
+            id="rfp-deadline"
+            type="date"
+            value={deadline}
+            onChange={(event) => setDeadline(event.target.value)}
+          />
+        </div>
+      </div>
+    </AppDialog>
+  );
+}

@@ -14,9 +14,38 @@ import {
   TableHeader,
   TableRow,
 } from "@eventorch/ui/components/table";
+import { Button } from "@eventorch/ui/components/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useCoordinationCommercialWorkspace } from "../../../hooks/use-corporate-plan";
 import { DesignShell } from "../../dashboards/shared/design-shell";
+import {
+  BUDGET_TREATMENT_LABELS,
+  plannerLabel,
+} from "../planner-language";
+import {
+  AddFinancialRecordDialog,
+  type FinancialRecordKind,
+} from "./add-financial-record-dialog";
+
+const COST_RECORD_LABELS: Readonly<Record<string, string>> = {
+  PACKAGE_ESTIMATE: "Working estimate",
+  SUPPLIER_QUOTE: "Vendor quote",
+  COMMITMENT: "Approved purchase",
+  INVOICE: "Vendor invoice",
+  PAYMENT: "Payment made",
+  CREDIT: "Credit received",
+  BUDGET_TRANSFER: "Budget moved",
+  BUDGET_CHANGE: "Budget changed",
+};
+
+const COST_STATUS_LABELS: Readonly<Record<string, string>> = {
+  DRAFT: "Still being prepared",
+  APPROVED: "Approved",
+  SUPERSEDED: "Replaced by a newer record",
+  VOIDED: "Cancelled",
+};
 
 /** Formats every projection in the commercial budget's event currency. */
 function formatMoney(
@@ -36,6 +65,7 @@ export function BudgetView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const workspace = useCoordinationCommercialWorkspace(eventId);
+  const [recordKind, setRecordKind] = useState<FinancialRecordKind | null>(null);
   const data = workspace.data;
   const currency = data?.budget?.currency ?? data?.guardrail?.currency ?? "GBP";
   const packageNames = new Map(
@@ -46,16 +76,29 @@ export function BudgetView() {
     <DesignShell active="budget">
       <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-          Coordination commercial control
+          Event budget
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
-          Commercial position
-        </h1>
-        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-4">
-          Authority starts with the confirmed Concept guardrail. Package
-          allocations reserve capacity; append-only facts record estimates,
-          quotes, commitments, invoices, payments, and credits.
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
+              Budget overview
+            </h1>
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-4">
+              See how much is available, what each package plans to spend, and
+              the estimates, quotes, invoices, and payments recorded so far.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setRecordKind("invoice")}>
+              <Icon name="FileText" size={14} />
+              Add invoice
+            </Button>
+            <Button onClick={() => setRecordKind("payment")}>
+              <Icon name="CheckCircle" size={14} />
+              Record payment
+            </Button>
+          </div>
+        </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
@@ -86,7 +129,7 @@ export function BudgetView() {
         <Card className="mt-6 border border-rule bg-eo-card">
           <CardHeader>
             <CardTitle className="text-base text-ink">
-              Package allocations
+              Planned budget by package
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -94,8 +137,8 @@ export function BudgetView() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Package</TableHead>
-                  <TableHead>Treatment</TableHead>
-                  <TableHead className="text-right">Allocated</TableHead>
+                  <TableHead>Paid by</TableHead>
+                  <TableHead className="text-right">Planned budget</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -110,7 +153,9 @@ export function BudgetView() {
                       </p>
                     </TableCell>
                     <TableCell>
-                      {deliveryPackage.budgetTreatment.replaceAll("_", " ")}
+                      {BUDGET_TREATMENT_LABELS[
+                        deliveryPackage.budgetTreatment
+                      ]}
                     </TableCell>
                     <TableCell className="text-right font-medium">
                       {formatMoney(
@@ -131,7 +176,7 @@ export function BudgetView() {
         <Card className="mt-6 border border-rule bg-eo-card">
           <CardHeader>
             <CardTitle className="text-base text-ink">
-              Append-only commercial ledger
+              Estimates and payments
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -139,7 +184,7 @@ export function BudgetView() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Package</TableHead>
-                  <TableHead>Fact</TableHead>
+                  <TableHead>Record type</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Reference</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
@@ -152,9 +197,11 @@ export function BudgetView() {
                       {packageNames.get(entry.deliveryPackageId) ?? "Package"}
                     </TableCell>
                     <TableCell>
-                      {entry.entryType.replaceAll("_", " ")}
+                      {plannerLabel(COST_RECORD_LABELS, entry.entryType)}
                     </TableCell>
-                    <TableCell>{entry.status.replaceAll("_", " ")}</TableCell>
+                    <TableCell>
+                      {plannerLabel(COST_STATUS_LABELS, entry.status)}
+                    </TableCell>
                     <TableCell>{entry.reference ?? "—"}</TableCell>
                     <TableCell className="text-right font-medium">
                       {formatMoney(entry.amount, entry.currency)}
@@ -165,6 +212,16 @@ export function BudgetView() {
             </Table>
           </CardContent>
         </Card>
+        {eventId ? (
+          <AddFinancialRecordDialog
+            eventId={eventId}
+            kind={recordKind}
+            packages={data?.packages ?? []}
+            onOpenChange={(next) => {
+              if (!next) setRecordKind(null);
+            }}
+          />
+        ) : null}
       </section>
     </DesignShell>
   );

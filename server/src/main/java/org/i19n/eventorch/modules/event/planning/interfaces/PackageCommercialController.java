@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,6 +42,24 @@ public class PackageCommercialController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Allocation.from(
                 commercialService.allocate(eventId, packageId, command))));
+    }
+
+    /** Revises one planned budget purpose while preserving its linked ledger history. */
+    @PutMapping("/allocations/{allocationId}")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Allocation>> revise(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID allocationId,
+        @Valid @RequestBody CoordinationCommercialRequests.UpdateAllocation request
+    ) {
+        var command = new PackageCommercialService.UpdateAllocationCommand(
+            request.label(), request.fundingTreatment(), request.amount(),
+            request.notes(), request.reason());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Allocation.from(
+                commercialService.reviseAllocation(
+                    eventId, packageId, allocationId, command))));
     }
 
     /** Appends one immutable estimate, quote, commitment, invoice, or payment fact. */

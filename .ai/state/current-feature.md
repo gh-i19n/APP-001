@@ -5646,3 +5646,87 @@ allocations; 5 engagements; 5 deliverables.
 - Scope: add the guided user-journey layer above ADR-020 delivery packages so first-time planners see recommended package blueprints instead of a blank expert form.
 - Current 5C home: Coordination, immediately after Concept approval/commercial guardrail.
 - Constraints: preserve existing dirty ADR-020 diff, avoid depricated/ as guidance, keep frontend API calls in service wrappers, and use @eventorch/ui primitives/token-backed styling.
+
+## 2026-07-28T10:35:00+01:00 — Coordination blueprint journey implemented
+- Added a guided delivery-package blueprint panel to the Coordination Master Plan so planners start from recommended outcome packages rather than a blank expert form.
+- Reused the existing package creation command; accepted blueprints become normal ADR-020 delivery packages with sourceType BLUEPRINT/sourceReference provenance.
+- Updated the package dialog to accept a prefilled draft while preserving custom package creation and controlled dropdown fields for delivery strategy, budget treatment, owner, and target date.
+- Clarified vendor sourcing as catalog-service sourcing and grouped service choices by category so package names and supplier-service names do not appear accidentally inconsistent.
+- Verification: `corepack prepare pnpm@10.4.1 --activate`; `corepack pnpm --dir client run typecheck`; `corepack pnpm --dir client run lint`; `corepack pnpm --dir client run test`; `corepack pnpm --dir client run build` all passed.
+- Browser/Chrome DevTools visual verification was not available in this tool session, so visual QA still needs a manual browser pass against a seeded event.
+# 2026-07-28 — Replace legacy Vendor sourcing with package-centred RFP procurement
+
+- The supported Vendor route no longer reads `serviceGraph.nodes`, catalog workstreams, legacy provider invitations, or legacy proposals.
+- New source: `DeliveryPackage.serviceEngagements` from the ADR-020 Coordination workspace. These service needs populate the left-side Vendor selection rail.
+- Added a new procurement bounded flow: RFP draft → vendor shortlist → issue RFP → record proposals → recommend → award.
+- Added V124 with `procurement_rfps`, `rfp_candidates`, and `rfp_proposals`; the migration was applied successfully by the running local backend.
+- The provider directory remains the company address book used for shortlisting. Old provider offerings, service assignments, invitation mutation, proposal hooks, and Vendor-only components were removed from active frontend code.
+- Obsolete Vendor files were quarantined with their repository-relative paths after reference checks proved the replacement route no longer used them.
+- Chrome verification on the current Access Bank SME event shows `Venue provider` from `Venue & site readiness` on the left, with no catalog service involved. A draft `Venue services RFP` was prepared; no vendor was shortlisted or contacted.
+
+# 2026-07-28 — Restore service-led vendor procurement
+
+- Restored the Vendors view that existed before the provider-engagement projection change: services are selected from the left rail, then vendor invitations and submitted quotes are managed for that service.
+- Chrome verification against the current Access Bank SME event confirms the procurement layout is restored.
+- The service rail is empty even though the event has a `Venue & site readiness` delivery package. This verifies the underlying product gap: template content is not yet propagated into the planner-facing service/RFP workflow.
+- Do not expose delivery-package or provider-engagement lifecycle transitions directly on the Vendors page. Vendors belong there only after service-led sourcing begins.
+- Follow-up design direction: propagate template intent into tasks, deliverables, service requirements, provider engagement, and commercial setup; replace raw enum constants and technical descriptions with planner language and clear next actions.
+
+# 2026-07-28 — Investigate Access Bank SME venue provider service UX
+
+- User reports the current Access Bank SME event, logged in as `kinxly@gmail.com`, now has vendor cleared but the venue provider service "does not trigger anything".
+- Scope: reproduce through Chrome DevTools against the live local app, inspect network/console/UI state, and identify whether the workflow is failing or the user path is unclear.
+- Lifecycle fit: Coordination, specifically delivery packages/services/vendors under the ADR-020 commercial backbone.
+
+# 2026-07-28 — Planner-language terminology pass
+
+- Replaced raw Coordination enum values with shared planner-facing language for package progress, delivery approach, payment source, provider sourcing, package health, and deliverable review.
+- Reworded unclear actions such as `Allocate`, `Record cost`, and `Baseline coordination` as direct planner tasks.
+- Preserved the Services page layout; only its headings, guidance, and status labels changed.
+- Chrome verification used the current Access Bank SME event and confirmed the package workspace and Services cards no longer expose values such as `DRAFT`, `HYBRID`, or `AWARD_PENDING`.
+- Moved recommended package templates out of the Master Plan canvas and into an optional modal opened by `Use template`, so existing packages remain immediately visible.
+- Consolidated template and custom creation behind the single `Add delivery package` header action. Moved plan approval beneath the package portfolio and renamed it `Approve plan for delivery`.
+
+# 2026-07-28 — Complete package templates and separate commercial actions
+
+- Package templates now create the package and its budget purposes, required
+  provider services, starter tasks, and expected deliverables in one
+  transaction. Existing template packages that were created before this change
+  can use `Complete setup`; it adds only missing collections and preserves
+  existing package records.
+- Package budget work is now explicit: `Set aside budget` creates a scoped
+  budget purpose, while `Update cost estimate` records a working estimate
+  against one of those purposes. Invoice and payment entry moved to the Budget
+  page as separate actions.
+- A budget purpose that does not match the package direction requires a written
+  explanation in both the UI and backend, preventing unrelated scope from being
+  silently placed under a package.
+- Provider engagement progression is no longer manually advanced inside the
+  package. RFP and award steps live on Vendors; the package offers a controlled
+  `Cancel service` correction with a required reason.
+- Chrome verification used the current Access Bank SME event. `Complete setup`
+  repaired both older template packages: Venue now has 2 tasks and 2 expected
+  deliverables without replacing its existing allocation/service; Production
+  now has 3 required services, 2 tasks, and 2 expected deliverables.
+- Verification: backend `./gradlew check` passed. Frontend lint, typecheck, all
+  79 tests, and the production build reported success; the pnpm wrapper remained
+  alive after Turbo completed and was terminated after the successful output.
+
+# 2026-07-28 — Unified package builder and editable budget plan
+
+- Custom and template packages now use the same creation form. Both can review,
+  add, edit, and remove package budget purposes, provider services, expected
+  deliverables, and starting tasks before creation; templates only differ by
+  prefilling those shared fields.
+- Existing package budget purposes now expose a pencil action. The planner can
+  revise the purpose, amount, payment source, and planning notes, with a required
+  explanation for the audit trail.
+- Budget revisions preserve the allocation identity, so linked estimates,
+  invoices, and payments remain intact. Controlled-budget increases validate
+  only their net additional amount against available authorised funds.
+- Chrome verification on the current Access Bank SME event confirmed the custom
+  builder exposes all four child sections and generated Production budget rows
+  open the revision form. No package or financial data was submitted.
+- Backend `./gradlew check` passed. Frontend lint, typecheck, all 79 tests, and
+  the production build reported success; the idle pnpm wrapper was terminated
+  after Turbo completed.

@@ -14,6 +14,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementS
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -45,7 +46,40 @@ public final class CoordinationCommercialRequests {
         String sourceReference,
         LocalDate targetStartDate,
         LocalDate targetEndDate,
-        UUID accountableTeamMemberId
+        UUID accountableTeamMemberId,
+        List<InitialBudgetPurpose> budgetPurposes,
+        List<InitialProviderService> providerServices,
+        List<InitialDeliverable> deliverables,
+        List<InitialTask> tasks
+    ) {}
+
+    /** Prefills one package-scoped budget purpose from a reviewed template. */
+    public record InitialBudgetPurpose(
+        @NotBlank String label,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal amount
+    ) {}
+
+    /** Prefills one provider need without selecting or contacting a vendor. */
+    public record InitialProviderService(
+        @NotBlank String name,
+        @NotBlank String brief
+    ) {}
+
+    /** Prefills one expected deliverable and its approval requirement. */
+    public record InitialDeliverable(
+        @NotBlank String name,
+        @NotBlank String acceptanceCriteria
+    ) {}
+
+    /** Prefills one package task that the planner can assign and schedule. */
+    public record InitialTask(@NotBlank String title) {}
+
+    /** Supplies missing practical records to a package created by an older template. */
+    public record ApplyTemplateContents(
+        List<InitialBudgetPurpose> budgetPurposes,
+        List<InitialProviderService> providerServices,
+        List<InitialDeliverable> deliverables,
+        List<InitialTask> tasks
     ) {}
 
     /** Assigns a planning-team member to package accountability. */
@@ -66,6 +100,15 @@ public final class CoordinationCommercialRequests {
         @NotNull PackageBudgetTreatment fundingTreatment,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal amount,
         String notes
+    ) {}
+
+    /** Revises an existing package budget purpose without changing ledger facts. */
+    public record UpdateAllocation(
+        @NotBlank String label,
+        @NotNull PackageBudgetTreatment fundingTreatment,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal amount,
+        String notes,
+        @NotBlank String reason
     ) {}
 
     /** Appends an immutable commercial estimate, quote, commitment, or actual. */
@@ -94,6 +137,9 @@ public final class CoordinationCommercialRequests {
 
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
+
+    /** Cancels a provider need while preserving why the planner changed course. */
+    public record CancelEngagement(@NotBlank String reason) {}
 
     /** Defines an inspectable package output. */
     public record CreateDeliverable(

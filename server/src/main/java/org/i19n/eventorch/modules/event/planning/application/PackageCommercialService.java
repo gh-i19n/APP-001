@@ -50,7 +50,7 @@ public class PackageCommercialService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
         CommercialBudget budget = requireBudget(event.getId());
-        validateAllocation(command);
+        validateAllocation(deliveryPackage, command);
         if (command.fundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
             var current = positionCalculator.calculate(
                 budget,
@@ -85,6 +85,82 @@ public class PackageCommercialService {
             null
         );
         return saved;
+    }
+
+    /**
+     * Revises a planner's budget intention while leaving estimates, invoices,
+     * and payments linked to the same allocation identity.
+     */
+    @Transactional
+    public PackageAllocation reviseAllocation(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID allocationId,
+        UpdateAllocationCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        CommercialBudget budget = requireBudget(event.getId());
+        PackageAllocation allocation = commercialPort
+            .findActiveAllocationsByPackageId(packageId)
+            .stream()
+            .filter(item -> item.getId().equals(allocationId))
+            .findFirst()
+            .orElseThrow(() -> new NoSuchElementException(
+                "Package budget purpose not found."));
+        validateAllocation(deliveryPackage, new CreateAllocationCommand(
+            command.label(), command.fundingTreatment(), command.amount(), command.notes()));
+        if (command.reason() == null || command.reason().isBlank()) {
+            throw new IllegalArgumentException("Explain why the package budget changed.");
+        }
+        validateRevisedCapacity(budget, allocation, command);
+
+        BigDecimal previousAmount = allocation.getAmount();
+        String previousLabel = allocation.getLabel();
+        allocation.setLabel(command.label().trim());
+        allocation.setFundingTreatment(command.fundingTreatment());
+        allocation.setAmount(command.amount());
+        allocation.setNotes(trimToNull(command.notes()));
+        PackageAllocation saved = commercialPort.saveAllocation(allocation);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "PACKAGE_BUDGET_REVISED",
+            PACKAGE_ENTITY,
+            deliveryPackage.getId(),
+            tenantContext.getUserId(),
+            previousLabel + " revised from " + previousAmount + " to "
+                + saved.getAmount() + " " + budget.getCurrency(),
+            command.reason().trim()
+        );
+        return saved;
+    }
+
+    /** Checks only the additional controlled-budget capacity introduced by a revision. */
+    private void validateRevisedCapacity(
+        CommercialBudget budget,
+        PackageAllocation allocation,
+        UpdateAllocationCommand command
+    ) {
+        if (command.fundingTreatment() != PackageBudgetTreatment.CONTROLLED_BUDGET) {
+            return;
+        }
+        BigDecimal released = allocation.getFundingTreatment()
+            == PackageBudgetTreatment.CONTROLLED_BUDGET
+                ? allocation.getAmount() : BigDecimal.ZERO;
+        BigDecimal increase = command.amount().subtract(released);
+        if (increase.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        var current = positionCalculator.calculate(
+            budget,
+            commercialPort.findActiveAllocationsByBudgetId(budget.getId()),
+            commercialPort.findLedgerEntriesByBudgetId(budget.getId())
+        );
+        if (current.availableToAllocate().compareTo(increase) < 0) {
+            throw new IllegalStateException(
+                "Budget revision exceeds the authorised budget available after contingency.");
+        }
     }
 
     /**
@@ -150,7 +226,10 @@ public class PackageCommercialService {
     }
 
     /** Enforces allocation semantics before writing commercial authority. */
-    private void validateAllocation(CreateAllocationCommand command) {
+    private void validateAllocation(
+        DeliveryPackage deliveryPackage,
+        CreateAllocationCommand command
+    ) {
         if (command.label() == null || command.label().isBlank()) {
             throw new IllegalArgumentException("Allocation label is required.");
         }
@@ -161,6 +240,24 @@ public class PackageCommercialService {
         if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Allocation amount cannot be negative.");
         }
+        if (!sharesScopeLanguage(deliveryPackage, command.label())
+            && (command.notes() == null || command.notes().isBlank())) {
+            throw new IllegalArgumentException(
+                "Explain how this budget purpose supports the package scope, "
+                    + "or place it in a more suitable package.");
+        }
+    }
+
+    /** Flags budget purposes with no meaningful language in the package boundary. */
+    private boolean sharesScopeLanguage(DeliveryPackage deliveryPackage, String label) {
+        String boundary = (
+            deliveryPackage.getName() + " "
+                + deliveryPackage.getOutcome() + " "
+                + deliveryPackage.getScope()
+        ).toLowerCase();
+        return java.util.Arrays.stream(label.toLowerCase().split("[^a-z0-9]+"))
+            .filter(word -> word.length() > 3)
+            .anyMatch(boundary::contains);
     }
 
     /** Enforces currency and immutable-ledger requirements. */
@@ -212,6 +309,15 @@ public class PackageCommercialService {
         PackageBudgetTreatment fundingTreatment,
         BigDecimal amount,
         String notes
+    ) {}
+
+    /** Input for a reasoned revision of one package budget purpose. */
+    public record UpdateAllocationCommand(
+        String label,
+        PackageBudgetTreatment fundingTreatment,
+        BigDecimal amount,
+        String notes,
+        String reason
     ) {}
 
     /** Input for appending a traceable estimate, quote, commitment, or actual. */

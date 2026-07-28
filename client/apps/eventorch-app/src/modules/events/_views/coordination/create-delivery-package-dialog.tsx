@@ -12,7 +12,9 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
-import { useState } from "react";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import { useCreateDeliveryPackageMutation } from "../../hooks/use-corporate-plan";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
@@ -20,11 +22,41 @@ import type {
   DeliveryStrategy,
   PackageBudgetTreatment,
 } from "../../types/coordination-commercial";
+import {
+  BUDGET_TREATMENT_LABELS,
+  DELIVERY_STRATEGY_LABELS,
+} from "./planner-language";
+export interface DeliveryPackageDraft {
+  readonly name: string;
+  readonly outcome: string;
+  readonly scope: string;
+  readonly deliveryStrategy?: DeliveryStrategy;
+  readonly budgetTreatment?: PackageBudgetTreatment;
+  readonly reportingCategory?: string;
+  readonly sourceType?: string;
+  readonly sourceReference?: string;
+  readonly budgetPurposes?: readonly {
+    readonly label: string;
+    readonly amount: number;
+  }[];
+  readonly providerServices?: readonly {
+    readonly name: string;
+    readonly brief: string;
+  }[];
+  readonly deliverables?: readonly {
+    readonly name: string;
+    readonly acceptanceCriteria: string;
+  }[];
+  readonly tasks?: readonly {
+    readonly title: string;
+  }[];
+}
 
 interface CreateDeliveryPackageDialogProps {
   readonly eventId: string;
   readonly open: boolean;
   readonly teamMembers: readonly EventTeamMemberResponse[];
+  readonly initialDraft?: DeliveryPackageDraft | null;
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -33,6 +65,7 @@ export function CreateDeliveryPackageDialog({
   eventId,
   open,
   teamMembers,
+  initialDraft,
   onOpenChange,
 }: CreateDeliveryPackageDialogProps) {
   const createPackage = useCreateDeliveryPackageMutation(eventId);
@@ -44,7 +77,47 @@ export function CreateDeliveryPackageDialog({
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [targetEndDate, setTargetEndDate] = useState("");
+  const [budgetPurposes, setBudgetPurposes] = useState<
+    { label: string; amount: number }[]
+  >([]);
+  const [providerServices, setProviderServices] = useState<
+    { name: string; brief: string }[]
+  >([]);
+  const [deliverables, setDeliverables] = useState<
+    { name: string; acceptanceCriteria: string }[]
+  >([]);
+  const [tasks, setTasks] = useState<{ title: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const hasIncompleteChildren =
+    budgetPurposes.some((item) => !item.label.trim() || item.amount < 0) ||
+    providerServices.some((item) => !item.name.trim() || !item.brief.trim()) ||
+    deliverables.some(
+      (item) => !item.name.trim() || !item.acceptanceCriteria.trim(),
+    ) ||
+    tasks.some((item) => !item.title.trim());
+
+  /** Loads either a prefilled template or a clean custom package builder. */
+  useEffect(() => {
+    if (!open) return;
+    setName(initialDraft?.name ?? "");
+    setOutcome(initialDraft?.outcome ?? "");
+    setScope(initialDraft?.scope ?? "");
+    setStrategy(initialDraft?.deliveryStrategy ?? "UNDECIDED");
+    setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
+    setOwnerId(undefined);
+    setTargetEndDate("");
+    setBudgetPurposes(
+      initialDraft?.budgetPurposes?.map((item) => ({ ...item })) ?? [],
+    );
+    setProviderServices(
+      initialDraft?.providerServices?.map((item) => ({ ...item })) ?? [],
+    );
+    setDeliverables(
+      initialDraft?.deliverables?.map((item) => ({ ...item })) ?? [],
+    );
+    setTasks(initialDraft?.tasks?.map((item) => ({ ...item })) ?? []);
+    setError(null);
+  }, [initialDraft, open]);
 
   /** Submits one package, then clears the local draft for the next outcome. */
   function submit() {
@@ -58,7 +131,17 @@ export function CreateDeliveryPackageDialog({
         budgetTreatment,
         targetEndDate: targetEndDate || undefined,
         accountableTeamMemberId: ownerId,
-        sourceType: "PLANNER_ADDED",
+        budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
+        providerServices: providerServices.filter(
+          (item) => item.name.trim() && item.brief.trim(),
+        ),
+        deliverables: deliverables.filter(
+          (item) => item.name.trim() && item.acceptanceCriteria.trim(),
+        ),
+        tasks: tasks.filter((item) => item.title.trim()),
+        reportingCategory: initialDraft?.reportingCategory,
+        sourceType: initialDraft?.sourceType ?? "PLANNER_ADDED",
+        sourceReference: initialDraft?.sourceReference,
       },
       {
         onSuccess: () => {
@@ -69,6 +152,10 @@ export function CreateDeliveryPackageDialog({
           setBudgetTreatment("TO_BE_ESTIMATED");
           setOwnerId(undefined);
           setTargetEndDate("");
+          setBudgetPurposes([]);
+          setProviderServices([]);
+          setDeliverables([]);
+          setTasks([]);
           onOpenChange(false);
         },
         onError: (requestError) =>
@@ -84,7 +171,7 @@ export function CreateDeliveryPackageDialog({
 
   return (
     <AppDialog
-      className="sm:max-w-2xl"
+      className="sm:max-w-3xl"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -95,16 +182,23 @@ export function CreateDeliveryPackageDialog({
               createPackage.isPending ||
               !name.trim() ||
               !outcome.trim() ||
-              !scope.trim()
+              !scope.trim() ||
+              hasIncompleteChildren
             }
             onClick={submit}
           >
-            {createPackage.isPending ? "Creating…" : "Create package"}
+            {createPackage.isPending
+              ? "Creating…"
+              : initialDraft
+                ? "Accept blueprint"
+                : "Create package"}
           </Button>
         </div>
       }
       open={open}
-      title="Create delivery package"
+      title={
+        initialDraft ? "Review package blueprint" : "Create delivery package"
+      }
       onOpenChange={onOpenChange}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -136,7 +230,7 @@ export function CreateDeliveryPackageDialog({
           />
         </div>
         <div className="space-y-2">
-          <Label>Delivery strategy</Label>
+          <Label>Who will deliver this?</Label>
           <Select
             value={strategy}
             onValueChange={(value) => setStrategy(value as DeliveryStrategy)}
@@ -145,18 +239,18 @@ export function CreateDeliveryPackageDialog({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="UNDECIDED">Undecided</SelectItem>
-              <SelectItem value="INTERNAL">Internal</SelectItem>
-              <SelectItem value="EXTERNAL">External provider</SelectItem>
-              <SelectItem value="HYBRID">Hybrid</SelectItem>
-              <SelectItem value="CLIENT_DIRECT">Client direct</SelectItem>
-              <SelectItem value="SPONSORED">Sponsored</SelectItem>
-              <SelectItem value="IN_KIND">In kind</SelectItem>
+              {Object.entries(DELIVERY_STRATEGY_LABELS).map(
+                ([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ),
+              )}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-2">
-          <Label>Budget treatment</Label>
+          <Label>How will this be paid for?</Label>
           <Select
             value={budgetTreatment}
             onValueChange={(value) =>
@@ -167,21 +261,16 @@ export function CreateDeliveryPackageDialog({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="TO_BE_ESTIMATED">To be estimated</SelectItem>
-              <SelectItem value="CONTROLLED_BUDGET">
-                Controlled budget
-              </SelectItem>
-              <SelectItem value="CLIENT_DIRECT">Client direct</SelectItem>
-              <SelectItem value="SPONSORED">Sponsored</SelectItem>
-              <SelectItem value="IN_KIND">In kind</SelectItem>
-              <SelectItem value="INTERNAL_RESOURCE">
-                Internal resource
-              </SelectItem>
+              {Object.entries(BUDGET_TREATMENT_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-2">
-          <Label>Accountable owner</Label>
+          <Label>Package owner</Label>
           <Select value={ownerId} onValueChange={setOwnerId}>
             <SelectTrigger>
               <SelectValue placeholder="Assign later" />
@@ -205,8 +294,247 @@ export function CreateDeliveryPackageDialog({
             onChange={(event) => setTargetEndDate(event.target.value)}
           />
         </div>
+        <BuilderSection
+          actionLabel="Add budget purpose"
+          title="Package budget"
+          onAdd={() =>
+            setBudgetPurposes((current) => [
+              ...current,
+              { label: "", amount: 0 },
+            ])
+          }
+        >
+          {budgetPurposes.map((purpose, index) => (
+            <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]" key={index}>
+              <Input
+                aria-label={`Budget purpose ${index + 1}`}
+                placeholder="Purpose"
+                value={purpose.label}
+                onChange={(event) =>
+                  setBudgetPurposes((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, label: event.target.value }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <Input
+                aria-label={`Budget amount ${index + 1}`}
+                min="0"
+                type="number"
+                value={purpose.amount}
+                onChange={(event) =>
+                  setBudgetPurposes((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, amount: Number(event.target.value) }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <RemoveButton
+                label={`Remove ${purpose.label || "budget purpose"}`}
+                onClick={() =>
+                  setBudgetPurposes((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </BuilderSection>
+        <BuilderSection
+          actionLabel="Add provider service"
+          title="Provider services"
+          onAdd={() =>
+            setProviderServices((current) => [
+              ...current,
+              { name: "", brief: "" },
+            ])
+          }
+        >
+          {providerServices.map((service, index) => (
+            <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]" key={index}>
+              <Input
+                aria-label={`Provider service ${index + 1}`}
+                placeholder="Service name"
+                value={service.name}
+                onChange={(event) =>
+                  setProviderServices((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, name: event.target.value }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <Input
+                aria-label={`Provider service brief ${index + 1}`}
+                placeholder="What the provider must deliver"
+                value={service.brief}
+                onChange={(event) =>
+                  setProviderServices((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, brief: event.target.value }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <RemoveButton
+                label={`Remove ${service.name || "provider service"}`}
+                onClick={() =>
+                  setProviderServices((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </BuilderSection>
+        <BuilderSection
+          actionLabel="Add deliverable"
+          title="Expected deliverables"
+          onAdd={() =>
+            setDeliverables((current) => [
+              ...current,
+              { name: "", acceptanceCriteria: "" },
+            ])
+          }
+        >
+          {deliverables.map((deliverable, index) => (
+            <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]" key={index}>
+              <Input
+                aria-label={`Expected deliverable ${index + 1}`}
+                placeholder="Deliverable"
+                value={deliverable.name}
+                onChange={(event) =>
+                  setDeliverables((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, name: event.target.value }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <Input
+                aria-label={`Approval requirement ${index + 1}`}
+                placeholder="What approval requires"
+                value={deliverable.acceptanceCriteria}
+                onChange={(event) =>
+                  setDeliverables((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? {
+                            ...item,
+                            acceptanceCriteria: event.target.value,
+                          }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <RemoveButton
+                label={`Remove ${deliverable.name || "deliverable"}`}
+                onClick={() =>
+                  setDeliverables((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </BuilderSection>
+        <BuilderSection
+          actionLabel="Add task"
+          title="Starting tasks"
+          onAdd={() => setTasks((current) => [...current, { title: "" }])}
+        >
+          {tasks.map((task, index) => (
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto]" key={index}>
+              <Input
+                aria-label={`Starting task ${index + 1}`}
+                placeholder="Task"
+                value={task.title}
+                onChange={(event) =>
+                  setTasks((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, title: event.target.value }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <RemoveButton
+                label={`Remove ${task.title || "task"}`}
+                onClick={() =>
+                  setTasks((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </BuilderSection>
       </div>
       {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
     </AppDialog>
+  );
+}
+
+interface BuilderSectionProps {
+  readonly title: string;
+  readonly actionLabel: string;
+  readonly children: ReactNode;
+  readonly onAdd: () => void;
+}
+
+/** Provides one consistent editable child-record section for every package source. */
+function BuilderSection({
+  title,
+  actionLabel,
+  children,
+  onAdd,
+}: BuilderSectionProps) {
+  return (
+    <section className="space-y-3 border-t border-rule pt-4 sm:col-span-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        <Button size="sm" type="button" variant="outline" onClick={onAdd}>
+          <Icon name="Plus" size={14} />
+          {actionLabel}
+        </Button>
+      </div>
+      <div className="space-y-2">{children}</div>
+    </section>
+  );
+}
+
+/** Removes one draft child record without affecting the rest of the package. */
+function RemoveButton({
+  label,
+  onClick,
+}: {
+  readonly label: string;
+  readonly onClick: () => void;
+}) {
+  return (
+    <Button
+      aria-label={label}
+      size="icon"
+      title={label}
+      type="button"
+      variant="ghost"
+      onClick={onClick}
+    >
+      <Icon name="Trash2" size={14} />
+    </Button>
   );
 }

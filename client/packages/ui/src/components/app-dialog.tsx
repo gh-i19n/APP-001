@@ -2,12 +2,19 @@
 
 import { type ReactNode } from "react";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./dialog";
 
 interface AppDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly title: string;
+  readonly description?: string;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
   readonly className?: string;
@@ -17,6 +24,7 @@ export function AppDialog({
   open,
   onOpenChange,
   title,
+  description,
   children,
   footer,
   className,
@@ -33,6 +41,9 @@ export function AppDialog({
           <DialogTitle className="text-xs font-semibold text-ink leading-none">
             {title}
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            {description ?? title}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto min-h-0 px-5 py-4">
           {children}

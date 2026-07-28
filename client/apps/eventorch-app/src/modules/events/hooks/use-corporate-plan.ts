@@ -11,6 +11,7 @@ import type {
 } from "../types/corporate-planning";
 import type {
   CreateDeliveryPackageInput,
+  DeliveryPackageTemplateContents,
   CommercialLedgerEntryType,
   DeliveryPackageStatus,
   PackageAssignmentRole,
@@ -32,6 +33,128 @@ export function useCoordinationCommercialWorkspace(eventId?: string) {
     ),
     (service) => service.getCoordinationCommercialWorkspace(eventId!),
     { enabled: !!eventId, staleTime: 10_000, retry: false },
+  );
+}
+
+/** Loads the package-centred RFP workspace without reading the legacy service graph. */
+export function useProcurementWorkspace(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.procurement(eventId ?? ""),
+    (service) => service.getProcurementWorkspace(eventId!),
+    { enabled: Boolean(eventId) },
+  );
+}
+
+/** Prepares one RFP draft beneath a package service need. */
+export function useCreateProcurementRfpMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly engagementId: string;
+        readonly title: string;
+        readonly scope: string;
+        readonly evaluationCriteria: string;
+        readonly responseDeadline?: string;
+      },
+    ) =>
+      service.createProcurementRfp(
+        eventId!,
+        input.packageId,
+        input.engagementId,
+        input,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Adds a provider-directory company to an RFP shortlist. */
+export function useShortlistRfpVendorMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly rfpId: string; readonly providerId: string },
+    ) => service.shortlistRfpVendor(eventId!, input.rfpId, input.providerId),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Issues a prepared RFP to every shortlisted vendor. */
+export function useIssueProcurementRfpMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, rfpId: string) => service.issueProcurementRfp(eventId!, rfpId),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Records a vendor proposal received for an issued RFP. */
+export function useRecordRfpProposalMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly rfpId: string;
+        readonly candidateId: string;
+        readonly amount: number;
+        readonly currency: string;
+        readonly deliverySummary: string;
+        readonly terms?: string;
+        readonly validUntil?: string;
+      },
+    ) =>
+      service.recordRfpProposal(
+        eventId!,
+        input.rfpId,
+        input.candidateId,
+        input,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Marks one vendor proposal as the planner's recommendation. */
+export function useRecommendRfpProposalMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly rfpId: string; readonly proposalId: string },
+    ) => service.recommendRfpProposal(eventId!, input.rfpId, input.proposalId),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Awards the recommended proposal and refreshes procurement and package views. */
+export function useAwardRfpProposalMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly rfpId: string; readonly proposalId: string },
+    ) => service.awardRfpProposal(eventId!, input.rfpId, input.proposalId),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.procurement(eventId),
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+            ]
+          : [],
+    },
   );
 }
 
@@ -86,6 +209,35 @@ export function useCreateDeliveryPackageMutation(eventId?: string) {
   return useServiceMutation(
     (service, input: CreateDeliveryPackageInput) =>
       service.createDeliveryPackage(eventId!, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
+              queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
+            ]
+          : [],
+    },
+  );
+}
+
+/** Adds only missing child records to a package created by an older template. */
+export function useApplyDeliveryPackageTemplateMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly contents: DeliveryPackageTemplateContents;
+      },
+    ) =>
+      service.applyDeliveryPackageTemplateContents(
+        eventId!,
+        input.packageId,
+        input.contents,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -187,6 +339,36 @@ export function useAllocateDeliveryPackageMutation(eventId?: string) {
   );
 }
 
+/** Revises a planned package budget purpose and refreshes all projections. */
+export function useReviseDeliveryPackageAllocationMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly allocationId: string;
+        readonly label: string;
+        readonly fundingTreatment: PackageBudgetTreatment;
+        readonly amount: number;
+        readonly notes?: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.reviseDeliveryPackageAllocation(
+        eventId!,
+        input.packageId,
+        input.allocationId,
+        input,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
 /** Appends an immutable estimate, quote, commitment, invoice, or payment fact. */
 export function useAppendPackageLedgerEntryMutation(eventId?: string) {
   return useServiceMutation(
@@ -255,6 +437,37 @@ export function useTransitionPackageEngagementMutation(eventId?: string) {
       invalidateQueries: () =>
         eventId
           ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Cancels a provider need and refreshes procurement-facing package data. */
+export function useCancelPackageEngagementMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly engagementId: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.cancelPackageEngagement(
+        eventId!,
+        input.packageId,
+        input.engagementId,
+        input.reason,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
+              queryKeyRegistry.planning.procurement(eventId),
+            ]
           : [],
     },
   );

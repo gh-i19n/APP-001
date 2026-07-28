@@ -45,6 +45,18 @@ function serviceStatusBadge(service: PlanningServiceNode) {
   return null;
 }
 
+/** Groups vendor-sourcing choices by catalog category so labels do not look unrelated. */
+function groupServicesByCategory(services: readonly PlanningServiceNode[]) {
+  return services.reduce<Record<string, PlanningServiceNode[]>>(
+    (groups, service) => {
+      const category = service.category || "Uncategorised services";
+      groups[category] = [...(groups[category] ?? []), service];
+      return groups;
+    },
+    {},
+  );
+}
+
 export function ServicePicker({
   services,
   selectedId,
@@ -72,37 +84,47 @@ export function ServicePicker({
     );
   }
 
+  const groupedServices = groupServicesByCategory(services);
+
   return (
-    <div className="space-y-1 p-1">
-      {services.map((service) => {
-        const isSelected = service.id === selectedId;
-        return (
-          <button
-            key={service.id}
-            className={`flex w-full flex-col gap-1 rounded-lg px-3 py-2.5 text-left transition-colors ${
-              isSelected ? "bg-ink text-paper" : "text-ink hover:bg-eo-card"
-            }`}
-            type="button"
-            onClick={() => onSelect(service.id)}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span
-                className={`text-sm font-medium leading-snug ${
-                  isSelected ? "text-paper" : "text-ink"
+    <div className="space-y-3 p-1">
+      {Object.entries(groupedServices).map(([category, categoryServices]) => (
+        <div className="space-y-1" key={category}>
+          <p className="px-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+            {category}
+          </p>
+          {categoryServices.map((service) => {
+            const isSelected = service.id === selectedId;
+            return (
+              <button
+                key={service.id}
+                className={`flex w-full flex-col gap-1 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                  isSelected ? "bg-ink text-paper" : "text-ink hover:bg-eo-card"
                 }`}
+                type="button"
+                onClick={() => onSelect(service.id)}
               >
-                {service.label}
-              </span>
-              {serviceStatusBadge(service)}
-            </div>
-            <span
-              className={`text-xs ${isSelected ? "text-paper/60" : "text-ink-5"}`}
-            >
-              {service.category}
-            </span>
-          </button>
-        );
-      })}
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className={`text-sm font-medium leading-snug ${
+                      isSelected ? "text-paper" : "text-ink"
+                    }`}
+                  >
+                    {service.label}
+                  </span>
+                  {serviceStatusBadge(service)}
+                </div>
+                <span
+                  className={`text-xs ${isSelected ? "text-paper/60" : "text-ink-5"}`}
+                >
+                  Catalog service
+                  {service.serviceCode ? ` · ${service.serviceCode}` : ""}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

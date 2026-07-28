@@ -21,6 +21,10 @@ import { useState } from "react";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import { DeliveryPackageWorkspaceDialog } from "./delivery-package-workspace-dialog";
+import {
+  DELIVERY_STRATEGY_LABELS,
+  PACKAGE_HEALTH_LABELS,
+} from "./planner-language";
 
 interface DeliveryPackageBoardProps {
   readonly eventId?: string;
@@ -103,7 +107,7 @@ export function DeliveryPackageBoard({
                     </CardTitle>
                   </div>
                   <Badge variant={healthVariant(deliveryPackage.health)}>
-                    {deliveryPackage.health.replaceAll("_", " ")}
+                    {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                   </Badge>
                 </div>
               </CardHeader>
@@ -113,7 +117,7 @@ export function DeliveryPackageBoard({
                 </p>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <p className="text-ink-4">Accountable</p>
+                    <p className="text-ink-4">Owner</p>
                     <p className="mt-1 font-medium text-ink">
                       {ownerName ?? "Unassigned"}
                     </p>
@@ -121,11 +125,13 @@ export function DeliveryPackageBoard({
                   <div>
                     <p className="text-ink-4">Delivery</p>
                     <p className="mt-1 font-medium text-ink">
-                      {deliveryPackage.deliveryStrategy.replaceAll("_", " ")}
+                      {DELIVERY_STRATEGY_LABELS[
+                        deliveryPackage.deliveryStrategy
+                      ]}
                     </p>
                   </div>
                   <div>
-                    <p className="text-ink-4">Allocated</p>
+                    <p className="text-ink-4">Planned budget</p>
                     <p className="mt-1 font-medium text-ink">
                       {allocated.toLocaleString()}
                     </p>
@@ -141,7 +147,7 @@ export function DeliveryPackageBoard({
                 <div className="flex items-center justify-between border-t border-rule pt-3">
                   <span className="text-xs text-ink-4">
                     {deliveryPackage.serviceEngagements.length} provider
-                    engagement
+                    service
                     {deliveryPackage.serviceEngagements.length === 1 ? "" : "s"}
                   </span>
                   <Button
@@ -149,7 +155,7 @@ export function DeliveryPackageBoard({
                     variant="outline"
                     onClick={() => setSelectedId(deliveryPackage.id)}
                   >
-                    Open workspace
+                    Open package
                     <Icon name="ArrowRight" size={12} />
                   </Button>
                 </div>

@@ -23,11 +23,10 @@ import {
 } from "../../hooks/use-corporate-plan";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
-  CommercialLedgerEntryType,
   PackageAllocation,
   PackageBudgetTreatment,
-  ServiceEngagement,
 } from "../../types/coordination-commercial";
+import { BUDGET_TREATMENT_LABELS } from "./planner-language";
 
 export type PackageRecordKind =
   | "allocation"
@@ -39,19 +38,20 @@ export type PackageRecordKind =
 interface AddPackageRecordDialogProps {
   readonly eventId: string;
   readonly packageId: string;
+  readonly packageName: string;
+  readonly packageScope: string;
   readonly kind: PackageRecordKind | null;
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly allocations: readonly PackageAllocation[];
-  readonly engagements: readonly ServiceEngagement[];
   readonly onOpenChange: (open: boolean) => void;
 }
 
 const TITLES: Record<PackageRecordKind, string> = {
-  allocation: "Allocate package funding",
-  ledger: "Record commercial fact",
-  engagement: "Add provider engagement",
-  deliverable: "Define package deliverable",
-  task: "Create package task",
+  allocation: "Set aside package budget",
+  ledger: "Update package cost estimate",
+  engagement: "Add a required provider service",
+  deliverable: "Add an expected deliverable",
+  task: "Add a task",
 };
 
 /**
@@ -61,10 +61,11 @@ const TITLES: Record<PackageRecordKind, string> = {
 export function AddPackageRecordDialog({
   eventId,
   packageId,
+  packageName,
+  packageScope,
   kind,
   teamMembers,
   allocations,
-  engagements,
   onOpenChange,
 }: AddPackageRecordDialogProps) {
   const allocate = useAllocateDeliveryPackageMutation(eventId);
@@ -80,10 +81,7 @@ export function AddPackageRecordDialog({
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [fundingTreatment, setFundingTreatment] =
     useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
-  const [ledgerType, setLedgerType] =
-    useState<CommercialLedgerEntryType>("PACKAGE_ESTIMATE");
   const [allocationId, setAllocationId] = useState<string | undefined>();
-  const [engagementId, setEngagementId] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const pending =
     allocate.isPending ||
@@ -91,6 +89,16 @@ export function AddPackageRecordDialog({
     engage.isPending ||
     deliver.isPending ||
     createTask.isPending;
+  const allocationNeedsExplanation =
+    kind === "allocation" &&
+    name.trim().length > 0 &&
+    !name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 3)
+      .some((word) =>
+        `${packageName} ${packageScope}`.toLowerCase().includes(word),
+      );
 
   /** Clears the shared draft after any successful child-record command. */
   function complete() {
@@ -101,7 +109,6 @@ export function AddPackageRecordDialog({
     setDate("");
     setOwnerId(undefined);
     setAllocationId(undefined);
-    setEngagementId(undefined);
     setError(null);
     onOpenChange(false);
   }
@@ -132,8 +139,7 @@ export function AddPackageRecordDialog({
         {
           packageId,
           packageAllocationId: allocationId,
-          serviceEngagementId: engagementId,
-          entryType: ledgerType,
+          entryType: "PACKAGE_ESTIMATE",
           status: "APPROVED",
           amount: Number(amount),
           reference: name || undefined,
@@ -197,9 +203,8 @@ export function AddPackageRecordDialog({
               (kind === "deliverable" && !criteria.trim()) ||
               ((kind === "allocation" || kind === "ledger") &&
                 (!amount || Number.isNaN(Number(amount)))) ||
-              (kind === "ledger" &&
-                ledgerType === "COMMITMENT" &&
-                !engagementId)
+              (kind === "ledger" && !allocationId) ||
+              (allocationNeedsExplanation && !description.trim())
             }
             onClick={submit}
           >
@@ -208,7 +213,7 @@ export function AddPackageRecordDialog({
         </div>
       }
       open={kind !== null}
-      title={kind ? TITLES[kind] : "Add package record"}
+      title={kind ? TITLES[kind] : "Add to package"}
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
@@ -217,9 +222,9 @@ export function AddPackageRecordDialog({
             {kind === "task"
               ? "Task"
               : kind === "allocation"
-                ? "Allocation label"
+                ? "Budget purpose"
                 : kind === "ledger"
-                  ? "Reference"
+                  ? "Estimate name"
                   : "Name"}
           </Label>
           <Input
@@ -227,12 +232,18 @@ export function AddPackageRecordDialog({
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
+          {allocationNeedsExplanation ? (
+            <p className="text-xs leading-relaxed text-warning">
+              This purpose does not appear in the package direction. Explain
+              why it belongs here, or add it to a more suitable package.
+            </p>
+          ) : null}
         </div>
 
         {kind === "allocation" ? (
           <>
             <div className="space-y-2">
-              <Label>Funding treatment</Label>
+              <Label>How will this be paid for?</Label>
               <Select
                 value={fundingTreatment}
                 onValueChange={(value) =>
@@ -243,15 +254,13 @@ export function AddPackageRecordDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CONTROLLED_BUDGET">
-                    Controlled budget
-                  </SelectItem>
-                  <SelectItem value="CLIENT_DIRECT">Client direct</SelectItem>
-                  <SelectItem value="SPONSORED">Sponsored</SelectItem>
-                  <SelectItem value="IN_KIND">In kind</SelectItem>
-                  <SelectItem value="INTERNAL_RESOURCE">
-                    Internal resource
-                  </SelectItem>
+                  {Object.entries(BUDGET_TREATMENT_LABELS)
+                    .filter(([value]) => value !== "TO_BE_ESTIMATED")
+                    .map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -271,53 +280,15 @@ export function AddPackageRecordDialog({
         {kind === "ledger" ? (
           <>
             <div className="space-y-2">
-              <Label>Commercial fact</Label>
-              <Select
-                value={ledgerType}
-                onValueChange={(value) =>
-                  setLedgerType(value as CommercialLedgerEntryType)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="PACKAGE_ESTIMATE">
-                    Package estimate
-                  </SelectItem>
-                  <SelectItem value="SUPPLIER_QUOTE">Supplier quote</SelectItem>
-                  <SelectItem value="COMMITMENT">Commitment</SelectItem>
-                  <SelectItem value="INVOICE">Invoice</SelectItem>
-                  <SelectItem value="PAYMENT">Payment</SelectItem>
-                  <SelectItem value="CREDIT">Credit</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Package allocation</Label>
+              <Label>Which budget purpose does this estimate belong to?</Label>
               <Select value={allocationId} onValueChange={setAllocationId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Optional allocation" />
+                  <SelectValue placeholder="Choose a package budget purpose" />
                 </SelectTrigger>
                 <SelectContent>
                   {allocations.map((allocation) => (
                     <SelectItem key={allocation.id} value={allocation.id}>
                       {allocation.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Provider engagement</Label>
-              <Select value={engagementId} onValueChange={setEngagementId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Required for commitments" />
-                </SelectTrigger>
-                <SelectContent>
-                  {engagements.map((engagement) => (
-                    <SelectItem key={engagement.id} value={engagement.id}>
-                      {engagement.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -339,9 +310,11 @@ export function AddPackageRecordDialog({
         <div className="space-y-2">
           <Label htmlFor="package-record-description">
             {kind === "engagement"
-              ? "Provider brief"
+              ? "What must the provider deliver?"
               : kind === "allocation"
-                ? "Notes"
+                ? allocationNeedsExplanation
+                  ? "Why does this belong in this package?"
+                  : "Notes"
                 : "Description"}
           </Label>
           <Textarea

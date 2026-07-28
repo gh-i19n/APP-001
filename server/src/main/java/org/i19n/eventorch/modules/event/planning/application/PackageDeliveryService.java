@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -116,6 +117,38 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /** Cancels an active provider need without erasing its procurement history. */
+    @Transactional
+    public ServiceEngagement cancelEngagement(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID engagementId,
+        String reason
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requirePackage(event, packageId);
+        ServiceEngagement engagement = commercialPort
+            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
+            throw new IllegalStateException("A completed provider service cannot be cancelled.");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Explain why this provider service is cancelled.");
+        }
+        engagement.setLifecycleStatus(ServiceEngagementStatus.CANCELLED);
+        engagement.setActive(false);
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(
+            event,
+            saved.getId(),
+            "SERVICE_ENGAGEMENT_CANCELLED",
+            saved.getName() + " cancelled: " + reason.trim()
+        );
+        return saved;
+    }
+
     /** Creates an inspectable output with explicit acceptance criteria. */
     @Transactional
     public PackageDeliverable createDeliverable(
@@ -203,11 +236,11 @@ public class PackageDeliveryService {
         if (command.title() == null || command.title().isBlank()) {
             throw new IllegalArgumentException("Task title is required.");
         }
-        if (command.assignedTo() != null) {
-            teamMemberPort.findTeamMemberByIdAndEventId(command.assignedTo(), event.getId())
+        EventTeamMember assignee = command.assignedTo() == null
+            ? null
+            : teamMemberPort.findTeamMemberByIdAndEventId(command.assignedTo(), event.getId())
                 .orElseThrow(() -> new IllegalArgumentException(
                     "Task assignee must belong to the event planning team."));
-        }
         UUID taskContextId = UUID.randomUUID();
         WorkItem saved = collaborationService.synchronizeWorkItem(
             new EventCollaborationService.WorkItemProjection(
@@ -223,7 +256,7 @@ public class PackageDeliveryService {
                 trimToNull(command.description()),
                 "OPEN",
                 normalizePriority(command.priority()),
-                command.assignedTo(),
+                assignee == null ? null : assignee.getUserId(),
                 tenantContext.getUserId(),
                 command.dueDate(),
                 null

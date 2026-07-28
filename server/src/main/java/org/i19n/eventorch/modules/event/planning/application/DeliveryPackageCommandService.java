@@ -45,6 +45,8 @@ public class DeliveryPackageCommandService {
     private final EventCollaborationPort eventPort;
     private final EventTeamMemberPort teamMemberPort;
     private final EventCollaborationService collaborationService;
+    private final PackageCommercialService packageCommercialService;
+    private final PackageDeliveryService packageDeliveryService;
     private final TenantContext tenantContext;
 
     /**
@@ -92,6 +94,17 @@ public class DeliveryPackageCommandService {
                 PackageAssignmentRole.ACCOUNTABLE
             );
         }
+        createTemplateContents(
+            eventIdOrSlug,
+            saved,
+            command.accountableTeamMemberId(),
+            new TemplateContentsCommand(
+                command.budgetPurposes(),
+                command.providerServices(),
+                command.deliverables(),
+                command.tasks()
+            )
+        );
         collaborationService.trackActivity(
             event.getOrganizationId(),
             event.getId(),
@@ -103,6 +116,97 @@ public class DeliveryPackageCommandService {
             null
         );
         return saved;
+    }
+
+    /** Creates the reviewed template contents in the same transaction as the package. */
+    private void createTemplateContents(
+        String eventIdOrSlug,
+        DeliveryPackage deliveryPackage,
+        UUID ownerTeamMemberId,
+        TemplateContentsCommand command
+    ) {
+        for (InitialBudgetPurpose purpose : command.budgetPurposes()) {
+            packageCommercialService.allocate(
+                eventIdOrSlug,
+                deliveryPackage.getId(),
+                new PackageCommercialService.CreateAllocationCommand(
+                    purpose.label(),
+                    deliveryPackage.getBudgetTreatment(),
+                    purpose.amount(),
+                    "Added from the reviewed package template."
+                )
+            );
+        }
+        for (InitialProviderService service : command.providerServices()) {
+            packageDeliveryService.createEngagement(
+                eventIdOrSlug,
+                deliveryPackage.getId(),
+                new PackageDeliveryService.CreateEngagementCommand(
+                    service.name(), service.brief(), null, null,
+                    deliveryPackage.getTargetEndDate()
+                )
+            );
+        }
+        for (InitialDeliverable deliverable : command.deliverables()) {
+            packageDeliveryService.createDeliverable(
+                eventIdOrSlug,
+                deliveryPackage.getId(),
+                new PackageDeliveryService.CreateDeliverableCommand(
+                    null, deliverable.name(), null, deliverable.acceptanceCriteria(),
+                    ownerTeamMemberId, deliveryPackage.getTargetEndDate()
+                )
+            );
+        }
+        for (InitialTask task : command.tasks()) {
+            packageDeliveryService.createTask(
+                eventIdOrSlug,
+                deliveryPackage.getId(),
+                new PackageDeliveryService.CreatePackageTaskCommand(
+                    task.title(), null, "MEDIUM", ownerTeamMemberId,
+                    deliveryPackage.getTargetEndDate()
+                )
+            );
+        }
+    }
+
+    /** Fills missing records on an older template package without duplicating existing work. */
+    @Transactional
+    public DeliveryPackage applyTemplateContents(
+        String eventIdOrSlug,
+        UUID packageId,
+        TemplateContentsCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        UUID ownerId = commercialPort.findActiveAssignments(packageId).stream()
+            .filter(item -> item.getAssignmentRole() == PackageAssignmentRole.ACCOUNTABLE)
+            .map(PackageAssignment::getTeamMemberId)
+            .findFirst()
+            .orElse(null);
+        boolean hasDeliverables =
+            !commercialPort.findDeliverablesByPackageId(packageId).isEmpty();
+        TemplateContentsCommand missingOnly = new TemplateContentsCommand(
+            commercialPort.findActiveAllocationsByPackageId(packageId).isEmpty()
+                ? command.budgetPurposes() : List.of(),
+            commercialPort.findActiveEngagementsByPackageId(packageId).isEmpty()
+                ? command.providerServices() : List.of(),
+            !hasDeliverables
+                ? command.deliverables() : List.of(),
+            !hasDeliverables
+                ? command.tasks() : List.of()
+        );
+        createTemplateContents(eventIdOrSlug, deliveryPackage, ownerId, missingOnly);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "DELIVERY_PACKAGE_TEMPLATE_COMPLETED",
+            ENTITY_TYPE,
+            deliveryPackage.getId(),
+            tenantContext.getUserId(),
+            "Missing template setup added to " + deliveryPackage.getName(),
+            null
+        );
+        return deliveryPackage;
     }
 
     /** Adds or replaces package accountability while preserving ended history. */
@@ -386,7 +490,31 @@ public class DeliveryPackageCommandService {
         String sourceReference,
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate,
-        UUID accountableTeamMemberId
+        UUID accountableTeamMemberId,
+        List<InitialBudgetPurpose> budgetPurposes,
+        List<InitialProviderService> providerServices,
+        List<InitialDeliverable> deliverables,
+        List<InitialTask> tasks
+    ) {}
+
+    /** One reviewed budget purpose supplied by a package template. */
+    public record InitialBudgetPurpose(String label, BigDecimal amount) {}
+
+    /** One reviewed provider need supplied by a package template. */
+    public record InitialProviderService(String name, String brief) {}
+
+    /** One reviewed deliverable supplied by a package template. */
+    public record InitialDeliverable(String name, String acceptanceCriteria) {}
+
+    /** One reviewed planning task supplied by a package template. */
+    public record InitialTask(String title) {}
+
+    /** Complete reviewed child-record set supplied by a package template. */
+    public record TemplateContentsCommand(
+        List<InitialBudgetPurpose> budgetPurposes,
+        List<InitialProviderService> providerServices,
+        List<InitialDeliverable> deliverables,
+        List<InitialTask> tasks
     ) {}
 
     /** Assigns one event-team member to a package responsibility. */

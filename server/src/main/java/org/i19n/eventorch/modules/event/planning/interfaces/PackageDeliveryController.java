@@ -60,6 +60,21 @@ public class PackageDeliveryController {
                     eventId, packageId, engagementId, request.status()))));
     }
 
+    /** Cancels a provider need and records the planner's reason. */
+    @PostMapping("/service-engagements/{engagementId}/cancel")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> cancel(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.CancelEngagement request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.cancelEngagement(
+                    eventId, packageId, engagementId, request.reason()))));
+    }
+
     /** Defines an inspectable output and its acceptance standard. */
     @PostMapping("/deliverables")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")

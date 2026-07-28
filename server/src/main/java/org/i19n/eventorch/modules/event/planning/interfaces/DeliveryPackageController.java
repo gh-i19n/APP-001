@@ -54,14 +54,24 @@ public class DeliveryPackageController {
         @PathVariable String eventId,
         @Valid @RequestBody CoordinationCommercialRequests.CreatePackage request
     ) {
-        var command = new DeliveryPackageCommandService.CreatePackageCommand(
-            request.name(), request.outcome(), request.scope(), request.deliveryStrategy(),
-            request.budgetTreatment(), request.reportingCategory(), request.sourceType(),
-            request.sourceReference(), request.targetStartDate(), request.targetEndDate(),
-            request.accountableTeamMemberId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Package.from(
-                commandService.create(eventId, command))));
+                commandService.create(eventId, toCreateCommand(request)))));
+    }
+
+    /** Adds missing practical records to a package created by an older template. */
+    @PostMapping("/packages/{packageId}/template-contents")
+    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>>
+    applyTemplateContents(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.ApplyTemplateContents request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Package.from(
+                commandService.applyTemplateContents(
+                    eventId, packageId, toTemplateContentsCommand(request)))));
     }
 
     /** Adds or replaces a package accountability relationship. */
@@ -115,5 +125,45 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationBaselineResponse.from(baselineService.baseline(eventId))));
+    }
+
+    /** Maps the package request and its reviewed template children to one command. */
+    private DeliveryPackageCommandService.CreatePackageCommand toCreateCommand(
+        CoordinationCommercialRequests.CreatePackage request
+    ) {
+        var contents = toTemplateContentsCommand(
+            new CoordinationCommercialRequests.ApplyTemplateContents(
+                request.budgetPurposes(),
+                request.providerServices(),
+                request.deliverables(),
+                request.tasks()
+            )
+        );
+        return new DeliveryPackageCommandService.CreatePackageCommand(
+            request.name(), request.outcome(), request.scope(), request.deliveryStrategy(),
+            request.budgetTreatment(), request.reportingCategory(), request.sourceType(),
+            request.sourceReference(), request.targetStartDate(), request.targetEndDate(),
+            request.accountableTeamMemberId(), contents.budgetPurposes(),
+            contents.providerServices(), contents.deliverables(), contents.tasks()
+        );
+    }
+
+    /** Maps optional template lists to non-null command collections. */
+    private DeliveryPackageCommandService.TemplateContentsCommand toTemplateContentsCommand(
+        CoordinationCommercialRequests.ApplyTemplateContents request
+    ) {
+        return new DeliveryPackageCommandService.TemplateContentsCommand(
+            request.budgetPurposes() == null ? java.util.List.of() : request.budgetPurposes().stream()
+                .map(item -> new DeliveryPackageCommandService.InitialBudgetPurpose(
+                    item.label(), item.amount())).toList(),
+            request.providerServices() == null ? java.util.List.of() : request.providerServices().stream()
+                .map(item -> new DeliveryPackageCommandService.InitialProviderService(
+                    item.name(), item.brief())).toList(),
+            request.deliverables() == null ? java.util.List.of() : request.deliverables().stream()
+                .map(item -> new DeliveryPackageCommandService.InitialDeliverable(
+                    item.name(), item.acceptanceCriteria())).toList(),
+            request.tasks() == null ? java.util.List.of() : request.tasks().stream()
+                .map(item -> new DeliveryPackageCommandService.InitialTask(item.title())).toList()
+        );
     }
 }

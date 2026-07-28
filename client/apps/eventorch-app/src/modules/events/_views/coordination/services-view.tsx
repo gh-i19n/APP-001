@@ -18,6 +18,10 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import {
+  ENGAGEMENT_STATUS_LABELS,
+  PACKAGE_STATUS_LABELS,
+} from "./planner-language";
 
 /** Projects external provider work from packages without creating a second service model. */
 export function ServicesView() {
@@ -38,15 +42,14 @@ export function ServicesView() {
       {() => (
         <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Coordination projection
+            Services
           </p>
           <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
-            Provider engagements
+            Provider services
           </h1>
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-4">
-            External services are sourcing and delivery relationships beneath a
-            delivery package. Open the package workspace to coordinate its
-            owner, commercial facts, tasks, and accepted outputs together.
+            See every service that needs an external provider, where it sits in
+            procurement, and the work it supports.
           </p>
 
           {!workspace.isLoading && engagements.length === 0 ? (
@@ -55,10 +58,10 @@ export function ServicesView() {
                 <EmptyMedia variant="icon">
                   <Icon name="Briefcase" size={20} />
                 </EmptyMedia>
-                <EmptyTitle>No provider engagements</EmptyTitle>
+                <EmptyTitle>No provider services yet</EmptyTitle>
                 <EmptyDescription>
-                  Add provider work inside an external, hybrid, client-direct,
-                  or sponsored delivery package.
+                  Add a service to the relevant delivery package when outside
+                  support is needed.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -80,7 +83,7 @@ export function ServicesView() {
                         </CardTitle>
                       </div>
                       <Badge variant="outline">
-                        {engagement.lifecycleStatus.replaceAll("_", " ")}
+                        {ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -91,7 +94,7 @@ export function ServicesView() {
                     <div className="mt-4 flex flex-wrap gap-2 text-xs text-ink-4">
                       <span>
                         Package:{" "}
-                        {deliveryPackage.lifecycleStatus.replaceAll("_", " ")}
+                        {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
                       </span>
                       <span>·</span>
                       <span>
