@@ -641,3 +641,17 @@ once the owner decides it's not worth covering.
 - **Why it matters:** graph and timeline must highlight the same sequence, and
   a false critical-path badge would teach planners to distrust the view.
 - **Added:** 2026-07-28, during `refactor/coordination-commercial-backbone`.
+
+### Migration guard: entity/schema column type parity
+- **Where:** `V126__widen_deadline_warning_days.sql`;
+  `UserNotificationPreference.deadlineWarningDays`.
+- **Behavior to cover:** a real-Postgres migration test (V1→V126 chain, same
+  pattern as the V123 test) asserting `user_notification_preferences
+  .deadline_warning_days` is `integer`, and that the `BETWEEN 1 AND 7` check
+  constraint still exists and rejects 0 and 8.
+- **Why it matters:** V61 declared this column `SMALLINT` while the JPA field
+  is `int` (→ Hibernate `INTEGER`), which fails schema validation on every
+  boot until this migration runs. Nothing currently guards against a future
+  migration reintroducing a narrower type for an `int`/`long` field.
+- **Added:** 2026-07-29, during `refactor/coordination-commercial-backbone`
+  (bootRun failure fix).
