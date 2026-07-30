@@ -53,80 +53,159 @@ const ORG_CAPABILITIES: readonly Capability[] = [
 ];
 
 const EVENT_ROLES = [
-  "Organization Admin",
   "Lead Planner",
   "Delivery Lead",
-  "Service Owner",
   "Collaborator",
   "Reviewer",
   "Observer",
 ] as const;
 
 interface EventCapability {
+  readonly permission: string;
   readonly label: string;
   readonly grants: Readonly<Record<(typeof EVENT_ROLES)[number], boolean>>;
 }
 
 const EVENT_CAPABILITIES: readonly EventCapability[] = [
   {
+    permission: "APPROVE_PLAN",
     label: "Approve the plan (concept gate)",
     grants: {
       "Lead Planner": true,
       "Delivery Lead": false,
-      "Service Owner": false,
       Collaborator: false,
       Reviewer: false,
       Observer: false,
-      "Organization Admin": true,
     },
   },
   {
+    permission: "MANAGE_TEAM",
     label: "Manage the event team",
     grants: {
       "Lead Planner": true,
       "Delivery Lead": false,
-      "Service Owner": false,
       Collaborator: false,
       Reviewer: false,
       Observer: false,
-      "Organization Admin": true,
     },
   },
   {
+    permission: "EDIT_PLAN",
     label: "Edit the plan",
     grants: {
       "Lead Planner": true,
-      "Delivery Lead": true,
-      "Service Owner": true,
+      "Delivery Lead": false,
       Collaborator: false,
       Reviewer: false,
       Observer: false,
-      "Organization Admin": true,
     },
   },
   {
+    permission: "POST_TO_FEED",
+    label: "Post to the event feed",
+    grants: {
+      "Lead Planner": true,
+      "Delivery Lead": true,
+      Collaborator: false,
+      Reviewer: false,
+      Observer: false,
+    },
+  },
+  {
+    permission: "COMMENT",
     label: "Comment",
     grants: {
       "Lead Planner": true,
       "Delivery Lead": true,
-      "Service Owner": true,
       Collaborator: true,
       Reviewer: true,
       Observer: false,
-      "Organization Admin": true,
     },
   },
   {
+    permission: "READ",
     label: "View",
     grants: {
       "Lead Planner": true,
       "Delivery Lead": true,
-      "Service Owner": true,
       Collaborator: true,
       Reviewer: true,
       Observer: true,
-      "Organization Admin": true,
     },
+  },
+];
+
+interface AssignmentAccessRule {
+  readonly area: string;
+  readonly actor: string;
+  readonly access: string;
+  readonly condition: string;
+}
+
+/**
+ * Explains the second authorization layer: a person may act on a record they
+ * own or are assigned to without receiving broad event editing rights.
+ */
+const ASSIGNMENT_ACCESS_RULES: readonly AssignmentAccessRule[] = [
+  {
+    area: "Delivery package",
+    actor: "Lead Planner",
+    access: "Manage every package and delivery output",
+    condition: "Event-wide portfolio authority",
+  },
+  {
+    area: "Delivery package",
+    actor: "Delivery Lead",
+    access: "Manage delivery work across packages",
+    condition: "Event-wide delivery authority",
+  },
+  {
+    area: "Delivery package",
+    actor: "Accountable / Responsible",
+    access: "Manage the assigned package and its delivery work",
+    condition: "Active assignment to that package",
+  },
+  {
+    area: "Delivery package",
+    actor: "Contributor",
+    access: "Manage assigned delivery work",
+    condition: "Active contributor assignment to that package",
+  },
+  {
+    area: "Delivery package",
+    actor: "Reviewer / Observer",
+    access: "View only",
+    condition: "Event read access; assignment does not grant mutation",
+  },
+  {
+    area: "Service requirement",
+    actor: "Assigned team member",
+    access: "Manage assigned delivery; accept package output",
+    condition: "Active assignment to that service requirement",
+  },
+  {
+    area: "RFP / procurement",
+    actor: "Package-authorized person",
+    access: "The same package-scoped actions as the linked delivery package",
+    condition: "RFP belongs to an accessible package",
+  },
+  {
+    area: "Work item",
+    actor: "Assigned person",
+    access: "Update the assigned work item",
+    condition: "The person is the work item assignee",
+  },
+  {
+    area: "Planning issue",
+    actor: "Assigned person",
+    access: "Resolve the assigned issue",
+    condition: "The person has event comment access and is the assignee",
+  },
+  {
+    area: "Concept review",
+    actor: "Assigned reviewer",
+    access: "Decide the review",
+    condition: "The reviewer is assigned, active, and has event read access",
   },
 ];
 
@@ -135,6 +214,7 @@ const ORG_ROLE_LABEL: Record<string, string> = {
   ORG_MEMBER: "Member",
 };
 
+/** Renders the compact allow/deny marker used in each permission matrix cell. */
 function Cell({ granted }: { readonly granted: boolean }) {
   return granted ? (
     <Icon name="Check" size={15} className="mx-auto block text-success" />
@@ -143,6 +223,7 @@ function Cell({ granted }: { readonly granted: boolean }) {
   );
 }
 
+/** Shows live organization access alongside the current event-role reference. */
 export function RolesPermissionsView() {
   const { orgRole, claims } = useCan();
   const myRoleLabel = orgRole ? (ORG_ROLE_LABEL[orgRole] ?? orgRole) : "—";
@@ -232,15 +313,16 @@ export function RolesPermissionsView() {
         <h2 className="mb-1 text-sm font-semibold text-ink">Event roles</h2>
         <p className="mb-3 text-xs text-ink-4">
           Event roles are assigned on each event&rsquo;s People page. Organization
-          Admin is shown here for effective access but is managed only in
-          organization settings; it is not an event-team assignment.
+          Admin access is managed separately through organization membership and
+          grants full event access; package and service assignments further scope
+          what collaborators can edit.
         </p>
         <div className="overflow-x-auto rounded-lg border border-rule">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-rule bg-paper">
                 <th className="px-4 py-2.5 text-left font-medium text-ink-4">
-                  Capability
+                  Permission
                 </th>
                 {EVENT_ROLES.map((role) => (
                   <th
@@ -254,13 +336,50 @@ export function RolesPermissionsView() {
             </thead>
             <tbody>
               {EVENT_CAPABILITIES.map((cap) => (
-                <tr key={cap.label} className="border-b border-rule last:border-0">
-                  <td className="px-4 py-2.5 text-ink">{cap.label}</td>
+                <tr key={cap.permission} className="border-b border-rule last:border-0">
+                  <td className="px-4 py-2.5 text-ink">
+                    {cap.label}
+                    <span className="ml-2 font-mono text-xs text-ink-5">
+                      {cap.permission}
+                    </span>
+                  </td>
                   {EVENT_ROLES.map((role) => (
                     <td key={role} className="px-2 py-2.5">
                       <Cell granted={cap.grants[role]} />
                     </td>
                   ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Assignment-scoped access matrix */}
+      <section>
+        <h2 className="mb-1 text-sm font-semibold text-ink">Assignment-scoped access</h2>
+        <p className="mb-3 text-xs text-ink-4">
+          These controls apply to a specific package, service, work item, issue,
+          or review. An assignment narrows access to that record; it does not
+          grant broad event editing rights.
+        </p>
+        <div className="overflow-x-auto rounded-lg border border-rule">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-rule bg-paper">
+                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Area</th>
+                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Actor / assignment</th>
+                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Access or action</th>
+                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Control condition</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ASSIGNMENT_ACCESS_RULES.map((rule) => (
+                <tr key={`${rule.area}-${rule.actor}`} className="border-b border-rule last:border-0">
+                  <td className="px-4 py-2.5 text-ink">{rule.area}</td>
+                  <td className="px-4 py-2.5 text-ink">{rule.actor}</td>
+                  <td className="px-4 py-2.5 text-ink">{rule.access}</td>
+                  <td className="px-4 py-2.5 text-ink-4">{rule.condition}</td>
                 </tr>
               ))}
             </tbody>

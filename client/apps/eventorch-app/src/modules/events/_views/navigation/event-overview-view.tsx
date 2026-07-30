@@ -11,7 +11,6 @@ import {
   useBriefUnderstanding,
 } from '../../hooks/use-corporate-plan'
 import { EventOverviewPageBody } from './event-overview-page-body'
-import { AuthorizationAuditPanel } from './authorization-audit-panel'
 import { EventActionGuard } from '../../components/event-permission-guard'
 
 export function EventOverviewView() {
@@ -97,7 +96,6 @@ export function EventOverviewView() {
               onInviteTeam={() => setInviteOpen(true)}
               showInviteQueueItem={!teamInvited}
             />
-            {eventId ? <AuthorizationAuditPanel eventId={eventId} /> : null}
           </>
         )
       }}

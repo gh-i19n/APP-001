@@ -6060,3 +6060,36 @@ already renders the shared DatePicker. Corrected V129's joined update to
 qualify the allocation version column; local PostgreSQL successfully applied
 all 129 migrations and the backend reached `Started EventorchApplication`.
 Frontend lint, typecheck, 85 tests, and production build pass.
+## Current work: roles and permissions settings alignment
+
+- Stage: Cross-cutting authorization supporting Concept and Coordination.
+- Updated the settings reference matrix to match the active backend and product model: two organization roles, five event roles, six event permissions, no retired Service Owner role, and no Organization Admin event column.
+- Preserved the existing live session claims panel.
+- Added an assignment-scoped access matrix covering packages, services,
+  procurement, work items, planning issues, and concept reviews.
+- Placed the assignment matrix below event roles, matched its row typography,
+  and constrained the settings shell so the sidebar remains fixed while the
+  main content owns vertical scrolling.
+- Removed the Authorization activity panel from the event overview only; the
+  underlying audit service and endpoint remain available.
+- Removed the delivery-strategy tag from the package readiness dialog while
+  retaining the package health status and actions.
+- Implemented one package allocation plus estimated amounts on provider
+  services. Added a migration, server-side ceiling validation, creation-form
+  fields, and package-workspace allocation/estimate/headroom summaries.
+- Constrained and tightened the package creation modal so it no longer fills
+  the viewport and its form body scrolls independently.
+- Reworked the package creation modal to a wider workspace-style layout and
+  made the single package-budget input persistent and non-deletable.
+- Split the package creation form into Overview, Budget, Delivery, and Tasks &
+  outputs tabs.
+- Merged Budget and Delivery into one tab, widened Overview's select row to
+  three columns, and increased textarea height for readable editing.
+- Corrected the provider-service row to declare four grid columns so its
+  delete button stays icon-sized.
+- Validation pending: frontend lint, typecheck, and build.
+- Added the repository-wide button law to `CLAUDE.md` and `AGENTS.md`: use
+  `MainButton` from `@eventorch/ui/lib/button/index`; do not use root or
+  primitive `<Button>` components in application code.
+- Applied `size="sm"` to the Coordination header actions so they fit the
+  available action column.

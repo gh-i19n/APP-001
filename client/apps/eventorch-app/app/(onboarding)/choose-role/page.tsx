@@ -6,6 +6,7 @@ import {
   RoleSelector,
   type RoleOption,
 } from "@eventorch/ui/components/role-selector";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { useSetUserTypeMutation } from "@/modules/onboarding/services/onboarding.service";
 import { requiredPublicEnv } from "@/lib/env";
 
@@ -78,14 +79,16 @@ export default function ChooseRolePage() {
 
       <RoleSelector options={ROLES} value={selected} onChange={setSelected} />
 
-      <button
+      <MainButton
         type="button"
         onClick={handleContinue}
-        disabled={setUserType.isPending}
-        className="w-full h-11 rounded-lg bg-ink text-paper text-sm font-medium disabled:opacity-40 hover:bg-ink/90 transition-colors"
+        isDisabled={setUserType.isPending}
+        isLoading={setUserType.isPending}
+        className="h-11 w-full rounded-lg bg-ink text-sm font-medium text-paper shadow-none hover:bg-ink/90"
+        variant="ghost"
       >
-        {setUserType.isPending ? "Saving…" : "Continue"}
-      </button>
+        Continue
+      </MainButton>
     </div>
   );
 }

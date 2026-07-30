@@ -2,6 +2,7 @@
 
 import { Avatar, AvatarFallback } from '@eventorch/ui/components/avatar';
 import { Badge } from '@eventorch/ui/components/badge';
+import { MainButton } from '@eventorch/ui/lib/button';
 import {
   Select,
   SelectContent,
@@ -23,6 +24,12 @@ export interface IssueAssigneeControlProps {
   readonly onClose: () => void;
 }
 
+/**
+ * Small inline control for assigning an open planning item to an internal
+ * teammate. Shows the currently-assigned person (if any) as a badge, then a
+ * dropdown of assignees plus a close button to dismiss the control without
+ * changing the assignment.
+ */
 export function IssueAssigneeControl({
   assignees,
   value,
@@ -73,14 +80,16 @@ export function IssueAssigneeControl({
             ))}
           </SelectContent>
         </Select>
-        <button
+        <MainButton
           type="button"
-          aria-label="Close assignment"
+          variant="ghost"
+          size="icon"
+          isIconOnly
+          ariaLabel="Close assignment"
+          icon={<Icon name="X" size={14} />}
           onClick={onClose}
-          className="grid size-8 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-paper-2 hover:text-ink"
-        >
-          <Icon name="X" size={14} />
-        </button>
+          className="size-8 shrink-0 rounded-md text-ink-4 shadow-none hover:bg-paper-2 hover:text-ink"
+        />
       </div>
     </div>
   );

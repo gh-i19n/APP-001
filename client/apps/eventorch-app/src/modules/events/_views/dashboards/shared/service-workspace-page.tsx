@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -86,7 +86,7 @@ export function ServiceWorkspacePage() {
       capability={capability}
       actions={
         approved ? undefined : (
-          <Button
+          <MainButton
             onClick={() => setEditOpen(true)}
             size="sm"
             type="button"
@@ -94,7 +94,7 @@ export function ServiceWorkspacePage() {
           >
             <Icon className="mr-1.5" name="Pencil" size={12} />
             Edit service
-          </Button>
+          </MainButton>
         )
       }
     >

@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 
@@ -97,6 +97,15 @@ function humanizeCategory(raw: string) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/**
+ * One clickable tile in the capability services grid. The whole tile acts as
+ * a toggle button (backed by MainButton so it shares the app's button
+ * behavior/disabled-state handling) — clicking it activates, deactivates, or
+ * removes the service depending on whether it's a catalog service or a
+ * custom one. The visual layout (icon, priority bar, status badge) is fully
+ * custom, so it's passed to MainButton as children rather than using the
+ * icon/label props.
+ */
 function ServiceTile({
   service,
   isToggling,
@@ -117,14 +126,14 @@ function ServiceTile({
       : "Click to activate";
 
   return (
-    <button
+    <MainButton
       type="button"
-      disabled={isToggling}
+      isDisabled={isToggling}
       onClick={() => onToggle?.(service.slug, active)}
       title={clickLabel}
       aria-pressed={active}
       className={[
-        "group relative flex flex-col p-4 text-left aspect-square transition-all duration-150",
+        "group relative flex flex-col p-4 text-left aspect-square transition-all duration-150 h-auto",
         "border-r border-b focus:outline-none focus-visible:ring-2 focus-visible:ring-inset",
         "disabled:cursor-wait",
         active
@@ -219,7 +228,7 @@ function ServiceTile({
           {custom ? "Custom" : "Active"}
         </span>
       ) : null}
-    </button>
+    </MainButton>
   );
 }
 
@@ -253,7 +262,7 @@ export function CapabilityServicesModal({
           </span>
           <div className="flex items-center gap-3">
             {onCreateService && !isLoading ? (
-              <Button
+              <MainButton
                 type="button"
                 size="sm"
                 variant="ghost"
@@ -264,16 +273,16 @@ export function CapabilityServicesModal({
               >
                 <Icon name="Plus" size={12} />
                 Create service
-              </Button>
+              </MainButton>
             ) : null}
-            <Button
+            <MainButton
               type="button"
               size="sm"
               variant="ghost"
               onClick={() => onOpenChange(false)}
             >
               Done
-            </Button>
+            </MainButton>
           </div>
         </div>
       }
@@ -314,7 +323,7 @@ export function CapabilityServicesModal({
             </p>
           </div>
           {onCreateService ? (
-            <Button
+            <MainButton
               type="button"
               size="sm"
               onClick={() => {
@@ -324,7 +333,7 @@ export function CapabilityServicesModal({
             >
               <Icon name="Plus" size={13} />
               Create a service
-            </Button>
+            </MainButton>
           ) : null}
         </div>
       ) : (

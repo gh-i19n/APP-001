@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -135,17 +135,18 @@ export function CreateEventForm({
               </section>
 
               <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-                <Button onClick={onCancel} type="button" variant="outline">
+                <MainButton onClick={onCancel} type="button" variant="outline">
                   Back
-                </Button>
-                <Button
-                  disabled={mutation.isPending}
+                </MainButton>
+                <MainButton
+                  isDisabled={mutation.isPending}
+                  isLoading={mutation.isPending}
                   type="submit"
                   variant="primary"
                 >
                   <Icon name="Plus" size={16} />
-                  {mutation.isPending ? "Creating…" : "Create event"}
-                </Button>
+                  Create event
+                </MainButton>
               </div>
             </form>
           </FormProvider>

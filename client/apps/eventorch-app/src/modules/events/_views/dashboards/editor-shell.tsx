@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export interface EditorShellProps {
@@ -29,7 +29,7 @@ export function EditorShell({
           {label}
         </span>
         {!editing ? (
-          <Button
+          <MainButton
             className="ml-auto text-xs"
             onClick={onEdit}
             size="sm"
@@ -38,20 +38,20 @@ export function EditorShell({
           >
             <Icon name="Edit" size={12} />
             Edit
-          </Button>
+          </MainButton>
         ) : (
           <>
-            <Button
+            <MainButton
               className="ml-auto text-xs font-medium text-accent hover:text-accent-ink"
-              disabled={isPending}
+              isDisabled={isPending}
               onClick={onSave}
               size="sm"
               type="button"
               variant="ghost"
             >
               {isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               className="text-xs"
               onClick={onCancel}
               size="sm"
@@ -59,7 +59,7 @@ export function EditorShell({
               variant="ghost"
             >
               Cancel
-            </Button>
+            </MainButton>
           </>
         )}
       </div>

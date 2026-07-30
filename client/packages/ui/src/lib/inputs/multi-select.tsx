@@ -3,6 +3,7 @@
 import { cn } from "../utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "../button";
 import { Label } from "@eventorch/ui/components/label";
 import {
   Popover,
@@ -30,6 +31,12 @@ interface MultiSelectProps {
   className?: string;
 }
 
+/**
+ * A checkbox-style multi-value picker wired into react-hook-form. Shows the
+ * chosen count on a popover trigger, lets the user toggle any number of
+ * options in the popover body, and echoes the current selection back as a
+ * row of badges below the trigger.
+ */
 export function MultiSelect({
   label,
   name,
@@ -102,11 +109,12 @@ export function MultiSelect({
                     {options.map((option) => {
                       const checked = selected.includes(option.value);
                       return (
-                        <button
+                        <MainButton
                           key={option.value}
                           type="button"
+                          variant="ghost"
                           aria-pressed={checked}
-                          className="flex w-full min-w-0 cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-2 text-left hover:bg-muted focus:bg-muted focus:outline-none"
+                          className="h-auto w-full min-w-0 flex-row items-start justify-between gap-2 rounded-sm px-2 py-2 text-left font-normal shadow-none hover:bg-muted focus:bg-muted focus:outline-none"
                           onClick={() => toggle(option.value)}
                         >
                           <span className="flex min-w-0 items-start gap-2 break-words text-sm">
@@ -144,7 +152,7 @@ export function MultiSelect({
                               </svg>
                             )}
                           </div>
-                        </button>
+                        </MainButton>
                       );
                     })}
                   </div>

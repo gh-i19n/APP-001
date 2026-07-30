@@ -58,6 +58,10 @@ public class PackageCommercialService {
         requireOpenForPlanning(deliveryPackage);
         CommercialBudget budget = requireBudget(event.getId());
         validateAllocation(deliveryPackage, command);
+        if (!commercialPort.findActiveAllocationsByPackageId(packageId).isEmpty()) {
+            throw new IllegalStateException(
+                "A package has one budget allocation. Revise the existing allocation instead.");
+        }
         if (command.fundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
             var current = positionCalculator.calculate(
                 budget,

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { useTour } from "@eventorch/ui/hooks";
 import { useSession } from "@/lib/session";
 import { CreateEventChooserView } from "@/modules/events";
@@ -19,6 +20,11 @@ const VENDOR_URL = requiredPublicEnv(
   process.env.NEXT_PUBLIC_VENDOR_URL,
 );
 
+// First screen a new planner sees after signing up. Clients and vendors are
+// redirected straight to their own portal (they don't onboard as planners);
+// planners get a quick-start prompt picker plus the "create your first
+// event" flow, with a skip option that still marks onboarding complete so
+// they aren't shown this screen again.
 export function OnboardingSetup() {
   const router = useRouter();
   const { data: session } = useSession();
@@ -89,14 +95,16 @@ export function OnboardingSetup() {
         showBreadcrumb={false}
       />
 
-      <button
+      <MainButton
         className="mx-auto block text-xs text-ink-4 underline underline-offset-2 hover:text-ink"
-        disabled={completeOnboarding.isPending}
+        isDisabled={completeOnboarding.isPending}
         onClick={handleSkip}
         type="button"
+        variant="link"
+        size="link"
       >
         Skip for now
-      </button>
+      </MainButton>
     </div>
   );
 }

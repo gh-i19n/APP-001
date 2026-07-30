@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Input } from "@eventorch/ui/components/input";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Select,
   SelectTrigger,
@@ -159,7 +159,7 @@ export function ObjectivesEditor({
           Objectives
         </span>
         {readOnly ? null : !editing ? (
-          <Button
+          <MainButton
             className="text-xs ml-auto"
             onClick={startEditing}
             size="sm"
@@ -168,10 +168,10 @@ export function ObjectivesEditor({
           >
             <Icon name="Edit" size={12} />
             Edit
-          </Button>
+          </MainButton>
         ) : (
           <>
-            <Button
+            <MainButton
               className="text-xs ml-auto"
               onClick={addRow}
               size="sm"
@@ -180,18 +180,18 @@ export function ObjectivesEditor({
             >
               <Icon name="Plus" size={12} />
               Add
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               className="text-xs font-medium text-accent hover:text-accent-ink"
-              disabled={saveMutation.isPending}
+              isDisabled={saveMutation.isPending}
               onClick={handleSave}
               size="sm"
               type="button"
               variant="ghost"
             >
               {saveMutation.isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               className="text-xs"
               onClick={cancelEditing}
               size="sm"
@@ -199,7 +199,7 @@ export function ObjectivesEditor({
               variant="ghost"
             >
               Cancel
-            </Button>
+            </MainButton>
           </>
         )}
       </div>
@@ -210,14 +210,14 @@ export function ObjectivesEditor({
           Understanding.
           {!readOnly ? (
             <div className="mt-3">
-              <Button
+              <MainButton
                 onClick={startEditing}
                 size="sm"
                 type="button"
                 variant="outline"
               >
                 Add an objective manually
-              </Button>
+              </MainButton>
             </div>
           ) : null}
         </div>
@@ -278,7 +278,7 @@ export function ObjectivesEditor({
                         ))}
                       </SelectContent>
                     </Select>
-                    <Button
+                    <MainButton
                       className="shrink-0"
                       onClick={() => removeRow(index)}
                       size="icon"
@@ -286,7 +286,7 @@ export function ObjectivesEditor({
                       variant="ghost"
                     >
                       <Icon name="CloseCircle" size={14} />
-                    </Button>
+                    </MainButton>
                   </div>
                   <div className="flex items-center gap-2">
                     <Input

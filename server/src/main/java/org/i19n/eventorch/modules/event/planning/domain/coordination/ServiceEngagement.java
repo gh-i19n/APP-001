@@ -14,6 +14,7 @@ import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -40,6 +41,10 @@ public class ServiceEngagement extends BaseEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String brief;
 
+    /** Planner's estimate for this provider service within the package ceiling. */
+    @Column(name = "estimated_amount", precision = 20, scale = 2)
+    private BigDecimal estimatedAmount;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "lifecycle_status", nullable = false, length = 30)
     private ServiceEngagementStatus lifecycleStatus = ServiceEngagementStatus.NEED_IDENTIFIED;
@@ -62,4 +67,3 @@ public class ServiceEngagement extends BaseEntity {
     @Column(nullable = false)
     private boolean active = true;
 }
-

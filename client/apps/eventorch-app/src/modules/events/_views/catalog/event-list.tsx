@@ -3,6 +3,7 @@
 import { UserMenu } from "@eventorch/ui/lib/user-menu";
 import { DataTable } from "@eventorch/ui/lib/data-table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button";
 import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "@/lib/session";
@@ -183,11 +184,11 @@ export function EventListView() {
               {stageFilters.map((f) => {
                 const active = stageFilter === f.value;
                 return (
-                  <button
-                    className={`inline-flex items-center h-6.5 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                  <MainButton
+                    className={`h-6.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap shadow-none transition-colors ${
                       active
-                        ? "bg-ink text-paper border border-ink"
-                        : "bg-eo-card text-ink-4 border border-rule hover:border-ink-4 hover:text-ink"
+                        ? "border border-ink bg-ink text-paper hover:bg-ink"
+                        : "border border-rule bg-eo-card text-ink-4 hover:border-ink-4 hover:bg-eo-card hover:text-ink"
                     }`}
                     key={f.value ?? "all"}
                     onClick={() => {
@@ -195,9 +196,10 @@ export function EventListView() {
                       setPage(0);
                     }}
                     type="button"
+                    variant="ghost"
                   >
                     {f.label}
-                  </button>
+                  </MainButton>
                 );
               })}
               {isLoading ? (

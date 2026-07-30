@@ -229,7 +229,7 @@ public class DeliveryPackageController {
                     item.label(), item.amount())).toList(),
             request.providerServices() == null ? java.util.List.of() : request.providerServices().stream()
                 .map(item -> new DeliveryPackageCommandService.InitialProviderService(
-                    item.name(), item.brief())).toList(),
+                    item.name(), item.brief(), item.estimatedAmount())).toList(),
             request.deliverables() == null ? java.util.List.of() : request.deliverables().stream()
                 .map(item -> new DeliveryPackageCommandService.InitialDeliverable(
                     item.name(), item.acceptanceCriteria())).toList(),

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Icon } from "../lib/icons/icon";
+import { MainButton } from "../lib/button";
 
 interface TimeLeft {
   days: number;
@@ -30,6 +31,13 @@ interface CountdownTimerProps {
   readonly startDate: string | null;
 }
 
+/**
+ * Shows a live days:hours:minutes:seconds countdown to `startDate`, ticking
+ * every second, with a toggle button so the user can hide the numbers (e.g.
+ * to reduce visual noise) while keeping the countdown running underneath.
+ * Renders nothing if there's no start date, and shows "Event day" once the
+ * countdown reaches zero.
+ */
 function CountdownTimer({ startDate }: CountdownTimerProps) {
   const [visible, setVisible] = useState(true);
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(
@@ -47,14 +55,16 @@ function CountdownTimer({ startDate }: CountdownTimerProps) {
 
   return (
     <div className="inline-flex items-center gap-1.5 shrink-0">
-      <button
+      <MainButton
         type="button"
-        aria-label={visible ? "Hide countdown" : "Show countdown"}
-        className="inline-flex items-center text-ink-5 hover:text-ink-3 transition-colors duration-120"
+        variant="ghost"
+        size="icon"
+        ariaLabel={visible ? "Hide countdown" : "Show countdown"}
+        className="inline-flex items-center h-auto w-auto p-0 text-ink-5 hover:text-ink-3 transition-colors duration-120"
         onClick={() => setVisible((v) => !v)}
       >
         <Icon name={visible ? "Eye" : "EyeSlash"} size={13} />
-      </button>
+      </MainButton>
       {visible && (
         <div className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-rule bg-eo-card">
           {timeLeft ? (

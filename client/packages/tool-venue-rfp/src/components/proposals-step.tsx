@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
@@ -25,6 +25,10 @@ interface ProposalRowProps {
   readonly onUpdate: (patch: Partial<VenueCandidate>) => void;
 }
 
+// One row in the proposals list: shows a candidate venue and lets the user
+// shortlist it, mark a proposal as received, and record its value/notes.
+// `onUpdate` bubbles the patch up so the parent wizard state stays the single
+// source of truth (this component itself holds no state).
 function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
   const hasProposal = c.proposalReceivedAt !== null;
 
@@ -58,32 +62,38 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
             {c.location}
           </p>
         </div>
-        <button
+        <MainButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onUpdate({ shortlisted: !c.shortlisted })}
+          icon={<Icon name="Star" size={11} />}
+          isLeftIconVisible
           className={cn(
-            "flex items-center gap-1 text-xs px-2 py-1 rounded-md border transition-colors",
+            "h-auto text-xs px-2 py-1 rounded-md border shadow-none transition-colors",
             c.shortlisted
-              ? "border-accent/30 bg-accent/10 text-accent"
+              ? "border-accent/30 bg-accent/10 text-accent hover:bg-accent/10"
               : "border-rule bg-paper-2 text-ink-4 hover:text-ink-2",
           )}
         >
-          <Icon name="Star" size={11} />
           {c.shortlisted ? "Shortlisted" : "Shortlist"}
-        </button>
+        </MainButton>
       </div>
 
       {!hasProposal ? (
-        <button
+        <MainButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             onUpdate({ proposalReceivedAt: new Date().toISOString() })
           }
-          className="flex items-center gap-1.5 text-xs text-ink-4 hover:text-ink-2 self-start border border-dashed border-rule rounded-md px-3 py-1.5 transition-colors"
+          icon={<Icon name="Plus" size={11} />}
+          isLeftIconVisible
+          className="h-auto gap-1.5 text-xs text-ink-4 hover:text-ink-2 self-start border border-dashed border-rule rounded-md px-3 py-1.5 shadow-none transition-colors"
         >
-          <Icon name="Plus" size={11} />
           Mark proposal received
-        </button>
+        </MainButton>
       ) : (
         <div className="grid grid-cols-3 gap-3">
           <div className="flex flex-col gap-1.5">
@@ -122,6 +132,9 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
   );
 }
 
+// Wizard step for logging proposal responses from the venues that were sent
+// an RFP. Lets the user shortlist favourites and capture the value/notes for
+// each proposal before moving on to the final decision step.
 export function ProposalsStep() {
   const { state, dispatch } = useWizard();
 
@@ -180,22 +193,24 @@ export function ProposalsStep() {
       <Separator />
 
       <div className="flex items-center justify-between">
-        <Button
+        <MainButton
           type="button"
           variant="ghost"
+          icon={<Icon name="ArrowLeft" size={14} />}
+          isLeftIconVisible
           onClick={() => dispatch({ type: "SET_STEP", step: "rfp" })}
         >
-          <Icon name="ArrowLeft" size={14} className="mr-1.5" />
           Back
-        </Button>
-        <Button
+        </MainButton>
+        <MainButton
           type="button"
-          disabled={!hasAnyProposal}
+          isDisabled={!hasAnyProposal}
+          icon={<Icon name="ArrowRight" size={14} />}
+          isRightIconVisible
           onClick={() => dispatch({ type: "SET_STEP", step: "decision" })}
         >
           Make decision
-          <Icon name="ArrowRight" size={14} className="ml-1.5" />
-        </Button>
+        </MainButton>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { MainButton } from "@eventorch/ui/lib/button";
 import Link from "next/link";
 import { useState } from "react";
 import { PlanGenerationLoader } from "../../components/plan-generation-loader";
@@ -104,6 +105,13 @@ export function CreateEventChooserView({
   );
 }
 
+/**
+ * One selectable card in the "choose" step (start from a brief vs. start
+ * from details). It's a big clickable area rather than a small button, so we
+ * still route it through MainButton for consistent focus/disabled handling,
+ * but override the layout classes so it keeps its card shape instead of a
+ * typical button shape.
+ */
 function ChoiceCard({
   title,
   description,
@@ -116,10 +124,11 @@ function ChoiceCard({
   readonly onClick: () => void;
 }) {
   return (
-    <button
-      className="group flex flex-col items-start gap-3 rounded-xl border border-rule bg-eo-card p-5 text-left transition-colors hover:border-accent hover:bg-paper-2"
+    <MainButton
+      className="group h-auto flex-col items-start justify-start gap-3 rounded-xl border border-rule bg-eo-card p-5 text-left shadow-none hover:border-accent hover:bg-paper-2"
       onClick={onClick}
       type="button"
+      variant="ghost"
     >
       <span className="grid size-10 place-items-center rounded-lg bg-accent-tint text-accent">
         <Icon name={icon} size={18} />
@@ -134,19 +143,21 @@ function ChoiceCard({
           size={12}
         />
       </span>
-    </button>
+    </MainButton>
   );
 }
 
+/** Small text-only link back to the "choose" step from the brief-input mode. */
 function BackButton({ onClick }: { readonly onClick: () => void }) {
   return (
-    <button
-      className="inline-flex items-center gap-1 text-xs font-medium text-ink-4 hover:text-ink"
+    <MainButton
+      className="h-auto gap-1 p-0 text-xs font-medium text-ink-4 shadow-none hover:bg-transparent hover:text-ink"
       onClick={onClick}
       type="button"
+      variant="ghost"
     >
       <Icon name="ChevronLeft" size={12} />
       Back to choices
-    </button>
+    </MainButton>
   );
 }

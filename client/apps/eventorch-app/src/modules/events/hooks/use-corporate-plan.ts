@@ -525,6 +525,7 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly packageId: string;
         readonly name: string;
         readonly brief: string;
+        readonly estimatedAmount: number;
         readonly targetDeliveryDate?: string;
       },
     ) => service.createPackageEngagement(eventId!, input.packageId, input),

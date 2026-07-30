@@ -152,7 +152,7 @@ public class DeliveryPackageCommandService {
                 eventIdOrSlug,
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateEngagementCommand(
-                    service.name(), service.brief(), null, null,
+                    service.name(), service.brief(), service.estimatedAmount(), null, null,
                     deliveryPackage.getTargetEndDate()
                 )
             );
@@ -722,8 +722,8 @@ public class DeliveryPackageCommandService {
     /** One reviewed budget purpose supplied by a package template. */
     public record InitialBudgetPurpose(String label, BigDecimal amount) {}
 
-    /** One reviewed provider need supplied by a package template. */
-    public record InitialProviderService(String name, String brief) {}
+    /** One reviewed provider need and its estimate within the package ceiling. */
+    public record InitialProviderService(String name, String brief, BigDecimal estimatedAmount) {}
 
     /** One reviewed deliverable supplied by a package template. */
     public record InitialDeliverable(String name, String acceptanceCriteria) {}

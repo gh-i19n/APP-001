@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MultiSelect } from "@eventorch/ui/lib/inputs/multi-select";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -274,22 +274,23 @@ function BigIdeaReviewPanel({
           ) : (
             <span className="hidden sm:block" />
           )}
-          <Button
+          <MainButton
             className="w-full justify-center sm:w-auto"
             type="submit"
             variant="primary"
             size="sm"
-            disabled={
+            icon={<Icon name="ExternalLink" size={13} />}
+            isLeftIconVisible
+            isDisabled={
               !planId ||
               selectedEmails.length === 0 ||
               createReviewMutation.isPending
             }
           >
-            <Icon name="ExternalLink" size={13} />
             {createReviewMutation.isPending
               ? "Sending..."
               : `Send to ${selectedEmails.length || 0} client${selectedEmails.length === 1 ? "" : "s"}`}
-          </Button>
+          </MainButton>
         </div>
       </form>
     </div>
@@ -310,6 +311,13 @@ function formatRecipientNames(
 
 // ---- expandable section wrapper ----
 
+/**
+ * A toggleable accordion panel used to group one part of the Big Idea (e.g.
+ * "Audience", "Visual Direction") under a clickable header. When a
+ * `sectionKey` and `planId` are supplied and the section isn't read-only, it
+ * also renders a "Regenerate section" action that re-runs the AI generation
+ * for just that part of the blueprint, without touching the rest.
+ */
 function CollapsibleSection({
   title,
   sectionKey,
@@ -335,10 +343,11 @@ function CollapsibleSection({
   return (
     <div className="border-t border-rule">
       {/* header row */}
-      <button
+      <MainButton
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-paper-2 sm:px-6"
+        variant="ghost"
+        className="flex w-full items-center justify-between rounded-none px-4 py-3.5 text-left font-normal normal-case tracking-normal shadow-none hover:bg-paper-2 sm:px-6"
       >
         <span className="text-xs font-medium tracking-widest uppercase text-ink-4">
           {title}
@@ -348,7 +357,7 @@ function CollapsibleSection({
           size={14}
           className="text-ink-4"
         />
-      </button>
+      </MainButton>
 
       {/* body */}
       {open && (
@@ -358,13 +367,14 @@ function CollapsibleSection({
           {children}
           {sectionKey && planId && !readOnly && (
             <div className="mt-4 pt-3.5 border-t border-rule">
-              <button
+              <MainButton
                 type="button"
-                disabled={isPending || regenerationDisabled}
+                variant="ghost"
+                size="sm"
+                isDisabled={isPending || regenerationDisabled}
                 onClick={() => regenMutation.mutate(sectionKey)}
-                title={undefined}
                 className={[
-                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                  "rounded-md text-xs font-medium shadow-none",
                   isPending || regenerationDisabled
                     ? "text-ink-4 cursor-not-allowed"
                     : isError
@@ -384,7 +394,7 @@ function CollapsibleSection({
                   : isError
                     ? "Failed — retry"
                     : "Regenerate section"}
-              </button>
+              </MainButton>
             </div>
           )}
         </div>
@@ -1004,11 +1014,12 @@ export function BigIdeaBlueprintCard({
       {onRegenerate || onExport ? (
         <div className="flex flex-col gap-2 border-t border-rule bg-paper-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
           {onRegenerate && !readOnly ? (
-            <button
+            <MainButton
               type="button"
-              disabled={!planId || isRegenerating}
+              variant="ghost"
+              isDisabled={!planId || isRegenerating}
               onClick={onRegenerate}
-              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
+              className="min-h-10 w-full rounded-md text-xs font-medium text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink sm:min-h-0 sm:w-auto"
             >
               {isRegenerating ? (
                 <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
@@ -1016,16 +1027,17 @@ export function BigIdeaBlueprintCard({
                 <Icon name="RefreshCw" size={12} />
               )}
               {isRegenerating ? "Regenerating…" : "Regenerate"}
-            </button>
+            </MainButton>
           ) : null}
           {onExport ? (
             <>
               <div className="hidden flex-1 sm:block" />
-              <button
+              <MainButton
                 type="button"
-                disabled={isExporting}
+                variant="ghost"
+                isDisabled={isExporting}
                 onClick={() => onExport("pdf")}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
+                className="min-h-10 w-full rounded-md text-xs font-medium text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink sm:min-h-0 sm:w-auto"
               >
                 {isExporting ? (
                   <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
@@ -1033,16 +1045,18 @@ export function BigIdeaBlueprintCard({
                   <Icon name="Download" size={12} />
                 )}
                 Export PDF
-              </button>
-              <button
+              </MainButton>
+              <MainButton
                 type="button"
-                disabled={isExporting}
+                variant="ghost"
+                isDisabled={isExporting}
                 onClick={() => onExport("docx")}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
+                className="min-h-10 w-full rounded-md text-xs font-medium text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink sm:min-h-0 sm:w-auto"
+                icon={<Icon name="FileText" size={12} />}
+                isLeftIconVisible
               >
-                <Icon name="FileText" size={12} />
                 Export DOCX
-              </button>
+              </MainButton>
             </>
           ) : null}
         </div>
@@ -1177,19 +1191,20 @@ export function BigIdeaSection() {
               : "The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation."}
           </p>
           <div className="mt-5 flex items-center justify-center gap-3">
-            <Button
+            <MainButton
               className="w-full justify-center sm:w-auto"
               type="button"
               variant="primary"
               size="sm"
-              disabled={!planId || blocked}
+              icon={<Icon name="LucideSparkles" size={14} />}
+              isLeftIconVisible
+              isDisabled={!planId || blocked}
               onClick={handleGenerate}
             >
-              <Icon name="LucideSparkles" size={14} />
               {hasStaleBlueprintAttempt
                 ? "Regenerate"
                 : "Generate the Big Idea"}
-            </Button>
+            </MainButton>
           </div>
           {conceptLocked ? (
             <p className="mt-3.5 text-xs text-warn">
@@ -1327,14 +1342,16 @@ function BigIdeaModal({
               <StatusBadge status={bigIdea.status} />
             </div>
             <div className="flex items-center gap-2">
-              <button
+              <MainButton
                 type="button"
+                variant="ghost"
+                size="icon"
+                isIconOnly
+                ariaLabel="Close"
+                icon={<Icon name="X" size={15} />}
                 onClick={() => onOpenChange(false)}
-                className="text-ink-4 hover:text-ink transition-colors p-1.5 rounded-md hover:bg-paper-3"
-              >
-                <Icon name="X" size={15} />
-                <span className="sr-only">Close</span>
-              </button>
+                className="rounded-md p-1.5 text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink"
+              />
             </div>
           </div>
 
@@ -1457,32 +1474,33 @@ export function BigIdeaSidebarCard() {
             <p className="text-sm leading-snug text-inverse-ink mb-3 line-clamp-3">
               {bigIdea.bigIdea}
             </p>
-            <button
+            <MainButton
               type="button"
               onClick={() => setModalOpen(true)}
-              className="w-full text-center text-xs font-medium text-white bg-accent py-1.5 rounded-md hover:bg-accent/85 transition-colors"
+              className="w-full justify-center rounded-md bg-accent py-1.5 text-xs font-medium text-white shadow-none hover:bg-accent/85"
             >
               View Big Idea
-            </button>
+            </MainButton>
           </div>
         ) : (
           <div className="px-4 py-3.5">
             <p className="text-xs text-inverse-muted leading-normal mb-3">
               Generate the strategic concept for this event.
             </p>
-            <Button
+            <MainButton
               type="button"
               variant="primary"
               size="sm"
               className="w-full justify-center"
-              disabled={
+              icon={<Icon name="LucideSparkles" size={13} />}
+              isLeftIconVisible
+              isDisabled={
                 !planId || conceptLocked || !understandingConfirmed || !hasObjectives
               }
               onClick={handleGenerate}
             >
-              <Icon name="LucideSparkles" size={13} />
               Generate Big Idea
-            </Button>
+            </MainButton>
             {conceptLocked ? (
               <p className="text-xs text-inverse-muted mt-2 m-0">
                 Concept is approved and locked.

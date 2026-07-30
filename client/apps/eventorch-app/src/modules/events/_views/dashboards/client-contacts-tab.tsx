@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useOrganizationClientContacts } from "../../../organization/services/organization-client-contact.service";
 import {
@@ -50,7 +50,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
           Client-side contacts for this event. These are stakeholders who need
           visibility into planning progress.
         </p>
-        {canManageTeam ? <Button
+        {canManageTeam ? <MainButton
           type="button"
           variant="primaryOutline"
           className="w-full sm:w-auto"
@@ -58,7 +58,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
         >
           <Icon name="Plus" size={14} className="mr-1.5" />
           Add contact
-        </Button> : null}
+        </MainButton> : null}
       </div>
 
       {availableSavedContacts.length > 0 ? (
@@ -87,7 +87,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                     {contact.role ? ` · ${contact.role}` : ""}
                   </div>
                 </div>
-                {canManageTeam ? <Button
+                {canManageTeam ? <MainButton
                   size="sm"
                   type="button"
                   variant="outline"
@@ -98,10 +98,10 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                       role: contact.role ?? undefined,
                     });
                   }}
-                  disabled={add.isPending}
+                  isDisabled={add.isPending}
                 >
                   Add to event
-                </Button> : null}
+                </MainButton> : null}
               </div>
             ))}
           </div>

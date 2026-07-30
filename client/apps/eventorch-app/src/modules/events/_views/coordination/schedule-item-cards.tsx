@@ -1,9 +1,8 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
 
 export interface ScheduleCardItem {
   readonly id: string;
@@ -25,6 +24,11 @@ export function formatScheduleDateRange(start: Date, end: Date): string {
   return startLabel === endLabel ? startLabel : `${startLabel} - ${endLabel}`;
 }
 
+/**
+ * Renders one row of the Master Plan's read-only timeline: a schedule item's
+ * label, date range, critical-path flag, and rough completion percentage,
+ * with a link into its service detail page when an event is known.
+ */
 export function ScheduleItemCard({
   eventId,
   item,
@@ -49,23 +53,27 @@ export function ScheduleItemCard({
           </div>
         </div>
         {eventId ? (
-          <Button
-            asChild
+          <MainButton
             className="mt-4 w-full border-rule text-accent"
+            href={`/events/${eventId}/services/${item.id}`}
+            icon={<Icon name="ChevronRight" size={13} />}
+            isRightIconVisible
             size="sm"
             variant="outline"
           >
-            <Link href={`/events/${eventId}/services/${item.id}`}>
-              Open service
-              <Icon name="ChevronRight" size={13} />
-            </Link>
-          </Button>
+            Open service
+          </MainButton>
         ) : null}
       </CardContent>
     </Card>
   );
 }
 
+/**
+ * Explains why the timeline has nothing to show yet — either the event has
+ * no dates set, or dates exist but no service has timing recorded against
+ * them — and points the planner at the next screen that would fix it.
+ */
 export function ScheduleEmptyState({
   eventId,
   hasEventDates,
@@ -88,11 +96,13 @@ export function ScheduleEmptyState({
         and dependencies.
       </p>
       {eventId ? (
-        <Button asChild className="mt-4" size="sm">
-          <Link href={`/events/${eventId}/coordination/services`}>
-            Review services
-          </Link>
-        </Button>
+        <MainButton
+          className="mt-4"
+          href={`/events/${eventId}/coordination/services`}
+          size="sm"
+        >
+          Review services
+        </MainButton>
       ) : null}
     </div>
   );

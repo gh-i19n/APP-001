@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Separator } from "@eventorch/ui/components/separator";
 import { FormField } from "@eventorch/ui/lib/inputs/form-field";
@@ -25,6 +25,8 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+// Generates a short random id for a new candidate — good enough for
+// client-side list keys since candidates never leave this wizard's local state.
 function newId() {
   return Math.random().toString(36).slice(2);
 }
@@ -33,6 +35,8 @@ const VENUE_TYPE_OPTIONS = (
   Object.entries(VENUE_TYPE_LABELS) as [VenueType, string][]
 ).map(([value, label]) => ({ value, label }));
 
+// Small read-only badge showing a venue's type (e.g. "Hotel", "Conference
+// Centre"). Pulled out so the label lookup only happens in one place.
 function VenueTypeChip({ type }: { readonly type: VenueType }) {
   return (
     <Badge variant="secondary" className="text-xs font-normal">
@@ -143,28 +147,30 @@ export function CandidatesStep() {
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
                 {!c.rfpSentAt && (
-                  <Button
+                  <MainButton
                     type="button"
                     size="sm"
                     variant="ghost"
                     className="text-xs h-7 px-2"
+                    icon={<Icon name="Send" size={11} />}
+                    isLeftIconVisible
                     onClick={() => markRfpSent(c.id)}
                   >
-                    <Icon name="Send" size={11} className="mr-1" />
                     Mark sent
-                  </Button>
+                  </MainButton>
                 )}
-                <Button
+                <MainButton
                   type="button"
                   size="sm"
                   variant="ghost"
                   className="text-xs h-7 px-2 text-risk hover:text-risk"
+                  icon={<Icon name="Trash2" size={11} />}
+                  isIconOnly
+                  ariaLabel="Remove candidate"
                   onClick={() =>
                     dispatch({ type: "REMOVE_CANDIDATE", id: c.id })
                   }
-                >
-                  <Icon name="Trash2" size={11} />
-                </Button>
+                />
               </div>
             </div>
           ))}
@@ -234,7 +240,7 @@ export function CandidatesStep() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-1">
-              <Button
+              <MainButton
                 type="button"
                 variant="ghost"
                 onClick={() => {
@@ -243,34 +249,36 @@ export function CandidatesStep() {
                 }}
               >
                 Cancel
-              </Button>
-              <Button type="submit">Add venue</Button>
+              </MainButton>
+              <MainButton type="submit">Add venue</MainButton>
             </div>
           </form>
         </FormProvider>
       ) : (
-        <Button
+        <MainButton
           type="button"
           variant="outline"
           className="self-start"
+          icon={<Icon name="Plus" size={14} />}
+          isLeftIconVisible
           onClick={() => setAdding(true)}
         >
-          <Icon name="Plus" size={14} className="mr-1.5" />
           Add venue
-        </Button>
+        </MainButton>
       )}
 
       {state.candidates.length > 0 && (
         <>
           <Separator />
           <div className="flex justify-end">
-            <Button
+            <MainButton
               type="button"
+              icon={<Icon name="ArrowRight" size={14} />}
+              isRightIconVisible
               onClick={() => dispatch({ type: "SET_STEP", step: "rfp" })}
             >
               Review RFP document
-              <Icon name="ArrowRight" size={14} className="ml-1.5" />
-            </Button>
+            </MainButton>
           </div>
         </>
       )}

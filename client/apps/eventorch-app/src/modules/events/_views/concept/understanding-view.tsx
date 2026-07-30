@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Empty,
   EmptyContent,
@@ -11,7 +11,6 @@ import {
 } from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
@@ -139,8 +138,8 @@ export function UnderstandingContent({
         </div>
         {hasUnderstanding ? (
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              disabled={exportMutation.isPending}
+            <MainButton
+              isDisabled={exportMutation.isPending}
               onClick={() => handleExport("pdf")}
               size="sm"
               type="button"
@@ -148,9 +147,9 @@ export function UnderstandingContent({
             >
               <Icon className="mr-1.5" name="Download" size={13} />
               Export PDF
-            </Button>
-            <Button
-              disabled={exportMutation.isPending}
+            </MainButton>
+            <MainButton
+              isDisabled={exportMutation.isPending}
               onClick={() => handleExport("docx")}
               size="sm"
               type="button"
@@ -158,7 +157,7 @@ export function UnderstandingContent({
             >
               <Icon className="mr-1.5" name="FileText" size={13} />
               Export DOCX
-            </Button>
+            </MainButton>
           </div>
         ) : null}
       </div>
@@ -178,14 +177,14 @@ export function UnderstandingContent({
           </p>
           {eventId ? (
             <EventActionGuard eventId={eventId} action="EDIT_CONCEPT">
-              <Button
+              <MainButton
                 onClick={() => setReopenDialogOpen(true)}
                 size="sm"
                 type="button"
                 variant="outline"
               >
                 Reopen for amendment
-              </Button>
+              </MainButton>
             </EventActionGuard>
           ) : null}
         </div>
@@ -258,13 +257,13 @@ export function UnderstandingContent({
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button
+            <MainButton
               variant="outline"
               size="sm"
               onClick={() => understandingQuery.refetch()}
             >
               Retry
-            </Button>
+            </MainButton>
           </EmptyContent>
         </Empty>
       ) : understandingQuery.data == null && eventId ? (
@@ -280,12 +279,14 @@ export function UnderstandingContent({
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/events/${eventId}/concept/brief`}>
-                <Icon className="mr-2 size-4" name="Upload" />
-                Go to the Brief
-              </Link>
-            </Button>
+            <MainButton
+              href={`/events/${eventId}/concept/brief`}
+              size="sm"
+              variant="outline"
+            >
+              <Icon className="mr-2 size-4" name="Upload" />
+              Go to the Brief
+            </MainButton>
           </EmptyContent>
         </Empty>
       ) : understandingQuery.data ? (

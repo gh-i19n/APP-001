@@ -1,10 +1,12 @@
 "use client";
 
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { STEP_ORDER, useWizard } from "../context";
 import type { WizardStep } from "../types";
 
+// Label + icon shown for each step of the venue-RFP wizard's progress nav.
 const STEP_META: Record<WizardStep, { label: string; icon: string }> = {
   requirements: { label: "Requirements", icon: "ClipboardList" },
   candidates: { label: "Venues", icon: "Building2" },
@@ -13,6 +15,10 @@ const STEP_META: Record<WizardStep, { label: string; icon: string }> = {
   decision: { label: "Decision", icon: "CheckCircle2" },
 };
 
+// Horizontal step tracker at the top of the venue-RFP wizard. Renders one
+// clickable step per stage (requirements -> candidates -> rfp -> proposals ->
+// decision); a step is only clickable once `canAdvanceTo` says its
+// prerequisites are met, so users can jump back but not skip ahead.
 export function WizardProgress() {
   const { state, dispatch, canAdvanceTo } = useWizard();
   const currentIdx = STEP_ORDER.indexOf(state.step);
@@ -27,14 +33,16 @@ export function WizardProgress() {
 
         return (
           <div key={step} className="flex items-center flex-1">
-            <button
+            <MainButton
               type="button"
-              disabled={!isReachable}
+              variant="ghost"
+              isDisabled={!isReachable}
+              ariaLabel={meta.label}
               onClick={() =>
                 isReachable && dispatch({ type: "SET_STEP", step })
               }
               className={cn(
-                "flex flex-col items-center gap-1 flex-1 py-2 px-1 rounded-md transition-colors",
+                "flex flex-col items-center gap-1 flex-1 h-auto py-2 px-1 rounded-md shadow-none transition-colors",
                 isActive && "text-ink",
                 isDone && "text-ok",
                 !isActive &&
@@ -64,7 +72,7 @@ export function WizardProgress() {
               <span className="text-xs font-medium leading-tight">
                 {meta.label}
               </span>
-            </button>
+            </MainButton>
 
             {idx < STEP_ORDER.length - 1 && (
               <div

@@ -110,6 +110,14 @@ peer who already knows the stack.
 
 ## Component Architecture (NON-NEGOTIABLE)
 
+### Application button standard (LAW)
+
+- All application buttons must use `MainButton` imported from
+  `@eventorch/ui/lib/button/index`.
+- Never import or render the primitive/root `Button` component or a `<Button>`
+  element in application code. `MainButton` is the required button API for all
+  supported button configuration and behavior.
+
 1. **All components must be reusable.** Never create a component that is hardcoded or tightly coupled to a single view. Every component must accept props and be generalisable.
 
 2. **All components must be grounded in `@eventorch/ui`.** Before writing any UI component, check `packages/ui/src/components` and `packages/ui/src/lib` for an existing base. All new components must compose from or extend a shadcn/ui primitive from `@eventorch/ui` — unless the user explicitly says otherwise.

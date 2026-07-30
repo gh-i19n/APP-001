@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Separator } from "@eventorch/ui/components/separator";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -163,12 +163,13 @@ export function DecisionStep({
           {candidates.map((c) => {
             const isSelected = state.selectedVenueId === c.id;
             return (
-              <button
+              <MainButton
                 key={c.id}
                 type="button"
+                variant="ghost"
                 onClick={() => select(c.id)}
                 className={cn(
-                  "flex items-start justify-between gap-3 p-4 rounded-lg border text-left transition-all w-full",
+                  "flex items-start justify-between gap-3 p-4 h-auto rounded-lg border text-left transition-all w-full whitespace-normal shadow-none",
                   isSelected
                     ? "border-accent bg-accent/5 ring-1 ring-accent/30"
                     : "border-rule bg-paper hover:border-ink-5",
@@ -214,7 +215,7 @@ export function DecisionStep({
                     <Icon name="Check" size={11} className="text-paper" />
                   )}
                 </div>
-              </button>
+              </MainButton>
             );
           })}
         </div>
@@ -242,24 +243,26 @@ export function DecisionStep({
       <Separator />
 
       <div className="flex items-center justify-between">
-        <Button
+        <MainButton
           type="button"
           variant="ghost"
+          icon={<Icon name="ArrowLeft" size={14} />}
+          isLeftIconVisible
           onClick={() => dispatch({ type: "SET_STEP", step: "proposals" })}
         >
-          <Icon name="ArrowLeft" size={14} className="mr-1.5" />
           Back
-        </Button>
+        </MainButton>
 
-        <Button
+        <MainButton
           type="button"
-          disabled={!canGenerate}
+          isDisabled={!canGenerate}
           onClick={generateBrief}
           className="gap-2"
+          icon={<Icon name="FileCheck" size={14} />}
+          isLeftIconVisible
         >
-          <Icon name="FileCheck" size={14} />
           Generate venue brief
-        </Button>
+        </MainButton>
       </div>
     </div>
   );

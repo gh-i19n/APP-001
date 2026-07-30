@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AiSuggestionCard } from "@eventorch/ui/components/ai-suggestion-card";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   useObjectives,
   useObjectivesDraft,
@@ -95,21 +95,21 @@ export function ObjectivesDraftBanner({
       <AppDialog
         footer={
           <div className="flex justify-end gap-2">
-            <Button
+            <MainButton
               onClick={() => setConfirmOpen(false)}
               type="button"
               variant="outline"
             >
               Cancel
-            </Button>
-            <Button
-              disabled={applyMutation.isPending}
+            </MainButton>
+            <MainButton
+              isDisabled={applyMutation.isPending}
               onClick={applyNow}
               type="button"
               variant="primary"
             >
               {applyMutation.isPending ? "Applying…" : "Replace objectives"}
-            </Button>
+            </MainButton>
           </div>
         }
         onOpenChange={setConfirmOpen}

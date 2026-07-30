@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
@@ -145,6 +145,14 @@ export function resolutionFieldFor(
   );
 }
 
+/**
+ * The right-hand action cluster on an open item row: review buttons for a
+ * submitted answer (approve/reject), a resolve button for decisions the
+ * current user can make directly, and an overflow menu (assign, due date,
+ * escalate, convert) for everything else. Which buttons show is entirely
+ * driven by the boolean `can*` props passed in — this component makes no
+ * permission decisions of its own.
+ */
 function OpenItemActions({
   assigned,
   escalated,
@@ -231,25 +239,25 @@ function OpenItemActions({
     >
       {canReviewAnswer ? (
         <>
-          <Button className="h-7 px-2.5 text-xs" disabled={disabled} onClick={onRejectAnswer} size="sm" type="button" variant="secondary">
+          <MainButton className="h-7 px-2.5 text-xs" isDisabled={disabled} onClick={onRejectAnswer} size="sm" type="button" variant="secondary">
             Reject change
-          </Button>
-          <Button className="h-7 px-2.5 text-xs" disabled={disabled} onClick={onApproveAnswer} size="sm" type="button" variant="primary">
+          </MainButton>
+          <MainButton className="h-7 px-2.5 text-xs" isDisabled={disabled} onClick={onApproveAnswer} size="sm" type="button" variant="primary">
             Approve change
-          </Button>
+          </MainButton>
         </>
       ) : null}
       {canResolveDecision ? (
-        <Button
+        <MainButton
           className="h-7 px-2.5 text-xs"
-          disabled={disabled}
+          isDisabled={disabled}
           onClick={onResolveDecision}
           size="sm"
           type="button"
           variant="primary"
         >
           {fieldDecision ? "Resolve decision" : "Resolve"}
-        </Button>
+        </MainButton>
       ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
@@ -344,6 +352,14 @@ function OpenItemActions({
   );
 }
 
+/**
+ * One row in the resolution queue for a single open planning item (a
+ * clarification question, decision, or missing-workstream gap). Renders a
+ * different layout depending on the item's current mode — resolved,
+ * answered-awaiting-approval, escalated, or one of several in-place editing
+ * modes (resolve/decision/assign/escalate/due-date) — so the reader/owner
+ * only ever sees the controls relevant to what happens next.
+ */
 export function ResolutionItemCard({
   item,
   saving,
@@ -660,15 +676,17 @@ export function ResolutionItemCard({
             {item.label}
           </div>
         </div>
-        <button
+        <MainButton
           type="button"
-          disabled={saving}
+          variant="ghost"
+          isDisabled={saving}
           onClick={() => onAddService({ workstreamId: item.workstreamId! })}
-          className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-semibold text-accent transition-colors hover:text-accent-ink"
+          className="mt-0.5 h-auto shrink-0 gap-1 p-0 text-xs font-semibold text-accent shadow-none hover:bg-transparent hover:text-accent-ink"
+          icon={<Icon name="Plus" size={10} />}
+          isLeftIconVisible
         >
-          <Icon name="Plus" size={10} />
           Add service
-        </button>
+        </MainButton>
       </li>
     );
   }
@@ -729,31 +747,31 @@ export function ResolutionItemCard({
             <p className="m-0 text-xs text-danger">{escError}</p>
           ) : null}
           <div className="flex gap-1.5">
-            <Button
+            <MainButton
               type="submit"
               variant="primary"
               size="sm"
               className="h-6 px-2.5 text-xs"
-              aria-label={`escalate-${item.id}`}
-              disabled={
+              ariaLabel={`escalate-${item.id}`}
+              isDisabled={
                 escSaving || !selectedContactEmail || contacts.length === 0
               }
             >
               {escSaving ? "Sending…" : "Send"}
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               type="button"
               variant="ghost"
               size="sm"
               className="h-6 px-2 text-xs"
-              disabled={escSaving}
+              isDisabled={escSaving}
               onClick={() => {
                 setMode("idle");
                 setEscError(null);
               }}
             >
               Cancel
-            </Button>
+            </MainButton>
           </div>
         </form>
       </li>
@@ -796,16 +814,16 @@ export function ResolutionItemCard({
               {formatResolutionAnswerValue(item.proposedValue, field, currency) ??
                 "—"}
             </p>
-            <Button
+            <MainButton
               className="mt-2 h-6 px-2.5 text-xs"
-              disabled={saving || !item.proposedValue}
+              isDisabled={saving || !item.proposedValue}
               onClick={() => item.proposedValue && decide(item.proposedValue)}
               size="sm"
               type="button"
               variant="outline"
             >
               Use brief value
-            </Button>
+            </MainButton>
           </div>
           <div className="rounded-md border border-rule bg-paper p-2.5">
             <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
@@ -818,9 +836,9 @@ export function ResolutionItemCard({
                 currency,
               ) ?? "—"}
             </p>
-            <Button
+            <MainButton
               className="mt-2 h-6 px-2.5 text-xs"
-              disabled={saving || item.fieldCurrentValue == null}
+              isDisabled={saving || item.fieldCurrentValue == null}
               onClick={() =>
                 item.fieldCurrentValue != null && decide(item.fieldCurrentValue)
               }
@@ -829,30 +847,30 @@ export function ResolutionItemCard({
               variant="outline"
             >
               Keep understanding value
-            </Button>
+            </MainButton>
           </div>
         </div>
         <div className="flex gap-1.5 pl-4.5">
-          <Button
+          <MainButton
             className="h-6 px-2 text-xs"
-            disabled={saving}
+            isDisabled={saving}
             onClick={() => setMode("resolve")}
             size="sm"
             type="button"
             variant="ghost"
           >
             Enter another value…
-          </Button>
-          <Button
+          </MainButton>
+          <MainButton
             className="h-6 px-2 text-xs"
-            disabled={saving}
+            isDisabled={saving}
             onClick={() => setMode("idle")}
             size="sm"
             type="button"
             variant="ghost"
           >
             Cancel
-          </Button>
+          </MainButton>
         </div>
       </li>
     );
@@ -893,26 +911,26 @@ export function ResolutionItemCard({
           <form onSubmit={resolve} className="flex flex-col gap-2 pl-4.5">
             <ResolutionField field={field} disabled={saving} />
             <div className="flex gap-1.5 flex-wrap">
-              <Button
+              <MainButton
                 type="submit"
                 variant="primary"
                 size="sm"
                 className="h-6 px-2.5 text-xs"
-                aria-label={`resolve-${item.id}`}
-                disabled={saving}
+                ariaLabel={`resolve-${item.id}`}
+                isDisabled={saving}
               >
                 Confirm
-              </Button>
-              <Button
+              </MainButton>
+              <MainButton
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="h-6 px-2 text-xs"
-                disabled={saving}
+                isDisabled={saving}
                 onClick={() => setMode("idle")}
               >
                 Cancel
-              </Button>
+              </MainButton>
             </div>
           </form>
         </FormProvider>
@@ -986,7 +1004,7 @@ export function ResolutionItemCard({
           />
           <div className="flex gap-1.5">
             {item.dueDate ? (
-              <Button
+              <MainButton
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -997,9 +1015,9 @@ export function ResolutionItemCard({
                 }}
               >
                 Clear
-              </Button>
+              </MainButton>
             ) : null}
-            <Button
+            <MainButton
               type="button"
               variant="ghost"
               size="sm"
@@ -1007,7 +1025,7 @@ export function ResolutionItemCard({
               onClick={() => setMode("idle")}
             >
               Cancel
-            </Button>
+            </MainButton>
           </div>
         </div>
       </li>

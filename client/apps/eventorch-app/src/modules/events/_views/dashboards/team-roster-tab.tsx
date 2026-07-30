@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
@@ -81,21 +81,21 @@ function MemberDialog({
       className="max-w-xl!"
       footer={
         <div className="flex justify-end gap-2">
-          <Button
+          <MainButton
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={saving}
+            isDisabled={saving}
           >
             Cancel
-          </Button>
-          <Button
+          </MainButton>
+          <MainButton
             type="button"
             onClick={() => onSave(values)}
-            disabled={!canSave || saving}
+            isDisabled={!canSave || saving}
           >
             {saving ? "Saving…" : "Save changes"}
-          </Button>
+          </MainButton>
         </div>
       }
     >
@@ -356,7 +356,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           Team members assigned to this event.
         </p>
         {canManageTeam ? <div className="flex">
-          <Button
+          <MainButton
             type="button"
             variant="primaryOutline"
             data-tour="invite-team"
@@ -364,7 +364,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           >
             <Icon name="Send" size={14} className="mr-1.5" />
             Invite
-          </Button>
+          </MainButton>
         </div> : null}
       </div>
 
@@ -395,7 +395,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                       </div>
                       <div className="text-xs text-ink-4">{org.email}</div>
                     </div>
-                    {canManageTeam ? <Button
+                    {canManageTeam ? <MainButton
                       size="sm"
                       type="button"
                       variant="outline"
@@ -410,10 +410,10 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                           eventRole: "COLLABORATOR",
                         })
                       }
-                      disabled={add.isPending}
+                      isDisabled={add.isPending}
                     >
                       Add to event
-                    </Button> : null}
+                    </MainButton> : null}
                   </div>
                 ))}
               </div>

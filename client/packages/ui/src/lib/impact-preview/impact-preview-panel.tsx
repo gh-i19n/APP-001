@@ -9,6 +9,7 @@ import {
 } from "../../components/card";
 import { Badge } from "../../components/badge";
 import { Button } from "../../components/button";
+import { MainButton } from "../button";
 import { Progress } from "../../components/progress";
 import { Separator } from "../../components/separator";
 import { Skeleton } from "../../components/skeleton";
@@ -282,24 +283,24 @@ export function ImpactPreviewPanel({
             <Separator />
             <div className="flex items-center gap-2">
               {onAccept && (
-                <Button
+                <MainButton
                   size="sm"
                   variant={highCount > 0 ? "destructive" : "default"}
                   onClick={onAccept}
-                  disabled={accepting}
+                  isDisabled={accepting}
                 >
                   {accepting ? "Applying..." : "Accept changes"}
-                </Button>
+                </MainButton>
               )}
               {onRevert && (
-                <Button
+                <MainButton
                   size="sm"
                   variant="outline"
                   onClick={onRevert}
-                  disabled={reverting}
+                  isDisabled={reverting}
                 >
                   {reverting ? "Reverting..." : "Revert"}
-                </Button>
+                </MainButton>
               )}
             </div>
           </>

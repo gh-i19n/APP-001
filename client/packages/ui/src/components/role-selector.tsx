@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "../lib/utils";
+import { MainButton } from "../lib/button";
 
 export interface RoleOption {
   readonly value: string;
@@ -16,6 +17,12 @@ interface RoleSelectorProperties {
   readonly className?: string;
 }
 
+/**
+ * A vertical list of selectable role cards. Each option shows a title,
+ * description, and a radio-style indicator; selecting one reveals a short
+ * hint explaining what that role can do. Used where a user must pick exactly
+ * one role from a small, well-described set (e.g. during onboarding).
+ */
 export function RoleSelector({
   options,
   value,
@@ -27,18 +34,19 @@ export function RoleSelector({
       {options.map((option) => {
         const isSelected = value === option.value;
         return (
-          <button
+          <MainButton
             key={option.value}
             type="button"
+            variant="ghost"
             onClick={() => onChange(option.value)}
             className={cn(
-              "w-full text-left rounded-lg border px-4 py-3 transition-all duration-100",
+              "h-auto w-full flex-col items-stretch justify-start text-left rounded-lg border px-4 py-3 transition-all duration-100 shadow-none whitespace-normal",
               isSelected
                 ? "border-ink bg-eo-card"
                 : "border-rule bg-eo-card hover:border-ink/40",
             )}
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 w-full">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-ink mb-0.5">
                   {option.title}
@@ -55,11 +63,11 @@ export function RoleSelector({
               />
             </div>
             {isSelected ? (
-              <div className="mt-3 border-t border-rule pt-3 text-xs font-medium text-accent">
+              <div className="mt-3 border-t border-rule pt-3 text-xs font-medium text-accent w-full">
                 {option.hint}
               </div>
             ) : null}
-          </button>
+          </MainButton>
         );
       })}
     </div>

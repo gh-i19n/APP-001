@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -86,14 +86,16 @@ export function UnderstandingActionCard({
           Nothing outstanding — all assumptions and contradictions have been
           reviewed.
         </p>
-        <button
-          aria-label="Dismiss"
+        <MainButton
+          ariaLabel="Dismiss"
           className="shrink-0 rounded-md p-1 text-ok transition-colors hover:bg-ok/10"
           onClick={() => setDismissed(true)}
+          size="icon"
           type="button"
+          variant="ghost"
         >
           <Icon name="X" size={14} />
-        </button>
+        </MainButton>
       </div>
     );
   }
@@ -147,16 +149,16 @@ export function UnderstandingActionCard({
               ) : null}
             </div>
             {row.action ? (
-              <Button
+              <MainButton
                 className="shrink-0"
-                disabled={dismissingContradiction || acknowledgingAssumption}
+                isDisabled={dismissingContradiction || acknowledgingAssumption}
                 onClick={row.action.onClick}
                 size="sm"
                 type="button"
                 variant="outline"
               >
                 {row.action.label}
-              </Button>
+              </MainButton>
             ) : null}
           </div>
         ))}

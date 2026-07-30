@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   FormField,
   type FieldType,
@@ -601,32 +601,41 @@ function RepeatableInputList({
                   disabled={disabled}
                 />
               </div>
-              <button
+              <MainButton
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => remove(index)}
-                disabled={disabled}
-                aria-label="Remove"
-                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-risk hover:bg-risk/10 transition-colors shrink-0 disabled:opacity-40"
-              >
-                <Icon name="X" size={12} />
-              </button>
+                isDisabled={disabled}
+                ariaLabel="Remove"
+                isIconOnly
+                icon={<Icon name="X" size={12} />}
+                className="w-6 h-6 rounded text-ink-4 shadow-none hover:text-risk hover:bg-risk/10 shrink-0"
+              />
             </div>
           ))
         )}
       </div>
-      <button
+      <MainButton
         type="button"
+        variant="ghost"
         onClick={() => append({ value: "" })}
-        disabled={disabled}
-        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors w-fit disabled:opacity-40"
+        isDisabled={disabled}
+        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-accent shadow-none hover:bg-transparent hover:text-accent/80"
+        icon={<Icon name="Plus" size={11} />}
+        isLeftIconVisible
       >
-        <Icon name="Plus" size={11} />
         {addLabel}
-      </button>
+      </MainButton>
     </section>
   );
 }
 
+/**
+ * A repeatable multi-field list for the service's constraints (description +
+ * type + severity per row), bound to the same `useFieldArray` pattern as
+ * `RepeatableInputList` but with three inputs per row instead of one.
+ */
 function RepeatableConstraintList({
   control,
   disabled,
@@ -662,15 +671,17 @@ function RepeatableConstraintList({
                     disabled={disabled}
                   />
                 </div>
-                <button
+                <MainButton
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => remove(index)}
-                  disabled={disabled}
-                  aria-label="Remove constraint"
-                  className="grid place-items-center w-6 h-6 mt-1 rounded text-ink-4 hover:text-risk hover:bg-risk/10 transition-colors shrink-0 disabled:opacity-40"
-                >
-                  <Icon name="X" size={12} />
-                </button>
+                  isDisabled={disabled}
+                  ariaLabel="Remove constraint"
+                  isIconOnly
+                  icon={<Icon name="X" size={12} />}
+                  className="w-6 h-6 mt-1 rounded text-ink-4 shadow-none hover:text-risk hover:bg-risk/10 shrink-0"
+                />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <FormField
@@ -696,17 +707,19 @@ function RepeatableConstraintList({
           ))
         )}
       </div>
-      <button
+      <MainButton
         type="button"
+        variant="ghost"
         onClick={() =>
           append({ description: "", type: "OTHER", severity: "MEDIUM" })
         }
-        disabled={disabled}
-        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors w-fit disabled:opacity-40"
+        isDisabled={disabled}
+        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-accent shadow-none hover:bg-transparent hover:text-accent/80"
+        icon={<Icon name="Plus" size={11} />}
+        isLeftIconVisible
       >
-        <Icon name="Plus" size={11} />
         Add constraint
-      </button>
+      </MainButton>
     </section>
   );
 }
@@ -847,18 +860,18 @@ export function ServiceEditForm({
 
         {hideActions ? null : (
           <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-rule">
-            <Button
+            <MainButton
               type="button"
               variant="outline"
               size="sm"
               onClick={onCancel}
-              disabled={saving}
+              isDisabled={saving}
             >
               Cancel
-            </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={saving}>
+            </MainButton>
+            <MainButton type="submit" variant="primary" size="sm" isDisabled={saving}>
               {saving ? "Saving…" : "Save definition"}
-            </Button>
+            </MainButton>
           </div>
         )}
       </form>

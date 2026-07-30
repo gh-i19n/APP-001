@@ -2,6 +2,7 @@
 import { Star } from 'lucide-react';
 import React, { useState } from 'react';
 import { cn } from '../utils';
+import { MainButton } from '../button';
 
 interface RatingsProperties {
   rating: number;
@@ -11,6 +12,13 @@ interface RatingsProperties {
   className?: string;
 }
 
+/**
+ * A row of 5 star buttons for showing or picking a rating. In `readonly`
+ * mode it's purely a display (stars are disabled, no hover preview). In
+ * interactive mode, hovering previews what the rating would become and
+ * clicking commits it — falling back to internal state if the caller
+ * doesn't control `rating` via `onChange`.
+ */
 export const Ratings: React.FC<RatingsProperties> = ({
   rating,
   size = 20,
@@ -47,19 +55,21 @@ export const Ratings: React.FC<RatingsProperties> = ({
   return (
     <div className={cn('flex gap-0.5', className)}>
       {Array.from({ length: 5 }).map((_, index) => (
-        <button
+        <MainButton
           key={index}
           type="button"
+          variant="ghost"
+          size="icon"
           tabIndex={readonly ? -1 : 0}
-          aria-label={`Rate ${index + 1} star${index === 0 ? '' : 's'}`}
-          disabled={readonly}
+          ariaLabel={`Rate ${index + 1} star${index === 0 ? '' : 's'}`}
+          isDisabled={readonly}
           onClick={() => handleClick(index)}
           onMouseEnter={() => handleMouseEnter(index)}
           onMouseLeave={handleMouseLeave}
           onFocus={() => handleMouseEnter(index)}
           onBlur={handleMouseLeave}
           className={cn(
-            'transition-colors focus:outline-none',
+            'h-auto w-auto p-0 shadow-none transition-colors hover:bg-transparent focus:outline-none',
             readonly && 'cursor-default',
             !readonly && 'cursor-pointer'
           )}
@@ -72,7 +82,7 @@ export const Ratings: React.FC<RatingsProperties> = ({
                 : 'fill-gray-400 text-gray-400'
             )}
           />
-        </button>
+        </MainButton>
       ))}
     </div>
   );

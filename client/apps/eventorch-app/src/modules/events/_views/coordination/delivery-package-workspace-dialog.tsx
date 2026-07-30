@@ -43,7 +43,6 @@ import {
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERABLE_STATUS_LABELS,
-  DELIVERY_STRATEGY_LABELS,
   ENGAGEMENT_STATUS_LABELS,
   PACKAGE_HEALTH_LABELS,
   PACKAGE_STATUS_LABELS,
@@ -176,6 +175,15 @@ export function DeliveryPackageWorkspaceDialog({
   const [targetEndDate, setTargetEndDate] = useState(
     deliveryPackage.targetEndDate ?? "",
   );
+  const packageAllocationAmount = deliveryPackage.allocations.reduce(
+    (total, item) => total + item.amount,
+    0,
+  );
+  const serviceEstimateTotal = deliveryPackage.serviceEngagements.reduce(
+    (total, item) => total + (item.estimatedAmount ?? 0),
+    0,
+  );
+  const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal;
   const hasUnsavedTargetDates =
     targetStartDate !== (deliveryPackage.targetStartDate ?? "") ||
     targetEndDate !== (deliveryPackage.targetEndDate ?? "");
@@ -295,9 +303,6 @@ export function DeliveryPackageWorkspaceDialog({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline">
-                {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
-              </Badge>
               <Badge
                 variant={
                   deliveryPackage.health === "ON_TRACK"
@@ -633,6 +638,26 @@ export function DeliveryPackageWorkspaceDialog({
                   </p>
                 ) : null}
                 <div className="mt-3 space-y-2">
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="rounded-md border border-rule bg-paper px-3 py-2">
+                      <p className="text-xs text-ink-4">Package allocation</p>
+                      <p className="text-sm font-medium text-ink">
+                        {packageAllocationAmount.toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-rule bg-paper px-3 py-2">
+                      <p className="text-xs text-ink-4">Provider estimates</p>
+                      <p className="text-sm font-medium text-ink">
+                        {serviceEstimateTotal.toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-rule bg-paper px-3 py-2">
+                      <p className="text-xs text-ink-4">Unallocated headroom</p>
+                      <p className={`text-sm font-medium ${packageBudgetHeadroom < 0 ? "text-danger" : "text-ink"}`}>
+                        {packageBudgetHeadroom.toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
                   {deliveryPackage.allocations.map((item) => (
                     <div
                       className="flex items-center justify-between rounded-md border border-rule px-3 py-2 text-sm"
@@ -702,6 +727,9 @@ export function DeliveryPackageWorkspaceDialog({
                       </div>
                       <p className="mt-1 line-clamp-2 text-xs text-ink-4">
                         {item.brief}
+                      </p>
+                      <p className="mt-2 text-xs text-ink-4">
+                        Estimated service cost: {item.estimatedAmount?.toLocaleString() ?? "Not estimated"}
                       </p>
                       {item.lifecycleStatus !== "CLOSED" &&
                       item.lifecycleStatus !== "CANCELLED" &&

@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@eventorch/ui/components/table";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -126,17 +126,21 @@ export function BudgetView() {
           </div>
           {canManageCommercials ? (
             <div className="flex flex-wrap gap-2">
-              <Button
+              <MainButton
+                icon={<Icon name="FileText" size={14} />}
+                isLeftIconVisible
                 variant="outline"
                 onClick={() => setRecordKind("invoice")}
               >
-                <Icon name="FileText" size={14} />
                 Add invoice
-              </Button>
-              <Button onClick={() => setRecordKind("payment")}>
-                <Icon name="CheckCircle" size={14} />
+              </MainButton>
+              <MainButton
+                icon={<Icon name="CheckCircle" size={14} />}
+                isLeftIconVisible
+                onClick={() => setRecordKind("payment")}
+              >
                 Record payment
-              </Button>
+              </MainButton>
             </div>
           ) : null}
         </div>

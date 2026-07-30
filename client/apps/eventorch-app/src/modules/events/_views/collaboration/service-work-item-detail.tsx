@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { WorkItemDto } from "../../types/collaboration";
 
@@ -10,6 +9,12 @@ interface ServiceWorkItemDetailProps {
   readonly onCompleteTask: (item: WorkItemDto) => void;
 }
 
+/**
+ * Detail panel for a "My Work" item that traces back to a service (either the
+ * planner owns the whole service, or a specific task on it). Links out to
+ * the full service workspace, and — for an incomplete service task — offers
+ * a one-click "Mark complete" action right from the personal workspace.
+ */
 export function ServiceWorkItemDetail({
   eventId,
   item,
@@ -36,23 +41,26 @@ export function ServiceWorkItemDetail({
         </p>
       ) : null}
       <div className="mt-5 flex flex-wrap gap-3 border-t border-rule pt-4">
-        <Button asChild variant="outline">
-          <Link href={workspaceHref}>
-            <Icon name="ExternalLink" size={14} />
-            Open service workspace
-          </Link>
-        </Button>
+        <MainButton
+          variant="outline"
+          href={workspaceHref}
+          icon={<Icon name="ExternalLink" size={14} />}
+          isLeftIconVisible
+        >
+          Open service workspace
+        </MainButton>
         {item.itemType === "SERVICE_TASK" &&
         item.status !== "COMPLETED" &&
         item.status !== "CANCELLED" ? (
-          <Button
-            disabled={updating}
+          <MainButton
+            isDisabled={updating}
             onClick={() => onCompleteTask(item)}
             type="button"
+            icon={<Icon name="Check" size={14} />}
+            isLeftIconVisible
           >
-            <Icon name="Check" size={14} />
             Mark complete
-          </Button>
+          </MainButton>
         ) : null}
       </div>
     </section>

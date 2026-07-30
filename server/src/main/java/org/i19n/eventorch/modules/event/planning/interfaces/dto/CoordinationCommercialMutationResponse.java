@@ -155,6 +155,7 @@ public final class CoordinationCommercialMutationResponse {
         long version,
         UUID deliveryPackageId,
         String name,
+        java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
         UUID providerId
     ) {
@@ -165,6 +166,7 @@ public final class CoordinationCommercialMutationResponse {
                 item.getVersion(),
                 item.getDeliveryPackageId(),
                 item.getName(),
+                item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
                 item.getProviderId()
             );

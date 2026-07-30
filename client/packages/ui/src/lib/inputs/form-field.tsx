@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Icon } from "../utils/icons/icon";
+import { MainButton } from "../button";
 import { useState, type ReactNode } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import Link from "next/link";
@@ -53,6 +54,14 @@ interface FormFieldProps {
   [dataAttr: `data-${string}`]: string | undefined;
 }
 
+/**
+ * A single labelled form control wired into react-hook-form via `Controller`.
+ * Renders the right underlying input for the given `type` (text, textarea,
+ * select, date, password, etc.) and handles the shared bits every field
+ * needs: label, required-indicator, validation error message, and
+ * left/right addon slots. This is the one place field-level markup and error
+ * display live, so individual forms don't reimplement it per field.
+ */
 export function FormField({
   label,
   name,
@@ -195,11 +204,13 @@ export function FormField({
                           onChange?.(e);
                         }}
                       />
-                      <button
+                      <MainButton
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => setShowPassword((p) => !p)}
-                        className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        aria-label={
+                        className="absolute top-1/2 right-3 h-auto w-auto -translate-y-1/2 p-0 text-muted-foreground hover:text-foreground hover:bg-transparent"
+                        ariaLabel={
                           showPassword ? "Hide password" : "Show password"
                         }
                       >
@@ -207,7 +218,7 @@ export function FormField({
                           name={showPassword ? "EyeOff" : "Eye"}
                           size={18}
                         />
-                      </button>
+                      </MainButton>
                     </div>
                     <div
                       hidden={!showForgotPasswordLink}

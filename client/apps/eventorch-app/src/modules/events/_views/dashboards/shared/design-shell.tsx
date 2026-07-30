@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@eventorch/ui/components/button'
+import { MainButton } from '@eventorch/ui/lib/button'
 import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
 import { CountdownTimer } from '@eventorch/ui/components/countdown-timer'
 import {
@@ -12,7 +12,6 @@ import { StageStepper, type StageStepperItem } from '@eventorch/ui/components/st
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
 
-import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useEffect } from 'react'
 import { useSession } from '@/lib/session'
@@ -200,9 +199,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
                       ? 'The planning snapshot for this event is unavailable.'
                       : 'Open an event with a generated planning snapshot to view this workspace.'}
                 </p>
-                <Button asChild size='sm'>
-                  <Link href='/events'>Open events</Link>
-                </Button>
+                <MainButton href='/events' size='sm'>Open events</MainButton>
               </div>
             </section>
           )}

@@ -7,7 +7,7 @@ import {
   AlertTitle,
   AlertDescription,
 } from "@eventorch/ui/components/alert";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { InviteTeamModal } from "./invite-team-modal";
 
 interface InviteTeamNudgeProps {
@@ -38,7 +38,7 @@ export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
             Bring in the people who&apos;ll help plan this event — assign
             workstreams and share progress as you go.
           </p>
-          <Button
+          <MainButton
             className="mt-1"
             onClick={() => setModalOpen(true)}
             size="sm"
@@ -46,7 +46,7 @@ export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
             variant="primary"
           >
             Invite your team
-          </Button>
+          </MainButton>
         </AlertDescription>
       </Alert>
       <InviteTeamModal

@@ -6,11 +6,16 @@ import {
   useUpdateUserProfileMutation,
 } from '@/modules/events/hooks/use-user-profile'
 import { Input } from '@eventorch/ui/components/input'
-import { Button } from '@eventorch/ui/components/button'
+import { MainButton } from '@eventorch/ui/lib/button'
 import { Badge } from '@eventorch/ui/components/badge'
 import { UserAvatarProfile } from '@eventorch/ui/lib/utils/user-avatar-profile'
 import { formatTimestamp } from '@eventorch/ui/lib/utils'
 
+/**
+ * Wraps the "Identity info" card with a single Edit/Cancel toggle in its
+ * header, so the surrounding view can just switch between read-only and
+ * editable content (passed as `children`) without duplicating the header row.
+ */
 function EditorShell({
   onEdit,
   onCancel,
@@ -27,14 +32,14 @@ function EditorShell({
       <div className='flex items-center justify-between'>
         <h3 className='text-sm font-semibold text-ink'>Identity info</h3>
         {!editing && (
-          <Button size='sm' variant='ghost' onClick={onEdit}>
+          <MainButton size='sm' variant='ghost' onClick={onEdit}>
             Edit
-          </Button>
+          </MainButton>
         )}
         {editing && (
-          <Button size='sm' variant='ghost' onClick={onCancel}>
+          <MainButton size='sm' variant='ghost' onClick={onCancel}>
             Cancel
-          </Button>
+          </MainButton>
         )}
       </div>
       {children}
@@ -147,13 +152,14 @@ export function ProfileView() {
                 />
               </div>
               <div className='flex gap-2 pt-2'>
-                <Button
+                <MainButton
                   size='sm'
                   onClick={handleSave}
-                  disabled={updateMutation.isPending}
+                  isDisabled={updateMutation.isPending}
+                  isLoading={updateMutation.isPending}
                 >
-                  {updateMutation.isPending ? 'Saving...' : 'Save'}
-                </Button>
+                  Save
+                </MainButton>
               </div>
               {updateMutation.isError && (
                 <p className='text-xs text-risk'>

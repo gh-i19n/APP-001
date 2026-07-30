@@ -21,7 +21,7 @@ import {
 import { Separator } from "@radix-ui/react-context-menu";
 import { Input } from "./input";
 import { Skeleton } from "./skeleton";
-import { Button } from "./button";
+import { MainButton } from "../lib/button";
 import { TooltipContent } from "./tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -261,15 +261,20 @@ function Sidebar({
   );
 }
 
+/**
+ * The icon button that expands/collapses the sidebar. Wraps MainButton so it
+ * gets the shared hover/focus/disabled treatment for free, and calls
+ * `toggleSidebar` from context after any caller-supplied `onClick` runs.
+ */
 function SidebarTrigger({
   className,
   onClick,
   ...properties
-}: React.ComponentProps<typeof Button>) {
+}: React.ComponentProps<typeof MainButton>) {
   const { toggleSidebar, open } = useSidebar();
 
   return (
-    <Button
+    <MainButton
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -287,7 +292,7 @@ function SidebarTrigger({
         <ChevronRight size={16} className="stroke-3" />
       )}
       <span className="sr-only">Toggle Sidebar</span>
-    </Button>
+    </MainButton>
   );
 }
 

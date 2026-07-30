@@ -1,4 +1,4 @@
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import type { CoordinationProposalState } from "../../types/corporate-planning";
 
 interface PlanningInitializationControlProperties {
@@ -30,13 +30,13 @@ export function PlanningInitializationControl({
     proposalState === "COMMITTED";
 
   return (
-    <Button disabled={unavailable} onClick={onInitialize} type="button">
+    <MainButton isDisabled={unavailable} onClick={onInitialize} type="button">
       {initializing
         ? "Updating..."
         : !conceptApproved
           ? "Waiting on the client's approval of the concept"
           : derivedLabel}
-    </Button>
+    </MainButton>
   );
 }
 

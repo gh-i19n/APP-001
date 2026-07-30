@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useConceptReopenImpact } from "../../hooks/use-planner-event";
@@ -49,15 +49,16 @@ export function ReopenConceptDialog({
       title="Reopen the concept for amendment"
       footer={
         <div className="flex justify-end gap-2">
-          <Button onClick={() => onOpenChange(false)} variant="ghost">
+          <MainButton onClick={() => onOpenChange(false)} variant="ghost">
             Cancel
-          </Button>
-          <Button
-            disabled={reopening || !reason.trim()}
+          </MainButton>
+          <MainButton
+            isDisabled={reopening || !reason.trim()}
+            isLoading={reopening}
             onClick={() => onConfirm(reason.trim())}
           >
-            {reopening ? "Reopening…" : "Reopen for amendment"}
-          </Button>
+            Reopen for amendment
+          </MainButton>
         </div>
       }
     >

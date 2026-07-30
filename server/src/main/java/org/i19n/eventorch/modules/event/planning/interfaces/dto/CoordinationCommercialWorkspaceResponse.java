@@ -248,6 +248,7 @@ public record CoordinationCommercialWorkspaceResponse(
         long version,
         String name,
         String brief,
+        java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
         UUID providerId,
         java.time.LocalDate targetDeliveryDate
@@ -259,6 +260,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getVersion(),
                 item.getName(),
                 item.getBrief(),
+                item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
                 item.getProviderId(),
                 item.getTargetDeliveryDate()

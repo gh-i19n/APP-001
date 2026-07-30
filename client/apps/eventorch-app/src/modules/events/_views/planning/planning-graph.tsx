@@ -2,7 +2,7 @@
 
 import "@xyflow/react/dist/style.css";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Empty,
   EmptyDescription,
@@ -24,7 +24,6 @@ import {
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
@@ -653,6 +652,12 @@ function buildOverlayLayer(
   return { nodes, edges };
 }
 
+/**
+ * Right-hand detail panel for the service selected on the dependency graph.
+ * Shows read-only service facts (status, provider, owner, risks) plus its
+ * inbound dependencies, and can switch into an inline edit mode backed by
+ * `ServiceEditForm` when the plan is not yet approved.
+ */
 function ServiceInspector({
   approved,
   dependencyEdges,
@@ -706,14 +711,14 @@ function ServiceInspector({
             {service.label}
           </p>
         </div>
-        <Button
-          aria-label="Close inspector"
+        <MainButton
+          ariaLabel="Close inspector"
           onClick={onClose}
           size="icon"
           variant="ghost"
-        >
-          <Icon name="X" size={16} />
-        </Button>
+          isIconOnly
+          icon={<Icon name="X" size={16} />}
+        />
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-3 text-xs">
@@ -864,9 +869,9 @@ function ServiceInspector({
                           </p>
                         </div>
                         {canEdit ? (
-                          <Button
-                            aria-label={`Remove dependency on ${edge.fromNode}`}
-                            disabled={saving}
+                          <MainButton
+                            ariaLabel={`Remove dependency on ${edge.fromNode}`}
+                            isDisabled={saving}
                             onClick={() =>
                               removeDependency.mutate({
                                 eventId,
@@ -878,7 +883,7 @@ function ServiceInspector({
                             variant="ghost"
                           >
                             Remove
-                          </Button>
+                          </MainButton>
                         ) : null}
                       </div>
                       {edge.reason ? (
@@ -897,14 +902,14 @@ function ServiceInspector({
             </div>
             {canEdit && (
               <div className="mt-4 flex justify-end">
-                <Button
+                <MainButton
                   type="button"
                   variant="primaryOutline"
                   size="sm"
                   onClick={() => setEditing(true)}
                 >
                   Edit
-                </Button>
+                </MainButton>
               </div>
             )}
           </>
@@ -1369,9 +1374,9 @@ function ErrorPanel({ fallbackHref }: { readonly fallbackHref: string }) {
             The plan may not be generated yet, or the request failed.
           </EmptyDescription>
         </EmptyHeader>
-        <Button asChild variant="outline">
-          <Link href={fallbackHref}>Back to planning</Link>
-        </Button>
+        <MainButton variant="outline" href={fallbackHref}>
+          Back to planning
+        </MainButton>
       </Empty>
     </div>
   );
@@ -1388,9 +1393,9 @@ function EmptyPanel({ fallbackHref }: { readonly fallbackHref: string }) {
             graph.
           </EmptyDescription>
         </EmptyHeader>
-        <Button asChild variant="outline">
-          <Link href={fallbackHref}>Back to planning</Link>
-        </Button>
+        <MainButton variant="outline" href={fallbackHref}>
+          Back to planning
+        </MainButton>
       </Empty>
     </div>
   );

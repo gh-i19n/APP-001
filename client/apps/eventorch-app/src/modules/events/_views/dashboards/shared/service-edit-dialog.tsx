@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useAddPlanningDependencyMutation,
@@ -61,22 +61,22 @@ export function ServiceEditDialog({
               )}
             </p>
           ) : null}
-          <Button
-            disabled={saving}
+          <MainButton
+            isDisabled={saving}
             onClick={() => onOpenChange(false)}
             type="button"
             variant="outline"
           >
             Cancel
-          </Button>
-          <Button
-            disabled={saving}
+          </MainButton>
+          <MainButton
+            isDisabled={saving}
             form="service-edit-form"
             type="submit"
             variant="primary"
           >
             {saving ? "Saving…" : "Save definition"}
-          </Button>
+          </MainButton>
         </div>
       }
     >

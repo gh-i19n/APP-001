@@ -1,5 +1,6 @@
 "use client";
 
+import { MainButton } from "@eventorch/ui/lib/button";
 import { useMemo, useState } from "react";
 import {
   isResolvedItem,
@@ -11,6 +12,13 @@ import { ResolutionItemCard } from "./resolution-item-card";
 
 export type { OpenItem } from "./resolution-engine-types";
 
+/**
+ * Renders the queue of open planning items (clarification questions,
+ * missing-workstream gaps, etc.) that still need a decision before the plan
+ * can be considered ready. Tracks a client-only "resolved" override per item
+ * so the UI can show an item as answered immediately, without waiting for
+ * the list to re-fetch from the server.
+ */
 export function ResolutionEngine({
   items,
   saving,
@@ -104,19 +112,21 @@ export function ResolutionEngine({
             {showFilters ? (
               <div className="flex gap-1 mt-2.5">
                 {(["ALL", "OPEN", "RESOLVED"] as const).map((status) => (
-                  <button
+                  <MainButton
                     key={status}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     aria-pressed={filter === status}
                     onClick={() => setFilter(status)}
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                    className={`h-auto rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider shadow-none ${
                       filter === status
-                        ? "bg-accent text-paper"
+                        ? "bg-accent text-paper hover:bg-accent hover:text-paper"
                         : "text-ink-4 hover:text-ink"
                     }`}
                   >
                     {status}
-                  </button>
+                  </MainButton>
                 ))}
               </div>
             ) : null}

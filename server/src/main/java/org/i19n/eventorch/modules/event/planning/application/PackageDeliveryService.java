@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -60,10 +61,12 @@ public class PackageDeliveryService {
             || command.brief() == null || command.brief().isBlank()) {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
         }
+        validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount());
         ServiceEngagement engagement = new ServiceEngagement();
         engagement.setDeliveryPackageId(deliveryPackage.getId());
         engagement.setName(command.name().trim());
         engagement.setBrief(command.brief().trim());
+        engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setLifecycleStatus(
             command.status() == null
                 ? ServiceEngagementStatus.NEED_IDENTIFIED
@@ -78,6 +81,29 @@ public class PackageDeliveryService {
             "External service engagement created: " + saved.getName()
         );
         return saved;
+    }
+
+    /** Prevents provider-service estimates from exceeding the package allocation. */
+    private void validateEstimateAgainstPackage(
+        DeliveryPackage deliveryPackage,
+        BigDecimal estimatedAmount
+    ) {
+        if (estimatedAmount == null || estimatedAmount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Provider service estimate cannot be negative.");
+        }
+        BigDecimal packageCeiling = commercialPort.findActiveAllocationsByPackageId(
+                deliveryPackage.getId()).stream()
+            .map(item -> item.getAmount() == null ? BigDecimal.ZERO : item.getAmount())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal serviceTotal = commercialPort.findActiveEngagementsByPackageId(
+                deliveryPackage.getId()).stream()
+            .map(item -> item.getEstimatedAmount() == null
+                ? BigDecimal.ZERO : item.getEstimatedAmount())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (serviceTotal.add(estimatedAmount).compareTo(packageCeiling) > 0) {
+            throw new IllegalArgumentException(
+                "Provider service estimates cannot exceed the package budget allocation.");
+        }
     }
 
     /** Advances only the provider relationship, leaving package and money state untouched. */
@@ -352,6 +378,7 @@ public class PackageDeliveryService {
     public record CreateEngagementCommand(
         String name,
         String brief,
+        BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
         java.time.LocalDate targetDeliveryDate

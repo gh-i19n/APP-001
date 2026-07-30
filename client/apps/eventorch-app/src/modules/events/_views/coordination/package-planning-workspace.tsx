@@ -3,7 +3,7 @@
 import "@xyflow/react/dist/style.css";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
 import {
   Select,
@@ -31,7 +31,6 @@ import {
   type Edge,
   type NodeTypes,
 } from "@xyflow/react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -647,12 +646,15 @@ function PackagePlanningCanvas({
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-rule bg-eo-card px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/events/${eventId}/coordination/master-plan`}>
-              <Icon name="ArrowLeft" size={14} />
-              Packages
-            </Link>
-          </Button>
+          <MainButton
+            href={`/events/${eventId}/coordination/master-plan`}
+            icon={<Icon name="ArrowLeft" size={14} />}
+            isLeftIconVisible
+            size="sm"
+            variant="outline"
+          >
+            Packages
+          </MainButton>
           <div className="min-w-0">
             <h1 className="truncate font-serif text-xl font-semibold">
               Timeline & dependencies
@@ -697,35 +699,31 @@ function PackagePlanningCanvas({
                 onChange={setOverlays}
                 value={overlays}
               />
-              <Button
+              <MainButton
                 aria-pressed={showSuggestions}
                 className="h-7 gap-1 px-2 text-xs"
-                onClick={() => setShowSuggestions((current) => !current)}
+                icon={<Icon name="LucideSparkles" size={13} />}
+                isLeftIconVisible
                 size="sm"
                 variant={showSuggestions ? "secondary" : "outline"}
+                onClick={() => setShowSuggestions((current) => !current)}
               >
-                <Icon name="LucideSparkles" size={13} />
                 Suggestions
-              </Button>
+              </MainButton>
             </>
           ) : null}
           <Badge variant={model.criticalPackageIds.size ? "danger" : "outline"}>
             {model.criticalPackageIds.size} critical
           </Badge>
           {!fullscreen && eventId ? (
-            <Button
-              asChild
+            <MainButton
+              ariaLabel="Open full screen"
+              href={`/events/${eventId}/coordination/master-plan/fullscreen`}
+              icon={<Icon name="ExternalLink" size={14} />}
+              isIconOnly
               size="icon"
-              title="Open full screen"
               variant="outline"
-            >
-              <Link
-                href={`/events/${eventId}/coordination/master-plan/fullscreen`}
-              >
-                <Icon name="ExternalLink" size={14} />
-                <span className="sr-only">Open full screen</span>
-              </Link>
-            </Button>
+            />
           ) : null}
         </div>
       </header>
@@ -984,16 +982,17 @@ function PackageInspector({
             </Badge>
           </div>
 
-          <Button
+          <MainButton
             className="mt-4 h-8 w-full px-3 text-xs"
+            icon={<Icon name="Briefcase" size={14} />}
+            isLeftIconVisible
             variant="outline"
             onClick={onToggleExpanded}
           >
-            <Icon name="Briefcase" size={14} />
             {expanded
               ? "Hide services"
               : `Show ${selectedPackage.serviceEngagements.length} services`}
-          </Button>
+          </MainButton>
           {expanded ? (
             <div className="mt-2 space-y-1">
               {selectedPackage.serviceEngagements.length ? (
@@ -1040,13 +1039,15 @@ function PackageInspector({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             />
-            <Button
+            <MainButton
               className="h-8 w-full px-3 text-xs"
-              disabled={
+              icon={<Icon name="Plus" size={14} />}
+              isDisabled={
                 !canManageDependencies ||
                 !successorId ||
                 createDependency.isPending
               }
+              isLeftIconVisible
               onClick={() =>
                 createDependency.mutate(
                   {
@@ -1066,9 +1067,8 @@ function PackageInspector({
                 )
               }
             >
-              <Icon name="Plus" size={14} />
               Add dependency
-            </Button>
+            </MainButton>
           </InspectorSection>
 
           <InspectorSection
@@ -1098,11 +1098,13 @@ function PackageInspector({
                       {dependency.status.toLowerCase()}
                     </Badge>
                     {dependency.status === "ACTIVE" ? (
-                      <Button
+                      <MainButton
                         className="h-7 px-2 text-xs"
+                        icon={<Icon name="Check" size={13} />}
+                        isDisabled={!canManageDependencies || setStatus.isPending}
+                        isLeftIconVisible
                         size="sm"
                         variant="ghost"
-                        disabled={!canManageDependencies || setStatus.isPending}
                         onClick={() =>
                           setStatus.mutate({
                             dependencyId: dependency.id,
@@ -1110,9 +1112,8 @@ function PackageInspector({
                           })
                         }
                       >
-                        <Icon name="Check" size={13} />
                         Satisfy
-                      </Button>
+                      </MainButton>
                     ) : null}
                   </div>
                 </div>
@@ -1159,11 +1160,13 @@ function PackageInspector({
                       the upstream edge exactly as the inferred rule described
                       it — the selected package stays the successor.
                     */}
-                    <Button
+                    <MainButton
                       className="mt-3 h-8 w-full px-2 text-xs"
-                      disabled={
+                      icon={<Icon name="Plus" size={13} />}
+                      isDisabled={
                         !canManageDependencies || createDependency.isPending
                       }
+                      isLeftIconVisible
                       size="sm"
                       variant="outline"
                       onClick={() => {
@@ -1187,11 +1190,10 @@ function PackageInspector({
                         );
                       }}
                     >
-                      <Icon name="Plus" size={13} />
                       {outgoing
                         ? "Add suggested dependency"
                         : "Add suggested blocker"}
-                    </Button>
+                    </MainButton>
                   </div>
                 );
               })

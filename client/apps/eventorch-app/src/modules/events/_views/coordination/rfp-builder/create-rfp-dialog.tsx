@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -51,16 +51,17 @@ export function CreateRfpDialog({
       className="sm:max-w-2xl"
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
-          <Button
-            disabled={
+          </MainButton>
+          <MainButton
+            isDisabled={
               isPending ||
               !title.trim() ||
               !scope.trim() ||
               !criteria.trim()
             }
+            isLoading={isPending}
             onClick={() =>
               onSubmit({
                 title,
@@ -71,7 +72,7 @@ export function CreateRfpDialog({
             }
           >
             {isPending ? "Preparing…" : "Prepare RFP"}
-          </Button>
+          </MainButton>
         </div>
       }
       open={open}

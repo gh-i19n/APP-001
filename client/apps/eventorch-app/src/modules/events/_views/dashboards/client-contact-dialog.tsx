@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
@@ -73,21 +73,21 @@ export function ClientContactDialog({
       title={isEdit ? "Edit contact" : "Add client contact"}
       footer={
         <div className="flex justify-end gap-2">
-          <Button
+          <MainButton
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={saving}
+            isDisabled={saving}
           >
             Cancel
-          </Button>
-          <Button
+          </MainButton>
+          <MainButton
             type="button"
             onClick={handleSave}
-            disabled={!canSave || saving}
+            isDisabled={!canSave || saving}
           >
             {saving ? "Saving…" : isEdit ? "Save changes" : "Add contact"}
-          </Button>
+          </MainButton>
         </div>
       }
     >

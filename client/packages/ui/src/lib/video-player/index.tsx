@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { MainButton } from '../button';
 
 // Format time (seconds to MM:SS)
 const formatTime = (time: number) => {
@@ -10,6 +11,14 @@ const formatTime = (time: number) => {
   return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
 };
 
+/**
+ * A self-contained video player with hand-built controls (play/pause, a
+ * click-to-seek progress bar, volume, fullscreen) instead of the browser's
+ * native `<video controls>` UI, so the controls can match the rest of the
+ * design system. Owns all playback state locally via a ref to the
+ * underlying `<video>` element and mirrors it into React state for
+ * rendering; also wires up space/m/f/arrow-key shortcuts while mounted.
+ */
 const CustomVideoPlayer = ({ src }: { src: string }) => {
   const videoReference = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -185,22 +194,26 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
             {/* Play/Pause Button */}
-            <button
+            <MainButton
+              variant="ghost"
+              size="icon"
               onClick={togglePlayPause}
-              className="text-white focus:outline-none"
+              className="h-auto w-auto p-0 text-white shadow-none hover:bg-transparent hover:text-white focus:outline-none"
             >
               {isPlaying ? (
                 <PauseIcon className="h-6 w-6" />
               ) : (
                 <PlayIcon className="h-6 w-6" />
               )}
-            </button>
+            </MainButton>
 
             {/* Volume Controls */}
             <div className="flex items-center space-x-2">
-              <button
+              <MainButton
+                variant="ghost"
+                size="icon"
                 onClick={toggleMute}
-                className="text-white focus:outline-none"
+                className="h-auto w-auto p-0 text-white shadow-none hover:bg-transparent hover:text-white focus:outline-none"
               >
                 {isMuted || volume === 0 ? (
                   <MuteIcon className="h-5 w-5" />
@@ -209,7 +222,7 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
                 ) : (
                   <LowVolumeIcon className="h-5 w-5" />
                 )}
-              </button>
+              </MainButton>
               <input
                 type="range"
                 min="0"
@@ -228,16 +241,18 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
           </div>
 
           {/* Fullscreen Button */}
-          <button
+          <MainButton
+            variant="ghost"
+            size="icon"
             onClick={toggleFullscreen}
-            className="text-white focus:outline-none"
+            className="h-auto w-auto p-0 text-white shadow-none hover:bg-transparent hover:text-white focus:outline-none"
           >
             {isFullscreen ? (
               <ExitFullscreenIcon className="h-5 w-5" />
             ) : (
               <FullscreenIcon className="h-5 w-5" />
             )}
-          </button>
+          </MainButton>
         </div>
       </div>
     </div>

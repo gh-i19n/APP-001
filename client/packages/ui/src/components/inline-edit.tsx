@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./select";
-import { Button } from "./button";
+import { MainButton } from "../lib/button";
 
 type InlineEditBaseProperties = {
   readonly value: string;
@@ -43,6 +43,12 @@ type InlineEditProperties =
   | InlineEditTextareaProperties
   | InlineEditSelectProperties;
 
+/**
+ * Click-to-edit field: shows the current value as plain text/button until the
+ * user clicks it, then swaps in the real input (text, textarea, or select) so
+ * they can change it in place without leaving the surrounding layout. Saves
+ * automatically on blur/commit and reverts the draft if `onSave` throws.
+ */
 export function InlineEdit({
   value,
   onSave,
@@ -78,8 +84,10 @@ export function InlineEdit({
   if (!editing) {
     const isTextarea = type === "textarea";
     return (
-      <button
+      <MainButton
+        variant="ghost"
         className={cn(
+          "h-auto justify-start shadow-none",
           isTextarea
             ? "group w-full min-h-6 cursor-pointer rounded px-1 text-left text-sm leading-relaxed transition-colors hover:bg-muted/50"
             : "group inline-flex cursor-pointer items-center gap-1 rounded px-1 -mx-1 transition-colors hover:bg-muted/50",
@@ -112,7 +120,7 @@ export function InlineEdit({
             size={12}
           />
         )}
-      </button>
+      </MainButton>
     );
   }
 
@@ -138,14 +146,14 @@ export function InlineEdit({
             ))}
           </SelectContent>
         </Select>
-        <Button
+        <MainButton
           className="size-6 shrink-0"
           onClick={cancel}
           size="icon"
           variant="ghost"
         >
           <Icon name="CloseCircle" size={14} />
-        </Button>
+        </MainButton>
       </div>
     );
   }
@@ -170,12 +178,12 @@ export function InlineEdit({
           value={draft}
         />
         <div className="flex items-center gap-2">
-          <Button onClick={commit} size="sm" variant="default">
+          <MainButton onClick={commit} size="sm" variant="default">
             Save
-          </Button>
-          <Button onClick={cancel} size="sm" variant="ghost">
+          </MainButton>
+          <MainButton onClick={cancel} size="sm" variant="ghost">
             Cancel
-          </Button>
+          </MainButton>
         </div>
       </div>
     );

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
@@ -53,17 +52,18 @@ export function CoordinationEntryPrompt({
       onOpenChange={onOpenChange}
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button asChild size="sm" variant="outline">
-            <Link href={budgetHref}>See budget analysis</Link>
-          </Button>
-          <Button
-            disabled={!canGenerate || isGenerating}
+          <MainButton href={budgetHref} size="sm" variant="outline">
+            See budget analysis
+          </MainButton>
+          <MainButton
+            isDisabled={!canGenerate || isGenerating}
+            isLoading={isGenerating}
             size="sm"
             variant="primary"
             onClick={onGenerate}
           >
             {isGenerating ? "Generating…" : "Generate workstreams"}
-          </Button>
+          </MainButton>
         </div>
       }
     >

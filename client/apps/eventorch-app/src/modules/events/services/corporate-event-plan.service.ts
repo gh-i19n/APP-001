@@ -378,6 +378,7 @@ export class CorporateEventPlanService {
     input: {
       readonly name: string;
       readonly brief: string;
+      readonly estimatedAmount: number;
       readonly targetDeliveryDate?: string;
     },
   ): Promise<{ readonly id: string }> {

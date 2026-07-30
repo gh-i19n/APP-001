@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { useState, type ReactNode } from "react";
 
 export type ApprovalStepState = "done" | "active" | "todo";
@@ -61,12 +62,13 @@ export function ApprovalPipelineStep({
 
   return (
     <div className="mb-3 overflow-hidden rounded-lg border border-rule bg-card">
-      <button
-        className={`flex w-full items-center justify-between gap-4 px-4.5 py-4 text-left ${canToggle ? "cursor-pointer transition-colors hover:bg-paper-2" : "cursor-default"}`}
+      <MainButton
+        className={`h-auto w-full items-center justify-between gap-4 rounded-none bg-transparent px-4.5 py-4 text-left hover:bg-transparent ${canToggle ? "cursor-pointer transition-colors hover:bg-paper-2" : "cursor-default"}`}
         aria-expanded={isOpen}
-        disabled={!canToggle}
+        isDisabled={!canToggle}
         onClick={() => canToggle && setExpanded((current) => !current)}
         type="button"
+        variant="ghost"
       >
         <div className="flex min-w-0 items-center gap-3">
           <span
@@ -93,7 +95,7 @@ export function ApprovalPipelineStep({
             />
           ) : null}
         </div>
-      </button>
+      </MainButton>
       {isOpen && children ? (
         <div className="border-t border-rule px-4.5 pb-4.5 pt-4">
           {children}

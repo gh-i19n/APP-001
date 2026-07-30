@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Card,
   CardContent,
@@ -94,7 +94,9 @@ export function DeliveryPackageBoard({
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button disabled={!canCreate} onClick={onCreate}>Create the first package</Button>
+          <MainButton isDisabled={!canCreate} onClick={onCreate}>
+            Create the first package
+          </MainButton>
         </EmptyContent>
       </Empty>
     );
@@ -175,14 +177,15 @@ export function DeliveryPackageBoard({
                     service
                     {deliveryPackage.serviceEngagements.length === 1 ? "" : "s"}
                   </span>
-                  <Button
+                  <MainButton
+                    icon={<Icon name="ArrowRight" size={12} />}
+                    isRightIconVisible
                     size="sm"
                     variant="outline"
                     onClick={() => setSelectedId(deliveryPackage.id)}
                   >
                     Open package
-                    <Icon name="ArrowRight" size={12} />
-                  </Button>
+                  </MainButton>
                 </div>
               </CardContent>
             </Card>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Empty,
   EmptyDescription,
@@ -142,14 +142,14 @@ export function VendorsView() {
                     (item) => item.serviceEngagementId === engagement.id,
                   );
                   return (
-                    <button
-                      className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
+                    <MainButton
+                      className={`h-auto w-full !flex-col !items-start !justify-start rounded-lg px-3 py-3 text-left shadow-none transition-colors ${
                         active
-                          ? "bg-ink text-paper"
-                          : "text-ink hover:bg-eo-card"
+                          ? "bg-ink text-paper hover:bg-ink"
+                          : "bg-transparent text-ink hover:bg-eo-card"
                       }`}
                       key={engagement.id}
-                      type="button"
+                      variant="ghost"
                       onClick={() => setSelectedNeedId(engagement.id)}
                     >
                       <span className="block text-sm font-medium">
@@ -163,7 +163,7 @@ export function VendorsView() {
                         {deliveryPackage.name} ·{" "}
                         {rfp ? rfpStatusLabel(rfp.status) : "No RFP prepared"}
                       </span>
-                    </button>
+                    </MainButton>
                   );
                 })}
               </div>
@@ -203,9 +203,12 @@ export function VendorsView() {
                     evaluation criteria. Vendors are shortlisted only after the
                     RFP has been reviewed.
                   </p>
-                  <Button className="mt-4" onClick={() => setCreateRfpOpen(true)}>
+                  <MainButton
+                    className="mt-4"
+                    onClick={() => setCreateRfpOpen(true)}
+                  >
                     Prepare RFP
-                  </Button>
+                  </MainButton>
                 </div>
               </div>
             ) : (
@@ -224,26 +227,28 @@ export function VendorsView() {
                   </div>
                   {selectedRfp.status === "DRAFT" ? (
                     <div className="flex gap-2">
-                      <Button
+                      <MainButton
                         variant="outline"
                         onClick={() => setShortlistOpen(true)}
                       >
                         Shortlist vendors
-                      </Button>
-                      <Button
-                        disabled={
+                      </MainButton>
+                      <MainButton
+                        isDisabled={
                           issueRfp.isPending ||
                           selectedRfp.candidates.length === 0
                         }
+                        isLoading={issueRfp.isPending}
                         onClick={() => issueRfp.mutate(selectedRfp.id)}
                       >
                         Issue RFP
-                      </Button>
+                      </MainButton>
                     </div>
                   ) : selectedRfp.status === "AWARDED" &&
                     selectedNeed.engagement.lifecycleStatus === "AWARDED" ? (
-                    <Button
-                      disabled={transitionEngagement.isPending}
+                    <MainButton
+                      isDisabled={transitionEngagement.isPending}
+                      isLoading={transitionEngagement.isPending}
                       onClick={() =>
                         transitionEngagement.mutate({
                           packageId: selectedNeed.deliveryPackage.id,
@@ -253,7 +258,7 @@ export function VendorsView() {
                       }
                     >
                       Confirm contract signed
-                    </Button>
+                    </MainButton>
                   ) : null}
                 </div>
 
@@ -287,13 +292,13 @@ export function VendorsView() {
                           </p>
                         </div>
                         {candidate.status === "INVITED" ? (
-                          <Button
+                          <MainButton
                             size="sm"
                             variant="outline"
                             onClick={() => setProposalCandidate(candidate)}
                           >
                             Record proposal
-                          </Button>
+                          </MainButton>
                         ) : null}
                       </div>
                     ))}
@@ -345,8 +350,9 @@ export function VendorsView() {
                           <div className="mt-4 flex justify-end gap-2">
                             {proposal.status !== "RECOMMENDED" &&
                             proposal.status !== "AWARDED" ? (
-                              <Button
-                                disabled={recommendProposal.isPending}
+                              <MainButton
+                                isDisabled={recommendProposal.isPending}
+                                isLoading={recommendProposal.isPending}
                                 size="sm"
                                 variant="outline"
                                 onClick={() =>
@@ -357,11 +363,12 @@ export function VendorsView() {
                                 }
                               >
                                 Recommend vendor
-                              </Button>
+                              </MainButton>
                             ) : null}
                             {proposal.status === "RECOMMENDED" ? (
-                              <Button
-                                disabled={awardProposal.isPending}
+                              <MainButton
+                                isDisabled={awardProposal.isPending}
+                                isLoading={awardProposal.isPending}
                                 size="sm"
                                 onClick={() =>
                                   awardProposal.mutate({
@@ -371,7 +378,7 @@ export function VendorsView() {
                                 }
                               >
                                 Award vendor
-                              </Button>
+                              </MainButton>
                             ) : null}
                           </div>
                         </div>

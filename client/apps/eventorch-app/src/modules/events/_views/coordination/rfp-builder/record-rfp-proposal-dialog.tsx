@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -41,17 +41,18 @@ export function RecordRfpProposalDialog({
       className="sm:max-w-lg"
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
-          <Button
-            disabled={
+          </MainButton>
+          <MainButton
+            isDisabled={
               isPending ||
               !amount ||
               Number(amount) <= 0 ||
               !currency.trim() ||
               !summary.trim()
             }
+            isLoading={isPending}
             onClick={() =>
               onSubmit({
                 amount: Number(amount),
@@ -63,7 +64,7 @@ export function RecordRfpProposalDialog({
             }
           >
             {isPending ? "Recording…" : "Record proposal"}
-          </Button>
+          </MainButton>
         </div>
       }
       open={open}

@@ -3061,3 +3061,26 @@ composed every date interaction from the shared UI DatePicker. Fixed V129's
 ambiguous `version` reference and verified it directly against local
 PostgreSQL: migration 129 applied successfully and the backend started on port
 8080. Frontend lint, typecheck, 85 tests, and production build pass.
+Updated `roles-permissions-view.tsx` so the settings page reflects the active RBAC model. The event matrix now includes APPROVE_PLAN, MANAGE_TEAM, EDIT_PLAN, POST_TO_FEED, COMMENT, and READ with the same grants as `EventPermissions.permissionsFor`. Service Owner and Organization Admin were removed from assignable event roles. Added an assignment-scoped matrix for package, service, procurement, work-item, planning-issue, and concept-review controls. New UI verification is logged in `awaiting-tests.md`.
+
+Moved the assignment matrix below event roles and aligned its typography. Updated the settings shell so the sidebar stays in the viewport while the main content scrolls independently.
+
+Removed the Authorization activity panel from the event overview and left the underlying audit capability intact.
+
+Removed the delivery-strategy tag from the package readiness dialog; strategy labels remain available to other package editing surfaces.
+
+Implemented the package budget relationship refinement: one active package allocation for new allocations, provider-service estimated amounts, server validation that service estimates do not exceed the package allocation, migration V130, and UI totals for allocation, provider estimates, and headroom.
+
+Adjusted the package creation modal to a shorter viewport height with tighter spacing and an independently scrolling body.
+
+Reworked the modal to a wider workspace-style layout and made the single package-budget row always present without a delete control.
+
+Split the form into the requested Overview, Budget, Delivery, and Tasks & outputs tabs.
+
+Refined the tabs to Overview, Budget & delivery, and Tasks & outputs; placed all Overview selects on one row and increased the Outcome and Scope textarea heights.
+
+Fixed the provider-service row grid so the delete button no longer stretches wide.
+
+Recorded the mandatory `MainButton` application-button standard in both repository instruction files.
+
+Made the Coordination header's Timeline and Add delivery package buttons compact with MainButton size sm.

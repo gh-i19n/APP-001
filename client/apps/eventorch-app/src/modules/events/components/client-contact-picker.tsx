@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
   Select,
@@ -122,8 +122,8 @@ export function ClientContactPicker({
             </SelectContent>
           </Select>
         </div>
-        <Button
-          disabled={!name.trim() || !email.trim()}
+        <MainButton
+          isDisabled={!name.trim() || !email.trim()}
           onClick={addContact}
           size="sm"
           type="button"
@@ -132,7 +132,7 @@ export function ClientContactPicker({
         >
           <Icon name="Plus" size={14} />
           Add contact
-        </Button>
+        </MainButton>
       </div>
 
       {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
@@ -146,13 +146,15 @@ export function ClientContactPicker({
             >
               <span className="font-medium text-ink">{contact.name}</span>
               <span className="text-ink-4 text-xs">{contact.role}</span>
-              <button
-                className="ml-0.5 grid size-4 place-items-center rounded-full text-ink-4 hover:bg-rule hover:text-ink transition-colors"
+              <MainButton
+                ariaLabel={`Remove ${contact.name}`}
+                className="ml-0.5 size-4 rounded-full p-0 text-ink-4 shadow-none hover:bg-rule hover:text-ink"
+                icon={<Icon name="CloseCircle" size={10} />}
+                isIconOnly
                 onClick={() => removeContact(index)}
                 type="button"
-              >
-                <Icon name="CloseCircle" size={10} />
-              </button>
+                variant="ghost"
+              />
             </span>
           ))}
         </div>

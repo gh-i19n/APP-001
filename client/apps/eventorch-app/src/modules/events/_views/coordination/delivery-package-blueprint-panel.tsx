@@ -2,7 +2,7 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { DeliveryPackageDraft } from "./create-delivery-package-dialog";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
@@ -46,10 +46,11 @@ function templateContents(
   "budgetPurposes" | "providerServices" | "deliverables" | "tasks"
 > {
   return {
-    budgetPurposes: services.map((label) => ({ label, amount: 0 })),
+    budgetPurposes: [{ label: "Package budget", amount: 0 }],
     providerServices: services.map((name) => ({
       name,
       brief: `Source and coordinate ${name.toLowerCase()} for this package's approved outcome and scope.`,
+      estimatedAmount: 0,
     })),
     deliverables,
     tasks: tasks.map((title) => ({ title })),
@@ -312,10 +313,14 @@ export function DeliveryPackageBlueprintPanel({
             required services, delivery approach, and payment source. You can
             review every detail before adding it.
           </p>
-          <Button variant="outline" onClick={onCreateCustom}>
-            <Icon name="Plus" size={14} />
+          <MainButton
+            icon={<Icon name="Plus" size={14} />}
+            isLeftIconVisible
+            variant="outline"
+            onClick={onCreateCustom}
+          >
             Create custom package
-          </Button>
+          </MainButton>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
           {BLUEPRINTS.map((blueprint) => {
@@ -355,9 +360,9 @@ export function DeliveryPackageBlueprintPanel({
                     </Badge>
                   ))}
                 </div>
-                <Button
+                <MainButton
                   className="mt-4"
-                  disabled={accepted && !incomplete}
+                  isDisabled={accepted && !incomplete}
                   size="sm"
                   variant={accepted ? "outline" : "primary"}
                   onClick={() => {
@@ -373,7 +378,7 @@ export function DeliveryPackageBlueprintPanel({
                     : accepted
                       ? "Already in plan"
                       : "Review and add"}
-                </Button>
+                </MainButton>
               </div>
             );
           })}

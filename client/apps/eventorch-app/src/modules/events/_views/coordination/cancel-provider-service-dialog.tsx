@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useState } from "react";
@@ -47,16 +47,17 @@ export function CancelProviderServiceDialog({
       description={`Record why ${serviceName} is no longer required.`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Keep service
-          </Button>
-          <Button
-            disabled={cancelService.isPending || !reason.trim()}
+          </MainButton>
+          <MainButton
+            isDisabled={cancelService.isPending || !reason.trim()}
+            isLoading={cancelService.isPending}
             variant="destructive"
             onClick={submit}
           >
             {cancelService.isPending ? "Cancelling…" : "Cancel service"}
-          </Button>
+          </MainButton>
         </div>
       }
       open={open}

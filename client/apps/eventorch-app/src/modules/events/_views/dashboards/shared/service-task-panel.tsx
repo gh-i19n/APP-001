@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
   Select,
@@ -124,8 +124,8 @@ export function ServiceTaskPanel({
             </div>
             <div className="flex flex-col gap-2 sm:items-end">
               {task.status !== "COMPLETED" && task.status !== "CANCELLED" ? (
-                <Button
-                  disabled={updating}
+                <MainButton
+                  isDisabled={updating}
                   onClick={() =>
                     void onUpdate({ taskId: task.id, status: "COMPLETED" })
                   }
@@ -134,17 +134,17 @@ export function ServiceTaskPanel({
                 >
                   <Icon name="Check" size={14} />
                   Complete
-                </Button>
+                </MainButton>
               ) : null}
-              <Button
-                disabled={updating}
+              <MainButton
+                isDisabled={updating}
                 onClick={() => setEditingTask(task)}
                 type="button"
                 variant="ghost"
               >
                 <Icon name="Pencil" size={14} />
                 Edit task
-              </Button>
+              </MainButton>
             </div>
           </div>
         ))}
@@ -203,13 +203,13 @@ export function ServiceTaskPanel({
             onChange={setDueDate}
             value={dueDate}
           />
-          <Button
-            disabled={!title.trim() || creating}
+          <MainButton
+            isDisabled={!title.trim() || creating}
             onClick={() => void submitTask()}
             type="button"
           >
             {creating ? "Adding..." : "Add task"}
-          </Button>
+          </MainButton>
         </div>
       </div>
 

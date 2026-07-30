@@ -1,7 +1,7 @@
 'use client';
 
 import type { EventCapability } from '../../types/corporate-planning'
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button';
 import { FormField } from '@eventorch/ui/lib/inputs';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -163,18 +163,18 @@ export function AddServiceForm({
           disabled={saving}
         />
         <div className="flex justify-end gap-2 pt-1">
-          <Button
+          <MainButton
             type="button"
             variant="primaryOutline"
             size="sm"
             onClick={onCancel}
-            disabled={saving}
+            isDisabled={saving}
           >
             Cancel
-          </Button>
-          <Button type="submit" variant="primary" size="sm" disabled={saving}>
+          </MainButton>
+          <MainButton type="submit" variant="primary" size="sm" isDisabled={saving}>
             {saving ? 'Adding…' : 'Add service'}
-          </Button>
+          </MainButton>
         </div>
       </form>
     </FormProvider>

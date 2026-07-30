@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
@@ -21,6 +21,9 @@ interface InviteTeamModalProps {
   readonly onOpenChange: (open: boolean) => void;
 }
 
+// Modal that lets a planner send (or directly complete) a workspace invite
+// for a teammate. Shows a form while collecting details, then swaps to a
+// confirmation state once the invite request succeeds.
 export function InviteTeamModal({
   eventId,
   open,
@@ -35,6 +38,9 @@ export function InviteTeamModal({
 
   const invite = useSendWorkspaceInviteMutation(eventId);
 
+  // Resets all form fields and status flags back to their initial state —
+  // used both when the modal closes and when the planner wants to send
+  // another invite from the confirmation screen.
   function reset() {
     setEmail("");
     setDisplayName("");
@@ -75,30 +81,31 @@ export function InviteTeamModal({
         <div className="flex justify-end gap-2">
           {sent ? (
             <>
-              <Button type="button" variant="outline" onClick={reset}>
+              <MainButton type="button" variant="outline" onClick={reset}>
                 Send another
-              </Button>
-              <Button type="button" onClick={() => handleOpenChange(false)}>
+              </MainButton>
+              <MainButton type="button" onClick={() => handleOpenChange(false)}>
                 Done
-              </Button>
+              </MainButton>
             </>
           ) : (
             <>
-              <Button
+              <MainButton
                 type="button"
                 variant="outline"
                 onClick={() => handleOpenChange(false)}
-                disabled={invite.isPending}
+                isDisabled={invite.isPending}
               >
                 Cancel
-              </Button>
-              <Button
+              </MainButton>
+              <MainButton
                 type="button"
                 onClick={handleSend}
-                disabled={!email.trim() || invite.isPending}
+                isDisabled={!email.trim() || invite.isPending}
+                isLoading={invite.isPending}
               >
                 {invite.isPending ? "Sending…" : "Send invite"}
-              </Button>
+              </MainButton>
             </>
           )}
         </div>

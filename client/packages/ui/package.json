@@ -16,6 +16,7 @@
       "./src/lib/inputs/*.ts",
       "./src/lib/inputs/*.tsx"
     ],
+    "./lib/button": "./src/lib/button/index.tsx",
     "./lib/data-table": "./src/lib/data-table/index.ts",
     "./lib/data-table/*": [
       "./src/lib/data-table/*.ts",

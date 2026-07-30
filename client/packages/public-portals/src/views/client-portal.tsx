@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Separator } from "@eventorch/ui/components/separator";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -125,6 +124,10 @@ function SnapshotSection({ json }: { readonly json: string }) {
   );
 }
 
+// Root view for the client-facing stakeholder portal (a magic-link page, no
+// app shell) — shows the event's active brief/concept review loops plus any
+// open approval requests, and lets the client approve, request changes, or
+// reject each one directly from this page.
 export function ClientPortal({ token }: { readonly token: string }) {
   const { data: portal, isLoading, isError } = useClientPortal(token);
   const submitDecision = useSubmitClientDecision(token);
@@ -310,13 +313,11 @@ export function ClientPortal({ token }: { readonly token: string }) {
                           </div>
                         ) : null}
                         <div className="mt-5">
-                          <Button asChild type="button">
-                            <Link href={route}>
-                              {review.status === "PENDING"
-                                ? "Open review"
-                                : "View review"}
-                            </Link>
-                          </Button>
+                          <MainButton href={route}>
+                            {review.status === "PENDING"
+                              ? "Open review"
+                              : "View review"}
+                          </MainButton>
                         </div>
                       </section>
                     );
@@ -420,7 +421,7 @@ export function ClientPortal({ token }: { readonly token: string }) {
                               (decision) => {
                                 const config = DECISION_CONFIG[decision];
                                 return (
-                                  <Button
+                                  <MainButton
                                     key={decision}
                                     type="button"
                                     variant={config.variant}
@@ -429,7 +430,7 @@ export function ClientPortal({ token }: { readonly token: string }) {
                                     }
                                   >
                                     {config.label}
-                                  </Button>
+                                  </MainButton>
                                 );
                               },
                             )}
@@ -448,16 +449,17 @@ export function ClientPortal({ token }: { readonly token: string }) {
                                 }
                               />
                               <div className="flex flex-wrap gap-2">
-                                <Button
+                                <MainButton
                                   type="button"
-                                  disabled={submitDecision.isPending}
+                                  isDisabled={submitDecision.isPending}
+                                  isLoading={submitDecision.isPending}
                                   onClick={() => submit(approval.id)}
                                 >
                                   {submitDecision.isPending
                                     ? "Submitting…"
                                     : "Submit response"}
-                                </Button>
-                                <Button
+                                </MainButton>
+                                <MainButton
                                   type="button"
                                   variant="ghost"
                                   onClick={() => {
@@ -467,7 +469,7 @@ export function ClientPortal({ token }: { readonly token: string }) {
                                   }}
                                 >
                                   Cancel
-                                </Button>
+                                </MainButton>
                               </div>
                             </div>
                           ) : null}

@@ -115,6 +115,7 @@ export interface ServiceEngagement {
   readonly version: number;
   readonly name: string;
   readonly brief: string;
+  readonly estimatedAmount: number | null;
   readonly lifecycleStatus: ServiceEngagementStatus;
   readonly providerId: string | null;
   readonly targetDeliveryDate: string | null;
@@ -240,6 +241,7 @@ export interface CreateDeliveryPackageInput {
   readonly providerServices?: readonly {
     readonly name: string;
     readonly brief: string;
+    readonly estimatedAmount: number;
   }[];
   readonly deliverables?: readonly {
     readonly name: string;

@@ -38,7 +38,7 @@ public class PackageDeliveryController {
         @Valid @RequestBody CoordinationCommercialRequests.CreateEngagement request
     ) {
         var command = new PackageDeliveryService.CreateEngagementCommand(
-            request.name(), request.brief(), request.status(), request.providerId(),
+            request.name(), request.brief(), request.estimatedAmount(), request.status(), request.providerId(),
             request.targetDeliveryDate());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(

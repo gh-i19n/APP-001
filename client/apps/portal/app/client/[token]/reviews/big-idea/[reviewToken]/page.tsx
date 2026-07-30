@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { BigIdeaBlueprintCard } from "@eventorch/event-app/modules/events/_views/planning/big-idea-section";
 import { BigIdeaReviewService, HttpAdapter } from "@eventorch/public-portals";
 import type { BigIdeaReviewData } from "@eventorch/public-portals";
@@ -53,6 +53,11 @@ type Screen =
   | "review"
   | "done";
 
+// Public (magic-link) client portal page for reviewing a Big Idea blueprint.
+// No app shell here — this is a standalone screen a client opens from an
+// emailed review link, without ever signing into the main app. Walks the
+// client through viewing the blueprint, then approving it or requesting
+// changes, tracked entirely by local screen state rather than routing.
 export default function BigIdeaReviewPage() {
   const { reviewToken } = useParams<{ token: string; reviewToken: string }>();
   const [screen, setScreen] = useState<Screen>("loading");
@@ -284,7 +289,7 @@ export default function BigIdeaReviewPage() {
 
                   <div className="flex items-center gap-3">
                     {decision !== "APPROVED" ? (
-                      <Button
+                      <MainButton
                         className="gap-2"
                         onClick={() => {
                           setDecision("APPROVED");
@@ -295,55 +300,58 @@ export default function BigIdeaReviewPage() {
                       >
                         <Icon name="Check" size={13} />
                         Approve Blueprint
-                      </Button>
+                      </MainButton>
                     ) : (
-                      <Button
+                      <MainButton
                         className="gap-2"
-                        disabled={submitting}
+                        isDisabled={submitting}
+                        isLoading={submitting}
                         onClick={handleApprove}
                         type="button"
                         variant="primary"
                       >
-                        {submitting ? (
-                          <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-t-transparent border-white" />
-                        ) : (
-                          <Icon name="Check" size={13} />
+                        {submitting ? "Confirming…" : (
+                          <>
+                            <Icon name="Check" size={13} />
+                            Confirm Approval
+                          </>
                         )}
-                        {submitting ? "Confirming…" : "Confirm Approval"}
-                      </Button>
+                      </MainButton>
                     )}
 
                     {decision !== "CHANGES_REQUESTED" ? (
-                      <button
-                        className="inline-flex items-center gap-2 rounded-lg border border-rule px-4 py-2 text-xs font-medium text-ink-3 transition-colors hover:bg-eo-card"
+                      <MainButton
+                        className="gap-2 rounded-lg border border-rule px-4 py-2 text-xs font-medium text-ink-3 transition-colors hover:bg-eo-card"
                         onClick={() => {
                           setDecision("CHANGES_REQUESTED");
                           setError(null);
                         }}
                         type="button"
+                        variant="ghost"
                       >
                         <Icon name="AlertTriangle" size={13} />
                         Request Changes
-                      </button>
+                      </MainButton>
                     ) : (
-                      <Button
+                      <MainButton
                         className="gap-2"
-                        disabled={submitting || !comment.trim()}
+                        isDisabled={submitting || !comment.trim()}
+                        isLoading={submitting}
                         onClick={handleRequestChanges}
                         type="button"
                         variant="primary"
                       >
-                        {submitting ? (
-                          <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-t-transparent border-white" />
-                        ) : (
-                          <Icon name="AlertTriangle" size={13} />
+                        {submitting ? "Submitting…" : (
+                          <>
+                            <Icon name="AlertTriangle" size={13} />
+                            Submit Feedback
+                          </>
                         )}
-                        {submitting ? "Submitting…" : "Submit Feedback"}
-                      </Button>
+                      </MainButton>
                     )}
 
                     {decision !== null ? (
-                      <button
+                      <MainButton
                         className="text-xs text-ink-5 transition-colors hover:text-ink-4"
                         onClick={() => {
                           setDecision(null);
@@ -351,9 +359,10 @@ export default function BigIdeaReviewPage() {
                           setError(null);
                         }}
                         type="button"
+                        variant="ghost"
                       >
                         Cancel
-                      </button>
+                      </MainButton>
                     ) : null}
                   </div>
                 </div>

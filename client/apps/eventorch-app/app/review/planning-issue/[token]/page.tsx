@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { httpClient } from "@/lib/http/http-adapter";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { MainButton } from "@eventorch/ui/lib/button";
 
 type FieldSchema = {
   key: string;
@@ -346,16 +347,15 @@ export default function PlanningIssueReviewPage() {
 
                 {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
 
-                <button
+                <MainButton
                   type="submit"
-                  disabled={submitting || !value.trim()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ink text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+                  isDisabled={submitting || !value.trim()}
+                  isLoading={submitting}
+                  className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white shadow-none disabled:cursor-not-allowed"
+                  variant="ghost"
                 >
-                  {submitting && (
-                    <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  )}
-                  {submitting ? "Submitting…" : "Submit Answer"}
-                </button>
+                  Submit Answer
+                </MainButton>
               </form>
             </div>
           </>

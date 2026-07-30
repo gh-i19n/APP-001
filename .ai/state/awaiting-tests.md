@@ -872,3 +872,56 @@ once the owner decides it's not worth covering.
 - `PlanningIssueResolutionService`: an assigned planner answer must persist as `ANSWERED` with generated patches unapplied; a Lead Planner or Delivery Lead approval applies them, while rejection reopens the issue.
 - `ClarificationQuestionsPanel` and `ResolutionItemCard`: answered questions remain in readiness and expose approve/reject actions only to event governance.
 - `PlanningIssueController`: approve/reject endpoints enforce the event-level Concept governance permission.
+## Roles and permissions settings alignment
+
+- `client/apps/eventorch-app/src/modules/events/_views/settings/roles-permissions-view.tsx`
+  - Verify the settings page lists only the active five event roles and shows the backend permission mapping, including `POST_TO_FEED` and the restricted `DELIVERY_LEAD` permissions.
+  - Verify organization-admin access is explained as organization membership access rather than an assignable event role.
+  - These are net-new UI reference behaviors introduced to keep the settings page aligned with the active authorization model.
+
+- `client/apps/eventorch-app/src/modules/events/_views/settings/roles-permissions-view.tsx`
+  - Verify the assignment-scoped matrix distinguishes event roles from package,
+    service, procurement, work-item, planning-issue, and concept-review access.
+  - Verify each assignment row explains both the allowed action and the
+    condition that limits it to the assigned resource.
+  - This is a net-new UI reference matrix; it must not imply assignment access
+    is a replacement for backend authorization checks.
+
+- `client/apps/eventorch-app/src/modules/events/_views/navigation/event-overview-view.tsx`
+  - Verify the event overview no longer renders the Authorization activity
+    panel for governance users.
+  - This removes an obsolete overview surface without removing the underlying
+    authorization audit capability.
+
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/delivery-package-workspace-dialog.tsx`
+  - Verify the package readiness dialog no longer renders the delivery strategy
+    tag, while health and package actions remain visible.
+
+## Package budget and provider-service estimates
+
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/PackageDeliveryService.java`
+  - Verify a provider-service estimate cannot be negative or make the active
+    service-estimate total exceed the package allocation.
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/create-delivery-package-dialog.tsx`
+  - Verify package creation presents one package allocation and an estimate for
+    every provider service.
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/delivery-package-workspace-dialog.tsx`
+  - Verify package allocation, provider-estimate total, and unallocated
+    headroom remain visibly aligned after loading the workspace.
+- These are net-new commercial relationship and validation behaviors.
+
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/create-delivery-package-dialog.tsx`
+  - Verify the package modal no longer grows to full viewport height, keeps its
+    header and footer visible, and scrolls only the form body when needed.
+  - Verify the modal uses the wider workspace-style layout and always keeps one
+    package-budget row present without a delete action.
+  - Verify Overview, Budget, Delivery, and Tasks & outputs are separate tabs
+    and switching tabs preserves the entered values.
+  - Verify the final tab set is Overview, Budget & delivery, and Tasks & outputs;
+    the three Overview selects share one row and the textareas have readable
+    height.
+  - Verify provider-service delete buttons stay icon-sized instead of stretching
+    across an implicit grid column.
+- `client/apps/eventorch-app/src/modules/events/_views/coordination/master-plan-view.tsx`
+  - Verify the Timeline & dependencies and Add delivery package actions use
+    compact button sizing and fit the Coordination header.

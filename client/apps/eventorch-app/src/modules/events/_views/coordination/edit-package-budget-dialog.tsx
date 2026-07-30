@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import {
@@ -87,11 +87,11 @@ export function EditPackageBudgetDialog({
       className="sm:max-w-lg"
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
-          <Button
-            disabled={
+          </MainButton>
+          <MainButton
+            isDisabled={
               revise.isPending ||
               !label.trim() ||
               !amount ||
@@ -99,10 +99,11 @@ export function EditPackageBudgetDialog({
               Number(amount) < 0 ||
               !reason.trim()
             }
+            isLoading={revise.isPending}
             onClick={submit}
           >
             {revise.isPending ? "Saving…" : "Save budget revision"}
-          </Button>
+          </MainButton>
         </div>
       }
       open={allocation !== null}

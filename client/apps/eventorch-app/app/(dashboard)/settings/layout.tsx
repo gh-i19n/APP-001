@@ -67,7 +67,7 @@ export default function SettingsLayout({
   );
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <Link className="inline-flex items-center gap-2.5" href="/events">
@@ -116,7 +116,7 @@ export default function SettingsLayout({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-rule bg-paper px-4 py-3 md:block md:w-56 md:border-b-0 md:border-r md:px-3 md:py-6">
+        <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-rule bg-paper px-4 py-3 md:block md:h-full md:w-56 md:overflow-y-auto md:border-b-0 md:border-r md:px-3 md:py-6">
           {NAV.map((section) => (
             <div key={section.group} className="shrink-0 md:mb-6">
               <div className="mb-1.5 hidden px-3 text-xs font-semibold uppercase tracking-widest text-ink-5 md:block">
@@ -143,7 +143,7 @@ export default function SettingsLayout({
           ))}
         </nav>
 
-        <main className="flex-1 min-w-0 overflow-auto">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>
   );

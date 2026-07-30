@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   BriefUnderstandingReviewService,
@@ -49,6 +49,12 @@ async function submitDecision(
   await reviewService.submitDecision(token, decision, comment, answers);
 }
 
+// Public (magic-link) client portal page for reviewing the planner's
+// understanding of the client's brief. Like the Big Idea review page, this
+// is a standalone screen with no app shell — a client reaches it straight
+// from an email link. It shows the confirmed understanding document plus
+// any unresolved clarification questions, and lets the client either
+// confirm the understanding is correct or request changes with a comment.
 export default function BriefUnderstandingReviewPage() {
   const { reviewToken } = useParams<{ token: string; reviewToken: string }>();
   const [screen, setScreen] = useState<Screen>("loading");
@@ -233,33 +239,34 @@ export default function BriefUnderstandingReviewPage() {
                     <p className="mt-3 text-xs text-red-600">{error}</p>
                   ) : null}
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <Button
+                    <MainButton
                       onClick={() => setDecision("APPROVED")}
                       type="button"
                       variant="primary"
                     >
                       <Icon name="Check" size={13} />
                       Confirm understanding of the brief
-                    </Button>
-                    <Button
+                    </MainButton>
+                    <MainButton
                       onClick={() => setDecision("CHANGES_REQUESTED")}
                       type="button"
                       variant="outline"
                     >
                       <Icon name="AlertTriangle" size={13} />
                       Request changes
-                    </Button>
+                    </MainButton>
                     {decision ? (
-                      <Button
-                        disabled={
+                      <MainButton
+                        isDisabled={
                           submitting ||
                           (decision === "CHANGES_REQUESTED" && !comment.trim())
                         }
+                        isLoading={submitting}
                         onClick={handleSubmit}
                         type="button"
                       >
                         {submitting ? "Submitting..." : "Submit response"}
-                      </Button>
+                      </MainButton>
                     ) : null}
                   </div>
                 </>

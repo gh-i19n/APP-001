@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
 import type { ServiceCoordinationWorkspaceDto } from "../../../types/collaboration";
@@ -33,12 +32,10 @@ export function ServiceVendorDeliveryPanel({
             Quotes, invitations, and award state
           </h2>
         </div>
-        <Button asChild type="button" variant="outline">
-          <Link href={rfpHref}>
-            <Icon name="ArrowRight" size={14} />
-            Open RFP builder
-          </Link>
-        </Button>
+        <MainButton href={rfpHref} type="button" variant="outline">
+          <Icon name="ArrowRight" size={14} />
+          Open RFP builder
+        </MainButton>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">

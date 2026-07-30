@@ -67,7 +67,8 @@ public final class CoordinationCommercialRequests {
     /** Prefills one provider need without selecting or contacting a vendor. */
     public record InitialProviderService(
         @NotBlank String name,
-        @NotBlank String brief
+        @NotBlank String brief,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount
     ) {}
 
     /** Prefills one expected deliverable and its approval requirement. */
@@ -156,6 +157,7 @@ public final class CoordinationCommercialRequests {
     public record CreateEngagement(
         @NotBlank String name,
         @NotBlank String brief,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
         LocalDate targetDeliveryDate

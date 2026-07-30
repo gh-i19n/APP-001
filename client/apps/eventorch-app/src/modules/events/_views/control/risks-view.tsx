@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import type {
   EventorchData,
@@ -160,13 +161,14 @@ export function RisksView() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <button
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-rule-2 bg-eo-card px-3 text-xs font-medium text-ink transition-all duration-160 hover:border-ink-5 hover:bg-paper-2 sm:h-6 sm:px-2.5 sm:text-xs"
+                <MainButton
+                  className="h-10 justify-center gap-2 rounded-md border border-rule-2 bg-eo-card px-3 text-xs font-medium text-ink shadow-none transition-all duration-160 hover:border-ink-5 hover:bg-paper-2 sm:h-6 sm:px-2.5 sm:text-xs"
                   type="button"
+                  variant="ghost"
                 >
                   <Icon name="Download" size={12} />
                   Export
-                </button>
+                </MainButton>
               </div>
             </div>
           </div>

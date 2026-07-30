@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Popover,
   PopoverContent,
@@ -71,15 +72,15 @@ export function NotificationBell({
         <div className="flex items-center justify-between border-b border-rule px-4 py-3">
           <p className="m-0 text-sm font-semibold text-ink">Notifications</p>
           {unreadCount > 0 ? (
-            <Button
-              disabled={markAllRead.isPending}
+            <MainButton
+              isDisabled={markAllRead.isPending}
               onClick={() => markAllRead.mutate(undefined)}
               size="sm"
               type="button"
               variant="ghost"
             >
               Mark all read
-            </Button>
+            </MainButton>
           ) : null}
         </div>
         <div className="max-h-96 overflow-y-auto">
@@ -91,8 +92,9 @@ export function NotificationBell({
             <ul className="m-0 list-none divide-y divide-rule p-0">
               {notifications.map((notification: UserNotificationDto) => (
                 <li key={notification.id}>
-                  <button
-                    className="flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-paper"
+                  <MainButton
+                    variant="ghost"
+                    className="h-auto w-full items-start justify-start gap-2.5 rounded-none px-4 py-3 text-left font-normal shadow-none hover:bg-paper"
                     onClick={() => {
                       if (notification.readAt === null) {
                         markRead.mutate(notification.id);
@@ -125,7 +127,7 @@ export function NotificationBell({
                         {relativeTime(notification.createdAt)}
                       </span>
                     </span>
-                  </button>
+                  </MainButton>
                 </li>
               ))}
             </ul>

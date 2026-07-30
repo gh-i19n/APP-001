@@ -9,6 +9,7 @@ import {
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { MainButton } from "../button";
 import { useEffect, useRef, useState } from "react";
 import type {
   ChangeEvent,
@@ -100,6 +101,12 @@ export function SearchInput({
   );
 }
 
+/**
+ * Debounced global search box that opens a popover of live results, recent
+ * searches, or an empty state as the user types. Supports arrow-key/Enter
+ * navigation through the result list and reports the final selection or
+ * query back to the host via callbacks — it owns no data fetching itself.
+ */
 export function GlobalSearchInput({
   className,
   delay = 300,
@@ -243,18 +250,20 @@ export function GlobalSearchInput({
               <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-muted-foreground">
                 <span>Recent searches</span>
                 {onClearRecent ? (
-                  <button
-                    className="transition-colors hover:text-foreground"
+                  <MainButton
+                    variant="ghost"
+                    className="h-auto w-auto p-0 font-normal shadow-none transition-colors hover:bg-transparent hover:text-foreground"
                     onClick={onClearRecent}
                     type="button"
                   >
                     Clear
-                  </button>
+                  </MainButton>
                 ) : null}
               </div>
               {recentSearches.map((recentQuery) => (
-                <button
-                  className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm transition-colors hover:bg-accent"
+                <MainButton
+                  variant="ghost"
+                  className="h-auto w-full flex-row justify-start gap-2 rounded-sm px-2 py-2 text-left text-sm font-normal shadow-none transition-colors hover:bg-accent"
                   key={recentQuery}
                   onClick={() => handleRecentSearchSelect(recentQuery)}
                   type="button"
@@ -265,7 +274,7 @@ export function GlobalSearchInput({
                     size={16}
                   />
                   <span className="min-w-0 flex-1 truncate">{recentQuery}</span>
-                </button>
+                </MainButton>
               ))}
             </div>
           ) : null}
@@ -288,9 +297,10 @@ export function GlobalSearchInput({
           {trimmedQuery && hasResults ? (
             <div className="space-y-1 p-1">
               {results.map((result, index) => (
-                <button
+                <MainButton
+                  variant="ghost"
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-sm px-2 py-2.5 text-left transition-colors hover:bg-accent",
+                    "h-auto w-full flex-row items-start justify-start gap-3 rounded-sm px-2 py-2.5 text-left font-normal shadow-none transition-colors hover:bg-accent",
                     selectedIndex === index && "bg-accent",
                   )}
                   key={result.id}
@@ -315,7 +325,7 @@ export function GlobalSearchInput({
                       {result.category}
                     </span>
                   ) : null}
-                </button>
+                </MainButton>
               ))}
             </div>
           ) : null}

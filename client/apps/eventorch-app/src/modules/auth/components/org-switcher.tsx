@@ -61,7 +61,7 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
     if (isSidebar) {
       return (
         <div className="flex w-full items-center gap-2.5 rounded-lg border border-sidebar-foreground/10 bg-sidebar-foreground/5 px-2 py-1.5 text-left">
-          <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-[0.625rem] font-bold text-sidebar-foreground">
+          <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-xs font-bold text-sidebar-foreground">
             {orgInitials}
           </span>
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">
@@ -101,7 +101,7 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
             disabled={switching}
             className="flex w-full items-center gap-2.5 rounded-lg border border-sidebar-foreground/10 bg-sidebar-foreground/5 px-2 py-1.5 text-left transition-colors hover:border-sidebar-foreground/20 hover:bg-sidebar-foreground/10"
           >
-            <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-[0.625rem] font-bold text-sidebar-foreground">
+            <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-xs font-bold text-sidebar-foreground">
               {orgInitials}
             </span>
             <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">

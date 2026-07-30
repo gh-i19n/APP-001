@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { establishSession } from "@/modules/auth/hooks/establish-connection";
@@ -17,6 +17,10 @@ interface AcceptViewProps {
   readonly token: string;
 }
 
+// Page shown when someone follows a workspace invite link. It looks up the
+// invitation by token, lets the invitee set a password (or sign in with an
+// existing one), and on submit accepts the invite and signs them straight
+// into the event workspace.
 export function AcceptInviteView({ token }: AcceptViewProps) {
   const router = useRouter();
   const { refresh } = useSession();
@@ -48,9 +52,9 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
           <p className="text-ink-4 text-sm leading-relaxed">
             This link may have expired or already been used.
           </p>
-          <Button variant="outline" onClick={() => router.push("/login")}>
+          <MainButton variant="outline" onClick={() => router.push("/login")}>
             Go to login
-          </Button>
+          </MainButton>
         </div>
       </main>
     );
@@ -149,13 +153,14 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
 
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-          <Button
+          <MainButton
             type="submit"
             className="w-full"
-            disabled={!password || accept.isPending}
+            isDisabled={!password || accept.isPending}
+            isLoading={accept.isPending}
           >
             {accept.isPending ? "Accepting…" : "Accept invitation"}
-          </Button>
+          </MainButton>
         </form>
       </div>
     </main>

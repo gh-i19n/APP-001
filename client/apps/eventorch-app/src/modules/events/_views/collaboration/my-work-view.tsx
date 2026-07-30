@@ -2,7 +2,6 @@
 
 import { CommentThread } from "@eventorch/ui/lib/comment-thread";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "@/lib/session";
@@ -22,7 +21,7 @@ import {
 } from "../../hooks/use-planner-event";
 import type { WorkItemDto } from "../../types/collaboration";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
 import { AddWorkItemDialog } from "./add-work-item-dialog";
@@ -55,6 +54,13 @@ function initials(firstName?: string, lastName?: string): string {
   return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase() || "?";
 }
 
+/**
+ * The signed-in planner's personal workspace: everything currently assigned
+ * to them (clarification questions, service tasks, ad-hoc work items) plus
+ * any delivery packages they are accountable for in Coordination. Selecting
+ * an item on the left shows its detail and comment thread on the right, so
+ * discussion and resolution stay attached to the same piece of work.
+ */
 export function MyWorkView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -152,15 +158,16 @@ export function MyWorkView() {
               and resolution context kept together.
             </p>
           </div>
-          {canCreateWorkItem ? <Button
+          {canCreateWorkItem ? <MainButton
             onClick={() => setAddWorkItemOpen(true)}
             size="sm"
             type="button"
             variant="outline"
+            icon={<Icon className="mr-1.5" name="Plus" size={13} />}
+            isLeftIconVisible
           >
-            <Icon className="mr-1.5" name="Plus" size={13} />
             Add work item
-          </Button> : null}
+          </MainButton> : null}
         </div>
         <AddWorkItemDialog
           eventId={eventId}
@@ -202,19 +209,20 @@ export function MyWorkView() {
                       {deliveryPackage.deliverables.length === 1 ? "" : "s"}
                     </p>
                   </div>
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      href={
-                        "/events/" +
-                        eventId +
-                        "/coordination/packages/" +
-                        deliveryPackage.id
-                      }
-                    >
-                      Open Coordination
-                      <Icon name="ArrowRight" size={12} />
-                    </Link>
-                  </Button>
+                  <MainButton
+                    size="sm"
+                    variant="outline"
+                    href={
+                      "/events/" +
+                      eventId +
+                      "/coordination/packages/" +
+                      deliveryPackage.id
+                    }
+                    icon={<Icon name="ArrowRight" size={12} />}
+                    isRightIconVisible
+                  >
+                    Open Coordination
+                  </MainButton>
                 </div>
               ))}
             </div>

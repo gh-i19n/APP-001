@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
@@ -55,11 +55,11 @@ export function ClientGovernanceDialog({
       title={`Send governance request to ${contactName}`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
-          <Button
-            disabled={sending || !effectiveTitle}
+          </MainButton>
+          <MainButton
+            isDisabled={sending || !effectiveTitle}
             onClick={() =>
               onSubmit({
                 title: effectiveTitle,
@@ -69,7 +69,7 @@ export function ClientGovernanceDialog({
             }
           >
             {sending ? "Sending…" : "Send request"}
-          </Button>
+          </MainButton>
         </div>
       }
     >

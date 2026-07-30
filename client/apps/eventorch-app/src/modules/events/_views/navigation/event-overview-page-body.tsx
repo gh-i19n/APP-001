@@ -1,7 +1,6 @@
 'use client'
 
-import { Button } from '@eventorch/ui/components/button'
-import Link from 'next/link'
+import { MainButton } from '@eventorch/ui/lib/button'
 import type { EventStatus } from '../../types/orchestration'
 import type {
   EventorchData,
@@ -137,9 +136,9 @@ export function EventOverviewPageBody({
           </div>
         </div>
         <EventActionGuard eventId={eventId} action='EDIT_CONCEPT' fallback={null}>
-          <Button onClick={onEditEvent} type='button' variant='outline'>
+          <MainButton onClick={onEditEvent} type='button' variant='outline'>
             Edit event details
-          </Button>
+          </MainButton>
         </EventActionGuard>
       </div>
 
@@ -185,22 +184,22 @@ export function EventOverviewPageBody({
                   {index + 1}
                 </span>
                 {item.actionHref ? (
-                  <Button
-                    asChild
+                  <MainButton
+                    href={item.actionHref}
                     size='sm'
                     variant={item.variant === 'primary' ? 'primary' : 'outline'}
                   >
-                    <Link href={item.actionHref}>{item.actionLabel}</Link>
-                  </Button>
+                    {item.actionLabel}
+                  </MainButton>
                 ) : (
-                  <Button
+                  <MainButton
                     onClick={item.onAction}
                     size='sm'
                     type='button'
                     variant={item.variant === 'primary' ? 'primary' : 'outline'}
                   >
                     {item.actionLabel}
-                  </Button>
+                  </MainButton>
                 )}
               </div>
             </div>

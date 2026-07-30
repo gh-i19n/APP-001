@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import {
@@ -322,7 +322,7 @@ function ScopeListEditor({
     <div>
       <div className="mb-1.5 flex items-center gap-2">
         <p className="m-0 text-xs text-ink-4">{label}</p>
-        <Button
+        <MainButton
           className="ml-auto h-6 text-xs"
           onClick={addItem}
           size="sm"
@@ -331,7 +331,7 @@ function ScopeListEditor({
         >
           <Icon name="Plus" size={12} />
           Add
-        </Button>
+        </MainButton>
       </div>
       <div className="space-y-2">
         {items.length === 0 ? (
@@ -345,7 +345,7 @@ function ScopeListEditor({
                 placeholder={placeholder}
                 value={item}
               />
-              <Button
+              <MainButton
                 className="shrink-0"
                 onClick={() => removeItem(index)}
                 size="icon"
@@ -353,7 +353,7 @@ function ScopeListEditor({
                 variant="ghost"
               >
                 <Icon name="CloseCircle" size={14} />
-              </Button>
+              </MainButton>
             </div>
           ))
         )}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ServiceBrief } from "@eventorch/tool-registry";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { PlanningServiceNode } from "../../../types/corporate-planning";
@@ -95,13 +95,13 @@ export function GenericServiceBriefPanel({
         <span className="text-sm text-ok">
           {saved ? "Brief saved to this service" : ""}
         </span>
-        <Button
-          disabled={!scope.trim() || saved || saving}
+        <MainButton
+          isDisabled={!scope.trim() || saved || saving}
           onClick={() => void handleSave()}
           type="button"
         >
           {saving ? "Saving..." : "Save brief"}
-        </Button>
+        </MainButton>
       </div>
     </section>
   );
