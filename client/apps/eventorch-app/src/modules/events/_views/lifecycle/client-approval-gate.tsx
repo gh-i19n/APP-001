@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useAddRecipientMutation,
@@ -27,9 +28,11 @@ import {
 } from "../concept/approval-pipeline-step";
 import { ConceptSummaryPreview } from "./concept-summary-preview";
 import { ContactMultiSelect } from "./contact-multi-select";
+import { ClientContactQuickAdd } from "../dashboards/client-contact-quick-add";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { canEventAction } from "../../lib/event-authorization";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 
 interface ClientApprovalGateProperties {
   readonly eventId: string;
@@ -104,6 +107,7 @@ export function ClientApprovalGate({
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
+  const [approvalFeedback, setApprovalFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const approvals = approvalsQuery.data ?? [];
   const relevant = approvals.filter((a) => a.subjectType === subjectType);
@@ -275,7 +279,7 @@ export function ClientApprovalGate({
                     selectedIds={effectiveContactIds}
                   />
                 ) : null}
-                <Button
+                <MainButton
                   disabled={
                     effectiveContactIds.length === 0 ||
                     !commercialGateSatisfied ||
@@ -286,39 +290,39 @@ export function ClientApprovalGate({
                   size="sm"
                 >
                   Request client approval
-                </Button>
+                </MainButton>
                 {subjectType === "EVENT_PLAN" ? (
-                  <Button
+                  <MainButton
                     onClick={() => setPreviewOpen(true)}
                     size="sm"
                     variant="ghost"
                   >
                     Preview summary
-                  </Button>
+                  </MainButton>
                 ) : null}
               </>
             ) : (
-              <p className="m-0 text-xs text-ink-5">
-                Add a client contact before requesting approval.{" "}
-                <Link
-                  className="font-medium text-accent hover:underline"
-                  href={`/events/${eventId}/people`}
-                >
-                  Add contact
-                </Link>
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="m-0 text-xs text-ink-5">
+                  Add a client contact before requesting approval.
+                </p>
+                <ClientContactQuickAdd
+                  eventId={eventId}
+                  onAdded={(contact) => setSelectedContactIds([contact.id])}
+                />
+              </div>
             )
           ) : null}
 
           {canManageApproval && latest?.status === "SENT" ? (
-            <Button
+            <MainButton
               disabled={withdrawApproval.isPending}
               onClick={() => withdrawApproval.mutate(latest.id)}
               size="sm"
               variant="outline"
             >
               {withdrawApproval.isPending ? "Withdrawing…" : "Withdraw"}
-            </Button>
+            </MainButton>
           ) : null}
 
           {!canManageApproval ? (
@@ -339,6 +343,14 @@ export function ClientApprovalGate({
   return (
     <>
       {pipelineStep}
+      {approvalFeedback ? (
+        <Alert className={`mt-3 ${approvalFeedback.type === "error" ? "border-danger bg-danger-tint/30 text-danger" : "border-success/30 bg-success-tint text-success"}`}>
+          <AlertTitle>{approvalFeedback.type === "error" ? "Approval request failed" : "Approval request sent"}</AlertTitle>
+          <AlertDescription className={approvalFeedback.type === "error" ? "text-danger" : "text-success"}>
+            {approvalFeedback.message}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {effectiveContactIds.length > 0 ? (
         <ClientGovernanceDialog
@@ -359,6 +371,7 @@ export function ClientApprovalGate({
           onSubmit={async (values) => {
             const [primaryContactId, ...extraContactIds] = effectiveContactIds;
             try {
+              setApprovalFeedback(null);
               const approval = await createApproval.mutateAsync({
                 subjectType,
                 subjectId: null,
@@ -377,9 +390,16 @@ export function ClientApprovalGate({
               // summary authoritatively for EVENT_PLAN approvals.
               await sendApproval.mutateAsync({ approvalId: approval.id });
               setGovernanceOpen(false);
-            } catch {
-              // Mutation error state is reflected via each hook's isError;
-              // the dialog stays open so the planner can retry.
+              setApprovalFeedback({
+                type: "success",
+                message: "The Concept was sent for client approval. The next step is waiting for the client response.",
+              });
+            } catch (error) {
+              setApprovalFeedback({
+                type: "error",
+                message: getApiErrorMessage(error, "Unable to send the Concept for client approval."),
+              });
+              throw error;
             }
           }}
         />

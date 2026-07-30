@@ -92,6 +92,14 @@
     animation: accordion-up var(--motion-fast) var(--ease-standard);
 }
 
+@utility animate-collapsible-down {
+    animation: collapsible-down var(--motion-fast) var(--ease-standard);
+}
+
+@utility animate-collapsible-up {
+    animation: collapsible-up var(--motion-fast) var(--ease-standard);
+}
+
 @utility animate-entrance {
     animation: ui-slide-in-from-bottom var(--motion-normal) var(--ease-standard);
 }
@@ -168,5 +176,27 @@
     }
     to {
         height: 0;
+    }
+}
+
+@keyframes collapsible-down {
+    from {
+        height: 0;
+        opacity: 0;
+    }
+    to {
+        height: var(--radix-collapsible-content-height, 0px);
+        opacity: 1;
+    }
+}
+
+@keyframes collapsible-up {
+    from {
+        height: var(--radix-collapsible-content-height, 0px);
+        opacity: 1;
+    }
+    to {
+        height: 0;
+        opacity: 0;
     }
 }

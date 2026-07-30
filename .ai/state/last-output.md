@@ -1,3 +1,75 @@
+## 2026-07-30 — Brief and event sidebar commercial redesign
+
+Reworked the canonical Brief as an event dossier and simplified the shared
+event sidebar. The Brief no longer opens with a rounded workflow-step container
+or builds its document from fact cards, provenance chips, chapter cards, and
+boxed source versions. It now uses a clear document header, one source-upload
+action, a ruled fact ledger, a contextual confirmation boundary, continuous
+chapter sections, concise source metadata, and a source-history ledger.
+
+The sidebar now has three stable groups: Workspace, Current stage, and Event
+records. Active links use a narrow accent rule instead of a filled rounded row.
+The progress dot, duplicate other-stage trail, arbitrary raw CSS values, and
+decorative selected-state backgrounds were removed.
+
+Authenticated Chrome verification passed against the Access Bank Brief and
+Overview at 1440px and 900px. The final Brief load has a clean console and all
+15 authenticated requests returned 200. App/shared-UI typecheck and lint pass,
+all 19 shared-UI tests pass, and `git diff --check` passes. The app suite has 84
+passing tests and the same unrelated Concept-navigation assertion failure:
+`commercial` is present in implementation but absent from the existing
+four-section expectation. Proposed coverage was added to
+`.ai/state/awaiting-tests.md`; no new tests were authored.
+
+Owner correction: reduced the empty client-confirmation boundary to one label
+and one `Add client contact` CTA. Removed the explanatory copy, missing-contact
+warning, and disabled submission action from that state. Chrome verified the
+CTA opens the existing add-contact modal; typecheck, targeted lint, and diff
+checks pass.
+
+## 2026-07-30 — Event Overview commercial workspace redesign
+
+Replaced the Overview's status pill, numbered action dots, fact-card strip, and
+generic footer cards with an editorial event workspace. The live page now leads
+with event intent, presents one next planning decision, shows the Concept
+handover position, and uses ruled definition lists for planning facts and
+accountability. The implementation reuses MainButton and Separator from
+`@eventorch/ui` without introducing a generic dashboard-card abstraction.
+
+Research direction came from mature project-overview patterns in Linear and
+Asana: identity and purpose first, editable project facts, accountable owners,
+and the next meaningful checkpoint. Eventorch's result is lifecycle-specific
+rather than a visual copy.
+
+Authenticated Chrome verification passed on the Access Bank event at 1440px
+and 900px. The page has no console errors; all authenticated Overview data
+requests returned 200. TypeScript, full app lint, targeted lint, and
+`git diff --check` pass. The frontend suite reports 84 passing tests and one
+unrelated failure in the active Concept work: `event-navigation.test.ts`
+expects four Concept sections while the implementation now includes
+`commercial`. No new tests were written; Overview coverage proposals were
+added to `.ai/state/awaiting-tests.md`.
+
+## 2026-07-30 — Concept workflow continuation
+
+Continued the guided Concept refactor with a live Open Questions checkpoint
+summary, a corrected Big Idea prerequisite link to the Brief Understanding,
+and MainButton adoption for Brief Understanding's chapter/client-confirmation
+actions. Chrome DevTools verified Open Questions, Big Idea, and Brief in the
+real Access Bank event. App-local TypeScript, targeted ESLint, and
+`git diff --check` pass. New tests were logged, not authored, per repository
+policy.
+
+Follow-up: canonicalised the server-generated Brief Understanding readiness
+route and the shared approval pipeline's MainButton import. Frontend typecheck
+and targeted lint, plus server `./gradlew compileJava`, pass.
+
+Added an in-context client-contact action to both Brief confirmation and Client
+approval. The shared quick-add launcher keeps the modal open on failure with a
+semantic error and returns the planner to their current Concept workflow on
+success. Chrome verified the modal from the live approval panel without
+creating a contact; app-local typecheck, targeted lint, and diff checks pass.
+
 ## 2026-07-30 — Authorization scope narrowed to Concept and Coordination
 
 Deferred Control, Culmination, and Closeout at the owner's direction. Repaired
@@ -3095,6 +3167,35 @@ Added CANCELLED to the portfolio lifecycle wheel and legend, and added it to
 the event list lifecycle filters. Eventorch lint, typecheck, and diff checks
 pass.
 
+Implemented the next Concept approval slice. Internal review requests,
+approvals, and change requests now show explicit success/error alerts. Client
+approval requests now show a persistent success message after sending or a
+semantic error while the governance dialog remains available for retry.
+Replaced primitive Button usage in the touched approval components with
+MainButton.
+
+Authenticated Chrome rendered Concept Approval successfully. App-local
+TypeScript, ESLint, and `git diff --check` pass. New approval behavior tests
+are logged in `awaiting-tests.md` and remain unwritten per repository workflow.
+
+Browser review of `/events/new` exposed clipped choice-card descriptions caused
+by the shared button's inherited `whitespace-nowrap`. Fixed the chooser by
+allowing normal wrapping, widening the container to the established layout
+token, increasing card spacing/typography, and giving both choices a balanced
+minimum height. Authenticated Chrome snapshot now shows both full card labels
+and descriptions; TypeScript, workspace ESLint, and diff checks pass.
+
+Implemented the next Concept slice around Brief intake feedback. Brief
+submission now closes the dialog and leaves a persistent success alert saying
+the Brief Understanding is ready for review. Existing semantic error handling
+remains visible inside the intake form. Replaced primitive Button usage in
+`brief-engine.tsx` and `brief-page-body.tsx` with MainButton while touching
+those files.
+
+Verification: authenticated Chrome rendered the Brief page successfully
+without submitting data; TypeScript, workspace ESLint, and `git diff --check`
+pass.
+
 Corrected the event action dialog: active PLANNING events now clearly explain
 the close-then-delete flow and call the status transition, while CANCELLED
 events expose permanent deletion. Replaced the remaining primitive Button in
@@ -3108,3 +3209,131 @@ entity. EventService records the event identity, status, actor, and deletion
 time before deleting operational event data. Flyway validated through V132 and
 Hibernate schema validation passed; the final boot attempt was only blocked by
 the already-used local port 8080.
+## 2026-07-30 — Concept workflow home
+
+Started `feature/concept-guided-workflow` after auditing the Concept journey.
+The audit found `/concept` redirected to Brief, Understanding was only an
+anchor inside Brief, approval contained hidden commercial/review/client
+checkpoints, and generic stage completion competed with Concept approval.
+
+Implemented the first guided-workflow slice. Added a pure
+`buildConceptWorkflowModel` resolver and a reusable Concept workflow home with
+current next action, waiting state, checkpoint progress, and links to existing
+detail workspaces. `/concept` now renders this home instead of redirecting to
+Brief. Replaced the primitive Button in `StageGateView` with the required
+MainButton.
+
+Verification: TypeScript passes, root ESLint invocation passes, frontend tests
+pass (85), and `git diff --check` passes. The standard package lint command is
+blocked because the app-local ESLint binary is missing. Chrome verification is
+blocked because localhost:3000 is not running and the browser session is not
+authenticated. New behavioral tests are logged in `awaiting-tests.md` and not
+written yet per repository workflow.
+
+Follow-up implementation added `ConceptWorkflowContext` to the four focused
+Concept destinations. It shows the current step, a compact progress rail,
+links back to the Concept home, and the canonical next action. TypeScript,
+workspace ESLint, and diff checks pass again. Browser verification remains
+blocked because localhost:3000 is not running and the browser session is not
+authenticated.
+
+Follow-up polish removed the outer border from `ConceptWorkflowContext` and
+strengthened the breadcrumb and progress-step typography. Authenticated Chrome
+verification succeeded on the Concept home and Big Idea detail page using the
+provided local account. TypeScript, workspace ESLint, and `git diff --check`
+pass.
+
+Simplified the Brief page heading and added the concise subtitle “The agreed
+facts, requirements and constraints shaping the event.” The review-complete
+message now uses a distinct left-rule editorial treatment with a sentence-case
+title. Its close action persists per event in browser storage.
+
+Authenticated Chrome confirmed the notice disappears immediately and remains
+absent after refresh. Targeted ESLint, app TypeScript, `git diff --check`, and
+the browser console are clean.
+
+Standardized Brief notices around the same left-rule editorial treatment and
+restored action hierarchy: client-contact and blocking review actions are
+primary, upload/chapter actions are outlined, and exports are quiet utilities.
+Authenticated Chrome confirmed the resulting hierarchy.
+
+Moved edit and chapter-confirmation actions into the interpreted-section
+heading as icon controls and removed the redundant bottom editor label. The
+document action is now an ellipsis menu containing Share, Download as PDF, and
+Download as DOCX. Authenticated Chrome verified the menu, icon placement, and
+editor opening and cancellation.
+
+Moved the ellipsis into the Brief header action group beside Upload new source
+and applied the `paper-2` surface to the ellipsis, confirm, edit, save, and
+cancel icon controls. Chrome verified the alignment and menu contents.
+
+Standardized those action icons on the Lucide outline family, replacing the
+filled edit glyph with the matching outline pencil. Chrome verified the visual
+weight is now consistent.
+
+Added distinct outline icons to chapter titles only in the document outline.
+Source trail is now hidden by default and expands from a sentence-case toggle.
+Restored the Confirm chapter text beside its icon. Chrome verified both
+collapsed and expanded provenance states.
+
+Aligned Source trail with the Brief notice system using an informational tint
+and left rule. Changed active outline entries and their chapter path to the
+primary accent color. Chrome verified the expanded notice and active state.
+
+Increased spacing between interpreted subsections and added a reusable
+two-column field-list layout for Executive summary. Chrome verified the grid at
+desktop width and the clearer separation before the next subsection.
+
+Anchored subsection actions to the local title container. Chrome verified the
+Purpose, objectives and success edit icon now aligns with its heading exactly
+like the Executive summary controls.
+
+Replaced the numbered chapter labels with the exact same outline icons used by
+their corresponding left-outline titles. Targeted ESLint, app TypeScript, and
+`git diff --check` pass. The authenticated Chrome session expired before the
+final visual snapshot and redirected to sign-in.
+
+Made `text-sm` explicit for shared input and select values and placeholders.
+Shared UI ESLint/typecheck, app typecheck, and `git diff --check` pass. Browser
+verification remains unavailable because the Chrome session is signed out.
+
+Corrected the no-op font request by reducing Brief editor values and
+placeholders from the already-existing `text-sm` to `text-xs`. Added an
+editor-state selector that hides Confirm chapter whenever save/cancel controls
+are active. Targeted ESLint, app typecheck, diff checks, and generated Tailwind
+CSS verification pass; Chrome remains signed out.
+
+Reverted Brief editor values and placeholders from `text-xs` to `text-sm` at
+the owner's request. The edit-state rule that prevents Confirm chapter from
+overlapping save/cancel remains intact.
+
+Adjusted the Source trail informational background to a balanced 60% tint while
+retaining the full informational left rule. Targeted ESLint, TypeScript, and
+diff checks pass.
+
+Converted the dense Brief interpretation fields to responsive two-column
+definition grids. Short facts now pair across the page; arrays, addresses,
+notes, requirements, summaries, and stakeholder involvement retain full-width
+reading space. Nested stakeholder records inherit the grid and remain separated
+by quiet rules instead of cards.
+
+Authenticated Chrome review confirmed the stakeholder, programme, venue,
+branding, and production layouts against the real Access Bank Brief. Targeted
+ESLint, app TypeScript, and `git diff --check` pass. The full frontend test run
+has 84 passing tests and one unrelated existing failure: the Concept navigation
+assertion expects four sections while the dirty branch now includes Commercial.
+
+Applied the `paper-2` surface and horizontal inset to every Brief chapter
+accordion header. Chrome verified the expanded requirements header against the
+live Brief. Targeted ESLint, app TypeScript, and `git diff --check` pass.
+
+Added reusable token-based Collapsible open and close animations to the shared
+UI motion layer, then applied them to Brief chapter bodies with a reduced-motion
+fallback. Chrome confirmed both `collapsible-up` and `collapsible-down` run for
+160ms against the measured Radix content height. App and shared-UI lint and
+TypeScript checks pass, as does `git diff --check`.
+
+Changed Brief chapter state to exclusive expansion. Opening another chapter,
+including through a subsection link in the document outline, now closes the
+previous chapter. Chrome verified both paths leave exactly one expanded
+chapter. Targeted ESLint, app TypeScript, and `git diff --check` pass.

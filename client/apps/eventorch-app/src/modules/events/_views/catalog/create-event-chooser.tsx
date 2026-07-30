@@ -49,7 +49,7 @@ export function CreateEventChooserView({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-10">
       {showBreadcrumb ? (
         <nav className="flex items-center gap-2 text-sm text-ink-4">
           <Link className="hover:text-ink" href="/events">
@@ -61,7 +61,7 @@ export function CreateEventChooserView({
       ) : null}
 
       <div>
-        <h1 className="font-serif text-2xl font-semibold text-ink">
+        <h1 className="font-serif text-3xl font-semibold text-ink">
           {heading}
         </h1>
         <p className="mt-1 text-sm text-ink-4">
@@ -75,7 +75,7 @@ export function CreateEventChooserView({
       </div>
 
       {mode === "choose" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <ChoiceCard
             description="Paste or upload the client's brief. Eventorch extracts the facts and drafts the Brief Understanding."
             icon="FileText"
@@ -125,7 +125,7 @@ function ChoiceCard({
 }) {
   return (
     <MainButton
-      className="group h-auto flex-col items-start justify-start gap-3 rounded-xl border border-rule bg-eo-card p-5 text-left shadow-none hover:border-accent hover:bg-paper-2"
+      className="group h-full min-h-52 whitespace-normal flex-col items-start justify-start gap-3 rounded-xl border border-rule bg-eo-card p-6 text-left shadow-none hover:border-accent hover:bg-paper-2"
       onClick={onClick}
       type="button"
       variant="ghost"
@@ -133,8 +133,8 @@ function ChoiceCard({
       <span className="grid size-10 place-items-center rounded-lg bg-accent-tint text-accent">
         <Icon name={icon} size={18} />
       </span>
-      <span className="text-sm font-semibold text-ink">{title}</span>
-      <span className="text-xs leading-relaxed text-ink-4">{description}</span>
+      <span className="text-base font-semibold text-ink">{title}</span>
+      <span className="max-w-prose whitespace-normal text-sm leading-relaxed text-ink-4">{description}</span>
       <span className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-medium text-accent">
         Continue
         <Icon

@@ -8,12 +8,24 @@ import {
 
 interface UnderstandingFieldListProperties {
   readonly value: Record<string, unknown>;
+  /**
+   * The grid layout pairs short facts while allowing semantic narrative fields
+   * to keep the full reading width.
+   */
+  readonly layout?: "stacked" | "two-column";
 }
 
 const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const NUMERIC_PATTERN = /^-?\d+(\.\d+)?$/;
+const FULL_WIDTH_FIELD_KEYS = new Set([
+  "agendaSummary",
+  "sessions",
+]);
+const FULL_WIDTH_FIELD_PATTERN =
+  /(Address|Assets|Description|Involvement|Notes|Requirements|Spaces|Summary)$/;
 
+/** Turns an extracted field key into a human-readable document label. */
 function fieldLabel(key: string) {
   return key
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -21,6 +33,7 @@ function fieldLabel(key: string) {
     .replace(/^./, (character) => character.toUpperCase());
 }
 
+/** Recursively checks whether an extracted field contains meaningful content. */
 export function hasValue(value: unknown): boolean {
   if (value === null || value === undefined || value === "") return false;
   if (Array.isArray(value)) return value.some(hasValue);
@@ -30,6 +43,7 @@ export function hasValue(value: unknown): boolean {
   return true;
 }
 
+/** Formats raw scalar values with the application's date and number rules. */
 function formatScalar(value: unknown): string {
   if (typeof value === "number") return formatNumber(value);
   if (typeof value === "string") {
@@ -43,6 +57,7 @@ function formatScalar(value: unknown): string {
   return String(value);
 }
 
+/** Renders one already-normalized scalar without inventing presentation state. */
 function ScalarValue({ value }: { readonly value: unknown }) {
   if (typeof value === "boolean") {
     return <span>{value ? "Yes" : "No"}</span>;
@@ -50,25 +65,68 @@ function ScalarValue({ value }: { readonly value: unknown }) {
   return <span>{formatScalar(value)}</span>;
 }
 
+/**
+ * Keeps narrative and collection values wide so the grid improves scanning
+ * without squeezing the content that planners need to read as prose.
+ */
+function spansFullGridWidth(key: string, value: unknown): boolean {
+  return (
+    Array.isArray(value) ||
+    FULL_WIDTH_FIELD_KEYS.has(key) ||
+    FULL_WIDTH_FIELD_PATTERN.test(key)
+  );
+}
+
+/**
+ * Presents extracted values as a responsive ruled definition grid. Nested
+ * records inherit the selected layout so stakeholder and requirement details
+ * align consistently without introducing card containers.
+ */
 export function UnderstandingFieldList({
   value,
+  layout = "stacked",
 }: UnderstandingFieldListProperties) {
   const entries = Object.entries(value).filter(([, fieldValue]) =>
     hasValue(fieldValue),
   );
+  const isOnlyObjectCollection =
+    entries.length === 1 &&
+    Array.isArray(entries[0]?.[1]) &&
+    entries[0][1].some(
+      (item) => typeof item === "object" && item !== null,
+    );
 
   if (entries.length === 0) {
     return <p className="text-sm text-ink-4">Not captured in the brief.</p>;
   }
 
   return (
-    <dl className="space-y-4">
+    <dl
+      className={
+        layout === "two-column"
+          ? "grid gap-x-8 gap-y-5 sm:grid-cols-2"
+          : "space-y-4"
+      }
+    >
       {entries.map(([key, fieldValue], index) => (
-        <div key={key}>
-          {index > 0 ? <Separator className="mb-4" /> : null}
-          <dt className="mb-1 text-xs font-medium uppercase tracking-widest text-ink-4">
-            {fieldLabel(key)}
-          </dt>
+        <div
+          className={
+            layout === "two-column"
+              ? `border-b border-rule pb-5 ${
+                  spansFullGridWidth(key, fieldValue) ? "sm:col-span-2" : ""
+                }`
+              : undefined
+          }
+          key={key}
+        >
+          {layout === "stacked" && index > 0 ? (
+            <Separator className="mb-4" />
+          ) : null}
+          {!isOnlyObjectCollection ? (
+            <dt className="mb-1 text-xs font-medium uppercase tracking-widest text-ink-4">
+              {fieldLabel(key)}
+            </dt>
+          ) : null}
           <dd className="m-0 text-sm leading-relaxed text-ink">
             {key === "total" &&
             typeof fieldValue === "number" &&
@@ -79,10 +137,11 @@ export function UnderstandingFieldList({
                 {fieldValue.filter(hasValue).map((item, itemIndex) =>
                   typeof item === "object" && item !== null ? (
                     <div
-                      className="rounded-md border border-rule bg-paper-2 p-3"
+                      className="border-l border-rule pl-4"
                       key={`${key}-${itemIndex}`}
                     >
                       <UnderstandingFieldList
+                        layout={layout}
                         value={item as Record<string, unknown>}
                       />
                     </div>
@@ -95,6 +154,7 @@ export function UnderstandingFieldList({
               </div>
             ) : typeof fieldValue === "object" && fieldValue !== null ? (
               <UnderstandingFieldList
+                layout={layout}
                 value={fieldValue as Record<string, unknown>}
               />
             ) : (

@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { MainButton } from "@eventorch/ui/lib/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useState, type ReactNode } from "react";
 
 export type ApprovalStepState = "done" | "active" | "todo";

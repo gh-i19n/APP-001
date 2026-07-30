@@ -8,6 +8,7 @@ import { ObjectivesDraftBanner } from '../dashboards/objectives-draft-banner'
 import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-plan'
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
+import { ConceptWorkflowContext } from './concept-workflow-context'
 
 export function BigIdeaView() {
   const params = useParams<{ readonly eventId?: string }>()
@@ -27,6 +28,7 @@ export function BigIdeaView() {
 
   return (
     <DesignShell active='concept'>
+      <ConceptWorkflowContext currentStep='direction' />
       <section className='mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10'>
         <div>
           <p className='text-xs font-semibold uppercase tracking-widest text-accent'>

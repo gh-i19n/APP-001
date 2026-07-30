@@ -1,0 +1,102 @@
+"use client";
+
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { useParams } from "next/navigation";
+import {
+  useBriefUnderstanding,
+  useBriefVersions,
+  useCoordinationCommercialWorkspace,
+  usePlanningDashboardSnapshotByEvent,
+  usePlanningIssues,
+  useBigIdea,
+} from "../../hooks/use-corporate-plan";
+import { useApprovals } from "../../hooks/use-approvals";
+import { useConceptReview } from "../../hooks/use-concept-review";
+import { buildConceptWorkflowModel, type ConceptWorkflowStepId } from "./concept-workflow-model";
+
+interface ConceptWorkflowContextProperties {
+  readonly currentStep: ConceptWorkflowStepId;
+}
+
+/**
+ * Keeps a focused Concept page connected to the shared workflow.
+ *
+ * The detail page remains the home of its form or review panel. This compact
+ * context bar gives the planner a visible route back to the whole Concept,
+ * shows where they are, and exposes the next action without duplicating the
+ * page's domain controls.
+ */
+export function ConceptWorkflowContext({
+  currentStep,
+}: ConceptWorkflowContextProperties) {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId = typeof params.eventId === "string" ? params.eventId : undefined;
+  const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
+  const planId = snapshot.data?.overview.planId;
+  const briefVersions = useBriefVersions(eventId);
+  const understanding = useBriefUnderstanding(planId);
+  const bigIdea = useBigIdea(planId);
+  const issues = usePlanningIssues(eventId);
+  const commercial = useCoordinationCommercialWorkspace(eventId);
+  const review = useConceptReview(eventId);
+  const approvals = useApprovals(eventId);
+
+  if (!eventId) return null;
+
+  const latestApproval = (approvals.data ?? []).find(
+    (approval) => approval.subjectType === "EVENT_PLAN",
+  );
+  const openQuestionCount = (issues.data ?? []).filter(
+    (issue) => !["RESOLVED", "DISMISSED", "CLOSED"].includes(issue.status),
+  ).length;
+  const model = buildConceptWorkflowModel({
+    eventId,
+    hasBrief: (briefVersions.data ?? []).length > 0,
+    understandingStatus: understanding.data?.status ?? null,
+    openQuestionCount,
+    directionComplete: bigIdea.data?.status === "APPROVED",
+    guardrailConfirmed: commercial.data?.guardrail?.status === "CONFIRMED",
+    review: review.data
+      ? { status: review.data.status, current: review.data.current }
+      : null,
+    clientApprovalStatus: latestApproval?.status ?? null,
+  });
+  const currentIndex = model.steps.findIndex((step) => step.id === currentStep);
+
+  return (
+    <section className="mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6 lg:px-10">
+      <div className="rounded-lg bg-eo-card px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <a className="font-semibold text-accent hover:underline" href={`/events/${eventId}/concept`}>
+              Concept
+            </a>
+            <span className="text-ink-5">/</span>
+            <span className="truncate font-semibold text-ink-3">{model.steps[currentIndex]?.label ?? "Workspace"}</span>
+          </div>
+          <MainButton href={model.nextAction.href} size="sm" variant="outline">
+            {model.nextAction.stepId === currentStep ? "Continue here" : "Next action"}
+          </MainButton>
+        </div>
+        <nav aria-label="Concept progress" className="mt-3 flex gap-1 overflow-x-auto pb-1">
+          {model.steps.map((step, index) => (
+            <a
+              aria-current={step.id === currentStep ? "step" : undefined}
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${
+                step.id === currentStep
+                  ? "bg-accent text-paper"
+                  : step.status === "complete"
+                    ? "bg-accent-tint text-accent"
+                    : "text-ink-5 hover:bg-paper hover:text-ink-3"
+              }`}
+              href={step.href}
+              key={step.id}
+            >
+              {index + 1}. {step.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </section>
+  );
+}

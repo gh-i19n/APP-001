@@ -82,6 +82,11 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         href: (id) => `/events/${id}/concept/open-questions`,
       },
       {
+        id: "commercial",
+        label: "Commercial",
+        href: (id) => `/events/${id}/concept/commercial`,
+      },
+      {
         id: "approval",
         label: "Concept Approval",
         href: (id) => `/events/${id}/concept/approval`,
@@ -225,6 +230,9 @@ export function stageEntryHref(
   slug: EventStageSlug,
   eventId: string,
 ): string | null {
+  // Concept has a dedicated workflow home. Its first sidebar section remains
+  // Brief, but lifecycle entry must orient the planner before opening detail.
+  if (slug === "concept") return `/events/${eventId}/concept`;
   const [firstSection] = eventStageNavigation(slug).sections;
   return firstSection ? firstSection.href(eventId) : null;
 }

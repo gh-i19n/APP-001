@@ -1,6 +1,6 @@
 "use client";
 
-import { MainButton } from "@eventorch/ui/lib/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export interface EditorShellProps {
@@ -13,6 +13,10 @@ export interface EditorShellProps {
   readonly children: React.ReactNode;
 }
 
+/**
+ * Places a section's edit controls beside its heading while keeping the
+ * editor form in the document flow directly below the section content.
+ */
 export function EditorShell({
   label,
   editing,
@@ -23,42 +27,52 @@ export function EditorShell({
   children,
 }: EditorShellProps) {
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <span className="font-mono text-xs tracking-widest uppercase text-ink-4">
-          {label}
-        </span>
+    <div
+      className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm [&_[data-slot=select-trigger]]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm"
+      data-section-editor-state={editing ? "editing" : "idle"}
+    >
+      <div className="absolute right-0 top-0 flex items-center gap-1">
         {!editing ? (
           <MainButton
-            className="ml-auto text-xs"
+            ariaLabel={`Edit ${label}`}
+            className="bg-paper-2 text-ink-4 hover:text-ink"
             onClick={onEdit}
-            size="sm"
+            size="icon"
+            title={`Edit ${label}`}
             type="button"
             variant="ghost"
           >
-            <Icon name="Edit" size={12} />
-            Edit
+            <Icon name="Pencil" provider="lucide" size={14} />
           </MainButton>
         ) : (
           <>
             <MainButton
-              className="ml-auto text-xs font-medium text-accent hover:text-accent-ink"
+              ariaLabel={`Save ${label}`}
+              className="bg-paper-2 text-accent hover:text-accent-ink"
               isDisabled={isPending}
               onClick={onSave}
-              size="sm"
+              size="icon"
+              title={`Save ${label}`}
               type="button"
               variant="ghost"
             >
-              {isPending ? "Saving…" : "Save"}
+              <Icon
+                className={isPending ? "animate-spin" : undefined}
+                name={isPending ? "Loader2" : "Check"}
+                provider="lucide"
+                size={14}
+              />
             </MainButton>
             <MainButton
-              className="text-xs"
+              ariaLabel={`Cancel editing ${label}`}
+              className="bg-paper-2 text-ink-4 hover:text-ink"
               onClick={onCancel}
-              size="sm"
+              size="icon"
+              title={`Cancel editing ${label}`}
               type="button"
               variant="ghost"
             >
-              Cancel
+              <Icon name="X" provider="lucide" size={14} />
             </MainButton>
           </>
         )}

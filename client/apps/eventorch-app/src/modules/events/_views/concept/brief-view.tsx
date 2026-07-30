@@ -11,9 +11,15 @@ import {
 import { EditEventForm } from "../catalog/edit-event-form";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { BriefEngine } from "../brief/brief-engine";
 import { BriefPageBody } from "./brief-page-body";
-import { UnderstandingContent } from "./understanding-view";
+import {
+  BriefUnderstandingMenu,
+  UnderstandingContent,
+} from "./understanding-view";
 
 /**
  * The Brief page owns source material and intake: event facts, brief
@@ -30,6 +36,7 @@ export function BriefView() {
   const understandingQuery = useBriefUnderstanding(planId);
   const [editOpen, setEditOpen] = useState(false);
   const [briefDialogOpen, setBriefDialogOpen] = useState(false);
+  const [briefFeedback, setBriefFeedback] = useState<string | null>(null);
   const hasUnderstanding = understandingQuery.data != null;
   const briefVersions = useBriefVersions(eventId).data ?? [];
 
@@ -82,28 +89,59 @@ export function BriefView() {
                 <BriefEngine
                   eventId={eventId}
                   onCancel={() => setBriefDialogOpen(false)}
-                  onSuccess={() => setBriefDialogOpen(false)}
+                  onSuccess={() => {
+                    setBriefDialogOpen(false);
+                    setBriefFeedback(
+                      "Brief saved. The Brief Understanding is ready for review.",
+                    );
+                  }}
                 />
               </AppDialog>
             ) : null}
-            <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-10">
-              <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-                Concept
-              </p>
-              <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
-                Brief
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
-                The source brief and the interpreted planning baseline live
-                together here. Confirm the understanding before moving Concept
-                toward client approval.
-              </p>
-            </div>
+            {briefFeedback ? (
+              <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-10">
+                <Alert className="rounded-none border-0 border-l-2 border-success bg-success-tint px-4 py-3 text-success">
+                  <AlertTitle className="text-sm font-semibold">
+                    Brief saved
+                  </AlertTitle>
+                  <AlertDescription className="mt-1 text-sm text-ink-3">
+                    {briefFeedback}
+                  </AlertDescription>
+                </Alert>
+              </div>
+            ) : null}
+            <header className="mx-auto grid max-w-7xl gap-7 px-4 pb-2 pt-10 sm:px-6 lg:grid-cols-3 lg:items-end lg:px-10">
+              <div className="lg:col-span-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+                  Concept brief
+                </p>
+                <h1 className="mt-3 font-serif text-4xl font-normal tracking-tight text-ink lg:text-5xl">
+                  Understanding of the brief
+                </h1>
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-4">
+                  The agreed facts, requirements and constraints shaping the
+                  event.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 lg:justify-end">
+                <MainButton
+                  onClick={() => setBriefDialogOpen(true)}
+                  size="default"
+                  type="button"
+                  variant={hasUnderstanding ? "primaryOutline" : "primary"}
+                >
+                  <Icon className="mr-2 size-4" name="Upload" />
+                  {hasUnderstanding ? "Upload new source" : "Upload brief"}
+                </MainButton>
+                {hasUnderstanding ? (
+                  <BriefUnderstandingMenu planId={planId} />
+                ) : null}
+              </div>
+            </header>
             <UnderstandingContent embedded />
             <BriefPageBody
               eventId={eventId}
               hasUnderstanding={hasUnderstanding}
-              onUploadNewVersion={() => setBriefDialogOpen(true)}
               versions={briefVersions}
             />
           </>

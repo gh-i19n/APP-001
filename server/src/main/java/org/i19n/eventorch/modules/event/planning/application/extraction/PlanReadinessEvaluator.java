@@ -907,8 +907,9 @@ public class PlanReadinessEvaluator {
             .toList();
     }
 
+    /** Returns the canonical Brief Understanding anchor inside the Concept workspace. */
     private String understandingRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/concept/understanding";
+        return eventId == null ? null : "/events/" + eventId + "/concept/brief#brief-understanding";
     }
 
     private String strategyRoute(UUID eventId) {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { MainButton } from "@eventorch/ui/lib/button";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
@@ -38,16 +39,27 @@ export function ClientContactDialog({
   initial,
   saving,
   onSave,
+  error,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly initial: ContactFormValues;
   readonly saving: boolean;
   readonly onSave: (values: ContactFormValues) => void;
+  readonly error?: string | null;
 }) {
   const [values, setValues] = useState<ContactFormValues>(initial);
   const [localError, setLocalError] = useState<string | null>(null);
 
+  /** Resets each dialog opening to the contact values supplied by its parent. */
+  useEffect(() => {
+    if (open) {
+      setValues(initial);
+      setLocalError(null);
+    }
+  }, [initial, open]);
+
+  /** Updates one draft field and clears a local validation message. */
   function set(patch: Partial<ContactFormValues>) {
     setValues((prev) => ({ ...prev, ...patch }));
     setLocalError(null);
@@ -57,6 +69,7 @@ export function ClientContactDialog({
   const canSave =
     values.name.trim().length > 0 && values.email.trim().length > 0;
 
+  /** Validates the minimal contact identity before delegating the save to its owner. */
   function handleSave() {
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailPattern.test(values.email.trim())) {
@@ -134,6 +147,12 @@ export function ClientContactDialog({
         </div>
         {localError ? (
           <p className="text-xs text-danger">{localError}</p>
+        ) : null}
+        {error ? (
+          <Alert className="border-danger bg-danger-tint/30 text-danger">
+            <AlertTitle>Unable to add client contact</AlertTitle>
+            <AlertDescription className="text-danger">{error}</AlertDescription>
+          </Alert>
         ) : null}
       </div>
     </AppDialog>

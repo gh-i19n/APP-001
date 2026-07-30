@@ -1065,8 +1065,10 @@ export function BigIdeaBlueprintCard({
   );
 }
 
-// ---- section root ----
-
+/**
+ * Presents the Direction checkpoint and keeps generation behind its real
+ * prerequisites: a confirmed Brief Understanding and at least one objective.
+ */
 export function BigIdeaSection() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -1097,6 +1099,7 @@ export function BigIdeaSection() {
     understandingQuery.data?.status === "CONFIRMED";
   const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0;
 
+  /** Starts Big Idea generation only after the visible prerequisite checks pass. */
   function handleGenerate() {
     setError(null);
     generateMutation.mutate(undefined, {
@@ -1110,6 +1113,7 @@ export function BigIdeaSection() {
     });
   }
 
+  /** Exports the approved or in-progress Big Idea in the format the planner chose. */
   async function handleExport(format: "pdf" | "docx") {
     setError(null);
     try {
@@ -1220,7 +1224,7 @@ export function BigIdeaSection() {
               Needs the Brief Understanding confirmed first —{" "}
               <Link
                 className="underline"
-                href={`/events/${eventId}/concept/understanding`}
+                href={`/events/${eventId}/concept/brief#brief-understanding`}
               >
                 review it here
               </Link>

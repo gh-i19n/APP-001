@@ -70,7 +70,7 @@ describe("lifecycle navigation", () => {
 
   it("routes a stage entry to its first built section", () => {
     expect(stageEntryHref("concept", "event-1")).toBe(
-      "/events/event-1/concept/brief",
+      "/events/event-1/concept",
     );
     expect(stageEntryHref("coordination", "event-1")).toBe(
       "/events/event-1/coordination/master-plan",

@@ -6,11 +6,9 @@ interface UnderstandingFactStripProps {
 }
 
 /**
- * The glanceable facts a planner actually needs from the Brief
- * Understanding, up top — mirrors templates/concept-brief-understanding.html.
- * Event identity (name/dates/budget as a card) already lives in the header
- * and Events table; this strip is a summary read of the document itself,
- * not a duplicate event-details block.
+ * The glanceable facts a planner needs before reading the interpreted brief.
+ * A ruled definition list keeps these facts together without turning each
+ * value into a dashboard card.
  */
 export function UnderstandingFactStrip({
   overview,
@@ -55,23 +53,26 @@ export function UnderstandingFactStrip({
   ];
 
   return (
-    <div className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-3 lg:grid-cols-5">
+    <dl className="mb-10 grid border-y border-rule sm:grid-cols-2 lg:grid-cols-5">
       {facts.map((fact) => (
-        <div className="bg-eo-card p-4" key={fact.label}>
-          <div className="mb-1 text-xs uppercase tracking-wide text-ink-4">
+        <div
+          className="border-b border-rule py-4 sm:odd:pr-6 sm:even:pl-6 sm:last:col-span-2 lg:col-span-1 lg:border-b-0 lg:border-l lg:px-5 lg:first:border-l-0 lg:first:pl-0 lg:last:col-span-1"
+          key={fact.label}
+        >
+          <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-4">
             {fact.label}
-          </div>
-          <div
+          </dt>
+          <dd
             className={
               fact.unset
-                ? "text-sm font-normal text-warn"
-                : "text-lg font-medium text-ink"
+                ? "m-0 text-sm text-warning"
+                : "m-0 text-base font-medium text-ink"
             }
           >
             {fact.value}
-          </div>
+          </dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

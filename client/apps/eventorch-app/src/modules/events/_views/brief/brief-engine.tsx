@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useRef, useState } from "react";
@@ -126,7 +126,7 @@ export function BriefEngine({
         />
         <div className="flex items-center justify-between border-t border-rule px-4 py-2">
           <div className="flex items-center gap-2">
-            <Button
+              <MainButton
               className="size-7 p-0 text-ink-4 hover:bg-paper-2 hover:text-ink"
               disabled={isSubmitting || isReadingFile}
               onClick={() =>
@@ -140,7 +140,7 @@ export function BriefEngine({
                 name={isReadingFile ? "LucideSparkles" : "Upload"}
                 size={15}
               />
-            </Button>
+              </MainButton>
             <input
               accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
               className="hidden"
@@ -152,7 +152,7 @@ export function BriefEngine({
               <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-xs text-accent-ink">
                 <Icon name="FileText" size={12} />
                 {uploadedFile.name}
-                <Button
+                <MainButton
                   aria-label="Remove uploaded brief"
                   className="ml-0.5 size-4 p-0 text-accent-ink/60 hover:text-risk"
                   onClick={() => setUploadedFile(null)}
@@ -161,7 +161,7 @@ export function BriefEngine({
                   variant="ghost"
                 >
                   &times;
-                </Button>
+                </MainButton>
               </span>
             ) : null}
             <span className="text-xs text-ink-4">
@@ -172,7 +172,7 @@ export function BriefEngine({
                   : "Shift+Enter for new line"}
             </span>
           </div>
-          <Button
+          <MainButton
             className="size-7 p-0"
             disabled={!combinedBrief.trim() || isSubmitting || isReadingFile}
             onClick={handleSubmit}
@@ -181,7 +181,7 @@ export function BriefEngine({
             variant="primary"
           >
             <Icon name="ChevronRight" size={15} />
-          </Button>
+          </MainButton>
         </div>
       </div>
       {error ? (
@@ -191,7 +191,7 @@ export function BriefEngine({
       ) : null}
       {onCancel ? (
         <div className="flex justify-end">
-          <Button
+          <MainButton
             disabled={isSubmitting}
             onClick={onCancel}
             size="sm"
@@ -199,7 +199,7 @@ export function BriefEngine({
             variant="outline"
           >
             Cancel
-          </Button>
+          </MainButton>
         </div>
       ) : null}
     </div>

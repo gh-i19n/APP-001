@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Card,
   CardContent,
@@ -39,6 +39,8 @@ interface StageGateViewProperties {
   readonly gateOwner?: string;
   /** Optional gate-specific panel rendered above the readiness checklist. */
   readonly gatePanel?: ReactNode;
+  /** Hides generic lifecycle controls when a domain gate owns the journey. */
+  readonly showLifecycleControls?: boolean;
 }
 
 const statusLabels: Record<StageStatus, string> = {
@@ -66,6 +68,7 @@ export function StageGateView({
   description,
   gateOwner,
   gatePanel,
+  showLifecycleControls = true,
 }: StageGateViewProperties) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -134,12 +137,13 @@ export function StageGateView({
           <p className="mt-4 text-sm text-danger">{gateError}</p>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap gap-2">
-          {!canManageLifecycle && status !== "COMPLETE" ? (
+        {showLifecycleControls ? (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {!canManageLifecycle && status !== "COMPLETE" ? (
             <p className="m-0 text-xs text-ink-4">Lifecycle progression is managed by the Lead Planner.</p>
-          ) : null}
-          {canManageLifecycle && status === "NOT_STARTED" ? (
-            <Button
+            ) : null}
+            {canManageLifecycle && status === "NOT_STARTED" ? (
+            <MainButton
               disabled={!eventId || isMutating}
               onClick={() =>
                 runTransition(startStage, "Unable to start the stage.")
@@ -147,10 +151,10 @@ export function StageGateView({
               size="sm"
             >
               Start {stageNavigation.label}
-            </Button>
-          ) : null}
-          {canManageLifecycle && status === "IN_PROGRESS" ? (
-            <Button
+            </MainButton>
+            ) : null}
+            {canManageLifecycle && status === "IN_PROGRESS" ? (
+            <MainButton
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
                 runTransition(
@@ -162,10 +166,10 @@ export function StageGateView({
               variant="outline"
             >
               Mark as ready
-            </Button>
-          ) : null}
-          {canManageLifecycle && (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
-            <Button
+            </MainButton>
+            ) : null}
+            {canManageLifecycle && (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
+            <MainButton
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
                 runTransition(completeStage, "Unable to complete the stage.")
@@ -173,15 +177,16 @@ export function StageGateView({
               size="sm"
             >
               Complete {stageNavigation.label}
-            </Button>
-          ) : null}
-          {status === "COMPLETE" ? (
+            </MainButton>
+            ) : null}
+            {status === "COMPLETE" ? (
             <span className="inline-flex items-center gap-1.5 text-sm text-ink-3">
               <Icon className="text-accent" name="CheckCircle2" size={15} />
               This stage is complete.
             </span>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {gatePanel ? <div className="mt-6">{gatePanel}</div> : null}
 
@@ -225,6 +230,16 @@ export function StageGateView({
                               <span className="block text-xs text-ink-4">
                                 {check.detail}
                               </span>
+                            ) : null}
+                            {!check.complete && check.route ? (
+                              <MainButton
+                                className="mt-1 h-auto px-0 py-0 text-xs text-accent shadow-none hover:bg-transparent hover:text-accent"
+                                href={check.route}
+                                size="link"
+                                variant="link"
+                              >
+                                Review
+                              </MainButton>
                             ) : null}
                           </span>
                         </li>

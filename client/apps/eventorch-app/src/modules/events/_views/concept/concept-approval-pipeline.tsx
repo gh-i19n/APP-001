@@ -1,12 +1,12 @@
 "use client";
 
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useConceptReview } from "../../hooks/use-concept-review";
 import { useApprovals } from "../../hooks/use-approvals";
 import { useEventClientContacts } from "../../services/event-client-contact.service";
 import { ClientApprovalGate } from "../lifecycle/client-approval-gate";
 import type { ApprovalStepState } from "./approval-pipeline-step";
-import { ConceptCommercialGuardrail } from "./concept-commercial-guardrail";
 import { InternalReviewStep } from "./internal-review-step";
 
 interface ConceptApprovalPipelineProps {
@@ -14,9 +14,9 @@ interface ConceptApprovalPipelineProps {
 }
 
 /**
- * Orchestrates the three Concept Approval checkpoints — commercial guardrail,
- * Internal review, Client approval — as one consistent, ordered pipeline
- * instead of three separately-styled sections. Also computes the "Waiting
+ * Orchestrates the actual Concept Approval checkpoints — internal review and
+ * client approval. Commercial authority is defined in its own Concept page
+ * before this gate begins. Also computes the "Waiting
  * on" banner from real checkpoint state instead of a hardcoded owner: every
  * condition it needs is already fetched by the step components' own hooks,
  * so this is a frontend-only read, no backend change.
@@ -40,9 +40,6 @@ export function ConceptApprovalPipeline({
   const clientApproved = latestConceptApproval?.status === "APPROVED";
   const hasContacts = (contactsQuery.data ?? []).length > 0;
 
-  const guardrailState: ApprovalStepState = guardrailConfirmed
-    ? "done"
-    : "active";
   const reviewState: ApprovalStepState = reviewApproved
     ? "done"
     : guardrailConfirmed
@@ -104,25 +101,25 @@ export function ConceptApprovalPipeline({
             </strong>{" "}
             — {waitingOn.action}
           </p>
+          {!guardrailConfirmed ? (
+            <MainButton href={`/events/${eventId}/concept/commercial`} size="sm" variant="outline">
+              Set commercial boundary
+            </MainButton>
+          ) : null}
         </div>
       ) : null}
 
-      <ConceptCommercialGuardrail
-        eventId={eventId}
-        state={guardrailState}
-        stepNumber={1}
-      />
       <InternalReviewStep
         eventId={eventId}
         state={reviewState}
-        stepNumber={2}
+        stepNumber={1}
       />
       <ClientApprovalGate
         eventId={eventId}
         requestTitle="Approve the event concept"
         reviewApproved={reviewApproved}
         state={clientState}
-        stepNumber={3}
+        stepNumber={2}
         subjectType="EVENT_PLAN"
       />
     </div>

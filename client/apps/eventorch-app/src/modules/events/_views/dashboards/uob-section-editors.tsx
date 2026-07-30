@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
@@ -651,8 +650,10 @@ function formatBudgetAmount(amount: number | null, currency: string): string {
 /**
  * Budget is a shared, single-source-of-truth domain: this section edits the
  * exact same canonical record as the Budget page and the Event details form
- * (same query cache, same mutation), it just doesn't manage budget lines or
- * financial records — those stay on the Budget page via the link below.
+ * (same query cache, same mutation). It intentionally has no link into
+ * budget-line/financial-record management — planners should not be able to
+ * manipulate the budget from the Understanding-of-Brief view; that stays
+ * scoped to the dedicated Budget page.
  *
  * Reads the event identifier from the URL rather than a prop: pages
  * canonicalize between the event's UUID and slug, and this must stay on
@@ -779,15 +780,6 @@ export function BudgetEditor() {
               <p className="mb-1.5 text-xs text-ink-4">Budget notes</p>
               <p className="m-0 text-sm text-ink-2">{budget.notes}</p>
             </div>
-          ) : null}
-          {eventId ? (
-            <Link
-              className="mt-3 flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-              href={`/events/${eventId}/budget`}
-            >
-              Manage budget lines and financial records
-              <Icon name="ChevronRight" size={12} />
-            </Link>
           ) : null}
         </div>
       )}

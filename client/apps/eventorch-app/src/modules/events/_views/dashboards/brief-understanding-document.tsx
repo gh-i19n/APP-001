@@ -1,13 +1,11 @@
 'use client'
 
-import { AiGeneratedMarker } from '@eventorch/ui/components/ai-generated-marker'
 import {
   DocumentOutline,
   type DocumentOutlineItem,
   type DocumentOutlineTone,
 } from '@eventorch/ui/components/document-outline'
-import { Badge } from '@eventorch/ui/components/badge'
-import { Button } from '@eventorch/ui/components/button'
+import { MainButton } from '@eventorch/ui/lib/button/index'
 import {
   Collapsible,
   CollapsibleContent,
@@ -16,7 +14,6 @@ import {
 import { MultiSelect } from '@eventorch/ui/lib/inputs/multi-select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { FormProvider, useForm } from 'react-hook-form'
-import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { getApiErrorMessage } from '@/lib/tools/api-error-message'
@@ -52,8 +49,8 @@ import {
   UobScopeEditor,
 } from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
-import { Card } from '@eventorch/ui/components/card';
 import { UnderstandingActionCard } from './understanding-action-card'
+import { ClientContactQuickAdd } from './client-contact-quick-add'
 
 interface BriefUnderstandingDocumentProperties {
   readonly understanding: BriefUnderstanding
@@ -87,6 +84,7 @@ interface UnderstandingSection {
 interface UnderstandingChapter {
   readonly id: string
   readonly title: string
+  readonly icon: NonNullable<DocumentOutlineItem['icon']>
   readonly sections: readonly UnderstandingSection[]
   readonly singleColumn?: boolean
 }
@@ -107,6 +105,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-identity',
     title: 'What the event is and why it exists',
+    icon: 'ClipboardList',
     singleColumn: true,
     sections: [
       { key: 'eventIdentity', title: 'Executive summary' },
@@ -116,6 +115,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-audience',
     title: 'Who it is for and what they should experience',
+    icon: 'Users',
     sections: [
       { key: 'audience', title: 'Audience and desired response', wide: true },
       { key: 'stakeholders', title: 'Stakeholders and decision makers' },
@@ -128,6 +128,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-requirements',
     title: 'What appears to be required',
+    icon: 'Briefcase',
     sections: [
       { key: 'programme', title: 'Format, content and programme' },
       { key: 'scope', title: "Scope: what's in and out" },
@@ -143,6 +144,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-constraints',
     title: 'What limits, risks or affects delivery',
+    icon: 'Shield',
     sections: [
       { key: 'budget', title: 'Budget understanding' },
       {
@@ -223,7 +225,7 @@ function InlineContradictionChips({
     <div className='mb-4 space-y-2'>
       {entries.map((entry, index) => (
         <div
-          className='flex items-start gap-2 rounded-md border border-warn/30 bg-warn-tint/30 px-3 py-2'
+          className='flex items-start gap-2 border-l-2 border-warn/50 py-1 pl-3'
           key={index}
         >
           <Icon
@@ -319,13 +321,6 @@ export function BriefUnderstandingDocument({
   // A locked (client-approved) concept is read-only, exactly like the public
   // client view — no section editors, chapter confirm, or inline actions.
   const readOnly = publicReview || locked || authorizationReadOnly
-  const confirmed = understanding.status === 'CONFIRMED'
-  const statusLabel = {
-    DRAFT: 'Draft',
-    UNDER_REVIEW: 'Under review',
-    CHANGES_REQUESTED: 'Changes requested',
-    CONFIRMED: 'Confirmed',
-  }[understanding.status]
 
   const params = useParams<{ readonly eventId?: string }>()
   const budgetIdentifier =
@@ -379,23 +374,19 @@ export function BriefUnderstandingDocument({
   const sectionCount = (section: UnderstandingSection): number | undefined =>
     contradictionsBySection.get(section.key)?.length
 
-  // Only the first chapter is expanded by default — matches the design's
-  // "everything else collapsed, chapter by chapter" pattern. Outline clicks
-  // expand their target chapter (see handleOutlineNavigate) so scroll-to-anchor
-  // never lands on a collapsed, empty shell.
+  // Only one chapter stays open at a time. This preserves the document's
+  // chapter-by-chapter reading rhythm and prevents several long sections from
+  // turning the page back into one continuous field wall.
   const [openChapterIds, setOpenChapterIds] = useState<ReadonlySet<string>>(
     () => new Set(chapters[0] ? [chapters[0].id] : []),
   )
 
+  /** Opens the requested chapter exclusively, or closes it when toggled off. */
   function setChapterOpen(chapterId: string, open: boolean) {
-    setOpenChapterIds((current) => {
-      const next = new Set(current)
-      if (open) next.add(chapterId)
-      else next.delete(chapterId)
-      return next
-    })
+    setOpenChapterIds(open ? new Set([chapterId]) : new Set())
   }
 
+  /** Opens an outline target's chapter before the browser scrolls to it. */
   function handleOutlineNavigate(targetId: string) {
     const chapter = chapters.find(
       (candidate) =>
@@ -411,6 +402,7 @@ export function BriefUnderstandingDocument({
     (chapter) => ({
       id: chapter.id,
       label: chapter.title,
+      icon: chapter.icon,
       tone: chapterTone(chapter),
       count: chapter.sections.reduce(
         (total, section) =>
@@ -428,34 +420,6 @@ export function BriefUnderstandingDocument({
 
   return (
     <section className='space-y-6'>
-      <div className='flex flex-col gap-4 border-b border-rule pb-6 sm:flex-row sm:items-start sm:justify-between'>
-        <div>
-          <div className='mb-3 flex flex-wrap items-center gap-2'>
-            <AiGeneratedMarker label='AI-augmented brief understanding' />
-            <Badge variant={confirmed ? 'successOutline' : 'warningOutline'}>
-              {statusLabel}
-            </Badge>
-          </div>
-          <h2 className='m-0 font-serif text-3xl font-medium tracking-tight text-ink'>
-            Brief Understanding
-          </h2>
-          <p className='mt-2 max-w-2xl text-sm leading-relaxed text-ink-4'>
-            Review Eventorch&apos;s interpretation before creative development.
-            Client confirmation creates an immutable version and unlocks Big
-            Idea generation.
-          </p>
-        </div>
-        {!publicReview ? (
-          <p className='m-0 text-xs text-ink-4'>
-            {confirmed
-              ? `Confirmed version ${understanding.latestVersionNumber}`
-              : confirmedChapters.size === UNDERSTANDING_CHAPTER_COUNT
-                ? 'All chapters reviewed — send to the client for confirmation'
-                : `${confirmedChapters.size} of ${UNDERSTANDING_CHAPTER_COUNT} chapters reviewed`}
-          </p>
-        ) : null}
-      </div>
-
       <UnderstandingActionCard
         acknowledgingAssumption={acknowledgeAssumptionMutation.isPending}
         alreadyConfirmed={confirmedChapters.has(
@@ -501,34 +465,37 @@ export function BriefUnderstandingDocument({
         }
       />
 
-      <div className='lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[22rem_minmax(0,1fr)]'>
+      <div className='lg:grid lg:grid-cols-3 lg:gap-8 xl:grid-cols-4'>
         {/* The wrapper stretches to the full row height so the sticky
             outline has room to travel while the chapters scroll. */}
         <div className='hidden lg:block'>
           <DocumentOutline
-            className='sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto'
+            className='sticky top-28 max-h-screen overflow-y-auto'
             items={outlineItems}
             onNavigate={handleOutlineNavigate}
           />
         </div>
 
-        <div className='min-w-0 space-y-3'>
-          {chapters.map((chapter, chapterIndex) => {
+        <div className='min-w-0 lg:col-span-2 xl:col-span-3'>
+          {chapters.map((chapter) => {
             const isOpen = openChapterIds.has(chapter.id)
             const fill = chapterFillCount(chapter, understanding.content)
             return (
             <Collapsible
-              className='scroll-mt-28 rounded-lg border border-rule'
+              className='scroll-mt-28 border-t border-rule'
               id={chapter.id}
               key={chapter.id}
               onOpenChange={(open) => setChapterOpen(chapter.id, open)}
               open={isOpen}
             >
-              <CollapsibleTrigger className='flex w-full bg-muted items-center justify-between gap-3 px-4.5 py-3.5 text-left'>
-                <span className='flex items-baseline gap-3'>
-                  <span className='font-mono text-sm text-ink-5'>
-                    {chapterIndex + 1}
-                  </span>
+              <CollapsibleTrigger className='flex w-full items-center justify-between gap-4 bg-paper-2 px-4 py-5 text-left'>
+                <span className='flex items-center gap-3'>
+                  <Icon
+                    className='shrink-0 text-ink-5'
+                    name={chapter.icon}
+                    provider='lucide'
+                    size={14}
+                  />
                   <span className='font-medium text-ink'>{chapter.title}</span>
                 </span>
                 <span className='flex shrink-0 items-center gap-3'>
@@ -542,56 +509,95 @@ export function BriefUnderstandingDocument({
                   />
                 </span>
               </CollapsibleTrigger>
-              <CollapsibleContent className='border-t border-rule px-4.5 pb-4.5 pt-4'>
-              <div className='mb-5 flex items-baseline gap-3'>
-                {!readOnly && planId ? (
-                  <Button
-                    className='ml-auto shrink-0'
-                    disabled={chapterMutation.isPending}
-                    onClick={() =>
-                      chapterMutation.mutate({
-                        chapterId: chapter.id,
-                        confirm: !confirmedChapters.has(chapter.id),
-                      })
-                    }
-                    size='sm'
-                    type='button'
-                    variant={
-                      confirmedChapters.has(chapter.id) ? 'ghost' : 'outline'
-                    }
-                  >
-                    {confirmedChapters.has(chapter.id) ? (
-                      <>
-                        <Icon
-                          className='mr-1.5 text-ok'
-                          name='Check'
-                          size={13}
-                        />
-                        Confirmed
-                      </>
-                    ) : (
-                      'Confirm chapter'
-                    )}
-                  </Button>
-                ) : null}
-              </div>
-              <div className='grid gap-6'>
-                {chapter.sections.map((section) => {
+              <CollapsibleContent className='overflow-hidden border-t border-rule pb-8 pt-6 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none'>
+              <div>
+                {chapter.sections.map((section, sectionIndex) => {
                   const inlineContradictions =
                     section.key !== 'contradictions'
                       ? (contradictionsBySection.get(section.key) ?? [])
                       : []
+                  const editable =
+                    Boolean(planId) &&
+                    !readOnly &&
+                    EDITABLE_SECTIONS.has(section.key)
                   return (
-                    <Card
-                      className='scroll-mt-28 rounded-lg bg-eo-card p-4'
+                    <section
+                      className='relative scroll-mt-28 border-t border-rule py-10 first:border-t-0 first:pt-0'
                       id={sectionAnchorId(chapter.id, section.key)}
                       key={section.key}
                     >
-                      <div className='mb-4 flex items-center gap-2'>
-                        <AiGeneratedMarker iconOnly />
-                        <h4 className='m-0 text-lg font-medium text-ink'>
-                          {section.title}
-                        </h4>
+                      <div className='group/editor relative mb-5'>
+                        {!readOnly && planId && sectionIndex === 0 ? (
+                          <MainButton
+                            ariaLabel={
+                              confirmedChapters.has(chapter.id)
+                                ? 'Mark chapter as unconfirmed'
+                                : 'Confirm chapter'
+                            }
+                            className={`absolute top-0 group-has-[[data-section-editor-state=editing]]/editor:hidden ${
+                              editable ? 'right-10' : 'right-0'
+                            } bg-paper-2 ${
+                              confirmedChapters.has(chapter.id)
+                                ? 'text-ok'
+                                : 'text-accent'
+                            }`}
+                            isDisabled={chapterMutation.isPending}
+                            onClick={() =>
+                              chapterMutation.mutate({
+                                chapterId: chapter.id,
+                                confirm: !confirmedChapters.has(chapter.id),
+                              })
+                            }
+                            size='sm'
+                            title={
+                              confirmedChapters.has(chapter.id)
+                                ? 'Chapter confirmed'
+                                : 'Confirm chapter'
+                            }
+                            type='button'
+                            variant='ghost'
+                          >
+                            <Icon
+                              name={
+                                confirmedChapters.has(chapter.id)
+                                  ? 'CheckCircle2'
+                                  : 'FileCheck'
+                              }
+                              provider='lucide'
+                              size={15}
+                            />
+                            {confirmedChapters.has(chapter.id)
+                              ? 'Chapter confirmed'
+                              : 'Confirm chapter'}
+                          </MainButton>
+                        ) : null}
+                        <div
+                          className={
+                            editable &&
+                            !readOnly &&
+                            planId &&
+                            sectionIndex === 0
+                              ? 'pr-52'
+                              : editable ||
+                                  (!readOnly && planId && sectionIndex === 0)
+                                ? 'pr-40'
+                                : ''
+                          }
+                        >
+                          <p className='mb-1 text-xs font-semibold text-accent'>
+                            Interpreted section
+                          </p>
+                          <h4 className='m-0 font-serif text-xl font-medium text-ink'>
+                            {section.title}
+                          </h4>
+                        </div>
+                        {editable && planId && section.key !== 'budget' ? (
+                          <SectionEditor
+                            content={understanding.content}
+                            planId={planId}
+                            sectionKey={section.key}
+                          />
+                        ) : null}
                       </div>
                       <ProvenanceChips chips={provenance?.[section.key]} />
                       {inlineContradictions.length > 0 ? (
@@ -606,6 +612,7 @@ export function BriefUnderstandingDocument({
                           />
                         ) : (
                           <UnderstandingFieldList
+                            layout='two-column'
                             value={
                               section.key === 'budget'
                                 ? budgetSectionValue
@@ -617,18 +624,7 @@ export function BriefUnderstandingDocument({
                           />
                         )}
                       </div>
-                      {planId &&
-                      !readOnly &&
-                      EDITABLE_SECTIONS.has(section.key) ? (
-                        <div className='mt-4 border-t border-rule pt-4'>
-                          <SectionEditor
-                            content={understanding.content}
-                            planId={planId}
-                            sectionKey={section.key}
-                          />
-                        </div>
-                      ) : null}
-                    </Card>
+                    </section>
                   )
                 })}
               </div>
@@ -690,9 +686,9 @@ export function BriefUnderstandingReviewPanel({
 
   if (pending.length > 0 && changes.length === 0) {
     return (
-      <div className='flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3'>
+      <div className='flex items-start gap-3 border-l-2 border-warning bg-warning-tint px-4 py-3'>
         <Icon
-          className='mt-0.5 shrink-0 text-amber-600'
+          className='mt-0.5 shrink-0 text-warning'
           name='Clock'
           size={14}
         />
@@ -715,31 +711,48 @@ export function BriefUnderstandingReviewPanel({
     )
   }
 
+  const changesNotice =
+    changes.length > 0 ? (
+      <div className='border-l-2 border-warning bg-warning-tint px-4 py-3'>
+        <div className='flex items-center gap-2 text-sm font-semibold text-warning'>
+          <Icon name='AlertTriangle' size={14} />
+          Client changes requested
+        </div>
+        {changes.map((recipient) => (
+          <div
+            className='mt-2'
+            key={recipient.clientEmail ?? recipient.clientName}
+          >
+            <div className='text-xs font-medium text-ink'>
+              {recipient.clientName || recipient.clientEmail}
+            </div>
+            <p className='m-0 mt-0.5 text-xs text-ink-3'>
+              {recipient.clientComment}
+            </p>
+          </div>
+        ))}
+      </div>
+    ) : null
+
+  if (clientContacts.length === 0) {
+    return (
+      <div className='space-y-3'>
+        {changesNotice}
+        <div className='flex items-center justify-between border-y border-rule py-4'>
+          <span className='text-sm font-medium text-ink'>
+            Client confirmation
+          </span>
+          {eventId ? <ClientContactQuickAdd eventId={eventId} /> : null}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className='space-y-3'>
-      {changes.length > 0 ? (
-        <div className='rounded-lg border border-orange-500/20 bg-orange-500/10 px-4 py-3'>
-          <div className='flex items-center gap-2 text-xs font-medium text-orange-700'>
-            <Icon name='AlertTriangle' size={14} />
-            Client changes requested
-          </div>
-          {changes.map((recipient) => (
-            <div
-              className='mt-2'
-              key={recipient.clientEmail ?? recipient.clientName}
-            >
-              <div className='text-xs font-medium text-ink'>
-                {recipient.clientName || recipient.clientEmail}
-              </div>
-              <p className='m-0 mt-0.5 text-xs text-ink-3'>
-                {recipient.clientComment}
-              </p>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {changesNotice}
       <form
-        className='rounded-lg border border-accent/20 bg-accent-tint p-4'
+        className='border-y border-accent/30 py-5'
         onSubmit={handleSubmit}
       >
         <div className='text-xs font-medium text-ink'>
@@ -754,52 +767,35 @@ export function BriefUnderstandingReviewPanel({
               ? `Version ${latestVersionNumber} is confirmed. Sending will start a new review cycle.`
               : 'Select the saved client contacts responsible for confirming that the brief has been understood correctly.'}
         </p>
-        {clientContacts.length > 0 ? (
-          <FormProvider {...form}>
-            <div className='mt-3'>
-              <MultiSelect
-                className='min-h-10 bg-eo-card'
-                disabled={confirmedUnedited}
-                name='recipients'
-                options={clientContacts.map((contact) => ({
-                  value: contact.email,
-                  label: `${contact.name} · ${contact.email}${contact.role ? ` · ${contact.role}` : ''}`,
-                }))}
-                placeholder='Select client contacts'
-              />
-            </div>
-          </FormProvider>
-        ) : (
-          <p className='m-0 mt-3 text-xs text-danger'>
-            No client contacts are saved for this event.{' '}
-            {eventId ? (
-              <Link
-                className='underline underline-offset-2 hover:text-danger/80'
-                href={`/events/${eventId}/people`}
-              >
-                Add contacts in the People page
-              </Link>
-            ) : (
-              <span>Add contacts in the People page</span>
-            )}
-            .
-          </p>
-        )}
+        <FormProvider {...form}>
+          <div className='mt-3'>
+            <MultiSelect
+              className='min-h-10 bg-eo-card'
+              disabled={confirmedUnedited}
+              name='recipients'
+              options={clientContacts.map((contact) => ({
+                value: contact.email,
+                label: `${contact.name} · ${contact.email}${contact.role ? ` · ${contact.role}` : ''}`,
+              }))}
+              placeholder='Select client contacts'
+            />
+          </div>
+        </FormProvider>
         <div className='mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
           {error ? (
             <p className='m-0 text-xs text-danger'>{error}</p>
           ) : (
             <span />
           )}
-          <Button
+          <MainButton
             className='w-full justify-center sm:w-auto'
-            disabled={
+            isDisabled={
               selectedEmails.length === 0 ||
               sendReview.isPending ||
               !allChaptersConfirmed ||
               confirmedUnedited
             }
-            size='sm'
+            size='default'
             type='submit'
             variant='primary'
           >
@@ -811,7 +807,7 @@ export function BriefUnderstandingReviewPanel({
                 : sendReview.isPending
                   ? 'Sending...'
                   : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? '' : 's'}`}
-          </Button>
+          </MainButton>
         </div>
       </form>
     </div>

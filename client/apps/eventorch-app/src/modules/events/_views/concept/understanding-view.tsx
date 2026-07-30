@@ -11,6 +11,12 @@ import {
 } from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@eventorch/ui/components/dropdown-menu";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
@@ -47,35 +53,21 @@ interface UnderstandingContentProps {
   readonly embedded?: boolean;
 }
 
-/**
- * The living Brief Understanding document. It is reusable inside the Brief
- * page, which is the canonical Concept destination for both source intake and
- * interpreted planning intelligence.
- */
-export function UnderstandingContent({
-  embedded = false,
-}: UnderstandingContentProps) {
-  const params = useParams<{ readonly eventId?: string }>();
-  const eventId =
-    typeof params.eventId === "string" ? params.eventId : undefined;
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const planId = snapshotQuery.data?.overview.planId;
-  const understandingQuery = useBriefUnderstanding(planId);
-  const exportMutation = useExportBriefUnderstandingMutation(planId);
-  const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const hasUnderstanding = Boolean(understandingQuery.data);
-  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
-  const authorization = useEventAuthorization(eventId);
-  const canEditConcept = canEventAction(
-    authorization.data
-      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
-      : null,
-    "EDIT_CONCEPT",
-  );
-  const reopenConcept = useReopenConceptMutation(eventId);
-  const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+interface BriefUnderstandingMenuProps {
+  readonly planId?: string;
+}
 
+/**
+ * Keeps sharing and file downloads behind one quiet document action menu.
+ * It can sit beside whichever primary action owns the surrounding page.
+ */
+export function BriefUnderstandingMenu({
+  planId,
+}: BriefUnderstandingMenuProps) {
+  const exportMutation = useExportBriefUnderstandingMutation(planId);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  /** Downloads the current interpreted baseline in the planner's chosen format. */
   async function handleExport(format: "pdf" | "docx") {
     setExportError(null);
     try {
@@ -95,6 +87,93 @@ export function UnderstandingContent({
     }
   }
 
+  /** Shares the current Brief URL, falling back to copying it for browsers without a native share sheet. */
+  async function handleShare() {
+    setExportError(null);
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Understanding of the brief",
+          url: window.location.href,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(window.location.href);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setExportError("Unable to share this brief.");
+    }
+  }
+
+  if (!planId) return null;
+
+  return (
+    <div className="relative">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MainButton
+            ariaLabel="Share and download"
+            className="bg-paper-2"
+            isDisabled={exportMutation.isPending}
+            size="icon"
+            title="Share and download"
+            type="button"
+            variant="ghost"
+          >
+            <Icon name="MoreHorizontal" provider="lucide" size={16} />
+          </MainButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={handleShare}>
+            <Icon name="Copy" provider="lucide" size={14} />
+            Share
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => handleExport("pdf")}>
+            <Icon name="Download" provider="lucide" size={14} />
+            Download as PDF
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => handleExport("docx")}>
+            <Icon name="Download" provider="lucide" size={14} />
+            Download as DOCX
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {exportError ? (
+        <p className="absolute right-0 top-full mt-1 whitespace-nowrap text-xs text-danger">
+          {exportError}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The living Brief Understanding document. It is reusable inside the Brief
+ * page, which is the canonical Concept destination for both source intake and
+ * interpreted planning intelligence.
+ */
+export function UnderstandingContent({
+  embedded = false,
+}: UnderstandingContentProps) {
+  const params = useParams<{ readonly eventId?: string }>();
+  const eventId =
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
+  const planId = snapshotQuery.data?.overview.planId;
+  const understandingQuery = useBriefUnderstanding(planId);
+  const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data);
+  const hasUnderstanding = Boolean(understandingQuery.data);
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
+  const authorization = useEventAuthorization(eventId);
+  const canEditConcept = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "EDIT_CONCEPT",
+  );
+  const reopenConcept = useReopenConceptMutation(eventId);
+  const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+
   return (
     <article
       className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 ${
@@ -103,17 +182,14 @@ export function UnderstandingContent({
       id="brief-understanding"
     >
       <div
-        className={`flex flex-wrap items-start justify-between gap-4 ${
-          embedded ? "mb-6" : "mb-8"
-        }`}
+        className={
+          embedded
+            ? "hidden"
+            : "mb-8 flex flex-wrap items-start justify-between gap-4"
+        }
       >
-        <div className={embedded ? "flex flex-wrap items-center gap-3" : ""}>
-          {embedded ? (
-            <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-ink-4">
-              <Icon name="FileCheck" size={14} />
-              Interpreted baseline
-            </span>
-          ) : (
+        {!embedded ? (
+          <div>
             <>
               <p className="text-xs font-semibold uppercase tracking-widest text-accent">
                 Concept
@@ -134,38 +210,14 @@ export function UnderstandingContent({
                 generated.
               </p>
             </>
-          )}
-        </div>
-        {hasUnderstanding ? (
-          <div className="flex shrink-0 items-center gap-2">
-            <MainButton
-              isDisabled={exportMutation.isPending}
-              onClick={() => handleExport("pdf")}
-              size="sm"
-              type="button"
-              variant="primary"
-            >
-              <Icon className="mr-1.5" name="Download" size={13} />
-              Export PDF
-            </MainButton>
-            <MainButton
-              isDisabled={exportMutation.isPending}
-              onClick={() => handleExport("docx")}
-              size="sm"
-              type="button"
-              variant="primary"
-            >
-              <Icon className="mr-1.5" name="FileText" size={13} />
-              Export DOCX
-            </MainButton>
           </div>
         ) : null}
+        {hasUnderstanding && !embedded ? (
+          <BriefUnderstandingMenu planId={planId} />
+        ) : null}
       </div>
-      {exportError ? (
-        <p className="mb-4 text-sm text-danger">{exportError}</p>
-      ) : null}
       {conceptLocked && hasUnderstanding ? (
-        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-rule bg-paper-2 px-4 py-3">
+        <div className="mb-8 flex flex-wrap items-center gap-3 border-y border-rule py-4">
           <Icon className="shrink-0 text-ink-4" name="FileCheck" size={15} />
           <p className="m-0 flex-1 text-sm text-ink-3">
             <span className="font-medium text-ink">

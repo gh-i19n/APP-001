@@ -1,5 +1,116 @@
 # Current Feature Context
 
+## 2026-07-30 — Brief and event sidebar commercial redesign
+
+Continued the UI/UX pass with the canonical Concept Brief and the shared event
+sidebar. The Brief is now shaped as an event dossier: the interpreted
+baseline is the primary document, source history is evidence, and review
+actions remain contextual. Rounded workflow tabs, repeated status pills,
+generic document cards, provenance chips, and boxed source rows are being
+removed in favour of typographic hierarchy, ruled sections, and a quiet chapter
+index.
+
+The sidebar is simplified into Workspace, the viewed lifecycle stage, and
+Event records. Active destinations use a restrained rule instead of a filled
+rounded row; the progress dot and duplicate other-stage trail are removed
+because lifecycle position already lives in the shell header.
+
+Implementation and live verification are complete. The Brief now has one
+source-upload action, a ruled event-fact ledger, a concise client-confirmation
+boundary, a document-style interpretation header, non-card chapter sections, a
+dot-free sticky outline, plain-language provenance metadata, and source-history
+rows. The sidebar now uses Workspace, Current stage, and Event records as its
+only groups, with a rule-based active state and token-backed styling.
+
+Authenticated Chrome verification passed on the Access Bank Brief and Overview
+at 1440px and 900px. The console is clean and all 15 final Brief requests
+returned 200. App and shared-UI typecheck/lint pass, the 19 shared-UI tests pass,
+and diff checks pass. The app suite remains at 84 passing tests and one
+unrelated owner-owned failure: Concept navigation includes `commercial` while
+the existing assertion still expects the previous four-section list.
+
+Owner review found the empty client-confirmation state still over-explained the
+blocker. It now renders only `Client confirmation` and an `Add client contact`
+CTA. The contact form remains in its existing modal, and the recipient guidance
+plus disabled submit action do not render until at least one contact exists.
+Authenticated Chrome verification confirmed the CTA opens that modal.
+
+## 2026-07-30 — Event Overview commercial workspace redesign
+
+Redesigned the event Overview as the first surface in a broader UI/UX pass.
+The page no longer mirrors its old template and replaces its status pill,
+numbered-dot queue, fact-card strip, and generic two-card footer with a quieter
+commercial workspace. The intended hierarchy is event identity, one clear next
+action, the event's purpose, a compact facts ledger, and an honest Concept
+handover position. The design takes directional cues from mature project
+overview products while remaining specific to Eventorch's 5C lifecycle.
+
+Authenticated Chrome verification passed against the Access Bank event at
+1440px and 900px: the live readiness blocker routes into the Concept workflow,
+facts and accountability render as a ledger, all post-login Overview requests
+return 200, and the console is clean. App-local typecheck, full lint, targeted
+lint, and diff checks pass. The existing frontend suite has 84 passing tests
+and one unrelated failure: the active Concept navigation includes the new
+`commercial` section while its owner-owned test still expects the previous
+four-section list. The Overview's proposed net-new coverage is logged in
+`awaiting-tests.md` and remains unwritten pending owner approval.
+
+## 2026-07-30 — Concept guided workflow continuation
+
+Added `ConceptWorkflowContext` to Brief, Big Idea, Open Questions, and Concept
+Approval. Each detail page now retains the shared Concept progress rail and
+canonical next action while keeping its existing domain form or review panel.
+The context bar was then polished to remove its outer border and use stronger
+font weight for the workflow labels. Authenticated Chrome verification passed
+on the Concept home and Big Idea page.
+The Brief intake feedback slice is also complete: successful brief submission
+now leaves a persistent success alert after the dialog closes, and touched Brief
+components use MainButton instead of the primitive Button.
+
+The New Event chooser was then polished after browser review: widened the
+workspace, increased heading/card typography, gave cards a consistent minimum
+height, and fixed inherited `whitespace-nowrap` that clipped the choice
+descriptions.
+
+Approval feedback is now explicit: internal review request/decision actions
+show success or semantic error alerts, client approval requests show success or
+error feedback while retaining dialog retry behavior, and the touched approval
+components now use MainButton.
+
+The Concept workflow model now enforces sequential status presentation. Only
+the first unfinished checkpoint is Current; later checkpoints are Upcoming,
+so the planner gets one clear next step instead of several simultaneous
+actions.
+
+Lifecycle entry now opens the Concept workflow home at `/events/:id/concept`;
+the Brief detail remains a sidebar section, but stage steppers and lifecycle
+links now orient the planner in the workflow before opening detail.
+
+Open Questions now has a live semantic summary: it distinguishes no active
+clarification work from questions that need owners or answers, while the
+existing resolution queue remains the single action surface. The Big Idea's
+blocked-generation link now targets the Brief Understanding anchor rather than
+the legacy Understanding route. Brief Understanding's chapter-confirm and
+client-confirmation actions now use MainButton. Chrome verified these changes
+against the Access Bank event; app-local typecheck, targeted lint, and diff
+whitespace checks pass. New coverage ideas are recorded in awaiting-tests.md.
+
+The Concept Approval readiness path now emits the canonical
+`/concept/brief#brief-understanding` route from `PlanReadinessEvaluator`, so a
+blocked readiness check lands on the shared workflow destination instead of
+the legacy redirect. The shared approval-step control also imports MainButton
+from its canonical index entry point. App-local typecheck/lint and server
+`compileJava` pass.
+
+Client-recipient setup no longer leaves Concept for People. `ClientContactQuickAdd`
+wraps the existing contact dialog and mutation, provides semantic save errors,
+refreshes recipients, and lets ClientApprovalGate select the new recipient.
+Brief Understanding exposes the same action when its confirmation form has no
+contacts. Chrome verified the modal opens from the live Client approval panel
+without creating production-like contact data; app-local typecheck, targeted
+lint, and diff checks pass.
+
+
 ## 2026-07-30 — Concept and Coordination authorization only
 
 The owner narrowed the active lifecycle-authorization goal to Concept and
@@ -6060,7 +6171,28 @@ already renders the shared DatePicker. Corrected V129's joined update to
 qualify the allocation version column; local PostgreSQL successfully applied
 all 129 migrations and the backend reached `Started EventorchApplication`.
 Frontend lint, typecheck, 85 tests, and production build pass.
-## Current work: roles and permissions settings alignment
+## Current work: Concept guided workflow
+
+- Branch: `feature/concept-guided-workflow`.
+- Scope: Concept stage experience refactor, beginning with a real Concept
+  workflow home and canonical next-action guidance. This is a Concept-stage
+  change that prepares the handoff into Coordination without changing the
+  DeliveryPackage domain model.
+- Investigation found that `/concept` redirects to Brief, Understanding is
+  only an anchor inside Brief, approval owns three hidden checkpoints, and
+  generic stage completion competes with Concept approval completion.
+- Implementation in progress: add a reusable Concept workflow model and shell,
+  preserve existing detail routes, and replace the primitive Button in the
+  shared stage gate with MainButton.
+- First slice complete: `/concept` now renders the Concept workflow home,
+  `buildConceptWorkflowModel` resolves the first unfinished/waiting checkpoint
+  from existing API data, and the stage gate uses MainButton.
+- Verification: TypeScript, root ESLint invocation, frontend tests (85), and
+  `git diff --check` pass. The package lint script could not find the app-local
+  ESLint binary; browser verification is blocked because localhost:3000 is not
+  running and the available Chrome page is unauthenticated.
+
+## Previous work: roles and permissions settings alignment
 
 - Stage: Cross-cutting authorization supporting Concept and Coordination.
 - Updated the settings reference matrix to match the active backend and product model: two organization roles, five event roles, six event permissions, no retired Service Owner role, and no Organization Admin event column.
@@ -6106,3 +6238,65 @@ Frontend lint, typecheck, 85 tests, and production build pass.
   cancelled work items. Legacy `SERVICE_TASK` records remain independent until
   they are explicitly linked to a DeliveryPackage; the screenshot's remnant
   task is therefore not silently reassigned or deleted.
+
+## 2026-07-30 — Brief hierarchy and persistent review notice
+
+- Simplified the Brief header to one title, one concise subtitle, and the
+  source-upload action.
+- Restyled the all-clear state as an editorial completion note rather than a
+  generic alert box.
+- Dismissing the completion note now persists per event in browser storage, so
+  refreshing the Brief does not restore it.
+- Brief notices now share one left-rule editorial treatment. Button hierarchy
+  distinguishes the blocking primary action from outlined workflow actions and
+  quiet export utilities.
+- Section edit controls now sit as icon actions beside the section heading;
+  the redundant footer label and edit row are gone. Chapter confirmation is an
+  adjacent icon action. An ellipsis menu now owns Share, Download as PDF, and
+  Download as DOCX; it sits directly beside Upload new source. The new icon
+  controls use the `paper-2` surface and one consistent Lucide outline family.
+- The document outline now gives each chapter title a distinct outline icon
+  while leaving subsection links text-only. Source trail metadata is collapsed
+  by default behind a sentence-case toggle, and Confirm chapter again includes
+  its text label beside the icon.
+- Source trail now uses the same semantic left-rule notice structure as other
+  Brief alerts, with a medium 60% informational tint. Active document-outline
+  parents and leaves use the primary accent instead of black.
+- Interpreted subsections now have wider vertical separation. Executive summary
+  renders short event-identity facts in a responsive two-column definition
+  grid, while narrative sections retain the readable stacked layout.
+- Edit and chapter-confirm controls are now positioned inside each subsection's
+  title block, so later-section actions align with Executive summary instead of
+  clinging to the preceding divider.
+- Chapter headers now use the same chapter-specific Lucide icon as their matching
+  document-outline title; the numbered `Chapter 1–4` labels are removed.
+- Shared input values, input placeholders, select values, and select
+  placeholders now explicitly use `text-sm`, keeping Brief edit mode compact
+  regardless of browser placeholder defaults.
+- Brief section editors use `text-sm` for values and placeholders. While an
+  editor is open, its heading group hides the
+  chapter-confirm action so only save and cancel remain; the generated Tailwind
+  CSS contains both overrides.
+- Authenticated Chrome verified the visible notice, dismissal, and post-refresh
+  absence. Targeted ESLint, app TypeScript, and `git diff --check` pass.
+
+## 2026-07-30 — Brief responsive field-grid pass
+
+- Reworking dense interpreted sections into responsive two-column definition
+  grids. Short operational facts pair across the page, while narrative values,
+  addresses, lists, and stakeholder involvement retain full-width reading
+  space. Repeated stakeholder records remain ruled document rows, not cards.
+- The grid now applies consistently across interpreted sections and propagates
+  into nested stakeholder records. Live Chrome review confirmed the stakeholder,
+  programme, venue, branding, and production layouts at the real Brief width.
+- Chapter accordion headers now use the `paper-2` surface with matching
+  horizontal inset, giving each expandable chapter a clearer boundary.
+- Chapter bodies now animate their measured height and opacity on open and
+  close using shared motion tokens; reduced-motion preferences disable the
+  animation. The chapter chevron retains its matching rotation transition.
+- Chapter expansion is exclusive: opening a header or navigating from the
+  document outline closes the previously open chapter.
+- Targeted ESLint, app TypeScript, and `git diff --check` pass. The broader
+  frontend test run remains blocked by the branch's existing navigation
+  assertion, which expects four Concept sections while the current navigation
+  includes Commercial as a fifth section.

@@ -7,8 +7,11 @@ export { CreateEventForm } from "./_views/catalog/create-event-form";
 export { BriefView } from "./_views/concept/brief-view";
 export { UnderstandingView } from "./_views/concept/understanding-view";
 export { BigIdeaView } from "./_views/concept/big-idea-view";
+export { ConceptCommercialView } from "./_views/concept/concept-commercial-view";
 export { OpenQuestionsView } from "./_views/concept/open-questions-view";
 export { ConceptApprovalView } from "./_views/concept/concept-approval-view";
+export { ConceptWorkflowView } from "./_views/concept/concept-workflow-view";
+export { ConceptWorkflowContext } from "./_views/concept/concept-workflow-context";
 
 /* Coordination stage views */
 export { MasterPlanView } from "./_views/coordination/master-plan-view";

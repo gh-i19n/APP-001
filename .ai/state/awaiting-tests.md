@@ -134,6 +134,62 @@ once the owner decides it's not worth covering.
 
 ## Pending
 
+### Open Questions status summary
+- **Where:** `open-questions-view.tsx`.
+- **Behavior to cover:** only unresolved clarification issues contribute to the
+  status summary; the summary distinguishes an empty queue, open questions
+  with owners, and open questions that still need assignment.
+- **Why it matters:** the planner needs an accurate answer to whether the
+  checkpoint needs attention before they interpret the resolution queue.
+- **Added:** 2026-07-30, during `feature/concept-guided-workflow`.
+
+### Big Idea prerequisite route
+- **Where:** `big-idea-section.tsx`.
+- **Behavior to cover:** when generation is blocked by an unconfirmed Brief
+  Understanding, its review link goes to the Brief Understanding anchor in the
+  Concept workflow.
+- **Why it matters:** a blocked planner must land on the actual prerequisite,
+  not a legacy or ambiguous route.
+- **Added:** 2026-07-30, during `feature/concept-guided-workflow`.
+
+### Brief Understanding action buttons
+- **Where:** `brief-understanding-document.tsx`.
+- **Behavior to cover:** chapter confirmation and client-confirmation controls
+  retain their existing disabled conditions and mutations when rendered through
+  the application-standard `MainButton`.
+- **Why it matters:** the shared action API must not weaken the Concept gate.
+- **Added:** 2026-07-30, during `feature/concept-guided-workflow`.
+
+### Readiness review routes
+- **Where:** `PlanReadinessEvaluator.understandingRoute` and the Concept
+  readiness checklist.
+- **Behavior to cover:** the Brief Understanding readiness review link returns
+  the canonical Brief anchor rather than the legacy Understanding route.
+- **Why it matters:** readiness guidance is a primary recovery path when a
+  Concept gate blocks the planner.
+- **Added:** 2026-07-30, during `feature/concept-guided-workflow`.
+
+### In-context client contact creation
+- **Where:** `client-contact-quick-add.tsx`, `client-contact-dialog.tsx`,
+  Brief Understanding, and ClientApprovalGate.
+- **Behavior to cover:** adding a valid contact from a blocked Concept action
+  refreshes recipients, closes the modal, and selects the new contact for the
+  client-approval request; invalid or failed saves remain in the modal with a
+  semantic error.
+- **Why it matters:** a missing recipient must not force the planner out of
+  the active approval workflow or leave them unsure whether the save worked.
+- **Added:** 2026-07-30, during `feature/concept-guided-workflow`.
+
+### Concept commercial navigation and approval ownership
+- **Where:** Concept navigation, `ConceptCommercialView`, and
+  `ConceptApprovalPipeline`.
+- **Behavior to cover:** Commercial is a distinct Concept destination;
+  approval renders only internal review and client approval; a missing
+  guardrail offers a direct route to Commercial.
+- **Why it matters:** commercial authority must be set before the approval
+  gate, not mixed into the review decision.
+- **Added:** 2026-07-30, during `feature/concept-guided-workflow`.
+
 ### Scope coverage evaluation (ADR-019 slice 3)
 - **Where:** `ScopeCoverageEvaluator.evaluate`
 - **Behavior to cover:** a populated `accommodation` section (roomsRequired > 0)
@@ -951,3 +1007,91 @@ once the owner decides it's not worth covering.
     preserves their records/comments, and removes them from active My Work.
   - Verify unrelated legacy SERVICE_TASK work remains unaffected because it has
     no DeliveryPackage parent relationship.
+## Concept guided workflow
+
+- `concept-workflow-model.ts`: cover the ordered next-action resolver for
+  missing brief, unconfirmed Understanding, open questions, review waiting,
+  client approval waiting, and completed Concept handoff. This protects the
+  single workflow definition as more Concept pages are refactored.
+- `concept-workflow-view.tsx`: cover rendering the current action and
+  checkpoint statuses from the existing query data. This matters because the
+  Concept home is now the planner's primary orientation surface.
+- `concept-workflow-context.tsx`: cover preserving the current Concept step,
+  linking back to the workflow home, and routing the next action correctly
+  from each detail page. This matters because the context bar is the guard
+  against page jumps and lifecycle context loss.
+- `internal-review-step.tsx` and `client-approval-gate.tsx`: cover visible
+  success and semantic error feedback for review decisions and client approval
+  requests, including keeping the governance dialog open for retry. This
+  matters because approval is a high-consequence workflow boundary.
+- `concept-workflow-model.ts`: verify completed, current, waiting, and upcoming
+  statuses remain sequential when an early Concept checkpoint is incomplete.
+  This prevents the workflow rail from presenting several competing next
+  actions.
+- `event-navigation.ts`: verify lifecycle entry links open the Concept
+  workflow home while the Brief section remains available as a detail route.
+
+## Event Overview commercial workspace
+
+- `event-overview-page-body.tsx`: verify a blocking readiness check becomes the
+  single primary planning action and falls back to the current stage workspace
+  when the backend does not supply a route.
+- `event-overview-page-body.tsx`: verify event facts and accountable people
+  render as semantic definition lists, with missing values called out without
+  status pills, numbered dots, or generic card containers.
+- `event-overview-page-body.tsx`: verify Concept handover language reflects the
+  live outcome, blocker count, warning count, and coverage percentage.
+- These behaviors protect the Overview's new job as a concise orientation and
+  decision surface. Per repository policy, no new tests were authored before
+  owner review.
+
+## Brief and event sidebar commercial redesign
+
+- `event-sidebar.tsx`: verify Workspace, the viewed lifecycle stage, and Event
+  records render as the only navigation groups; the active destination uses
+  the rule-based state and the duplicate other-stage trail is absent.
+- `brief-view.tsx` and `brief-page-body.tsx`: verify the Brief exposes one
+  source-upload action, keeps the interpreted baseline primary, and renders
+  source versions as linked history rows when a document id is available.
+- `brief-understanding-document.tsx`: verify chapter expansion, confirmation,
+  source metadata, review state, and editable sections remain functional after
+  the card and badge containers were removed.
+- `brief-understanding-document.tsx`: verify an event with no saved client
+  contacts shows only the compact client-confirmation row and modal launcher;
+  recipient guidance and the submit action appear only after a contact exists.
+- `document-outline.tsx`: verify active and health state are conveyed through
+  outline rules without rendering decorative dot markers.
+- `understanding-action-card.tsx`: verify dismissing the review-complete notice
+  stores an event-scoped preference and keeps the notice hidden after remount or
+  page refresh without affecting another event.
+- Brief notice components: verify success, warning, pending-review, and
+  change-request states retain the same editorial structure while using their
+  semantic tone.
+- `editor-shell.tsx` and `brief-understanding-document.tsx`: verify edit,
+  save/cancel, and chapter-confirmation icon actions remain accessible and
+  operate from the section heading without restoring the old footer row.
+- `understanding-view.tsx`: verify the ellipsis menu exposes Share, Download as
+  PDF, and Download as DOCX; Share uses the native share sheet with a clipboard
+  fallback, while downloads call the existing export mutation.
+- `document-outline.tsx`: verify optional chapter icons render only on parent
+  titles and never appear on nested subsection links.
+- `brief-understanding-provenance.tsx`: verify source trails start collapsed and
+  toggle their metadata independently for each interpreted section.
+- `understanding-field-list.tsx`: verify the two-column mode preserves every
+  populated field and falls back responsively while stacked narrative sections
+  retain their separators.
+- `understanding-field-list.tsx`: verify nested object collections inherit the
+  responsive grid, short facts pair across columns, and arrays plus semantic
+  narrative fields span the full grid without adding card containers.
+- `brief-understanding-document.tsx`: verify every chapter accordion header uses
+  the `paper-2` surface in both expanded and collapsed states.
+- `brief-understanding-document.tsx` and `animations.css`: verify chapter
+  content uses the Collapsible height variable for open/close motion and
+  disables that motion when the user prefers reduced movement.
+- `brief-understanding-document.tsx`: verify opening a chapter directly or from
+  an outline subsection leaves exactly one chapter expanded.
+- `editor-shell.tsx` and `brief-understanding-document.tsx`: verify entering
+  section edit mode hides the chapter-confirm action until save or cancel and
+  applies `text-sm` editor typography to values and placeholders.
+- These are net-new presentation and hierarchy expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.

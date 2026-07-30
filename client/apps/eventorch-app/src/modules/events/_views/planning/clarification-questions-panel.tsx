@@ -58,7 +58,14 @@ function clarificationSeverity(severity: string): OpenItem["severity"] {
   return ISSUE_SEVERITIES.has(normalized) ? normalized : "MEDIUM";
 }
 
-function isClarificationQuestion(issue: {
+/**
+ * Identifies the planning issues that belong in the clarification workflow.
+ *
+ * System rules always need a planner response. AI-derived issues belong here
+ * only when they represent conflicting information rather than another kind
+ * of planning follow-up.
+ */
+export function isClarificationQuestion(issue: {
   readonly source: string;
   readonly resolutionItemType: string | null;
 }) {
