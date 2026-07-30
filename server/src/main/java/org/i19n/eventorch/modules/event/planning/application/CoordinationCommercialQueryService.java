@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssi
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
@@ -89,15 +90,19 @@ public class CoordinationCommercialQueryService {
         DeliveryPackage deliveryPackage,
         List<WorkItem> packageTasks
     ) {
+        List<WorkItem> tasks = packageTasks.stream()
+            .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
+            .toList();
         return new PackageView(
             deliveryPackage,
             commercialPort.findActiveAssignments(deliveryPackage.getId()),
             commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
             commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()),
             commercialPort.findDeliverablesByPackageId(deliveryPackage.getId()),
-            packageTasks.stream()
-                .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
-                .toList()
+            tasks,
+            deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DRAFT
+                && tasks.isEmpty()
+                && !commercialPort.hasPackageHistory(deliveryPackage.getId())
         );
     }
 
@@ -115,7 +120,8 @@ public class CoordinationCommercialQueryService {
         List<PackageAllocation> allocations,
         List<ServiceEngagement> serviceEngagements,
         List<PackageDeliverable> deliverables,
-        List<WorkItem> tasks
+        List<WorkItem> tasks,
+        boolean deletable
     ) {}
 
     /** Read model for the complete event-level Coordination commercial workspace. */

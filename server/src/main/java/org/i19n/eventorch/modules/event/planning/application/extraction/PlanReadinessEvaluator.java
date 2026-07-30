@@ -65,6 +65,7 @@ public class PlanReadinessEvaluator {
 
     private static final List<PlanningIssue.PlanningIssueStatus> OPEN_ISSUE_STATUSES = List.of(
         PlanningIssue.PlanningIssueStatus.OPEN,
+        PlanningIssue.PlanningIssueStatus.ANSWERED,
         PlanningIssue.PlanningIssueStatus.REOPENED,
         PlanningIssue.PlanningIssueStatus.ESCALATED
     );

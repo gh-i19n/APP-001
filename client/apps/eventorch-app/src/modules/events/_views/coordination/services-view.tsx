@@ -53,7 +53,7 @@ export function ServicesView() {
           </p>
 
           {!workspace.isLoading && engagements.length === 0 ? (
-            <Empty className="mt-6 border border-rule bg-eo-card">
+            <Empty className="mt-6 border border-rule-2 bg-eo-card">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <Icon name="Briefcase" size={20} />
@@ -69,7 +69,7 @@ export function ServicesView() {
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
               {engagements.map(({ engagement, deliveryPackage }) => (
                 <Card
-                  className="border border-rule bg-eo-card"
+                  className="border border-rule-2 bg-eo-card"
                   key={engagement.id}
                 >
                   <CardHeader>

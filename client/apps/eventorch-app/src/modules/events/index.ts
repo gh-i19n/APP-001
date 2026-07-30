@@ -13,6 +13,7 @@ export { ConceptApprovalView } from "./_views/concept/concept-approval-view";
 /* Coordination stage views */
 export { MasterPlanView } from "./_views/coordination/master-plan-view";
 export { PackagePlanningWorkspace } from "./_views/coordination/package-planning-workspace";
+export { PackageWorkspacePage } from "./_views/coordination/package-workspace-page";
 export { ServicesView } from "./_views/coordination/services-view";
 export { VendorsView } from "./_views/coordination/rfp-builder/vendors-view";
 export { BudgetView } from "./_views/coordination/budget-builder/budget-view";

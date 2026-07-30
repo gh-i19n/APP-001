@@ -43,6 +43,7 @@ function toDateRange(value: { from: string; to: string } | undefined): DateRange
   return { from, to };
 }
 
+/** Renders a shared two-date field without falling back to browser primitives. */
 export function DateRangePicker({
   value,
   onChange,
@@ -66,7 +67,8 @@ export function DateRangePicker({
           disabled={disabled}
           type="button"
           className={cn(
-            'flex h-12 w-full items-center gap-2 rounded-md border border-input bg-background',
+            'flex h-12 w-full items-center gap-2 rounded-lg border border-rule-2 bg-paper-2/40',
+            'hover:border-accent/50 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15',
             'px-3 py-2 text-sm transition-colors',
             'hover:bg-accent/50',
             'disabled:cursor-not-allowed disabled:opacity-50',

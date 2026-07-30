@@ -32,6 +32,7 @@ import {
 import type { EventStageStates } from '../../../types/orchestration'
 import type { EventorchData, EventorchSectionId } from './design-types'
 import { EventSidebar } from './event-sidebar'
+import { EventAuthorizationStatus } from './event-authorization-status'
 import { useEventorchDesignData } from './use-design-dashboard-data'
 
 interface DesignShellProperties {
@@ -172,6 +173,8 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             items={buildEventBreadcrumbTrail(active, eventId, eventName, pathname)}
           />
         </div>
+
+        <EventAuthorizationStatus eventId={eventId} />
 
         <main className='flex min-w-0 flex-1'>
           {typeof children !== 'function' ? (

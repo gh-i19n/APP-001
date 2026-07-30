@@ -139,7 +139,8 @@ public record CoordinationCommercialWorkspaceResponse(
         List<PackageAllocationDto> allocations,
         List<ServiceEngagementDto> serviceEngagements,
         List<PackageDeliverableDto> deliverables,
-        List<PackageTaskDto> tasks
+        List<PackageTaskDto> tasks,
+        boolean deletable
     ) {
         /** Maps one package and all of its operational children. */
         static DeliveryPackageDto from(CoordinationCommercialQueryService.PackageView view) {
@@ -165,7 +166,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 view.allocations().stream().map(PackageAllocationDto::from).toList(),
                 view.serviceEngagements().stream().map(ServiceEngagementDto::from).toList(),
                 view.deliverables().stream().map(PackageDeliverableDto::from).toList(),
-                view.tasks().stream().map(PackageTaskDto::from).toList()
+                view.tasks().stream().map(PackageTaskDto::from).toList(),
+                view.deletable()
             );
         }
     }

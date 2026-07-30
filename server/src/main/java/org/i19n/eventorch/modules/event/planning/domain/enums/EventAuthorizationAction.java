@@ -1,0 +1,25 @@
+package org.i19n.eventorch.modules.event.planning.domain.enums;
+
+/**
+ * Names the business actions protected by event authorization.
+ *
+ * <p>These actions are deliberately more specific than a generic EDIT_PLAN
+ * flag. A professional event team needs to distinguish portfolio governance,
+ * package ownership, delivery work, commercial control, and acceptance.</p>
+ */
+public enum EventAuthorizationAction {
+    VIEW_EVENT,
+    EDIT_CONCEPT,
+    MANAGE_TEAM,
+    GOVERN_COORDINATION,
+    MANAGE_DEPENDENCIES,
+    MANAGE_ASSIGNED_PACKAGE,
+    MANAGE_ASSIGNED_DELIVERY,
+    ACCEPT_PACKAGE_OUTPUT,
+    MANAGE_COMMERCIALS,
+    MANAGE_RISKS,
+    MANAGE_LIFECYCLE,
+    APPROVE_PLAN,
+    COMMENT,
+    POST_TO_FEED
+}

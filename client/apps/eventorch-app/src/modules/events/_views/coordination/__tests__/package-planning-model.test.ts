@@ -34,6 +34,7 @@ function packageFixture(
     serviceEngagements: [],
     deliverables: [],
     tasks: [],
+    deletable: false,
     ...overrides,
   };
 }

@@ -85,7 +85,7 @@ export function EventEmailEntry() {
 
   return (
     <AuthShell>
-      <Card className="border border-rule bg-eo-card">
+      <Card className="border border-rule-2 bg-eo-card">
         <CardContent className="space-y-4 p-6">
           {error ? (
             <>

@@ -2,10 +2,14 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventAuthorizationAction;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -15,6 +19,8 @@ import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.modules.identity.domain.OrgClaims;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -23,6 +29,9 @@ import java.util.UUID;
 @Component("eventPerms")
 @RequiredArgsConstructor
 public class EventPermissions {
+
+    private static final Logger authorizationAudit =
+        LoggerFactory.getLogger("eventorch.authorization.audit");
 
     private final TenantContext tenantContext;
     private final MembershipService membershipService;
@@ -33,6 +42,9 @@ public class EventPermissions {
     private final ServiceRequirementPort serviceRequirementPort;
     private final WorkItemPort workItemPort;
     private final ConceptInternalReviewRepository conceptInternalReviewRepository;
+    private final CoordinationCommercialPort coordinationCommercialPort;
+    private final ProcurementPort procurementPort;
+    private final AuthorizationAuditService authorizationAuditService;
 
     /** Checks permission against a direct event ID. */
     public boolean can(UUID eventId, String permission) {
@@ -56,20 +68,196 @@ public class EventPermissions {
 
     /** Checks permission when the caller has a slug or UUID string. */
     public boolean canByEventIdOrSlug(String idOrSlug, String permission) {
+        return canEventAction(idOrSlug, legacyAction(permission));
+    }
+
+    /**
+     * Evaluates a lifecycle capability against the caller's event role.
+     *
+     * <p>This is the shared policy entry point for stage-level actions. Resource
+     * scoped actions, such as package delivery, use a more specific method
+     * below so a role never grants access outside its assigned work.</p>
+     */
+    public boolean canEventAction(String idOrSlug, String action) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null) return false;
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        if (membershipService.hasClaim(
+            userId,
+            tenantContext.getOrganizationId(),
+            OrgClaims.OrgClaim.EVENTS_MANAGE_ALL
+        )) {
+            return true;
+        }
+        EventRole role = roleOf(eventId, userId);
+        if (role == null) {
+            audit(eventId, userId, action, "DENY", null, "no_event_membership");
+            return false;
+        }
         try {
-            return can(UUID.fromString(idOrSlug), permission);
-        } catch (IllegalArgumentException e) {
+            boolean granted = grantsEventAction(
+                role,
+                EventAuthorizationAction.valueOf(action)
+            );
+            authorizationAudit.info(
+                "event_authorization decision={} userId={} eventId={} action={} role={}",
+                granted ? "ALLOW" : "DENY", userId, eventId, action, role);
+            audit(eventId, userId, action, granted ? "ALLOW" : "DENY", role.name(),
+                granted ? null : "role_not_permitted");
+            return granted;
+        } catch (IllegalArgumentException exception) {
+            authorizationAudit.warn(
+                "event_authorization decision=DENY userId={} eventId={} action={} reason=unknown_action",
+                userId, eventId, action);
+            audit(eventId, userId, action, "DENY", role.name(), "unknown_action");
+            return false;
+        }
+    }
+
+    /**
+     * Encodes the canonical event-role matrix in one backend decision table.
+     *
+     * <p>Delivery Leads govern delivery and operational risk, but Concept,
+     * commercial authority, team administration, lifecycle transitions, and
+     * final acceptance remain with the accountable Lead Planner.</p>
+     */
+    private boolean grantsEventAction(
+        EventRole role,
+        EventAuthorizationAction action
+    ) {
+        return switch (role) {
+            case LEAD_PLANNER -> true;
+            case DELIVERY_LEAD -> switch (action) {
+                case VIEW_EVENT, COMMENT, POST_TO_FEED,
+                     MANAGE_DEPENDENCIES, MANAGE_RISKS,
+                     MANAGE_ASSIGNED_DELIVERY -> true;
+                case EDIT_CONCEPT, MANAGE_TEAM, GOVERN_COORDINATION,
+                     MANAGE_ASSIGNED_PACKAGE,
+                     ACCEPT_PACKAGE_OUTPUT, MANAGE_COMMERCIALS,
+                     MANAGE_LIFECYCLE, APPROVE_PLAN -> false;
+            };
+            case COLLABORATOR, REVIEWER ->
+                action == EventAuthorizationAction.VIEW_EVENT
+                    || action == EventAuthorizationAction.COMMENT;
+            case OBSERVER -> action == EventAuthorizationAction.VIEW_EVENT;
+        };
+    }
+
+    /** Persists the policy decision while keeping audit failure non-blocking. */
+    private void audit(UUID eventId, UUID userId, String action, String decision,
+                       String role, String reason) {
+        try {
+            authorizationAuditService.record(
+                tenantContext.getOrganizationId(), eventId, userId, action,
+                decision, role, reason);
+        } catch (RuntimeException exception) {
+            authorizationAudit.warn(
+                "event_authorization_audit_persist_failed eventId={} action={}",
+                eventId, action, exception);
+        }
+    }
+
+    /**
+     * Applies the scoped event policy to a package action.
+     *
+     * <p>Lead and delivery planners govern the portfolio. Collaborators
+     * receive authority from the package assignment they hold,
+     * so an invitation does not accidentally grant access to every package in
+     * the event.</p>
+     */
+    public boolean canPackageAction(
+        String idOrSlug,
+        UUID packageId,
+        String action
+    ) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || packageId == null) return false;
+        UUID userId = tenantContext.getUserId();
+        if (userId == null || !can(eventId, EventPermission.READ.name())) return false;
+
+        EventAuthorizationAction requested;
+        try {
+            requested = EventAuthorizationAction.valueOf(action);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        if (requested == EventAuthorizationAction.VIEW_EVENT
+            || requested == EventAuthorizationAction.COMMENT) {
+            return true;
+        }
+        if (hasPortfolioAuthority(eventId, requested)) return true;
+
+        var deliveryPackage = coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .orElse(null);
+        if (deliveryPackage == null) return false;
+
+        var assignment = coordinationCommercialPort.findActiveAssignments(packageId).stream()
+            .filter(item -> item.getTeamMemberId() != null)
+            .filter(item -> teamMemberRepository.findById(item.getTeamMemberId())
+                .map(member -> userId.equals(member.getUserId()))
+                .orElse(false))
+            .findFirst()
+            .orElse(null);
+        if (assignment == null) return false;
+
+        return switch (assignment.getAssignmentRole()) {
+            case ACCOUNTABLE, RESPONSIBLE ->
+                requested == EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE
+                    || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY;
+            case CONTRIBUTOR ->
+                requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY;
+            case REVIEWER, OBSERVER -> false;
+        };
+    }
+
+    /** Checks whether the caller governs the whole event-level capability. */
+    private boolean hasPortfolioAuthority(
+        UUID eventId,
+        EventAuthorizationAction action
+    ) {
+        EventRole role = roleOf(eventId, tenantContext.getUserId());
+        if (role == EventRole.LEAD_PLANNER) return true;
+        return role == EventRole.DELIVERY_LEAD
+            && action == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY;
+    }
+
+    /** Resolves either an event UUID or an organization-scoped event slug. */
+    private UUID resolveEventId(String idOrSlug) {
+        try {
+            return UUID.fromString(idOrSlug);
+        } catch (IllegalArgumentException exception) {
             return eventRepository
                 .findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
-                .map(event -> can(event.getId(), permission))
-                .orElse(false);
+                .map(event -> event.getId())
+                .orElse(null);
         }
     }
 
     /** Checks permission via a plan ID — resolves the event ID from the plan. */
     public boolean canByPlan(UUID planId, String permission) {
+        return canByPlanAction(planId, legacyAction(permission));
+    }
+
+    /** Translates pre-kernel permission names for controllers not yet renamed. */
+    private String legacyAction(String permission) {
+        return switch (permission) {
+            case "READ" -> EventAuthorizationAction.VIEW_EVENT.name();
+            case "EDIT_PLAN" -> EventAuthorizationAction.EDIT_CONCEPT.name();
+            case "APPROVE_PLAN" -> EventAuthorizationAction.APPROVE_PLAN.name();
+            case "COMMENT" -> EventAuthorizationAction.COMMENT.name();
+            case "MANAGE_TEAM" -> EventAuthorizationAction.MANAGE_TEAM.name();
+            default -> permission;
+        };
+    }
+
+    /** Applies the lifecycle policy when a controller is keyed by plan ID. */
+    public boolean canByPlanAction(UUID planId, String action) {
         return planRepository.findById(planId)
-            .map(plan -> plan.getEventId() != null && can(plan.getEventId(), permission))
+            .map(plan -> plan.getEventId() != null
+                && canEventAction(plan.getEventId().toString(), action))
             .orElse(false);
     }
 
@@ -77,6 +265,42 @@ public class EventPermissions {
     public boolean canByServiceRequirementId(UUID serviceId, String permission) {
         return serviceRequirementPort.findServiceRequirementById(serviceId)
             .map(sr -> sr.getPlanId() != null && canByPlan(sr.getPlanId(), permission))
+            .orElse(false);
+    }
+
+    /** Applies package-style ownership rules to a legacy service requirement. */
+    public boolean canServiceAction(UUID serviceId, String action) {
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        return serviceRequirementPort.findServiceRequirementById(serviceId)
+            .map(service -> {
+                UUID eventId = planRepository.findById(service.getPlanId())
+                    .map(plan -> plan.getEventId()).orElse(null);
+                if (eventId == null || !can(eventId, EventPermission.READ.name())) return false;
+                EventAuthorizationAction requested;
+                try {
+                    requested = EventAuthorizationAction.valueOf(action);
+                } catch (IllegalArgumentException exception) {
+                    return false;
+                }
+                if (hasPortfolioAuthority(eventId, requested)) return true;
+                if (requested != EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
+                    && requested != EventAuthorizationAction.ACCEPT_PACKAGE_OUTPUT) return false;
+                return service.getAssignedTeamMemberId() != null
+                    && teamMemberRepository.findById(service.getAssignedTeamMemberId())
+                        .map(member -> userId.equals(member.getUserId()))
+                        .orElse(false);
+            })
+            .orElse(false);
+    }
+
+    /** Applies package ownership rules to an RFP and all of its mutations. */
+    public boolean canRfpAction(String idOrSlug, UUID rfpId, String action) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || rfpId == null) return false;
+        return procurementPort.findRfpByIdAndEventId(rfpId, eventId)
+            .map(rfp -> canPackageAction(
+                eventId.toString(), rfp.getDeliveryPackageId(), action))
             .orElse(false);
     }
 
@@ -171,19 +395,19 @@ public class EventPermissions {
                 EventPermission.READ
             );
             case DELIVERY_LEAD -> EnumSet.of(
-                EventPermission.EDIT_PLAN,
-                EventPermission.POST_TO_FEED,
-                EventPermission.COMMENT,
-                EventPermission.READ
-            );
-            case SERVICE_OWNER -> EnumSet.of(
-                EventPermission.EDIT_PLAN,
                 EventPermission.POST_TO_FEED,
                 EventPermission.COMMENT,
                 EventPermission.READ
             );
             case COLLABORATOR -> EnumSet.of(
                 EventPermission.COMMENT,
+                EventPermission.READ
+            );
+            case REVIEWER -> EnumSet.of(
+                EventPermission.COMMENT,
+                EventPermission.READ
+            );
+            case OBSERVER -> EnumSet.of(
                 EventPermission.READ
             );
         };

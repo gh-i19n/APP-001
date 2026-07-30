@@ -14,6 +14,7 @@ import type {
   StageReadiness,
   StageTransitionPayload,
   UpdateEventPayload,
+  AuthorizationAuditDto,
 } from "../types/orchestration";
 import type {
   AddTeamMemberPayload,
@@ -80,6 +81,14 @@ export class EventsService {
       response?.data,
       "Unable to load the selected event.",
     );
+  }
+
+  /** Loads persisted authorization decisions for event governance users. */
+  async getAuthorizationAudit(eventId: string): Promise<AuthorizationAuditDto[]> {
+    const response = await this.http.get<
+      ApiResponse<AuthorizationAuditDto[]>
+    >(`/api/v1/events/${eventId}/authorization-audit`);
+    return unwrapApiResponse(response?.data, "Unable to load authorization audit.");
   }
 
   async createEvent(payload: CreateEventPayload): Promise<EventApiDetail> {

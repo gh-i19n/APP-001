@@ -9,14 +9,17 @@ import {
 } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   useBaselineCoordinationMutation,
   useApplyDeliveryPackageTemplateMutation,
   useCoordinationCommercialWorkspace,
 } from "../../hooks/use-corporate-plan";
+import { useEventActivity } from "../../hooks/use-collaboration";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
   CreateDeliveryPackageDialog,
@@ -43,18 +46,43 @@ function formatMoney(
  */
 export function MasterPlanView() {
   const params = useParams<{ readonly eventId?: string }>();
+  const searchParams = useSearchParams();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId);
+  const activityQuery = useEventActivity(eventId);
   const teamQuery = useEventTeamMembers(eventId ?? "");
+  const authorization = useEventAuthorization(eventId);
+  const canGovernCoordination = canEventAction(
+    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    "GOVERN_COORDINATION",
+  );
+  const canApprovePlan = canEventAction(
+    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    "APPROVE_PLAN",
+  );
   const baseline = useBaselineCoordinationMutation(eventId);
   const applyTemplate = useApplyDeliveryPackageTemplateMutation(eventId);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [removalNotice, setRemovalNotice] = useState<string | null>(null);
   const [packageDraft, setPackageDraft] = useState<DeliveryPackageDraft | null>(
     null,
   );
   const workspace = workspaceQuery.data;
+  const activePackages =
+    workspace?.packages.filter(
+      (deliveryPackage) => deliveryPackage.lifecycleStatus !== "CANCELLED",
+    ) ?? [];
+  const archivedPackages =
+    workspace?.packages.filter(
+      (deliveryPackage) => deliveryPackage.lifecycleStatus === "CANCELLED",
+    ) ?? [];
+  const packageActivity =
+    activityQuery.data
+      ?.filter((entry) => entry.entityType === "DELIVERY_PACKAGE")
+      .slice(0, 5) ?? [];
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? "GBP";
 
@@ -85,7 +113,7 @@ export function MasterPlanView() {
                 </Button>
               ) : null}
               <Button
-                disabled={!workspace?.guardrail?.confirmedAt}
+                disabled={!canGovernCoordination || !workspace?.guardrail?.confirmedAt}
                 onClick={() => setTemplatesOpen(true)}
               >
                 <Icon name="Plus" size={14} />
@@ -93,6 +121,19 @@ export function MasterPlanView() {
               </Button>
             </div>
           </div>
+
+          {removalNotice ? (
+            <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3">
+              <p className="text-sm font-medium text-ink">{removalNotice}</p>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setRemovalNotice(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          ) : null}
 
           {!workspace?.guardrail?.confirmedAt && !workspaceQuery.isLoading ? (
             <Card className="mt-6 border border-warning bg-warning-50">
@@ -124,7 +165,7 @@ export function MasterPlanView() {
               ["Forecast", workspace?.position?.forecast],
               ["Committed", workspace?.position?.committed],
             ].map(([label, value]) => (
-              <Card className="border border-rule bg-eo-card py-4" key={label}>
+              <Card className="border border-rule-2 bg-eo-card py-4" key={label}>
                 <CardHeader className="px-4">
                   <CardTitle className="text-xs font-medium text-ink-4">
                     {label}
@@ -141,7 +182,7 @@ export function MasterPlanView() {
 
           <DeliveryPackageBlueprintPanel
             open={templatesOpen}
-            packages={workspace?.packages ?? []}
+            packages={activePackages}
             onCreateCustom={() => {
               setTemplatesOpen(false);
               setPackageDraft(null);
@@ -169,17 +210,61 @@ export function MasterPlanView() {
 
           <DeliveryPackageBoard
             eventId={eventId}
+            initialPackageId={searchParams.get("packageId")}
             isLoading={workspaceQuery.isLoading}
-            packages={workspace?.packages ?? []}
+            packages={activePackages}
             teamMembers={teamQuery.data ?? []}
+            canCreate={canGovernCoordination}
             onCreate={() => setTemplatesOpen(true)}
+            onPackageRemoved={(action, packageName) => {
+              setRemovalNotice(
+                action === "deleted"
+                  ? `${packageName} was permanently deleted.`
+                  : `${packageName} was cancelled and moved to Archived packages.`,
+              );
+            }}
           />
 
-          {workspace?.packages.length ? (
+          {archivedPackages.length ? (
+            <section className="mt-8 border-t border-rule pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">
+                    Archived packages
+                  </h2>
+                  <p className="mt-1 text-xs text-ink-4">
+                    Cancelled packages remain recoverable with their complete
+                    planning and commercial history.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowArchived((current) => !current)}
+                >
+                  {showArchived ? "Hide" : "Show"} archived (
+                  {archivedPackages.length})
+                </Button>
+              </div>
+              {showArchived ? (
+                <DeliveryPackageBoard
+                  archived
+                  canCreate={false}
+                  eventId={eventId}
+                  isLoading={workspaceQuery.isLoading}
+                  packages={archivedPackages}
+                  teamMembers={teamQuery.data ?? []}
+                  onCreate={() => undefined}
+                />
+              ) : null}
+            </section>
+          ) : null}
+
+          {activePackages.length ? (
             <section className="mt-8 flex flex-col gap-4 border-t border-rule pt-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-ink">
-                  {workspace.plan?.latestBaselineVersion
+                  {workspace?.plan?.latestBaselineVersion
                     ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
                     : "Ready to approve the delivery plan?"}
                 </h2>
@@ -190,19 +275,68 @@ export function MasterPlanView() {
                 </p>
               </div>
               <Button
-                disabled={!workspace.plan || baseline.isPending}
+                disabled={
+                  !canApprovePlan || !workspace?.plan || baseline.isPending
+                }
                 variant="outline"
                 onClick={() => baseline.mutate(undefined)}
               >
                 <Icon name="CheckCircle" size={14} />
                 {baseline.isPending
                   ? "Approving plan…"
-                  : workspace.plan?.latestBaselineVersion
+                  : workspace?.plan?.latestBaselineVersion
                     ? "Approve updated plan"
                     : "Approve plan for delivery"}
               </Button>
             </section>
           ) : null}
+
+          <section className="mt-8 border-t border-rule pt-5">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">
+                  Recent package history
+                </h2>
+                <p className="mt-1 text-xs text-ink-4">
+                  Lifecycle, cancellation, restoration, and deletion records
+                  saved to the event activity trail.
+                </p>
+              </div>
+              {eventId ? (
+                <Button asChild size="sm" variant="ghost">
+                  <Link href={`/events/${eventId}/activity`}>
+                    View all activity
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+            {packageActivity.length ? (
+              <ol className="mt-3 divide-y divide-rule rounded-lg border border-rule-2 bg-eo-card">
+                {packageActivity.map((entry) => (
+                  <li className="flex items-start gap-3 px-4 py-3" key={entry.id}>
+                    <Icon
+                      className="mt-0.5 shrink-0 text-accent"
+                      name="Clock"
+                      size={15}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm text-ink">{entry.summary}</p>
+                      <p className="mt-1 text-xs text-ink-5">
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }).format(new Date(entry.createdAt))}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-3 rounded-lg border border-rule-2 bg-eo-card px-4 py-3 text-sm text-ink-4">
+                No package changes have been recorded yet.
+              </p>
+            )}
+          </section>
 
           {eventId ? (
             <CreateDeliveryPackageDialog

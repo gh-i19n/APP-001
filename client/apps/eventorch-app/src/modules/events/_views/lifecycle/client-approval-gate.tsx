@@ -28,6 +28,8 @@ import {
 import { ConceptSummaryPreview } from "./concept-summary-preview";
 import { ContactMultiSelect } from "./contact-multi-select";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 
 interface ClientApprovalGateProperties {
   readonly eventId: string;
@@ -67,6 +69,11 @@ export function ClientApprovalGate({
   reviewApproved,
 }: ClientApprovalGateProperties) {
   const approvalsQuery = useApprovals(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const canManageApproval = canEventAction(
+    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    "EDIT_CONCEPT",
+  );
   const contactsQuery = useEventClientContacts(eventId);
   const createApproval = useCreateApprovalMutation(eventId);
   const addRecipient = useAddRecipientMutation(eventId);
@@ -142,11 +149,11 @@ export function ClientApprovalGate({
     conceptGate && latest?.status === "APPROVED" && !conceptLocked;
 
   const canRequest =
-    !latest ||
+    canManageApproval && (!latest ||
     latest.status === "WITHDRAWN" ||
     latest.status === "REJECTED" ||
     latest.status === "CHANGES_REQUESTED" ||
-    reopenedAfterApproval;
+    reopenedAfterApproval);
 
   const stepStatusLabel = reopenedAfterApproval
     ? "Reopened for amendment"
@@ -303,7 +310,7 @@ export function ClientApprovalGate({
             )
           ) : null}
 
-          {latest?.status === "SENT" ? (
+          {canManageApproval && latest?.status === "SENT" ? (
             <Button
               disabled={withdrawApproval.isPending}
               onClick={() => withdrawApproval.mutate(latest.id)}
@@ -312,6 +319,10 @@ export function ClientApprovalGate({
             >
               {withdrawApproval.isPending ? "Withdrawing…" : "Withdraw"}
             </Button>
+          ) : null}
+
+          {!canManageApproval ? (
+            <p className="m-0 text-xs text-ink-4">Client approval requests are managed by Concept governance.</p>
           ) : null}
 
           <Link

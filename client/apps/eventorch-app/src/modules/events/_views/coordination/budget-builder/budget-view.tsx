@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@eventorch/ui/components/card";
+import { Badge } from "@eventorch/ui/components/badge";
 import {
   Table,
   TableBody,
@@ -19,11 +20,11 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useCoordinationCommercialWorkspace } from "../../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../../hooks/use-planner-event";
+import { ReadOnlyNotice } from "../../../components/event-permission-guard";
+import { canEventAction } from "../../../lib/event-authorization";
 import { DesignShell } from "../../dashboards/shared/design-shell";
-import {
-  BUDGET_TREATMENT_LABELS,
-  plannerLabel,
-} from "../planner-language";
+import { BUDGET_TREATMENT_LABELS, plannerLabel } from "../planner-language";
 import {
   AddFinancialRecordDialog,
   type FinancialRecordKind,
@@ -42,9 +43,10 @@ const COST_RECORD_LABELS: Readonly<Record<string, string>> = {
 
 const COST_STATUS_LABELS: Readonly<Record<string, string>> = {
   DRAFT: "Still being prepared",
+  PENDING_APPROVAL: "Awaiting approval",
   APPROVED: "Approved",
-  SUPERSEDED: "Replaced by a newer record",
-  VOIDED: "Cancelled",
+  POSTED: "Posted",
+  REVERSED: "Closed on cancellation",
 };
 
 /** Formats every projection in the commercial budget's event currency. */
@@ -65,11 +67,45 @@ export function BudgetView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const workspace = useCoordinationCommercialWorkspace(eventId);
-  const [recordKind, setRecordKind] = useState<FinancialRecordKind | null>(null);
+  const authorization = useEventAuthorization(eventId);
+  const [recordKind, setRecordKind] = useState<FinancialRecordKind | null>(
+    null,
+  );
   const data = workspace.data;
+  const canManageCommercials = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    "MANAGE_COMMERCIALS",
+  );
   const currency = data?.budget?.currency ?? data?.guardrail?.currency ?? "GBP";
   const packageNames = new Map(
     (data?.packages ?? []).map((item) => [item.id, item.name] as const),
+  );
+  const activePackages =
+    data?.packages.filter(
+      (deliveryPackage) => deliveryPackage.lifecycleStatus !== "CANCELLED",
+    ) ?? [];
+  const cancelledPackages =
+    data?.packages.filter(
+      (deliveryPackage) => deliveryPackage.lifecycleStatus === "CANCELLED",
+    ) ?? [];
+  const cancelledPackageIds = new Set(
+    cancelledPackages.map((deliveryPackage) => deliveryPackage.id),
+  );
+  const supersededEntryIds = new Set(
+    (data?.ledgerEntries ?? [])
+      .filter(
+        (entry) =>
+          entry.status === "APPROVED" ||
+          entry.status === "POSTED" ||
+          entry.status === "REVERSED",
+      )
+      .map((entry) => entry.supersedesEntryId)
+      .filter((entryId): entryId is string => Boolean(entryId)),
   );
 
   return (
@@ -88,17 +124,32 @@ export function BudgetView() {
               the estimates, quotes, invoices, and payments recorded so far.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setRecordKind("invoice")}>
-              <Icon name="FileText" size={14} />
-              Add invoice
-            </Button>
-            <Button onClick={() => setRecordKind("payment")}>
-              <Icon name="CheckCircle" size={14} />
-              Record payment
-            </Button>
-          </div>
+          {canManageCommercials ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setRecordKind("invoice")}
+              >
+                <Icon name="FileText" size={14} />
+                Add invoice
+              </Button>
+              <Button onClick={() => setRecordKind("payment")}>
+                <Icon name="CheckCircle" size={14} />
+                Record payment
+              </Button>
+            </div>
+          ) : null}
         </div>
+
+        {!authorization.isLoading && !canManageCommercials ? (
+          <div className="mt-5">
+            <ReadOnlyNotice>
+              You can review the event budget, but only the Lead Planner or
+              organization commercial authority can change allocations or record
+              financial transactions.
+            </ReadOnlyNotice>
+          </div>
+        ) : null}
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
@@ -111,7 +162,7 @@ export function BudgetView() {
             ["Paid", data?.position?.paid],
             ["Outstanding", data?.position?.outstanding],
           ].map(([label, amount]) => (
-            <Card className="border border-rule bg-eo-card py-4" key={label}>
+            <Card className="border border-rule-2 bg-eo-card py-4" key={label}>
               <CardHeader className="px-4">
                 <CardTitle className="text-xs font-medium text-ink-4">
                   {label}
@@ -126,7 +177,7 @@ export function BudgetView() {
           ))}
         </div>
 
-        <Card className="mt-6 border border-rule bg-eo-card">
+        <Card className="mt-6 border border-rule-2 bg-eo-card">
           <CardHeader>
             <CardTitle className="text-base text-ink">
               Planned budget by package
@@ -142,7 +193,7 @@ export function BudgetView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(data?.packages ?? []).map((deliveryPackage) => (
+                {activePackages.map((deliveryPackage) => (
                   <TableRow key={deliveryPackage.id}>
                     <TableCell>
                       <p className="font-medium text-ink">
@@ -153,9 +204,7 @@ export function BudgetView() {
                       </p>
                     </TableCell>
                     <TableCell>
-                      {BUDGET_TREATMENT_LABELS[
-                        deliveryPackage.budgetTreatment
-                      ]}
+                      {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
                     </TableCell>
                     <TableCell className="text-right font-medium">
                       {formatMoney(
@@ -173,7 +222,59 @@ export function BudgetView() {
           </CardContent>
         </Card>
 
-        <Card className="mt-6 border border-rule bg-eo-card">
+        {cancelledPackages.length ? (
+          <Card className="mt-6 border border-rule-2 bg-eo-card">
+            <CardHeader>
+              <CardTitle className="text-base text-ink">
+                Cancelled package records
+              </CardTitle>
+              <p className="text-sm text-ink-4">
+                Planned allocations have been released. Commitments, invoices,
+                payments, and credits remain available for settlement and audit.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Budget status</TableHead>
+                    <TableHead className="text-right">
+                      Records retained
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {cancelledPackages.map((deliveryPackage) => (
+                    <TableRow key={deliveryPackage.id}>
+                      <TableCell>
+                        <p className="font-medium text-ink">
+                          {deliveryPackage.name}
+                        </p>
+                        <p className="text-xs text-ink-4">
+                          {deliveryPackage.packageCode}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">Allocation released</Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {
+                          (data?.ledgerEntries ?? []).filter(
+                            (entry) =>
+                              entry.deliveryPackageId === deliveryPackage.id,
+                          ).length
+                        }
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        <Card className="mt-6 border border-rule-2 bg-eo-card">
           <CardHeader>
             <CardTitle className="text-base text-ink">
               Estimates and payments
@@ -194,13 +295,23 @@ export function BudgetView() {
                 {(data?.ledgerEntries ?? []).map((entry) => (
                   <TableRow key={entry.id}>
                     <TableCell>
-                      {packageNames.get(entry.deliveryPackageId) ?? "Package"}
+                      <div className="flex items-center gap-2">
+                        <span>
+                          {packageNames.get(entry.deliveryPackageId) ??
+                            "Package"}
+                        </span>
+                        {cancelledPackageIds.has(entry.deliveryPackageId) ? (
+                          <Badge variant="outline">Cancelled package</Badge>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {plannerLabel(COST_RECORD_LABELS, entry.entryType)}
                     </TableCell>
                     <TableCell>
-                      {plannerLabel(COST_STATUS_LABELS, entry.status)}
+                      {supersededEntryIds.has(entry.id)
+                        ? "Replaced by a newer record"
+                        : plannerLabel(COST_STATUS_LABELS, entry.status)}
                     </TableCell>
                     <TableCell>{entry.reference ?? "—"}</TableCell>
                     <TableCell className="text-right font-medium">
@@ -212,7 +323,7 @@ export function BudgetView() {
             </Table>
           </CardContent>
         </Card>
-        {eventId ? (
+        {eventId && canManageCommercials ? (
           <AddFinancialRecordDialog
             eventId={eventId}
             kind={recordKind}

@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,7 +39,7 @@ public class DeliveryPackageController {
 
     /** Returns the complete package-centred Coordination workspace. */
     @GetMapping("/workspace")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<CoordinationCommercialWorkspaceResponse>> getWorkspace(
         @PathVariable String eventId
     ) {
@@ -49,7 +50,7 @@ public class DeliveryPackageController {
 
     /** Creates one accountable delivery outcome. */
     @PostMapping("/packages")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> create(
         @PathVariable String eventId,
         @Valid @RequestBody CoordinationCommercialRequests.CreatePackage request
@@ -61,7 +62,7 @@ public class DeliveryPackageController {
 
     /** Adds missing practical records to a package created by an older template. */
     @PostMapping("/packages/{packageId}/template-contents")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>>
     applyTemplateContents(
         @PathVariable String eventId,
@@ -76,7 +77,7 @@ public class DeliveryPackageController {
 
     /** Adds or replaces a package accountability relationship. */
     @PostMapping("/packages/{packageId}/assignments")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> assign(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -91,7 +92,7 @@ public class DeliveryPackageController {
 
     /** Advances package business lifecycle after its invariants pass. */
     @PatchMapping("/packages/{packageId}/status")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> transition(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -104,9 +105,33 @@ public class DeliveryPackageController {
                 commandService.transition(eventId, packageId, command))));
     }
 
+    /** Cancels package work while preserving its audit and commercial history. */
+    @PostMapping("/packages/{packageId}/cancel")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> cancel(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.CancelPackage request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Package.from(
+                commandService.cancel(eventId, packageId, request.reason()))));
+    }
+
+    /** Permanently deletes only a draft with no substantive planning history. */
+    @DeleteMapping("/packages/{packageId}")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
+    public ResponseEntity<ApiResponse<Void>> deleteDraft(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId
+    ) {
+        commandService.deleteDraft(eventId, packageId);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Changes package health without moving lifecycle state. */
     @PatchMapping("/packages/{packageId}/health")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> setHealth(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -119,7 +144,7 @@ public class DeliveryPackageController {
 
     /** Places one package on the pre-event/event-day/post-event timeline. */
     @PatchMapping("/packages/{packageId}/schedule")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> schedule(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -134,7 +159,7 @@ public class DeliveryPackageController {
 
     /** Creates one graph edge showing that a package blocks another package. */
     @PostMapping("/package-dependencies")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
     createDependency(
         @PathVariable String eventId,
@@ -151,7 +176,7 @@ public class DeliveryPackageController {
 
     /** Marks a package graph edge active, satisfied, or waived without deleting history. */
     @PatchMapping("/package-dependencies/{dependencyId}/status")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
     setDependencyStatus(
         @PathVariable String eventId,
@@ -165,7 +190,7 @@ public class DeliveryPackageController {
 
     /** Freezes the ready package portfolio as the next Coordination baseline. */
     @PostMapping("/baseline")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<CoordinationBaselineResponse>> baseline(
         @PathVariable String eventId
     ) {

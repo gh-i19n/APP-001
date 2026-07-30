@@ -53,10 +53,13 @@ const ORG_CAPABILITIES: readonly Capability[] = [
 ];
 
 const EVENT_ROLES = [
+  "Organization Admin",
   "Lead Planner",
-  "Workstream Lead",
+  "Delivery Lead",
   "Service Owner",
   "Collaborator",
+  "Reviewer",
+  "Observer",
 ] as const;
 
 interface EventCapability {
@@ -69,45 +72,60 @@ const EVENT_CAPABILITIES: readonly EventCapability[] = [
     label: "Approve the plan (concept gate)",
     grants: {
       "Lead Planner": true,
-      "Workstream Lead": false,
+      "Delivery Lead": false,
       "Service Owner": false,
       Collaborator: false,
+      Reviewer: false,
+      Observer: false,
+      "Organization Admin": true,
     },
   },
   {
     label: "Manage the event team",
     grants: {
       "Lead Planner": true,
-      "Workstream Lead": false,
+      "Delivery Lead": false,
       "Service Owner": false,
       Collaborator: false,
+      Reviewer: false,
+      Observer: false,
+      "Organization Admin": true,
     },
   },
   {
     label: "Edit the plan",
     grants: {
       "Lead Planner": true,
-      "Workstream Lead": true,
+      "Delivery Lead": true,
       "Service Owner": true,
       Collaborator: false,
+      Reviewer: false,
+      Observer: false,
+      "Organization Admin": true,
     },
   },
   {
     label: "Comment",
     grants: {
       "Lead Planner": true,
-      "Workstream Lead": true,
+      "Delivery Lead": true,
       "Service Owner": true,
       Collaborator: true,
+      Reviewer: true,
+      Observer: false,
+      "Organization Admin": true,
     },
   },
   {
     label: "View",
     grants: {
       "Lead Planner": true,
-      "Workstream Lead": true,
+      "Delivery Lead": true,
       "Service Owner": true,
       Collaborator: true,
+      Reviewer: true,
+      Observer: true,
+      "Organization Admin": true,
     },
   },
 ];
@@ -213,9 +231,9 @@ export function RolesPermissionsView() {
       <section>
         <h2 className="mb-1 text-sm font-semibold text-ink">Event roles</h2>
         <p className="mb-3 text-xs text-ink-4">
-          Set per person on each event&rsquo;s team. They only apply to events
-          you&rsquo;ve been added to. Org Admins have full access to every event
-          regardless.
+          Event roles are assigned on each event&rsquo;s People page. Organization
+          Admin is shown here for effective access but is managed only in
+          organization settings; it is not an event-team assignment.
         </p>
         <div className="overflow-x-auto rounded-lg border border-rule">
           <table className="w-full border-collapse text-sm">

@@ -75,14 +75,26 @@ public class CommercialPositionCalculator {
      */
     private List<CommercialLedgerEntry> effective(List<CommercialLedgerEntry> entries) {
         Set<UUID> superseded = entries.stream()
+            .filter(this::isAuthoritative)
             .map(CommercialLedgerEntry::getSupersedesEntryId)
             .filter(java.util.Objects::nonNull)
             .collect(Collectors.toCollection(HashSet::new));
         return entries.stream()
             .filter(entry -> !superseded.contains(entry.getId()))
-            .filter(entry -> entry.getStatus() == CommercialLedgerStatus.APPROVED
-                || entry.getStatus() == CommercialLedgerStatus.POSTED)
+            .filter(this::contributesToPosition)
             .toList();
+    }
+
+    /** Treats an approved reversal as authoritative without counting its amount. */
+    private boolean isAuthoritative(CommercialLedgerEntry entry) {
+        return contributesToPosition(entry)
+            || entry.getStatus() == CommercialLedgerStatus.REVERSED;
+    }
+
+    /** Identifies facts whose amounts contribute to the live commercial position. */
+    private boolean contributesToPosition(CommercialLedgerEntry entry) {
+        return entry.getStatus() == CommercialLedgerStatus.APPROVED
+            || entry.getStatus() == CommercialLedgerStatus.POSTED;
     }
 
     /** Sums one ledger fact type from the already-authoritative effective set. */

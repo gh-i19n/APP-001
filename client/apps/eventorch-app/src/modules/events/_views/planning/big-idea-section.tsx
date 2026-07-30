@@ -34,6 +34,8 @@ import {
   useObjectives,
 } from "../../hooks/use-corporate-plan";
 import type { ClientContact } from "../../types/corporate-planning";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 
 // ---- shared primitives ----
 
@@ -1058,6 +1060,14 @@ export function BigIdeaSection() {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const planId = snapshotQuery.data?.overview.planId;
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
+  const authorization = useEventAuthorization(eventId);
+  const canEditConcept = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "EDIT_CONCEPT",
+  );
+  const readOnly = conceptLocked || !canEditConcept;
 
   const bigIdeaQuery = useBigIdea(planId);
   const understandingQuery = useBriefUnderstanding(planId);
@@ -1133,7 +1143,7 @@ export function BigIdeaSection() {
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent;
 
   if (!bigIdea || !hasBlueprintContent) {
-    const blocked = conceptLocked || !understandingConfirmed || !hasObjectives;
+    const blocked = readOnly || !understandingConfirmed || !hasObjectives;
 
     return (
       <div className="mt-4 flex flex-col gap-3">
@@ -1186,6 +1196,10 @@ export function BigIdeaSection() {
               Concept is approved and locked. Reopen Concept Approval before
               changing the Big Idea.
             </p>
+          ) : !canEditConcept ? (
+            <p className="mt-3.5 text-xs text-warn">
+              You have read-only access to the Big Idea. Concept governance must make changes.
+            </p>
           ) : !understandingConfirmed ? (
             <p className="mt-3.5 text-xs text-warn">
               Needs the Brief Understanding confirmed first —{" "}
@@ -1222,7 +1236,7 @@ export function BigIdeaSection() {
       <BigIdeaBlueprintCard
         bigIdea={bigIdea}
         planId={planId}
-        readOnly={conceptLocked}
+        readOnly={readOnly}
         onRegenerate={handleGenerate}
         isRegenerating={isGenerating}
         onExport={handleExport}
@@ -1233,7 +1247,7 @@ export function BigIdeaSection() {
         bigIdeaStatus={bigIdea.status}
         clientContacts={snapshotQuery.data?.overview.clientContacts}
         eventId={eventId}
-        readOnly={conceptLocked}
+        readOnly={readOnly}
       />
       {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
     </div>

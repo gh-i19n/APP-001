@@ -73,11 +73,19 @@ export interface ResolutionEngineProps {
   readonly briefConfirmed?: boolean;
   /** Whether the confirmed Brief Understanding has been edited since confirmation. */
   readonly briefEdited?: boolean;
+  /** Current user id, used to show resolution controls only for assigned work. */
+  readonly currentUserId?: string | null;
+  /** Event governance may administer the entire clarification queue. */
+  readonly canManageQuestions?: boolean;
+  /** Assigned collaborators and reviewers may answer their own questions. */
+  readonly canResolveAssignedQuestions?: boolean;
   readonly internalAssignees?: readonly InternalAssignee[];
   readonly onResolveIssue: (input: {
     issueId: string;
     answer: Record<string, unknown>;
   }) => void | Promise<unknown>;
+  readonly onApproveAnswer?: (input: { issueId: string }) => void | Promise<unknown>;
+  readonly onRejectAnswer?: (input: { issueId: string }) => void | Promise<unknown>;
   readonly onAddService: (input: { workstreamId: string }) => void;
   readonly onEscalateIssue?: (input: {
     issueId: string;
@@ -102,5 +110,5 @@ export interface ResolutionEngineProps {
 }
 
 export function isResolvedItem(item: OpenItem): boolean {
-  return !["OPEN", "REOPENED", "ESCALATED"].includes(item.status ?? "OPEN");
+  return !["OPEN", "ANSWERED", "REOPENED", "ESCALATED"].includes(item.status ?? "OPEN");
 }

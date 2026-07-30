@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
 import { useAppendPackageLedgerEntryMutation } from "../../../hooks/use-corporate-plan";
 import type { DeliveryPackage } from "../../../types/coordination-commercial";
@@ -149,14 +150,17 @@ export function AddFinancialRecordDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="financial-record-date">
+            <Label>
               {kind === "invoice" ? "Invoice date" : "Payment date"}
             </Label>
-            <Input
-              id="financial-record-date"
-              type="date"
+            <DatePicker
+              placeholder={
+                kind === "invoice"
+                  ? "Select invoice date"
+                  : "Select payment date"
+              }
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={setDate}
             />
           </div>
         </div>

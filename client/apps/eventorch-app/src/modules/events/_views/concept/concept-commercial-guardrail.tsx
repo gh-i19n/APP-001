@@ -5,6 +5,8 @@ import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useEffect, useState } from "react";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useConfirmCommercialGuardrailMutation,
@@ -57,6 +59,11 @@ export function ConceptCommercialGuardrail({
   state,
 }: ConceptCommercialGuardrailProps) {
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const canEditConcept = canEventAction(
+    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    "EDIT_CONCEPT",
+  );
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const save = useSaveCommercialGuardrailMutation(eventId);
   const confirm = useConfirmCommercialGuardrailMutation(eventId);
@@ -171,6 +178,7 @@ export function ConceptCommercialGuardrail({
             <Label htmlFor="guardrail-ceiling">Approved maximum ceiling</Label>
             <Input
               id="guardrail-ceiling"
+              disabled={!canEditConcept}
               min="0"
               type="number"
               value={ceiling}
@@ -183,6 +191,7 @@ export function ConceptCommercialGuardrail({
             </Label>
             <Textarea
               id="guardrail-assumptions"
+              disabled={!canEditConcept}
               placeholder="State what the ceiling includes, excludes, and who controls taxes, client-direct purchases, or sponsored value."
               value={assumptions}
               onChange={(event) => setAssumptions(event.target.value)}
@@ -190,14 +199,14 @@ export function ConceptCommercialGuardrail({
           </div>
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
             <Button
-              disabled={save.isPending || !ceiling || Number(ceiling) <= 0}
+              disabled={!canEditConcept || save.isPending || !ceiling || Number(ceiling) <= 0}
               variant="outline"
               onClick={saveDraft}
             >
               {save.isPending ? "Saving…" : "Save draft"}
             </Button>
             <Button
-              disabled={!guardrail || confirm.isPending || save.isPending}
+              disabled={!canEditConcept || !guardrail || confirm.isPending || save.isPending}
               onClick={confirmBoundary}
             >
               {confirm.isPending ? "Confirming…" : "Confirm guardrail"}
@@ -206,6 +215,9 @@ export function ConceptCommercialGuardrail({
         </div>
       )}
       {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+      {!canEditConcept && !confirmed ? (
+        <p className="mt-3 text-xs text-ink-4">Only Concept governance can save or confirm the commercial guardrail.</p>
+      ) : null}
     </ApprovalPipelineStep>
   );
 }

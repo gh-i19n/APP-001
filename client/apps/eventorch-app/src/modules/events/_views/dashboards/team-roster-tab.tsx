@@ -30,7 +30,9 @@ import {
   useOrganizationMembers,
   useRemoveTeamMemberMutation,
   useUpdateTeamMemberMutation,
+  useEventAuthorization,
 } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 import { InviteTeamModal } from "@/modules/invitations/components/invite-team-modal";
 import {
   INVITE_ROLE_LABELS,
@@ -169,9 +171,11 @@ function MemberDialog({
 function MemberRow({
   member,
   eventId,
+  canManageTeam,
 }: {
   readonly member: EventTeamMemberResponse;
   readonly eventId: string;
+  readonly canManageTeam: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const update = useUpdateTeamMemberMutation(eventId);
@@ -196,7 +200,7 @@ function MemberRow({
         <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
           {INVITE_ROLE_LABELS[member.eventRole]}
         </span>
-        <DropdownMenu>
+        {canManageTeam ? <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -219,10 +223,10 @@ function MemberRow({
               {remove.isPending ? "Removing…" : "Remove"}
             </DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu> : null}
       </div>
 
-      <MemberDialog
+      {canManageTeam ? <MemberDialog
         open={editing}
         onOpenChange={(open) => {
           if (!open) setEditing(false);
@@ -246,7 +250,7 @@ function MemberRow({
             { onSuccess: () => setEditing(false) },
           );
         }}
-      />
+      /> : null}
     </>
   );
 }
@@ -258,9 +262,11 @@ function isPendingExpired(inv: WorkspaceInvitationDetails): boolean {
 function PendingInvitationRow({
   invitation,
   eventId,
+  canManageTeam,
 }: {
   readonly invitation: WorkspaceInvitationDetails;
   readonly eventId: string;
+  readonly canManageTeam: boolean;
 }) {
   const revoke = useRevokeWorkspaceInviteMutation(eventId);
   const expired = isPendingExpired(invitation);
@@ -293,7 +299,7 @@ function PendingInvitationRow({
           Pending
         </span>
       )}
-      <DropdownMenu>
+      {canManageTeam ? <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -312,7 +318,7 @@ function PendingInvitationRow({
             {revoke.isPending ? "Revoking…" : "Revoke invite"}
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu> : null}
     </div>
   );
 }
@@ -324,6 +330,13 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
     useEventWorkspaceInvitations(eventId);
   const { data: orgMembers = [] } = useOrganizationMembers();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const authorization = useEventAuthorization(eventId);
+  const canManageTeam = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "MANAGE_TEAM",
+  );
   const add = useAddTeamMemberMutation(eventId);
   const currentUserId = session?.user?.employee?.id as string | undefined;
   const orgMembersWithoutSelf = orgMembers.filter(
@@ -337,12 +350,12 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   );
 
   return (
-    <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+    <div className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
         <p className="flex-1 text-sm leading-relaxed text-ink-4">
           Team members assigned to this event.
         </p>
-        <div className="flex">
+        {canManageTeam ? <div className="flex">
           <Button
             type="button"
             variant="primaryOutline"
@@ -352,7 +365,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
             <Icon name="Send" size={14} className="mr-1.5" />
             Invite
           </Button>
-        </div>
+        </div> : null}
       </div>
 
       {isLoading ? (
@@ -382,7 +395,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                       </div>
                       <div className="text-xs text-ink-4">{org.email}</div>
                     </div>
-                    <Button
+                    {canManageTeam ? <Button
                       size="sm"
                       type="button"
                       variant="outline"
@@ -400,7 +413,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                       disabled={add.isPending}
                     >
                       Add to event
-                    </Button>
+                    </Button> : null}
                   </div>
                 ))}
               </div>
@@ -421,7 +434,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           {members.length > 0 ? (
             <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
               {members.map((m: EventTeamMemberResponse) => (
-                <MemberRow key={m.id} member={m} eventId={eventId} />
+                <MemberRow key={m.id} member={m} eventId={eventId} canManageTeam={canManageTeam} />
               ))}
             </div>
           ) : null}
@@ -449,17 +462,20 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                 key={inv.id}
                 invitation={inv}
                 eventId={eventId}
+                canManageTeam={canManageTeam}
               />
             ))}
           </div>
         </div>
       ) : null}
 
-      <InviteTeamModal
-        eventId={eventId}
-        open={inviteOpen}
-        onOpenChange={setInviteOpen}
-      />
+      {canManageTeam ? (
+        <InviteTeamModal
+          eventId={eventId}
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+        />
+      ) : null}
     </div>
   );
 }

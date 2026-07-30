@@ -224,6 +224,29 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to change the package status.");
   }
 
+  /** Cancels package work with an auditable reason while preserving its records. */
+  async cancelDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/cancel`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to cancel the delivery package.");
+  }
+
+  /** Permanently deletes an empty draft after backend history checks pass. */
+  async deleteDeliveryPackage(
+    eventId: string,
+    packageId: string,
+  ): Promise<void> {
+    await this.http.delete<void>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}`,
+    );
+  }
+
   /** Changes risk health without corrupting package lifecycle state. */
   async setDeliveryPackageHealth(
     eventId: string,
@@ -913,6 +936,22 @@ export class CorporateEventPlanService {
       { answer: input.answer },
     );
     return unwrap(response?.data, "Unable to resolve planning issue.");
+  }
+
+  /** Approves an answered clarification and applies its proposed plan changes. */
+  async approvePlanningIssueAnswer(input: { readonly eventId: string; readonly issueId: string }): Promise<ResolvePlanningIssueResult> {
+    const response = await this.http.post<ApiResponse<ResolvePlanningIssueResult>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/approve-answer`, {},
+    );
+    return unwrap(response?.data, "Unable to approve the planning issue answer.");
+  }
+
+  /** Rejects an answered clarification and reopens it without changing the plan. */
+  async rejectPlanningIssueAnswer(input: { readonly eventId: string; readonly issueId: string }): Promise<PlanningIssue> {
+    const response = await this.http.post<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/reject-answer`, {},
+    );
+    return unwrap(response?.data, "Unable to reject the planning issue answer.");
   }
 
   async dismissPlanningIssue(input: {

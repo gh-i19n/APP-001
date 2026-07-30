@@ -70,7 +70,7 @@ export function Register() {
           </p>
         </div>
 
-        <Card className='border border-rule rounded-lg bg-eo-card'>
+        <Card className='border border-rule-2 rounded-lg bg-eo-card'>
           <CardContent className='p-6'>
             <FormProvider {...form}>
               <form onSubmit={submitRegistration} className='space-y-5'>

@@ -2,6 +2,7 @@
 
 import { CommentThread } from "@eventorch/ui/lib/comment-thread";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "@/lib/session";
@@ -11,8 +12,16 @@ import {
   useUpdateServiceTask,
   useWorkComments,
 } from "../../hooks/use-collaboration";
-import { useOrganizationMembers } from "../../hooks/use-planner-event";
+import {
+  useCoordinationCommercialWorkspace,
+} from "../../hooks/use-corporate-plan";
+import {
+  useEventTeamMembers,
+  useOrganizationMembers,
+  useEventAuthorization,
+} from "../../hooks/use-planner-event";
 import type { WorkItemDto } from "../../types/collaboration";
+import type { DeliveryPackage } from "../../types/coordination-commercial";
 import { Button } from "@eventorch/ui/components/button";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
@@ -20,6 +29,27 @@ import { AddWorkItemDialog } from "./add-work-item-dialog";
 import { AdHocWorkItemDetail } from "./ad-hoc-work-item-detail";
 import { ServiceWorkItemDetail } from "./service-work-item-detail";
 import { WorkItemCard } from "./work-item-card";
+import { canEventAction } from "../../lib/event-authorization";
+
+/** Returns the package records assigned to the signed-in planner for this event. */
+function assignedPackages(
+  packages: readonly DeliveryPackage[],
+  teamMembers: readonly { id: string; userId: string | null }[],
+  userId: string | undefined,
+): readonly DeliveryPackage[] {
+  const memberIds = new Set(
+    teamMembers
+      .filter((member) => member.userId === userId)
+      .map((member) => member.id),
+  );
+  return packages.filter((deliveryPackage) =>
+    deliveryPackage.assignments.some(
+      (assignment) =>
+        memberIds.has(assignment.teamMemberId) &&
+        assignment.role === "ACCOUNTABLE",
+    ),
+  );
+}
 
 function initials(firstName?: string, lastName?: string): string {
   return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase() || "?";
@@ -30,7 +60,16 @@ export function MyWorkView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const { data: session } = useSession();
+  const authorization = useEventAuthorization(eventId);
+  const canCreateWorkItem = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "GOVERN_COORDINATION",
+  );
   const myWork = useMyWork(eventId);
+  const commercialWorkspace = useCoordinationCommercialWorkspace(eventId);
+  const eventTeam = useEventTeamMembers(eventId ?? "");
   const members = useOrganizationMembers();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedItem = useMemo(
@@ -52,6 +91,15 @@ export function MyWorkView() {
     selectedItem?.parentContextId ?? undefined,
   );
   const [addWorkItemOpen, setAddWorkItemOpen] = useState(false);
+  const packages = useMemo(
+    () =>
+      assignedPackages(
+        commercialWorkspace.data?.packages ?? [],
+        eventTeam.data ?? [],
+        session?.user.id,
+      ),
+    [commercialWorkspace.data?.packages, eventTeam.data, session?.user.id],
+  );
 
   useEffect(() => {
     if (!selectedId && myWork.data?.[0]) {
@@ -104,7 +152,7 @@ export function MyWorkView() {
               and resolution context kept together.
             </p>
           </div>
-          <Button
+          {canCreateWorkItem ? <Button
             onClick={() => setAddWorkItemOpen(true)}
             size="sm"
             type="button"
@@ -112,7 +160,7 @@ export function MyWorkView() {
           >
             <Icon className="mr-1.5" name="Plus" size={13} />
             Add work item
-          </Button>
+          </Button> : null}
         </div>
         <AddWorkItemDialog
           eventId={eventId}
@@ -120,6 +168,58 @@ export function MyWorkView() {
           onOpenChange={setAddWorkItemOpen}
           open={addWorkItemOpen}
         />
+
+        {packages.length ? (
+          <section className="mb-6 rounded-xl border border-accent/25 bg-accent/5 p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+                  Coordination ownership
+                </p>
+                <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+                  Packages assigned to you
+                </h2>
+              </div>
+              <span className="text-xs text-ink-5">
+                {packages.length} package{packages.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="mt-3 grid gap-2 lg:grid-cols-2">
+              {packages.map((deliveryPackage) => (
+                <div
+                  className="flex items-center justify-between gap-3 rounded-lg border border-rule bg-eo-card px-3 py-3"
+                  key={deliveryPackage.id}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">
+                      {deliveryPackage.name}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-4">
+                      {deliveryPackage.lifecycleStatus
+                        .replaceAll("_", " ")
+                        .toLowerCase()}{" "}·{" "}
+                      {deliveryPackage.deliverables.length} output
+                      {deliveryPackage.deliverables.length === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link
+                      href={
+                        "/events/" +
+                        eventId +
+                        "/coordination/packages/" +
+                        deliveryPackage.id
+                      }
+                    >
+                      Open Coordination
+                      <Icon name="ArrowRight" size={12} />
+                    </Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {myWork.isLoading ? (
           <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">

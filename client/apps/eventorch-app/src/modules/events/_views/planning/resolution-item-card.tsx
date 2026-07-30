@@ -172,6 +172,9 @@ function OpenItemActions({
   onConvertToRisk,
   onCheckBlastRadius,
   onResolveDecision,
+  canReviewAnswer,
+  onApproveAnswer,
+  onRejectAnswer,
 }: {
   readonly assigned: boolean;
   readonly escalated: boolean;
@@ -203,6 +206,9 @@ function OpenItemActions({
   readonly onConvertToRisk: () => void;
   readonly onCheckBlastRadius: () => void;
   readonly onResolveDecision: () => void;
+  readonly canReviewAnswer: boolean;
+  readonly onApproveAnswer: () => void;
+  readonly onRejectAnswer: () => void;
 }) {
   const alreadyConverted = Boolean(
     convertedServiceName ??
@@ -223,6 +229,16 @@ function OpenItemActions({
       className="flex shrink-0 items-center gap-1.5"
       onClick={(event) => event.stopPropagation()}
     >
+      {canReviewAnswer ? (
+        <>
+          <Button className="h-7 px-2.5 text-xs" disabled={disabled} onClick={onRejectAnswer} size="sm" type="button" variant="secondary">
+            Reject change
+          </Button>
+          <Button className="h-7 px-2.5 text-xs" disabled={disabled} onClick={onApproveAnswer} size="sm" type="button" variant="primary">
+            Approve change
+          </Button>
+        </>
+      ) : null}
       {canResolveDecision ? (
         <Button
           className="h-7 px-2.5 text-xs"
@@ -335,6 +351,9 @@ export function ResolutionItemCard({
   clientContacts,
   briefConfirmed = false,
   briefEdited = false,
+  currentUserId,
+  canManageQuestions = true,
+  canResolveAssignedQuestions = true,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -345,6 +364,8 @@ export function ResolutionItemCard({
   onConvertToRisk,
   onCheckBlastRadius,
   onSetDueDate,
+  onApproveAnswer,
+  onRejectAnswer,
   onResolved,
 }: {
   readonly item: OpenItem;
@@ -353,6 +374,9 @@ export function ResolutionItemCard({
   readonly clientContacts?: ReadonlyArray<ClientContact>;
   readonly briefConfirmed?: boolean;
   readonly briefEdited?: boolean;
+  readonly currentUserId?: string | null;
+  readonly canManageQuestions?: boolean;
+  readonly canResolveAssignedQuestions?: boolean;
   readonly onResolveIssue: ResolutionEngineProps["onResolveIssue"];
   readonly onAddService: ResolutionEngineProps["onAddService"];
   readonly onEscalateIssue?: ResolutionEngineProps["onEscalateIssue"];
@@ -363,6 +387,8 @@ export function ResolutionItemCard({
   readonly onConvertToRisk?: ResolutionEngineProps["onConvertToRisk"];
   readonly onCheckBlastRadius?: ResolutionEngineProps["onCheckBlastRadius"];
   readonly onSetDueDate?: ResolutionEngineProps["onSetDueDate"];
+  readonly onApproveAnswer?: ResolutionEngineProps["onApproveAnswer"];
+  readonly onRejectAnswer?: ResolutionEngineProps["onRejectAnswer"];
   readonly onResolved: (
     item: ResolvableOpenItem,
     answer: Readonly<Record<string, unknown>>,
@@ -370,6 +396,7 @@ export function ResolutionItemCard({
   ) => void;
 }) {
   const resolved = isResolvedItem(item);
+  const answered = item.status === "ANSWERED";
   const [mode, setMode] = useState<
     "idle" | "resolve" | "decision" | "assign" | "escalate" | "due-date"
   >("idle");
@@ -417,15 +444,20 @@ export function ResolutionItemCard({
       item.convertedRiskId),
   );
   const resolvedValue =
-    resolved && field ? answerValue(item.answerJson, field.key) : null;
+    (resolved || answered) && field ? answerValue(item.answerJson, field.key) : null;
+  const submittedAnswer = formatResolutionAnswerValue(
+    resolvedValue,
+    field,
+    currency,
+  );
   const actionableAnswer = !resolved || hasActionableAnswer(resolvedValue);
   const actions =
     item.kind !== "empty-workstream" ? (
       <OpenItemActions
         assigned={Boolean(item.assignedTo)}
         escalated={isEscalated}
-        canAssign={Boolean(onAssignIssue) && !resolved}
-        canEscalate={Boolean(onEscalateIssue) && !resolved}
+        canAssign={canManageQuestions && Boolean(onAssignIssue) && !resolved}
+        canEscalate={canManageQuestions && Boolean(onEscalateIssue) && !resolved}
         resolved={resolved}
         disabled={saving || escSaving || !actionableAnswer}
         canConvert={
@@ -451,7 +483,15 @@ export function ResolutionItemCard({
           Boolean(onCheckBlastRadius) &&
           (item.severity === "HIGH" || item.severity === "CRITICAL")
         }
-        canResolveDecision={!resolved}
+        canResolveDecision={
+          !resolved &&
+          !answered &&
+          (canManageQuestions ||
+            (canResolveAssignedQuestions && item.assignedTo === currentUserId))
+        }
+        canReviewAnswer={answered && canManageQuestions && Boolean(onApproveAnswer) && Boolean(onRejectAnswer)}
+        onApproveAnswer={() => void onApproveAnswer?.({ issueId: item.id })}
+        onRejectAnswer={() => void onRejectAnswer?.({ issueId: item.id })}
         fieldDecision={Boolean(item.fieldDecision)}
         convertedServiceName={item.convertedServiceName}
         convertedTargetType={item.convertedTargetType}
@@ -459,7 +499,7 @@ export function ResolutionItemCard({
         convertedRiskDescription={item.convertedRiskDescription}
         hasDueDate={Boolean(item.dueDate)}
         canSetDueDate={
-          item.kind === "issue" && Boolean(onSetDueDate) && !resolved
+          item.kind === "issue" && canManageQuestions && Boolean(onSetDueDate) && !resolved
         }
         onAssign={() => setMode("assign")}
         onEscalate={() => setMode("escalate")}
@@ -559,6 +599,30 @@ export function ResolutionItemCard({
           ) : null}
         </div>
         {actions}
+      </li>
+    );
+  }
+
+  if (answered) {
+    return (
+      <li className="flex items-start gap-2.5 rounded-md border border-warn/30 bg-warn/5 p-2.5">
+        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-warn" />
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium leading-snug text-ink">{item.label}</div>
+          <p className="m-0 mt-1 text-xs text-ink-4">Answer submitted — awaiting Concept approval. The plan has not changed yet.</p>
+          {submittedAnswer ? (
+            <div className="mt-2 rounded-md border border-rule bg-paper px-2.5 py-2 text-xs text-ink-2">
+              <div className="font-semibold text-ink-4">Reviewer selected</div>
+              <div className="mt-0.5">{submittedAnswer}</div>
+            </div>
+          ) : item.proposedValue ? (
+            <div className="mt-2 rounded-md border border-rule bg-paper px-2.5 py-2 text-xs text-ink-2">
+              <div className="font-semibold text-ink-4">Proposed value</div>
+              <div className="mt-0.5">{item.proposedValue}</div>
+            </div>
+          ) : null}
+          {actions}
+        </div>
       </li>
     );
   }

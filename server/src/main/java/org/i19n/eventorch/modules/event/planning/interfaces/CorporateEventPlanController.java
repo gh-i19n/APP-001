@@ -277,7 +277,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Update timing for a service requirement")
     @PatchMapping("/services/{serviceRequirementId}/timing")
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceRequirementId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceRequirementId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirementTiming(
             @PathVariable UUID serviceRequirementId,
             @Valid @RequestBody UpdateServiceRequirementTimingRequest request) {
@@ -287,7 +287,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Update service requirement fields")
     @PatchMapping("/services/{serviceRequirementId}")
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceRequirementId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceRequirementId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ServiceRequirement>> updateServiceRequirement(
             @PathVariable UUID serviceRequirementId, @RequestBody Map<String, Object> fields) {
         return ResponseEntity.ok(ApiResponse

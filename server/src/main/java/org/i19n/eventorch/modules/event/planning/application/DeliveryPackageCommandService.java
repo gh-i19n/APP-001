@@ -255,6 +255,7 @@ public class DeliveryPackageCommandService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
         DeliveryPackageStatus target = command.status();
+        DeliveryPackageStatus previous = deliveryPackage.getLifecycleStatus();
         if (target == null) {
             throw new IllegalArgumentException("Package status is required.");
         }
@@ -263,6 +264,10 @@ public class DeliveryPackageCommandService {
             validateReady(deliveryPackage);
         }
         deliveryPackage.setLifecycleStatus(target);
+        if (previous == DeliveryPackageStatus.ACCEPTED
+            && target == DeliveryPackageStatus.DELIVERED) {
+            deliveryPackage.setAcceptedAt(null);
+        }
         if (target == DeliveryPackageStatus.ACCEPTED) {
             ensureDeliverablesAccepted(deliveryPackage.getId());
             deliveryPackage.setAcceptedAt(Instant.now());
@@ -278,10 +283,85 @@ public class DeliveryPackageCommandService {
             ENTITY_TYPE,
             saved.getId(),
             tenantContext.getUserId(),
-            saved.getName() + " moved to " + saved.getLifecycleStatus(),
+            saved.getName() + " moved from " + previous + " to "
+                + saved.getLifecycleStatus(),
             null
         );
         return saved;
+    }
+
+    /**
+     * Cancels a package while preserving its planning and commercial history.
+     * The reason becomes part of the durable event activity trail.
+     */
+    @Transactional
+    public DeliveryPackage cancel(
+        String eventIdOrSlug,
+        UUID packageId,
+        String reason
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED) {
+            throw new IllegalStateException(
+                "A closed or cancelled package cannot be cancelled again.");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Explain why this package is no longer required.");
+        }
+        DeliveryPackageStatus previous = deliveryPackage.getLifecycleStatus();
+        packageCommercialService.releaseForCancellation(
+            event,
+            deliveryPackage,
+            reason.trim()
+        );
+        deliveryPackage.setLifecycleStatus(DeliveryPackageStatus.CANCELLED);
+        DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "DELIVERY_PACKAGE_CANCELLED",
+            ENTITY_TYPE,
+            saved.getId(),
+            tenantContext.getUserId(),
+            saved.getName() + " cancelled from " + previous + ": " + reason.trim(),
+            null
+        );
+        return saved;
+    }
+
+    /**
+     * Permanently removes only an unused draft. Any operational or commercial
+     * history changes the correct action from deletion to cancellation.
+     */
+    @Transactional
+    public void deleteDraft(String eventIdOrSlug, UUID packageId) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.DRAFT) {
+            throw new IllegalStateException(
+                "Only an unused draft package can be deleted. Cancel this package instead.");
+        }
+        boolean hasTasks = collaborationService
+            .listWorkItems(event.getOrganizationId(), event.getId(), "COORDINATION")
+            .stream()
+            .anyMatch(item -> packageId.equals(item.getParentContextId()));
+        if (hasTasks || commercialPort.hasPackageHistory(packageId)) {
+            throw new IllegalStateException(
+                "This draft contains planning history and cannot be deleted. Cancel it instead.");
+        }
+        collaborationService.trackActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            "DELIVERY_PACKAGE_DELETED",
+            ENTITY_TYPE,
+            deliveryPackage.getId(),
+            tenantContext.getUserId(),
+            "Unused draft package deleted: " + deliveryPackage.getName(),
+            null
+        );
+        commercialPort.deletePackage(deliveryPackage);
     }
 
     /** Changes delivery confidence without corrupting lifecycle progression. */
@@ -535,18 +615,36 @@ public class DeliveryPackageCommandService {
         }
     }
 
-    /** Prevents backward jumps and closing before acceptance. */
+    /**
+     * Keeps lifecycle edits deliberate: planners may advance or correct one
+     * adjacent stage, and may restore cancelled work through planning.
+     */
     private void validateTransition(
         DeliveryPackage deliveryPackage,
         DeliveryPackageStatus target
     ) {
         DeliveryPackageStatus current = deliveryPackage.getLifecycleStatus();
-        if (current == DeliveryPackageStatus.CLOSED || current == DeliveryPackageStatus.CANCELLED) {
-            throw new IllegalStateException("A terminal package cannot change lifecycle status.");
+        if (current == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException("A closed package cannot change lifecycle status.");
         }
-        if (target != DeliveryPackageStatus.CANCELLED && target.ordinal() < current.ordinal()) {
+        if (target == current) {
+            throw new IllegalStateException("The package is already in that stage.");
+        }
+        if (target == DeliveryPackageStatus.CANCELLED) {
             throw new IllegalStateException(
-                "Move package lifecycle forward or use the governed change workflow.");
+                "Use the package cancellation workflow and provide a reason.");
+        }
+        if (current == DeliveryPackageStatus.CANCELLED) {
+            if (target != DeliveryPackageStatus.PLANNED) {
+                throw new IllegalStateException(
+                    "Restore a cancelled package to planning before progressing it.");
+            }
+            return;
+        }
+        if (target != DeliveryPackageStatus.CANCELLED
+            && Math.abs(target.ordinal() - current.ordinal()) != 1) {
+            throw new IllegalStateException(
+                "Move the package one stage at a time.");
         }
         if (target == DeliveryPackageStatus.CLOSED
             && current != DeliveryPackageStatus.ACCEPTED) {

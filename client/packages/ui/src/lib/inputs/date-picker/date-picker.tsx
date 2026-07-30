@@ -35,6 +35,7 @@ function toString(date: Date | undefined): string {
   return format(date, VALUE_FORMAT);
 }
 
+/** Renders a token-backed date field with the same surface states as other inputs. */
 export function DatePicker({
   value,
   onChange,
@@ -52,10 +53,10 @@ export function DatePicker({
           disabled={disabled}
           type="button"
           className={cn(
-            'flex h-9 w-full items-center gap-2 rounded-lg border border-input bg-white dark:bg-input/30',
+            'flex h-9 w-full items-center gap-2 rounded-lg border border-rule-2 bg-paper-2/40',
             'px-3.5 py-1.5 text-sm transition-colors outline-none',
-            'hover:bg-paper-2 focus-visible:border-ring',
-            'disabled:cursor-not-allowed disabled:opacity-50',
+            'hover:border-accent/50 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15',
+            'disabled:cursor-not-allowed disabled:bg-paper-2 disabled:opacity-60',
             'data-[empty=true]:text-ink-5',
             className,
           )}

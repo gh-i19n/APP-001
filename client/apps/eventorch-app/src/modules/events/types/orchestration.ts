@@ -38,6 +38,35 @@ export type EventStage =
   | "CULMINATION"
   | "CLOSEOUT";
 
+/** Event-scoped capabilities returned by the authorization policy. */
+export type EventPermission =
+  | "APPROVE_PLAN"
+  | "MANAGE_TEAM"
+  | "EDIT_PLAN"
+  | "POST_TO_FEED"
+  | "COMMENT"
+  | "READ";
+
+/** Functional role held by the signed-in user on one event. */
+export type EventRole =
+  | "LEAD_PLANNER"
+  | "DELIVERY_LEAD"
+  | "COLLABORATOR"
+  | "REVIEWER"
+  | "OBSERVER";
+
+/** One persisted authorization decision visible to event governance. */
+export interface AuthorizationAuditDto {
+  readonly id: string;
+  readonly eventId: string;
+  readonly userId: string | null;
+  readonly action: string;
+  readonly decision: "ALLOW" | "DENY";
+  readonly role: string | null;
+  readonly reason: string | null;
+  readonly occurredAt: string;
+}
+
 export type StageStatus =
   | "NOT_STARTED"
   | "IN_PROGRESS"
@@ -185,6 +214,8 @@ export interface EventApiDetail extends EventApiListItem {
   readonly createdBy: string | null;
   readonly updatedAt: string | null;
   readonly organizationId: string | null;
+  readonly myEventRole: EventRole | null;
+  readonly myPermissions: readonly EventPermission[];
 }
 
 export interface EventMutationPayload {

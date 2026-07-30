@@ -31,7 +31,7 @@ public class PackageDeliveryController {
 
     /** Opens an external provider relationship beneath the package. */
     @PostMapping("/service-engagements")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> engage(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -47,7 +47,7 @@ public class PackageDeliveryController {
 
     /** Advances one provider relationship without changing package lifecycle. */
     @PatchMapping("/service-engagements/{engagementId}/status")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> transition(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -62,7 +62,7 @@ public class PackageDeliveryController {
 
     /** Cancels a provider need and records the planner's reason. */
     @PostMapping("/service-engagements/{engagementId}/cancel")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> cancel(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -77,7 +77,7 @@ public class PackageDeliveryController {
 
     /** Defines an inspectable output and its acceptance standard. */
     @PostMapping("/deliverables")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> deliver(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -93,7 +93,7 @@ public class PackageDeliveryController {
 
     /** Explicitly accepts one package output. */
     @PostMapping("/deliverables/{deliverableId}/accept")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'ACCEPT_PACKAGE_OUTPUT')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> accept(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -106,7 +106,7 @@ public class PackageDeliveryController {
 
     /** Creates a person-level planning action beneath the package. */
     @PostMapping("/tasks")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Task>> task(
         @PathVariable String eventId,
         @PathVariable UUID packageId,

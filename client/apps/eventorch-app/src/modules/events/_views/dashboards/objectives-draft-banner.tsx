@@ -15,6 +15,7 @@ interface ObjectivesDraftBannerProps {
   readonly planId: string;
   readonly eventId?: string;
   readonly className?: string;
+  readonly canEdit?: boolean;
 }
 
 /**
@@ -27,6 +28,7 @@ export function ObjectivesDraftBanner({
   planId,
   eventId,
   className,
+  canEdit = true,
 }: ObjectivesDraftBannerProps) {
   const draftQuery = useObjectivesDraft(planId);
   const objectivesQuery = useObjectives(planId);
@@ -57,6 +59,7 @@ export function ObjectivesDraftBanner({
         description="Review the prioritized objectives below, then apply them to your Objectives table."
         isApplying={applyMutation.isPending}
         isDismissing={dismissMutation.isPending}
+        actionsEnabled={canEdit}
         items={
           <ul className="space-y-2">
             {draft.items.map((item, index) => (
@@ -84,6 +87,11 @@ export function ObjectivesDraftBanner({
         onDismiss={() => dismissMutation.mutate(undefined)}
         title="AI has drafted objectives from the confirmed brief"
       />
+      {!canEdit ? (
+        <p className="m-0 mt-2 text-xs text-ink-4">
+          These suggestions are visible for review. A Concept governance user must apply or dismiss them.
+        </p>
+      ) : null}
       <AppDialog
         footer={
           <div className="flex justify-end gap-2">

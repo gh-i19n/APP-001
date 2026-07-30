@@ -17,7 +17,7 @@ import {
   EmptyTitle,
 } from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import { DeliveryPackageWorkspaceDialog } from "./delivery-package-workspace-dialog";
@@ -28,10 +28,17 @@ import {
 
 interface DeliveryPackageBoardProps {
   readonly eventId?: string;
+  readonly initialPackageId?: string | null;
   readonly packages: readonly DeliveryPackage[];
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly isLoading: boolean;
   readonly onCreate: () => void;
+  readonly onPackageRemoved?: (
+    action: "deleted" | "cancelled",
+    packageName: string,
+  ) => void;
+  readonly canCreate?: boolean;
+  readonly archived?: boolean;
 }
 
 /** Converts package health into the shared badge variants. */
@@ -49,17 +56,33 @@ function healthVariant(
  */
 export function DeliveryPackageBoard({
   eventId,
+  initialPackageId,
   packages,
   teamMembers,
   isLoading,
   onCreate,
+  onPackageRemoved,
+  canCreate = true,
+  archived = false,
 }: DeliveryPackageBoardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = packages.find((item) => item.id === selectedId) ?? null;
 
-  if (!isLoading && packages.length === 0) {
+  /** Opens the package requested by a My Work deep link once data is loaded. */
+  useEffect(() => {
+    if (
+      initialPackageId &&
+      packages.some(
+        (deliveryPackage) => deliveryPackage.id === initialPackageId,
+      )
+    ) {
+      setSelectedId(initialPackageId);
+    }
+  }, [initialPackageId, packages]);
+
+  if (!isLoading && packages.length === 0 && !archived) {
     return (
-      <Empty className="mt-6 border border-rule bg-eo-card">
+      <Empty className="mt-6 border border-rule-2 bg-eo-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Icon name="Briefcase" size={20} />
@@ -71,7 +94,7 @@ export function DeliveryPackageBoard({
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button onClick={onCreate}>Create the first package</Button>
+          <Button disabled={!canCreate} onClick={onCreate}>Create the first package</Button>
         </EmptyContent>
       </Empty>
     );
@@ -79,7 +102,7 @@ export function DeliveryPackageBoard({
 
   return (
     <>
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className={archived ? "mt-4 grid gap-3 lg:grid-cols-2" : "mt-6 grid gap-4 lg:grid-cols-2"}>
         {packages.map((deliveryPackage) => {
           const owner = deliveryPackage.assignments.find(
             (assignment) => assignment.role === "ACCOUNTABLE",
@@ -93,7 +116,7 @@ export function DeliveryPackageBoard({
           );
           return (
             <Card
-              className="border border-rule bg-eo-card py-0"
+              className="border border-rule-2 bg-eo-card py-0"
               key={deliveryPackage.id}
             >
               <CardHeader className="border-b border-rule px-4 py-4">
@@ -107,7 +130,9 @@ export function DeliveryPackageBoard({
                     </CardTitle>
                   </div>
                   <Badge variant={healthVariant(deliveryPackage.health)}>
-                    {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                    {archived
+                      ? "Archived"
+                      : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                   </Badge>
                 </div>
               </CardHeader>
@@ -171,6 +196,7 @@ export function DeliveryPackageBoard({
           open
           deliveryPackage={selected}
           teamMembers={teamMembers}
+          onPackageRemoved={onPackageRemoved}
           onOpenChange={(next) => {
             if (!next) setSelectedId(null);
           }}

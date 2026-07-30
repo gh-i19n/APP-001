@@ -18,8 +18,10 @@ interface AppDialogProps {
   readonly children: ReactNode;
   readonly footer?: ReactNode;
   readonly className?: string;
+  readonly presentation?: "dialog" | "page";
 }
 
+/** Renders shared content either as an overlay dialog or a full workspace page. */
 export function AppDialog({
   open,
   onOpenChange,
@@ -28,7 +30,24 @@ export function AppDialog({
   children,
   footer,
   className,
+  presentation = "dialog",
 }: AppDialogProps) {
+  if (presentation === "page") {
+    return (
+      <main className={cn("min-h-screen bg-paper text-ink", className)}>
+        <header className="border-b border-rule bg-eo-card px-5 py-4">
+          <h1 className="text-sm font-semibold text-ink">{title}</h1>
+        </header>
+        <div className="mx-auto w-full max-w-6xl px-5 py-6">{children}</div>
+        {footer ? (
+          <div className="border-t border-rule bg-eo-card px-5 py-4">
+            {footer}
+          </div>
+        ) : null}
+      </main>
+    );
+  }
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent

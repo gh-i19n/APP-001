@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
@@ -362,11 +363,10 @@ export function AddPackageRecordDialog({
                   ? "Effective date"
                   : "Due date"}
             </Label>
-            <Input
-              id="package-record-date"
-              type="date"
+            <DatePicker
+              onChange={setDate}
+              placeholder="Select date"
               value={date}
-              onChange={(event) => setDate(event.target.value)}
             />
           </div>
         ) : null}

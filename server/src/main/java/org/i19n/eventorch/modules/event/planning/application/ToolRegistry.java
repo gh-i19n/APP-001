@@ -124,6 +124,6 @@ public class ToolRegistry {
     }
 
     private static Set<EventRole> allPlanningRoles() {
-        return EnumSet.of(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD, EventRole.SERVICE_OWNER);
+        return EnumSet.of(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD);
     }
 }

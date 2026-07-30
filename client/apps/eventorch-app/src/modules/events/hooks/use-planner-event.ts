@@ -41,6 +41,24 @@ export function usePlannerEventBlueprint(eventId?: string) {
   );
 }
 
+/** Loads the caller's effective event role and permissions for UI gating. */
+export function useEventAuthorization(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.events.detail(eventId ?? "none"),
+    (service) => service.getEvent(eventId!),
+    { enabled: Boolean(eventId), staleTime: 30_000, retry: false },
+  );
+}
+
+/** Loads the event authorization audit for governance users. */
+export function useAuthorizationAudit(eventId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.authorizationAudit(eventId ?? "none"),
+    (service) => service.getAuthorizationAudit(eventId!),
+    { enabled: Boolean(eventId), staleTime: 15_000, retry: false },
+  );
+}
+
 export function useEventList(parameters: EventListParameters = {}) {
   return useServiceQuery(
     queryKeyRegistry.events.list(

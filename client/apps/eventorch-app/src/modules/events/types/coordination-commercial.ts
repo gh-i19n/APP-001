@@ -166,6 +166,7 @@ export interface DeliveryPackage {
   readonly serviceEngagements: readonly ServiceEngagement[];
   readonly deliverables: readonly PackageDeliverable[];
   readonly tasks: readonly PackageTask[];
+  readonly deletable: boolean;
 }
 
 export interface PackageDependency {

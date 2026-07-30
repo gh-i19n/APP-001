@@ -8,6 +8,120 @@ repository owner reviews this list and explicitly asks for specific entries.
 Remove an entry once its test has been written (and note the commit/PR), or
 once the owner decides it's not worth covering.
 
+### Assigned packages in My Work
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/collaboration/my-work-view.tsx`;
+  event-level personal work queue.
+- **Behavior to cover:** packages with an ACCOUNTABLE assignment matching the
+  signed-in user's event-team membership appear in My Work and link to
+  Coordination; packages assigned to another planner do not appear.
+- **Why it matters:** package ownership must be discoverable from the planner's
+  personal queue without duplicating package editing behavior in My Work.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### My Work package deep link
+- **Where:** `delivery-package-board.tsx`, `master-plan-view.tsx`, and
+  `my-work-view.tsx`.
+- **Behavior to cover:** a My Work package link carries the package id to the
+  Coordination Master Plan, and the matching package workspace opens after
+  package data loads.
+- **Why it matters:** assigned planners should not have to scan the whole
+  package portfolio to begin their work.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Canonical package workspace route
+- **Where:** `app/(dashboard)/events/[eventId]/coordination/packages/[packageId]/page.tsx`.
+- **Behavior to cover:** the canonical package URL resolves to the selected
+  package workspace and preserves the package id through navigation.
+- **Why it matters:** package links need a stable destination that can later
+  become a full-page workspace without changing My Work or other projections.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Full-page package workspace presentation
+- **Where:** `AppDialog` presentation mode and
+  `package-workspace-page.tsx`.
+- **Behavior to cover:** the canonical package route renders the package
+  workspace as a full page while compact package-board usage remains a modal;
+  both surfaces preserve the same package mutations and readiness behavior.
+- **Why it matters:** planners need a persistent working surface for package
+  ownership, while small portfolio contexts should remain compact.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Scoped Coordination authorization
+- **Where:** `EventPermissions.canPackageAction`,
+  `DeliveryPackageController`, `PackageDeliveryController`, and the
+  frontend event-authorization helper.
+- **Behavior to cover:** the Lead Planner governs the Coordination portfolio
+  and accepts final outputs; the Delivery Lead can manage dependencies and
+  delivery execution but cannot mutate commercials or accept final outputs;
+  accountable and responsible assignees can manage their package; contributors
+  can manage assigned delivery work; reviewers and observers cannot mutate;
+  unrelated package assignments are denied.
+- **Why it matters:** event-level RBAC must not allow a team member to mutate
+  every package, budget, service, or output simply because they can access the
+  event.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Concept lifecycle authorization
+- **Where:** `EventPermissions.canEventAction`,
+  Concept/Big Idea/Approval controllers, and Concept lifecycle endpoints.
+- **Behavior to cover:** only Lead Planners may edit, approve, reopen, or
+  govern Concept lifecycle changes; assigned reviewers may submit a review
+  decision without receiving Concept-edit authority; Delivery Leads,
+  collaborators, and unassigned reviewers may read/comment but cannot mutate
+  Concept; plan-ID routes must enforce the same policy as event-ID routes.
+- **Why it matters:** Concept approval and reopening change the authoritative
+  baseline that every later lifecycle stage relies on.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Delivery package stage correction
+- **Where:** `DeliveryPackageCommandService.validateTransition` and
+  `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** an authorized package planner can move one adjacent
+  stage backward; skipped stages and closed-package changes are rejected; a
+  cancelled package can be restored to PLANNED; an ACCEPTED-to-DELIVERED
+  correction clears the acceptance timestamp; assigned collaborators cannot
+  transition or restore package lifecycle stages.
+- **Why it matters:** an accidental stage selection must be reversible without
+  allowing arbitrary lifecycle jumps or leaving stale acceptance evidence.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Governed delivery package removal
+- **Where:** `DeliveryPackageCommandService`, `CoordinationCommercialPort`,
+  `DeliveryPackageController`, and `RemoveDeliveryPackageDialog`.
+- **Behavior to cover:** governance roles may delete a DRAFT containing only
+  its basic fields and owner assignment; allocations, ledger entries, provider
+  services, deliverables, tasks, RFPs, or dependencies reject deletion;
+  non-empty packages require reasoned cancellation; collaborators cannot call
+  either endpoint; cancellation remains restorable.
+- **Why it matters:** package cleanup must not erase commercial or operational
+  history, while accidental empty drafts should remain removable.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Visible package archive and activity history
+- **Where:** `MasterPlanView`, `DeliveryPackageBoard`, and the package mutation
+  hooks in `use-corporate-plan.ts`.
+- **Behavior to cover:** cancelled packages leave the active board and appear
+  in the recoverable Archived packages section; deleted drafts disappear;
+  cancellation and deletion refresh the workspace and collaboration activity
+  queries; the Master Plan renders the latest delivery-package activity.
+- **Why it matters:** durable backend records are not useful to planners unless
+  the workspace clearly shows what changed and where cancelled work went.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+### Package cancellation commercial closeout
+- **Where:** `PackageCommercialService`,
+  `CommercialPositionCalculator`, `DeliveryPackageCommandService`, and
+  `BudgetView`.
+- **Behavior to cover:** cancellation deactivates active allocations and
+  appends authoritative reversal records for effective estimates and supplier
+  quotes; commitments, invoices, payments, and credits remain effective;
+  cancelled packages reject new planning allocations but accept settlement
+  invoices, payments, and credits; draft corrections do not supersede approved
+  facts; Budget separates cancelled package records from active planned spend.
+- **Why it matters:** cancelled scope must return unused capacity without
+  erasing liabilities, actual spend, or the append-only audit trail.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
 ## Format
 
 ```
@@ -655,3 +769,106 @@ once the owner decides it's not worth covering.
   migration reintroducing a narrower type for an `int`/`long` field.
 - **Added:** 2026-07-29, during `refactor/coordination-commercial-backbone`
   (bootRun failure fix).
+### Package-owner readiness checklist
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/delivery-package-workspace-dialog.tsx`;
+  accountable package workspace.
+- **Behavior to cover:** assigned planners should see readiness checks for
+  ownership, delivery approach, budget treatment, target date, accepted output,
+  and delivery work; the Mark package ready action should remain disabled until
+  all applicable checks pass and should request the existing READY transition.
+- **Why it matters:** the package assignment must lead to a governed next step,
+  not leave the planner to discover required setup across unrelated panels.
+- **Added:** 2026-07-29, during `feature/package-owner-journey`.
+
+## Lifecycle authorization: service and procurement ownership
+
+- `EventPermissions.canServiceAction`: verify service owners can manage only their assigned service, while lead/delivery planners retain portfolio authority and unrelated collaborators are denied.
+- `EventPermissions.canRfpAction` and `ProcurementController`: verify RFP mutations are constrained to the owning delivery package and event boundary.
+- `ServiceCoordinationController` and `ServiceDeliverableController`: verify reads remain event-visible while mutations require service delivery authority.
+- Why it matters: service and vendor actions are the main path by which an event collaborator could otherwise gain unbounded coordination control.
+## Lifecycle authorization: Control and lifecycle visibility
+
+- `ControlCentreController`, `CloseoutController`, `EventDocumentController`, `EventClientContactController`, and `EventTeamMemberController`: verify lifecycle visibility uses `VIEW_EVENT` and contact/team mutations use their dedicated governance action.
+- Why it matters: every lifecycle surface must share the centralized policy vocabulary before frontend gates can reliably mirror it.
+## Lifecycle authorization: Control ownership and collaboration
+
+- `PlanningIssueController`: verify risk/issue administration requires `MANAGE_RISKS`, while assigned users may still resolve their own issue through the contextual policy.
+- `CollaborationController`: verify work-item creation requires `GOVERN_COORDINATION`, assigned users can update their own work, and event members retain read/comment access.
+- `ServiceLifecycleController`: verify lifecycle transitions cannot bypass service ownership because the endpoint now has an explicit authorization gate.
+## Lifecycle authorization: remaining Coordination and proposal paths
+
+- `DeliveryPackageController`: verify package creation, assignment, dependency changes, and baseline actions use portfolio governance rather than legacy `EDIT_PLAN`.
+- `ProposalController`: verify proposal review decisions are limited to the service owner or authorized planner.
+- `PlanIntelligenceController`: verify concept-intelligence writes require `EDIT_CONCEPT`.
+## Frontend authorization gates
+
+- `MyWorkView`: verify the Add work item affordance is visible only to lead and delivery planners, matching backend `GOVERN_COORDINATION`.
+- Why it matters: UI controls must not advertise actions that the server will reject for service owners or collaborators.
+## Frontend Coordination governance gate
+
+- `PackagePlanningWorkspace`: verify collaborators/service owners can inspect dependency graphs but cannot create blockers, accept inferred dependencies, or satisfy dependency edges; lead and delivery planners retain those controls.
+- Why it matters: dependency topology is event-level coordination governance, not an incidental package-owner edit.
+## Authorization audit and revocation
+
+- `EventPermissions`: verify centralized policy decisions emit structured allow/deny audit records with user, event, action, role, and denial reason.
+- Membership revocation: verify removing/suspending organization membership or removing the event-team row denies subsequent event actions immediately.
+- Why it matters: authorization must be observable and revocation must not depend on token expiry or UI state.
+## Durable authorization audit trail
+
+- `AuthorizationAudit`, `AuthorizationAuditService`, `V127__authorization_audits.sql`: verify allow/deny decisions persist with organization, event, user, action, role, reason, and timestamps.
+- Transaction behavior: verify an audit write uses an independent transaction and a persistence failure does not grant or deny access unexpectedly.
+## Authorization audit query surface
+
+- `AuthorizationAuditController`: verify only event governance members can read an event's authorization decisions and that the response is event-scoped.
+- `AuthorizationAuditService.list` and `AuthorizationAuditPort`: verify the interface layer does not access JPA directly and decisions are returned newest-first.
+## Lifecycle transition authorization
+
+- `EventController`: verify phase/stage activation, readiness, and completion require `MANAGE_LIFECYCLE`; concept reopening requires `EDIT_CONCEPT`.
+- Why it matters: lifecycle transition authority must be distinct from generic plan approval and must be visible in the centralized audit trail.
+## Legacy authorization compatibility boundary
+
+- `EventPermissions.canByEventIdOrSlug` and `canByPlan`: verify legacy permission names translate to the centralized action vocabulary and no longer use the old role-grant implementation.
+- Why it matters: older controllers must remain protected by the same policy while their annotations are migrated.
+## Frontend authorization audit data layer
+
+- `EventsService.getAuthorizationAudit` and `useAuthorizationAudit`: verify the frontend loads event-scoped audit decisions through `HttpAdapter` and the canonical query registry.
+- Why it matters: governance UI must consume the same persisted evidence as backend authorization review.
+## Frontend authorization audit panel
+
+- `AuthorizationAuditPanel`: verify non-governance users do not receive the audit panel, while governance users see recent allow/deny decisions and reasons.
+- Why it matters: event authorization and revocation must be observable in the same workspace where planners manage the event.
+## Shared frontend action policy
+
+- `event-authorization.ts`: verify `canEventAction` mirrors backend event-level role rules for governance, lifecycle, commercial, and collaboration actions.
+- `MyWorkView` and `PackagePlanningWorkspace`: verify UI gates consume the shared evaluator rather than local role comparisons.
+## Audit controller boundary
+
+- `AuthorizationAuditController`: verify it delegates one complete application use case and contains no event-resolution orchestration.
+## Visible lifecycle authorization status
+
+- `EventAuthorizationStatus` in `DesignShell`: verify every event lifecycle page shows the current event role and distinguishes governance access from assigned-work access.
+
+## Visible Concept authorization guards
+
+- `EventActionGuard`: verify denied event actions render the supplied fallback and do not render mutation controls, while allowed actions render their children.
+- `EventOverviewView` and `EventOverviewPageBody`: verify collaborators can view event facts but cannot see Edit event details or Invite team controls.
+- `UnderstandingContent` and `BriefUnderstandingDocument`: verify collaborators can read the UOB but cannot edit sections, confirm chapters, submit review changes, or reopen Concept.
+- Why it matters: frontend restrictions must make the server policy understandable and prevent collaborators from being offered actions they cannot complete.
+
+## People and Settings authorization slice
+
+- `TeamRosterTab`, `MemberRow`, and `PendingInvitationRow`: verify only `MANAGE_TEAM` users can invite, add, edit, remove, or revoke event-team members and invitations; other roles retain roster visibility.
+- `ClientContactsTab` and `ClientContactRow`: verify client-contact, portal-access, and governance-request mutations are hidden from non-governance event members.
+- `RolesPermissionsView`: verify the reference displays all seven event roles and explains that Organization Admin is organization-scoped, not an event-team assignment.
+- Why it matters: membership administration is the source of effective event access and must not be confused with ordinary event collaboration or client portal access.
+
+## People page access-context layout
+
+- `EventTeamAndClientsView` and `PeopleScopeCard`: verify the People page explains the separate planning-team, assigned-work, and client-portal boundaries without exposing mutation controls to unauthorized roles.
+- Why it matters: permission UX should explain the access model before users attempt an action, reducing confusion around event roles versus assignments.
+
+## Concept clarification approval boundary (2026-07-29)
+
+- `PlanningIssueResolutionService`: an assigned planner answer must persist as `ANSWERED` with generated patches unapplied; a Lead Planner or Delivery Lead approval applies them, while rejection reopens the issue.
+- `ClarificationQuestionsPanel` and `ResolutionItemCard`: answered questions remain in readiness and expose approve/reject actions only to event governance.
+- `PlanningIssueController`: approve/reject endpoints enforce the event-level Concept governance permission.

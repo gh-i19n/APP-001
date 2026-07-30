@@ -29,7 +29,7 @@ public class CommercialGuardrailController {
 
     /** Returns the current Concept commercial boundary. */
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Guardrail>> get(
         @PathVariable String eventId
     ) {
@@ -40,7 +40,7 @@ public class CommercialGuardrailController {
 
     /** Creates or edits an unconfirmed commercial guardrail. */
     @PutMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Guardrail>> save(
         @PathVariable String eventId,
         @Valid @RequestBody CoordinationCommercialRequests.SaveGuardrail request
@@ -55,7 +55,7 @@ public class CommercialGuardrailController {
 
     /** Confirms the guardrail for inclusion in the Concept baseline. */
     @PostMapping("/confirm")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Guardrail>> confirm(
         @PathVariable String eventId
     ) {
@@ -66,7 +66,7 @@ public class CommercialGuardrailController {
 
     /** Reopens the guardrail for an explicit amendment. */
     @PostMapping("/reopen")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Guardrail>> reopen(
         @PathVariable String eventId
     ) {
@@ -75,4 +75,3 @@ public class CommercialGuardrailController {
                 guardrailService.reopen(eventId))));
     }
 }
-

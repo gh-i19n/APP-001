@@ -14,12 +14,21 @@ import {
   ClientContactDialog,
   EMPTY_CONTACT_FORM,
 } from "./client-contact-dialog";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 
 export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   const { data: contacts = [], isLoading } = useEventClientContacts(eventId);
   const { data: accessRecords = [] } = useClientPortalAccess(eventId);
   const { data: savedContacts = [] } = useOrganizationClientContacts();
   const [addOpen, setAddOpen] = useState(false);
+  const authorization = useEventAuthorization(eventId);
+  const canManageTeam = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "MANAGE_TEAM",
+  );
   const add = useAddClientContactMutation(eventId);
   const portalAccessByContactId = new Map(
     accessRecords
@@ -35,13 +44,13 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   );
 
   return (
-    <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+    <div className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
         <p className="flex-1 text-sm leading-relaxed text-ink-4">
           Client-side contacts for this event. These are stakeholders who need
           visibility into planning progress.
         </p>
-        <Button
+        {canManageTeam ? <Button
           type="button"
           variant="primaryOutline"
           className="w-full sm:w-auto"
@@ -49,7 +58,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
         >
           <Icon name="Plus" size={14} className="mr-1.5" />
           Add contact
-        </Button>
+        </Button> : null}
       </div>
 
       {availableSavedContacts.length > 0 ? (
@@ -78,7 +87,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                     {contact.role ? ` · ${contact.role}` : ""}
                   </div>
                 </div>
-                <Button
+                {canManageTeam ? <Button
                   size="sm"
                   type="button"
                   variant="outline"
@@ -92,7 +101,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                   disabled={add.isPending}
                 >
                   Add to event
-                </Button>
+                </Button> : null}
               </div>
             ))}
           </div>
@@ -124,6 +133,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                   contact={contact}
                   eventId={eventId}
                   portalAccess={portalAccessByContactId.get(contact.id) ?? null}
+                  canManageTeam={canManageTeam}
                 />
               ))}
             </div>
@@ -131,7 +141,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
         </>
       )}
 
-      <ClientContactDialog
+      {canManageTeam ? <ClientContactDialog
         open={addOpen}
         onOpenChange={(open) => {
           if (!open) setAddOpen(false);
@@ -148,7 +158,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
             { onSuccess: () => setAddOpen(false) },
           );
         }}
-      />
+      /> : null}
     </div>
   );
 }

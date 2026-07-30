@@ -32,6 +32,7 @@ public class PortfolioWorkService {
 
     private static final Set<PlanningIssue.PlanningIssueStatus> OPEN_STATUSES = Set.of(
         PlanningIssue.PlanningIssueStatus.OPEN,
+        PlanningIssue.PlanningIssueStatus.ANSWERED,
         PlanningIssue.PlanningIssueStatus.REOPENED,
         PlanningIssue.PlanningIssueStatus.ESCALATED
     );

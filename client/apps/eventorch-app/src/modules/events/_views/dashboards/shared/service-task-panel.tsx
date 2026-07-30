@@ -13,6 +13,7 @@ import {
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import type { EventTeamMemberResponse } from "../../../types/corporate-planning";
 import type {
   ServiceCoordinationTaskDto,
@@ -197,9 +198,9 @@ export function ServiceTaskPanel({
                 ))}
             </SelectContent>
           </Select>
-          <Input
-            onChange={(event) => setDueDate(event.target.value)}
-            type="date"
+          <DatePicker
+            placeholder="Select due date"
+            onChange={setDueDate}
             value={dueDate}
           />
           <Button

@@ -21,7 +21,12 @@ import {
   useFieldMetadata,
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
-import { useReopenConceptMutation } from "../../hooks/use-planner-event";
+import {
+  useEventAuthorization,
+  useReopenConceptMutation,
+} from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
+import { EventActionGuard, ReadOnlyNotice } from "../../components/event-permission-guard";
 import {
   BriefUnderstandingDocument,
   BriefUnderstandingReviewPanel,
@@ -62,6 +67,13 @@ export function UnderstandingContent({
   const [exportError, setExportError] = useState<string | null>(null);
   const hasUnderstanding = Boolean(understandingQuery.data);
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
+  const authorization = useEventAuthorization(eventId);
+  const canEditConcept = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "EDIT_CONCEPT",
+  );
   const reopenConcept = useReopenConceptMutation(eventId);
   const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
 
@@ -165,14 +177,16 @@ export function UnderstandingContent({
             must re-approve before you can complete Concept.
           </p>
           {eventId ? (
-            <Button
-              onClick={() => setReopenDialogOpen(true)}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
-              Reopen for amendment
-            </Button>
+            <EventActionGuard eventId={eventId} action="EDIT_CONCEPT">
+              <Button
+                onClick={() => setReopenDialogOpen(true)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Reopen for amendment
+              </Button>
+            </EventActionGuard>
           ) : null}
         </div>
       ) : null}
@@ -203,17 +217,28 @@ export function UnderstandingContent({
       ) : null}
       {planId && understandingQuery.data ? (
         <div className="mb-8">
-          <BriefUnderstandingReviewPanel
-            allChaptersConfirmed={
-              (understandingQuery.data.confirmedChapters ?? []).length >=
-              UNDERSTANDING_CHAPTER_COUNT
-            }
-            clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
-            confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}
+          <EventActionGuard
             eventId={eventId}
-            latestVersionNumber={understandingQuery.data.latestVersionNumber}
-            planId={planId}
-          />
+            action="EDIT_CONCEPT"
+            fallback={
+              <ReadOnlyNotice>
+                Concept review actions are restricted to planners with Concept
+                governance access.
+              </ReadOnlyNotice>
+            }
+          >
+            <BriefUnderstandingReviewPanel
+              allChaptersConfirmed={
+                (understandingQuery.data.confirmedChapters ?? []).length >=
+                UNDERSTANDING_CHAPTER_COUNT
+              }
+              clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
+              confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}
+              eventId={eventId}
+              latestVersionNumber={understandingQuery.data.latestVersionNumber}
+              planId={planId}
+            />
+          </EventActionGuard>
         </div>
       ) : null}
       {understandingQuery.isLoading || snapshotQuery.isLoading ? (
@@ -270,6 +295,7 @@ export function UnderstandingContent({
           planId={planId}
           provenance={provenance}
           understanding={understandingQuery.data}
+          readOnly={!canEditConcept}
         />
       ) : null}
     </article>

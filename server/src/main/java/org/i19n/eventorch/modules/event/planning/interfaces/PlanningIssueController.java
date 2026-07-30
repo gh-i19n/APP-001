@@ -45,7 +45,7 @@ public class PlanningIssueController {
     private final TenantContext tenantContext;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     @Operation(summary = "List all planning issues for an event")
     public ResponseEntity<ApiResponse<List<PlanningIssueResponse>>> listIssues(
         @PathVariable String eventId
@@ -55,7 +55,7 @@ public class PlanningIssueController {
     }
 
     @GetMapping("/open")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     @Operation(summary = "List open planning issues")
     public ResponseEntity<ApiResponse<List<PlanningIssueResponse>>> listOpenIssues(
         @PathVariable String eventId
@@ -87,8 +87,38 @@ public class PlanningIssueController {
         )));
     }
 
+    /** Approves an answered question and applies its proposed Concept patches. */
+    @PostMapping("/{issueId}/approve-answer")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
+    public ResponseEntity<ApiResponse<PlanningIssueResolutionResponse>> approveAnswer(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId
+    ) {
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        var result = resolutionService.approveAnswer(
+            id, issueId, tenantContext.getUserId().toString());
+        return ResponseEntity.ok(ApiResponse.success(new PlanningIssueResolutionResponse(
+            result.issue(),
+            result.appliedPatches().stream().map(PlanPatchResponse::from).toList(),
+            result.remainingOpenIssues(),
+            result.message()
+        )));
+    }
+
+    /** Rejects an answered question and returns it to the clarification queue. */
+    @PostMapping("/{issueId}/reject-answer")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
+    public ResponseEntity<ApiResponse<PlanningIssueResponse>> rejectAnswer(
+        @PathVariable String eventId,
+        @PathVariable UUID issueId
+    ) {
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        return ResponseEntity.ok(ApiResponse.success(resolutionService.rejectAnswer(
+            id, issueId, tenantContext.getUserId().toString())));
+    }
+
     @PostMapping("/{issueId}/dismiss")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     @Operation(summary = "Dismiss a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> dismissIssue(
         @PathVariable String eventId,
@@ -101,7 +131,7 @@ public class PlanningIssueController {
     }
 
     @PostMapping("/{issueId}/reopen")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     @Operation(summary = "Reopen a resolved or dismissed planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> reopenIssue(
         @PathVariable String eventId,
@@ -114,7 +144,7 @@ public class PlanningIssueController {
     }
 
     @PostMapping("/{issueId}/escalate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     @Operation(summary = "Escalate a planning issue to a client contact via email")
     public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> escalateIssue(
         @PathVariable String eventId,
@@ -129,7 +159,7 @@ public class PlanningIssueController {
     }
 
     @GetMapping("/{issueId}/escalation-status")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     @Operation(summary = "Get the latest escalation status for a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueEscalationStatus>> getEscalationStatus(
         @PathVariable String eventId,
@@ -139,7 +169,7 @@ public class PlanningIssueController {
     }
 
     @PutMapping("/{issueId}/assignee")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     @Operation(summary = "Assign a planning issue to an organization member")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> assignIssue(
         @PathVariable String eventId,
@@ -157,7 +187,7 @@ public class PlanningIssueController {
     }
 
     @PatchMapping("/{issueId}/due-date")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     @Operation(summary = "Set or clear the due date on a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> setDueDate(
         @PathVariable String eventId,
@@ -175,7 +205,7 @@ public class PlanningIssueController {
     }
 
     @DeleteMapping("/{issueId}/assignee")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     @Operation(summary = "Remove the internal assignee from a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> unassignIssue(
         @PathVariable String eventId,

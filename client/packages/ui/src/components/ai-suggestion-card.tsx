@@ -21,6 +21,7 @@ interface AiSuggestionCardProperties {
   readonly dismissLabel?: string
   readonly isApplying?: boolean
   readonly isDismissing?: boolean
+  readonly actionsEnabled?: boolean
   readonly className?: string
 }
 
@@ -39,6 +40,7 @@ export function AiSuggestionCard({
   dismissLabel = 'Dismiss',
   isApplying = false,
   isDismissing = false,
+  actionsEnabled = true,
   className,
 }: AiSuggestionCardProperties) {
   return (
@@ -66,7 +68,7 @@ export function AiSuggestionCard({
       {items ? <CardContent>{items}</CardContent> : null}
       <CardFooter className='gap-2'>
         <Button
-          disabled={isApplying || isDismissing}
+          disabled={!actionsEnabled || isApplying || isDismissing}
           onClick={onApply}
           size='sm'
           type='button'
@@ -75,7 +77,7 @@ export function AiSuggestionCard({
           {isApplying ? 'Applying…' : applyLabel}
         </Button>
         <Button
-          disabled={isApplying || isDismissing}
+          disabled={!actionsEnabled || isApplying || isDismissing}
           onClick={onDismiss}
           size='sm'
           type='button'

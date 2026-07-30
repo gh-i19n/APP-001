@@ -167,6 +167,9 @@ public final class CoordinationCommercialRequests {
     /** Cancels a provider need while preserving why the planner changed course. */
     public record CancelEngagement(@NotBlank String reason) {}
 
+    /** Requires an auditable explanation before package work is cancelled. */
+    public record CancelPackage(@NotBlank String reason) {}
+
     /** Defines an inspectable package output. */
     public record CreateDeliverable(
         UUID serviceEngagementId,

@@ -19,6 +19,7 @@ import {
   usePlannerEventBlueprint,
   useStageReadiness,
   useStartStageMutation,
+  useEventAuthorization,
 } from "../../hooks/use-planner-event";
 import {
   eventStageNavigation,
@@ -28,6 +29,7 @@ import {
 } from "../../lib/event-navigation";
 import type { StageStatus } from "../../types/orchestration";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { canEventAction } from "../../lib/event-authorization";
 
 interface StageGateViewProperties {
   readonly stage: EventStageSlug;
@@ -70,6 +72,11 @@ export function StageGateView({
     typeof params.eventId === "string" ? params.eventId : undefined;
   const stageNavigation = eventStageNavigation(stage);
   const blueprint = usePlannerEventBlueprint(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const canManageLifecycle = canEventAction(
+    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    "MANAGE_LIFECYCLE",
+  );
   const readiness = useStageReadiness(eventId, stageNavigation.stage);
   const startStage = useStartStageMutation();
   const markReady = useMarkStageReadyMutation();
@@ -128,7 +135,10 @@ export function StageGateView({
         ) : null}
 
         <div className="mt-6 flex flex-wrap gap-2">
-          {status === "NOT_STARTED" ? (
+          {!canManageLifecycle && status !== "COMPLETE" ? (
+            <p className="m-0 text-xs text-ink-4">Lifecycle progression is managed by the Lead Planner.</p>
+          ) : null}
+          {canManageLifecycle && status === "NOT_STARTED" ? (
             <Button
               disabled={!eventId || isMutating}
               onClick={() =>
@@ -139,7 +149,7 @@ export function StageGateView({
               Start {stageNavigation.label}
             </Button>
           ) : null}
-          {status === "IN_PROGRESS" ? (
+          {canManageLifecycle && status === "IN_PROGRESS" ? (
             <Button
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
@@ -154,7 +164,7 @@ export function StageGateView({
               Mark as ready
             </Button>
           ) : null}
-          {status === "IN_PROGRESS" || status === "READY_FOR_GATE" ? (
+          {canManageLifecycle && (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
             <Button
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
@@ -182,7 +192,7 @@ export function StageGateView({
             <div className="space-y-4">
               {groups.map((group) => (
                 <Card
-                  className="border border-rule bg-eo-card"
+                  className="border border-rule-2 bg-eo-card"
                   key={group.code}
                 >
                   <CardHeader>
@@ -225,7 +235,7 @@ export function StageGateView({
               ))}
             </div>
           ) : (
-            <Card className="border border-rule bg-eo-card">
+            <Card className="border border-rule-2 bg-eo-card">
               <CardContent className="flex items-start gap-3 pt-6">
                 <Icon className="mt-0.5 text-ink-5" name="Info" size={16} />
                 <p className="m-0 text-sm leading-relaxed text-ink-4">

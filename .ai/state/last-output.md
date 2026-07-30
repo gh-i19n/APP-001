@@ -1,3 +1,13 @@
+## 2026-07-30 — Authorization scope narrowed to Concept and Coordination
+
+Deferred Control, Culmination, and Closeout at the owner's direction. Repaired
+the current Concept/Coordination policy parity: dependency management now has a
+dedicated action, Coordination commercial controls follow commercial authority,
+package acceptance no longer leaks to collaborators, and assigned Concept
+reviewers can decide reviews without Concept-edit permission. Frontend
+typecheck and backend compilation pass. Procurement guards, scoped audit
+coverage, browser verification, and full suites remain pending.
+
 ## 2026-07-28 — Dependency graph layout restored after owner review
 
 Replaced the new package graph's lifecycle-window offsets and variable-height
@@ -2945,3 +2955,109 @@ The backend rejects candidate edges that would introduce a cycle. Verified:
 tests, and production build all pass. The live route responds on port 3003, but
 Chrome DevTools visual verification remains incomplete because its MCP transport
 is closed.
+## 2026-07-29 — Package-owner readiness journey
+
+Added a package-owner readiness checklist and guided READY transition to the
+Coordination package workspace. The package remains in its existing modal
+surface for this first vertical slice; My Work and a dedicated route remain
+follow-up decisions after the owner journey is validated.
+
+Validation: `git diff --check` passed. Frontend typecheck could not run because
+Node/pnpm is unavailable in the current shell. Net-new test coverage is logged
+in `.ai/state/awaiting-tests.md` and intentionally unwritten.
+## 2026-07-29 — Assigned packages in My Work
+
+Added an event-level My Work projection for ACCOUNTABLE package assignments.
+The signed-in planner sees assigned packages with status and output count, and
+can enter the existing Coordination package surface. My Work remains a queue
+and does not duplicate package editing.
+
+My Work package links now include `packageId`; the Coordination package board
+uses it to open the matching package workspace after loading.
+
+Added the canonical package URL
+`/events/:eventId/coordination/packages/:packageId`, currently bridged to the
+selected package workspace in Master Plan so future full-page promotion will
+not require changing inbound links.
+
+The canonical route now renders the existing package workspace as a full page.
+The compact Master Plan package board still uses the modal presentation, so
+there is one package editor with two appropriate presentation contexts.
+
+Started the event-level RBAC replacement. Coordination package and delivery
+mutations now use assignment-aware backend authorization, and the package
+workspace gates controls against the same event role plus package assignment
+policy. Backend `./gradlew compileJava` passed. Frontend toolchain validation
+is pending because Node/pnpm is unavailable.
+
+Concept authorization migration has started. Brief reading, Concept review,
+approval management, event editing, stage readiness, and Big Idea plan routes
+now use the centralized event action policy. Focused
+`EventControllerIntegrationTest` passes after updating its existing policy
+mock. Net-new authorization coverage remains logged rather than authored.
+
+Validation: `git diff --check` passed. Frontend validation remains blocked
+because Node/pnpm is unavailable in the current shell. Net-new test coverage is
+logged in `.ai/state/awaiting-tests.md`.
+## 2026-07-29 — Latest implementation chunk
+
+Added `canServiceAction` and `canRfpAction` to the centralized event policy. Migrated service coordination/deliverable mutations and procurement RFP mutations to scoped authorization. `./gradlew compileJava` passes. Full check remains to be run after the next slice.
+## 2026-07-29 — Frontend validation
+
+Validated the Eventorch app with the NVM-managed Node 24 toolchain: lint, typecheck, 85 Vitest tests, and Next production build all passed. Browser verification is still unavailable without a Chrome DevTools connector.
+
+## 2026-07-29 — Current frontend slice
+
+Overview and Concept/UOB permission guards are implemented. Collaborators retain read access but no longer receive event-detail, team-invite, Concept review, UOB editing, or Concept reopening controls. Lead planners retain governance actions. Lint, typecheck, 85 tests, and production build pass.
+
+## 2026-07-29 — People and Settings slice
+
+Event People administration and client-contact mutations are now restricted to `MANAGE_TEAM`. Settings Roles & Permissions now references Organization Admin, Lead Planner, Delivery Lead, Service Owner, Collaborator, Reviewer, and Observer, with Organization Admin explicitly treated as organization-scoped. Frontend lint, typecheck, 85 tests, and production build pass.
+
+## 2026-07-29 — People UX improvement
+
+Added access-context cards to the People page so the planning team, assigned-work, and client portal boundaries are explained in the layout. Full frontend validation passes.
+
+## 2026-07-29 — People layout correction
+
+Reworked the People layout based on visual review: removed the distracting access cards, tightened the header and tab hierarchy, and applied `mx-auto max-w-7xl` to the page regions and tab content.
+
+## 2026-07-29 — Governed package removal
+
+Implemented a governance-only package removal workflow. Empty drafts expose
+permanent deletion with backend history checks; packages containing work expose
+reason-required cancellation instead. Cancellation preserves all operational,
+commercial, dependency, and audit evidence. Backend compilation and frontend
+typecheck pass. Final validation also passes: frontend lint, typecheck, 85
+existing tests, production build, and backend `./gradlew check`.
+
+## 2026-07-29 — Visible package archive and history
+
+Cancelled packages now leave the active Master Plan board and appear under a
+recoverable Archived packages section. Deleted drafts disappear after the
+workspace refresh. The page shows a clear completion notice and the five most
+recent package lifecycle records, with a link to the complete event Activity
+page. Package transition, cancellation, and deletion mutations now refresh the
+activity query. Frontend lint, typecheck, 85 tests, production build, and
+backend `./gradlew check` pass. Chrome verification reached `/login` because
+the isolated DevTools browser has no authenticated Eventorch session.
+
+## 2026-07-29 — Package cancellation commercial closeout
+
+Connected package cancellation to the commercial model. Active allocations are
+released, effective estimates and quotes are closed through append-only
+reversals, and commitments plus actuals remain in the canonical totals. Budget
+now separates active package planning from cancelled package records and marks
+retained ledger rows with their archived package context. Frontend lint,
+typecheck, 85 tests, production build, and backend `./gradlew check` pass.
+The isolated Chrome session redirected the Budget URL to login.
+Migration `V129` reconciles previously cancelled packages so existing event
+data does not retain stale allocations or planning forecasts.
+
+## 2026-07-30 — Shared date inputs and migration startup
+
+Removed the remaining primitive HTML date controls from application views and
+composed every date interaction from the shared UI DatePicker. Fixed V129's
+ambiguous `version` reference and verified it directly against local
+PostgreSQL: migration 129 applied successfully and the backend started on port
+8080. Frontend lint, typecheck, 85 tests, and production build pass.

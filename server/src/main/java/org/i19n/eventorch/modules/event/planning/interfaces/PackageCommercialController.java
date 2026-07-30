@@ -31,7 +31,7 @@ public class PackageCommercialController {
 
     /** Reserves authorised commercial capacity for the package. */
     @PostMapping("/allocations")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Allocation>> allocate(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -46,7 +46,7 @@ public class PackageCommercialController {
 
     /** Revises one planned budget purpose while preserving its linked ledger history. */
     @PutMapping("/allocations/{allocationId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Allocation>> revise(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -64,7 +64,7 @@ public class PackageCommercialController {
 
     /** Appends one immutable estimate, quote, commitment, invoice, or payment fact. */
     @PostMapping("/ledger")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.LedgerEntry>> append(
         @PathVariable String eventId,
         @PathVariable UUID packageId,

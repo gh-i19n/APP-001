@@ -32,7 +32,7 @@ public class BudgetVersionController {
     private final BudgetVersionService budgetVersionService;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<BudgetVersionService.BudgetVersionView>>> list(
         @PathVariable String eventId
     ) {
@@ -41,7 +41,7 @@ public class BudgetVersionController {
     }
 
     @PostMapping("/send-for-approval")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> sendForApproval(
         @PathVariable String eventId,
         @RequestBody SendForApprovalRequest request
@@ -54,7 +54,7 @@ public class BudgetVersionController {
     }
 
     @PostMapping("/reopen")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse>> reopen(@PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(
             BudgetResponse.from(budgetVersionService.reopen(eventId))));

@@ -29,13 +29,16 @@ export function ClientContactRow({
   contact,
   eventId,
   portalAccess,
+  canManageTeam,
 }: {
   readonly contact: EventClientContact;
   readonly eventId: string;
   readonly portalAccess: ClientPortalAccess | null;
+  readonly canManageTeam: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const update = useUpdateClientContactMutation(eventId);
   const remove = useRemoveClientContactMutation(eventId);
   const grantPortalAccess = useGrantClientPortalAccessMutation(eventId);
@@ -88,7 +91,10 @@ export function ClientContactRow({
             {portalBadge.label}
           </Badge>
         ) : null}
-        <DropdownMenu>
+        {grantPortalAccess.isPending ? (
+          <span className="text-xs text-ink-4">Sending invitation…</span>
+        ) : null}
+        {canManageTeam ? <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -100,10 +106,12 @@ export function ClientContactRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
-              disabled={grantPortalAccess.isPending}
-              onClick={() => grantPortalAccess.mutate(contact.id)}
+              onClick={() => {
+                setActionsOpen(false);
+                grantPortalAccess.mutate(contact.id);
+              }}
             >
-              {grantPortalAccess.isPending ? "Sending…" : inviteLabel}
+              {inviteLabel}
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={createApproval.isPending || sendApproval.isPending}
@@ -114,7 +122,10 @@ export function ClientContactRow({
             {portalAccess ? (
               <DropdownMenuItem
                 disabled={revokePortalAccess.isPending}
-                onClick={() => revokePortalAccess.mutate(portalAccess.id)}
+                onClick={() => {
+                  setActionsOpen(false);
+                  revokePortalAccess.mutate(portalAccess.id);
+                }}
               >
                 {revokePortalAccess.isPending
                   ? "Revoking…"
@@ -122,7 +133,7 @@ export function ClientContactRow({
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setEditing(true)}>
+            <DropdownMenuItem onClick={() => { setActionsOpen(false); setEditing(true); }}>
               Edit
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -134,10 +145,10 @@ export function ClientContactRow({
               {remove.isPending ? "Removing…" : "Remove"}
             </DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu> : null}
       </div>
 
-      <ClientContactDialog
+      {canManageTeam ? <ClientContactDialog
         open={editing}
         onOpenChange={(open) => {
           if (!open) setEditing(false);
@@ -159,9 +170,9 @@ export function ClientContactRow({
             { onSuccess: () => setEditing(false) },
           );
         }}
-      />
+      /> : null}
 
-      <ClientGovernanceDialog
+      {canManageTeam ? <ClientGovernanceDialog
         open={governanceOpen}
         contactName={contact.name}
         sending={createApproval.isPending || sendApproval.isPending}
@@ -197,7 +208,7 @@ export function ClientContactRow({
             },
           );
         }}
-      />
+      /> : null}
     </>
   );
 }

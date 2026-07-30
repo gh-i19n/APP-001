@@ -19,7 +19,7 @@ public class CloseoutController {
     private final CloseoutService closeoutService;
 
     @GetMapping("/checklist")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<CloseoutChecklistResponse>> checklist(
         @PathVariable String eventId
     ) {

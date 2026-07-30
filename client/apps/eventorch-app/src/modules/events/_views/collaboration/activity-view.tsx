@@ -6,6 +6,7 @@ import { useEventActivity } from "../../hooks/use-collaboration";
 import { useOrganizationMembers } from "../../hooks/use-planner-event";
 import { DesignShell } from "../dashboards/shared/design-shell";
 
+/** Shows the durable operational history recorded across the event lifecycle. */
 export function ActivityView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -24,11 +25,12 @@ export function ActivityView() {
             Activity
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
-            Assignment, discussion, and resolution changes across this event.
+            Package lifecycle, assignments, discussions, commercial decisions,
+            and resolutions recorded across this event.
           </p>
         </div>
 
-        <div className="max-w-3xl rounded-xl border border-rule bg-eo-card">
+        <div className="max-w-3xl rounded-xl border border-rule-2 bg-eo-card">
           {activity.isLoading ? (
             <p className="p-6 text-sm text-ink-4">Loading event activity...</p>
           ) : activity.isError ? (

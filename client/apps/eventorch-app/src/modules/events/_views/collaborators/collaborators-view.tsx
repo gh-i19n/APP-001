@@ -10,13 +10,16 @@ export function CollaboratorsView() {
   const currentUserId = session?.user?.employee?.id as string | undefined;
 
   return (
-    <div className="p-6 sm:p-8">
-      <h1 className="mb-1 font-serif text-2xl font-medium text-ink">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mb-8 border-b border-rule pb-6">
+        <div className="mb-2 text-xs font-medium uppercase tracking-widest text-ink-4">Organization workspace</div>
+        <h1 className="m-0 mb-1 font-serif text-3xl font-normal tracking-tight text-ink">
         Collaborators
-      </h1>
-      <p className="mb-8 max-w-lg text-sm text-ink-4">
-        Manage workspace members and their access level.
-      </p>
+        </h1>
+        <p className="m-0 max-w-2xl text-sm text-ink-4">
+          Manage organization members and their organization-level access. Event roles are managed from each event&rsquo;s People page.
+        </p>
+      </div>
 
       <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
         {isLoading ? (

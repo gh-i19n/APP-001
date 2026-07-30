@@ -52,7 +52,7 @@ export function Login() {
           </p>
         </div>
 
-        <Card className='border border-rule rounded-lg bg-eo-card'>
+        <Card className='border border-rule-2 rounded-lg bg-eo-card'>
           <CardContent className='p-6'>
             <FormProvider {...form}>
               <form onSubmit={submitLogin} className='space-y-5'>

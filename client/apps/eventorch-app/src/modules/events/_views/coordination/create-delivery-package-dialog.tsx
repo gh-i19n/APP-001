@@ -26,7 +26,6 @@ import type {
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
-  PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
 export interface DeliveryPackageDraft {
   readonly name: string;
@@ -79,9 +78,6 @@ export function CreateDeliveryPackageDialog({
   const [budgetTreatment, setBudgetTreatment] =
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
   const [ownerId, setOwnerId] = useState<string | undefined>();
-  const [targetEndDate, setTargetEndDate] = useState("");
-  const [scheduleWindow, setScheduleWindow] =
-    useState<PackageScheduleWindow>("PRE_EVENT");
   const [budgetPurposes, setBudgetPurposes] = useState<
     { label: string; amount: number }[]
   >([]);
@@ -110,8 +106,6 @@ export function CreateDeliveryPackageDialog({
     setStrategy(initialDraft?.deliveryStrategy ?? "UNDECIDED");
     setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
     setOwnerId(undefined);
-    setTargetEndDate("");
-    setScheduleWindow(initialDraft?.scheduleWindow ?? "PRE_EVENT");
     setBudgetPurposes(
       initialDraft?.budgetPurposes?.map((item) => ({ ...item })) ?? [],
     );
@@ -135,8 +129,6 @@ export function CreateDeliveryPackageDialog({
         scope,
         deliveryStrategy: strategy,
         budgetTreatment,
-        targetEndDate: targetEndDate || undefined,
-        scheduleWindow,
         accountableTeamMemberId: ownerId,
         budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
         providerServices: providerServices.filter(
@@ -158,8 +150,6 @@ export function CreateDeliveryPackageDialog({
           setStrategy("UNDECIDED");
           setBudgetTreatment("TO_BE_ESTIMATED");
           setOwnerId(undefined);
-          setTargetEndDate("");
-          setScheduleWindow("PRE_EVENT");
           setBudgetPurposes([]);
           setProviderServices([]);
           setDeliverables([]);
@@ -290,37 +280,6 @@ export function CreateDeliveryPackageDialog({
                   {member.role ? ` · ${member.role}` : ""}
                 </SelectItem>
               ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="package-target-date">Target delivery date</Label>
-          <Input
-            id="package-target-date"
-            type="date"
-            value={targetEndDate}
-            onChange={(event) => setTargetEndDate(event.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>Timeline window</Label>
-          <Select
-            value={scheduleWindow}
-            onValueChange={(value) =>
-              setScheduleWindow(value as PackageScheduleWindow)
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
-                ([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ),
-              )}
             </SelectContent>
           </Select>
         </div>

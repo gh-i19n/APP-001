@@ -22,6 +22,9 @@ export function ResolutionEngine({
   clientContacts,
   briefConfirmed = false,
   briefEdited = false,
+  currentUserId,
+  canManageQuestions = true,
+  canResolveAssignedQuestions = true,
   onResolveIssue,
   onAddService,
   onEscalateIssue,
@@ -32,6 +35,8 @@ export function ResolutionEngine({
   onConvertToRisk,
   onCheckBlastRadius,
   onSetDueDate,
+  onApproveAnswer,
+  onRejectAnswer,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>("ALL");
   const [resolvedOverrides, setResolvedOverrides] = useState<
@@ -143,6 +148,9 @@ export function ResolutionEngine({
               clientContacts={clientContacts}
               briefConfirmed={briefConfirmed}
               briefEdited={briefEdited}
+              currentUserId={currentUserId}
+              canManageQuestions={canManageQuestions}
+              canResolveAssignedQuestions={canResolveAssignedQuestions}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}
@@ -153,6 +161,8 @@ export function ResolutionEngine({
               onConvertToRisk={onConvertToRisk}
               onCheckBlastRadius={onCheckBlastRadius}
               onSetDueDate={onSetDueDate}
+              onApproveAnswer={onApproveAnswer}
+              onRejectAnswer={onRejectAnswer}
               onResolved={markResolved}
             />
           ))}

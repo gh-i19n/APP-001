@@ -5,6 +5,7 @@ import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
 
 interface RecordRfpProposalDialogProps {
@@ -109,12 +110,11 @@ export function RecordRfpProposalDialog({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="proposal-valid-until">Quote valid until</Label>
-          <Input
-            id="proposal-valid-until"
-            type="date"
+          <Label>Quote valid until</Label>
+          <DatePicker
+            placeholder="Select validity date"
             value={validUntil}
-            onChange={(event) => setValidUntil(event.target.value)}
+            onChange={setValidUntil}
           />
         </div>
       </div>

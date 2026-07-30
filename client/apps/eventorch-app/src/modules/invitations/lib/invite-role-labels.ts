@@ -1,23 +1,22 @@
 import type { EventRole } from "@/modules/events/types/corporate-planning";
 
 /**
- * Invite-facing labels for access tiers. DELIVERY_LEAD is presented as
- * "Editor" throughout the invite journey (modal, pending badge, accept page) —
- * the domain role name describes a contextual assignment the invitee does not
- * hold yet. SERVICE_OWNER is kept only so legacy invites render; it is not
- * offered as an invite-time choice.
+ * Invite-facing labels for the event roles that can be assigned to a team
+ * member. Organization Admin is intentionally absent because it is managed at
+ * organization scope, not from an event invitation.
  */
 export const INVITE_ROLE_LABELS: Record<EventRole, string> = {
   LEAD_PLANNER: "Lead planner",
   DELIVERY_LEAD: "Editor",
-  SERVICE_OWNER: "Service owner",
   COLLABORATOR: "Collaborator",
+  REVIEWER: "Reviewer",
+  OBSERVER: "Observer",
 };
 
 /**
- * Invite-time access tiers. SERVICE_OWNER is intentionally not offered here —
- * it is assigned contextually when someone becomes the owner of a specific
- * service, not picked blind at invite time.
+ * Invite-time access tiers. Service owner remains available for teams that
+ * assign service ownership during invitation; assignments still constrain the
+ * resources the member can mutate.
  */
 export const INVITE_ROLE_OPTIONS: ReadonlyArray<{
   value: EventRole;
@@ -37,6 +36,16 @@ export const INVITE_ROLE_OPTIONS: ReadonlyArray<{
   {
     value: "COLLABORATOR",
     label: INVITE_ROLE_LABELS.COLLABORATOR,
-    description: "Can view and comment only",
+    description: "Contributes to assigned work and can comment",
+  },
+  {
+    value: "REVIEWER",
+    label: INVITE_ROLE_LABELS.REVIEWER,
+    description: "Reviews and comments without changing authoritative work",
+  },
+  {
+    value: "OBSERVER",
+    label: INVITE_ROLE_LABELS.OBSERVER,
+    description: "Read-only event visibility",
   },
 ];

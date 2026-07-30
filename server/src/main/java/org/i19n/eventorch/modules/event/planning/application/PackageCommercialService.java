@@ -12,6 +12,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllo
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
@@ -20,8 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Owns package allocations and append-only commercial facts. Every total is
@@ -49,6 +55,7 @@ public class PackageCommercialService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        requireOpenForPlanning(deliveryPackage);
         CommercialBudget budget = requireBudget(event.getId());
         validateAllocation(deliveryPackage, command);
         if (command.fundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
@@ -100,6 +107,7 @@ public class PackageCommercialService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        requireOpenForPlanning(deliveryPackage);
         CommercialBudget budget = requireBudget(event.getId());
         PackageAllocation allocation = commercialPort
             .findActiveAllocationsByPackageId(packageId)
@@ -176,6 +184,7 @@ public class PackageCommercialService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
         CommercialBudget budget = requireBudget(event.getId());
+        validateCancelledPackageEntry(deliveryPackage, command.entryType());
         validateEntry(command, budget);
         ServiceEngagement engagement = command.serviceEngagementId() == null
             ? null
@@ -223,6 +232,145 @@ public class PackageCommercialService {
             null
         );
         return saved;
+    }
+
+    /**
+     * Releases planning authority when a package is cancelled while preserving
+     * commitments and actuals that finance still needs to settle and audit.
+     */
+    @Transactional
+    public CommercialCancellationResult releaseForCancellation(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        String reason
+    ) {
+        CommercialBudget budget = commercialPort
+            .findBudgetByEventId(event.getId())
+            .orElse(null);
+        if (budget == null) {
+            return new CommercialCancellationResult(BigDecimal.ZERO, 0);
+        }
+        List<PackageAllocation> allocations =
+            commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId());
+        BigDecimal releasedAmount = allocations.stream()
+            .filter(allocation ->
+                allocation.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET)
+            .map(PackageAllocation::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        allocations.forEach(allocation -> {
+            allocation.setActive(false);
+            commercialPort.saveAllocation(allocation);
+        });
+
+        List<CommercialLedgerEntry> allEntries =
+            commercialPort.findLedgerEntriesByBudgetId(budget.getId());
+        Set<UUID> alreadySuperseded = allEntries.stream()
+            .filter(this::isAuthoritative)
+            .map(CommercialLedgerEntry::getSupersedesEntryId)
+            .filter(java.util.Objects::nonNull)
+            .collect(Collectors.toCollection(HashSet::new));
+        List<CommercialLedgerEntry> planningEntries = allEntries.stream()
+            .filter(entry ->
+                deliveryPackage.getId().equals(entry.getDeliveryPackageId()))
+            .filter(entry -> !alreadySuperseded.contains(entry.getId()))
+            .filter(this::isApprovedPlanningEntry)
+            .toList();
+        planningEntries.forEach(entry ->
+            commercialPort.saveLedgerEntry(cancellationReversal(
+                entry,
+                reason,
+                budget.getCurrency()
+            ))
+        );
+
+        if (!allocations.isEmpty() || !planningEntries.isEmpty()) {
+            collaborationService.trackActivity(
+                event.getOrganizationId(),
+                event.getId(),
+                "PACKAGE_COMMERCIAL_RELEASED",
+                PACKAGE_ENTITY,
+                deliveryPackage.getId(),
+                tenantContext.getUserId(),
+                releasedAmount + " " + budget.getCurrency() + " released and "
+                    + planningEntries.size() + " planning record(s) closed for "
+                    + deliveryPackage.getName(),
+                reason
+            );
+        }
+        return new CommercialCancellationResult(
+            releasedAmount,
+            planningEntries.size()
+        );
+    }
+
+    /** Builds the append-only reversal that neutralizes one estimate or quote. */
+    private CommercialLedgerEntry cancellationReversal(
+        CommercialLedgerEntry original,
+        String reason,
+        String currency
+    ) {
+        CommercialLedgerEntry reversal = new CommercialLedgerEntry();
+        reversal.setCommercialBudgetId(original.getCommercialBudgetId());
+        reversal.setDeliveryPackageId(original.getDeliveryPackageId());
+        reversal.setPackageAllocationId(original.getPackageAllocationId());
+        reversal.setServiceEngagementId(original.getServiceEngagementId());
+        reversal.setParentEntryId(original.getId());
+        reversal.setSupersedesEntryId(original.getId());
+        reversal.setEntryType(original.getEntryType());
+        reversal.setStatus(CommercialLedgerStatus.REVERSED);
+        reversal.setAmount(original.getAmount());
+        reversal.setCurrency(currency);
+        reversal.setReference(original.getReference());
+        reversal.setDescription("Closed when package was cancelled: " + reason.trim());
+        reversal.setEffectiveDate(LocalDate.now());
+        reversal.setCreatedBy(tenantContext.getUserId());
+        reversal.setApprovedBy(tenantContext.getUserId());
+        reversal.setApprovedAt(Instant.now());
+        return reversal;
+    }
+
+    /** Limits automatic cancellation reversals to uncommitted planning facts. */
+    private boolean isApprovedPlanningEntry(CommercialLedgerEntry entry) {
+        return isAuthoritative(entry)
+            && (entry.getStatus() == CommercialLedgerStatus.APPROVED
+                || entry.getStatus() == CommercialLedgerStatus.POSTED)
+            && (entry.getEntryType() == CommercialLedgerEntryType.PACKAGE_ESTIMATE
+                || entry.getEntryType() == CommercialLedgerEntryType.SUPPLIER_QUOTE);
+    }
+
+    /** Recognizes records that can supersede an earlier append-only fact. */
+    private boolean isAuthoritative(CommercialLedgerEntry entry) {
+        return entry.getStatus() == CommercialLedgerStatus.APPROVED
+            || entry.getStatus() == CommercialLedgerStatus.POSTED
+            || entry.getStatus() == CommercialLedgerStatus.REVERSED;
+    }
+
+    /** Prevents cancelled work from reserving or revising planning capacity. */
+    private void requireOpenForPlanning(DeliveryPackage deliveryPackage) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED) {
+            throw new IllegalStateException(
+                "Restore the package before changing its planned budget.");
+        }
+    }
+
+    /**
+     * Allows post-cancellation settlement records but rejects new estimates,
+     * quotes, commitments, and budget changes for work that is no longer live.
+     */
+    private void validateCancelledPackageEntry(
+        DeliveryPackage deliveryPackage,
+        CommercialLedgerEntryType entryType
+    ) {
+        if (deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.CANCELLED) {
+            return;
+        }
+        if (entryType != CommercialLedgerEntryType.INVOICE
+            && entryType != CommercialLedgerEntryType.PAYMENT
+            && entryType != CommercialLedgerEntryType.CREDIT) {
+            throw new IllegalStateException(
+                "Cancelled packages only accept invoices, payments, or credits "
+                    + "needed to settle existing obligations.");
+        }
     }
 
     /** Enforces allocation semantics before writing commercial authority. */
@@ -333,5 +481,11 @@ public class PackageCommercialService {
         String reference,
         String description,
         java.time.LocalDate effectiveDate
+    ) {}
+
+    /** Summarizes the financial planning records closed during cancellation. */
+    public record CommercialCancellationResult(
+        BigDecimal releasedAmount,
+        int reversedPlanningEntries
     ) {}
 }

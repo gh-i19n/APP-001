@@ -85,8 +85,9 @@ export type TeamMemberLayer = "GOVERNANCE" | "PLANNING" | "DELIVERY";
 export type EventRole =
   | "LEAD_PLANNER"
   | "DELIVERY_LEAD"
-  | "SERVICE_OWNER"
-  | "COLLABORATOR";
+  | "COLLABORATOR"
+  | "REVIEWER"
+  | "OBSERVER";
 
 export interface TeamMemberRef {
   readonly id: string;

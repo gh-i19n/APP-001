@@ -14,7 +14,8 @@ public interface PlanPatchRepository extends JpaRepository<PlanPatch, UUID>, Pla
     }
 
     List<PlanPatch> findByEventIdOrderByCreatedAtDesc(UUID eventId);
-    List<PlanPatch> findByIssueId(UUID issueId);
-
     List<PlanPatch> findByBatchIdAndStatusNot(UUID batchId, PlanPatch.PatchStatus status);
+
+    @Override
+    List<PlanPatch> findByIssueId(UUID issueId);
 }

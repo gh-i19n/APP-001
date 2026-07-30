@@ -36,7 +36,7 @@ public class BudgetEstimateController {
     private final TenantContext tenantContext;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> get(@PathVariable String eventId) {
         BudgetEstimateResponse response = budgetEstimateService
             .getEstimate(eventIdResolver.resolve(eventId))
@@ -46,7 +46,7 @@ public class BudgetEstimateController {
     }
 
     @PostMapping("/generate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> generate(
         @PathVariable String eventId,
         @RequestBody(required = false) GenerateEstimateRequest request
@@ -66,7 +66,7 @@ public class BudgetEstimateController {
      * resolved the estimate cannot be accepted.
      */
     @PostMapping("/uncatalogued/{itemId}/resolve")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> resolveUncatalogued(
         @PathVariable String eventId,
         @PathVariable String itemId,
@@ -91,7 +91,7 @@ public class BudgetEstimateController {
     ) {}
 
     @PutMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> update(
         @PathVariable String eventId,
         @RequestBody BudgetEstimateDraft draft
@@ -101,7 +101,7 @@ public class BudgetEstimateController {
     }
 
     @PostMapping("/approve")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> approve(@PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
             budgetEstimateService.approveEstimate(

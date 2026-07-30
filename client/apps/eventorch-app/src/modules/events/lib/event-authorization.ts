@@ -1,0 +1,93 @@
+import type { EventPermission, EventRole } from "../types/orchestration";
+import type { DeliveryPackage } from "../types/coordination-commercial";
+
+export type PackageAuthorizationAction =
+  | "MANAGE_ASSIGNED_PACKAGE"
+  | "MANAGE_ASSIGNED_DELIVERY"
+  | "ACCEPT_PACKAGE_OUTPUT";
+
+/** Event-level actions shared with the backend policy vocabulary. */
+export type EventAuthorizationAction =
+  | "VIEW_EVENT"
+  | "EDIT_CONCEPT"
+  | "MANAGE_TEAM"
+  | "GOVERN_COORDINATION"
+  | "MANAGE_DEPENDENCIES"
+  | "MANAGE_COMMERCIALS"
+  | "MANAGE_RISKS"
+  | "MANAGE_LIFECYCLE"
+  | "APPROVE_PLAN"
+  | "COMMENT"
+  | "POST_TO_FEED";
+
+/** Describes the effective event policy needed by a feature view. */
+export interface EventAuthorizationSnapshot {
+  readonly role: EventRole | null;
+  readonly permissions: readonly EventPermission[];
+}
+
+/** Returns whether the event-level policy grants one capability. */
+export function canEvent(
+  authorization: EventAuthorizationSnapshot | null | undefined,
+  permission: EventPermission,
+): boolean {
+  return authorization?.permissions.includes(permission) ?? false;
+}
+
+/** Mirrors the canonical backend event-role matrix for display-only decisions. */
+export function canEventAction(
+  authorization: EventAuthorizationSnapshot | null | undefined,
+  action: EventAuthorizationAction,
+): boolean {
+  if (!authorization) return false;
+  if (authorization.role === null && canEvent(authorization, "EDIT_PLAN"))
+    return true;
+  if (action === "VIEW_EVENT") return true;
+  if (action === "COMMENT") return authorization.role !== "OBSERVER";
+  if (authorization.role === "LEAD_PLANNER") return true;
+  if (authorization.role !== "DELIVERY_LEAD") return false;
+  return (
+    action === "POST_TO_FEED" ||
+    action === "MANAGE_DEPENDENCIES" ||
+    action === "MANAGE_RISKS"
+  );
+}
+
+/**
+ * Applies the same package-scoped rule as the backend for the signed-in user.
+ * This is a display decision only; every mutation is still checked server-side.
+ */
+export function canPackage(
+  authorization: EventAuthorizationSnapshot | null | undefined,
+  deliveryPackage: DeliveryPackage,
+  currentTeamMemberId: string | null | undefined,
+  action: PackageAuthorizationAction,
+): boolean {
+  if (!authorization) return false;
+  if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
+    return true;
+  }
+  if (authorization.role === "LEAD_PLANNER") return true;
+  if (action === "ACCEPT_PACKAGE_OUTPUT") return false;
+  if (
+    authorization.role === "DELIVERY_LEAD" &&
+    action === "MANAGE_ASSIGNED_DELIVERY"
+  )
+    return true;
+  if (!currentTeamMemberId) return false;
+  const assignment = deliveryPackage.assignments.find(
+    (item) =>
+      item.teamMemberId === currentTeamMemberId && item.role !== "OBSERVER",
+  );
+  if (!assignment) return false;
+  if (
+    (assignment.role === "ACCOUNTABLE" || assignment.role === "RESPONSIBLE") &&
+    (action === "MANAGE_ASSIGNED_PACKAGE" ||
+      action === "MANAGE_ASSIGNED_DELIVERY")
+  ) {
+    return true;
+  }
+  return (
+    assignment.role === "CONTRIBUTOR" && action === "MANAGE_ASSIGNED_DELIVERY"
+  );
+}

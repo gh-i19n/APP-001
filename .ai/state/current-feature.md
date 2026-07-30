@@ -1,5 +1,22 @@
 # Current Feature Context
 
+## 2026-07-30 — Concept and Coordination authorization only
+
+The owner narrowed the active lifecycle-authorization goal to Concept and
+Coordination. Control, Culmination, and Closeout authorization work is deferred.
+The current slice is aligning the backend decision kernel and frontend guards
+for Concept governance, assigned internal review, Coordination portfolio
+governance, package-scoped delivery, dependencies, final output acceptance, and
+commercial authority.
+
+The first parity repair compiles: Delivery Leads can manage dependencies without
+receiving package-portfolio governance; package commercial controls are hidden
+unless the event policy grants commercial authority; final output acceptance is
+Lead Planner authority; and assigned Concept reviewers can submit their review
+decision without receiving Concept-edit authority. Frontend typecheck and
+backend `compileJava` pass. Full validation and the remaining procurement/audit
+parity review are still pending.
+
 ## 2026-07-28 — Restore the established dependency graph presentation
 
 Restoring the Coordination package dependency canvas after owner review found
@@ -5863,3 +5880,183 @@ allocations; 5 engagements; 5 deliverables.
 - Backend `./gradlew check` passed. Frontend lint, typecheck, all 79 tests, and
   the production build reported success; the idle pnpm wrapper was terminated
   after Turbo completed.
+## 2026-07-29 — Package-owner readiness journey started
+
+Started the package-owner journey on `feature/package-owner-journey`. The
+existing Coordination package workspace modal now includes a derived readiness
+checklist and one guided `Mark package ready` action. The checklist makes the
+next step after assignment explicit while reusing the server's existing READY
+transition validation. It checks accountable ownership, delivery approach,
+budget treatment, target date, accepted outputs, and either provider service
+engagement or internal delivery tasks.
+
+The checklist now also identifies the first missing decision as the package
+owner's next action. My Work remains the personal queue; package execution
+continues in the package workspace. The next likely vertical slice is adding
+package assignments to the My Work projection so an assigned planner can enter
+this workspace from their queue.
+
+That projection is now present for the event-level My Work page. It matches the
+signed-in user to the event team member attached to an ACCOUNTABLE package
+assignment, shows the package status and output count, and links to the existing
+Coordination package surface. My Work remains a queue; it does not duplicate
+package editing.
+
+The link now carries `packageId` to Coordination Master Plan. The package board
+opens the matching package workspace automatically after its data loads, making
+the personal queue a direct entry point without creating a second editor.
+
+Added the canonical package URL
+`/events/:eventId/coordination/packages/:packageId`. It currently bridges to
+the selected package in Master Plan so future full-page promotion can preserve
+all inbound links.
+
+Promoted that route to the primary full-page package workspace. The existing
+package workspace content is now rendered through a reusable AppDialog
+presentation mode: compact portfolio usage remains a modal, while the
+canonical package route uses a full-page layout with the same owner, lifecycle,
+health, budget, services, tasks, deliverables, acceptance, and readiness
+controls. This avoids two competing package editors.
+
+## 2026-07-29 — Scoped event authorization started
+
+The event authorization audit found that the existing event RBAC was too broad:
+package assignment did not affect authorization, and Coordination mutations
+mostly required the event-wide EDIT_PLAN permission. Added an
+EventAuthorizationAction vocabulary and assignment-aware
+EventPermissions.canPackageAction policy. Lead and delivery planners govern
+the portfolio; accountable/responsible assignees manage their package;
+contributors manage assigned delivery work; reviewers accept outputs; and
+observers cannot mutate.
+
+Migrated Coordination package and package-delivery mutation controllers to the
+scoped policy. Added the frontend event authorization types, event-detail
+permission hook, shared package policy helper, and package workspace action
+gates. The frontend is a display guard only; Spring authorization remains the
+server authority.
+
+Started Concept migration: added event action and plan action policy entry
+points, moved Brief reading, Concept review, approval management, event
+editing, stage readiness, and Big Idea routes onto the action vocabulary. The
+existing EventController integration fixture was updated to stub the new policy
+method. The focused `EventControllerIntegrationTest` passes; the earlier
+full-suite failures were caused by that missing fixture stub.
+
+No new tests were written; the behavior is recorded in
+`.ai/state/awaiting-tests.md` per repository workflow. Frontend validation is
+currently blocked in this shell because Node/pnpm is unavailable. `git diff
+--check` passes.
+## 2026-07-29 — Service and procurement authorization slice
+
+Implemented resource-scoped authorization for legacy service coordination and the package-centred RFP workflow. Service mutations now use the assigned service owner or portfolio planner policy; RFP mutations resolve the RFP to its delivery package before evaluating package assignment authority. Backend compilation passes with `./gradlew compileJava`. New behavioral tests remain listed in `awaiting-tests.md` per repository workflow.
+## 2026-07-29 — Lifecycle visibility and team governance slice
+
+Migrated Control Centre and Closeout visibility, event documents, client contacts, and team-member endpoints away from legacy permission strings. Client-contact mutations now require `MANAGE_TEAM`; read endpoints use `VIEW_EVENT`. `./gradlew compileJava` passes.
+## 2026-07-29 — Control ownership slice
+
+Migrated collaboration reads and work-item creation to centralized actions, tightened planning-issue administration to `MANAGE_RISKS`, and added the previously missing authorization gate to service lifecycle transitions. `./gradlew compileJava` passes.
+## 2026-07-29 — Coordination policy vocabulary cleanup
+
+Migrated package creation, assignment, dependency, and baseline annotations to centralized actions; migrated proposal decisions to service-scoped delivery authority; and migrated plan-intelligence writes to `EDIT_CONCEPT`. `./gradlew compileJava` passes.
+## 2026-07-29 — Frontend collaboration gate
+
+Added a role-aware gate around My Work's Add work item action. Only lead and delivery planners can create event-level work items; service owners and collaborators can still view and work assigned items. Frontend checks could not run because `node` and `pnpm` are unavailable in the environment.
+## 2026-07-29 — Frontend Coordination governance gate
+
+Added the event authorization snapshot to the package planning workspace and disabled dependency creation, suggestion acceptance, and dependency satisfaction for users outside lead/delivery planner roles. `git diff --check` passes; frontend runtime checks remain unavailable because Node/pnpm are not installed.
+## 2026-07-29 — Authorization audit and revocation slice
+
+Added structured authorization decision logging at the centralized `EventPermissions.canEventAction` boundary. Confirmed revocation remains database-backed: active organization membership and current event-team membership are rechecked for each decision. Full backend validation passes with `./gradlew check`. Durable audit persistence and explicit audit-query UI remain future work.
+## 2026-07-29 — Durable authorization audit trail
+
+Replaced log-only authorization evidence with persisted `AuthorizationAudit` records, a repository boundary, a `REQUIRES_NEW` application service, and Flyway migration `V127`. The centralized policy records role denials and unknown actions while preserving the authorization result if audit persistence fails. Full `./gradlew check` passes.
+## 2026-07-29 — Authorization audit query surface
+
+Added an event-scoped governance endpoint at `/api/v1/events/{eventId}/authorization-audit`, backed by an application port and service. Access requires `MANAGE_TEAM`; responses expose decision metadata without repository leakage. Full `./gradlew check` passes.
+## 2026-07-29 — Lifecycle transition policy slice
+
+Added `MANAGE_LIFECYCLE` to the authorization vocabulary and migrated phase/stage transition endpoints to it. Concept reopening now requires `EDIT_CONCEPT`. Full `./gradlew check` passes.
+## 2026-07-29 — Legacy authorization compatibility boundary
+
+Changed legacy event/plan permission helpers into adapters over `canEventAction`, translating `READ`, `EDIT_PLAN`, `APPROVE_PLAN`, and related names into centralized actions. This removes the competing legacy policy path while preserving controller compatibility. Full `./gradlew check` passes.
+## 2026-07-29 — Frontend authorization audit data layer
+
+Added typed authorization-audit DTOs, an `EventsService` wrapper, a query-key entry, and `useAuthorizationAudit`. No raw `fetch` was introduced. Frontend checks remain unavailable because Node/pnpm are not installed; backend remains green from the previous full check.
+## 2026-07-29 — Frontend authorization audit panel
+
+Added a reusable governance panel to the event Overview page. It is gated by `MANAGE_TEAM` and displays recent persisted authorization decisions with role, reason, and allow/deny status. `git diff --check` passes. Frontend lint/typecheck/build and browser verification remain unavailable because Node/pnpm/browser connectors are not present.
+## 2026-07-29 — Shared frontend action policy
+
+Added a frontend `canEventAction` evaluator matching the backend action vocabulary and routed My Work creation and Coordination dependency governance gates through it. Backend `./gradlew check` and `git diff --check` pass; frontend checks remain unavailable without Node/pnpm.
+## 2026-07-29 — Audit endpoint boundary cleanup
+
+Moved event identifier resolution into `AuthorizationAuditService` so the audit controller delegates one complete use case and no longer orchestrates multiple application services. Full `./gradlew check` and `git diff --check` pass.
+## 2026-07-29 — Frontend validation correction
+
+The client toolchain was available through `/home/i19n/.nvm/versions/node/v24.18.0/bin` and the existing monorepo dependencies. From `client/apps/eventorch-app`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` all pass. Vitest reported 13 files and 85 tests passing. Browser rendering remains unverified because no Chrome DevTools connector is available.
+## 2026-07-29 — Visible frontend authorization status
+
+Added `EventAuthorizationStatus` to the shared `DesignShell`, so Concept, Coordination, Control, Culmination, Closeout, and other event pages visibly show the current event role and governance boundary. Frontend `pnpm lint`, `pnpm typecheck`, `pnpm test` (85 tests), and `pnpm build` all pass.
+
+## 2026-07-29 — Overview and Concept frontend guards
+
+Added reusable `EventActionGuard` and `ReadOnlyNotice` primitives. Overview now hides event-detail editing from collaborators and only renders Invite Team for `MANAGE_TEAM`. Concept/UOB keeps the document visible to collaborators but removes section editing, chapter review actions, and Concept reopening; lead planners retain those actions. Frontend lint, typecheck, 85 existing tests, and production build pass. Browser rendering remains unverified because no Chrome DevTools connector is available.
+
+## 2026-07-29 — People and Settings authorization slice
+
+Guarded event planning-team administration and client-contact administration with `MANAGE_TEAM`: collaborators can see the roster and client context but cannot invite, assign, edit, remove, revoke, or issue governance requests. Updated Settings Roles & Permissions to display the seven-role reference and clarified that Organization Admin is managed at organization scope. Frontend lint, typecheck, 85 existing tests, and production build pass. Browser rendering remains unverified because no Chrome DevTools connector is available.
+
+## 2026-07-29 — People access-context layout
+
+Added a compact People page orientation row explaining the three boundaries users are entering: Planning team, Assigned work, and Client portal. This makes the role-versus-assignment model visible before users interact with the tabs. Frontend lint, typecheck, 85 existing tests, and production build pass. Browser rendering remains unverified because no Chrome DevTools connector is available.
+
+## 2026-07-29 — People layout correction
+
+Removed the overly explanatory three-card row after visual review. The People page now uses a restrained page header, a single professional tab workflow, and `mx-auto max-w-7xl` containers for the header, tabs, team roster, and client contacts content. Frontend validation passes.
+
+## 2026-07-29 — Governed package removal
+
+Coordination now distinguishes an unused draft from a package with planning
+history. Lead planners and delivery leads may permanently delete only a DRAFT
+with no tasks, deliverables, provider services, allocations, ledger entries,
+RFP history, or dependencies. Every other active package is cancelled through
+a reason-required workflow that preserves its records and can later be restored
+to planning. Collaborators receive neither removal action. Direct cancellation
+was removed from the lifecycle selector so the audit reason cannot be bypassed.
+
+## 2026-07-29 — Visible package archive and history
+
+Master Plan now excludes cancelled packages from the active portfolio and
+places them in a labelled, recoverable Archived packages section. Permanent
+draft deletion removes the card after the workspace refresh. Both outcomes
+show an immediate confirmation message, invalidate the event activity query,
+and appear in a Recent package history section linked to the full Activity
+page. Frontend lint, typecheck, 85 existing tests, production build, and
+backend `./gradlew check` pass. Chrome reached the app but redirected the
+isolated browser session to login, so the authenticated rendering remains
+unverified in that browser context.
+
+## 2026-07-29 — Package cancellation commercial closeout
+
+Cancelling a package now releases every active allocation and appends reversal
+records for approved estimates and supplier quotes. Commitments, invoices,
+payments, and credits remain effective for settlement and audit. Restoring a
+package does not silently reclaim released money. Budget now lists only active
+packages under planned budget and places cancelled packages in a separate
+financial-history section with retained ledger records. The cancellation
+dialog explains these consequences before confirmation. Frontend lint,
+typecheck, 85 tests, production build, and backend `./gradlew check` pass.
+Chrome redirected the isolated browser to login, so authenticated Budget
+rendering remains unverified there. Migration `V129` applies the same release
+and append-only reversal rules to packages cancelled before this implementation.
+
+## 2026-07-30 — Shared date input completion and V129 startup repair
+
+Replaced native browser date inputs with the shared `@eventorch/ui` DatePicker
+across invoice/payment records, RFP deadlines, proposal validity, work items,
+service tasks, client governance, and public planning-issue review. The only
+remaining `type="date"` declaration is the `FormField` configuration that
+already renders the shared DatePicker. Corrected V129's joined update to
+qualify the allocation version column; local PostgreSQL successfully applied
+all 129 migrations and the backend reached `Started EventorchApplication`.
+Frontend lint, typecheck, 85 tests, and production build pass.

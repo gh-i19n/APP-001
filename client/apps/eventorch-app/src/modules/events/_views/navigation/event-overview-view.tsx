@@ -11,6 +11,8 @@ import {
   useBriefUnderstanding,
 } from '../../hooks/use-corporate-plan'
 import { EventOverviewPageBody } from './event-overview-page-body'
+import { AuthorizationAuditPanel } from './authorization-audit-panel'
+import { EventActionGuard } from '../../components/event-permission-guard'
 
 export function EventOverviewView() {
   const params = useParams<{ readonly eventId?: string }>()
@@ -78,13 +80,16 @@ export function EventOverviewView() {
               />
             ) : null}
             {eventId ? (
+              <EventActionGuard eventId={eventId} action='MANAGE_TEAM'>
               <InviteTeamModal
                 eventId={eventId}
                 onOpenChange={handleInviteOpenChange}
                 open={inviteOpen}
               />
+              </EventActionGuard>
             ) : null}
             <EventOverviewPageBody
+              eventId={eventId}
               blockingReadinessCheck={blockingReadinessCheck}
               data={data}
               eventStatus={eventStatus}
@@ -92,6 +97,7 @@ export function EventOverviewView() {
               onInviteTeam={() => setInviteOpen(true)}
               showInviteQueueItem={!teamInvited}
             />
+            {eventId ? <AuthorizationAuditPanel eventId={eventId} /> : null}
           </>
         )
       }}

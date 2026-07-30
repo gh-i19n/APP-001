@@ -5,6 +5,7 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 
 interface ClientGovernanceDialogProperties {
   readonly open: boolean;
@@ -109,17 +110,13 @@ export function ClientGovernanceDialog({
           />
         </div>
         <div className="space-y-1.5">
-          <label
-            className="text-xs font-medium text-ink-4"
-            htmlFor="governance-due-date"
-          >
+          <label className="text-xs font-medium text-ink-4">
             Due date
           </label>
-          <Input
-            id="governance-due-date"
-            type="date"
+          <DatePicker
+            placeholder="Select due date"
             value={dueDate}
-            onChange={(event) => setDueDate(event.target.value)}
+            onChange={setDueDate}
           />
         </div>
       </div>

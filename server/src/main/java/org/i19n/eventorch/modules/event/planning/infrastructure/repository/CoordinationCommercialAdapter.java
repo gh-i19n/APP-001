@@ -94,6 +94,29 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         return entityManager.merge(deliveryPackage);
     }
 
+    /**
+     * Detects substantive planning history across every package-owned table.
+     * Assignments are excluded because choosing an owner is still part of
+     * creating an otherwise empty draft.
+     */
+    @Override
+    public boolean hasPackageHistory(UUID packageId) {
+        return countByPackage(PackageAllocation.class, "deliveryPackageId", packageId) > 0
+            || countByPackage(ServiceEngagement.class, "deliveryPackageId", packageId) > 0
+            || countByPackage(PackageDeliverable.class, "deliveryPackageId", packageId) > 0
+            || countByPackage(CommercialLedgerEntry.class, "deliveryPackageId", packageId) > 0
+            || dependencyCount(packageId) > 0;
+    }
+
+    /** Permanently removes a validated empty draft and its owner assignment. */
+    @Override
+    public void deletePackage(DeliveryPackage deliveryPackage) {
+        DeliveryPackage managed = entityManager.contains(deliveryPackage)
+            ? deliveryPackage
+            : entityManager.merge(deliveryPackage);
+        entityManager.remove(managed);
+    }
+
     /** Returns package graph edges in stable creation order for timeline views. */
     @Override
     public List<PackageDependency> findDependenciesByPlanId(UUID coordinationPlanId) {
@@ -295,5 +318,27 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
             .setParameter("eventId", eventId)
             .getResultStream()
             .findFirst();
+    }
+
+    /** Counts package-owned rows without leaking persistence queries into application logic. */
+    private long countByPackage(Class<?> type, String field, UUID packageId) {
+        return entityManager.createQuery(
+                "select count(item) from " + type.getSimpleName()
+                    + " item where item." + field + " = :packageId",
+                Long.class
+            )
+            .setParameter("packageId", packageId)
+            .getSingleResult();
+    }
+
+    /** Counts graph edges where the package participates on either side. */
+    private long dependencyCount(UUID packageId) {
+        return entityManager.createQuery("""
+                select count(item) from PackageDependency item
+                where item.predecessorPackageId = :packageId
+                   or item.successorPackageId = :packageId
+                """, Long.class)
+            .setParameter("packageId", packageId)
+            .getSingleResult();
     }
 }

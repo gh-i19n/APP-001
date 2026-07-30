@@ -18,9 +18,14 @@ import {
   useRequestConceptReviewMutation,
 } from "../../hooks/use-concept-review";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
-import { ApprovalPipelineStep, type ApprovalStepState } from "./approval-pipeline-step";
+import {
+  ApprovalPipelineStep,
+  type ApprovalStepState,
+} from "./approval-pipeline-step";
 import { ConceptSummaryPreviewFromJson } from "../lifecycle/concept-summary-preview";
 import type { ConceptReviewStatus } from "../../types/approval";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 
 interface InternalReviewStepProps {
   readonly eventId: string;
@@ -49,6 +54,16 @@ export function InternalReviewStep({
   const { data: session } = useSession();
   const user = session?.user;
   const reviewQuery = useConceptReview(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const canManageReview = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    "EDIT_CONCEPT",
+  );
   const review = reviewQuery.data ?? null;
   const requestReview = useRequestConceptReviewMutation(eventId);
   const decideReview = useDecideConceptReviewMutation(eventId);
@@ -63,13 +78,16 @@ export function InternalReviewStep({
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const isAssignedReviewer =
-    review?.status === "PENDING" && review.current && review.reviewerId === user?.id;
+    review?.status === "PENDING" &&
+    review.current &&
+    review.reviewerId === user?.id;
   const canRequestReviewer =
-    !review ||
-    !review.current ||
-    review.status === "WITHDRAWN" ||
-    review.status === "SUPERSEDED" ||
-    review.status === "CHANGES_REQUESTED";
+    canManageReview &&
+    (!review ||
+      !review.current ||
+      review.status === "WITHDRAWN" ||
+      review.status === "SUPERSEDED" ||
+      review.status === "CHANGES_REQUESTED");
 
   const statusLabel = review
     ? review.current
@@ -184,8 +202,7 @@ export function InternalReviewStep({
             </Select>
           ) : (
             <p className="m-0 text-xs text-ink-5">
-              Add another team member to the event before requesting a
-              review.
+              Add another team member to the event before requesting a review.
             </p>
           )}
           <Button
@@ -198,11 +215,17 @@ export function InternalReviewStep({
             type="button"
             variant="primary"
           >
-            {requestReview.isPending ? "Requesting…" : "Send for internal review"}
+            {requestReview.isPending
+              ? "Requesting…"
+              : "Send for internal review"}
           </Button>
         </div>
       ) : (
-        <p className="m-0 text-xs text-ink-4">Pending internal review.</p>
+        <p className="m-0 text-xs text-ink-4">
+          {canManageReview
+            ? "Pending internal review."
+            : "Internal review is managed by Concept governance."}
+        </p>
       )}
     </ApprovalPipelineStep>
   );

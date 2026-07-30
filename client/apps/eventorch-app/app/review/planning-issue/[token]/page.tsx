@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { httpClient } from "@/lib/http/http-adapter";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 
 type FieldSchema = {
   key: string;
@@ -150,12 +151,11 @@ function AnswerField({
 
   if (field.valueType === "DATE") {
     return (
-      <input
-        type="date"
-        className={baseInput}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+      <DatePicker
         disabled={disabled}
+        placeholder={field.placeholder ?? "Select date"}
+        value={value}
+        onChange={onChange}
       />
     );
   }

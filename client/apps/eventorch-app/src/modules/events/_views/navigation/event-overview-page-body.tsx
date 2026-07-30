@@ -7,8 +7,10 @@ import type {
   EventorchData,
   PlanningReadinessCheck,
 } from '../dashboards/shared/design-types'
+import { EventActionGuard } from '../../components/event-permission-guard'
 
 interface EventOverviewPageBodyProps {
+  readonly eventId?: string
   readonly data: EventorchData
   readonly eventStatus: EventStatus | null
   readonly blockingReadinessCheck: PlanningReadinessCheck | undefined
@@ -33,6 +35,7 @@ const statusLabel: Record<EventStatus, string> = {
  * the lifecycle stepper for every event page.
  */
 export function EventOverviewPageBody({
+  eventId,
   data,
   eventStatus,
   blockingReadinessCheck,
@@ -133,9 +136,11 @@ export function EventOverviewPageBody({
               .join(' · ')}
           </div>
         </div>
-        <Button onClick={onEditEvent} type='button' variant='outline'>
-          Edit event details
-        </Button>
+        <EventActionGuard eventId={eventId} action='EDIT_CONCEPT' fallback={null}>
+          <Button onClick={onEditEvent} type='button' variant='outline'>
+            Edit event details
+          </Button>
+        </EventActionGuard>
       </div>
 
       {/* fact-strip */}

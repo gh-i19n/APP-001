@@ -36,6 +36,10 @@ public interface CoordinationCommercialPort {
 
     DeliveryPackage savePackage(DeliveryPackage deliveryPackage);
 
+    boolean hasPackageHistory(UUID packageId);
+
+    void deletePackage(DeliveryPackage deliveryPackage);
+
     List<PackageDependency> findDependenciesByPlanId(UUID coordinationPlanId);
 
     Optional<PackageDependency> findDependencyByIdAndEventId(UUID dependencyId, UUID eventId);

@@ -13,6 +13,7 @@ package org.i19n.eventorch.modules.event.planning.domain.enums;
 public enum EventRole {
     LEAD_PLANNER,
     DELIVERY_LEAD,
-    SERVICE_OWNER,
-    COLLABORATOR
+    COLLABORATOR,
+    REVIEWER,
+    OBSERVER
 }

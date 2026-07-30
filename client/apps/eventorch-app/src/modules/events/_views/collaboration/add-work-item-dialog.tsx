@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import { useCreateWorkItem } from "../../hooks/use-collaboration";
@@ -156,10 +157,9 @@ export function AddWorkItemDialog({
           </div>
           <div>
             <p className="mb-1.5 text-xs text-ink-4">Due date</p>
-            <Input
-              className="border-rule bg-paper-2 text-sm shadow-none"
-              onChange={(e) => setDueDate(e.target.value)}
-              type="date"
+            <DatePicker
+              placeholder="Select due date"
+              onChange={setDueDate}
               value={dueDate}
             />
           </div>

@@ -30,7 +30,7 @@ public class ProcurementController {
 
     /** Returns every package-centred RFP and vendor response for the event. */
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<ProcurementWorkspaceResponse>> workspace(
         @PathVariable String eventId
     ) {
@@ -40,7 +40,7 @@ public class ProcurementController {
 
     /** Creates a draft RFP beneath one package service need. */
     @PostMapping("/packages/{packageId}/service-needs/{engagementId}/rfps")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> create(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -58,7 +58,7 @@ public class ProcurementController {
 
     /** Adds a vendor from the provider directory to an RFP shortlist. */
     @PostMapping("/rfps/{rfpId}/candidates")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> shortlist(
         @PathVariable String eventId,
         @PathVariable UUID rfpId,
@@ -72,7 +72,7 @@ public class ProcurementController {
 
     /** Issues the prepared RFP to all shortlisted vendors. */
     @PostMapping("/rfps/{rfpId}/issue")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> issue(
         @PathVariable String eventId,
         @PathVariable UUID rfpId
@@ -84,7 +84,7 @@ public class ProcurementController {
 
     /** Records a proposal received from one invited vendor. */
     @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/proposal")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> proposal(
         @PathVariable String eventId,
         @PathVariable UUID rfpId,
@@ -102,7 +102,7 @@ public class ProcurementController {
 
     /** Marks the preferred proposal for approval. */
     @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/recommend")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> recommend(
         @PathVariable String eventId,
         @PathVariable UUID rfpId,
@@ -116,7 +116,7 @@ public class ProcurementController {
 
     /** Awards the recommended proposal and binds its vendor to the service need. */
     @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/award")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> award(
         @PathVariable String eventId,
         @PathVariable UUID rfpId,

@@ -33,14 +33,14 @@ public class BudgetController {
     private final BudgetEstimateBridgeService budgetEstimateBridgeService;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BudgetResponse>> getBudget(@PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(
             BudgetResponse.from(budgetService.getBudget(eventId))));
     }
 
     @PutMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse>> upsertBudget(
         @PathVariable String eventId,
         @RequestBody UpsertBudgetRequest request
@@ -52,7 +52,7 @@ public class BudgetController {
     }
 
     @PostMapping("/lines")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse.BudgetLineDto>> addLine(
         @PathVariable String eventId,
         @RequestBody AddLineRequest request
@@ -64,7 +64,7 @@ public class BudgetController {
     }
 
     @PutMapping("/lines/{lineId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse.BudgetLineDto>> updateLine(
         @PathVariable String eventId,
         @PathVariable UUID lineId,
@@ -77,7 +77,7 @@ public class BudgetController {
     }
 
     @PostMapping("/lines/seed-from-estimate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<SeedFromEstimateResponse>> seedFromEstimate(
         @PathVariable String eventId
     ) {
@@ -92,7 +92,7 @@ public class BudgetController {
      * imported.
      */
     @GetMapping("/lines/pending-import")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<PendingEstimateImportResponse>> pendingImport(
         @PathVariable String eventId
     ) {
@@ -101,7 +101,7 @@ public class BudgetController {
     }
 
     @DeleteMapping("/lines/{lineId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<Void>> removeLine(
         @PathVariable String eventId,
         @PathVariable UUID lineId
@@ -111,7 +111,7 @@ public class BudgetController {
     }
 
     @PutMapping("/services/{serviceId}/budget-line")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<Void>> linkService(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -122,7 +122,7 @@ public class BudgetController {
     }
 
     @DeleteMapping("/services/{serviceId}/budget-line")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<Void>> unlinkService(
         @PathVariable String eventId,
         @PathVariable UUID serviceId

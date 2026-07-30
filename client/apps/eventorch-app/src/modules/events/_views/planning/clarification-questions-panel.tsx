@@ -1,10 +1,12 @@
 "use client";
 
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { useSession } from "@/lib/session";
 import { useState } from "react";
 import type { ClientContact } from "../../types/corporate-planning";
 import {
   useAssignPlanningIssueMutation,
+  useApprovePlanningIssueMutation,
   useBriefUnderstanding,
   useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToRiskMutation,
@@ -14,9 +16,12 @@ import {
   usePlanningDashboardSnapshotByEvent,
   usePlanningIssues,
   useResolvePlanningIssueMutation,
+  useRejectPlanningIssueMutation,
   useSetPlanningIssueDueDateMutation,
 } from "../../hooks/use-corporate-plan";
 import { useOrganizationMembers } from "../../hooks/use-planner-event";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 import { buildPlanningIssueAnswer } from "../dashboards/plan-dashboard-helpers";
 import { ConvertOpenItemToConstraintModal } from "./convert-open-item-to-constraint-modal";
 import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
@@ -75,6 +80,27 @@ export function ClarificationQuestionsPanel({
   emptyMessage = "Resolved clarification questions will appear here.",
   issueIds,
 }: ClarificationQuestionsPanelProps) {
+  const { data: session } = useSession();
+  const authorization = useEventAuthorization(eventId);
+  const currentUserId = session?.user?.employee?.id as string | undefined;
+  const canManageQuestions = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "MANAGE_RISKS",
+  );
+  const canResolveAllQuestions = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "EDIT_CONCEPT",
+  );
+  const canResolveAssignedQuestions = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    "COMMENT",
+  );
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const effectivePlanId = planId ?? snapshotQuery.data?.overview.planId;
   const understandingQuery = useBriefUnderstanding(effectivePlanId);
@@ -87,6 +113,8 @@ export function ClarificationQuestionsPanel({
     eventId,
     effectivePlanId,
   );
+  const approveIssue = useApprovePlanningIssueMutation(eventId, effectivePlanId);
+  const rejectIssue = useRejectPlanningIssueMutation(eventId, effectivePlanId);
   const assignIssue = useAssignPlanningIssueMutation(eventId);
   const escalateIssue = useEscalatePlanningIssueMutation(eventId);
   const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
@@ -190,7 +218,7 @@ export function ClarificationQuestionsPanel({
       )
     : null;
   const services = snapshotQuery.data?.serviceGraph.nodes ?? [];
-  const conversionsAvailable = Boolean(effectivePlanId);
+  const conversionsAvailable = Boolean(effectivePlanId) && canManageQuestions;
   const workspaceReady = services.length > 0;
 
   return (
@@ -216,6 +244,9 @@ export function ClarificationQuestionsPanel({
           currency={snapshotQuery.data?.overview.planningCurrency}
           briefConfirmed={briefConfirmed}
           briefEdited={briefEdited}
+          currentUserId={currentUserId}
+          canManageQuestions={canManageQuestions}
+          canResolveAssignedQuestions={canResolveAssignedQuestions && !canResolveAllQuestions}
           emptyMessage={emptyMessage}
           internalAssignees={membersQuery.data ?? []}
           items={items}
@@ -224,6 +255,8 @@ export function ClarificationQuestionsPanel({
           showHeader={showHeader}
           saving={
             resolveIssue.isPending ||
+            approveIssue.isPending ||
+            rejectIssue.isPending ||
             assignIssue.isPending ||
             escalateIssue.isPending ||
             setDueDate.isPending ||
@@ -257,6 +290,8 @@ export function ClarificationQuestionsPanel({
               answer: buildPlanningIssueAnswer(input.answer),
             })
           }
+          onApproveAnswer={canManageQuestions ? (input) => approveIssue.mutateAsync(input) : undefined}
+          onRejectAnswer={canManageQuestions ? (input) => rejectIssue.mutateAsync(input) : undefined}
           onSetDueDate={(input) => setDueDate.mutateAsync(input)}
         />
       )}

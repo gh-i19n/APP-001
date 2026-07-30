@@ -34,7 +34,7 @@ public class ServiceCoordinationController {
     private final TenantContext tenantContext;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<ServiceCoordinationWorkspaceResponse>> getWorkspace(
         @PathVariable String eventId,
         @PathVariable UUID serviceId
@@ -48,7 +48,7 @@ public class ServiceCoordinationController {
     }
 
     @PatchMapping("/owner")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ServiceCoordinationWorkspaceResponse>> assignOwner(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -65,7 +65,7 @@ public class ServiceCoordinationController {
     }
 
     @PatchMapping("/brief")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ServiceCoordinationWorkspaceResponse>> saveBrief(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -82,7 +82,7 @@ public class ServiceCoordinationController {
     }
 
     @PostMapping("/tasks")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ServiceCoordinationWorkspaceResponse>> createTask(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -100,7 +100,7 @@ public class ServiceCoordinationController {
     }
 
     @PatchMapping("/tasks/{taskId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ServiceCoordinationWorkspaceResponse>> updateTask(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,

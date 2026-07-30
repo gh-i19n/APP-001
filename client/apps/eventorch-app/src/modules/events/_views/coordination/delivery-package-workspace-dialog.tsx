@@ -4,20 +4,31 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@eventorch/ui/components/tabs";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@eventorch/ui/components/select";
-import { Separator } from "@eventorch/ui/components/separator";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSession } from "@/lib/session";
+import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction, canPackage } from "../../lib/event-authorization";
 import {
   useAssignDeliveryPackageMutation,
   useAcceptPackageDeliverableMutation,
   useSetDeliveryPackageHealthMutation,
   useTransitionDeliveryPackageMutation,
+  useScheduleDeliveryPackageMutation,
 } from "../../hooks/use-corporate-plan";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
@@ -40,6 +51,7 @@ import {
 } from "./planner-language";
 import { CancelProviderServiceDialog } from "./cancel-provider-service-dialog";
 import { EditPackageBudgetDialog } from "./edit-package-budget-dialog";
+import { RemoveDeliveryPackageDialog } from "./remove-delivery-package-dialog";
 
 interface DeliveryPackageWorkspaceDialogProps {
   readonly eventId: string;
@@ -47,6 +59,11 @@ interface DeliveryPackageWorkspaceDialogProps {
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly onPackageRemoved?: (
+    action: "deleted" | "cancelled",
+    packageName: string,
+  ) => void;
+  readonly page?: boolean;
 }
 
 /** Returns the team member name used throughout the package workspace. */
@@ -61,6 +78,73 @@ function memberName(
   );
 }
 
+interface PackageReadinessCheck {
+  readonly label: string;
+  readonly complete: boolean;
+  readonly detail: string;
+}
+
+/**
+ * Turns the package's existing records into the short checklist an accountable
+ * planner needs before moving from planning into delivery.
+ */
+function packageReadinessChecks(
+  deliveryPackage: DeliveryPackage,
+): readonly PackageReadinessCheck[] {
+  const requiresService =
+    deliveryPackage.deliveryStrategy === "EXTERNAL" ||
+    deliveryPackage.deliveryStrategy === "HYBRID";
+  return [
+    {
+      label: "Owner assigned",
+      complete: deliveryPackage.assignments.some(
+        (item) => item.role === "ACCOUNTABLE",
+      ),
+      detail: "One accountable planner owns the package outcome.",
+    },
+    {
+      label: "Delivery approach confirmed",
+      complete: deliveryPackage.deliveryStrategy !== "UNDECIDED",
+      detail: "Choose who will deliver the package and how.",
+    },
+    {
+      label: "Budget treatment confirmed",
+      complete: deliveryPackage.budgetTreatment !== "TO_BE_ESTIMATED",
+      detail: "Connect the package to an approved funding approach.",
+    },
+    {
+      label: "Target date set",
+      complete: Boolean(deliveryPackage.targetEndDate),
+      detail: "Set the date by which the outcome must be ready.",
+    },
+    {
+      label: "Accepted output defined",
+      complete: deliveryPackage.deliverables.length > 0,
+      detail: "Describe what the client or lead planner will accept.",
+    },
+    {
+      label: requiresService
+        ? "Provider service engaged"
+        : "Delivery work defined",
+      complete: requiresService
+        ? deliveryPackage.serviceEngagements.length > 0
+        : deliveryPackage.tasks.length > 0,
+      detail: requiresService
+        ? "Create at least one service engagement for external delivery."
+        : "Add the first task that turns the outcome into accountable work.",
+    },
+  ];
+}
+
+/** Identifies the first missing decision so the owner always has a clear next action. */
+function nextPackageAction(checks: readonly PackageReadinessCheck[]): string {
+  const next = checks.find((check) => !check.complete);
+  return (
+    next?.detail ??
+    "All setup decisions are complete. This package can enter delivery."
+  );
+}
+
 /**
  * Converges people, money, provider work, tasks, and accepted outputs around
  * one outcome so planners no longer jump between detached management lists.
@@ -71,14 +155,30 @@ export function DeliveryPackageWorkspaceDialog({
   teamMembers,
   open,
   onOpenChange,
+  onPackageRemoved,
+  page = false,
 }: DeliveryPackageWorkspaceDialogProps) {
   const assign = useAssignDeliveryPackageMutation(eventId);
   const transition = useTransitionDeliveryPackageMutation(eventId);
+  const schedule = useScheduleDeliveryPackageMutation(eventId);
   const setHealth = useSetDeliveryPackageHealthMutation(eventId);
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId);
+  const { data: session } = useSession();
+  const authorization = useEventAuthorization(eventId);
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null);
   const [budgetToEdit, setBudgetToEdit] = useState<string | null>(null);
   const [serviceToCancel, setServiceToCancel] = useState<string | null>(null);
+  const [removalOpen, setRemovalOpen] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [targetStartDate, setTargetStartDate] = useState(
+    deliveryPackage.targetStartDate ?? "",
+  );
+  const [targetEndDate, setTargetEndDate] = useState(
+    deliveryPackage.targetEndDate ?? "",
+  );
+  const hasUnsavedTargetDates =
+    targetStartDate !== (deliveryPackage.targetStartDate ?? "") ||
+    targetEndDate !== (deliveryPackage.targetEndDate ?? "");
   const accountable = deliveryPackage.assignments.find(
     (item) => item.role === "ACCOUNTABLE",
   );
@@ -86,17 +186,103 @@ export function DeliveryPackageWorkspaceDialog({
     (total, item) => total + item.amount,
     0,
   );
+  const readinessChecks = packageReadinessChecks(deliveryPackage);
+  const readyForDelivery = readinessChecks.every((check) => check.complete);
+  const nextAction = nextPackageAction(readinessChecks);
+  const canEnterReadyStage = deliveryPackage.lifecycleStatus === "PLANNED";
+  const currentTeamMemberId =
+    teamMembers.find((member) => member.userId === session?.user.id)?.id ??
+    null;
+  const authorizationSnapshot = authorization.data
+    ? {
+        role: authorization.data.myEventRole,
+        permissions: authorization.data.myPermissions,
+      }
+    : null;
+  const canManagePackage = canPackage(
+    authorizationSnapshot,
+    deliveryPackage,
+    currentTeamMemberId,
+    "MANAGE_ASSIGNED_PACKAGE",
+  );
+  const canGovernPackageLifecycle = canEventAction(
+    authorizationSnapshot,
+    "GOVERN_COORDINATION",
+  );
+  const canManageCommercials = canEventAction(
+    authorizationSnapshot,
+    "MANAGE_COMMERCIALS",
+  );
+  const canManageDelivery = canPackage(
+    authorizationSnapshot,
+    deliveryPackage,
+    currentTeamMemberId,
+    "MANAGE_ASSIGNED_DELIVERY",
+  );
+  const canAcceptOutputs = canPackage(
+    authorizationSnapshot,
+    deliveryPackage,
+    currentTeamMemberId,
+    "ACCEPT_PACKAGE_OUTPUT",
+  );
+  const canCancelProviderService = canManageDelivery;
+  const canPermanentlyDelete = deliveryPackage.deletable;
+  const canRemovePackage =
+    canGovernPackageLifecycle &&
+    deliveryPackage.lifecycleStatus !== "CANCELLED" &&
+    deliveryPackage.lifecycleStatus !== "CLOSED";
+  const nextStatuses: readonly DeliveryPackageStatus[] =
+    deliveryPackage.lifecycleStatus === "DRAFT"
+      ? ["PLANNED"]
+      : deliveryPackage.lifecycleStatus === "PLANNED"
+        ? ["READY"]
+        : deliveryPackage.lifecycleStatus === "READY"
+          ? ["ACTIVE"]
+          : deliveryPackage.lifecycleStatus === "ACTIVE"
+            ? ["DELIVERED"]
+            : deliveryPackage.lifecycleStatus === "DELIVERED"
+              ? ["ACCEPTED"]
+              : deliveryPackage.lifecycleStatus === "ACCEPTED"
+                ? ["CLOSED"]
+                : [];
+  const previousStatus: DeliveryPackageStatus | null =
+    deliveryPackage.lifecycleStatus === "PLANNED"
+      ? "DRAFT"
+      : deliveryPackage.lifecycleStatus === "READY"
+        ? "PLANNED"
+        : deliveryPackage.lifecycleStatus === "ACTIVE"
+          ? "READY"
+          : deliveryPackage.lifecycleStatus === "DELIVERED"
+            ? "ACTIVE"
+            : deliveryPackage.lifecycleStatus === "ACCEPTED"
+              ? "DELIVERED"
+              : deliveryPackage.lifecycleStatus === "CANCELLED"
+                ? "PLANNED"
+                : null;
+  useEffect(() => {
+    setTargetStartDate(deliveryPackage.targetStartDate ?? "");
+    setTargetEndDate(deliveryPackage.targetEndDate ?? "");
+  }, [deliveryPackage.targetEndDate, deliveryPackage.targetStartDate]);
+  const stageOptions = [
+    deliveryPackage.lifecycleStatus,
+    previousStatus,
+    ...nextStatuses,
+  ].filter(
+    (status, index, statuses): status is DeliveryPackageStatus =>
+      Boolean(status) && statuses.indexOf(status) === index,
+  );
 
   return (
     <>
       <AppDialog
-        className="sm:max-w-4xl"
+        className={page ? "w-full" : "sm:max-w-5xl"}
         open={open}
+        presentation={page ? "page" : "dialog"}
         title={`${deliveryPackage.packageCode} · ${deliveryPackage.name}`}
         onOpenChange={onOpenChange}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-widest text-accent">
                 Outcome
@@ -123,13 +309,24 @@ export function DeliveryPackageWorkspaceDialog({
               >
                 {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
               </Badge>
+              {canRemovePackage ? (
+                <Button
+                  size="sm"
+                  variant="destructiveOutline"
+                  onClick={() => setRemovalOpen(true)}
+                >
+                  <Icon name="Trash2" size={13} />
+                  {canPermanentlyDelete ? "Delete draft" : "Cancel package"}
+                </Button>
+              ) : null}
             </div>
           </div>
 
-          <div className="grid gap-4 rounded-lg border border-rule bg-paper-2 p-4 sm:grid-cols-3">
+          <div className="grid gap-4 border-y border-rule py-3 sm:grid-cols-3">
             <div className="space-y-2">
               <p className="text-xs text-ink-4">Package owner</p>
               <Select
+                disabled={!canGovernPackageLifecycle}
                 value={accountable?.teamMemberId}
                 onValueChange={(teamMemberId) =>
                   assign.mutate({
@@ -153,49 +350,77 @@ export function DeliveryPackageWorkspaceDialog({
             </div>
             <div className="space-y-2">
               <p className="text-xs text-ink-4">Current stage</p>
-              <Select
-                value={deliveryPackage.lifecycleStatus}
-                onValueChange={(status) =>
-                  transition.mutate({
-                    packageId: deliveryPackage.id,
-                    status: status as DeliveryPackageStatus,
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[
-                    "DRAFT",
-                    "PLANNED",
-                    "READY",
-                    "ACTIVE",
-                    "DELIVERED",
-                    "ACCEPTED",
-                    "CLOSED",
-                    "CANCELLED",
-                  ].map((status) => (
-                    <SelectItem key={status} value={status}>
+              {canGovernPackageLifecycle ? (
+                <Select
+                  value={deliveryPackage.lifecycleStatus}
+                  onValueChange={(status) => (
+                    setStatusError(null),
+                    transition.mutate(
                       {
-                        PACKAGE_STATUS_LABELS[
-                          status as DeliveryPackageStatus
-                        ]
-                      }
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                        packageId: deliveryPackage.id,
+                        status: status as DeliveryPackageStatus,
+                      },
+                      {
+                        onError: (error) =>
+                          setStatusError(
+                            getApiErrorMessage(
+                              error,
+                              "Unable to change the package stage.",
+                            ),
+                          ),
+                      },
+                    )
+                  )}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {stageOptions.map((status) => (
+                      <SelectItem
+                        disabled={status === deliveryPackage.lifecycleStatus}
+                        key={status}
+                        value={status}
+                      >
+                        {PACKAGE_STATUS_LABELS[status as DeliveryPackageStatus]}
+                        {status === deliveryPackage.lifecycleStatus
+                          ? " (current)"
+                          : status === previousStatus
+                            ? deliveryPackage.lifecycleStatus === "CANCELLED"
+                              ? " (restore)"
+                              : " (move back)"
+                            : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p className="text-sm font-medium text-ink">
+                  {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <p className="text-xs text-ink-4">Delivery confidence</p>
               <Select
+                disabled={!canManagePackage}
                 value={deliveryPackage.health}
                 onValueChange={(health) =>
-                  setHealth.mutate({
-                    packageId: deliveryPackage.id,
-                    health: health as PackageHealth,
-                  })
+                  setHealth.mutate(
+                    {
+                      packageId: deliveryPackage.id,
+                      health: health as PackageHealth,
+                    },
+                    {
+                      onError: (error) =>
+                        setStatusError(
+                          getApiErrorMessage(
+                            error,
+                            "Unable to update delivery confidence.",
+                          ),
+                        ),
+                    },
+                  )
                 }
               >
                 <SelectTrigger>
@@ -209,210 +434,404 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </div>
           </div>
-
-          <section>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-ink">
-                  Package budget
-                </h3>
-                <p className="mt-1 text-xs text-ink-4">
-                  {allocated.toLocaleString()} planned ·{" "}
-                  {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setRecordKind("allocation")}
-                >
-                  <Icon name="Plus" size={12} />
-                  Set aside budget
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setRecordKind("ledger")}
-                >
-                  <Icon name="Plus" size={12} />
-                  Update cost estimate
-                </Button>
-              </div>
-            </div>
-            <div className="mt-3 space-y-2">
-              {deliveryPackage.allocations.map((item) => (
-                <div
-                  className="flex items-center justify-between rounded-md border border-rule px-3 py-2 text-sm"
-                  key={item.id}
-                >
-                  <span className="text-ink">{item.label}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-ink">
-                      {item.amount.toLocaleString()}
-                    </span>
-                    <Button
-                      aria-label={`Edit ${item.label} budget`}
-                      size="icon"
-                      title={`Edit ${item.label} budget`}
-                      variant="ghost"
-                      onClick={() => setBudgetToEdit(item.id)}
-                    >
-                      <Icon name="Pencil" size={14} />
-                    </Button>
-                  </div>
+          {statusError ? (
+            <p className="text-sm text-danger">{statusError}</p>
+          ) : null}
+          <Tabs className="h-128" defaultValue="overview">
+            <TabsList className="w-full justify-start overflow-x-auto">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="budget">Budget</TabsTrigger>
+              <TabsTrigger value="delivery">Delivery</TabsTrigger>
+              <TabsTrigger value="outputs">Tasks & outputs</TabsTrigger>
+            </TabsList>
+            <TabsContent
+              className="mt-3 h-full overflow-y-auto pr-1"
+              value="overview"
+            >
+              <div className="flex flex-col gap-3 border-b border-rule pb-4 sm:flex-row sm:items-end">
+                <div className="space-y-1.5">
+                  <p className="text-xs text-ink-4">Target start date</p>
+                  <DatePicker
+                    className="h-8 w-44 border-rule bg-paper px-2.5 text-xs"
+                    disabled={!canManagePackage}
+                    onChange={setTargetStartDate}
+                    placeholder="Select start date"
+                    value={targetStartDate}
+                  />
                 </div>
-              ))}
-            </div>
-          </section>
-
-          <Separator />
-
-          <section>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-ink">
-                  Provider services
-                </h3>
-                <p className="mt-1 text-xs text-ink-4">
-                  Add the outside services this package needs, then procure a
-                  vendor from the Vendors page.
-                </p>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setRecordKind("engagement")}
-              >
-                <Icon name="Plus" size={12} />
-                Add required service
-              </Button>
-            </div>
-            <div className="mt-3 space-y-2">
-              {deliveryPackage.serviceEngagements.map((item) => (
-                <div
-                  className="rounded-md border border-rule px-3 py-2"
-                  key={item.id}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-medium text-ink">{item.name}</p>
-                    <Badge variant="outline">
-                      {ENGAGEMENT_STATUS_LABELS[item.lifecycleStatus]}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-ink-4">
-                    {item.brief}
-                  </p>
-                  {item.lifecycleStatus !== "CLOSED" &&
-                  item.lifecycleStatus !== "CANCELLED" ? (
-                    <Button
-                      className="mt-2"
-                      size="sm"
-                      variant="destructiveOutline"
-                      onClick={() => setServiceToCancel(item.id)}
-                    >
-                      Cancel service
-                    </Button>
-                  ) : null}
+                <div className="space-y-1.5">
+                  <p className="text-xs text-ink-4">Target end date</p>
+                  <DatePicker
+                    className="h-8 w-44 border-rule bg-paper px-2.5 text-xs"
+                    disabled={!canManagePackage}
+                    onChange={setTargetEndDate}
+                    placeholder="Select end date"
+                    value={targetEndDate}
+                  />
                 </div>
-              ))}
-            </div>
-          </section>
-
-          <Separator />
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section>
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-ink">Tasks</h3>
                 <Button
-                  size="sm"
+                  className="h-8"
+                  disabled={
+                    !canManagePackage ||
+                    !hasUnsavedTargetDates ||
+                    schedule.isPending ||
+                    (!!targetStartDate &&
+                      !!targetEndDate &&
+                      targetEndDate < targetStartDate)
+                  }
+                  onClick={() =>
+                    schedule.mutate({
+                      packageId: deliveryPackage.id,
+                      targetStartDate: targetStartDate || undefined,
+                      targetEndDate: targetEndDate || undefined,
+                      scheduleWindow: deliveryPackage.scheduleWindow,
+                    })
+                  }
                   variant="outline"
-                  onClick={() => setRecordKind("task")}
                 >
-                  <Icon name="Plus" size={12} />
-                  Add task
+                  {schedule.isPending
+                    ? "Saving dates…"
+                    : hasUnsavedTargetDates
+                      ? "Save target dates"
+                      : "Dates saved"}
                 </Button>
               </div>
-              <div className="mt-3 space-y-2">
-                {deliveryPackage.tasks.map((task) => (
-                  <div
-                    className="rounded-md border border-rule px-3 py-2"
-                    key={task.id}
-                  >
-                    <p className="text-sm font-medium text-ink">{task.title}</p>
-                    <p className="mt-1 text-xs text-ink-4">
-                      {memberName(teamMembers, task.assignedTo)}
-                      {task.dueDate
-                        ? ` · due ${task.dueDate}`
-                        : " · no due date"}
+
+              <section className="pt-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">
+                      Package readiness
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-4">
+                      Complete these decisions before the package owner moves it
+                      from planning into delivery.
                     </p>
                   </div>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-ink">
-                  Expected deliverables
-                </h3>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setRecordKind("deliverable")}
-                >
-                  <Icon name="Plus" size={12} />
-                  Add deliverable
-                </Button>
-              </div>
-              <div className="mt-3 space-y-2">
-                {deliveryPackage.deliverables.map((deliverable) => (
-                  <div
-                    className="rounded-md border border-rule px-3 py-2"
-                    key={deliverable.id}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm font-medium text-ink">
-                        {deliverable.name}
-                      </p>
-                      <Badge variant="outline">
-                        {plannerLabel(
-                          DELIVERABLE_STATUS_LABELS,
-                          deliverable.status,
-                        )}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-xs text-ink-4">
-                      Approval requirement: {deliverable.acceptanceCriteria}
-                    </p>
-                    {deliverable.status !== "ACCEPTED" ? (
-                      <Button
-                        className="mt-2"
-                        disabled={acceptDeliverable.isPending}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          acceptDeliverable.mutate({
-                            packageId: deliveryPackage.id,
-                            deliverableId: deliverable.id,
-                          })
+                  <Badge variant={readyForDelivery ? "success" : "outline"}>
+                    {readinessChecks.filter((check) => check.complete).length}/
+                    {readinessChecks.length} complete
+                  </Badge>
+                </div>
+                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                  {readinessChecks.map((check) => (
+                    <div
+                      className="flex min-h-0 items-center gap-2 border-b border-rule px-1 py-2"
+                      key={check.label}
+                    >
+                      <Icon
+                        className={
+                          check.complete ? "text-success" : "text-ink-5"
                         }
-                      >
-                        Accept output
-                      </Button>
+                        name={check.complete ? "CheckCircle" : "Circle"}
+                        size={15}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-ink">
+                          {check.label}
+                        </p>
+                        <p className="mt-0.5 line-clamp-1 text-xs leading-relaxed text-ink-4">
+                          {check.detail}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 border-l-2 border-accent px-3 py-1.5 text-xs leading-relaxed text-ink-3">
+                  <span className="font-semibold text-ink">Next action: </span>
+                  {nextAction}
+                </p>
+                {canEnterReadyStage ? (
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Button
+                      disabled={
+                        !canGovernPackageLifecycle ||
+                        !readyForDelivery ||
+                        transition.isPending
+                      }
+                      onClick={() => {
+                        setStatusError(null);
+                        transition.mutate(
+                          {
+                            packageId: deliveryPackage.id,
+                            status: "READY",
+                          },
+                          {
+                            onError: (error) =>
+                              setStatusError(
+                                getApiErrorMessage(
+                                  error,
+                                  "Unable to mark the package ready.",
+                                ),
+                              ),
+                          },
+                        );
+                      }}
+                    >
+                      <Icon name="CheckCircle" size={15} />
+                      {transition.isPending
+                        ? "Marking package ready…"
+                        : "Mark package ready"}
+                    </Button>
+                    {statusError ? (
+                      <p className="text-xs text-danger">{statusError}</p>
                     ) : null}
                   </div>
-                ))}
+                ) : (
+                  <p className="mt-4 text-xs text-ink-4">
+                    {deliveryPackage.lifecycleStatus === "DRAFT"
+                      ? "Move this package to Plan details in progress before marking it ready."
+                      : deliveryPackage.lifecycleStatus === "CANCELLED"
+                        ? "Restore this package to Plan details in progress from the stage selector before marking it ready."
+                        : "This package has already moved beyond readiness."}
+                  </p>
+                )}
+              </section>
+            </TabsContent>
+
+            <TabsContent
+              className="mt-3 h-full overflow-y-auto pr-1"
+              value="budget"
+            >
+              <section>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">
+                      Package budget
+                    </h3>
+                    <p className="mt-1 text-xs text-ink-4">
+                      {allocated.toLocaleString()} planned ·{" "}
+                      {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
+                    </p>
+                  </div>
+                  {canManageCommercials ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setRecordKind("allocation")}
+                      >
+                        <Icon name="Plus" size={12} />
+                        Set aside budget
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setRecordKind("ledger")}
+                      >
+                        <Icon name="Plus" size={12} />
+                        Update cost estimate
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                {!canManageCommercials ? (
+                  <p className="mt-3 rounded-md border border-rule-2 bg-paper-2/40 px-3 py-2 text-xs text-ink-4">
+                    You can review this package budget. Allocation and cost
+                    changes require Lead Planner or organization commercial
+                    authority.
+                  </p>
+                ) : null}
+                <div className="mt-3 space-y-2">
+                  {deliveryPackage.allocations.map((item) => (
+                    <div
+                      className="flex items-center justify-between rounded-md border border-rule px-3 py-2 text-sm"
+                      key={item.id}
+                    >
+                      <span className="text-ink">{item.label}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-ink">
+                          {item.amount.toLocaleString()}
+                        </span>
+                        {canManageCommercials ? (
+                          <Button
+                            aria-label={`Edit ${item.label} budget`}
+                            size="icon"
+                            title={`Edit ${item.label} budget`}
+                            variant="ghost"
+                            onClick={() => setBudgetToEdit(item.id)}
+                          >
+                            <Icon name="Pencil" size={14} />
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </TabsContent>
+
+            <TabsContent
+              className="mt-3 h-full overflow-y-auto pr-1"
+              value="delivery"
+            >
+              <section>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">
+                      Provider services
+                    </h3>
+                    <p className="mt-1 text-xs text-ink-4">
+                      Add the outside services this package needs, then procure
+                      a vendor from the Vendors page.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canManageDelivery}
+                    onClick={() => setRecordKind("engagement")}
+                  >
+                    <Icon name="Plus" size={12} />
+                    Add required service
+                  </Button>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {deliveryPackage.serviceEngagements.map((item) => (
+                    <div
+                      className="rounded-md border border-rule px-3 py-2"
+                      key={item.id}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-ink">
+                          {item.name}
+                        </p>
+                        <Badge variant="outline">
+                          {ENGAGEMENT_STATUS_LABELS[item.lifecycleStatus]}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs text-ink-4">
+                        {item.brief}
+                      </p>
+                      {item.lifecycleStatus !== "CLOSED" &&
+                      item.lifecycleStatus !== "CANCELLED" &&
+                      canCancelProviderService ? (
+                        <Button
+                          className="mt-2"
+                          size="sm"
+                          variant="destructiveOutline"
+                          onClick={() => setServiceToCancel(item.id)}
+                        >
+                          Cancel service
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </TabsContent>
+
+            <TabsContent
+              className="mt-3 h-full overflow-y-auto pr-1"
+              value="outputs"
+            >
+              <div className="grid gap-6 lg:grid-cols-2">
+                <section>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold text-ink">Tasks</h3>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!canManageDelivery}
+                      onClick={() => setRecordKind("task")}
+                    >
+                      <Icon name="Plus" size={12} />
+                      Add task
+                    </Button>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {deliveryPackage.tasks.map((task) => (
+                      <div
+                        className="rounded-md border border-rule px-3 py-2"
+                        key={task.id}
+                      >
+                        <p className="text-sm font-medium text-ink">
+                          {task.title}
+                        </p>
+                        <p className="mt-1 text-xs text-ink-4">
+                          {memberName(teamMembers, task.assignedTo)}
+                          {task.dueDate
+                            ? ` · due ${task.dueDate}`
+                            : " · no due date"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold text-ink">
+                      Expected deliverables
+                    </h3>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!canManageDelivery}
+                      onClick={() => setRecordKind("deliverable")}
+                    >
+                      <Icon name="Plus" size={12} />
+                      Add deliverable
+                    </Button>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {deliveryPackage.deliverables.map((deliverable) => (
+                      <div
+                        className="rounded-md border border-rule px-3 py-2"
+                        key={deliverable.id}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-medium text-ink">
+                            {deliverable.name}
+                          </p>
+                          <Badge variant="outline">
+                            {plannerLabel(
+                              DELIVERABLE_STATUS_LABELS,
+                              deliverable.status,
+                            )}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-ink-4">
+                          Approval requirement: {deliverable.acceptanceCriteria}
+                        </p>
+                        {deliverable.status !== "ACCEPTED" &&
+                        canAcceptOutputs ? (
+                          <Button
+                            className="mt-2"
+                            disabled={acceptDeliverable.isPending}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              acceptDeliverable.mutate({
+                                packageId: deliveryPackage.id,
+                                deliverableId: deliverable.id,
+                              })
+                            }
+                          >
+                            Accept output
+                          </Button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </section>
               </div>
-            </section>
-          </div>
+            </TabsContent>
+          </Tabs>
         </div>
       </AppDialog>
 
       <AddPackageRecordDialog
         eventId={eventId}
-        kind={recordKind}
+        kind={
+          recordKind === "allocation" || recordKind === "ledger"
+            ? canManageCommercials
+              ? recordKind
+              : null
+            : canManageDelivery
+              ? recordKind
+              : null
+        }
         packageId={deliveryPackage.id}
         packageName={deliveryPackage.name}
         packageScope={deliveryPackage.scope}
@@ -422,18 +841,20 @@ export function DeliveryPackageWorkspaceDialog({
           if (!next) setRecordKind(null);
         }}
       />
-      <EditPackageBudgetDialog
-        allocation={
-          deliveryPackage.allocations.find(
-            (item) => item.id === budgetToEdit,
-          ) ?? null
-        }
-        eventId={eventId}
-        packageId={deliveryPackage.id}
-        onOpenChange={(next) => {
-          if (!next) setBudgetToEdit(null);
-        }}
-      />
+      {canManageCommercials ? (
+        <EditPackageBudgetDialog
+          allocation={
+            deliveryPackage.allocations.find(
+              (item) => item.id === budgetToEdit,
+            ) ?? null
+          }
+          eventId={eventId}
+          packageId={deliveryPackage.id}
+          onOpenChange={(next) => {
+            if (!next) setBudgetToEdit(null);
+          }}
+        />
+      ) : null}
       {serviceToCancel ? (
         <CancelProviderServiceDialog
           engagementId={serviceToCancel}
@@ -448,6 +869,20 @@ export function DeliveryPackageWorkspaceDialog({
           onOpenChange={(next) => {
             if (!next) setServiceToCancel(null);
           }}
+        />
+      ) : null}
+      {canRemovePackage ? (
+        <RemoveDeliveryPackageDialog
+          eventId={eventId}
+          open={removalOpen}
+          packageId={deliveryPackage.id}
+          packageName={deliveryPackage.name}
+          permanentDelete={canPermanentlyDelete}
+          onRemoved={(action) => {
+            onOpenChange(false);
+            onPackageRemoved?.(action, deliveryPackage.name);
+          }}
+          onOpenChange={setRemovalOpen}
         />
       ) : null}
     </>

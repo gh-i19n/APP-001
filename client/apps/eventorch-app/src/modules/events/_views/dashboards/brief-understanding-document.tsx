@@ -74,6 +74,8 @@ interface BriefUnderstandingDocumentProperties {
    * (in the parent view) clears it.
    */
   readonly locked?: boolean
+  /** Event authorization may make an otherwise unlocked concept read-only. */
+  readonly readOnly?: boolean
 }
 
 interface UnderstandingSection {
@@ -312,10 +314,11 @@ export function BriefUnderstandingDocument({
   clarificationQuestionsContent,
   provenance,
   locked = false,
+  readOnly: authorizationReadOnly = false,
 }: BriefUnderstandingDocumentProperties) {
   // A locked (client-approved) concept is read-only, exactly like the public
   // client view — no section editors, chapter confirm, or inline actions.
-  const readOnly = publicReview || locked
+  const readOnly = publicReview || locked || authorizationReadOnly
   const confirmed = understanding.status === 'CONFIRMED'
   const statusLabel = {
     DRAFT: 'Draft',

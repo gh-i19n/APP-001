@@ -47,6 +47,7 @@ class EventControllerIntegrationTest {
     @BeforeEach
     void setup() {
         when(eventPermissions.canByEventIdOrSlug(anyString(), anyString())).thenReturn(true);
+        when(eventPermissions.canEventAction(anyString(), anyString())).thenReturn(true);
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())

@@ -44,7 +44,7 @@ public class ServiceTaskController {
     }
 
     @PostMapping
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse.TaskItem>> createTask(
         @PathVariable UUID serviceId,
         @Valid @RequestBody CreateTaskRequest request
@@ -56,7 +56,7 @@ public class ServiceTaskController {
     }
 
     @PatchMapping("/{taskId}")
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse.TaskItem>> updateTask(
         @PathVariable UUID serviceId,
         @PathVariable UUID taskId,
@@ -69,7 +69,7 @@ public class ServiceTaskController {
     }
 
     @DeleteMapping("/{taskId}")
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<Void>> deleteTask(
         @PathVariable UUID serviceId,
         @PathVariable UUID taskId

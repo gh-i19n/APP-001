@@ -5,6 +5,7 @@ import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useEffect, useState } from "react";
 
 interface CreateRfpDialogProps {
@@ -107,12 +108,11 @@ export function CreateRfpDialog({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="rfp-deadline">Proposal deadline</Label>
-          <Input
-            id="rfp-deadline"
-            type="date"
+          <Label>Proposal deadline</Label>
+          <DatePicker
+            placeholder="Select proposal deadline"
             value={deadline}
-            onChange={(event) => setDeadline(event.target.value)}
+            onChange={setDeadline}
           />
         </div>
       </div>

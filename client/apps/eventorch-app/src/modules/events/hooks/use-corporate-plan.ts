@@ -273,7 +273,10 @@ export function useAssignDeliveryPackageMutation(eventId?: string) {
     {
       invalidateQueries: () =>
         eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
           : [],
     },
   );
@@ -297,7 +300,53 @@ export function useTransitionDeliveryPackageMutation(eventId?: string) {
     {
       invalidateQueries: () =>
         eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
+          : [],
+    },
+  );
+}
+
+/** Cancels package work but keeps its records available for audit and restoration. */
+export function useCancelDeliveryPackageMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.cancelDeliveryPackage(eventId!, input.packageId, input.reason),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
+          : [],
+    },
+  );
+}
+
+/** Deletes an unused draft and refreshes every Coordination projection. */
+export function useDeleteDeliveryPackageMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, packageId: string) =>
+      service.deleteDeliveryPackage(eventId!, packageId),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
+              queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
           : [],
     },
   );
@@ -1287,6 +1336,22 @@ export function useResolvePlanningIssueMutation(
         }
       },
     },
+  );
+}
+
+/** Creates the mutation used by governance reviewers to approve an answer. */
+export function useApprovePlanningIssueMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly issueId: string }) => service.approvePlanningIssueAnswer({ eventId: eventId!, issueId: input.issueId }),
+    { invalidateQueries: () => [eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null, planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null].filter((key): key is NonNullable<typeof key> => key !== null) },
+  );
+}
+
+/** Creates the mutation used by governance reviewers to reject an answer. */
+export function useRejectPlanningIssueMutation(eventId?: string, planId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly issueId: string }) => service.rejectPlanningIssueAnswer({ eventId: eventId!, issueId: input.issueId }),
+    { invalidateQueries: () => [eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null, planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null].filter((key): key is NonNullable<typeof key> => key !== null) },
   );
 }
 

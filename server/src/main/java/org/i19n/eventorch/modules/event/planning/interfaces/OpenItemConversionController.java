@@ -31,7 +31,7 @@ public class OpenItemConversionController {
 
     @Operation(summary = "Convert a resolved open item into a service requirement")
     @PostMapping("/{sourceType}/{sourceId}/convert-to-service")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToService(
         @PathVariable UUID planId, @PathVariable OpenItemServiceConversion.SourceType sourceType,
         @PathVariable UUID sourceId, @RequestBody ConvertOpenItemToServiceRequest request
@@ -42,7 +42,7 @@ public class OpenItemConversionController {
 
     @Operation(summary = "Convert a resolved open item into a constraint on an existing service")
     @PostMapping("/{sourceType}/{sourceId}/convert-to-constraint")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToConstraint(
         @PathVariable UUID planId, @PathVariable OpenItemServiceConversion.SourceType sourceType,
         @PathVariable UUID sourceId, @RequestBody ConvertOpenItemToConstraintRequest request
@@ -53,7 +53,7 @@ public class OpenItemConversionController {
 
     @Operation(summary = "Convert a resolved open item into a risk in the risk graph")
     @PostMapping("/{sourceType}/{sourceId}/convert-to-risk")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<OpenItemServiceConversionResponse>> convertOpenItemToRisk(
         @PathVariable UUID planId, @PathVariable OpenItemServiceConversion.SourceType sourceType,
         @PathVariable UUID sourceId, @RequestBody ConvertOpenItemToRiskRequest request
