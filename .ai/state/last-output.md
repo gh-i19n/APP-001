@@ -3084,3 +3084,27 @@ Fixed the provider-service row grid so the delete button no longer stretches wid
 Recorded the mandatory `MainButton` application-button standard in both repository instruction files.
 
 Made the Coordination header's Timeline and Add delivery package buttons compact with MainButton size sm.
+
+Fixed the planner My Work projection so cancelled/archived packages do not continue to appear as active assigned work; Coordination retains them for history.
+
+Fixed a follow-up handler bug in the event action dialog: Close event now
+calls the CANCELLED lifecycle transition instead of the destructive delete
+endpoint. Eventorch lint and typecheck pass.
+
+Added CANCELLED to the portfolio lifecycle wheel and legend, and added it to
+the event list lifecycle filters. Eventorch lint, typecheck, and diff checks
+pass.
+
+Corrected the event action dialog: active PLANNING events now clearly explain
+the close-then-delete flow and call the status transition, while CANCELLED
+events expose permanent deletion. Replaced the remaining primitive Button in
+that component with the required MainButton. Frontend lint passed and the
+eventorch typecheck passed after correcting the icon name.
+
+Implemented event retirement cleanup. V131 repairs event-owned foreign keys,
+removes existing event orphan rows, and normalizes operational event relations
+to cascade on deletion. Added V132 timestamps for the retained deletion audit
+entity. EventService records the event identity, status, actor, and deletion
+time before deleting operational event data. Flyway validated through V132 and
+Hibernate schema validation passed; the final boot attempt was only blocked by
+the already-used local port 8080.

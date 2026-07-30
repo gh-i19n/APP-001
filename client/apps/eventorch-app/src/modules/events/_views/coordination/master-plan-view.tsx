@@ -80,6 +80,11 @@ export function MasterPlanView() {
     null,
   )
   const workspace = workspaceQuery.data
+  // Package creation needs both governance authority over Coordination and a
+  // confirmed Concept budget guardrail — without a confirmed target/maximum,
+  // there is nothing for a package's allocation to be checked against.
+  const canCreatePackage =
+    canGovernCoordination && Boolean(workspace?.guardrail?.confirmedAt)
   const activePackages =
     workspace?.packages.filter(
       (deliveryPackage) => deliveryPackage.lifecycleStatus !== 'CANCELLED',
@@ -125,9 +130,7 @@ export function MasterPlanView() {
               ) : null}
               <MainButton
                 icon={<Icon name='Plus' size={14} />}
-                isDisabled={
-                  !canGovernCoordination || !workspace?.guardrail?.confirmedAt
-                }
+                isDisabled={!canCreatePackage}
                 isLeftIconVisible
                 onClick={() => setTemplatesOpen(true)}
               >
@@ -231,7 +234,7 @@ export function MasterPlanView() {
             isLoading={workspaceQuery.isLoading}
             packages={activePackages}
             teamMembers={teamQuery.data ?? []}
-            canCreate={canGovernCoordination}
+            canCreate={canCreatePackage}
             onCreate={() => setTemplatesOpen(true)}
             onPackageRemoved={(action, packageName) => {
               setRemovalNotice(

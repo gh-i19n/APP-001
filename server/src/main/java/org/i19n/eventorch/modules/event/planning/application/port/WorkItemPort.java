@@ -48,6 +48,14 @@ public interface WorkItemPort {
         String contextType
     );
 
+    /** Finds all work projected beneath one parent, including completed history. */
+    List<WorkItem> findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
+        UUID organizationId,
+        UUID eventId,
+        String parentContextType,
+        UUID parentContextId
+    );
+
     List<WorkItem> findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
         UUID organizationId,
         UUID eventId

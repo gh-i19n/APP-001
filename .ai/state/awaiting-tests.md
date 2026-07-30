@@ -925,3 +925,29 @@ once the owner decides it's not worth covering.
 - `client/apps/eventorch-app/src/modules/events/_views/coordination/master-plan-view.tsx`
   - Verify the Timeline & dependencies and Add delivery package actions use
     compact button sizing and fit the Coordination header.
+- `client/apps/eventorch-app/src/modules/events/_views/collaboration/my-work-view.tsx`
+  - Verify cancelled/archived packages no longer appear in the planner's active
+  package ownership section, while they remain available in Coordination
+  archive/history views.
+- `server/src/main/resources/db/migration/V131__event_retirement_cascade_and_audit_retention.sql`
+  and `EventService.deleteEvent`
+  - Verify event deletion removes event-owned operational rows, including
+    legacy rows whose event foreign keys were previously absent.
+  - Verify audit records retain with a null event reference, authorization
+  audits remain available, and one deletion audit is written.
+- `client/apps/eventorch-app/src/modules/events/components/delete-event-dialog.tsx`
+  - Verify active PLANNING events show Close event and explain that deletion is
+    available after cancellation; CANCELLED events show Delete event.
+  - Verify the action uses the application MainButton and does not describe
+    closing as an immediate permanent deletion.
+  - Verify confirming Close event calls the status endpoint and never calls the
+    destructive delete endpoint.
+- `client/apps/eventorch-app/src/modules/events/_views/catalog/portfolio-snapshot.tsx`
+  - Verify cancelled events contribute to the total and render as their own
+    grey wheel segment and legend entry.
+- `server/src/main/java/org/i19n/eventorch/modules/event/planning/application/DeliveryPackageCommandService.java`
+  and `EventCollaborationService`
+  - Verify cancelling a package marks direct package tasks as CANCELLED,
+    preserves their records/comments, and removes them from active My Work.
+  - Verify unrelated legacy SERVICE_TASK work remains unaffected because it has
+    no DeliveryPackage parent relationship.

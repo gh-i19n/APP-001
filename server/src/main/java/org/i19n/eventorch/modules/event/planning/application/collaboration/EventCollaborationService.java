@@ -43,7 +43,7 @@ public class EventCollaborationService {
     public static final String AD_HOC = "AD_HOC";
 
     private static final Set<String> WORK_ITEM_STATUSES =
-        Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "DONE");
+        Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED");
     private static final Set<String> WORK_ITEM_PRIORITIES =
         Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
     private static final Set<String> WORK_ITEM_STAGES =
@@ -74,7 +74,7 @@ public class EventCollaborationService {
                 AD_HOC,
                 userId
             )
-        );
+        ).stream().filter(item -> !"CANCELLED".equals(item.getStatus())).toList();
     }
 
     /**
@@ -94,7 +94,25 @@ public class EventCollaborationService {
                 AD_HOC,
                 userId
             )
-        );
+        ).stream().filter(item -> !"CANCELLED".equals(item.getStatus())).toList();
+    }
+
+    /** Finds work items belonging directly to a package or other parent record. */
+    @Transactional(readOnly = true)
+    public List<WorkItem> findWorkItemsByParent(
+        UUID organizationId,
+        UUID eventId,
+        String parentContextType,
+        UUID parentContextId
+    ) {
+        return workItemPort.findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
+            organizationId, eventId, parentContextType, parentContextId);
+    }
+
+    /** Saves a lifecycle update while keeping persistence behind the collaboration boundary. */
+    @Transactional
+    public WorkItem saveWorkItem(WorkItem workItem) {
+        return workItemPort.saveWorkItem(workItem);
     }
 
     private List<WorkItem> mergeAssignedAndReported(

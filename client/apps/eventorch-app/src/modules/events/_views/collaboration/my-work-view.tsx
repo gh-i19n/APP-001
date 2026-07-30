@@ -42,6 +42,7 @@ function assignedPackages(
       .map((member) => member.id),
   );
   return packages.filter((deliveryPackage) =>
+    deliveryPackage.lifecycleStatus !== "CANCELLED" &&
     deliveryPackage.assignments.some(
       (assignment) =>
         memberIds.has(assignment.teamMemberId) &&

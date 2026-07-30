@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.audit.EventDeletionAudit;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.stateMachine.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
@@ -23,6 +24,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventDeletionAuditRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.EventSpecification;
 import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.modules.identity.domain.OrgClaims;
@@ -44,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Instant;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -68,6 +71,7 @@ public class EventService {
     private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
     private final MembershipService membershipService;
+    private final EventDeletionAuditRepository eventDeletionAuditRepository;
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
@@ -345,7 +349,25 @@ public class EventService {
                     + ". Cancel the event first.");
         }
 
+        retainDeletionEvidence(event);
         eventRepository.delete(event);
+    }
+
+    /**
+     * Records only the deletion decision and event identity before cascading
+     * removes operational rows. Detailed work, comments, and documents are
+     * intentionally not copied into the retained audit record.
+     */
+    private void retainDeletionEvidence(Event event) {
+        EventDeletionAudit audit = new EventDeletionAudit();
+        audit.setOrganizationId(event.getOrganizationId());
+        audit.setEventId(event.getId());
+        audit.setEventName(event.getName());
+        audit.setEventStatus(event.getStatus().name());
+        audit.setDeletedBy(tenantContext.getUserId());
+        audit.setDeletedAt(Instant.now());
+        audit.setReason("Event deleted by an authorized organization member.");
+        eventDeletionAuditRepository.save(audit);
     }
 
     @Transactional

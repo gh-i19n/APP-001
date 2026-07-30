@@ -37,6 +37,7 @@ const stageFilters: { label: string; value: LifecycleStatus | null }[] = [
   { label: "Control", value: "CONTROL" },
   { label: "Culmination", value: "CULMINATION" },
   { label: "Closeout", value: "CLOSEOUT" },
+  { label: "Cancelled", value: "CANCELLED" },
 ];
 
 export function EventListView() {

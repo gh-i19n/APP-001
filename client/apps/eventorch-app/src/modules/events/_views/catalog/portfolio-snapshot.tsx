@@ -17,6 +17,7 @@ const STAGE_ORDER: readonly LifecycleStatus[] = [
   "CONTROL",
   "CULMINATION",
   "CLOSEOUT",
+  "CANCELLED",
 ];
 
 const stageLabel: Record<LifecycleStatus, string> = {

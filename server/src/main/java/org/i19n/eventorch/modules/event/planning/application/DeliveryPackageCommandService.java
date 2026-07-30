@@ -316,6 +316,7 @@ public class DeliveryPackageCommandService {
             deliveryPackage,
             reason.trim()
         );
+        cancelPackageWorkItems(event, deliveryPackage);
         deliveryPackage.setLifecycleStatus(DeliveryPackageStatus.CANCELLED);
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackActivity(
@@ -329,6 +330,24 @@ public class DeliveryPackageCommandService {
             null
         );
         return saved;
+    }
+
+    /**
+     * Closes active work projected directly beneath the cancelled package.
+     * Rows remain for comments and history, but leave the active My Work queue.
+     */
+    private void cancelPackageWorkItems(Event event, DeliveryPackage deliveryPackage) {
+        collaborationService
+            .findWorkItemsByParent(
+                event.getOrganizationId(), event.getId(), ENTITY_TYPE, deliveryPackage.getId())
+            .stream()
+            .filter(item -> !"DONE".equals(item.getStatus())
+                && !"CANCELLED".equals(item.getStatus()))
+            .forEach(item -> {
+                item.setStatus("CANCELLED");
+                item.setCompletedAt(Instant.now());
+                collaborationService.saveWorkItem(item);
+            });
     }
 
     /**

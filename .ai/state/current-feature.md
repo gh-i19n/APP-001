@@ -6093,3 +6093,16 @@ Frontend lint, typecheck, 85 tests, and production build pass.
   primitive `<Button>` components in application code.
 - Applied `size="sm"` to the Coordination header actions so they fit the
   available action column.
+- Fixed My Work to exclude cancelled/archived packages from active package
+  ownership while preserving their historical assignment records.
+- Added event retirement cleanup: V131 repairs missing event foreign keys,
+  normalizes event-owned foreign keys to `ON DELETE CASCADE`, removes existing
+  orphan rows, and retains a compact event deletion audit plus existing
+  authorization/audit evidence. `EventService` writes deletion evidence before
+  deleting the event.
+- Fixed cancellation propagation for package-owned tasks: cancelling a package
+  now marks its direct `DELIVERY_PACKAGE_TASK` projections as `CANCELLED`
+  without deleting their comments or history, and active My Work excludes
+  cancelled work items. Legacy `SERVICE_TASK` records remain independent until
+  they are explicitly linked to a DeliveryPackage; the screenshot's remnant
+  task is therefore not silently reassigned or deleted.
