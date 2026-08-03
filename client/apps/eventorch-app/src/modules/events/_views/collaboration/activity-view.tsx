@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useEventActivity } from "../../hooks/use-collaboration";
@@ -38,12 +45,22 @@ export function ActivityView() {
               Event activity could not be loaded.
             </p>
           ) : !activity.data?.length ? (
-            <div className="p-10 text-center">
-              <Icon className="mx-auto text-ink-5" name="Clock" size={20} />
-              <p className="mt-3 text-sm text-ink-4">
-                Collaboration activity will appear here.
-              </p>
-            </div>
+            /*
+             * Empty already sits inside this bordered card, so it takes no
+             * border of its own — only the shared layout, icon and typography.
+             */
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icon name="Clock" size={20} />
+                </EmptyMedia>
+                <EmptyTitle>No activity recorded yet</EmptyTitle>
+                <EmptyDescription>
+                  Package lifecycle, assignments, discussions and resolutions
+                  will appear here as work happens on this event.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <ol className="divide-y divide-rule">
               {activity.data.map((entry) => {

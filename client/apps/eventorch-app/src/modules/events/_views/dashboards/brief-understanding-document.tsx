@@ -12,13 +12,10 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@eventorch/ui/components/accordion'
-import { MultiSelect } from '@eventorch/ui/lib/inputs/multi-select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
-import { FormProvider, useForm } from 'react-hook-form'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
-import { getApiErrorMessage } from '@/lib/tools/api-error-message'
 import { useBudget } from '../../hooks/use-budget'
 import type {
   BriefUnderstanding,
@@ -56,7 +53,7 @@ import { StakeholdersUnderstandingView } from './stakeholders-understanding-view
 import { EventIdentityUnderstandingView } from './event-identity-understanding-view'
 import { ObjectivesUnderstandingView } from './objectives-understanding-view'
 import { UnderstandingActionCard } from './understanding-action-card'
-import { ClientContactQuickAdd } from './client-contact-quick-add'
+import { ShareForReviewFlow } from './share-for-review-flow'
 
 interface BriefUnderstandingDocumentProperties {
   readonly understanding: BriefUnderstanding
@@ -727,11 +724,6 @@ export function BriefUnderstandingReviewPanel({
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId)
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId)
-  const form = useForm<{ recipients: string[] }>({
-    defaultValues: { recipients: [] },
-  })
-  const selectedEmails = form.watch('recipients')
-  const [error, setError] = useState<string | null>(null)
   const recipients = reviewQuery.data?.recipients ?? []
   const pending = recipients.filter(
     (recipient) => recipient.status === 'PENDING' && !recipient.expired,
@@ -739,21 +731,6 @@ export function BriefUnderstandingReviewPanel({
   const changes = recipients.filter(
     (recipient) => recipient.status === 'CHANGES_REQUESTED',
   )
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-    sendReview.mutate(selectedEmails, {
-      onSuccess: () => form.reset({ recipients: [] }),
-      onError: (mutationError) =>
-        setError(
-          getApiErrorMessage(
-            mutationError,
-            'Unable to send the brief understanding for client review.',
-          ),
-        ),
-    })
-  }
 
   if (pending.length > 0 && changes.length === 0) {
     return (
@@ -780,7 +757,7 @@ export function BriefUnderstandingReviewPanel({
 
   const changesNotice =
     changes.length > 0 ? (
-      <div className='border-l-2 border-warning bg-warning-tint px-4 py-3'>
+      <div className='border-l-2 border-warning bg-warn-tint px-4 py-3'>
         <div className='flex items-center gap-2 text-sm font-semibold text-warning'>
           <Icon name='AlertTriangle' size={14} />
           Client changes requested
@@ -801,15 +778,41 @@ export function BriefUnderstandingReviewPanel({
       </div>
     ) : null
 
-  if (clientContacts.length === 0) {
+  /*
+   * Only one reason can still block sharing: the confirmed-and-unchanged case
+   * returns early below with its own success notice, so it never reaches the
+   * action strip or its disabled button.
+   */
+  const blockedReason = allChaptersConfirmed
+    ? null
+    : 'Confirm all chapters first'
+
+  /*
+   * The confirmed-and-unchanged case is the only genuinely *successful*
+   * terminal state here — the client has signed off and nothing is
+   * outstanding — so it renders as a self-contained tinted alert rather than
+   * as another row in the neutral action strip, and returns early: there is
+   * nothing left to share. It deliberately reuses the same shape as the other
+   * inline notices in this view (the "Client changes requested" banner above
+   * and ProvenanceChips' "Source trail"):
+   * `border-l-2 border-<tone> bg-<tone>-tint/40 px-4 py-3`, swapping in the
+   * success tone. There is no shared primitive for this pattern — the `Alert`
+   * component in @eventorch/ui is a rounded bordered card with only
+   * default/destructive variants — so the local convention is what keeps
+   * these notices visually consistent.
+   */
+  if (confirmedUnedited) {
     return (
       <div className='space-y-3'>
         {changesNotice}
-        <div className='flex items-center justify-between border-y border-rule py-4'>
-          <span className='text-sm font-medium text-ink'>
-            Client confirmation
-          </span>
-          {eventId ? <ClientContactQuickAdd eventId={eventId} /> : null}
+        <div className='border-l-2 border-ok bg-ok-tint/40 px-4 py-3'>
+          <div className='flex items-center gap-2 text-sm font-semibold text-ok'>
+            <Icon name='CheckCircle2' size={14} />
+            Client confirmed
+          </div>
+          <p className='m-0 mt-1 text-xs leading-relaxed text-ink-5'>
+            {`Version ${latestVersionNumber} is signed off with no outstanding changes. Edit a section whenever you need to start a new review cycle.`}
+          </p>
         </div>
       </div>
     )
@@ -818,62 +821,45 @@ export function BriefUnderstandingReviewPanel({
   return (
     <div className='space-y-3'>
       {changesNotice}
-      <form className='border-y border-accent/30 py-5' onSubmit={handleSubmit}>
-        <div className='text-xs font-medium text-ink'>
-          {changes.length > 0 || latestVersionNumber > 0
-            ? `Send revised brief understanding${latestVersionNumber > 0 ? ` (v${latestVersionNumber + 1})` : ''}`
-            : 'Send for client confirmation'}
+      <div className='flex flex-col gap-3 border-y border-rule py-4 sm:flex-row sm:items-center sm:justify-between'>
+        <div>
+          <div className='text-sm font-medium text-ink'>Client confirmation</div>
+          <p className='m-0 mt-0.5 text-xs text-ink-3'>
+            {blockedReason === 'Confirm all chapters first'
+              ? 'Confirm every chapter before sharing this brief with the client.'
+              : latestVersionNumber > 0
+                ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
+                : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
+          </p>
         </div>
-        <p className='m-0 mt-0.5 text-xs text-ink-3'>
-          {confirmedUnedited
-            ? `Version ${latestVersionNumber} is confirmed and unchanged. Edit a section to start a new review cycle.`
-            : latestVersionNumber > 0 && changes.length === 0
-              ? `Version ${latestVersionNumber} is confirmed. Sending will start a new review cycle.`
-              : 'Select the saved client contacts responsible for confirming that the brief has been understood correctly.'}
-        </p>
-        <FormProvider {...form}>
-          <div className='mt-3'>
-            <MultiSelect
-              className='min-h-10 bg-eo-card'
-              disabled={confirmedUnedited}
-              name='recipients'
-              options={clientContacts.map((contact) => ({
-                value: contact.email,
-                label: `${contact.name} · ${contact.email}${contact.role ? ` · ${contact.role}` : ''}`,
-              }))}
-              placeholder='Select client contacts'
-            />
-          </div>
-        </FormProvider>
-        <div className='mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-          {error ? (
-            <p className='m-0 text-xs text-danger'>{error}</p>
-          ) : (
-            <span />
-          )}
-          <MainButton
-            className='w-full justify-center sm:w-auto'
-            isDisabled={
-              selectedEmails.length === 0 ||
-              sendReview.isPending ||
-              !allChaptersConfirmed ||
-              confirmedUnedited
-            }
-            size='default'
-            type='submit'
-            variant='primary'
-          >
-            <Icon name='ExternalLink' size={13} />
-            {!allChaptersConfirmed
-              ? 'Confirm all chapters first'
-              : confirmedUnedited
-                ? 'No changes to send'
-                : sendReview.isPending
-                  ? 'Sending...'
-                  : `Send to ${selectedEmails.length} client${selectedEmails.length === 1 ? '' : 's'}`}
-          </MainButton>
-        </div>
-      </form>
+        {/*
+         * Sending the brief for client review is a major request lifecycle — it
+         * leaves the app and creates an obligation for someone outside the team
+         * — so it runs as a guided modal journey rather than an inline form.
+         * The flow owns recipient selection, the add-a-contact detour,
+         * confirmation and the terminal acknowledgement; this component only
+         * supplies the data and the send call. See ShareForReviewFlow for the
+         * step contract.
+         */}
+        <ShareForReviewFlow
+          clientContacts={clientContacts}
+          disabled={Boolean(blockedReason)}
+          eventId={eventId}
+          isSending={sendReview.isPending}
+          onSend={(emails) => sendReview.mutateAsync([...emails])}
+          subjectDescription={
+            latestVersionNumber > 0
+              ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
+              : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
+          }
+          triggerLabel={
+            blockedReason ??
+            (latestVersionNumber > 0
+              ? 'Share revised brief with client'
+              : 'Share with client for review')
+          }
+        />
+      </div>
     </div>
   )
 }

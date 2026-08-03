@@ -2,6 +2,14 @@
 
 import { Badge } from '@eventorch/ui/components/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@eventorch/ui/components/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@eventorch/ui/components/empty'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { useAuthorizationAudit, useEventAuthorization } from '../../hooks/use-planner-event'
 
 interface AuthorizationAuditPanelProps {
@@ -26,7 +34,18 @@ export function AuthorizationAuditPanel({ eventId }: AuthorizationAuditPanelProp
         {audit.isLoading ? <p className='p-4 text-sm text-ink-4'>Loading authorization activity…</p> : null}
         {audit.isError ? <p className='p-4 text-sm text-danger'>Authorization activity could not be loaded.</p> : null}
         {!audit.isLoading && !audit.isError && audit.data?.length === 0 ? (
-          <p className='p-4 text-sm text-ink-4'>No authorization decisions recorded yet.</p>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <Icon name='Shield' size={20} />
+              </EmptyMedia>
+              <EmptyTitle>No authorization decisions yet</EmptyTitle>
+              <EmptyDescription>
+                Access grants, role changes and permission checks will be
+                recorded here as the team collaborates on this event.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : null}
         <div className='divide-y divide-rule'>
           {audit.data?.slice(0, 12).map((item) => (

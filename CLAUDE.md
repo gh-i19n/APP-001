@@ -106,6 +106,39 @@ peer who already knows the stack.
    component does, update its comment in the same change — a wrong comment
    actively misleads a learner more than no comment at all.
 
+
+### Major request lifecycles are guided modal journeys (NON-NEGOTIABLE)
+
+A **major request lifecycle** is any action that leaves the application,
+creates an obligation for someone outside the team, or cannot be silently
+undone — sending for client approval, dispatching a governance request,
+issuing a vendor RFP, publishing to a portal.
+
+These must never be a bare inline form. They run as a guided modal journey
+that carries the planner from intent to a terminal state, and the flow must
+be complete: every step either advances, offers the missing prerequisite, or
+explains why it stopped. The canonical implementation is
+`share-for-review-flow.tsx`.
+
+1. **The trigger names the outcome**, not the mechanism — "Share with client
+   for review", never "Add client" or "Submit".
+2. **Prerequisites are offered, not enforced by a dead end.** If the action
+   needs data that does not exist yet (no client contacts), the step says so
+   in plain language and offers the action that creates it. A disabled button
+   with no explanation is a defect.
+3. **Detours return to their origin.** Creating the missing prerequisite
+   re-enters the journey at the step that needed it, with the new record
+   already selected. The planner never loses their place.
+4. **Confirm before dispatch**, naming exactly who or what is affected.
+5. **Terminal success is a modal the user dismisses**, not a toast. A toast is
+   correct for incidental outcomes; the end of a lifecycle action must be
+   acknowledged, and it is where the next step is explained.
+6. **Failure keeps the planner on the failing step** with a toast explaining
+   why, so the journey can be retried without rebuilding earlier input.
+
+Model the steps as one explicit state (a `Step` union), never a set of
+independent booleans — the flow must only ever be in one valid state.
+
 ---
 
 ## Component Architecture (NON-NEGOTIABLE)

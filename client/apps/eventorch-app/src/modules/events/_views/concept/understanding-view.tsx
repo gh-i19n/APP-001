@@ -19,6 +19,9 @@ import {
 } from "@eventorch/ui/components/dropdown-menu";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { feedback } from "@/lib/tools/feedback";
+// Still needed for the query-failure empty state below: a page that failed to
+// load needs a persistent explanation in place of its content, not a toast.
 import { getApiErrorMessage } from "@/lib/tools/api-error-message";
 import {
   useBriefUnderstanding,
@@ -65,11 +68,9 @@ export function BriefUnderstandingMenu({
   planId,
 }: BriefUnderstandingMenuProps) {
   const exportMutation = useExportBriefUnderstandingMutation(planId);
-  const [exportError, setExportError] = useState<string | null>(null);
 
   /** Downloads the current interpreted baseline in the planner's chosen format. */
   async function handleExport(format: "pdf" | "docx") {
-    setExportError(null);
     try {
       const blob = await exportMutation.mutateAsync(format);
       const url = URL.createObjectURL(blob);
@@ -80,16 +81,14 @@ export function BriefUnderstandingMenu({
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
+      feedback.success("Brief Understanding exported");
     } catch (error) {
-      setExportError(
-        getApiErrorMessage(error, "Unable to export the Brief Understanding."),
-      );
+      feedback.error(error, "Unable to export the Brief Understanding.");
     }
   }
 
   /** Shares the current Brief URL, falling back to copying it for browsers without a native share sheet. */
   async function handleShare() {
-    setExportError(null);
     try {
       if (navigator.share) {
         await navigator.share({
@@ -101,7 +100,7 @@ export function BriefUnderstandingMenu({
       await navigator.clipboard.writeText(window.location.href);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      setExportError("Unable to share this brief.");
+      feedback.errorMessage("Unable to share this brief.");
     }
   }
 
@@ -138,11 +137,6 @@ export function BriefUnderstandingMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {exportError ? (
-        <p className="absolute right-0 top-full mt-1 whitespace-nowrap text-xs text-danger">
-          {exportError}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -247,21 +241,20 @@ export function UnderstandingContent({
           onConfirm={(reason) =>
             reopenConcept.mutate(
               { eventId, reason },
-              { onSuccess: () => setReopenDialogOpen(false) },
+              {
+                onSuccess: () => {
+                  setReopenDialogOpen(false);
+                  feedback.success("Concept reopened for amendment");
+                },
+                onError: (error) =>
+                  feedback.error(error, "Unable to reopen the concept."),
+              },
             )
           }
           onOpenChange={setReopenDialogOpen}
           open={reopenDialogOpen}
           reopening={reopenConcept.isPending}
         />
-      ) : null}
-      {reopenConcept.isError ? (
-        <p className="mb-4 text-sm text-danger">
-          {getApiErrorMessage(
-            reopenConcept.error,
-            "Unable to reopen the concept.",
-          )}
-        </p>
       ) : null}
       {snapshotQuery.data?.overview ? (
         <UnderstandingFactStrip overview={snapshotQuery.data.overview} />

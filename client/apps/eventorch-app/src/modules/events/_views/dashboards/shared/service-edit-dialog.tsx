@@ -2,7 +2,7 @@
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useAddPlanningDependencyMutation,
   useUpdateServiceRequirementMutation,
@@ -53,14 +53,6 @@ export function ServiceEditDialog({
       title={`Edit ${service.label}`}
       footer={
         <div className="flex items-center justify-end gap-2">
-          {updateService.error ? (
-            <p className="m-0 mr-auto text-xs text-danger">
-              {getApiErrorMessage(
-                updateService.error,
-                "Unable to save the service.",
-              )}
-            </p>
-          ) : null}
           <MainButton
             isDisabled={saving}
             onClick={() => onOpenChange(false)}
@@ -98,6 +90,7 @@ export function ServiceEditDialog({
               onSuccess: () => {
                 if (!values.newDependency) {
                   onOpenChange(false);
+                  feedback.success(`${service.label} updated`);
                   return;
                 }
                 addDependency.mutate(
@@ -114,9 +107,23 @@ export function ServiceEditDialog({
                       reason: values.newDependency.reason,
                     },
                   },
-                  { onSuccess: () => onOpenChange(false) },
+                  {
+                    onSuccess: () => {
+                      onOpenChange(false);
+                      feedback.success(`${service.label} updated`);
+                    },
+                    // The service saved but its new dependency did not — the
+                    // planner needs to know the link is missing.
+                    onError: (dependencyError) =>
+                      feedback.error(
+                        dependencyError,
+                        "The service saved but its dependency could not be added.",
+                      ),
+                  },
                 );
               },
+              onError: (updateError) =>
+                feedback.error(updateError, "Unable to save the service."),
             },
           );
         }}

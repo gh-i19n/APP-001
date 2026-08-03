@@ -2,6 +2,14 @@
 
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export interface ScheduleCardItem {
@@ -82,28 +90,31 @@ export function ScheduleEmptyState({
   readonly hasEventDates: boolean;
 }) {
   return (
-    <div className="flex min-h-80 flex-col items-center justify-center p-6 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-accent-tint text-accent">
-        <Icon name="Calendar" size={18} />
-      </span>
-      <h2 className="mt-3 font-serif text-lg font-semibold text-ink">
-        {hasEventDates
-          ? "Add service timing to build the timeline"
-          : "Set the event dates to build the timeline"}
-      </h2>
-      <p className="mt-1 max-w-md text-sm text-ink-4">
-        The master plan timeline is generated from event dates, service timing,
-        and dependencies.
-      </p>
+    <Empty className="min-h-80">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon name="Calendar" size={20} />
+        </EmptyMedia>
+        <EmptyTitle>
+          {hasEventDates
+            ? "Add service timing to build the timeline"
+            : "Set the event dates to build the timeline"}
+        </EmptyTitle>
+        <EmptyDescription>
+          The master plan timeline is generated from event dates, service
+          timing, and dependencies.
+        </EmptyDescription>
+      </EmptyHeader>
       {eventId ? (
-        <MainButton
-          className="mt-4"
-          href={`/events/${eventId}/coordination/services`}
-          size="sm"
-        >
-          Review services
-        </MainButton>
+        <EmptyContent>
+          <MainButton
+            href={`/events/${eventId}/coordination/services`}
+            size="sm"
+          >
+            Review services
+          </MainButton>
+        </EmptyContent>
       ) : null}
-    </div>
+    </Empty>
   );
 }

@@ -3,8 +3,7 @@
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useUpdateWorkItem } from "../../hooks/use-collaboration";
 import type { WorkItemDto } from "../../types/collaboration";
 
@@ -26,21 +25,18 @@ export function AdHocWorkItemDetail({
   readonly item: WorkItemDto;
 }) {
   const updateWorkItem = useUpdateWorkItem(eventId);
-  const [error, setError] = useState<string | null>(null);
   const done = item.status === "DONE";
 
   function setStatus(status: string) {
-    setError(null);
     updateWorkItem.mutate(
       { workItemId: item.id, expectedVersion: item.version, status },
       {
-        onError: (mutationError) =>
-          setError(
-            getApiErrorMessage(
-              mutationError,
-              "Unable to update the work item.",
-            ),
+        onSuccess: () =>
+          feedback.success(
+            status === "DONE" ? "Work item completed" : "Work item reopened",
           ),
+        onError: (mutationError) =>
+          feedback.error(mutationError, "Unable to update the work item."),
       },
     );
   }
@@ -78,7 +74,6 @@ export function AdHocWorkItemDetail({
           priority
         </span>
       </div>
-      {error ? <p className="m-0 mb-3 text-xs text-danger">{error}</p> : null}
       <div className="flex gap-2">
         {done ? (
           <Button

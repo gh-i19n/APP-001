@@ -13,7 +13,7 @@ import {
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useEffect, useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useReviseDeliveryPackageAllocationMutation } from "../../hooks/use-corporate-plan";
 import type {
   PackageAllocation,
@@ -42,7 +42,6 @@ export function EditPackageBudgetDialog({
     useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
   const [notes, setNotes] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   /** Loads the selected purpose each time the planner opens the editor. */
   useEffect(() => {
@@ -52,13 +51,11 @@ export function EditPackageBudgetDialog({
     setFundingTreatment(allocation.fundingTreatment);
     setNotes(allocation.notes ?? "");
     setReason("");
-    setError(null);
   }, [allocation]);
 
   /** Saves a reasoned allocation revision and leaves ledger records untouched. */
   function submit() {
     if (!allocation) return;
-    setError(null);
     revise.mutate(
       {
         packageId,
@@ -70,13 +67,14 @@ export function EditPackageBudgetDialog({
         reason,
       },
       {
-        onSuccess: () => onOpenChange(false),
+        onSuccess: () => {
+          onOpenChange(false);
+          feedback.success("Package budget revised");
+        },
         onError: (requestError) =>
-          setError(
-            getApiErrorMessage(
-              requestError,
-              "Unable to revise the package budget.",
-            ),
+          feedback.error(
+            requestError,
+            "Unable to revise the package budget.",
           ),
       },
     );
@@ -169,7 +167,6 @@ export function EditPackageBudgetDialog({
           />
         </div>
       </div>
-      {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
     </AppDialog>
   );
 }

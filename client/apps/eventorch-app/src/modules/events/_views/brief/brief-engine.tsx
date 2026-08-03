@@ -8,7 +8,7 @@ import {
   useExtractBriefFileMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 
 interface BriefEngineProps {
   readonly eventId: string;
@@ -30,7 +30,6 @@ export function BriefEngine({
     file: File;
   } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const combinedBrief = uploadedFile
@@ -43,7 +42,6 @@ export function BriefEngine({
 
   const handleSubmit = () => {
     if (!combinedBrief.trim() || isSubmitting || isReadingFile) return;
-    setError(null);
     submitBrief.mutate(
       {
         eventId,
@@ -57,11 +55,8 @@ export function BriefEngine({
           setUploadedFile(null);
           onSuccess?.();
         },
-        onError: (err) => {
-          setError(
-            getApiErrorMessage(err, "Unable to process the event brief."),
-          );
-        },
+        onError: (err) =>
+          feedback.error(err, "Unable to process the event brief."),
       },
     );
   };
@@ -80,17 +75,17 @@ export function BriefEngine({
 
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!["txt", "doc", "docx", "ppt", "pptx", "pdf"].includes(extension)) {
-      setError(
+      feedback.errorMessage(
+        "Unsupported file type",
         "Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.",
       );
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      setError("File exceeds the 50MB limit.");
+      feedback.errorMessage("File too large", "The 50MB limit was exceeded.");
       return;
     }
 
-    setError(null);
     setIsReadingFile(true);
     try {
       if (extension === "txt") {
@@ -101,11 +96,7 @@ export function BriefEngine({
         setUploadedFile({ name: file.name, content: extracted.text, file });
       }
     } catch (readError) {
-      setError(
-        readError instanceof Error
-          ? readError.message
-          : "Could not read the uploaded file.",
-      );
+      feedback.error(readError, "Could not read the uploaded file.");
     } finally {
       setIsReadingFile(false);
     }
@@ -184,11 +175,6 @@ export function BriefEngine({
           </MainButton>
         </div>
       </div>
-      {error ? (
-        <p className="rounded-md border border-danger bg-danger-tint/30 px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
       {onCancel ? (
         <div className="flex justify-end">
           <MainButton

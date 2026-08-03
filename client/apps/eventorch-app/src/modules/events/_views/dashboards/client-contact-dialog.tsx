@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
@@ -39,14 +38,12 @@ export function ClientContactDialog({
   initial,
   saving,
   onSave,
-  error,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly initial: ContactFormValues;
   readonly saving: boolean;
   readonly onSave: (values: ContactFormValues) => void;
-  readonly error?: string | null;
 }) {
   const [values, setValues] = useState<ContactFormValues>(initial);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -145,14 +142,13 @@ export function ClientContactDialog({
             </SelectContent>
           </Select>
         </div>
+        {/*
+          Field validation stays inline — a toast cannot point at the input
+          that is wrong. The API failure that used to render here as an Alert
+          is now reported by the caller through the toast channel.
+        */}
         {localError ? (
           <p className="text-xs text-danger">{localError}</p>
-        ) : null}
-        {error ? (
-          <Alert className="border-danger bg-danger-tint/30 text-danger">
-            <AlertTitle>Unable to add client contact</AlertTitle>
-            <AlertDescription className="text-danger">{error}</AlertDescription>
-          </Alert>
         ) : null}
       </div>
     </AppDialog>

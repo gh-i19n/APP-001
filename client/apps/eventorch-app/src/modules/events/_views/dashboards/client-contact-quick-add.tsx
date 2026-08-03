@@ -2,7 +2,7 @@
 
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useAddClientContactMutation,
   type EventClientContact,
@@ -30,32 +30,28 @@ export function ClientContactQuickAdd({
 }: ClientContactQuickAddProps) {
   const addContact = useAddClientContactMutation(eventId);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  /** Opens a fresh contact form and removes an error from an earlier attempt. */
-  function openDialog() {
-    setError(null);
-    setOpen(true);
-  }
-
-  /** Persists the contact, then returns the planner to the workflow they were completing. */
+  /**
+   * Persists the contact, then returns the planner to the workflow they were
+   * completing. Both outcomes are reported through the toast channel: the
+   * dialog closes on success so an inline banner would have nowhere to live,
+   * and on failure the form stays open with the toast explaining why.
+   */
   function addClientContact(values: {
     readonly name: string;
     readonly email: string;
     readonly role: string;
   }) {
-    setError(null);
     addContact.mutate(values, {
       onSuccess: (contact) => {
         setOpen(false);
+        feedback.success(`${contact.name} added as a client contact`);
         onAdded?.(contact);
       },
       onError: (requestError) =>
-        setError(
-          getApiErrorMessage(
-            requestError,
-            "The client contact could not be added. Check the details and try again.",
-          ),
+        feedback.error(
+          requestError,
+          "The client contact could not be added. Check the details and try again.",
         ),
     });
   }
@@ -63,7 +59,7 @@ export function ClientContactQuickAdd({
   return (
     <>
       <MainButton
-        onClick={openDialog}
+        onClick={() => setOpen(true)}
         size="default"
         type="button"
         variant="primary"
@@ -71,7 +67,6 @@ export function ClientContactQuickAdd({
         {triggerLabel}
       </MainButton>
       <ClientContactDialog
-        error={error}
         initial={EMPTY_CONTACT_FORM}
         onOpenChange={setOpen}
         onSave={addClientContact}

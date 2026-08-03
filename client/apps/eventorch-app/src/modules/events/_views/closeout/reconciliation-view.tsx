@@ -2,6 +2,14 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import {
   Table,
   TableBody,
   TableCell,
@@ -80,9 +88,18 @@ export function ReconciliationView() {
               Loading the financial snapshot…
             </div>
           ) : !snapshot ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
-              No budget exists for this event yet.
-            </div>
+            <Empty className="border border-rule bg-eo-card">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icon name="Wallet" size={20} />
+                </EmptyMedia>
+                <EmptyTitle>No budget to reconcile yet</EmptyTitle>
+                <EmptyDescription>
+                  Set a planning budget for this event to reconcile allocated,
+                  committed and actual spend here.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <>
               <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

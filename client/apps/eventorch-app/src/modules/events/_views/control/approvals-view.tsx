@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { useParams } from "next/navigation";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useState } from "react";
 import {
   useApprovals,
@@ -52,11 +52,9 @@ function statusLabel(status: ApprovalStatus): string {
 function ApprovalActions({
   eventId,
   approval,
-  onError,
 }: {
   readonly eventId: string;
   readonly approval: ApprovalResponse;
-  readonly onError: (message: string) => void;
 }) {
   const send = useSendApprovalMutation(eventId);
   const withdraw = useWithdrawApprovalMutation(eventId);
@@ -70,8 +68,8 @@ function ApprovalActions({
           send.mutate(
             { approvalId: approval.id },
             {
-              onError: (error) =>
-                onError(getApiErrorMessage(error, "Unable to send.")),
+              onSuccess: () => feedback.success("Approval sent"),
+              onError: (error) => feedback.error(error, "Unable to send."),
             },
           )
         }
@@ -89,8 +87,8 @@ function ApprovalActions({
         disabled={pending}
         onClick={() =>
           withdraw.mutate(approval.id, {
-            onError: (error) =>
-              onError(getApiErrorMessage(error, "Unable to withdraw.")),
+            onSuccess: () => feedback.success("Approval withdrawn"),
+            onError: (error) => feedback.error(error, "Unable to withdraw."),
           })
         }
         size="sm"
@@ -114,7 +112,6 @@ export function ApprovalsView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const approvals = useApprovals(eventId);
-  const [error, setError] = useState<string | null>(null);
   const [previewApproval, setPreviewApproval] =
     useState<ApprovalResponse | null>(null);
   const rows = approvals.data ?? [];
@@ -132,9 +129,6 @@ export function ApprovalsView() {
           </p>
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
-          {error ? (
-            <p className="m-0 mb-3 text-xs text-danger">{error}</p>
-          ) : null}
           {approvals.isLoading ? (
             <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
               Loading approvals…
@@ -211,7 +205,6 @@ export function ApprovalsView() {
                           <ApprovalActions
                             approval={approval}
                             eventId={eventId!}
-                            onError={setError}
                           />
                         </div>
                       </TableCell>

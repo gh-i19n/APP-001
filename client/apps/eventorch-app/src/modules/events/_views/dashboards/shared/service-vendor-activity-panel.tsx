@@ -1,6 +1,11 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { ServiceCoordinationActivityDto } from "../../../types/collaboration";
 
@@ -49,9 +54,14 @@ export function ServiceVendorActivityPanel({
           ))}
         </ol>
       ) : (
-        <p className="mt-4 text-xs leading-relaxed text-ink-4">
-          Vendor responses and proposal actions will appear here.
-        </p>
+        /* Compact form: this sits inside an already-bordered activity card. */
+        <Empty className="mt-4 p-0 md:p-0">
+          <EmptyHeader className="gap-0">
+            <EmptyDescription className="text-xs">
+              Vendor responses and proposal actions will appear here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
     </article>
   );

@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { FormProvider, useForm } from "react-hook-form";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import type {
   EventBigIdea,
   EventBigIdeaExperiencePrinciple,
@@ -130,7 +130,6 @@ function BigIdeaReviewPanel({
     defaultValues: { recipients: [] },
   });
   const selectedEmails = recipientForm.watch("recipients");
-  const [error, setError] = useState<string | null>(null);
   const review = reviewQuery.data;
   const contacts = clientContacts ?? [];
   const pendingRecipients =
@@ -187,15 +186,15 @@ function BigIdeaReviewPanel({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     createReviewMutation.mutate(selectedEmails, {
-      onSuccess: () => recipientForm.reset({ recipients: [] }),
+      onSuccess: () => {
+        recipientForm.reset({ recipients: [] });
+        feedback.success("Review request sent");
+      },
       onError: (mutationError) =>
-        setError(
-          getApiErrorMessage(
-            mutationError,
-            "Failed to send the review request. Try again.",
-          ),
+        feedback.error(
+          mutationError,
+          "Failed to send the review request. Try again.",
         ),
     });
   }
@@ -269,11 +268,9 @@ function BigIdeaReviewPanel({
           </p>
         )}
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {error ? (
-            <p className="text-xs text-danger m-0">{error}</p>
-          ) : (
-            <span className="hidden sm:block" />
-          )}
+          {/* Spacer that used to hold the inline error, kept so the button
+              stays right-aligned now that failures report via toast. */}
+          <span className="hidden sm:block" />
           <MainButton
             className="w-full justify-center sm:w-auto"
             type="submit"
@@ -1090,7 +1087,6 @@ export function BigIdeaSection() {
   const objectivesQuery = useObjectives(planId);
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const exportMutation = useExportBigIdeaMutation(planId);
-  const [error, setError] = useState<string | null>(null);
 
   const bigIdea = bigIdeaQuery.data;
   const isLoading = bigIdeaQuery.isLoading;
@@ -1101,21 +1097,18 @@ export function BigIdeaSection() {
 
   /** Starts Big Idea generation only after the visible prerequisite checks pass. */
   function handleGenerate() {
-    setError(null);
     generateMutation.mutate(undefined, {
+      onSuccess: () => feedback.success("Big Idea generated"),
       onError: (mutationError) =>
-        setError(
-          getApiErrorMessage(
-            mutationError,
-            "Failed to generate the Big Idea. Check AI configuration.",
-          ),
+        feedback.error(
+          mutationError,
+          "Failed to generate the Big Idea. Check AI configuration.",
         ),
     });
   }
 
   /** Exports the approved or in-progress Big Idea in the format the planner chose. */
   async function handleExport(format: "pdf" | "docx") {
-    setError(null);
     try {
       const blob = await exportMutation.mutateAsync(format);
       const url = URL.createObjectURL(blob);
@@ -1126,8 +1119,9 @@ export function BigIdeaSection() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch {
-      setError("Export failed. Please try again.");
+      feedback.success(`Big Idea exported as ${format.toUpperCase()}`);
+    } catch (exportError) {
+      feedback.error(exportError, "Export failed. Please try again.");
     }
   }
 
@@ -1242,9 +1236,6 @@ export function BigIdeaSection() {
               .
             </p>
           ) : null}
-          {error ? (
-            <p className="text-xs text-danger mt-3 m-0">{error}</p>
-          ) : null}
         </div>
       </div>
     );
@@ -1268,7 +1259,6 @@ export function BigIdeaSection() {
         eventId={eventId}
         readOnly={readOnly}
       />
-      {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
     </div>
   );
 }
@@ -1287,7 +1277,6 @@ function BigIdeaModal({
   isGenerating,
   onExport,
   isExporting,
-  error,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -1300,7 +1289,6 @@ function BigIdeaModal({
   readonly isGenerating: boolean;
   readonly onExport: (format: "pdf" | "docx") => void;
   readonly isExporting: boolean;
-  readonly error: string | null;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -1379,9 +1367,6 @@ function BigIdeaModal({
             />
           </div>
 
-          {error ? (
-            <p className="m-0 px-4 pb-4 text-xs text-danger sm:px-5">{error}</p>
-          ) : null}
         </div>
       </div>
     </div>,
@@ -1405,7 +1390,6 @@ export function BigIdeaSidebarCard() {
   const generateMutation = useGenerateBigIdeaMutation(planId);
   const exportMutation = useExportBigIdeaMutation(planId);
   const [modalOpen, setModalOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const bigIdea = bigIdeaQuery.data;
   const isLoading = bigIdeaQuery.isLoading;
@@ -1420,20 +1404,17 @@ export function BigIdeaSidebarCard() {
   );
 
   function handleGenerate() {
-    setError(null);
     generateMutation.mutate(undefined, {
+      onSuccess: () => feedback.success("Big Idea generated"),
       onError: (mutationError) =>
-        setError(
-          getApiErrorMessage(
-            mutationError,
-            "Failed to generate. Check AI configuration.",
-          ),
+        feedback.error(
+          mutationError,
+          "Failed to generate. Check AI configuration.",
         ),
     });
   }
 
   async function handleExport(format: "pdf" | "docx") {
-    setError(null);
     try {
       const blob = await exportMutation.mutateAsync(format);
       const url = URL.createObjectURL(blob);
@@ -1444,8 +1425,9 @@ export function BigIdeaSidebarCard() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch {
-      setError("Export failed. Please try again.");
+      feedback.success(`Big Idea exported as ${format.toUpperCase()}`);
+    } catch (exportError) {
+      feedback.error(exportError, "Export failed. Please try again.");
     }
   }
 
@@ -1518,9 +1500,6 @@ export function BigIdeaSidebarCard() {
                 Add a planning objective first.
               </p>
             ) : null}
-            {error ? (
-              <p className="text-xs text-danger mt-2 m-0">{error}</p>
-            ) : null}
           </div>
         )}
       </div>
@@ -1538,7 +1517,6 @@ export function BigIdeaSidebarCard() {
           isGenerating={isGenerating}
           onExport={handleExport}
           isExporting={exportMutation.isPending}
-          error={error}
         />
       ) : null}
     </>

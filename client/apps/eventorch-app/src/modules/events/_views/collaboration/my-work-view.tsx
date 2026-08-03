@@ -1,6 +1,13 @@
 "use client";
 
 import { CommentThread } from "@eventorch/ui/lib/comment-thread";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -240,17 +247,17 @@ export function MyWorkView() {
             the collaboration service is available.
           </div>
         ) : !myWork.data?.length ? (
-          <div className="rounded-xl border border-rule bg-eo-card p-10 text-center">
-            <span className="mx-auto grid size-10 place-items-center rounded-full bg-ok-tint text-ok">
-              <Icon name="Check" size={18} />
-            </span>
-            <h2 className="mt-3 font-serif text-lg font-semibold text-ink">
-              You are clear for now
-            </h2>
-            <p className="mt-1 text-sm text-ink-4">
-              New clarification assignments will appear here.
-            </p>
-          </div>
+          <Empty className="border border-rule bg-eo-card">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon name="Check" size={20} />
+              </EmptyMedia>
+              <EmptyTitle>You are clear for now</EmptyTitle>
+              <EmptyDescription>
+                New clarification assignments will appear here.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.4fr)]">
             <aside className="space-y-2" aria-label="Assigned work">

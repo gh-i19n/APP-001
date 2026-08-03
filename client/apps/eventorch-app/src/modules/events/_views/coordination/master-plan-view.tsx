@@ -7,6 +7,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@eventorch/ui/components/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@eventorch/ui/components/empty'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
@@ -359,9 +366,18 @@ export function MasterPlanView() {
                 ))}
               </ol>
             ) : (
-              <p className='mt-3 rounded-lg border border-rule-2 bg-eo-card px-4 py-3 text-sm text-ink-4'>
-                No package changes have been recorded yet.
-              </p>
+              <Empty className='mt-3 border border-rule-2 bg-eo-card'>
+                <EmptyHeader>
+                  <EmptyMedia variant='icon'>
+                    <Icon name='Clock' size={20} />
+                  </EmptyMedia>
+                  <EmptyTitle>No package changes yet</EmptyTitle>
+                  <EmptyDescription>
+                    Scope, budget and vendor changes to delivery packages will
+                    be recorded here as the plan evolves.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             )}
           </section>
 

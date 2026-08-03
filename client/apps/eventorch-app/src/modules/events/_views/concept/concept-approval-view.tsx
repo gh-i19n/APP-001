@@ -3,7 +3,6 @@
 import { useParams } from "next/navigation";
 import { StageGateView } from "../lifecycle/stage-gate-view";
 import { ConceptApprovalPipeline } from "./concept-approval-pipeline";
-import { ConceptWorkflowContext } from "./concept-workflow-context";
 
 export function ConceptApprovalView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -16,7 +15,6 @@ export function ConceptApprovalView() {
       gatePanel={
         eventId ? (
           <>
-            <ConceptWorkflowContext currentStep="client-approval" />
             <ConceptApprovalPipeline eventId={eventId} />
           </>
         ) : null

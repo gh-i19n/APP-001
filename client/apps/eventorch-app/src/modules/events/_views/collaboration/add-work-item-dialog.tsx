@@ -13,7 +13,7 @@ import {
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useCreateWorkItem } from "../../hooks/use-collaboration";
 import { EVENT_LIFECYCLE_NAVIGATION } from "../../lib/event-navigation";
 import type { OrganizationMember } from "../../types/orchestration";
@@ -44,7 +44,6 @@ export function AddWorkItemDialog({
   const [assignedTo, setAssignedTo] = useState<string>("__none__");
   const [dueDate, setDueDate] = useState("");
   const [priority, setPriority] = useState("MEDIUM");
-  const [error, setError] = useState<string | null>(null);
 
   function reset() {
     setTitle("");
@@ -53,13 +52,11 @@ export function AddWorkItemDialog({
     setAssignedTo("__none__");
     setDueDate("");
     setPriority("MEDIUM");
-    setError(null);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
-    setError(null);
     createWorkItem.mutate(
       {
         title: title.trim(),
@@ -73,14 +70,10 @@ export function AddWorkItemDialog({
         onSuccess: () => {
           reset();
           onOpenChange(false);
+          feedback.success("Work item created");
         },
         onError: (mutationError) =>
-          setError(
-            getApiErrorMessage(
-              mutationError,
-              "Unable to create the work item.",
-            ),
-          ),
+          feedback.error(mutationError, "Unable to create the work item."),
       },
     );
   }
@@ -164,7 +157,6 @@ export function AddWorkItemDialog({
             />
           </div>
         </div>
-        {error ? <p className="m-0 text-xs text-danger">{error}</p> : null}
         <div className="flex justify-end gap-2">
           <Button
             onClick={() => onOpenChange(false)}

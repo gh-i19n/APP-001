@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
@@ -32,7 +31,7 @@ import { ClientContactQuickAdd } from "../dashboards/client-contact-quick-add";
 import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { canEventAction } from "../../lib/event-authorization";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 
 interface ClientApprovalGateProperties {
   readonly eventId: string;
@@ -107,7 +106,6 @@ export function ClientApprovalGate({
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
-  const [approvalFeedback, setApprovalFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const approvals = approvalsQuery.data ?? [];
   const relevant = approvals.filter((a) => a.subjectType === subjectType);
@@ -343,14 +341,6 @@ export function ClientApprovalGate({
   return (
     <>
       {pipelineStep}
-      {approvalFeedback ? (
-        <Alert className={`mt-3 ${approvalFeedback.type === "error" ? "border-danger bg-danger-tint/30 text-danger" : "border-success/30 bg-success-tint text-success"}`}>
-          <AlertTitle>{approvalFeedback.type === "error" ? "Approval request failed" : "Approval request sent"}</AlertTitle>
-          <AlertDescription className={approvalFeedback.type === "error" ? "text-danger" : "text-success"}>
-            {approvalFeedback.message}
-          </AlertDescription>
-        </Alert>
-      ) : null}
 
       {effectiveContactIds.length > 0 ? (
         <ClientGovernanceDialog
@@ -371,7 +361,6 @@ export function ClientApprovalGate({
           onSubmit={async (values) => {
             const [primaryContactId, ...extraContactIds] = effectiveContactIds;
             try {
-              setApprovalFeedback(null);
               const approval = await createApproval.mutateAsync({
                 subjectType,
                 subjectId: null,
@@ -390,15 +379,15 @@ export function ClientApprovalGate({
               // summary authoritatively for EVENT_PLAN approvals.
               await sendApproval.mutateAsync({ approvalId: approval.id });
               setGovernanceOpen(false);
-              setApprovalFeedback({
-                type: "success",
-                message: "The Concept was sent for client approval. The next step is waiting for the client response.",
-              });
+              feedback.success(
+                "Sent for client approval",
+                "The next step is waiting for the client response.",
+              );
             } catch (error) {
-              setApprovalFeedback({
-                type: "error",
-                message: getApiErrorMessage(error, "Unable to send the Concept for client approval."),
-              });
+              feedback.error(
+                error,
+                "Unable to send the Concept for client approval.",
+              );
               throw error;
             }
           }}

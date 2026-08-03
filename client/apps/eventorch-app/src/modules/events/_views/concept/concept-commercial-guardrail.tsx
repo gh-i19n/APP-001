@@ -1,18 +1,15 @@
 'use client'
 
 import { MainButton } from '@eventorch/ui/lib/button/index'
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert'
+
+
 import { Input } from '@eventorch/ui/components/input'
 import { Label } from '@eventorch/ui/components/label'
 import { Textarea } from '@eventorch/ui/components/textarea'
 import { useEffect, useState } from 'react'
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
-import { getApiErrorMessage } from '@/lib/tools/api-error-message'
+import { feedback } from '@/lib/tools/feedback'
 import {
   useConfirmCommercialGuardrailMutation,
   useCoordinationCommercialWorkspace,
@@ -81,8 +78,6 @@ export function ConceptCommercialGuardrail({
   const overview = snapshotQuery.data?.overview
   const [ceiling, setCeiling] = useState('')
   const [assumptions, setAssumptions] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
 
   // The event profile wins over a previously-saved guardrail so that editing
   // the profile propagates here; the saved guardrail is only a fallback for
@@ -101,8 +96,6 @@ export function ConceptCommercialGuardrail({
 
   /** Saves the boundary without confirming it for client approval yet. */
   function saveDraft() {
-    setError(null)
-    setSuccess(null)
     save.mutate(
       {
         currency,
@@ -112,15 +105,14 @@ export function ConceptCommercialGuardrail({
       },
       {
         onSuccess: () =>
-          setSuccess(
-            'Commercial guardrail draft saved. Confirm it when the ceiling and assumptions are final.',
+          feedback.success(
+            'Commercial guardrail draft saved',
+            'Confirm it when the ceiling and assumptions are final.',
           ),
         onError: (requestError) =>
-          setError(
-            getApiErrorMessage(
-              requestError,
-              'Unable to save the commercial guardrail.',
-            ),
+          feedback.error(
+            requestError,
+            'Unable to save the commercial guardrail.',
           ),
       },
     )
@@ -128,19 +120,16 @@ export function ConceptCommercialGuardrail({
 
   /** Confirms the already-saved boundary for the immutable Concept package. */
   function confirmBoundary() {
-    setError(null)
-    setSuccess(null)
     confirm.mutate(undefined, {
       onSuccess: () =>
-        setSuccess(
-          'Commercial guardrail confirmed. Coordination can now plan within this authority.',
+        feedback.success(
+          'Commercial guardrail confirmed',
+          'Coordination can now plan within this authority.',
         ),
       onError: (requestError) =>
-        setError(
-          getApiErrorMessage(
-            requestError,
-            'Unable to confirm the commercial guardrail.',
-          ),
+        feedback.error(
+          requestError,
+          'Unable to confirm the commercial guardrail.',
         ),
     })
   }
@@ -246,20 +235,6 @@ export function ConceptCommercialGuardrail({
           </div>
         </div>
       )}
-      {error ? (
-        <Alert className='mt-3 border-danger bg-danger-tint/30 text-danger'>
-          <AlertTitle>Guardrail action failed</AlertTitle>
-          <AlertDescription className='text-danger'>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {success ? (
-        <Alert className='mt-3 border-success/30 bg-success-tint text-success'>
-          <AlertTitle>Guardrail updated</AlertTitle>
-          <AlertDescription className='text-success'>
-            {success}
-          </AlertDescription>
-        </Alert>
-      ) : null}
       {!canEditConcept && !confirmed ? (
         <p className='mt-3 text-xs text-ink-4'>
           Only Concept governance can save or confirm the commercial guardrail.

@@ -14,7 +14,7 @@ import {
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useAllocateDeliveryPackageMutation,
   useAppendPackageLedgerEntryMutation,
@@ -83,7 +83,6 @@ export function AddPackageRecordDialog({
   const [fundingTreatment, setFundingTreatment] =
     useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
   const [allocationId, setAllocationId] = useState<string | undefined>();
-  const [error, setError] = useState<string | null>(null);
   const pending =
     allocate.isPending ||
     appendLedger.isPending ||
@@ -101,7 +100,10 @@ export function AddPackageRecordDialog({
         `${packageName} ${packageScope}`.toLowerCase().includes(word),
       );
 
-  /** Clears the shared draft after any successful child-record command. */
+  /**
+   * Clears the shared draft after any successful child-record command. Every
+   * record kind routes through here, so one success toast covers them all.
+   */
   function complete() {
     setName("");
     setDescription("");
@@ -110,18 +112,16 @@ export function AddPackageRecordDialog({
     setDate("");
     setOwnerId(undefined);
     setAllocationId(undefined);
-    setError(null);
     onOpenChange(false);
+    feedback.success(`Package ${kind} added`);
   }
 
   /** Routes the form to the bounded use case represented by its record kind. */
   function submit() {
     if (!kind) return;
-    setError(null);
+    // Shared failure handler for every record kind this dialog can create.
     const onError = (requestError: unknown) =>
-      setError(
-        getApiErrorMessage(requestError, `Unable to add the package ${kind}.`),
-      );
+      feedback.error(requestError, `Unable to add the package ${kind}.`);
     if (kind === "allocation") {
       allocate.mutate(
         {
@@ -388,7 +388,6 @@ export function AddPackageRecordDialog({
           </div>
         ) : null}
 
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
       </div>
     </AppDialog>
   );

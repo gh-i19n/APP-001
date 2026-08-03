@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert';
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Button } from '@eventorch/ui/components/button';
 import { Checkbox } from '@eventorch/ui/components/checkbox';
 import {
@@ -42,7 +38,6 @@ interface ConvertOpenItemToRiskModalProps {
   readonly open: boolean;
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
-  readonly error?: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ConvertOpenItemToRiskInput) => void;
 }
@@ -65,7 +60,6 @@ export function ConvertOpenItemToRiskModal({
   open,
   services,
   saving,
-  error,
   onOpenChange,
   onSubmit,
 }: ConvertOpenItemToRiskModalProps) {
@@ -231,16 +225,6 @@ export function ConvertOpenItemToRiskModal({
               risk graph. To edit or remove it later, open the Risk Register.
             </AlertDescription>
           </Alert>
-
-          {error ? (
-            <Alert
-              variant="destructive"
-              className="border-danger-100 bg-danger-50 text-danger"
-            >
-              <AlertTitle>Unable to add risk</AlertTitle>
-              <AlertDescription className="text-danger">{error}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button

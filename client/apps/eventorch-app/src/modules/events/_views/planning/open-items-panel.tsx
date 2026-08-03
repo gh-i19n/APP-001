@@ -1,6 +1,13 @@
 "use client";
 
 import { MainButton } from "@eventorch/ui/lib/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@eventorch/ui/components/empty";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useMemo, useState } from "react";
 import {
   isResolvedItem,
@@ -135,12 +142,25 @@ export function ResolutionEngine({
       ) : null}
 
       {visibleItems.length === 0 ? (
-        <div className="px-2.5 py-4 text-center">
-          <p className="m-0 text-xs text-ink-5">
-            {emptyMessage ??
-              `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`}
-          </p>
-        </div>
+        /*
+         * An empty queue is an absence of work, so it uses the shared Empty
+         * primitive rather than a bare centred paragraph. The message stays
+         * caller-supplied (`emptyMessage`) because what "nothing here" means
+         * depends on the queue being rendered — resolved-only views read very
+         * differently from the active queue — falling back to a filter-aware
+         * default.
+         */
+        <Empty className="border border-rule-2 bg-eo-card">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Icon name="ClipboardList" size={20} />
+            </EmptyMedia>
+            <EmptyDescription>
+              {emptyMessage ??
+                `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul
           className={

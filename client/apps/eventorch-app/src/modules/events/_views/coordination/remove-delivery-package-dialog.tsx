@@ -1,12 +1,12 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useCancelDeliveryPackageMutation,
   useDeleteDeliveryPackageMutation,
@@ -38,24 +38,26 @@ export function RemoveDeliveryPackageDialog({
   const cancelPackage = useCancelDeliveryPackageMutation(eventId);
   const deletePackage = useDeleteDeliveryPackageMutation(eventId);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const pending = cancelPackage.isPending || deletePackage.isPending;
 
-  /** Runs the governed command represented by the dialog's current mode. */
+  /**
+   * Runs the governed command represented by the dialog's current mode. Both
+   * outcomes report through the toast channel: the dialog closes on success so
+   * an inline message would have nowhere to live, and on failure it stays open
+   * with the toast explaining why.
+   */
   function submit() {
-    setError(null);
     if (permanentDelete) {
       deletePackage.mutate(packageId, {
         onSuccess: () => {
           onOpenChange(false);
+          feedback.success(`${packageName} deleted`);
           onRemoved("deleted");
         },
         onError: (requestError) =>
-          setError(
-            getApiErrorMessage(
-              requestError,
-              "This package cannot be deleted. Cancel it instead.",
-            ),
+          feedback.error(
+            requestError,
+            "This package cannot be deleted. Cancel it instead.",
           ),
       });
       return;
@@ -66,14 +68,13 @@ export function RemoveDeliveryPackageDialog({
         onSuccess: () => {
           setReason("");
           onOpenChange(false);
+          feedback.success(`${packageName} cancelled`);
           onRemoved("cancelled");
         },
         onError: (requestError) =>
-          setError(
-            getApiErrorMessage(
-              requestError,
-              "Unable to cancel the delivery package.",
-            ),
+          feedback.error(
+            requestError,
+            "Unable to cancel the delivery package.",
           ),
       },
     );
@@ -89,17 +90,19 @@ export function RemoveDeliveryPackageDialog({
       }
       footer={
         <div className="flex justify-end gap-2">
-          <Button
-            disabled={pending}
-            variant="ghost"
+          <MainButton
+            isDisabled={pending}
             onClick={() => onOpenChange(false)}
+            type="button"
+            variant="ghost"
           >
             Keep package
-          </Button>
-          <Button
-            disabled={pending || (!permanentDelete && !reason.trim())}
-            variant="destructive"
+          </MainButton>
+          <MainButton
+            isDisabled={pending || (!permanentDelete && !reason.trim())}
             onClick={submit}
+            type="button"
+            variant="destructive"
           >
             {pending
               ? permanentDelete
@@ -108,7 +111,7 @@ export function RemoveDeliveryPackageDialog({
               : permanentDelete
                 ? "Delete package"
                 : "Cancel package"}
-          </Button>
+          </MainButton>
         </div>
       }
       open={open}
@@ -146,8 +149,6 @@ export function RemoveDeliveryPackageDialog({
             />
           </div>
         ) : null}
-
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
       </div>
     </AppDialog>
   );

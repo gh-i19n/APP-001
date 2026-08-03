@@ -11,8 +11,8 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { useParams } from "next/navigation";
-import { type ReactNode, useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { type ReactNode } from "react";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useCompleteStageMutation,
   useMarkStageReadyMutation,
@@ -84,7 +84,6 @@ export function StageGateView({
   const startStage = useStartStageMutation();
   const markReady = useMarkStageReadyMutation();
   const completeStage = useCompleteStageMutation();
-  const [gateError, setGateError] = useState<string | null>(null);
 
   const stageStates = resolveStageStates(
     blueprint.data?.stageStates ?? null,
@@ -102,12 +101,11 @@ export function StageGateView({
     failureMessage: string,
   ) => {
     if (!eventId) return;
-    setGateError(null);
     mutation.mutate(
       { eventId, stage: stageNavigation.stage },
       {
-        onError: (error) =>
-          setGateError(getApiErrorMessage(error, failureMessage)),
+        onSuccess: () => feedback.success(`${stageNavigation.label} updated`),
+        onError: (error) => feedback.error(error, failureMessage),
       },
     );
   };
@@ -133,9 +131,6 @@ export function StageGateView({
           <p className="mt-1 text-xs text-ink-5">Waiting on: {gateOwner}</p>
         ) : null}
 
-        {gateError ? (
-          <p className="mt-4 text-sm text-danger">{gateError}</p>
-        ) : null}
 
         {showLifecycleControls ? (
           <div className="mt-6 flex flex-wrap gap-2">

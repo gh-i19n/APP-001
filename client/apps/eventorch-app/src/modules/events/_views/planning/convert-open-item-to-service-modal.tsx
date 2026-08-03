@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert';
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Button } from '@eventorch/ui/components/button';
 import {
   Dialog,
@@ -39,7 +35,6 @@ interface ConvertOpenItemToServiceModalProps {
   readonly open: boolean;
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
-  readonly error?: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ConvertOpenItemToServiceInput) => void;
 }
@@ -70,7 +65,6 @@ export function ConvertOpenItemToServiceModal({
   open,
   services,
   saving,
-  error,
   onOpenChange,
   onSubmit,
 }: ConvertOpenItemToServiceModalProps) {
@@ -274,16 +268,6 @@ export function ConvertOpenItemToServiceModal({
               requirements.
             </AlertDescription>
           </Alert>
-
-          {error ? (
-            <Alert
-              variant="destructive"
-              className="border-danger-100 bg-danger-50 text-danger"
-            >
-              <AlertTitle>Unable to add requirement</AlertTitle>
-              <AlertDescription className="text-danger">{error}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button

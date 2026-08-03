@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
@@ -27,7 +26,7 @@ import { ConceptSummaryPreviewFromJson } from "../lifecycle/concept-summary-prev
 import type { ConceptReviewStatus } from "../../types/approval";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { canEventAction } from "../../lib/event-authorization";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 
 interface InternalReviewStepProps {
   readonly eventId: string;
@@ -78,7 +77,6 @@ export function InternalReviewStep({
   );
   const [changesComment, setChangesComment] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const isAssignedReviewer =
     review?.status === "PENDING" &&
@@ -153,14 +151,18 @@ export function InternalReviewStep({
             <MainButton
               disabled={decideReview.isPending}
               onClick={() => {
-                setFeedback(null);
                 if (!review) return;
                 decideReview.mutate({
                   reviewId: review.id,
                   payload: { decision: "APPROVED" },
                 }, {
-                  onSuccess: () => setFeedback({ type: "success", message: "Internal review approved. The Concept can now move to client approval." }),
-                  onError: (error) => setFeedback({ type: "error", message: getApiErrorMessage(error, "Unable to approve the internal review.") }),
+                  onSuccess: () =>
+                    feedback.success(
+                      "Internal review approved",
+                      "The Concept can now move to client approval.",
+                    ),
+                  onError: (error) =>
+                    feedback.error(error, "Unable to approve the internal review."),
                 });
               }}
               size="sm"
@@ -172,7 +174,6 @@ export function InternalReviewStep({
             <MainButton
               disabled={decideReview.isPending || !changesComment.trim()}
               onClick={() => {
-                setFeedback(null);
                 if (!review) return;
                 decideReview.mutate({
                   reviewId: review.id,
@@ -183,9 +184,13 @@ export function InternalReviewStep({
                 }, {
                   onSuccess: () => {
                     setChangesComment("");
-                    setFeedback({ type: "success", message: "Changes requested. Update the Concept, then request a fresh review." });
+                    feedback.success(
+                      "Changes requested",
+                      "Update the Concept, then request a fresh review.",
+                    );
                   },
-                  onError: (error) => setFeedback({ type: "error", message: getApiErrorMessage(error, "Unable to request changes.") }),
+                  onError: (error) =>
+                    feedback.error(error, "Unable to request changes."),
                 });
               }}
               size="sm"
@@ -222,11 +227,15 @@ export function InternalReviewStep({
           <MainButton
             disabled={!selectedReviewerId || requestReview.isPending}
             onClick={() => {
-              setFeedback(null);
               if (!selectedReviewerId) return;
               requestReview.mutate({ reviewerId: selectedReviewerId }, {
-                onSuccess: () => setFeedback({ type: "success", message: "Internal review requested. The assigned reviewer has been notified." }),
-                onError: (error) => setFeedback({ type: "error", message: getApiErrorMessage(error, "Unable to request internal review.") }),
+                onSuccess: () =>
+                  feedback.success(
+                    "Internal review requested",
+                    "The assigned reviewer has been notified.",
+                  ),
+                onError: (error) =>
+                  feedback.error(error, "Unable to request internal review."),
               });
             }}
             size="sm"
@@ -245,14 +254,6 @@ export function InternalReviewStep({
             : "Internal review is managed by Concept governance."}
         </p>
       )}
-      {feedback ? (
-        <Alert className={`mt-3 ${feedback.type === "error" ? "border-danger bg-danger-tint/30 text-danger" : "border-success/30 bg-success-tint text-success"}`}>
-          <AlertTitle>{feedback.type === "error" ? "Review action failed" : "Review updated"}</AlertTitle>
-          <AlertDescription className={feedback.type === "error" ? "text-danger" : "text-success"}>
-            {feedback.message}
-          </AlertDescription>
-        </Alert>
-      ) : null}
     </ApprovalPipelineStep>
   );
 }

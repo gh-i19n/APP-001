@@ -1,6 +1,6 @@
 "use client";
 
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useSession } from "@/lib/session";
 import { useState } from "react";
 import type { ClientContact } from "../../types/corporate-planning";
@@ -206,24 +206,6 @@ export function ClarificationQuestionsPanel({
       };
     });
 
-  const serviceError = convertToService.error
-    ? getApiErrorMessage(
-        convertToService.error,
-        "This requirement could not be added. Check the selected service and requirement text, then try again.",
-      )
-    : null;
-  const constraintError = convertToConstraint.error
-    ? getApiErrorMessage(
-        convertToConstraint.error,
-        "This constraint could not be added. Check the selected service and description, then try again.",
-      )
-    : null;
-  const riskError = convertToRisk.error
-    ? getApiErrorMessage(
-        convertToRisk.error,
-        "This risk could not be added. Check the description and try again.",
-      )
-    : null;
   const services = snapshotQuery.data?.serviceGraph.nodes ?? [];
   const conversionsAvailable = Boolean(effectivePlanId) && canManageQuestions;
   const workspaceReady = services.length > 0;
@@ -303,7 +285,6 @@ export function ClarificationQuestionsPanel({
         />
       )}
       <ConvertOpenItemToServiceModal
-        error={serviceError}
         item={serviceItem}
         onOpenChange={(open) => {
           if (!open) {
@@ -313,7 +294,15 @@ export function ClarificationQuestionsPanel({
         }}
         onSubmit={(input) =>
           convertToService.mutate(input, {
-            onSuccess: () => setServiceItem(null),
+            onSuccess: () => {
+              setServiceItem(null);
+              feedback.success("Open item converted to a requirement");
+            },
+            onError: (error) =>
+              feedback.error(
+                error,
+                "This requirement could not be added. Check the details and try again.",
+              ),
           })
         }
         open={serviceItem !== null}
@@ -321,7 +310,6 @@ export function ClarificationQuestionsPanel({
         services={services}
       />
       <ConvertOpenItemToConstraintModal
-        error={constraintError}
         item={constraintItem}
         onOpenChange={(open) => {
           if (!open) {
@@ -331,7 +319,15 @@ export function ClarificationQuestionsPanel({
         }}
         onSubmit={(input) =>
           convertToConstraint.mutate(input, {
-            onSuccess: () => setConstraintItem(null),
+            onSuccess: () => {
+              setConstraintItem(null);
+              feedback.success("Open item converted to a constraint");
+            },
+            onError: (error) =>
+              feedback.error(
+                error,
+                "This constraint could not be added. Check the details and try again.",
+              ),
           })
         }
         open={constraintItem !== null}
@@ -339,7 +335,6 @@ export function ClarificationQuestionsPanel({
         services={services}
       />
       <ConvertOpenItemToRiskModal
-        error={riskError}
         item={riskItem}
         onOpenChange={(open) => {
           if (!open) {
@@ -349,7 +344,15 @@ export function ClarificationQuestionsPanel({
         }}
         onSubmit={(input) =>
           convertToRisk.mutate(input, {
-            onSuccess: () => setRiskItem(null),
+            onSuccess: () => {
+              setRiskItem(null);
+              feedback.success("Open item converted to a risk");
+            },
+            onError: (error) =>
+              feedback.error(
+                error,
+                "This risk could not be added. Check the details and try again.",
+              ),
           })
         }
         open={riskItem !== null}

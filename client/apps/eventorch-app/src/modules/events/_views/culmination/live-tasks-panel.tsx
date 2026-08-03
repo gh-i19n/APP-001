@@ -3,8 +3,7 @@
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useEventWorkItems,
   useUpdateWorkItem,
@@ -14,11 +13,9 @@ import type { WorkItemDto } from "../../types/collaboration";
 function LiveTaskRow({
   eventId,
   item,
-  onError,
 }: {
   readonly eventId: string;
   readonly item: WorkItemDto;
-  readonly onError: (message: string) => void;
 }) {
   const updateWorkItem = useUpdateWorkItem(eventId);
   const blocked = item.status === "BLOCKED";
@@ -54,10 +51,9 @@ function LiveTaskRow({
                 status: "DONE",
               },
               {
+                onSuccess: () => feedback.success("Task completed"),
                 onError: (error) =>
-                  onError(
-                    getApiErrorMessage(error, "Unable to complete the task."),
-                  ),
+                  feedback.error(error, "Unable to complete the task."),
               },
             )
           }
@@ -84,7 +80,6 @@ export function LiveTasksPanel({
   readonly eventId: string | undefined;
 }) {
   const workItems = useEventWorkItems(eventId, "CULMINATION");
-  const [error, setError] = useState<string | null>(null);
   const open = (workItems.data ?? []).filter((item) => item.status !== "DONE");
 
   return (
@@ -93,11 +88,6 @@ export function LiveTasksPanel({
         <p className="m-0 text-sm font-semibold text-ink">Live tasks</p>
         <span className="font-mono text-xs text-ink-5">{open.length} open</span>
       </div>
-      {error ? (
-        <p className="m-0 border-b border-rule px-4 py-2 text-xs text-danger">
-          {error}
-        </p>
-      ) : null}
       {open.length === 0 ? (
         <p className="m-0 px-4 py-5 text-center text-sm text-ink-4">
           No open delivery tasks — add event-day work from My Work with the
@@ -110,7 +100,6 @@ export function LiveTasksPanel({
               eventId={eventId!}
               item={item}
               key={item.id}
-              onError={setError}
             />
           ))}
         </ul>

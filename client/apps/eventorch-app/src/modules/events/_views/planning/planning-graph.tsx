@@ -26,7 +26,7 @@ import {
 } from "@xyflow/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 
 import {
   useAddPlanningDependencyMutation,
@@ -722,14 +722,6 @@ function ServiceInspector({
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-3 text-xs">
-        {editing && updateService.error ? (
-          <p className="m-0 mb-3 text-xs text-danger">
-            {getApiErrorMessage(
-              updateService.error,
-              "Unable to save the service.",
-            )}
-          </p>
-        ) : null}
         {editing ? (
           <ServiceEditForm
             values={{
@@ -769,6 +761,7 @@ function ServiceInspector({
                   onSuccess: () => {
                     if (!values.newDependency) {
                       setEditing(false);
+                      feedback.success(`${service.label} updated`);
                       return;
                     }
                     addDependency.mutate(
@@ -788,9 +781,22 @@ function ServiceInspector({
                           reason: values.newDependency.reason,
                         },
                       },
-                      { onSuccess: () => setEditing(false) },
+                      {
+                        onSuccess: () => {
+                          setEditing(false);
+                          feedback.success(`${service.label} updated`);
+                        },
+                        // The service saved but its new dependency did not.
+                        onError: (dependencyError) =>
+                          feedback.error(
+                            dependencyError,
+                            "The service saved but its dependency could not be added.",
+                          ),
+                      },
                     );
                   },
+                  onError: (updateError) =>
+                    feedback.error(updateError, "Unable to save the service."),
                 },
               );
             }}

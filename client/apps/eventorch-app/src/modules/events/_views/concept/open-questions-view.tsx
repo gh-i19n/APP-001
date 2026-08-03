@@ -5,6 +5,13 @@ import {
   AlertDescription,
   AlertTitle,
 } from '@eventorch/ui/components/alert'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@eventorch/ui/components/empty'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { useParams } from 'next/navigation'
 import { usePlanningIssues } from '../../hooks/use-corporate-plan'
@@ -13,7 +20,6 @@ import {
   ClarificationQuestionsPanel,
   isClarificationQuestion,
 } from '../planning/clarification-questions-panel'
-import { ConceptWorkflowContext } from './concept-workflow-context'
 
 /** Returns whether an issue has already left the active clarification queue. */
 function isClosedQuestion(status: string) {
@@ -39,16 +45,27 @@ function OpenQuestionStatus({ eventId }: { readonly eventId: string }) {
     (issue) => issue.assignedTo === null,
   ).length
 
+  /*
+   * Nothing to clarify is an *absence of work*, not a status alert — so it
+   * uses the shared Empty primitive (the same treatment as the other "nothing
+   * here yet" states across Concept and Coordination) rather than a coloured
+   * Alert. The Alert form is reserved for the branch below, where open
+   * questions genuinely demand attention.
+   */
   if (openQuestions.length === 0) {
     return (
-      <Alert className='border-success/30 bg-success-tint text-success'>
-        <Icon name='CheckCircle' size={16} />
-        <AlertTitle>No clarification questions need attention</AlertTitle>
-        <AlertDescription className='text-success'>
-          When the Brief Understanding identifies a gap or conflict, it will
-          appear here for assignment, resolution, or client escalation.
-        </AlertDescription>
-      </Alert>
+      <Empty className='border border-rule-2 bg-eo-card'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <Icon name='CheckCircle' size={20} />
+          </EmptyMedia>
+          <EmptyTitle>No clarification questions need attention</EmptyTitle>
+          <EmptyDescription>
+            When the Brief Understanding identifies a gap or conflict, it will
+            appear here for assignment, resolution, or client escalation.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     )
   }
 
@@ -79,7 +96,6 @@ export function OpenQuestionsView() {
 
   return (
     <DesignShell active='concept'>
-      <ConceptWorkflowContext currentStep='questions' />
       <section className='mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10'>
         <div>
           <p className='text-xs font-semibold uppercase tracking-widest text-accent'>

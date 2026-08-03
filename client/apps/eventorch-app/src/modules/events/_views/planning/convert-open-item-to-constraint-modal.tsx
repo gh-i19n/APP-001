@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert';
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Button } from '@eventorch/ui/components/button';
 import {
   Dialog,
@@ -50,7 +46,6 @@ interface ConvertOpenItemToConstraintModalProps {
   readonly open: boolean;
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
-  readonly error?: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ConvertOpenItemToConstraintInput) => void;
 }
@@ -73,7 +68,6 @@ export function ConvertOpenItemToConstraintModal({
   open,
   services,
   saving,
-  error,
   onOpenChange,
   onSubmit,
 }: ConvertOpenItemToConstraintModalProps) {
@@ -220,16 +214,6 @@ export function ConvertOpenItemToConstraintModal({
               constraints.
             </AlertDescription>
           </Alert>
-
-          {error ? (
-            <Alert
-              variant="destructive"
-              className="border-danger-100 bg-danger-50 text-danger"
-            >
-              <AlertTitle>Unable to add constraint</AlertTitle>
-              <AlertDescription className="text-danger">{error}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button

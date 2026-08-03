@@ -20,7 +20,7 @@ import {
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { getApiErrorMessage } from '@/lib/tools/api-error-message'
+import { feedback } from '@/lib/tools/feedback'
 import { useCreateDeliveryPackageMutation } from '../../hooks/use-corporate-plan'
 import type { EventTeamMemberResponse } from '../../types/corporate-planning'
 import type {
@@ -96,7 +96,6 @@ export function CreateDeliveryPackageDialog({
     { name: string; acceptanceCriteria: string }[]
   >([])
   const [tasks, setTasks] = useState<{ title: string }[]>([])
-  const [error, setError] = useState<string | null>(null)
   const hasIncompleteChildren =
     budgetPurposes.some((item) => !item.label.trim() || item.amount < 0) ||
     providerServices.some(
@@ -140,12 +139,10 @@ export function CreateDeliveryPackageDialog({
       initialDraft?.deliverables?.map((item) => ({ ...item })) ?? [],
     )
     setTasks(initialDraft?.tasks?.map((item) => ({ ...item })) ?? [])
-    setError(null)
   }, [initialDraft, open])
 
   /** Submits one package, then clears the local draft for the next outcome. */
   function submit() {
-    setError(null)
     createPackage.mutate(
       {
         name,
@@ -179,13 +176,12 @@ export function CreateDeliveryPackageDialog({
           setDeliverables([])
           setTasks([])
           onOpenChange(false)
+          feedback.success(`${name} created`)
         },
         onError: (requestError) =>
-          setError(
-            getApiErrorMessage(
-              requestError,
-              'Unable to create the delivery package.',
-            ),
+          feedback.error(
+            requestError,
+            'Unable to create the delivery package.',
           ),
       },
     )
@@ -535,7 +531,6 @@ export function CreateDeliveryPackageDialog({
           </div>
         </TabsContent>
       </Tabs>
-      {error ? <p className='mt-4 text-sm text-danger'>{error}</p> : null}
     </AppDialog>
   )
 }

@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import { MainButton } from "@eventorch/ui/lib/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { feedback } from "@/lib/tools/feedback";
 import { useOrganizationClientContacts } from "../../../organization/services/organization-client-contact.service";
 import {
   useEventClientContacts,
@@ -92,11 +100,22 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    add.mutate({
-                      name: contact.name,
-                      email: contact.email,
-                      role: contact.role ?? undefined,
-                    });
+                    add.mutate(
+                      {
+                        name: contact.name,
+                        email: contact.email,
+                        role: contact.role ?? undefined,
+                      },
+                      {
+                        onSuccess: () =>
+                          feedback.success(`${contact.name} added to this event`),
+                        onError: (error) =>
+                          feedback.error(
+                            error,
+                            "The contact could not be added to this event.",
+                          ),
+                      },
+                    );
                   }}
                   isDisabled={add.isPending}
                 >
@@ -115,15 +134,18 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
       ) : (
         <>
           {contacts.length === 0 && availableSavedContacts.length === 0 ? (
-            <div className="bg-eo-card border border-rule rounded-lg p-8 text-center">
-              <div className="text-ink-4 text-sm">
-                No client contacts added yet.
-              </div>
-              <div className="text-ink-5 text-xs mt-1">
-                Add client-side stakeholders who should have visibility into
-                this event.
-              </div>
-            </div>
+            <Empty className="bg-eo-card border border-rule">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icon name="Users" size={20} />
+                </EmptyMedia>
+                <EmptyTitle>No client contacts added yet</EmptyTitle>
+                <EmptyDescription>
+                  Add client-side stakeholders who should have visibility into
+                  this event.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : null}
           {contacts.length > 0 ? (
             <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
@@ -155,7 +177,14 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
               email: values.email,
               role: values.role || undefined,
             },
-            { onSuccess: () => setAddOpen(false) },
+            {
+              onSuccess: () => {
+                setAddOpen(false);
+                feedback.success(`${values.name} added as a client contact`);
+              },
+              onError: (error) =>
+                feedback.error(error, "The client contact could not be added."),
+            },
           );
         }}
       /> : null}

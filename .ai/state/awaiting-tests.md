@@ -1188,3 +1188,38 @@ once the owner decides it's not worth covering.
   case is the highest risk: silently hiding unmet requirements would tell a
   planner the event needs nothing it hasn't already ticked.
 - **Added:** 2026-08-02, during `feature/concept-guided-workflow`.
+
+### Toast feedback channel and shared confirmation dialog
+- **Where:** `client/apps/eventorch-app/src/lib/tools/feedback.ts`,
+  `client/packages/ui/src/components/confirm-dialog.tsx`,
+  `app/providers.tsx` (Toaster mount), and the converted client-contact flow
+  (`client-contact-row.tsx`, `client-contacts-tab.tsx`,
+  `client-contact-quick-add.tsx`, `client-contact-dialog.tsx`).
+- **Behavior to cover:**
+  - The Toaster is mounted exactly once and inside ThemeProvider. Before this
+    change it was mounted nowhere, so every `toast()` call in the app was a
+    silent no-op — a regression here would silently swallow ALL feedback.
+  - `feedback.error` surfaces the backend's own message via
+    `getApiErrorMessage`, falling back to the supplied text only when the error
+    carries no message.
+  - Every mutation in the client-contact flow reports BOTH outcomes: remove,
+    revoke, grant portal access, update, add, and the two-step governance
+    create→send chain (where a send failure after a successful create must be
+    reported, since a real approval record exists but was not delivered).
+  - Destructive actions (remove contact, revoke portal access) do not mutate
+    until the ConfirmDialog is confirmed; cancelling leaves state untouched.
+  - Field validation ("Enter a valid email address") stays inline in
+    ClientContactDialog rather than becoming a toast.
+- **Why it matters:** this is the app-wide feedback contract. The rule is that
+  no action completes silently, and the highest-risk regression is the inverse
+  of the bug just fixed — an unmounted Toaster makes every toast disappear with
+  no error anywhere.
+- **Rollout (2026-08-03):** the pattern now covers the whole app — coordination
+  dialogs, concept/lifecycle gates, planning, collaboration, control,
+  culmination and brief intake. ~30 files converted; `getApiErrorMessage` now
+  survives only in `understanding-view.tsx`, deliberately, for the query-failure
+  empty state.
+- **Deliberately left inline:** react-hook-form root errors on login/register
+  (must persist while the user retypes), field validation, query-failure empty
+  states, and explanatory `<Alert>` guidance in the convert-open-item modals.
+- **Added:** 2026-08-03, during `feature/concept-guided-workflow`.

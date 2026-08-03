@@ -20,7 +20,7 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { canEventAction, canPackage } from "../../lib/event-authorization";
 import {
@@ -168,7 +168,6 @@ export function DeliveryPackageWorkspaceDialog({
   const [budgetToEdit, setBudgetToEdit] = useState<string | null>(null);
   const [serviceToCancel, setServiceToCancel] = useState<string | null>(null);
   const [removalOpen, setRemovalOpen] = useState(false);
-  const [statusError, setStatusError] = useState<string | null>(null);
   const [targetStartDate, setTargetStartDate] = useState(
     deliveryPackage.targetStartDate ?? "",
   );
@@ -359,19 +358,18 @@ export function DeliveryPackageWorkspaceDialog({
                 <Select
                   value={deliveryPackage.lifecycleStatus}
                   onValueChange={(status) => (
-                    setStatusError(null),
                     transition.mutate(
                       {
                         packageId: deliveryPackage.id,
                         status: status as DeliveryPackageStatus,
                       },
                       {
+                        onSuccess: () =>
+                          feedback.success("Package stage updated"),
                         onError: (error) =>
-                          setStatusError(
-                            getApiErrorMessage(
-                              error,
-                              "Unable to change the package stage.",
-                            ),
+                          feedback.error(
+                            error,
+                            "Unable to change the package stage.",
                           ),
                       },
                     )
@@ -417,12 +415,12 @@ export function DeliveryPackageWorkspaceDialog({
                       health: health as PackageHealth,
                     },
                     {
+                      onSuccess: () =>
+                        feedback.success("Delivery confidence updated"),
                       onError: (error) =>
-                        setStatusError(
-                          getApiErrorMessage(
-                            error,
-                            "Unable to update delivery confidence.",
-                          ),
+                        feedback.error(
+                          error,
+                          "Unable to update delivery confidence.",
                         ),
                     },
                   )
@@ -439,9 +437,6 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </div>
           </div>
-          {statusError ? (
-            <p className="text-sm text-danger">{statusError}</p>
-          ) : null}
           <Tabs className="h-128" defaultValue="overview">
             <TabsList className="w-full justify-start overflow-x-auto">
               <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -555,19 +550,18 @@ export function DeliveryPackageWorkspaceDialog({
                         transition.isPending
                       }
                       onClick={() => {
-                        setStatusError(null);
                         transition.mutate(
                           {
                             packageId: deliveryPackage.id,
                             status: "READY",
                           },
                           {
+                            onSuccess: () =>
+                              feedback.success("Package marked ready"),
                             onError: (error) =>
-                              setStatusError(
-                                getApiErrorMessage(
-                                  error,
-                                  "Unable to mark the package ready.",
-                                ),
+                              feedback.error(
+                                error,
+                                "Unable to mark the package ready.",
                               ),
                           },
                         );
@@ -578,9 +572,6 @@ export function DeliveryPackageWorkspaceDialog({
                         ? "Marking package ready…"
                         : "Mark package ready"}
                     </Button>
-                    {statusError ? (
-                      <p className="text-xs text-danger">{statusError}</p>
-                    ) : null}
                   </div>
                 ) : (
                   <p className="mt-4 text-xs text-ink-4">

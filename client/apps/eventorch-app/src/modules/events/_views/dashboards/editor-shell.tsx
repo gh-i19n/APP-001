@@ -1,7 +1,5 @@
 "use client";
 
-import { MainButton } from "@eventorch/ui/lib/button/index";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export interface EditorShellProps {
   readonly label: string;

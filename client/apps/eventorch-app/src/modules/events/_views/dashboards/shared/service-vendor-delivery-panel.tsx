@@ -1,6 +1,11 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+} from "@eventorch/ui/components/empty";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
@@ -146,8 +151,24 @@ export function ServiceVendorDeliveryPanel({
   );
 }
 
+/**
+ * Compact empty state for the three sub-sections of this panel (assignment,
+ * invitation, quotes).
+ *
+ * It composes the shared Empty primitive so the wording and muted styling stay
+ * consistent with every other empty state in the app, but deliberately drops
+ * the icon badge and large padding: these are small stacked cards inside one
+ * dense panel, and three full-height Empty blocks would overwhelm it. This is
+ * the primitive's compact configuration, not a competing implementation.
+ */
 function EmptyState({ copy }: { readonly copy: string }) {
-  return <p className="mt-3 text-xs leading-relaxed text-ink-4">{copy}</p>;
+  return (
+    <Empty className="mt-3 p-0 md:p-0">
+      <EmptyHeader className="gap-0">
+        <EmptyDescription className="text-xs">{copy}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
 }
 
 function formatLabel(value: string): string {
