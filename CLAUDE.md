@@ -134,6 +134,58 @@ peer who already knows the stack.
 - When using Tailwind, never use arbitrary direct values in `px`, `rem`, `em`, or other units (for example, `text-[10px]` or `text-[10rem]`). Always use the established token-backed utilities such as `text-xs` or `text-sm`, unless the user explicitly states otherwise.
 - If an inspected or edited file violates this Tailwind rule, correct the violation immediately as part of the current work. The user has granted standing permission for these corrections; do not leave or reproduce arbitrary direct values.
 
+### Class name composition — always `cn()` (NON-NEGOTIABLE)
+
+Every `className` on the frontend must be composed with the shared `cn()`
+utility from `@eventorch/ui/lib/utils` (`twMerge(clsx(...))`). This is the
+single approved way to build a class string.
+
+```ts
+import { cn } from '@eventorch/ui/lib/utils'
+```
+
+1. **Never build a `className` with a template literal or string
+   concatenation.** Any `` className={`...${cond ? 'a' : 'b'}...`} `` is a
+   violation, no matter how short. Pass the parts to `cn()` instead and let
+   it handle joining, falsy values, and conflict resolution:
+
+   ```tsx
+   // WRONG — template literal with embedded ternaries
+   className={`absolute top-0 ${!editable ? 'right-10' : 'right-0'} ${
+     confirmed ? 'text-ok' : 'text-accent'
+   }`}
+
+   // RIGHT — cn() with conditional arguments
+   className={cn(
+     'absolute top-0',
+     editable ? 'right-0' : 'right-10',
+     confirmed ? 'text-ok' : 'text-accent',
+   )}
+   ```
+
+2. **Use `cn()`'s own conditional forms** rather than inlining logic into a
+   string: `cn('base', isActive && 'bg-accent', { 'opacity-50': disabled })`.
+   A bare falsy argument is dropped, so `&&` needs no `: ''` fallback and no
+   stray double spaces are produced.
+
+3. **Why this is mandatory, not stylistic.** `cn()` is `twMerge(clsx(...))`.
+   `twMerge` resolves *conflicting* Tailwind utilities by last-wins, so a
+   caller's `className` prop can actually override a component's internal
+   defaults (`px-4` beating a built-in `px-2`). String concatenation keeps
+   both classes in the list and lets CSS source order decide — which is why
+   an overriding class silently fails to apply. Any component that accepts a
+   `className` prop and merges it by interpolation is carrying this bug.
+
+4. **Components that take a `className` prop must merge it through `cn()`**,
+   with the incoming prop passed last so callers can override:
+   `cn('base classes here', className)`.
+
+5. **Correct violations in any file you touch.** If a file you inspect or
+   edit builds a `className` by interpolation, convert it to `cn()` as part
+   of the current work before leaving that file — the same standing
+   permission as the arbitrary-value rule above. Do not leave or reproduce
+   template-literal class names.
+
 ---
 
 ## Frontend Stack

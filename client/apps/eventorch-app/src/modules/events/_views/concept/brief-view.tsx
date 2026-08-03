@@ -128,7 +128,7 @@ export function BriefView() {
                   onClick={() => setBriefDialogOpen(true)}
                   size="default"
                   type="button"
-                  variant={hasUnderstanding ? "primaryOutline" : "primary"}
+                  variant={hasUnderstanding ? "outline" : "primary"}
                 >
                   <Icon className="mr-2 size-4" name="Upload" />
                   {hasUnderstanding ? "Upload new source" : "Upload brief"}
@@ -139,11 +139,7 @@ export function BriefView() {
               </div>
             </header>
             <UnderstandingContent embedded />
-            <BriefPageBody
-              eventId={eventId}
-              hasUnderstanding={hasUnderstanding}
-              versions={briefVersions}
-            />
+            <BriefPageBody eventId={eventId} versions={briefVersions} />
           </>
         );
       }}

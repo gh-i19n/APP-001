@@ -24,31 +24,51 @@ function AccordionItem({
   );
 }
 
+interface AccordionTriggerProps
+  extends React.ComponentProps<typeof AccordionPrimitive.Trigger> {
+  /**
+   * Suppresses the built-in chevron and the default trigger styling, leaving
+   * the caller's `children` and `className` in full control of the header.
+   *
+   * Exists because some headers are richer than a text label — the brief
+   * Understanding chapters carry an icon, a "n of m captured" count and their
+   * own directional chevron. Without this they would render two chevrons and
+   * fight the default `py-4 text-sm hover:underline` styling. Defaults to
+   * false, so existing callers keep the standard shadcn appearance.
+   */
+  readonly bare?: boolean;
+}
+
 function AccordionTrigger({
   className,
   children,
+  bare = false,
   ...properties
-}: React.ComponentProps<typeof AccordionPrimitive.Trigger>) {
+}: AccordionTriggerProps) {
   return (
     <AccordionPrimitive.Header className="flex">
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          'focus-visible:border-ring focus-visible:ring-ring/50 flex ' +
-            'flex-1 items-start justify-between gap-4 rounded-md py-4 ' +
-            'text-left text-sm font-medium transition-all outline-none ' +
-            'hover:underline focus-visible:ring-[3px] disabled:pointer-events-none ' +
-            'disabled:opacity-50 [&[data-state=open]>svg]:rotate-180',
+          bare
+            ? 'flex flex-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
+            : 'focus-visible:border-ring focus-visible:ring-ring/50 flex ' +
+                'flex-1 items-start justify-between gap-4 rounded-md py-4 ' +
+                'text-left text-sm font-medium transition-all outline-none ' +
+                'hover:underline focus-visible:ring-[3px] disabled:pointer-events-none ' +
+                'disabled:opacity-50 [&[data-state=open]>svg]:rotate-180',
           className
         )}
         {...properties}
       >
         {children}
-        <ChevronDownIcon
-          className="text-muted-foreground
+        {!bare ? (
+          <ChevronDownIcon
+            className="text-muted-foreground
         pointer-events-none size-6 shrink-0 translate-y-0.5
         transition-transform duration-300 ease-out"
-        />
+          />
+        ) : null}
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   );

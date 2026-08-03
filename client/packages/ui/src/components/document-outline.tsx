@@ -46,13 +46,6 @@ interface DocumentOutlineProperties {
   readonly onNavigate?: (id: string) => void;
 }
 
-const ruleClassByTone: Record<DocumentOutlineTone, string> = {
-  default: "border-transparent",
-  ok: "border-ok/60",
-  warn: "border-warn/70",
-  risk: "border-risk/70",
-};
-
 /** Flattens nested outline entries so the scroll observer tracks leaf content. */
 function collectLeaves(
   items: readonly DocumentOutlineItem[],
@@ -127,7 +120,7 @@ export function DocumentOutline({
       <ul
         className={cn(
           "m-0 list-none space-y-1 p-0",
-          depth === 0 ? "border-l border-rule" : "ml-3 mt-1 border-l border-rule",
+          depth === 0 ? undefined : "ml-3 mt-1",
         )}
       >
         {entries.map((item) => {
@@ -138,16 +131,13 @@ export function DocumentOutline({
               <a
                 aria-current={isActive ? "location" : undefined}
                 className={cn(
-                  "-ml-px flex items-center border-l-2 pr-2 transition-colors",
+                  "flex items-center pr-2 transition-colors",
                   depth === 0 ? "py-1.5 pl-3 text-sm" : "py-1 pl-3 text-xs",
                   isActive
-                    ? "border-accent font-medium text-accent"
+                    ? "font-medium text-accent"
                     : isOnActivePath
-                      ? "border-accent/40 text-accent"
-                      : cn(
-                          ruleClassByTone[item.tone ?? "default"],
-                          "text-ink-4 hover:border-rule hover:text-ink",
-                        ),
+                      ? "text-accent"
+                      : "text-ink-4 hover:text-ink",
                 )}
                 href={`#${item.id}`}
                 onClick={onNavigate ? () => onNavigate(item.id) : undefined}

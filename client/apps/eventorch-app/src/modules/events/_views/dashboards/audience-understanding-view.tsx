@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
+import { Card, CardContent } from "@eventorch/ui/components/card";
 import {
   Table,
   TableBody,
@@ -9,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@eventorch/ui/components/table";
+import { cn } from "@eventorch/ui/lib/utils";
 import type { AudienceUnderstanding } from "../../types/corporate-planning";
 import { UnderstandingFieldList } from "./understanding-field-list";
 
@@ -30,19 +32,28 @@ function modeLabel(mode: string | null | undefined) {
     .replace(/^./, (character) => character.toUpperCase());
 }
 
+/**
+ * The three headline counts, each flagged with whether the brief actually
+ * captured it. `unset` drives the muted styling on the tiles — an uncaptured
+ * figure is information a planner needs, so it stays visible rather than
+ * being hidden or silently rendered as a real zero.
+ */
 function summaryItems(audience: AudienceUnderstanding) {
   return [
     {
       label: "On-site attendees",
       value: formatCount(audience.onsitePlanningCount),
+      unset: audience.onsitePlanningCount == null,
     },
     {
       label: "Online audience",
       value: formatCount(audience.onlinePlanningCount),
+      unset: audience.onlinePlanningCount == null,
     },
     {
       label: "Total reach",
       value: formatCount(audience.totalReach),
+      unset: audience.totalReach == null,
     },
   ];
 }
@@ -65,7 +76,13 @@ export function AudienceUnderstandingView({
   }
 
   return (
-    <div className="space-y-4">
+    /*
+      Wrapped in the shared Card like every other UOB section view, so the
+      document's card surface is defined in one place rather than re-derived
+      per section.
+    */
+    <Card className="gap-0 py-0">
+      <CardContent className="space-y-4 px-5 py-5">
       {audience.audienceProfile ? (
         <div>
           <p className="mb-1 text-xs font-medium uppercase tracking-widest text-ink-4">
@@ -77,14 +94,28 @@ export function AudienceUnderstandingView({
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/*
+        The three headline counts are the section's key figures, so they read
+        as stat tiles rather than underlined rows. A three-column grid also
+        stops the third count orphaning on its own line the way a two-column
+        layout left it. Uncaptured figures stay visible but muted — a planner
+        needs to see which number is missing, not just the ones that are known.
+      */}
+      <dl className="grid gap-3 sm:grid-cols-3">
         {summaryItems(audience).map((item) => (
-          <div className="border-b border-rule pb-2" key={item.label}>
-            <p className="m-0 text-xs text-ink-4">{item.label}</p>
-            <p className="m-0 text-base font-medium text-ink">{item.value}</p>
-          </div>
+          <Card className="gap-0 px-4 py-3" key={item.label}>
+            <dt className="m-0 text-xs text-ink-4">{item.label}</dt>
+            <dd
+              className={cn(
+                "m-0 mt-0.5 font-medium tabular-nums",
+                item.unset ? "text-ink-4" : "text-ink",
+              )}
+            >
+              {item.value}
+            </dd>
+          </Card>
         ))}
-      </div>
+      </dl>
 
       <Table
         className="text-sm"
@@ -105,8 +136,16 @@ export function AudienceUnderstandingView({
                 {item.label ?? "Audience segment"}
               </TableCell>
               <TableCell>{formatCount(item.count)}</TableCell>
+              {/*
+                Outlined rather than solid: mode is a quiet categorical label,
+                and a filled badge made it the loudest thing in the row —
+                pulling attention away from the counts the table exists to
+                communicate.
+              */}
               <TableCell>
-                <Badge variant="secondary">{modeLabel(item.mode)}</Badge>
+                <Badge className="px-3" variant="primary">
+                  {modeLabel(item.mode)}
+                </Badge>
               </TableCell>
               <TableCell className="whitespace-normal text-ink-4">
                 {item.planningUses.length > 0
@@ -132,6 +171,7 @@ export function AudienceUnderstandingView({
           </div>
         </div>
       ) : null}
-    </div>
+      </CardContent>
+    </Card>
   );
 }

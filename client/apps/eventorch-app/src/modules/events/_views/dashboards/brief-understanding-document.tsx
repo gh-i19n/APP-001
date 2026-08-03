@@ -7,12 +7,14 @@ import {
 } from '@eventorch/ui/components/document-outline'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@eventorch/ui/components/collapsible'
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@eventorch/ui/components/accordion'
 import { MultiSelect } from '@eventorch/ui/lib/inputs/multi-select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn } from '@eventorch/ui/lib/utils'
 import { FormProvider, useForm } from 'react-hook-form'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -40,7 +42,8 @@ import {
   ProvenanceChips,
   type ProvenanceBySection,
 } from './brief-understanding-provenance'
-import { UnderstandingFieldList, hasValue } from './understanding-field-list'
+import { hasValue } from './understanding-field-list'
+import { SectionUnderstandingCard } from './section-understanding-card'
 import {
   EventIdentityEditor,
   UobObjectivesEditor,
@@ -49,6 +52,9 @@ import {
   UobScopeEditor,
 } from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
+import { StakeholdersUnderstandingView } from './stakeholders-understanding-view'
+import { EventIdentityUnderstandingView } from './event-identity-understanding-view'
+import { ObjectivesUnderstandingView } from './objectives-understanding-view'
 import { UnderstandingActionCard } from './understanding-action-card'
 import { ClientContactQuickAdd } from './client-contact-quick-add'
 
@@ -374,17 +380,19 @@ export function BriefUnderstandingDocument({
   const sectionCount = (section: UnderstandingSection): number | undefined =>
     contradictionsBySection.get(section.key)?.length
 
-  // Only one chapter stays open at a time. This preserves the document's
-  // chapter-by-chapter reading rhythm and prevents several long sections from
-  // turning the page back into one continuous field wall.
-  const [openChapterIds, setOpenChapterIds] = useState<ReadonlySet<string>>(
-    () => new Set(chapters[0] ? [chapters[0].id] : []),
+  /*
+   * Only one chapter stays open at a time, which preserves the document's
+   * chapter-by-chapter reading rhythm and stops several long sections from
+   * turning the page back into one continuous field wall.
+   *
+   * This is `Accordion type='single' collapsible`, so the exclusivity is the
+   * primitive's own behavior rather than something re-implemented here — the
+   * value is simply the open chapter's id, or an empty string when all are
+   * closed (Radix's representation of "nothing open" in single mode).
+   */
+  const [openChapterId, setOpenChapterId] = useState<string>(
+    () => chapters[0]?.id ?? '',
   )
-
-  /** Opens the requested chapter exclusively, or closes it when toggled off. */
-  function setChapterOpen(chapterId: string, open: boolean) {
-    setOpenChapterIds(open ? new Set([chapterId]) : new Set())
-  }
 
   /** Opens an outline target's chapter before the browser scrolls to it. */
   function handleOutlineNavigate(targetId: string) {
@@ -395,7 +403,7 @@ export function BriefUnderstandingDocument({
           (section) => sectionAnchorId(candidate.id, section.key) === targetId,
         ),
     )
-    if (chapter) setChapterOpen(chapter.id, true)
+    if (chapter) setOpenChapterId(chapter.id)
   }
 
   const outlineItems: readonly DocumentOutlineItem[] = chapters.map(
@@ -425,12 +433,10 @@ export function BriefUnderstandingDocument({
         alreadyConfirmed={confirmedChapters.has(
           ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
         )}
-        assumptionsNeedingReview={
-          ((understanding.content.assumptions ??
-            []) as readonly AssumptionEntry[]).filter(
-            (assumption) => assumption.needsReview,
-          )
-        }
+        assumptionsNeedingReview={(
+          (understanding.content.assumptions ??
+            []) as readonly AssumptionEntry[]
+        ).filter((assumption) => assumption.needsReview)}
         clarificationQuestionsContent={
           publicReview ? clarificationQuestionsContent : undefined
         }
@@ -477,161 +483,226 @@ export function BriefUnderstandingDocument({
         </div>
 
         <div className='min-w-0 lg:col-span-2 xl:col-span-3'>
-          {chapters.map((chapter) => {
-            const isOpen = openChapterIds.has(chapter.id)
-            const fill = chapterFillCount(chapter, understanding.content)
-            return (
-            <Collapsible
-              className='scroll-mt-28 border-t border-rule'
-              id={chapter.id}
-              key={chapter.id}
-              onOpenChange={(open) => setChapterOpen(chapter.id, open)}
-              open={isOpen}
-            >
-              <CollapsibleTrigger className='flex w-full items-center justify-between gap-4 bg-paper-2 px-4 py-5 text-left'>
-                <span className='flex items-center gap-3'>
-                  <Icon
-                    className='shrink-0 text-ink-5'
-                    name={chapter.icon}
-                    provider='lucide'
-                    size={14}
-                  />
-                  <span className='font-medium text-ink'>{chapter.title}</span>
-                </span>
-                <span className='flex shrink-0 items-center gap-3'>
-                  <span className='text-xs text-ink-4'>
-                    {fill.filled} of {fill.total} captured
-                  </span>
-                  <Icon
-                    className={`text-ink-4 transition-transform ${isOpen ? 'rotate-90' : ''}`}
-                    name='ChevronRight'
-                    size={14}
-                  />
-                </span>
-              </CollapsibleTrigger>
-              <CollapsibleContent className='overflow-hidden border-t border-rule pb-8 pt-6 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none'>
-              <div>
-                {chapter.sections.map((section, sectionIndex) => {
-                  const inlineContradictions =
-                    section.key !== 'contradictions'
-                      ? (contradictionsBySection.get(section.key) ?? [])
-                      : []
-                  const editable =
-                    Boolean(planId) &&
-                    !readOnly &&
-                    EDITABLE_SECTIONS.has(section.key)
-                  return (
-                    <section
-                      className='relative scroll-mt-28 border-t border-rule py-10 first:border-t-0 first:pt-0'
-                      id={sectionAnchorId(chapter.id, section.key)}
-                      key={section.key}
-                    >
-                      <div className='group/editor relative mb-5'>
-                        {!readOnly && planId && sectionIndex === 0 ? (
-                          <MainButton
-                            ariaLabel={
-                              confirmedChapters.has(chapter.id)
-                                ? 'Mark chapter as unconfirmed'
-                                : 'Confirm chapter'
-                            }
-                            className={`absolute top-0 group-has-[[data-section-editor-state=editing]]/editor:hidden ${
-                              editable ? 'right-10' : 'right-0'
-                            } bg-paper-2 ${
-                              confirmedChapters.has(chapter.id)
-                                ? 'text-ok'
-                                : 'text-accent'
-                            }`}
-                            isDisabled={chapterMutation.isPending}
-                            onClick={() =>
-                              chapterMutation.mutate({
-                                chapterId: chapter.id,
-                                confirm: !confirmedChapters.has(chapter.id),
-                              })
-                            }
-                            size='sm'
-                            title={
-                              confirmedChapters.has(chapter.id)
-                                ? 'Chapter confirmed'
-                                : 'Confirm chapter'
-                            }
-                            type='button'
-                            variant='ghost'
+          {/*
+            `type='single' collapsible` gives the one-chapter-at-a-time rule
+            natively, and drives the open/close animation off the accordion
+            keyframes — which, unlike the collapsible ones, have the
+            `@property --radix-accordion-content-height` declaration their
+            height interpolation depends on.
+          */}
+          <Accordion
+            collapsible
+            onValueChange={setOpenChapterId}
+            type='single'
+            value={openChapterId}
+          >
+            {chapters.map((chapter) => {
+              const fill = chapterFillCount(chapter, understanding.content)
+              return (
+                <AccordionItem
+                  className='scroll-mt-28 border-b-0 border-t border-rule'
+                  id={chapter.id}
+                  key={chapter.id}
+                  value={chapter.id}
+                >
+                  <AccordionTrigger
+                    bare
+                    className='w-full items-center justify-between gap-4 text-sm bg-paper-2 px-4 py-5 text-left [&[data-state=open]_[data-chapter-chevron]]:rotate-90'
+                  >
+                    <span className='flex items-center gap-3'>
+                      <Icon
+                        className='shrink-0 text-ink-5'
+                        name={chapter.icon}
+                        provider='lucide'
+                        size={14}
+                      />
+                      <span className='font-medium text-ink'>
+                        {chapter.title}
+                      </span>
+                    </span>
+                    <span className='flex shrink-0 items-center gap-3'>
+                      <span className='text-xs text-ink-4'>
+                        {fill.filled} of {fill.total} captured
+                      </span>
+                      {/*
+                      Rotation is driven by the trigger's own `data-state`
+                      (see the arbitrary variant above) rather than a React
+                      prop, so the chevron turns in the same paint as the
+                      panel rather than on a separate render.
+                    */}
+                      <Icon
+                        className='text-ink-4 transition-transform duration-300 ease-in-out'
+                        data-chapter-chevron=''
+                        name='ChevronRight'
+                        size={14}
+                      />
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent className='pb-8 pt-6'>
+                    <div>
+                      {chapter.sections.map((section, sectionIndex) => {
+                        const inlineContradictions =
+                          section.key !== 'contradictions'
+                            ? (contradictionsBySection.get(section.key) ?? [])
+                            : []
+                        const editable =
+                          Boolean(planId) &&
+                          !readOnly &&
+                          EDITABLE_SECTIONS.has(section.key)
+                        return (
+                          <section
+                            className='relative scroll-mt-28 border-rule py-10 first:pt-0'
+                            id={sectionAnchorId(chapter.id, section.key)}
+                            key={section.key}
                           >
-                            <Icon
-                              name={
-                                confirmedChapters.has(chapter.id)
-                                  ? 'CheckCircle2'
-                                  : 'FileCheck'
-                              }
-                              provider='lucide'
-                              size={15}
+                            <div className='group/editor relative mb-5'>
+                              {!readOnly && planId && sectionIndex === 0 ? (
+                                <MainButton
+                                  ariaLabel={
+                                    confirmedChapters.has(chapter.id)
+                                      ? 'Mark chapter as unconfirmed'
+                                      : 'Confirm chapter'
+                                  }
+                                  className={cn(
+                                    'absolute top-0 group-has-data-[section-editor-state=editing]/editor:hidden',
+                                    editable ? 'right-0' : 'right-10',
+                                    confirmedChapters.has(chapter.id)
+                                      ? 'text-ok'
+                                      : 'text-accent',
+                                  )}
+                                  isDisabled={chapterMutation.isPending}
+                                  onClick={() =>
+                                    chapterMutation.mutate({
+                                      chapterId: chapter.id,
+                                      confirm: !confirmedChapters.has(
+                                        chapter.id,
+                                      ),
+                                    })
+                                  }
+                                  size='sm'
+                                  title={
+                                    confirmedChapters.has(chapter.id)
+                                      ? 'Chapter confirmed'
+                                      : 'Confirm chapter'
+                                  }
+                                  type='button'
+                                  variant='ghost'
+                                >
+                                  <Icon
+                                    name={
+                                      confirmedChapters.has(chapter.id)
+                                        ? 'CheckCircle2'
+                                        : 'FileCheck'
+                                    }
+                                    provider='lucide'
+                                    size={15}
+                                  />
+                                  {confirmedChapters.has(chapter.id)
+                                    ? 'Chapter confirmed'
+                                    : 'Confirm chapter'}
+                                </MainButton>
+                              ) : null}
+                              <div
+                                className={
+                                  editable &&
+                                  !readOnly &&
+                                  planId &&
+                                  sectionIndex === 0
+                                    ? 'pr-52'
+                                    : editable ||
+                                        (!readOnly &&
+                                          planId &&
+                                          sectionIndex === 0)
+                                      ? 'pr-40'
+                                      : ''
+                                }
+                              >
+                                <h4 className='m-0 font-serif text-xl font-medium text-ink'>
+                                  {section.title}
+                                </h4>
+                              </div>
+                              {editable &&
+                              planId &&
+                              section.key !== 'budget' ? (
+                                <SectionEditor
+                                  content={understanding.content}
+                                  planId={planId}
+                                  sectionKey={section.key}
+                                />
+                              ) : null}
+                            </div>
+                            <ProvenanceChips
+                              chips={provenance?.[section.key]}
                             />
-                            {confirmedChapters.has(chapter.id)
-                              ? 'Chapter confirmed'
-                              : 'Confirm chapter'}
-                          </MainButton>
-                        ) : null}
-                        <div
-                          className={
-                            editable &&
-                            !readOnly &&
-                            planId &&
-                            sectionIndex === 0
-                              ? 'pr-52'
-                              : editable ||
-                                  (!readOnly && planId && sectionIndex === 0)
-                                ? 'pr-40'
-                                : ''
-                          }
-                        >
-                          <p className='mb-1 text-xs font-semibold text-accent'>
-                            Interpreted section
-                          </p>
-                          <h4 className='m-0 font-serif text-xl font-medium text-ink'>
-                            {section.title}
-                          </h4>
-                        </div>
-                        {editable && planId && section.key !== 'budget' ? (
-                          <SectionEditor
-                            content={understanding.content}
-                            planId={planId}
-                            sectionKey={section.key}
-                          />
-                        ) : null}
-                      </div>
-                      <ProvenanceChips chips={provenance?.[section.key]} />
-                      {inlineContradictions.length > 0 ? (
-                        <InlineContradictionChips
-                          entries={inlineContradictions}
-                        />
-                      ) : null}
-                      <div>
-                        {section.key === 'audience' ? (
-                          <AudienceUnderstandingView
-                            audience={understanding.content.audience}
-                          />
-                        ) : (
-                          <UnderstandingFieldList
-                            layout='two-column'
-                            value={
-                              section.key === 'budget'
-                                ? budgetSectionValue
-                                : sectionValue(
-                                    understanding.content,
-                                    section.key,
-                                  )
-                            }
-                          />
-                        )}
-                      </div>
-                    </section>
-                  )
-                })}
-              </div>
-              </CollapsibleContent>
-            </Collapsible>
-            )
-          })}
+                            {inlineContradictions.length > 0 ? (
+                              <InlineContradictionChips
+                                entries={inlineContradictions}
+                              />
+                            ) : null}
+                            <div>
+                              {section.key === 'audience' ? (
+                                <AudienceUnderstandingView
+                                  audience={understanding.content.audience}
+                                />
+                              ) : section.key === 'eventIdentity' ? (
+                                /*
+                                 * The identity facts are short and glanceable, so
+                                 * they get a compact summary card instead of the
+                                 * shared field grid's one-rule-per-fact stack.
+                                 */
+                                <EventIdentityUnderstandingView
+                                  identity={understanding.content.eventIdentity}
+                                />
+                              ) : section.key === 'objectives' ? (
+                                /*
+                                 * Objectives get a dedicated card so the KPIs
+                                 * read as a countable set of measurable targets
+                                 * rather than more undifferentiated prose.
+                                 */
+                                <ObjectivesUnderstandingView
+                                  objectives={understanding.content.objectives}
+                                />
+                              ) : section.key === 'stakeholders' ? (
+                                /*
+                                 * Stakeholders get a dedicated card-per-person view
+                                 * rather than the shared field grid, which gave no
+                                 * clear boundary between one stakeholder and the next.
+                                 */
+                                <StakeholdersUnderstandingView
+                                  stakeholders={
+                                    understanding.content.stakeholders
+                                  }
+                                />
+                              ) : (
+                                /*
+                                 * Every remaining section shares one shape —
+                                 * yes/no requirements, short lists and notes —
+                                 * so they get one consistent card rather than a
+                                 * bespoke view each. Sections above this branch
+                                 * are the exceptions with genuinely distinct
+                                 * semantics.
+                                 */
+                                <SectionUnderstandingCard
+                                  value={
+                                    section.key === 'budget'
+                                      ? budgetSectionValue
+                                      : sectionValue(
+                                          understanding.content,
+                                          section.key,
+                                        )
+                                  }
+                                />
+                              )}
+                            </div>
+                          </section>
+                        )
+                      })}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              )
+            })}
+          </Accordion>
         </div>
       </div>
     </section>
@@ -687,11 +758,7 @@ export function BriefUnderstandingReviewPanel({
   if (pending.length > 0 && changes.length === 0) {
     return (
       <div className='flex items-start gap-3 border-l-2 border-warning bg-warning-tint px-4 py-3'>
-        <Icon
-          className='mt-0.5 shrink-0 text-warning'
-          name='Clock'
-          size={14}
-        />
+        <Icon className='mt-0.5 shrink-0 text-warning' name='Clock' size={14} />
         <div>
           <div className='text-xs font-medium text-ink'>
             Awaiting client confirmation
@@ -751,10 +818,7 @@ export function BriefUnderstandingReviewPanel({
   return (
     <div className='space-y-3'>
       {changesNotice}
-      <form
-        className='border-y border-accent/30 py-5'
-        onSubmit={handleSubmit}
-      >
+      <form className='border-y border-accent/30 py-5' onSubmit={handleSubmit}>
         <div className='text-xs font-medium text-ink'>
           {changes.length > 0 || latestVersionNumber > 0
             ? `Send revised brief understanding${latestVersionNumber > 0 ? ` (v${latestVersionNumber + 1})` : ''}`

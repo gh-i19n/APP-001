@@ -1,5 +1,6 @@
 import { Separator } from "@eventorch/ui/components/separator";
 import {
+  cn,
   formatCurrency,
   formatDateRange,
   formatDateTime,
@@ -25,8 +26,20 @@ const FULL_WIDTH_FIELD_KEYS = new Set([
 const FULL_WIDTH_FIELD_PATTERN =
   /(Address|Assets|Description|Involvement|Notes|Requirements|Spaces|Summary)$/;
 
+/**
+ * Field keys whose auto-derived label would read wrong to a planner. The raw
+ * `eventType` here is the specific event sub type (conference, gala, etc.),
+ * not the constant top-level category shown in the fact strip — so it's
+ * labelled "Event sub type" to avoid clashing with that.
+ */
+const FIELD_LABEL_OVERRIDES: Record<string, string> = {
+  eventType: "Event sub type",
+};
+
 /** Turns an extracted field key into a human-readable document label. */
 function fieldLabel(key: string) {
+  const override = FIELD_LABEL_OVERRIDES[key];
+  if (override) return override;
   return key
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replaceAll("_", " ")
@@ -110,13 +123,12 @@ export function UnderstandingFieldList({
     >
       {entries.map(([key, fieldValue], index) => (
         <div
-          className={
-            layout === "two-column"
-              ? `border-b border-rule pb-5 ${
-                  spansFullGridWidth(key, fieldValue) ? "sm:col-span-2" : ""
-                }`
-              : undefined
-          }
+          className={cn(
+            layout === "two-column" && "border-b border-rule pb-5",
+            layout === "two-column" &&
+              spansFullGridWidth(key, fieldValue) &&
+              "sm:col-span-2",
+          )}
           key={key}
         >
           {layout === "stacked" && index > 0 ? (

@@ -1,6 +1,18 @@
 import { formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
 import type { PlanningSnapshotOverview } from "../../types/corporate-planning";
 
+/**
+ * Renders the event category enum constant (e.g. `CORPORATE_EVENT`) as plain
+ * language ("Corporate event") — a raw SCREAMING_CASE constant is meaningless
+ * to a planner reading the brief.
+ */
+function formatCategory(category: string): string {
+  return category
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/^./, (character) => character.toUpperCase());
+}
+
 interface UnderstandingFactStripProps {
   readonly overview: PlanningSnapshotOverview;
 }
@@ -16,7 +28,7 @@ export function UnderstandingFactStrip({
   const facts: { label: string; value: string; unset: boolean }[] = [
     {
       label: "Event type",
-      value: overview.category || "Not captured",
+      value: overview.category ? formatCategory(overview.category) : "Not captured",
       unset: !overview.category,
     },
     {

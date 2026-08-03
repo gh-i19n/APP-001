@@ -14,7 +14,7 @@ const buttonVariants = cva(
         primary:
           'bg-primary text-primary-foreground hover:bg-primary-75 hover:text-primary',
         primaryOutline:
-          'border border-border hover:bg-primary-50 text-primary bg-background shadow-none',
+          'border border-primary hover:bg-primary-50 text-primary bg-background shadow-none',
         accentOutline:
           'border border-border hover:bg-primary-50 text-primary bg-background shadow-none',
         destructive:
@@ -24,7 +24,7 @@ const buttonVariants = cva(
         subtle: 'bg-subtle text-subtle-foreground hover:bg-subtle-hover',
         loading:
           'bg-loading text-loading-foreground hover:bg-loading-hover opacity-50 hover:opacity-100 transition-opacity duration-500 ease-out',
-        outline: 'border border-border bg-gray-50 shadow-none',
+        outline: 'border border-border shadow-none',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'shadow-none',

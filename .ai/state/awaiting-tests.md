@@ -1095,3 +1095,96 @@ once the owner decides it's not worth covering.
   applies `text-sm` editor typography to values and placeholders.
 - These are net-new presentation and hierarchy expectations. Per repository
   policy, they remain unwritten until the owner reviews this list.
+
+### Concept Overview sidebar link & exact active-state matching
+- **Where:** `client/apps/eventorch-app/src/modules/events/lib/event-navigation.ts`
+  (`isNavigationPathActive` with the new `exact` flag; `EVENT_LIFECYCLE_NAVIGATION`
+  concept "overview" section) and its use in
+  `_views/dashboards/shared/event-sidebar.tsx`.
+- **Behavior:** `isNavigationPathActive(pathname, href, exact=true)` must match
+  only the exact path, not child routes; with `exact` false/omitted it still
+  prefix-matches. The Concept Overview section (href `/events/:id/concept`,
+  `exact: true`) must be active only on the concept root and NOT on
+  `/concept/brief` etc., and the breadcrumb `.find` must still resolve the real
+  child section rather than Overview on those subpages.
+- **Why it matters:** Overview's href is a prefix of every sibling concept
+  route, so without exact matching it would light up on every concept page and
+  hijack the breadcrumb trail.
+
+### Stakeholder card rendering in the Understanding document
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/dashboards/stakeholders-understanding-view.tsx`,
+  branched on `section.key === 'stakeholders'` in `brief-understanding-document.tsx`.
+- **Behavior to cover:**
+  - Each stakeholder renders as its own card, so N stakeholders produce N cards
+    (the run-together grid this replaced had no boundary between entries).
+  - The "Decision maker" badge appears for a boolean `true` AND for the string
+    forms the extractor emits (`"Yes"`, `"true"`), and does NOT appear for
+    `false`/absent.
+  - Fields not promoted into the header (involvement, notes, and any
+    unexpected extractor key) still render in the card body rather than being
+    silently dropped.
+  - Naming drift is tolerated: a stakeholder keyed `name` instead of `role`, or
+    with no organisation, still renders a sensible header (falling back to
+    `Stakeholder N` when neither is present).
+- **Why it matters:** stakeholders arrive as untyped `Record<string, unknown>`
+  bags, so the header-promotion logic is guessing at keys by convention. A
+  schema change upstream should fail a test rather than silently hide who can
+  approve — the decision-maker distinction is the whole point of the section.
+- **Added:** 2026-08-02, during `feature/concept-guided-workflow`.
+
+### Executive summary identity card
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/dashboards/event-identity-understanding-view.tsx`,
+  branched on `section.key === 'eventIdentity'` in `brief-understanding-document.tsx`.
+- **Behavior to cover:**
+  - `formatDates` collapses a multi-entry ISO date array into a single range
+    (earliest to latest), renders a one-entry array as a single date, and passes
+    non-ISO free text through unchanged rather than mangling it.
+  - Fields the brief never captured render the amber "Not captured" affordance
+    instead of being omitted.
+  - The event sub type renders once — as the header badge when present, and as
+    a "Not captured" grid fact only when absent (never both).
+- **Why it matters:** the identity card is the first thing a planner reads, and
+  `dates` is the one field where the extractor's array shape can silently
+  mislead (a 3-day event showing only its first day). The de-duplication rule is
+  easy to regress into showing the sub type twice.
+- **Added:** 2026-08-02, during `feature/concept-guided-workflow`.
+
+### Objectives card rendering
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/dashboards/objectives-understanding-view.tsx`,
+  branched on `section.key === 'objectives'` in `brief-understanding-document.tsx`.
+- **Behavior to cover:**
+  - KPIs render as a numbered set whose count matches the `kpis` array, and the
+    `KPIs (n)` label agrees with the number of items rendered.
+  - Empty/absent `secondaryObjectives`, `kpis` and `successCriteria` collapse
+    their blocks entirely rather than rendering an empty labelled section.
+  - Keys outside the known four (`primaryObjective`, `secondaryObjectives`,
+    `kpis`, `successCriteria`) still render through the fallback field list.
+  - Blank-string and whitespace-only entries in the list fields are dropped
+    rather than rendering as empty numbered rows.
+- **Why it matters:** the KPI count is the section's whole point — a planner
+  reads it as "6 measurable targets". A filtering bug that silently drops one
+  would misstate what the event is judged against, and the frontend types this
+  section as an untyped bag so the compiler will not catch a shape change.
+- **Added:** 2026-08-02, during `feature/concept-guided-workflow`.
+
+### Generic section card presentation
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/dashboards/section-understanding-card.tsx`,
+  the default branch in `brief-understanding-document.tsx` (all sections except
+  identity, objectives, audience and stakeholders).
+- **Behavior to cover:**
+  - Boolean fields render as checklist rows for BOTH `true` and `false` — a
+    `false` requirement must still appear (unticked), not be hidden. This is the
+    subtle one: `hasValue` treats `false` as absent, so the component reads
+    booleans from the raw object rather than the filtered entries.
+  - `requirementLabel` strips the leading verb (`requiresStage` → "Stage",
+    `hasWaitlist` → "Waitlist") without mangling keys that lack one.
+  - ISO date strings and numeric strings are NOT treated as narrative — they
+    fall through to `UnderstandingFieldList` so they get the app's date/number
+    formatting ("Jan 15, 2027", "1,400") rather than raw values.
+  - String arrays render as chips; mixed or non-string arrays fall through to
+    the field list instead of rendering partial chips.
+- **Why it matters:** this one component now renders ~10 brief sections, so a
+  regression here degrades most of the document at once. The `false`-boolean
+  case is the highest risk: silently hiding unmet requirements would tell a
+  planner the event needs nothing it hasn't already ticked.
+- **Added:** 2026-08-02, during `feature/concept-guided-workflow`.

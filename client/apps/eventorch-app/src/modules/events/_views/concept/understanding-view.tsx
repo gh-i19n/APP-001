@@ -113,12 +113,12 @@ export function BriefUnderstandingMenu({
         <DropdownMenuTrigger asChild>
           <MainButton
             ariaLabel="Share and download"
-            className="bg-paper-2"
+            className="size-9"
             isDisabled={exportMutation.isPending}
             size="icon"
             title="Share and download"
             type="button"
-            variant="ghost"
+            variant="outline"
           >
             <Icon name="MoreHorizontal" provider="lucide" size={16} />
           </MainButton>

@@ -28,10 +28,10 @@ export function EditorShell({
 }: EditorShellProps) {
   return (
     <div
-      className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm [&_[data-slot=select-trigger]]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm"
-      data-section-editor-state={editing ? "editing" : "idle"}
+      className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm **:data-[slot=select-trigger]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm"
+      // data-section-editor-state={editing ? "editing" : "idle"}
     >
-      <div className="absolute right-0 top-0 flex items-center gap-1">
+      {/* <div className="absolute right-0 top-0 flex items-center gap-1">
         {!editing ? (
           <MainButton
             ariaLabel={`Edit ${label}`}
@@ -76,7 +76,7 @@ export function EditorShell({
             </MainButton>
           </>
         )}
-      </div>
+      </div> */}
       {children}
     </div>
   );

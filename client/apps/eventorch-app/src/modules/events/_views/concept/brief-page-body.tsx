@@ -6,7 +6,6 @@ import type { BriefDocumentVersion } from "../../types/corporate-planning";
 
 interface BriefPageBodyProps {
   readonly eventId: string | undefined;
-  readonly hasUnderstanding: boolean;
   readonly versions: readonly BriefDocumentVersion[];
 }
 
@@ -30,32 +29,17 @@ const sourceLabel: Record<BriefDocumentVersion["source"], string> = {
  */
 export function BriefPageBody({
   eventId,
-  hasUnderstanding,
   versions,
 }: BriefPageBodyProps) {
   return (
     <section className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10">
-      <div className="grid gap-5 border-t border-rule pt-8 lg:grid-cols-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink-4">
-            Source material
-          </p>
-          <h2 className="mt-2 font-serif text-2xl font-medium text-ink">
-            Source history
-          </h2>
-        </div>
-        <div className="lg:col-span-2">
-          <p className="m-0 max-w-2xl text-sm leading-relaxed text-ink-4">
-          Keep the raw client material here as evidence. The Brief Understanding
-            above remains the working baseline the team confirms and sends for
-            review.
-          </p>
-          {hasUnderstanding ? (
-            <p className="mt-2 text-xs font-medium text-ink-5">
-              The latest source feeds the current interpreted baseline.
-            </p>
-          ) : null}
-        </div>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+          Source material
+        </p>
+        <h2 className="mt-2 font-serif text-2xl font-medium text-ink">
+          Source history
+        </h2>
       </div>
 
       <div className="mt-7 border-y border-rule">

@@ -127,7 +127,7 @@ export function EventSidebar({
 
   return (
     <Sidebar collapsible="offcanvas">
-      <nav className="flex h-full flex-col p-5 font-sans">
+      <nav className="flex h-full flex-col p-8 font-sans">
         {/* The wordmark stays compact so navigation, not branding, owns space. */}
         <Link
           href="/events"
@@ -188,7 +188,7 @@ export function EventSidebar({
                 const href = eventId ? section.href(eventId) : "/events";
                 const sectionIsActive =
                   eventId !== undefined &&
-                  isNavigationPathActive(pathname, href);
+                  isNavigationPathActive(pathname, href, section.exact);
                 const sectionIcon = sectionIconById[section.id];
                 return (
                   <Link

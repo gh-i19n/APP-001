@@ -138,7 +138,7 @@ export function EventIdentityEditor({
               />
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Event type</p>
+              <p className="mb-1.5 text-xs text-ink-4">Event sub type</p>
               <Select
                 onValueChange={field("eventType")}
                 value={draft.eventType || undefined}
