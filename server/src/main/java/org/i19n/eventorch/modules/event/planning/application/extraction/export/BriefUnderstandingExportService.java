@@ -36,23 +36,39 @@ public class BriefUnderstandingExportService {
     private record ExportChapter(String title, List<ExportSection> sections) {
     }
 
-    /** Mirrors the frontend chapter/section taxonomy of the document. */
+    /**
+     * Mirrors the frontend chapter/section taxonomy of the document.
+     *
+     * These titles are client-facing: they become the chapter headings in the
+     * exported PDF/DOCX, so they must stay in sync with the `chapters` array in
+     * the frontend's brief-understanding-document.tsx. Renaming a chapter in
+     * one place without the other silently produces an export that disagrees
+     * with what the planner and client saw on screen.
+     *
+     * The trailing "Assumptions and open points" chapter has no on-screen
+     * chapter equivalent — the app surfaces that content as a standalone action
+     * card rather than a document chapter — but it is deliberately kept here:
+     * `assumptions` and `contradictions` are real top-level keys in the
+     * normalization draft, and a client reading the exported document needs the
+     * caveats attached to it. Chapters whose sections yield no content are
+     * skipped when the model is built, so this stays absent when empty.
+     */
     private static final List<ExportChapter> CHAPTERS = List.of(
-            new ExportChapter("What the event is and why it exists", List.of(
+            new ExportChapter("Event overview and objectives", List.of(
                     new ExportSection("eventIdentity", "Executive summary"),
                     new ExportSection("objectives", "Purpose, objectives and success"))),
-            new ExportChapter("Who it is for and what they should experience", List.of(
+            new ExportChapter("Audience and experience", List.of(
                     new ExportSection("audience", "Audience and desired response"),
                     new ExportSection("stakeholders", "Stakeholders and decision makers"),
                     new ExportSection("brandingAndSignage", "Experience, brand and creative requirements"))),
-            new ExportChapter("What appears to be required", List.of(
+            new ExportChapter("Scope and requirements", List.of(
                     new ExportSection("programme", "Format, content and programme"),
                     new ExportSection("scope", "Scope: what's in and out"),
                     new ExportSection("venueAndSpaces", "Venue and environment"),
                     new ExportSection("avProductionAndTechnology", "Production and technology"),
                     new ExportSection("communications", "Communications"),
                     new ExportSection("registration", "Registration"))),
-            new ExportChapter("What limits, risks or affects delivery", List.of(
+            new ExportChapter("Delivery and constraints", List.of(
                     new ExportSection("budget", "Budget understanding"),
                     new ExportSection("complianceAndGovernance", "Governance and compliance"),
                     new ExportSection("accessibilityAndInclusion", "Accessibility and inclusion"),
@@ -60,7 +76,7 @@ public class BriefUnderstandingExportService {
                     new ExportSection("accommodation", "Accommodation"),
                     new ExportSection("transportAndLogistics", "Transport and logistics"),
                     new ExportSection("sustainability", "Sustainability"))),
-            new ExportChapter("What still requires confirmation", List.of(
+            new ExportChapter("Assumptions and open points", List.of(
                     new ExportSection("assumptions", "Assumptions"),
                     new ExportSection("contradictions", "Contradictions"))));
 

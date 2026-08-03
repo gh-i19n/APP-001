@@ -94,7 +94,7 @@ interface UnderstandingChapter {
 
 /**
  * The assumptions/contradictions chapter id — pre-redesign this was a 5th
- * chapter ("What still requires confirmation") with its own manual "Confirm
+ * chapter (exported as "Assumptions and open points") with its own "Confirm
  * chapter" button in `chapters` below. It's now the standalone
  * UnderstandingActionCard strip above the chapter list instead, so nothing
  * calls confirmUnderstandingChapter for it anymore; UnderstandingActionCard
@@ -104,10 +104,21 @@ export const ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID = 'uob-confirmation'
 
 export const UNDERSTANDING_CHAPTER_COUNT = 5
 
+/*
+ * The document's chapter taxonomy. Titles are noun phrases rather than
+ * questions because this is a client-facing deliverable: the same headings are
+ * rendered in the client review portal and as headings in the exported
+ * PDF/DOCX.
+ *
+ * Keep these in sync with CHAPTERS in the backend's
+ * BriefUnderstandingExportService — it duplicates this taxonomy to build the
+ * export, and renaming here alone makes the exported document disagree with
+ * what the planner and client saw on screen.
+ */
 const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-identity',
-    title: 'What the event is and why it exists',
+    title: 'Event overview and objectives',
     icon: 'ClipboardList',
     singleColumn: true,
     sections: [
@@ -117,7 +128,7 @@ const chapters: readonly UnderstandingChapter[] = [
   },
   {
     id: 'uob-audience',
-    title: 'Who it is for and what they should experience',
+    title: 'Audience and experience',
     icon: 'Users',
     sections: [
       { key: 'audience', title: 'Audience and desired response', wide: true },
@@ -130,7 +141,7 @@ const chapters: readonly UnderstandingChapter[] = [
   },
   {
     id: 'uob-requirements',
-    title: 'What appears to be required',
+    title: 'Scope and requirements',
     icon: 'Briefcase',
     sections: [
       { key: 'programme', title: 'Format, content and programme' },
@@ -146,7 +157,7 @@ const chapters: readonly UnderstandingChapter[] = [
   },
   {
     id: 'uob-constraints',
-    title: 'What limits, risks or affects delivery',
+    title: 'Delivery and constraints',
     icon: 'Shield',
     sections: [
       { key: 'budget', title: 'Budget understanding' },
