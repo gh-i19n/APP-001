@@ -135,7 +135,7 @@ export function InviteTeamModal({
       ) : (
         <div className="grid gap-3.5 py-1">
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            <label className="text-xs font-medium text-ink-4">
               Email *
             </label>
             <Input
@@ -147,7 +147,7 @@ export function InviteTeamModal({
             />
           </div>
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            <label className="text-xs font-medium text-ink-4">
               Name (optional)
             </label>
             <Input
@@ -158,7 +158,7 @@ export function InviteTeamModal({
             />
           </div>
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            <label className="text-xs font-medium text-ink-4">
               Access role
             </label>
             <Select

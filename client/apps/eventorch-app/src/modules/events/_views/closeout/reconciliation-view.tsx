@@ -39,7 +39,7 @@ function StatTile({
 }) {
   return (
     <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-      <p className="m-0 text-xs uppercase tracking-widest text-ink-5">
+      <p className="m-0 text-xs text-ink-5">
         {label}
       </p>
       <p

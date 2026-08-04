@@ -47,7 +47,7 @@ import { canEventAction } from "../../lib/event-authorization";
 
 function SectionLabel({ children }: { readonly children: React.ReactNode }) {
   return (
-    <div className="text-xs font-medium tracking-widest uppercase text-ink-4 mb-1.5">
+    <div className="text-xs font-medium text-ink-4 mb-1.5">
       {children}
     </div>
   );
@@ -77,7 +77,7 @@ function FieldRow({
   if (!text) return null;
   return (
     <div className="grid grid-cols-1 gap-1.5 border-t border-rule py-3 first:border-t-0 sm:grid-cols-3 sm:gap-4">
-      <span className="pt-0.5 text-xs font-medium uppercase tracking-widest text-ink-4 sm:col-span-1">
+      <span className="pt-0.5 text-xs font-medium text-ink-4 sm:col-span-1">
         {label}
       </span>
       <span className="text-sm leading-normal text-ink-2 sm:col-span-2">
@@ -291,7 +291,7 @@ function CollapsibleSection({
         variant="ghost"
         className="flex w-full items-center justify-between rounded-none px-4 py-3.5 text-left font-normal normal-case tracking-normal shadow-none hover:bg-paper-2 sm:px-6"
       >
-        <span className="text-xs font-medium tracking-widest uppercase text-ink-4">
+        <span className="text-xs font-medium text-ink-4">
           {title}
         </span>
         <Icon
@@ -361,7 +361,7 @@ function ExecutiveSummaryCard({
       {/* Dark header – business objective + big idea */}
       <div className="bg-inverse-surface px-4 pb-5 pt-5 text-inverse-ink sm:px-6 sm:pt-6">
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="text-xs font-medium tracking-widest uppercase text-inverse-muted">
+          <div className="text-xs font-medium text-inverse-muted">
             Business Objective
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -379,7 +379,7 @@ function ExecutiveSummaryCard({
 
         {bigIdea.singleMindedProposition && (
           <div className="mt-4 mb-1">
-            <div className="text-xs font-medium tracking-widest uppercase text-inverse-muted mb-1.5">
+            <div className="text-xs font-medium text-inverse-muted mb-1.5">
               Strategic Proposition
             </div>
             <p className="text-sm leading-normal text-inverse-muted/80 italic m-0">
@@ -388,7 +388,7 @@ function ExecutiveSummaryCard({
           </div>
         )}
 
-        <div className="mt-5 mb-1 text-xs font-medium tracking-widest uppercase text-inverse-muted">
+        <div className="mt-5 mb-1 text-xs font-medium text-inverse-muted">
           The Big Idea
         </div>
         <p className="m-0 text-balance text-lg leading-snug text-inverse-ink sm:text-xl sm:leading-snug">
@@ -521,7 +521,7 @@ function AudienceSection({
         <div className="mt-4">
           <SectionLabel>Audience Transformation</SectionLabel>
           <div className="overflow-hidden rounded-lg border border-rule">
-            <div className="hidden grid-cols-3 bg-paper-2 px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-ink-4 sm:grid">
+            <div className="hidden grid-cols-3 bg-paper-2 px-4 py-2.5 text-xs font-medium text-ink-4 sm:grid">
               <span>Dimension</span>
               <span>Before</span>
               <span>After</span>
@@ -537,17 +537,17 @@ function AudienceSection({
                   key={row.dim}
                   className="grid grid-cols-1 gap-2 border-t border-rule px-3 py-3 text-xs leading-normal first:border-t-0 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:first:border-t"
                 >
-                  <span className="font-medium text-ink-3 text-xs uppercase tracking-wider pt-0.5">
+                  <span className="font-medium text-ink-3 text-xs pt-0.5">
                     {row.dim}
                   </span>
                   <span className="text-ink-3">
-                    <span className="mb-0.5 block text-xs font-medium uppercase tracking-widest text-ink-5 sm:hidden">
+                    <span className="mb-0.5 block text-xs font-medium text-ink-5 sm:hidden">
                       Before
                     </span>
                     {row.before ?? "—"}
                   </span>
                   <span className="text-ink-2">
-                    <span className="mb-0.5 block text-xs font-medium uppercase tracking-widest text-ink-5 sm:hidden">
+                    <span className="mb-0.5 block text-xs font-medium text-ink-5 sm:hidden">
                       After
                     </span>
                     {row.after ?? "—"}
@@ -749,7 +749,7 @@ function VisualDirectionSection({
         <FieldRow label="Brand Guardrails" text={vd.brandGuardrails} />
         {vd.keyWords?.length > 0 && (
           <div className="py-3 border-t border-rule first:border-t-0">
-            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium text-ink-4 mb-2">
               Key Words
             </span>
             <TagList items={vd.keyWords} />
@@ -757,7 +757,7 @@ function VisualDirectionSection({
         )}
         {vd.visualMetaphors?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium text-ink-4 mb-2">
               Visual Metaphors
             </span>
             <TagList items={vd.visualMetaphors} />
@@ -765,7 +765,7 @@ function VisualDirectionSection({
         )}
         {vd.thingsToAvoid?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium text-ink-4 mb-2">
               Things to Avoid
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -805,7 +805,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         {meta.confidenceScore != null && (
           <div className="py-3 border-t border-rule first:border-t-0">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-medium tracking-widest uppercase text-ink-4">
+              <span className="text-xs font-medium text-ink-4">
                 Confidence
               </span>
               <span className="text-xs font-medium text-ink-2">
@@ -822,7 +822,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.assumptions?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium text-ink-4 mb-2">
               Assumptions
             </span>
             <ul className="space-y-1">
@@ -840,7 +840,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.warnings?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="mb-2 block text-xs font-medium uppercase tracking-widest text-warn">
+            <span className="mb-2 block text-xs font-medium text-warn">
               Warnings
             </span>
             <ul className="space-y-1">
@@ -862,7 +862,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
         )}
         {meta.missingInputs?.length > 0 && (
           <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium tracking-widest uppercase text-ink-4 mb-2">
+            <span className="block text-xs font-medium text-ink-4 mb-2">
               Missing Inputs
             </span>
             <ul className="space-y-1">

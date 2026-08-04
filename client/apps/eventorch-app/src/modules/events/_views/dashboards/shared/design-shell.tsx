@@ -109,7 +109,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             />
 
             <div className='min-w-0 shrink'>
-              <span className='block truncate text-xs font-medium uppercase tracking-widest text-ink-5'>
+              <span className='block truncate text-xs font-medium text-ink-5'>
                 {eventClient}
               </span>
               <span className='block truncate text-sm font-semibold text-ink'>

@@ -146,7 +146,7 @@ export default function BriefUnderstandingReviewPage() {
   return (
     <div className="min-h-screen bg-paper">
       <div className="bg-ink px-6 py-4">
-        <span className="text-xs font-bold uppercase tracking-widest text-ink-3">
+        <span className="text-xs font-bold text-ink-3">
           eventorch
         </span>
       </div>

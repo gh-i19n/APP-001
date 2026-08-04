@@ -95,7 +95,7 @@ export function WorkspaceShell({
       </header>
 
       <div className="sticky top-16 z-40 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-rule bg-paper px-4 text-xs sm:px-6">
-        <span className="text-ink-4 uppercase tracking-wider font-medium">
+        <span className="text-ink-4 font-medium">
           {categoryLabel(service.category)}
         </span>
         {capability && (

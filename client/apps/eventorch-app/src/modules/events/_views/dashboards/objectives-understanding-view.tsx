@@ -56,7 +56,7 @@ function ObjectiveBlock({
 }) {
   return (
     <div className={cn(className)}>
-      <p className='mb-2 text-xs font-medium uppercase tracking-widest text-ink-4'>
+      <p className='mb-2 text-xs font-medium text-ink-4'>
         {label}
       </p>
       {children}
@@ -95,7 +95,7 @@ export function ObjectivesUnderstandingView({
   return (
     <Card className='gap-0 py-0'>
       <CardHeader className='flex! flex-col gap-1 border-b border-rule px-5 py-4'>
-        <p className='m-0 text-xs font-medium uppercase tracking-widest text-ink-4'>
+        <p className='m-0 text-xs font-medium text-ink-4'>
           Primary objective
         </p>
         <p className='m-0 text-sm leading-relaxed text-ink'>

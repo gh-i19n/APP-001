@@ -85,7 +85,7 @@ export function AudienceUnderstandingView({
       <CardContent className="space-y-4 px-5 py-5">
       {audience.audienceProfile ? (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-widest text-ink-4">
+          <p className="mb-1 text-xs font-medium text-ink-4">
             Audience profile
           </p>
           <p className="m-0 text-sm leading-relaxed text-ink">
@@ -159,7 +159,7 @@ export function AudienceUnderstandingView({
 
       {audience.audienceSegments.length > 0 ? (
         <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-widest text-ink-4">
+          <p className="mb-2 text-xs font-medium text-ink-4">
             Audience segments
           </p>
           <div className="flex flex-wrap gap-2">

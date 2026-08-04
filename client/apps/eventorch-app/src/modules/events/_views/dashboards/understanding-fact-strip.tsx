@@ -71,7 +71,7 @@ export function UnderstandingFactStrip({
           className="border-b border-rule py-4 sm:odd:pr-6 sm:even:pl-6 sm:last:col-span-2 lg:col-span-1 lg:border-b-0 lg:border-l lg:px-5 lg:first:border-l-0 lg:first:pl-0 lg:last:col-span-1"
           key={fact.label}
         >
-          <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-4">
+          <dt className="mb-1 text-xs font-semibold text-ink-4">
             {fact.label}
           </dt>
           <dd

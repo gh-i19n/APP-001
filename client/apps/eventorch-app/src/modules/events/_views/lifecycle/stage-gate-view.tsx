@@ -216,7 +216,7 @@ export function StageGateView({
                               {check.label}
                               {check.severity === "BLOCKER" &&
                               !check.complete ? (
-                                <span className="ml-2 text-xs font-medium uppercase tracking-wider text-danger">
+                                <span className="ml-2 text-xs font-medium text-danger">
                                   Required
                                 </span>
                               ) : null}

@@ -536,7 +536,7 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
             : { width: LANE_LABEL_W, height: "100%" }
         }
       >
-        <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+        <p className="text-ink-4 text-xs font-medium">
           {data.name}
         </p>
         {data.ownerRole ? (
@@ -704,7 +704,7 @@ function ServiceInspector({
     <aside className="flex h-full w-96 shrink-0 flex-col border-l border-rule bg-eo-card">
       <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="min-w-0">
-          <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+          <p className="text-ink-4 text-xs font-medium">
             Service insight
           </p>
           <p className="mt-1 truncate text-sm font-semibold text-ink">
@@ -840,7 +840,7 @@ function ServiceInspector({
               />
               {riskNames.length > 0 && (
                 <div>
-                  <dt className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+                  <dt className="text-ink-4 text-xs font-medium">
                     Risks
                   </dt>
                   <dd className="mt-1 space-y-1 text-ink">
@@ -855,7 +855,7 @@ function ServiceInspector({
               )}
             </dl>
             <div className="mt-5 border-t border-rule pt-4">
-              <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+              <p className="text-ink-4 text-xs font-medium">
                 Dependencies
               </p>
               {inboundDependencies.length > 0 ? (
@@ -936,7 +936,7 @@ function InspectorRow({
 }) {
   return (
     <div>
-      <dt className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+      <dt className="text-ink-4 text-xs font-medium">
         {label}
       </dt>
       <dd

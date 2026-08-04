@@ -49,7 +49,7 @@ export function ServiceCoordinationOverview({
       </div>
 
       <div className="min-w-56">
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-ink-5">
+        <label className="mb-2 block text-xs font-semibold text-ink-5">
           Service owner
         </label>
         <Select

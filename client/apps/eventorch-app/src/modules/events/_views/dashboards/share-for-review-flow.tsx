@@ -215,7 +215,7 @@ export function ShareForReviewFlow({
       >
         {hasContacts ? (
           <div className="space-y-2">
-            <p className="m-0 text-xs font-medium uppercase tracking-widest text-ink-4">
+            <p className="m-0 text-xs font-medium text-ink-4">
               Select recipients
             </p>
             {clientContacts.map((contact) => {

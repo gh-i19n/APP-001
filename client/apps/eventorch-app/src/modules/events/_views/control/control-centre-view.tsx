@@ -112,7 +112,7 @@ export function ControlCentreView() {
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">
             <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-              <p className="m-0 text-xs uppercase tracking-widest text-ink-5">
+              <p className="m-0 text-xs text-ink-5">
                 Critical
               </p>
               <p className="m-0 mt-1 font-mono text-2xl text-ink">
@@ -120,7 +120,7 @@ export function ControlCentreView() {
               </p>
             </div>
             <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-              <p className="m-0 text-xs uppercase tracking-widest text-ink-5">
+              <p className="m-0 text-xs text-ink-5">
                 Warnings
               </p>
               <p className="m-0 mt-1 font-mono text-2xl text-ink">
@@ -129,7 +129,7 @@ export function ControlCentreView() {
             </div>
             {financials?.variance != null ? (
               <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-                <p className="m-0 text-xs uppercase tracking-widest text-ink-5">
+                <p className="m-0 text-xs text-ink-5">
                   Budget variance
                 </p>
                 <p

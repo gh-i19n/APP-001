@@ -103,7 +103,7 @@ export function ClientContactDialog({
     >
       <div className="grid gap-3.5 py-1">
         <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+          <label className="text-xs font-medium text-ink-4">
             Name *
           </label>
           <Input
@@ -114,7 +114,7 @@ export function ClientContactDialog({
           />
         </div>
         <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+          <label className="text-xs font-medium text-ink-4">
             Email *
           </label>
           <Input
@@ -126,7 +126,7 @@ export function ClientContactDialog({
           />
         </div>
         <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+          <label className="text-xs font-medium text-ink-4">
             Role
           </label>
           <Select value={values.role} onValueChange={(v) => set({ role: v })}>

@@ -100,7 +100,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              <label className="text-xs font-medium text-ink-4">
                 First name
               </label>
               <Input
@@ -111,7 +111,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
               />
             </div>
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              <label className="text-xs font-medium text-ink-4">
                 Last name
               </label>
               <Input
@@ -124,7 +124,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
           </div>
 
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            <label className="text-xs font-medium text-ink-4">
               Email
             </label>
             <Input
@@ -135,7 +135,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
           </div>
 
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+            <label className="text-xs font-medium text-ink-4">
               Password
             </label>
             <Input

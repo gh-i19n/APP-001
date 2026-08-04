@@ -224,7 +224,7 @@ export default function PlanningIssueReviewPage() {
   return (
     <div className="min-h-screen bg-paper">
       <div className="bg-ink px-6 py-4">
-        <span className="text-xs font-bold tracking-widest uppercase text-ink-3">
+        <span className="text-xs font-bold text-ink-3">
           eventorch
         </span>
       </div>
@@ -291,7 +291,7 @@ export default function PlanningIssueReviewPage() {
             {/* Question card */}
             <div className="bg-white rounded-2xl border border-rule overflow-hidden mb-5 shadow-sm">
               <div className="bg-ink px-8 pt-8 pb-7">
-                <div className="text-xs font-semibold tracking-widest uppercase text-ink-3 mb-4">
+                <div className="text-xs font-semibold text-ink-3 mb-4">
                   Planning Question &nbsp;·&nbsp; {data.eventName}
                 </div>
                 <p className="text-xl font-bold text-white leading-snug m-0">
@@ -300,7 +300,7 @@ export default function PlanningIssueReviewPage() {
               </div>
               {data.reason && (
                 <div className="px-8 py-5 border-t border-rule">
-                  <div className="text-xs font-semibold tracking-widest uppercase text-ink-5 mb-2">
+                  <div className="text-xs font-semibold text-ink-5 mb-2">
                     Why we need this
                   </div>
                   <p className="text-sm leading-relaxed text-ink-3 m-0">

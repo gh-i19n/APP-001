@@ -226,7 +226,7 @@ export default function BigIdeaReviewPage() {
                       </p>
                       {data.clientComment ? (
                         <div className="mt-4 rounded-xl border border-rule bg-eo-card p-4">
-                          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+                          <div className="mb-2 text-xs font-semibold text-ink-5">
                             Your feedback
                           </div>
                           <p className="m-0 text-sm leading-relaxed text-ink-3">

@@ -219,7 +219,7 @@ function ServiceTile({
       {active ? (
         <span
           className={[
-            "absolute bottom-2 right-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+            "absolute bottom-2 right-2 text-xs font-semibold transition-colors",
             custom
               ? "text-accent/60 group-hover:text-risk/60"
               : "text-ok/70 group-hover:text-risk/60",

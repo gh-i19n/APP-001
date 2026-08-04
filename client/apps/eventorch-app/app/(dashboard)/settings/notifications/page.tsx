@@ -4,7 +4,7 @@ export default function NotificationPreferencesPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <div className="mb-8 border-b border-rule pb-6">
-        <div className="mb-2 text-xs font-medium uppercase tracking-widest text-ink-4">Account</div>
+        <div className="mb-2 text-xs font-medium text-ink-4">Account</div>
         <h1 className="m-0 text-3xl font-normal tracking-tight text-ink">
           Notification preferences
         </h1>

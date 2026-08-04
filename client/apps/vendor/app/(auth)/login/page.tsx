@@ -3,7 +3,7 @@ export default function LoginPage() {
     <main className="min-h-dvh flex items-center justify-center p-6">
       <div className="w-full max-w-sm space-y-6">
         <div>
-          <div className="text-ink-4 text-xs font-medium tracking-widest uppercase mb-2">
+          <div className="text-ink-4 text-xs font-medium mb-2">
             Vendor portal
           </div>
           <h1 className="font-serif text-2xl font-medium tracking-tight text-ink m-0">

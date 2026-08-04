@@ -265,7 +265,7 @@ export function SectionUnderstandingCard({
     <div className='space-y-4'>
         {requirements.length > 0 ? (
           <Card className='gap-0 px-4 py-3.5'>
-            <p className='mb-2.5 text-xs font-medium uppercase tracking-widest text-ink-4'>
+            <p className='mb-2.5 text-xs font-medium text-ink-4'>
               {requirementsLabel(requirements.map(([key]) => key))}
             </p>
             <ul className='m-0 grid gap-2 p-0 sm:grid-cols-2'>
@@ -285,7 +285,7 @@ export function SectionUnderstandingCard({
           const ordered = ORDERED_LIST_KEYS.has(key)
           return (
             <div key={key}>
-              <p className='mb-2.5 text-xs font-medium uppercase tracking-widest text-ink-4'>
+              <p className='mb-2.5 text-xs font-medium text-ink-4'>
                 {fieldLabel(key)} ({items.length})
               </p>
               {/*
@@ -332,7 +332,7 @@ export function SectionUnderstandingCard({
           <dl className='m-0 grid gap-3 sm:grid-cols-2'>
             {facts.map(([key, fieldValue]) => (
               <Card className='gap-0 px-4 py-3.5' key={key}>
-                <dt className='mb-0.5 text-xs font-medium uppercase tracking-widest text-ink-4'>
+                <dt className='mb-0.5 text-xs font-medium text-ink-4'>
                   {fieldLabel(key)}
                 </dt>
                 <dd className='m-0 text-sm leading-relaxed text-ink'>
@@ -345,7 +345,7 @@ export function SectionUnderstandingCard({
 
         {prose.map(([key, fieldValue]) => (
           <Card className='gap-0 px-4 py-3.5' key={key}>
-            <p className='mb-1.5 text-xs font-medium uppercase tracking-widest text-ink-4'>
+            <p className='mb-1.5 text-xs font-medium text-ink-4'>
               {fieldLabel(key)}
             </p>
             <p className='m-0 text-sm leading-relaxed text-ink'>

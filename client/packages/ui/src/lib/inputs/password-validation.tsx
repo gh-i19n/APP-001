@@ -17,7 +17,7 @@ export function PasswordValidation({ password }: PasswordValidationProps) {
     },
     {
       met: /[A-Z]/.test(password),
-      label: 'Password should contain at least one uppercase letter',
+      label: 'Password should contain at least one letter',
     },
     {
       met: /\d/.test(password),

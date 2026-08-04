@@ -151,7 +151,7 @@ export function EventSidebar({
         </div>
 
         <div className="mb-5 border-b border-sidebar-foreground/15 pb-5">
-          <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-widest text-sidebar-foreground/45">
+          <p className="mb-2 px-3 text-xs font-semibold text-sidebar-foreground/45">
             Workspace
           </p>
           {EVENT_WORKSPACE_NAVIGATION.map((item) => (
@@ -169,7 +169,7 @@ export function EventSidebar({
         <div className="border-b border-sidebar-foreground/15 pb-5">
           <div className="mb-2 flex items-end justify-between px-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-sidebar-foreground/45">
+              <p className="text-xs font-semibold text-sidebar-foreground/45">
                 Current stage
               </p>
               <p className="mt-1 text-sm font-semibold text-paper">
@@ -216,7 +216,7 @@ export function EventSidebar({
         </div>
 
         <div className="mt-auto pt-5">
-          <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-widest text-sidebar-foreground/45">
+          <p className="mb-2 px-3 text-xs font-semibold text-sidebar-foreground/45">
             Event records
           </p>
           {EVENT_SHARED_NAVIGATION.map((item) => (

@@ -14,7 +14,7 @@ export default function PortalLayout({
         <span className="font-serif text-base italic font-medium tracking-tight text-ink">
           Event<span className="text-accent not-italic font-normal">orch</span>
         </span>
-        <span className="text-ink-5 text-xs font-medium tracking-widest uppercase ml-1">
+        <span className="text-ink-5 text-xs font-medium ml-1">
           Portal
         </span>
       </header>

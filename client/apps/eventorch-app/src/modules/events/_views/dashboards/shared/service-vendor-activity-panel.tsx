@@ -20,7 +20,7 @@ export function ServiceVendorActivityPanel({
     <article className="rounded-lg border border-rule bg-paper p-4 lg:col-span-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-5">
+          <p className="text-xs font-semibold text-ink-5">
             Recent vendor activity
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink-4">

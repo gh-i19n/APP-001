@@ -584,7 +584,7 @@ function RepeatableInputList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+      <h4 className="text-xs font-semibold text-ink-4">
         {label}
       </h4>
       <div className="flex flex-col gap-1.5">
@@ -650,7 +650,7 @@ function RepeatableConstraintList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+      <h4 className="text-xs font-semibold text-ink-4">
         Constraints
       </h4>
       <div className="flex flex-col gap-2">
@@ -768,7 +768,7 @@ export function ServiceEditForm({
           {/* Left column — decision metadata */}
           <div className="pr-6 flex flex-col gap-5">
             <section className="flex flex-col gap-3">
-              <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+              <h4 className="text-xs font-semibold text-ink-4">
                 Decision
               </h4>
               <FormField
@@ -805,7 +805,7 @@ export function ServiceEditForm({
             </section>
 
             <section className="flex flex-col gap-3">
-              <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+              <h4 className="text-xs font-semibold text-ink-4">
                 Assignment
               </h4>
               <FormField

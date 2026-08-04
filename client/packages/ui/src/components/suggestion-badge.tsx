@@ -78,7 +78,7 @@ export function SuggestionBadge({
         <Icon name="LucideSparkles" size={15} />
       </span>
       <span className="min-w-0">
-        <span className="block text-xs font-medium uppercase tracking-widest text-ink-5">
+        <span className="block text-xs font-medium text-ink-5">
           {label}
         </span>
         <span

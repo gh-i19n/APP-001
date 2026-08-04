@@ -119,7 +119,7 @@ export default function SettingsLayout({
         <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-rule bg-paper px-4 py-3 md:block md:h-full md:w-56 md:overflow-y-auto md:border-b-0 md:border-r md:px-3 md:py-6">
           {NAV.map((section) => (
             <div key={section.group} className="shrink-0 md:mb-6">
-              <div className="mb-1.5 hidden px-3 text-xs font-semibold uppercase tracking-widest text-ink-5 md:block">
+              <div className="mb-1.5 hidden px-3 text-xs font-semibold text-ink-5 md:block">
                 {section.group}
               </div>
               {section.items.map((item) => {

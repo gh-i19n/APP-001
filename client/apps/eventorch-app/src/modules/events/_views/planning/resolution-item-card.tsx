@@ -50,7 +50,7 @@ function isPriorityItem(item: OpenItem): boolean {
 /** Plain-language stand-in for "REQUIRED" — planners, not engineers, read this. */
 function NeedsThisFirstTag() {
   return (
-    <span className="text-xs font-semibold uppercase tracking-wider text-warn">
+    <span className="text-xs font-semibold text-warn">
       Needs this first
     </span>
   );
@@ -718,7 +718,7 @@ export function ResolutionItemCard({
           {actions}
         </div>
         <form onSubmit={handleEscalate} className="flex flex-col gap-2 pl-4.5">
-          <div className="text-xs font-semibold uppercase tracking-widest text-warn">
+          <div className="text-xs font-semibold text-warn">
             Escalate to client
           </div>
           {contacts.length > 0 ? (
@@ -807,7 +807,7 @@ export function ResolutionItemCard({
         </div>
         <div className="grid gap-2 pl-4.5 sm:grid-cols-2">
           <div className="rounded-md border border-rule bg-paper p-2.5">
-            <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
+            <p className="m-0 text-xs text-ink-5">
               Uploaded brief
             </p>
             <p className="m-0 mt-1 wrap-break-word text-xs font-medium text-ink">
@@ -826,7 +826,7 @@ export function ResolutionItemCard({
             </MainButton>
           </div>
           <div className="rounded-md border border-rule bg-paper p-2.5">
-            <p className="m-0 text-xs uppercase tracking-wider text-ink-5">
+            <p className="m-0 text-xs text-ink-5">
               Current Understanding of the Brief
             </p>
             <p className="m-0 mt-1 wrap-break-word text-xs font-medium text-ink">
@@ -991,7 +991,7 @@ export function ResolutionItemCard({
           {actions}
         </div>
         <div className="flex flex-col gap-2 pl-4.5">
-          <div className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+          <div className="text-xs font-semibold text-ink-4">
             Due date
           </div>
           <DatePicker

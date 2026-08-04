@@ -21,7 +21,7 @@ export function EventTeamAndClientsView() {
       {() => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
           <div className="mx-auto max-w-7xl border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:pb-6 lg:pt-8">
-            <div className="mb-2 text-xs font-medium uppercase tracking-widest text-ink-4">
+            <div className="mb-2 text-xs font-medium text-ink-4">
               People
             </div>
             <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-ink">

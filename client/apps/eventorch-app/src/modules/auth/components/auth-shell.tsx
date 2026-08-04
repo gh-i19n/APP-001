@@ -31,7 +31,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            <p className="text-accent-2/80 text-xs font-semibold uppercase tracking-widest mb-4">
+            <p className="text-accent-2/80 text-xs font-semibold mb-4">
               Event orchestration platform
             </p>
             <h1 className="font-serif text-4xl lg:text-5xl 2xl:text-6xl font-normal tracking-tight leading-none text-auth-panel-ink m-0 max-w-96">
@@ -50,7 +50,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                   <span className="block text-3xl leading-none text-auth-panel-ink">
                     {item.value}
                   </span>
-                  <span className="block text-xs uppercase tracking-widest text-auth-panel-muted mt-2">
+                  <span className="block text-xs text-auth-panel-muted mt-2">
                     {item.label}
                   </span>
                 </span>

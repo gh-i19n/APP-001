@@ -126,7 +126,7 @@ export function ResolutionEngine({
                     size="sm"
                     aria-pressed={filter === status}
                     onClick={() => setFilter(status)}
-                    className={`h-auto rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider shadow-none ${
+                    className={`h-auto rounded-full px-2 py-0.5 text-xs font-semibold capitalize shadow-none ${
                       filter === status
                         ? "bg-accent text-paper hover:bg-accent hover:text-paper"
                         : "text-ink-4 hover:text-ink"

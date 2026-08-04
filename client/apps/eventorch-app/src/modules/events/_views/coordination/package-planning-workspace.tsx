@@ -1246,7 +1246,7 @@ function InspectorSection({
 }) {
   return (
     <section className="mt-6 space-y-2.5 border-t border-rule pt-3">
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+      <h3 className="text-xs font-semibold text-ink-4">
         {title}
       </h3>
       {children}

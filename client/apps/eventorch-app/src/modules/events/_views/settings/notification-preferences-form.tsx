@@ -69,7 +69,7 @@ function Section({ title, description, children }: SectionProps) {
   return (
     <div className="mb-8">
       <div className="mb-3">
-        <h2 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+        <h2 className="text-xs font-semibold text-ink-4">
           {title}
         </h2>
         <p className="mt-0.5 text-xs text-ink-5">{description}</p>

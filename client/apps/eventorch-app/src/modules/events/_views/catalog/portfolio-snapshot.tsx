@@ -68,7 +68,7 @@ export function PortfolioSnapshot({ items }: PortfolioSnapshotProps) {
             <div className="text-2xl font-semibold leading-none text-ink">
               {total}
             </div>
-            <div className="mt-1 text-xs uppercase tracking-wide text-ink-4">
+            <div className="mt-1 text-xs text-ink-4">
               events
             </div>
           </div>

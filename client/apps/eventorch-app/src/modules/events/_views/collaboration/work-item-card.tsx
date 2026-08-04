@@ -49,7 +49,7 @@ export function WorkItemCard({
           >
             {statusLabel(item.status)}
           </Badge>
-          <span className="text-xs font-medium uppercase tracking-wider text-ink-5">
+          <span className="text-xs font-medium text-ink-5">
             {item.priority}
           </span>
           {item.stage ? (

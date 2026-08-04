@@ -155,7 +155,7 @@ export function ObjectivesEditor({
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-xs font-mono tracking-widest uppercase text-ink-4">
+        <span className="text-xs font-mono text-ink-4">
           Objectives
         </span>
         {readOnly ? null : !editing ? (

@@ -107,7 +107,7 @@ export function BriefView() {
             ) : null}
             <header className="mx-auto grid max-w-7xl gap-7 px-4 pb-2 pt-10 sm:px-6 lg:grid-cols-3 lg:items-end lg:px-10">
               <div className="lg:col-span-2">
-                <p className="text-xs font-semibold uppercase tracking-widest text-ink-4">
+                <p className="text-xs font-semibold text-ink-4">
                   Concept brief
                 </p>
                 <h1 className="mt-3 font-serif text-4xl font-normal tracking-tight text-ink lg:text-5xl">

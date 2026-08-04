@@ -121,7 +121,7 @@ function MemberDialog({
         ) : (
           <>
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              <label className="text-xs font-medium text-ink-4">
                 Name *
               </label>
               <Input
@@ -132,7 +132,7 @@ function MemberDialog({
               />
             </div>
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+              <label className="text-xs font-medium text-ink-4">
                 Email
               </label>
               <Input
@@ -146,7 +146,7 @@ function MemberDialog({
           </>
         )}
         <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+          <label className="text-xs font-medium text-ink-4">
             Access role
           </label>
           <Select
@@ -382,7 +382,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           {availableOrgMembers.length > 0 ? (
             <div className="mb-6">
               <div className="mb-2">
-                <div className="text-xs font-semibold text-ink uppercase tracking-widest">
+                <div className="text-xs font-semibold text-ink">
                   Organization directory
                 </div>
                 <div className="text-xs text-ink-4">
@@ -454,7 +454,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
       {pendingInvitations.length > 0 ? (
         <div className="mt-6">
           <div className="mb-2">
-            <div className="text-xs font-semibold text-ink uppercase tracking-widest flex items-center gap-2">
+            <div className="text-xs font-semibold text-ink flex items-center gap-2">
               <Icon name="Users" size={13} className="text-ink-4" />
               Pending invitations
               <span className="font-normal text-ink-5">

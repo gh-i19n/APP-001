@@ -135,7 +135,7 @@ export function UnderstandingFieldList({
             <Separator className="mb-4" />
           ) : null}
           {!isOnlyObjectCollection ? (
-            <dt className="mb-1 text-xs font-medium uppercase tracking-widest text-ink-4">
+            <dt className="mb-1 text-xs font-medium text-ink-4">
               {fieldLabel(key)}
             </dt>
           ) : null}

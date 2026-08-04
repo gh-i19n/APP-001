@@ -59,7 +59,7 @@ export function Register() {
     <AuthShell>
       <div className='space-y-6'>
         <div>
-          <div className='text-ink-4 text-xs font-medium tracking-widest uppercase mb-2'>
+          <div className='text-ink-4 text-xs font-medium mb-2'>
             Organization setup
           </div>
           <h1 className='font-serif text-2xl font-medium tracking-tight text-ink m-0'>

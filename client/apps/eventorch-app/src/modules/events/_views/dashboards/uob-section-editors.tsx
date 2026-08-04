@@ -604,7 +604,7 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
                       placeholder="Count"
                       value={segment.count}
                     />
-                    <span className="w-16 shrink-0 text-xs uppercase tracking-wider text-ink-5">
+                    <span className="w-16 shrink-0 text-xs text-ink-5">
                       {breakdown[index]?.mode ?? "ONSITE"}
                     </span>
                   </div>

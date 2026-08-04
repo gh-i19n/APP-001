@@ -72,7 +72,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
       {availableSavedContacts.length > 0 ? (
         <div className="mb-6">
           <div className="mb-2">
-            <div className="text-xs font-semibold text-ink uppercase tracking-widest">
+            <div className="text-xs font-semibold text-ink">
               Saved contacts
             </div>
             <div className="text-xs text-ink-4">
